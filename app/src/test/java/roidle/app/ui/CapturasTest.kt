@@ -44,6 +44,35 @@ class CapturasTest {
         act.window.decorView.captureRoboImage("build/capturas/$nombre.png")
     }
 
+    /** Bruma por su cuenta (v1.270), con el grupo de los otros tres. */
+    private fun conBruma(propuesto: String? = null, fijado: String? = null) = ControlDemo().apply {
+        vista = vista.copy(personajes = vista.personajes.map { if (it.clave == "a0") Demo.brumaPorSuCuenta(it, propuesto, fijado) else it })
+    }
+
+    /** «Cada uno por su cuenta» (v1.270): sin grupo, cada uno en su mapa y con su piloto. */
+    private fun cadaUno() = ControlDemo().apply {
+        vista = vista.copy(juego = Demo.modoDeJuego(1), ahora = null, personajes = vista.personajes.map { p ->
+            when (p.clave) {
+                "a0" -> Demo.brumaPorSuCuenta(p).let { it.copy(porSuCuenta = it.porSuCuenta?.copy(marcado = false, sePuedeMarcar = false)) }
+                "a1" -> p.copy(porSuCuenta = PorSuCuentaVista(independiente = true))
+                "a2" -> p.copy(estado = EstadoPj.CAZANDO, frase = "Por su cuenta en Campos de Geffen 03", expHora = "420 k", expHoraValor = 420_000.0,
+                    resumen = p.resumen.copy(mapa = "Campos de Geffen 03", riesgo = Riesgo.POCIONES),
+                    porSuCuenta = PorSuCuentaVista(independiente = true, mapa = "Caza en Campos de Geffen 03: ≈ 420 k EXP y 18 k z por hora."))
+                else -> p
+            }
+        })
+    }
+
+    /** Seis personajes (v1.270): la principal y cinco acompañantes (lo más que se puede); la barra del grupo se desliza. */
+    private fun seis() = ControlDemo().apply {
+        val ps = vista.personajes
+        val nyx = ps[1].copy(clave = "a3", ranura = 3, nombre = "Nyx", claseNombre = "Mago", icono = "wand-sparkles", hp = 1900, hpMax = 2400)
+        // Con lo de Lumen (un acompañante con el grupo), pero cazando como Arkan y con su piloto andando: un Arquero no cura.
+        val selwyn = ps[3].copy(clave = "a4", ranura = 4, nombre = "Selwyn", claseNombre = "Arquero", icono = "crosshair", estado = EstadoPj.CAZANDO,
+            frase = "Cazando en Bosque de Payon", hp = 2600, hpMax = 3100, combate = ps[0].combate, piloto = PilotoVista(enCola = 1))
+        vista = vista.copy(personajes = ps + nyx + selwyn)
+    }
+
     // v1.265: Grupo es la pestaña de inicio: lo que necesita tu atención, el tablero de los 4 (con sus lentes) y lo que hacen ahora.
     @Test fun grupoResumen() = capturar("00-grupo-resumen")
     @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun grupoResumenAlto() = capturar("00a-grupo-resumen-alto")
@@ -61,32 +90,61 @@ class CapturasTest {
             else p.copy(expHora = "165 k", expHoraValor = 165_000.0, expCalculada = true)
         })
     })
-    // La ficha de cada uno: arriba lo de siempre (niveles, vida, maná, lo que hace ahora y lo de hoy); abajo, las partes plegables.
+    // v1.270 «Foco»: la barra del grupo fija arriba; la ficha con lo que lleva, sus mandos (cómo juega, su piloto, quién lo juega), su mapa
+    // y sus partes en una cuadrícula (una abierta a la vez).
     @Test fun personajeResumen() = capturar("01-personaje-resumen") { it.pestana = Pestana.PERSONAJE }
     @Test @Config(qualifiers = "w396dp-h2400dp-xhdpi") fun personajeEntero() = capturar("01a-personaje-entero") { it.pestana = Pestana.PERSONAJE }
     @Test fun personajeConAviso() = capturar("02-personaje-con-aviso") { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
     @Test fun personajeApoyo() = capturar("02b-personaje-apoyo") { it.pestana = Pestana.PERSONAJE; it.elegido = "a2" }
+    // v1.270: sin balas pero yendo a comprarlas sola: en ámbar, sin aviso ni nada que hacer (solo pide algo si no puede comprarlas).
+    @Test fun personajeVaAComprar() = capturar("02c-personaje-va-a-comprar", ControlDemo().apply {
+        vista = vista.copy(personajes = vista.personajes.map { p ->
+            if (p.clave != "a1") p else p.copy(estado = EstadoPj.PAUSA, frase = "Sin balas: va a comprar", aviso = null,
+                resumen = p.resumen.copy(zeny = 18_400))
+        })
+    }) { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
+    // v1.270: Bruma por su cuenta (con su piloto cazando lo suyo), con el mapa que le conviene («Ir»), con el que le fijaste («Soltar») y
+    // Lumen jugado a mano.
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun personajePorSuCuenta() =
+        capturar("01b-personaje-por-su-cuenta", conBruma()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a0" }
+    @Test fun personajeMapaPropuesto() =
+        capturar("01c-personaje-mapa-propuesto", conBruma(propuesto = "Campos de Geffen 03")) { it.pestana = Pestana.PERSONAJE; it.elegido = "a0" }
+    @Test fun personajeMapaFijado() =
+        capturar("01d-personaje-mapa-fijado", conBruma(fijado = "Cueva de Orcos")) { it.pestana = Pestana.PERSONAJE; it.elegido = "a0" }
+    @Test fun personajeAMano() = capturar("01e-personaje-a-mano", ControlDemo().apply {
+        vista = vista.copy(personajes = vista.personajes.map { p ->
+            if (p.clave != "a2") p else p.copy(aMano = true, conectado = false, estado = EstadoPj.PAUSA, frase = "Lo juegas a mano",
+                aviso = AvisoPj("Lo juegas a mano. La app no lo toca hasta que vuelvas.", "Volver al automático", AccionAviso.VOLVER_AL_AUTOMATICO),
+                porSuCuenta = null, piloto = null, combate = null)
+        }, aMano = listOf(AManoVista("Lumen", 2)))
+    }) { it.pestana = Pestana.PERSONAJE; it.elegido = "a2" }
+    // v1.270: «Cada uno por su cuenta» (sin grupo): cada uno en su mapa; con 6 personajes la barra se desliza (con el elegido a la vista).
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoCadaUno() = capturar("00h-grupo-cada-uno", cadaUno())
+    @Test fun grupoSeis() = capturar("00i-grupo-seis", seis())
+    @Test fun personajeSextoDeSeis() = capturar("01f-personaje-sexto-de-seis", seis()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a4" }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =
-        capturar("03-equipo") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.EQUIPO) }
+        capturar("03-equipo") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO }
     @Test fun detalleRefino() = capturar("04-detalle-refino", despues = { it.detalle = "p|2" }) {
-        it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.EQUIPO)
+        it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO
     }
     @Test fun detalleMejorOpcion() = capturar("05-detalle-mejor-opcion", despues = { it.detalle = "p|3" }) {
-        it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.EQUIPO)
+        it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO
     }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun build() =
-        capturar("06-build") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.BUILD) }
+        capturar("06-build") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun habilidades() =
-        capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.HABILIDADES) }
+        capturar("06b-habilidades") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.HABILIDADES }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun mochila() =
-        capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.MOCHILA) }
-    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun dano() =
-        capturar("06d-dano") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.COMBATE, Seccion.PASE) }
+        capturar("06c-mochila") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MOCHILA }
+    @Test @Config(qualifiers = "w396dp-h1800dp-xhdpi") fun dano() =
+        capturar("06d-dano") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.COMBATE }
+    @Test @Config(qualifiers = "w396dp-h1800dp-xhdpi") fun pase() =
+        capturar("06e-pase") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.PASE }
     @Test @Config(qualifiers = "w396dp-h1800dp-xhdpi") fun misiones() =
-        capturar("07-misiones") { it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.MISIONES) }
+        capturar("07-misiones") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.MISIONES }
     // Entero (el bajar solo hasta la parte pedida espera con delay, que en Robolectric no avanza con el reloj de la prueba).
     @Test @Config(qualifiers = "w396dp-h3300dp-xhdpi") fun botDelJuego() =
-        capturar("12-bot-del-juego-alto") { it.verPersonaje("p", Seccion.BOT); it.abiertas = setOf(Seccion.BOT) }
+        capturar("12-bot-del-juego-alto") { it.verPersonaje("p", Seccion.BOT) }
     @Test fun mapasExp() = capturar("08-mapas-exp") { it.pestana = Pestana.MAPAS }
     // v1.257: «Ahora» arriba, cada mapa con sus niveles y monstruos y, abierto, lo que rinde, cada uno, los monstruos y el riesgo.
     @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun mapasExpEntero() = capturar("08a-mapas-exp-entero") { it.pestana = Pestana.MAPAS }
@@ -167,6 +225,6 @@ class CapturasTest {
             CredencialVista("lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn"))
     }
     @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) {
-        it.pestana = Pestana.PERSONAJE; it.abiertas = setOf(Seccion.BUILD)
+        it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
 }

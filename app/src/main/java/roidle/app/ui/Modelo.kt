@@ -339,6 +339,12 @@ sealed interface CambioBot {
     val paraEmpezar: List<MisionVista> = emptyList(),
 )
 
+/**
+ * Sin munición y trabado (v1.270). La app compra la munición sola, así que «sin munición» solo es rojo cuando no puede comprarla (no le alcanza
+ * el zeny o el peso, ninguna tienda vende una que sirva): entonces queda detenido. Mientras va a la tienda es ámbar y dice «va a comprar».
+ */
+val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != null && estado == EstadoPj.DETENIDO
+
 // ── Bot › Lo que hace la app (global) ───────────────────────────────────────────────────────────
 
 /**

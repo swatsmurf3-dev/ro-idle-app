@@ -86,12 +86,21 @@ private fun CabeceraDeGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     }
 }
 
-/** «4 cuentas · 3 cazando · 1 detenido» (o «en pausa»). */
+/**
+ * «4 cuentas · 3 cazando · 1 detenido» (o «en pausa»); con «Cada uno por su cuenta», «cada uno por su cuenta» y, juntos, cuántos van
+ * por su cuenta (v1.270).
+ */
 fun resumenDelGrupo(v: VistaApp): String {
     val n = v.personajes.size
     val cuentas = if (n == 1) "1 cuenta" else "$n cuentas"
     if (v.pausados) return "$cuentas · en pausa"
+    val solos = v.personajes.count { it.conectado && it.porSuCuenta?.independiente == true }
     val partes = listOfNotNull(
+        when {
+            v.juego?.elegido == 1 && n > 1 -> "cada uno por su cuenta"
+            solos > 0 -> "$solos por su cuenta"
+            else -> null
+        },
         v.personajes.count { it.conectado && it.estado == EstadoPj.CAZANDO }.takeIf { it > 0 }?.let { "$it cazando" },
         v.personajes.count { it.conectado && it.estado == EstadoPj.APOYANDO }.takeIf { it > 0 }?.let { "$it apoyando" },
         v.personajes.count { it.conectado && it.estado == EstadoPj.DETENIDO }.takeIf { it > 0 }?.let { if (it == 1) "1 detenido" else "$it detenidos" },
@@ -364,7 +373,7 @@ private fun filaDeEquipo(p: VistaPersonaje, color: Color, c: EsquemaRo): FilaDeT
     val vacias = p.equipo.count { it.estado == EstadoFila.VACIO && it.ranura != "Munición" }
     val sinMunicion = p.resumen.municionFalta != null
     val partes = listOfNotNull(
-        if (sinMunicion) "Sin munición" else null,
+        if (sinMunicion) (if (p.municionTrabada) "Sin munición" else "Va a comprar munición") else null,
         arma?.let { "arma +${it.refino}" },
         mejoras.takeIf { it > 0 }?.let { if (it == 1) "1 mejora" else "$it mejoras" },
         vacias.takeIf { it > 0 }?.let { if (it == 1) "1 vacía" else "$it vacías" },
@@ -375,7 +384,7 @@ private fun filaDeEquipo(p: VistaPersonaje, color: Color, c: EsquemaRo): FilaDeT
         else -> partes.joinToString(" · ")
     }.replaceFirstChar { it.uppercase() }
     val lleno = (peso ?: 0) >= 70
-    return FilaDeTablero(p.claseNombre, linea, if (sinMunicion) c.rojo else c.tinta2, listOf(((peso ?: 0) / 100f) to if (lleno) c.ambar else c.apagado),
+    return FilaDeTablero(p.claseNombre, linea, when { p.municionTrabada -> c.rojo; sinMunicion -> c.ambar; else -> c.tinta2 }, listOf(((peso ?: 0) / 100f) to if (lleno) c.ambar else c.apagado),
         peso?.let { "$it %" } ?: "—", "peso", if (lleno) c.ambar else c.tinta, color)
 }
 
@@ -391,7 +400,7 @@ private fun FilaTablero(p: VistaPersonaje, f: FilaDeTablero, alTocar: () -> Unit
                 Texto(p.nombre, letra(15f, 600, c.tinta), Modifier.weight(1f, fill = false), lineas = 1)
                 if (f.sub.isNotBlank()) Texto(f.sub, letra(12f, 500, c.tinta3), Modifier.weight(1f, fill = false), lineas = 1)
             }
-            Texto(f.linea2, letra(13f, 500, f.tinta2), lineas = 1)
+            Texto(f.linea2, letra(13f, 500, f.tinta2, alto = 1.3f), lineas = 2)
             f.barras.forEach { (fr, color) ->
                 Barra(fr, alto = 4f, radio = 2f, color = color, carril = c.divisor, curva = FastOutSlowInEasing, redondoRelleno = false)
             }
@@ -422,6 +431,8 @@ private fun TableroDeMisiones(v: VistaApp, nav: EstadoNav) {
                 Texto(listOfNotNull(if (n == 0) "sin misiones" else if (n == 1) "1 misión" else "$n misiones",
                     listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista" else "$it listas" }).joinToString(" · "),
                     letra(12.5f, 500, if (listas > 0) c.oro else c.tinta3), Modifier.weight(1f), lineas = 1)
+                // Su piloto en pausa (v1.270): sus misiones no avanzan hasta que lo sigas (en su ficha, «Piloto»).
+                if (p.piloto?.pausado == true && p.piloto.enCola > 0) PildoraTexto("Piloto en pausa", c.ambar)
                 Icono("chevron-right", c.apagado2, 15f, trazo = 2.5f)
             }
             p.misiones.forEach { m ->
@@ -529,7 +540,7 @@ private fun TarjetaAhora(v: VistaApp) {
     val a = v.ahora
     Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 8f) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val rot = if (a == null) "LO DEL GRUPO" else "AHORA · " + a.fuente.texto.uppercase() + (a.de?.let { " DE ${it.uppercase()}" } ?: "")
+            val rot = if (a == null) (if (v.juego?.elegido == 1) "LO DE TODOS" else "LO DEL GRUPO") else "AHORA · " + a.fuente.texto.uppercase() + (a.de?.let { " DE ${it.uppercase()}" } ?: "")
             Texto(rot, letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
             when {
                 a == null -> Unit
@@ -555,7 +566,11 @@ private fun TarjetaAhora(v: VistaApp) {
         val dps = v.personajes.mapNotNull { it.combate?.takeIf { k -> k.medido && !k.terminada }?.danoSeg }.takeIf { it.isNotEmpty() && !v.pausados }?.sum()
         val botin = v.personajes.mapNotNull { it.resumen.botinHoy }.takeIf { it.isNotEmpty() }?.sum()
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Total(exp?.let { (if (expAprox) "≈" else "") + cifraCorta(it) } ?: "—", if (v.personajes.size > 1) "EXP del grupo/h" else "EXP/h", c.tinta, Modifier.weight(1f))
+            Total(exp?.let { (if (expAprox) "≈" else "") + cifraCorta(it) } ?: "—", when {
+                v.personajes.size <= 1 -> "EXP/h"
+                v.juego?.elegido == 1 -> "EXP de todos/h"
+                else -> "EXP del grupo/h"
+            }, c.tinta, Modifier.weight(1f))
             Total(dps?.let { cifraCorta(it.toDouble()) } ?: "—", "daño/s", c.tinta, Modifier.weight(1f))
             Total(botin?.let { cifraCorta(it.toDouble()) + " z" } ?: "—", "botín de hoy", c.oro, Modifier.weight(1f))
         }

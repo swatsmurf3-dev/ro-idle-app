@@ -9243,6 +9243,147 @@ Mientras caza:
 - El núcleo entero, junto con la v1.268: 214 archivos de prueba, 1.252 pruebas, todas bien.
 - La app (pantallas y Robolectric): con el workflow «Pruebas» de la rama.
 
+## El foco en cada personaje (v1.270, 18-dic-2026)
+
+**Pedido** (Angel): «Necesito que redisepes el ui/ux de la app para tener un mejor control y enfoque de cada personaje con todo lo nuevo,
+quiero algo compacto Pero donde pueda visualizar la información bieb».
+
+Y mientras se hacía: «Porque necesitarían mi atención para comprar balas? Si ya lo hacen solos?».
+
+### Lo que pasaba
+
+- **Para pasar de un personaje a otro** había que subir hasta los botones de arriba de la ficha o volver a Grupo.
+- **Lo que se controla de cada uno estaba repartido:**
+  - «Cómo juega» (v1.269), con sus botones debajo de «Haciendo ahora»;
+  - «Pausar» su piloto, dentro de Misiones;
+  - su mapa, en Mapas;
+  - «Jugar a mano», al final de todo.
+- **La ficha era larga.** Tenía la cabecera, «Haciendo ahora» aparte (con la misión, el mapa, el peso y lo de hoy) y ocho partes
+  plegables, una debajo de otra. Misiones y Equipo venían abiertas, así que para ver la build había que bajar toda la ficha.
+- **Avisos por lo que la app ya hace sola:**
+  - «Se quedó sin balas · Comprar balas» salía apenas la munición llegaba a 0, aunque la app ya fuera a comprarla (la revisa cada 30 s y va
+    sola a la tienda). Además lo pintaba detenido, en rojo.
+  - «Le quedan pocas pociones · Ir a la tienda» salía justo cuando la app ya va sola a reponer: con menos de 8 pociones o de lo que gasta
+    en 20 min (`Tienda.umbralDeViaje`).
+  - Las dos contaban en «Necesita tu atención».
+
+### Qué cambia
+
+**1. La barra del grupo** (`BarraDelGrupo`). Con más de un personaje queda fija arriba en Grupo y en la ficha, como la ventana del grupo
+del juego:
+- «Todos» abre el tablero de Grupo y muestra cuántas cosas esperan tu atención.
+- Cada personaje tiene su marco: el retrato con el color de su estado, su nombre y su HP debajo.
+- Un punto si algo espera de él: rojo si está parado, ámbar si tiene un aviso, verde si tiene misiones para entregar.
+- Con «Juntos en grupo», la marca violeta de «Por su cuenta» en el que no va con el grupo.
+- Un toque abre su ficha en la parte que estabas mirando, para comparar lo mismo de uno y de otro (el equipo de Arkan y el de Bruma).
+- Con 5 personajes o más, la barra se desliza y el elegido queda a la vista (al medio si se puede).
+
+**2. La ficha, en una pantalla** (`PantallaPersonaje`). Lo de cada uno va arriba y se abre una parte a la vez.
+
+- **La cabecera** junta la de antes con «Haciendo ahora»:
+  - su clase, si es tu principal o qué acompañante, y su EXP por hora;
+  - lo que hace, con el riesgo del mapa;
+  - la misión que lleva: la de su piloto o la que caza el grupo («Ayuda a Arkan» o «Con el grupo»), con cuánto lleva, su barra y lo que
+    falta (un toque abre Misiones);
+  - el nivel y la clase con su barra (el nivel en ámbar si va 10 o más atrás), HP y SP;
+  - sus pociones con cuánto le duran, su peso y su zeny.
+- **Debajo, el aviso**, si hay uno que necesite algo de ti.
+- **El control**, tres cuadros que se tocan:
+
+  | Cuadro | Qué muestra | Un toque |
+  | --- | --- | --- |
+  | Juega | Con el grupo, Por su cuenta o (la principal sola) Sin grupo | Con «Juntos en grupo», deja al acompañante por su cuenta o lo devuelve al grupo. En la principal y con «Cada uno por su cuenta», lleva a Ajustes |
+  | Piloto | Cuántas misiones lleva, En pausa (en ámbar) o Sin misiones | Lo pausa o lo reanuda. Sin misiones, abre Misiones para darle una con «Hacer» |
+  | Lo juega | La app | Abre «Jugar a mano», con su pregunta de antes |
+
+  - Sin conectar queda solo «Juega», a lo ancho.
+  - A mano, ninguno: el aviso ya tiene «Volver al automático».
+  - «Por su cuenta» y lo elegido van en violeta. El oro queda para el zeny, el refino y los premios.
+- **Su mapa:** dónde caza y quién lo eligió (con el grupo, lo elige la app, lo fijaste); un toque abre Mapas con sus números. Por su cuenta
+  dice por qué está ahí, con «Ir» al mapa que le conviene o «Soltar» el que le fijaste, al lado del texto.
+- **Las partes**, en una cuadrícula de 3 × 3, cada una con su dato:
+
+  | Parte | Su dato |
+  | --- | --- |
+  | Hoy | La EXP de hoy |
+  | Misiones | Cuántas lleva o cuántas están listas para entregar |
+  | Equipo | El refino del arma, las mejoras, las ranuras vacías o «sin munición» |
+  | Pase | Su nivel del Pase de Batalla |
+  | Build | Los puntos libres o hasta qué nivel va |
+  | Habilidades | Cuántas usa |
+  | Mochila | El peso |
+  | Daño | El daño por segundo, o la cura |
+  | Bot | El bot del juego: sus habilidades o «sin guardar» |
+
+  - Un punto marca lo que espera algo:
+    - verde, las misiones listas;
+    - ámbar, una ranura vacía, los puntos libres, el peso de 70 % o más, el bot sin guardar o la munición que va a comprar;
+    - violeta, una mejora del equipo;
+    - oro, un premio del Pase;
+    - rojo, las muertes en el combate o la munición que no puede comprar.
+  - La parte elegida se abre debajo, en violeta. Sigue elegida al pasar a otro personaje.
+  - «Hoy» es lo que antes estaba en «Haciendo ahora»: lo que hace, el mapa, la munición y los números de hoy.
+- En Misiones, la línea de su piloto no se repite si la misión ya lo dice.
+- La ficha de quien juega solo, sin otros personajes, tiene «‹ Grupo» arriba. Con más de uno, la barra del grupo.
+
+**3. Grupo:**
+- Debajo del nombre del grupo, cómo juegan: «cada uno por su cuenta» o cuántos van por su cuenta.
+- Con «Cada uno por su cuenta», «Lo de todos» y «EXP de todos/h», en vez de «Lo del grupo» y «EXP del grupo/h».
+- En el tablero de Misiones, «Piloto en pausa» al lado del que lo tiene pausado con misiones en cola.
+- La segunda línea de cada fila del tablero llega a dos renglones: antes cortaba los nombres de los mapas.
+
+**4. Los avisos, solo por lo que la app no puede hacer sola:**
+- **La munición** (`EstadoMunicion.bloqueo`, `ServicioCaza.municionBloqueada`). Al revisar la munición, la app anota por qué no puede
+  comprarla, o nada si puede:
+  - ninguna tienda que conozca la vende;
+  - la tienda no vende una que hiera a los monstruos del mapa;
+  - le falta zeny o peso para comprar la que sirve.
+
+  Sin munición y yendo a comprarla, queda en ámbar: «Sin balas: va a comprar», sin aviso, fuera de «Necesita tu atención» y con «sin
+  munición» en ámbar en la ficha y en el tablero. Solo si no puede comprarla queda detenido, en rojo, con el aviso «Vesper se quedó sin
+  balas: le falta zeny o peso para comprar Bala de plata.» y «Probar de nuevo», que vuelve a revisar ya.
+- **Las pociones:** «Pocas pociones» ya no es un aviso, porque la app va sola a reponer en ese mismo punto. «Sin pociones» sigue.
+
+**5. Las capturas** (`CapturasTest`, 64). Las de la ficha con cada parte abierta, y las nuevas:
+- Bruma por su cuenta: con el mapa que le conviene, con el que le fijaste, y Lumen jugado a mano;
+- «Cada uno por su cuenta»;
+- seis personajes, con la barra deslizándose;
+- Vesper yendo a comprar balas.
+
+El workflow «Pruebas» las sube como artefacto (`capturas`, 7 días) para verlas sin compilar.
+
+### Lo que queda
+
+- Con 5 personajes o más no se ven todos a la vez: hay que deslizar la barra (el elegido queda a la vista).
+- Si el viaje a la tienda de munición falla una y otra vez por algo que la app no reconoce, sigue diciendo «va a comprar». Actividad
+  cuenta cada intento.
+- El dato de cada parte es corto. Lo demás está al abrirla.
+
+### Comprobar en vivo
+
+- Con 2 a 4 personajes: la barra queda arriba al bajar la ficha. Con Equipo abierto, tocar a otro: se abre su ficha en Equipo.
+- En la ficha de un acompañante con «Juntos en grupo», tocar «Juega»: pasa a «Por su cuenta» (violeta) y la barra lo marca. Volver a
+  tocar: vuelve con el grupo.
+- Tocar «Piloto» con misiones: «En pausa» en ámbar, y en Grupo › Misiones, «Piloto en pausa». Volver a tocar: sigue.
+- Tocar «Lo juega»: sale la pregunta de «Jugar a mano»; «Cancelar» no cambia nada.
+- Un Pistolero sin balas y con zeny: «Sin balas: va a comprar» en ámbar, sin aviso, y en Actividad la compra. Sin zeny para comprarlas:
+  rojo, el aviso con el motivo y «Probar de nuevo».
+
+### Comprobado
+
+- La app (pantallas y Robolectric), 101 pruebas, todas bien:
+  - `CapturasTest`, 64;
+  - `AppRealTest`, 17 (recorre las nueve partes de la ficha);
+  - `VentaTest`, 10;
+  - `BuildQuitadaV263Test`, 4;
+  - `MapaFijadoTest`, 3;
+  - `PantallaConVisualesTest`, 3.
+- Las capturas, mirando una por una:
+  - Arkan, Bruma, Vesper y Lumen con cada parte;
+  - Vesper sin poder comprar balas (rojo, con el motivo) y yendo a comprarlas (ámbar, sin aviso: «Necesita tu atención» baja de 4 a 3);
+  - «Cada uno por su cuenta» y seis personajes.
+- El núcleo no cambia en esta versión.
+
 ## Los agresivos que el bot ignora (v1.271, 18-dic-2026)
 
 **Pedido** (Angel): «Debes hacer mucho más inteligente el bot.... Entiendo que ignore mounstros y se centre en el indicado o en lo que

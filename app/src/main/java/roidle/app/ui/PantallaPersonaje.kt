@@ -1,12 +1,6 @@
 package roidle.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,12 +8,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -36,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,10 +48,13 @@ fun Modifier.sangrado(lados: Dp): Modifier = this.layout { m, k ->
 }
 
 /**
- * La ficha de un personaje (v1.265): todo lo suyo en una sola página, sin pestañas adentro. Arriba, quién es y cómo está (nivel, clase, HP
- * y SP con lo que falta para subir y las pociones), su aviso y lo que hace ahora; después sus misiones y su equipo, abiertos, y lo demás
- * (pase, build, habilidades, mochila, daño y su bot del juego) en partes que se abren con un toque, cada una con su resumen. Se cambia de
- * personaje arriba sin volver a Grupo.
+ * La ficha de un personaje (v1.270, «Foco»). Arriba, quién es y cómo está en una sola tarjeta: lo que hace (con el riesgo del mapa), la
+ * misión que lleva y lo que le falta, el nivel y la clase (con cuándo sube), HP y SP, sus pociones, su peso y su zeny. Debajo, su aviso y su
+ * Control: cómo juega (con el grupo o por su cuenta), su piloto de misiones, quién lo juega (la app o tú, a mano) y su mapa (con «Ir» al que
+ * le conviene y «Soltar» el que le fijaste). Después, sus partes en una cuadrícula, cada una con su dato, y la elegida abierta debajo. Se
+ * pasa a otro con la barra del grupo, arriba, y la parte elegida sigue abierta: así se compara lo mismo de cada uno. En la v1.265 era una
+ * página larga (la cabecera, «Haciendo ahora», «Cómo juega» con tres botones, ocho partes plegables y los botones de abajo) y lo que se
+ * controla de cada uno quedaba repartido entre ellas.
  */
 @Composable
 fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
@@ -62,113 +64,100 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
     val color = if (!p.conectado) c.apagado else colorDeEstado(estado, c)
     // Si se pidió bajar a una parte que este personaje no tiene (un pase), que no quede pendiente para después.
     LaunchedEffect(nav.enfocar) { if (nav.enfocar != null) { delay(1500); nav.enfocar = null } }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.heightIn(min = 44.dp).padding(top = 4.dp).clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.GRUPO) }
-            .padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Icono("chevron-left", c.tinta2, 18f, trazo = 2.4f)
-            Texto("Grupo", letra(14f, 600, c.tinta2), lineas = 1)
+    Column(Modifier.padding(top = if (v.personajes.size > 1) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Con uno solo no hay barra del grupo arriba: se vuelve con «‹ Grupo».
+        if (v.personajes.size <= 1) {
+            Row(Modifier.heightIn(min = 44.dp).padding(top = 4.dp).clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.GRUPO) }
+                .padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icono("chevron-left", c.tinta2, 18f, trazo = 2.4f)
+                Texto("Grupo", letra(14f, 600, c.tinta2), lineas = 1)
+            }
         }
-        if (v.personajes.size > 1) SelectorDePersonaje(v, p, nav)
         Entrada(p.clave, 250) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CabeceraDeFicha(p, pausado, color, v.personajes.mapNotNull { it.nivelBase }.maxOrNull())
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CabeceraDeFicha(v, p, pausado, color, nav)
                 p.aviso?.takeIf { !pausado }?.let { FranjaAviso(p, it, control, nav) }
-                TarjetaHaciendoAhora(v, p, pausado)
-                TarjetaComoJuega(p, control, nav)
-                PartesDeLaFicha(p, pausado, control, nav)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // «Volver al automático» ya está en su aviso (lo juegas a mano).
-                    if (p.conectado) BotonSecundario("Jugar a mano", Modifier.weight(1f), alto = 46f, tam = 13.5f) { nav.aviso.mostrar(control.jugarAMano(p.clave)) }
-                    BotonSecundario("Copiar informe", Modifier.weight(1f), alto = 46f, tam = 13.5f, icono = "copy") { nav.aviso.mostrar(control.copiarRegistro()) }
-                }
+                ControlDeFicha(v, p, control, nav)
+                PartesDeLaFicha(v, p, pausado, control, nav)
+                BotonSecundario("Copiar informe", Modifier.fillMaxWidth(), alto = 44f, tam = 13.5f, icono = "copy") { nav.aviso.mostrar(control.copiarRegistro()) }
             }
         }
     }
 }
 
-/** Los del grupo, para pasar de uno a otro sin volver a Grupo (con el punto de su estado). */
-@Composable
-private fun SelectorDePersonaje(v: VistaApp, p: VistaPersonaje, nav: EstadoNav) {
-    val c = ro
-    val largo = v.personajes.maxOf { it.nombre.length }
-    val porFila = when { v.personajes.size <= 4 && largo <= 7 -> v.personajes.size; largo <= 9 -> 3; else -> 2 }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        v.personajes.chunked(porFila).forEach { fila ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                fila.forEach { x ->
-                    val elegido = x.clave == p.clave
-                    val punto = when {
-                        !x.conectado -> c.apagado
-                        v.pausados -> c.ambar
-                        x.aviso != null && x.estado != EstadoPj.DETENIDO -> c.ambar
-                        else -> colorDeEstado(x.estado, c)
-                    }
-                    Row(Modifier.weight(1f).heightIn(min = 46.dp).background(if (elegido) c.acentoFondo else c.superficie, redondo(12f))
-                        .marco(if (elegido) c.acento else c.borde, redondo(12f)).clip(redondo(12f))
-                        .clickable(remember { MutableInteractionSource() }, null) { nav.elegido = x.clave; nav.detalle = null }.padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
-                        Box(Modifier.size(8.dp).background(punto, CircleShape))
-                        Texto(x.nombre, letra(13.5f, 600, if (elegido) c.tinta else c.tintaSuave), Modifier.weight(1f, fill = false), lineas = 1)
-                    }
-                }
-                repeat(porFila - fila.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
+// ── La cabecera ─────────────────────────────────────────────────────────────────────────────
 
-/** Quién es, cómo está y sus cuatro barras: nivel y clase (con cuándo sube), HP (con sus pociones) y SP. */
+/**
+ * Quién es y cómo está, en una sola tarjeta (v1.270; antes la cabecera y «Haciendo ahora», aparte): su clase y si es tu principal o qué
+ * acompañante, la EXP por hora, la franja de lo que hace (con el riesgo del mapa), la misión que lleva (la de su piloto o la del grupo, con
+ * lo que lleva y lo que falta; un toque abre Misiones), el nivel y la clase con su barra, HP y SP, y sus pociones, su peso y su zeny.
+ */
 @Composable
-private fun CabeceraDeFicha(p: VistaPersonaje, pausado: Boolean, color: Color, maxNv: Int?) {
+private fun CabeceraDeFicha(v: VistaApp, p: VistaPersonaje, pausado: Boolean, color: Color, nav: EstadoNav) {
     val c = ro
-    Tarjeta(relleno = PaddingValues(14.dp), espacio = 12f) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Retrato(p.icono, color, 52f)
+    val r = p.resumen
+    val maxNv = v.personajes.mapNotNull { it.nivelBase }.maxOrNull()
+    Tarjeta(relleno = PaddingValues(12.dp), espacio = 10f) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Retrato(p.icono, color, 46f)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Texto(p.nombre, cifra(24f, c.tinta, peso = 700), lineas = 1)
-                val rol = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, if (p.ranura == null) "tu principal" else "acompañante ${p.ranura + 1}",
-                    if (p.aMano) "a mano" else null).joinToString(" · ")
-                Texto(rol, letra(13f, 500, c.tinta2), lineas = 1)
+                Texto(p.nombre, cifra(21f, c.tinta, peso = 700), lineas = 1)
+                val rol = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, if (p.ranura == null) "tu principal" else "acompañante ${p.ranura + 1}")
+                    .joinToString(" · ")
+                Texto(rol, letra(12.5f, 500, c.tinta2), lineas = 1)
             }
             val exp = p.expHora.takeIf { it.isNotBlank() && it != "—" && !pausado && p.conectado }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Texto(exp?.let { if (p.expCalculada) "≈$it" else it } ?: "—", cifra(18f, c.tinta, cifras = true), lineas = 1)
                 Texto(when { pausado -> "en pausa"; exp == null -> if (p.expMidiendo && p.conectado) "midiendo" else "sin EXP"; else -> "EXP/h" },
-                    letra(11.5f, 500, c.tinta3), lineas = 1)
+                    letra(12f, 500, c.tinta3), lineas = 1)
             }
         }
+        // Lo que hace, con el riesgo del mapa donde caza.
         val frase = when {
             p.aMano -> "Lo juegas a mano"
             !p.conectado -> p.frase.ifBlank { "Sin conectar" }
             pausado -> "En pausa"
-            else -> listOfNotNull(p.frase.takeIf { it.isNotBlank() }, p.combate?.ahora?.takeIf { !p.frase.contains(it, ignoreCase = true) }).joinToString(" · ")
+            else -> listOfNotNull(p.frase.takeIf { it.isNotBlank() }, p.combate?.ahora?.takeIf { !p.frase.contains(it, ignoreCase = true) })
+                .joinToString(" · ")
         }
-        Row(Modifier.fillMaxWidth().background(color.al(0.12f), redondo(10f)).padding(horizontal = 10.dp, vertical = 8.dp),
+        Row(Modifier.fillMaxWidth().background(color.al(0.12f), redondo(10f)).padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).background(color, CircleShape))
-            Texto(frase, letra(13.5f, 600, color, alto = 1.3f), Modifier.weight(1f), lineas = 2)
+            Texto(frase.ifBlank { "—" }, letra(13.5f, 600, color, alto = 1.3f), Modifier.weight(1f), lineas = 2)
+            r.riesgo?.takeIf { p.conectado && !pausado && !p.aMano && p.estado != EstadoPj.DETENIDO }?.let { PildoraTexto(it.texto, colorDeRiesgo(it, c)) }
         }
+        misionQueLleva(v, p, pausado)?.let { m -> LineaDeMision(m) { nav.seccion = Seccion.MISIONES; nav.enfocar = Seccion.MISIONES } }
         val atras = if (p.nivelBase != null && maxNv != null) maxNv - p.nivelBase else 0
         val sube = p.subeEn.takeIf { it.isNotBlank() && it != "—" }?.let { s ->
             if (pausado) "en pausa" else if (s.firstOrNull()?.isDigit() == true || s.startsWith("~") || s.startsWith("≈")) "sube en $s" else s
         }
-        val pocion = p.resumen.pocion?.let { po -> "${po.nombre} ×${miles(po.cantidad.toLong())}" + (po.dura?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             BarraDeFicha("Nivel ${p.nivelBase ?: "—"}", p.basePct?.let { "$it %" } ?: "—", (p.basePct ?: 0) / 100f,
                 if (atras >= NIVELES_ATRAS) c.ambar else c.verde,
-                listOfNotNull(if (atras >= NIVELES_ATRAS) "$atras atrás" else null, sube).joinToString(" · "), Modifier.weight(1f))
+                listOfNotNull(if (atras >= NIVELES_ATRAS) "$atras atrás" else null, sube).joinToString(" · "), Modifier.weight(1f),
+                if (atras >= NIVELES_ATRAS) c.ambar else c.tinta3)
             BarraDeFicha("Clase ${p.nivelClase ?: "—"}", p.clasePct?.let { "$it %" } ?: "—", (p.clasePct ?: 0) / 100f, c.verde, "", Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            BarraDeFicha("HP", if (p.hpMax > 0) "${miles(p.hp)}/${miles(p.hpMax)}" else "—", fraccion(p.hp, p.hpMax), c.vida, pocion ?: "sin pociones de HP",
-                Modifier.weight(1f))
+            BarraDeFicha("HP", if (p.hpMax > 0) "${miles(p.hp)}/${miles(p.hpMax)}" else "—", fraccion(p.hp, p.hpMax), c.vida, "", Modifier.weight(1f))
             BarraDeFicha("SP", if (p.spMax > 0) "${miles(p.sp)}/${miles(p.spMax)}" else "—", fraccion(p.sp, p.spMax), c.azul, "", Modifier.weight(1f))
+        }
+        // Lo que lleva encima: la poción (y cuánto le dura), el peso y el zeny.
+        Row(Modifier.fillMaxWidth().background(c.superficieAlta, redondo(10f)).padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val po = r.pocion
+            val dura = po?.dura?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+            DatoChico(po?.nombre ?: "Pociones de HP", po?.let { "×${miles(it.cantidad.toLong())}$dura" } ?: "ninguna", Modifier.weight(1.4f),
+                if (po == null) c.tinta2 else c.tinta)
+            DatoChico("Peso", r.pesoPct?.let { "$it %" } ?: "—", Modifier.weight(0.75f), if ((r.pesoPct ?: 0) >= 70) c.ambar else c.tinta)
+            DatoChico("Zeny", r.zeny?.let { cifraCorta(it.toDouble()) + " z" } ?: "—", Modifier.weight(1f), c.oro)
         }
     }
 }
 
 @Composable
-private fun BarraDeFicha(rotulo: String, valor: String, fr: Float, color: Color, nota: String, modifier: Modifier) {
+private fun BarraDeFicha(rotulo: String, valor: String, fr: Float, color: Color, nota: String, modifier: Modifier, colorNota: Color = ro.tinta3) {
     val c = ro
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -177,33 +166,457 @@ private fun BarraDeFicha(rotulo: String, valor: String, fr: Float, color: Color,
             Texto(valor, cifra(13f, c.tinta, cifras = true, peso = 500), Modifier.alignByBaseline(), lineas = 1)
         }
         Barra(fr, alto = 5f, radio = 3f, color = color, carril = c.divisor, duracion = 800, redondoRelleno = false)
-        if (nota.isNotBlank()) Texto(nota, letra(11.5f, 500, c.tinta3), lineas = 1)
+        if (nota.isNotBlank()) Texto(nota, letra(12f, 500, colorNota), lineas = 1)
+    }
+}
+
+/** Un dato chico de la cabecera: su rótulo arriba y la cifra debajo. */
+@Composable
+private fun DatoChico(rotulo: String, valor: String, modifier: Modifier, color: Color) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Texto(rotulo, letra(12f, 500, ro.tinta3), lineas = 1)
+        Texto(valor, cifra(14.5f, color, cifras = true), lineas = 1)
+    }
+}
+
+/** La misión que lleva ahora (la de su piloto o la que caza el grupo), para la cabecera. */
+private class MisionLlevada(
+    val icono: String, val titulo: String, val cuanto: String?, val fraccion: Float?, val falta: String?, val quien: String,
+)
+
+/** Lo que caza ahora: la misión de su piloto o, si va con el grupo, la que caza el grupo (con a quién ayuda); null si no caza nada de eso. */
+private fun misionQueLleva(v: VistaApp, p: VistaPersonaje, pausado: Boolean): MisionLlevada? {
+    if (!p.conectado || pausado || p.aMano || p.estado == EstadoPj.DETENIDO) return null
+    val suya = p.misiones.firstOrNull { it.piloto == PilotoMision.HACIENDO }
+    if (suya != null) {
+        val o = suya.objetivos.firstOrNull { !it.completo } ?: suya.objetivos.firstOrNull()
+        val conCifras = o?.takeIf { it.actual != null && it.total != null && it.total > 0 }
+        return MisionLlevada(if (suya.id == "historia") "book-open" else "scroll-text", suya.nombre,
+            conCifras?.let { "${miles(it.actual!!)}/${miles(it.total!!)}" } ?: suya.takeIf { it.meta > 1 }?.let { "${it.progreso}/${it.meta}" },
+            conCifras?.fraccion ?: suya.takeIf { it.meta > 1 }?.let { it.progreso.toFloat() / it.meta }, o?.falta,
+            if (p.ranura == null) "La hace el piloto" else "La hace su piloto")
+    }
+    val g = v.ahora?.takeIf { !it.pausado && p.porSuCuenta?.independiente != true } ?: return null
+    val ayuda = g.de?.takeIf { it != p.nombre }
+    val que = if (g.fuente == FuenteCaza.MISION || g.fuente == FuenteCaza.HISTORIA) g.titulo else "${g.fuente.texto}: ${g.titulo}"
+    val o = g.objetivos.firstOrNull { !it.completo } ?: g.objetivos.firstOrNull()
+    val conCifras = o?.takeIf { it.actual != null && it.total != null && it.total > 0 }
+    return MisionLlevada(g.fuente.icono, que, conCifras?.let { "${miles(it.actual!!)}/${miles(it.total!!)}" }, conCifras?.fraccion, o?.falta,
+        if (ayuda != null) "Ayuda a $ayuda" else "Con el grupo")
+}
+
+/** La misión que lleva, en la cabecera: su nombre, cuánto lleva con su barra, quién la hace y lo que falta. Un toque abre Misiones. */
+@Composable
+private fun LineaDeMision(m: MisionLlevada, alTocar: () -> Unit) {
+    val c = ro
+    Row(Modifier.fillMaxWidth().clip(redondo(10f)).filaTocable(alTocar = alTocar).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(32.dp).background(c.acento.al(0.14f), redondo(9f)), contentAlignment = Alignment.Center) { Icono(m.icono, c.acento, 16f) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Texto(m.titulo, letra(13.5f, 600, c.tinta), Modifier.weight(1f), lineas = 1)
+                m.cuanto?.let { Texto(it, letra(13f, 600, c.tinta, cifras = true), lineas = 1) }
+            }
+            if (m.fraccion != null) Barra(m.fraccion, alto = 4f, radio = 2f, color = c.acento, carril = c.divisor, curva = FastOutSlowInEasing, redondoRelleno = false)
+            Texto(listOfNotNull(m.quien, m.falta?.let { "faltan $it" }).joinToString(" · "), letra(12f, 500, c.tinta3), lineas = 1)
+        }
+        Icono("chevron-right", c.tinta3, 15f)
+    }
+}
+
+// ── El control de cada uno ──────────────────────────────────────────────────────────────────
+
+/** Un mando del Control: su icono, qué es, cómo está, su color y lo que hace un toque (null = solo muestra). */
+private class Mando(
+    val icono: String, val titulo: String, val valor: String, val color: Color, val resaltado: Boolean, val explica: String,
+    val alTocar: (() -> Unit)?,
+)
+
+/**
+ * Lo que se controla de cada uno (v1.270), junto y a la vista: cómo juega (con «Juntos en grupo», un toque lo deja por su cuenta o lo
+ * devuelve al grupo), su piloto de misiones (un toque lo pausa o lo reanuda), quién lo juega (la app o tú, a mano) y su mapa (un toque abre
+ * Mapas para él; por su cuenta, con «Ir» al que le conviene y «Soltar» el que le fijaste). Antes estaba repartido: «Cómo juega» con tres
+ * botones, «Pausar» dentro de Misiones y «Jugar a mano» al final de la ficha.
+ */
+@Composable
+private fun ControlDeFicha(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    // A mano, su aviso ya lo dice todo (con «Volver al automático»): la app no lo mueve, no hay nada más que mandar.
+    if (p.aMano) return
+    val mandos = listOfNotNull(mandoDeJuego(v, p, control, nav, c), mandoDePiloto(p, control, nav, c), mandoDeQuienJuega(p, control, nav, c))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (mandos.size) {
+            0 -> Unit
+            1 -> MandoDeFicha(mandos[0], Modifier.fillMaxWidth(), aLoAncho = true)
+            else -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                mandos.forEach { MandoDeFicha(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        }
+        TarjetaDelMapa(v, p, control, nav)
+    }
+}
+
+/** Cómo juega: un acompañante, con el grupo o por su cuenta (con «Juntos en grupo», un toque lo cambia); la principal, cómo juegan tus cuentas. */
+private fun mandoDeJuego(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav, c: EsquemaRo): Mando? {
+    val s = p.porSuCuenta
+    if (s == null) {
+        // La principal: cómo juegan tus cuentas (Ajustes). Un acompañante sin esto (a mano), nada.
+        if (p.ranura != null) return null
+        val j = v.juego ?: return null
+        return Mando(if (j.elegido == 1) "user" else "users", "Juega", when (j.elegido) { 1 -> "Por su cuenta"; 2 -> "Sin grupo"; else -> "Con el grupo" },
+            c.acento, false, "Cómo juegan tus cuentas: se cambia en Ajustes") { nav.ir(Pestana.AJUSTES) }
+    }
+    val suya = s.independiente || s.marcado
+    val valor = if (suya) "Por su cuenta" else "Con el grupo"
+    if (!s.sePuedeMarcar) {
+        // «Cada uno por su cuenta»: juegan todos así (se cambia en Ajustes); no se resalta, es lo de todos.
+        return Mando("user", "Juega", valor, c.acento, false, "Juegan todos por su cuenta: se cambia en Ajustes") {
+            nav.aviso.mostrar("Juegan todos por su cuenta: se cambia en Ajustes › Cómo juegan tus cuentas.")
+            nav.ir(Pestana.AJUSTES)
+        }
+    }
+    return Mando(if (suya) "user" else "users", "Juega", valor, c.acento, suya,
+        if (suya) "Toca para que vuelva con el grupo" else "Toca para que juegue por su cuenta") {
+        nav.aviso.mostrar(control.porSuCuenta(p.clave, !s.marcado))
+    }
+}
+
+/** Su piloto de misiones: un toque lo pausa o lo reanuda; sin misiones, abre Misiones (para darle una con «Hacer»). */
+private fun mandoDePiloto(p: VistaPersonaje, control: ControlUi, nav: EstadoNav, c: EsquemaRo): Mando? {
+    val pv = p.piloto ?: return null
+    val abrirMisiones = { nav.seccion = Seccion.MISIONES; nav.enfocar = Seccion.MISIONES }
+    return when {
+        pv.pausado -> Mando("pause", "Piloto", "En pausa", c.ambar, true, "Toca para que siga") {
+            nav.aviso.mostrar(control.pausarPiloto(p.clave, false))
+        }
+        pv.enCola > 0 -> Mando("play", "Piloto", if (pv.enCola == 1) "1 misión" else "${pv.enCola} misiones", c.acento, false, "Toca para pausarlo") {
+            nav.aviso.mostrar(control.pausarPiloto(p.clave, true))
+        }
+        else -> Mando("scroll-text", "Piloto", "Sin misiones", c.tinta2, false, "Toca para ver sus misiones", abrirMisiones)
+    }
+}
+
+/** Quién lo juega: la app (un toque abre «Jugar a mano»; a mano, su aviso lo devuelve al automático). */
+private fun mandoDeQuienJuega(p: VistaPersonaje, control: ControlUi, nav: EstadoNav, c: EsquemaRo): Mando? {
+    if (!p.conectado) return null
+    return Mando("bot", "Lo juega", "La app", c.verde, false, "Toca para jugarlo a mano") { nav.aviso.mostrar(control.jugarAMano(p.clave)) }
+}
+
+/**
+ * Un mando: el icono en su cuadro, qué es y cómo está (resaltado con su color si no es lo de siempre). [aLoAncho]: es el único (sin
+ * conectar, solo «Juega»): en una fila, con el icono a la izquierda.
+ */
+@Composable
+private fun MandoDeFicha(m: Mando, modifier: Modifier, aLoAncho: Boolean = false) {
+    val c = ro
+    val forma = redondo(12f)
+    val base = modifier.background(if (m.resaltado) m.color.al(0.10f) else c.superficie, forma)
+        .marco(if (m.resaltado) m.color.al(0.5f) else c.borde, forma).clip(forma)
+        .then(if (m.alTocar != null) Modifier.filaTocable(alTocar = m.alTocar) else Modifier)
+        .semantics(mergeDescendants = true) { contentDescription = "${m.titulo}: ${m.valor}. ${m.explica}" }
+    val icono = @Composable {
+        Box(Modifier.size(28.dp).background(m.color.al(0.15f), redondo(8f)), contentAlignment = Alignment.Center) { Icono(m.icono, m.color, 16f) }
+    }
+    if (aLoAncho) {
+        Row(base.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            icono()
+            Texto(m.titulo, letra(12.5f, 500, c.tinta3), lineas = 1)
+            Texto(m.valor, letra(13.5f, 600, if (m.resaltado) m.color else c.tinta), Modifier.weight(1f), lineas = 1)
+            if (m.alTocar != null) Icono("chevron-right", c.tinta3, 15f)
+        }
+        return
+    }
+    Column(base.heightIn(min = 72.dp).padding(horizontal = 8.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+        icono()
+        Texto(m.titulo, letra(12f, 500, c.tinta3), lineas = 1, alinear = TextAlign.Center)
+        Texto(m.valor, letra(13.5f, 600, if (m.resaltado) m.color else c.tinta), lineas = 1, alinear = TextAlign.Center)
     }
 }
 
 /**
- * Lo que hace ahora (v1.265): lo que caza (su misión, la del grupo o lo que eligió el autopiloto) con cada objetivo y su barra, dónde (con
- * el riesgo), la munición que falta, el peso, el zeny y el botín de hoy, y lo de hoy (cuánto cazó, la EXP, los monstruos y las muertes).
+ * Su mapa (v1.270): dónde caza y quién lo elige (un toque abre Mapas con sus números). Por su cuenta, por qué está ahí, «Ir» al que le
+ * conviene y «Soltar» el que le fijaste.
  */
 @Composable
-private fun TarjetaHaciendoAhora(v: VistaApp, p: VistaPersonaje, pausado: Boolean) {
+private fun TarjetaDelMapa(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val s = p.porSuCuenta?.takeIf { it.independiente && p.conectado }
+    val mapa = p.resumen.mapa?.takeIf { p.conectado && !p.aMano }
+    val quien = when {
+        !p.conectado -> "sin conectar"
+        p.aMano -> "lo juegas tú"
+        s?.fijado != null -> "lo fijaste"
+        s != null -> "lo elige la app"
+        p.porSuCuenta != null -> "con el grupo"
+        v.juego?.elegido == 1 -> "lo elige la app"
+        else -> null
+    }
+    TarjetaLista {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).filaTocable { nav.elegido = p.clave; nav.mapaAbierto = -1; nav.ir(Pestana.MAPAS) }
+            .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val colorIcono = if (s?.fijado != null) c.acento else c.tinta2
+            Box(Modifier.size(32.dp).background(colorIcono.al(0.14f), redondo(9f)), contentAlignment = Alignment.Center) {
+                Icono("map-pin", colorIcono, 16f)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Texto("Mapa" + (quien?.let { " · $it" } ?: ""), letra(12f, 500, c.tinta3), lineas = 1)
+                Texto(mapa ?: "—", letra(14.5f, 600, c.tinta), lineas = 1)
+            }
+            Texto("Ver mapas", letra(13f, 600, c.enlace), lineas = 1)
+            Icono("chevron-right", c.enlace, 15f, trazo = 2.4f)
+        }
+        // Por su cuenta, por qué está ahí («Caza en …: rinde …», «Caza lo de su misión en …») y, al lado, «Ir» al que le conviene o
+        // «Soltar» el que le fijaste (lo dice el mismo texto: «Le conviene …», «Lo fijaste: …»).
+        if (s != null && (s.mapa != null || s.propuesto != null || s.fijado != null)) {
+            Row(Modifier.fillMaxWidth().padding(start = 54.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val texto = s.mapa ?: s.propuesto?.let { "Le conviene $it." } ?: s.fijado?.let { "Lo fijaste: se queda en $it hasta que lo sueltes." } ?: ""
+                Texto(texto, letra(12.5f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f), lineas = 3)
+                when {
+                    s.propuesto != null -> BotonPrincipal("Ir", Modifier.widthIn(min = 64.dp), alto = 40f, radio = 10f, tam = 13.5f) {
+                        nav.aviso.mostrar(control.irAlMapaPropuesto(p.clave))
+                    }
+                    s.fijado != null -> BotonSuave("Soltar", alto = 40f) { nav.aviso.mostrar(control.soltarMapa(p.clave)) }
+                }
+            }
+        }
+    }
+}
+
+// ── Las partes ──────────────────────────────────────────────────────────────────────────────
+
+/** El dato de una parte en la cuadrícula: el texto, su color (null = el de siempre) y un punto si algo espera (null = nada). */
+private class DatoDeParte(val texto: String, val color: Color? = null, val punto: Color? = null)
+
+/**
+ * Las partes de la ficha (v1.270): una cuadrícula con cada una y su dato (lo de hoy, las misiones y las listas, el equipo, el pase, la
+ * build, las habilidades, la mochila, el daño y su bot del juego) y la elegida abierta debajo. Antes eran ocho partes plegables, una debajo
+ * de otra, de 58 dp cada una cerrada.
+ */
+@Composable
+private fun PartesDeLaFicha(v: VistaApp, p: VistaPersonaje, pausado: Boolean, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val partes = Seccion.entries.filter { it != Seccion.PASE || p.pase != null }
+    val abierta = nav.seccion.takeIf { it in partes } ?: Seccion.MISIONES
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            partes.chunked(3).forEach { fila ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    fila.forEach { s -> CeldaDeParte(s, datoDeParte(s, p, pausado, c), s == abierta, Modifier.weight(1f).fillMaxHeight()) { nav.seccion = s } }
+                    repeat(3 - fila.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        ParteAbierta(abierta, v, p, pausado, control, nav)
+    }
+}
+
+/** Una parte en la cuadrícula: su nombre, su dato y, si algo espera, un punto; la elegida, en violeta. */
+@Composable
+private fun CeldaDeParte(s: Seccion, d: DatoDeParte, elegida: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+    val c = ro
+    val forma = redondo(12f)
+    Column(modifier.heightIn(min = 50.dp).background(if (elegida) c.acentoFondo else c.superficie, forma)
+        .marco(if (elegida) c.acento.al(0.8f) else c.borde, forma).clip(forma)
+        .clickable(remember { MutableInteractionSource() }, null, onClick = alTocar)
+        .semantics(mergeDescendants = true) { contentDescription = "${s.texto}: ${d.texto}" + if (elegida) ", abierta" else "" }
+        .padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Texto(s.corto, letra(13f, 600, if (elegida) c.acentoTinta else c.tinta), Modifier.weight(1f, fill = false), lineas = 1)
+            d.punto?.let { Box(Modifier.size(7.dp).background(it, CircleShape)) }
+        }
+        Texto(d.texto, letra(12f, 500, d.color ?: if (elegida) c.acentoTinta.al(0.8f) else c.tinta2, cifras = true), lineas = 1)
+    }
+}
+
+/** El dato de cada parte en la cuadrícula. */
+private fun datoDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean, c: EsquemaRo): DatoDeParte = when (s) {
+    Seccion.HOY -> p.hoy?.let { h ->
+        if (h.minutos <= 0 && h.exp <= 0) DatoDeParte("sin cazar") else DatoDeParte("+" + cifraCorta(h.exp.toDouble()) + " EXP")
+    } ?: DatoDeParte(if (p.conectado) "—" else "sin conectar")
+    Seccion.MISIONES -> {
+        val n = p.misiones.size
+        val listas = p.misiones.count { it.lista && it.entregable }
+        when {
+            listas > 0 -> DatoDeParte(if (listas == 1) "1 lista" else "$listas listas", c.verde, c.verde)
+            n > 0 -> DatoDeParte(if (n == 1) "1 en curso" else "$n en curso")
+            p.paraEmpezar.isNotEmpty() -> DatoDeParte("${p.paraEmpezar.size} para empezar")
+            else -> DatoDeParte("ninguna")
+        }
+    }
+    Seccion.EQUIPO -> {
+        val arma = p.equipo.firstOrNull { it.ranura == "Arma" && it.estado != EstadoFila.VACIO }
+        val mejoras = p.equipo.count { it.estado == EstadoFila.MEJORA }
+        val vacias = p.equipo.count { it.estado == EstadoFila.VACIO && it.ranura != "Munición" }
+        when {
+            p.equipo.isEmpty() -> DatoDeParte("—")
+            // Rojo solo si no puede comprarla sola (v1.270); mientras va a la tienda, ámbar.
+            p.resumen.municionFalta != null -> (if (p.municionTrabada) c.rojo else c.ambar).let { DatoDeParte("sin munición", it, it) }
+            vacias > 0 -> DatoDeParte(if (vacias == 1) "1 vacía" else "$vacias vacías", c.ambar, c.ambar)
+            mejoras > 0 -> DatoDeParte(if (mejoras == 1) "1 mejora" else "$mejoras mejoras", c.enlace, c.acento)
+            arma != null -> DatoDeParte("arma +${arma.refino}")
+            else -> DatoDeParte("al día")
+        }
+    }
+    Seccion.PASE -> p.pase?.let { DatoDeParte("${it.nivel} de ${it.de}", punto = if (it.premios > 0) c.oro else null) } ?: DatoDeParte("—")
+    Seccion.BUILD -> p.build?.let { b ->
+        if (b.libres > 0) DatoDeParte(if (b.libres == 1) "1 punto libre" else "${b.libres} libres", c.ambar, c.ambar) else DatoDeParte(b.fase ?: "al día")
+    } ?: DatoDeParte("sin build", c.ambar)
+    Seccion.HABILIDADES -> DatoDeParte(if (p.habilidades.isEmpty()) "—" else "${p.habilidades.count { it.uso != UsoHabilidad.SIN_USO }} en uso")
+    Seccion.MOCHILA -> {
+        val peso = p.resumen.pesoPct
+        DatoDeParte(peso?.let { "peso $it %" } ?: if (p.mochila.isEmpty()) "vacía" else "${p.mochila.size} objetos",
+            if ((peso ?: 0) >= 70) c.ambar else null, if ((peso ?: 0) >= 70) c.ambar else null)
+    }
+    Seccion.COMBATE -> {
+        val k = p.combate
+        when {
+            k == null -> DatoDeParte("sin medir")
+            pausado -> DatoDeParte("en pausa")
+            (k.curaSeg ?: 0) > (k.danoSeg ?: 0) -> DatoDeParte("cura ${cifraCorta((k.curaSeg ?: 0L).toDouble())}/s")
+            k.medido -> DatoDeParte("${cifraCorta((k.danoSeg ?: 0L).toDouble())}/s", punto = if ((k.muertes ?: 0) > 0) c.rojo else null)
+            else -> DatoDeParte("calculado")
+        }
+    }
+    Seccion.BOT -> p.botJuego?.let { b ->
+        when {
+            b.cambiado -> DatoDeParte("sin guardar", c.ambar, c.ambar)
+            b.modoAtaque == 0 || b.skills.isEmpty() -> DatoDeParte("solo básico")
+            else -> DatoDeParte(if (b.skills.size == 1) "1 habilidad" else "${b.skills.size} habilidades")
+        }
+    } ?: DatoDeParte(if (p.conectado) "—" else "sin conectar")
+}
+
+/**
+ * La parte elegida, abierta debajo de la cuadrícula: su nombre y su resumen, y lo de adentro. Si se pidió ([EstadoNav.enfocar]), baja hasta
+ * ella.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ParteAbierta(s: Seccion, v: VistaApp, p: VistaPersonaje, pausado: Boolean, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val pedir = remember { BringIntoViewRequester() }
+    LaunchedEffect(nav.enfocar) {
+        if (nav.enfocar == s) { delay(450); pedir.bringIntoView(); nav.enfocar = null }
+    }
+    val parada = p.estado == EstadoPj.DETENIDO && p.conectado
+    val (titulo, resumen) = cabeceraDeParte(s, p, pausado)
+    Entrada(s, 220) {
+        Tarjeta(Modifier.fillMaxWidth().bringIntoViewRequester(pedir), relleno = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icono(s.icono, c.tinta2, 18f)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Texto(titulo, letra(15f, 600, c.tinta), lineas = 1)
+                    Texto(resumen, letra(12.5f, 500, c.tinta2, alto = 1.3f), lineas = 2)
+                }
+            }
+            when (s) {
+                Seccion.HOY -> ContenidoHoy(v, p, pausado)
+                Seccion.MISIONES -> {
+                    // Su piloto (v1.269): qué hace y «Hacer su Historia» (pausarlo, en el Control de arriba).
+                    p.piloto?.let { PilotoDeLaFicha(p, it, control, nav) }
+                    // Vacía, sin repetir lo que ya dice la línea de arriba («Sin misiones por ahora»).
+                    if (p.misiones.isEmpty()) Texto(if (p.conectado) "Las que acepte salen aquí, con lo que llevan y su premio."
+                        else "Sin conectar: sus misiones aparecen al entrar.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
+                    p.misiones.forEachIndexed { i, m ->
+                        if (i > 0) Separador()
+                        FilaMision(p.clave, m, parada && !m.lista, control, nav)
+                    }
+                    // Las que puede empezar (v1.269), con «Hacer».
+                    if (p.paraEmpezar.isNotEmpty()) ParaEmpezar(p, control, nav)
+                }
+                Seccion.EQUIPO -> {
+                    if (p.equipo.isEmpty()) Texto("Todavía no veo su equipo.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
+                    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        p.equipo.chunked(2).forEach { fila ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                fila.forEach { f -> PiezaDeEquipo(f, Modifier.weight(1f)) { nav.detalle = f.clave } }
+                                if (fila.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    if (p.equipo.isNotEmpty()) Texto("Toca una pieza para refinarla, cambiarla o ver dónde cae.", letra(12f, 500, c.tinta3), Modifier.padding(top = 10.dp))
+                }
+                Seccion.PASE -> p.pase?.let { Box(Modifier.padding(top = 6.dp)) { ContenidoPase(it) } }
+                Seccion.BUILD -> Box(Modifier.padding(top = 6.dp)) { ContenidoBuild(p, nav) }
+                Seccion.HABILIDADES -> ContenidoHabilidades(p)
+                Seccion.MOCHILA -> ContenidoMochila(p)
+                Seccion.COMBATE -> {
+                    val k = p.combate
+                    if (k == null) Texto("Todavía no hay combate: el juego manda su medidor mientras caza.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
+                    else Box(Modifier.padding(top = 6.dp)) { ContenidoCombate(k, pausado) }
+                }
+                Seccion.BOT -> EditorBotDelJuego(p, control, nav)
+            }
+        }
+    }
+}
+
+/** El nombre de la parte abierta y su resumen (lo que decía la parte plegada de la v1.265). */
+private fun cabeceraDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean): Pair<String, String> = when (s) {
+    Seccion.HOY -> "Hoy" to "Lo que hace ahora y lo de hoy, desde las 00:00."
+    Seccion.MISIONES -> {
+        val parada = p.estado == EstadoPj.DETENIDO && p.conectado
+        val listas = p.misiones.count { it.lista }
+        val res = listOfNotNull(
+            p.misiones.count { it.piloto == PilotoMision.HACIENDO }.takeIf { it > 0 }?.let { if (p.ranura == null) "la hace el piloto" else "la hace su piloto" },
+            listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista para entregar" else "$it listas para entregar" },
+            if (parada && p.misiones.any { !it.lista }) "paradas" else null,
+            p.paraEmpezar.size.takeIf { it > 0 }?.let { "$it para empezar" },
+        ).joinToString(" · ").ifBlank { if (p.misiones.isEmpty()) "Sin misiones por ahora" else "En curso" }
+        (if (p.misiones.isEmpty()) "Misiones" else "Misiones · ${p.misiones.size}") to res.replaceFirstChar { it.uppercase() }
+    }
+    Seccion.EQUIPO -> "Equipo" to resumenDeEquipo(p)
+    Seccion.PASE -> "Pase de Batalla" to (p.pase?.let { pase ->
+        "Nivel ${pase.nivel} de ${pase.de} · ${pase.pendientes} por hacer" + (if (pase.premios > 0) " · ${pase.premios} premio${if (pase.premios > 1) "s" else ""}" else "")
+    } ?: "")
+    Seccion.BUILD -> "Build" to (p.build?.let { b -> b.nombre + (b.fase?.let { " · $it" } ?: "") + (if (b.libres > 0) " · ${b.libres} libres" else "") }
+        ?: "Sin build: repartes tú")
+    Seccion.HABILIDADES -> {
+        val ataque = p.habilidades.count { it.uso == UsoHabilidad.ATAQUE }
+        val apoyo = p.habilidades.count { it.uso == UsoHabilidad.APOYO }
+        "Habilidades" to (if (p.habilidades.isEmpty()) "Todavía no las veo" else listOfNotNull("${p.habilidades.size}",
+            ataque.takeIf { it > 0 }?.let { "$it de ataque" }, apoyo.takeIf { it > 0 }?.let { "$it de apoyo" }).joinToString(" · "))
+    }
+    Seccion.MOCHILA -> {
+        val seVenden = p.mochila.count { it.motivo == null && it.valor.any(Char::isDigit) }
+        "Mochila" to (if (p.mochila.isEmpty()) "Vacía" else listOfNotNull("${p.mochila.size} objetos",
+            seVenden.takeIf { it > 0 }?.let { "$it se venden" }, p.resumen.pesoPct?.let { "peso $it %" }).joinToString(" · "))
+    }
+    Seccion.COMBATE -> "Daño" to resumenDeCombate(p.combate, pausado)
+    Seccion.BOT -> "Bot del juego" to resumenDelBot(p.botJuego, p.conectado)
+}
+
+/**
+ * Hoy (v1.270; antes «Haciendo ahora», debajo de la cabecera): lo de hoy en cuatro cifras y el botín, lo que caza ahora con cada objetivo y
+ * su premio (su misión, o la del grupo con a quién ayuda), dónde (con el riesgo) y la munición que falta.
+ */
+@Composable
+private fun ContenidoHoy(v: VistaApp, p: VistaPersonaje, pausado: Boolean) {
     val c = ro
     val r = p.resumen
-    val activo = p.conectado && !pausado && p.estado != EstadoPj.DETENIDO
+    val activo = p.conectado && !pausado && p.estado != EstadoPj.DETENIDO && !p.aMano
     val suya = p.misiones.firstOrNull { it.piloto == PilotoMision.HACIENDO }?.takeIf { activo }
     // Lo del grupo no es de quien juega por su cuenta (v1.269).
     val grupo = v.ahora?.takeIf { activo && suya == null && !it.pausado && p.porSuCuenta?.independiente != true }
-    Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 10f) {
-        Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Texto("HACIENDO AHORA", letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
-            val chip = when {
-                suya != null -> if (p.porSuCuenta?.independiente == true) "Lo hace su piloto" else "Lo hace el piloto"
-                grupo != null && grupo.de != null && grupo.de != p.nombre -> "En grupo"
-                grupo != null -> grupo.fuente.texto
-                else -> null
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val h = p.hoy
+        when {
+            h == null -> Texto(if (p.conectado) "Lo de hoy llega con el progreso del día." else "Sin conectar.", letra(13f, 500, c.tinta3))
+            h.minutos <= 0 && h.exp <= 0 -> Texto("Hoy todavía no cazó.", letra(13f, 500, c.tinta2))
+            // Lo de hoy en cuatro cifras (en una frase, «0 muertes» quedaba solo en otra línea).
+            else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Cifra("cazando hoy", duracion(h.minutos), Modifier.weight(1.1f))
+                Cifra("EXP hoy", "+" + cifraCorta(h.exp.toDouble()), Modifier.weight(1f))
+                Cifra("monstruos", miles(h.monstruos), Modifier.weight(1f))
+                Cifra("muertes", h.muertes.toString(), Modifier.weight(0.8f), if (h.muertes > 0) c.rojo else c.tinta)
             }
-            chip?.let { PildoraTexto(it, c.acentoTinta, fondo = c.acentoFondo) }
         }
+        r.botinHoy?.takeIf { it > 0 }?.let { LineaDeDato("coins", "Botín de hoy: +${cifraCorta(it.toDouble())} z", c.oro, colorIcono = c.oro) }
+        Separador()
         when {
             p.aMano -> Texto("Lo juegas tú.", letra(13.5f, 500, c.tinta2))
             !p.conectado -> Texto("Sin conectar.", letra(13.5f, 500, c.tinta3))
@@ -212,113 +625,52 @@ private fun TarjetaHaciendoAhora(v: VistaApp, p: VistaPersonaje, pausado: Boolea
                 ?: "") + ".", letra(14f, 600, c.rojo, alto = 1.3f), lineas = 2)
             suya != null -> {
                 Texto(suya.nombre, letra(14.5f, 600, c.tinta, alto = 1.3f), lineas = 2)
-                suya.objetivos.filter { !it.completo }.ifEmpty { suya.objetivos }.take(2).forEach { FilaObjetivo(it) }
+                suya.objetivos.filter { !it.completo }.ifEmpty { suya.objetivos }.take(3).forEach { FilaObjetivo(it) }
                 suya.recompensa?.let { Texto("Premio: $it", letra(12.5f, 500, c.tinta2), lineas = 2) }
             }
             grupo != null -> {
                 val ayuda = grupo.de?.takeIf { it != p.nombre }
                 Texto((if (ayuda != null) "Ayuda a $ayuda: " else "") + grupo.titulo, letra(14.5f, 600, c.tinta, alto = 1.3f), lineas = 2)
-                grupo.objetivos.filter { !it.completo }.ifEmpty { grupo.objetivos }.take(2).forEach { FilaObjetivo(it) }
+                grupo.objetivos.filter { !it.completo }.ifEmpty { grupo.objetivos }.take(3).forEach { FilaObjetivo(it) }
+                grupo.detalle?.let { Texto(it, letra(12.5f, 500, c.tinta3, alto = 1.35f)) }
             }
+            else -> Texto(p.frase.ifBlank { "Cazando." }, letra(13.5f, 500, c.tinta2))
         }
-        if (p.conectado) r.mapa?.let { m ->
+        if (p.conectado && !p.aMano) r.mapa?.let { m ->
             LineaDeDato("map-pin", m, c.tinta) { r.riesgo?.let { PildoraTexto(it.texto, colorDeRiesgo(it, c)) } }
         }
-        r.municionFalta?.let { LineaDeDato("triangle-alert", "Munición: $it", c.rojo, colorIcono = c.rojo) }
-        val bolsa = listOfNotNull(r.pesoPct?.let { "Peso $it %" }, r.zeny?.let { "${miles(it)} z" }).joinToString(" · ")
-        if (bolsa.isNotBlank() || (r.botinHoy ?: 0) > 0) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icono("backpack", c.tinta3, 15f)
-                Texto(bolsa, letra(13f, 500, if ((r.pesoPct ?: 0) >= 70) c.ambar else c.tinta2), Modifier.weight(1f), lineas = 1)
-                r.botinHoy?.takeIf { it > 0 }?.let { Texto("+${cifraCorta(it.toDouble())} z hoy", letra(13f, 600, c.oro), lineas = 1) }
-            }
-        }
-        p.hoy?.let { h ->
-            Separador()
-            // Lo de hoy en cuatro cifras (en una frase, «0 muertes» quedaba solo en otra línea).
-            if (h.minutos <= 0 && h.exp <= 0) Texto("Hoy todavía no cazó.", letra(12.5f, 500, c.tinta2))
-            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Cifra("cazando hoy", duracion(h.minutos), Modifier.weight(1.1f))
-                Cifra("EXP hoy", "+" + cifraCorta(h.exp.toDouble()), Modifier.weight(1f))
-                Cifra("monstruos", miles(h.monstruos), Modifier.weight(1f))
-                Cifra("muertes", h.muertes.toString(), Modifier.weight(0.8f), if (h.muertes > 0) c.rojo else c.tinta)
-            }
+        r.municionFalta?.let {
+            if (p.municionTrabada) LineaDeDato("triangle-alert", "Munición: $it", c.rojo, colorIcono = c.rojo)
+            else LineaDeDato("shopping-bag", "Munición: $it · va a comprar", c.tinta, colorIcono = c.ambar)
         }
     }
 }
 
 /**
- * Cómo juega un acompañante (v1.269): con el grupo o por su cuenta (con «Juntos en grupo», su interruptor «Por su cuenta»). Por su cuenta,
- * su mapa (dónde caza y por qué, o el que le conviene, con «Ir»), el que le fijaste (con «Soltar») y «Elegir su mapa» (Mapas, con sus
- * números). La principal no la tiene.
- */
-@Composable
-private fun TarjetaComoJuega(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
-    val s = p.porSuCuenta ?: return
-    if (!p.conectado || (!s.sePuedeMarcar && !s.independiente)) return
-    val c = ro
-    Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 10f) {
-        Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Texto("CÓMO JUEGA", letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
-            if (s.independiente) PildoraTexto("Por su cuenta", c.oro)
-            else PildoraTexto("Con el grupo", c.acentoTinta, fondo = c.acentoFondo)
-        }
-        if (s.sePuedeMarcar) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Texto("Por su cuenta", letra(14.5f, 600, c.tinta), lineas = 1)
-                    Texto("No va con el grupo: elige su mapa, hace sus misiones con su piloto y va sola a la tienda.",
-                        letra(12.5f, 500, c.tinta3, alto = 1.35f))
-                }
-                Interruptor(s.marcado) { nav.aviso.mostrar(control.porSuCuenta(p.clave, it)) }
-            }
-        }
-        if (s.independiente) {
-            if (s.sePuedeMarcar) Separador()
-            LineaDeDato(if (s.fijado != null) "map-pin" else "map", s.mapa ?: "Elige su mapa en cuanto lleguen sus números.", c.tinta2,
-                colorIcono = if (s.fijado != null) c.oro else null)
-            s.propuesto?.let { m ->
-                BotonPrincipal("Ir a $m", Modifier.fillMaxWidth(), alto = 44f, radio = 11f, tam = 14f) { nav.aviso.mostrar(control.irAlMapaPropuesto(p.clave)) }
-            }
-            s.fijado?.let { m ->
-                BotonSecundario("Soltar $m: que elija la app", Modifier.fillMaxWidth(), alto = 42f, icono = "map-pin") {
-                    nav.aviso.mostrar(control.soltarMapa(p.clave))
-                }
-            }
-            BotonSecundario("Elegir su mapa en Mapas", Modifier.fillMaxWidth(), alto = 42f, icono = "map") {
-                nav.elegido = p.clave; nav.mapaAbierto = -1; nav.ir(Pestana.MAPAS)
-            }
-        }
-    }
-}
-
-/**
- * El piloto de misiones de [p] (v1.269), arriba de sus misiones: qué hace, «Pausar» o «Reanudar» y, si tiene un capítulo por hacer, «Hacer
- * su Historia».
+ * El piloto de misiones de [p] (v1.269), arriba de sus misiones: qué hace y, si tiene un capítulo por hacer, «Hacer su Historia» (v1.270:
+ * pausarlo y reanudarlo, en su Control).
  */
 @Composable
 private fun PilotoDeLaFicha(p: VistaPersonaje, pv: PilotoVista, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val historiaAbajo = p.misiones.any { it.id == "historia" }
     val botonHistoria = pv.hayHistoria && !pv.historia && !historiaAbajo
-    if (pv.enCola == 0 && !botonHistoria) return
+    // Lo que hace, si no lo dice ya la misión que está haciendo (por su cuenta, su nota es el mismo texto).
+    val repetido = !pv.pausado && pv.texto != null && p.misiones.any { it.piloto == PilotoMision.HACIENDO && it.nota == pv.texto }
+    if ((pv.enCola == 0 || repetido) && !botonHistoria) return
     val suyo = if (p.ranura == null) "El piloto" else "Su piloto"
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icono("bot", if (pv.pausado) c.ambar else c.enlace, 15f)
+        if (!repetido) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icono(if (pv.pausado) "pause" else "bot", if (pv.pausado) c.ambar else c.enlace, 15f)
             Texto(when {
                 pv.enCola == 0 -> "$suyo de misiones no lleva ninguna."
                 pv.pausado -> "$suyo de misiones está en pausa (${pv.enCola} en su cola)."
                 else -> pv.texto ?: "$suyo de misiones lleva ${pv.enCola}."
             }, letra(12.5f, 500, if (pv.pausado) c.ambar else c.tinta2, alto = 1.35f), Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (pv.enCola > 0) BotonSecundario(if (pv.pausado) "Reanudar" else "Pausar", Modifier.weight(1f), alto = 40f, icono = if (pv.pausado) "play" else "pause") {
-                nav.aviso.mostrar(control.pausarPiloto(p.clave, !pv.pausado))
-            }
-            if (botonHistoria) BotonSecundario(if (p.ranura == null) "Hacer la Historia" else "Hacer su Historia", Modifier.weight(1f), alto = 40f, icono = "book-open") {
-                nav.aviso.mostrar(control.misionEnPiloto(p.clave, MisionVista("historia", "Historia", "Historia", 0, 1, false), true))
-            }
+        if (botonHistoria) BotonSecundario(if (p.ranura == null) "Hacer la Historia" else "Hacer su Historia", Modifier.fillMaxWidth(), alto = 40f,
+            icono = "book-open") {
+            nav.aviso.mostrar(control.misionEnPiloto(p.clave, MisionVista("historia", "Historia", "Historia", 0, 1, false), true))
         }
     }
     if (p.misiones.isNotEmpty()) Separador()
@@ -350,72 +702,6 @@ private fun LineaDeDato(icono: String, texto: String, color: Color = ro.tinta2, 
     }
 }
 
-// ── Las partes ──────────────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun PartesDeLaFicha(p: VistaPersonaje, pausado: Boolean, control: ControlUi, nav: EstadoNav) {
-    val c = ro
-    val parada = p.estado == EstadoPj.DETENIDO && p.conectado
-    // Misiones (abierta de entrada).
-    val listas = p.misiones.count { it.lista }
-    val resMisiones = listOfNotNull(
-        p.misiones.count { it.piloto == PilotoMision.HACIENDO }.takeIf { it > 0 }?.let { "la hace el piloto" },
-        listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista para entregar" else "$it listas para entregar" },
-        if (parada && p.misiones.any { !it.lista }) "paradas" else null,
-    ).joinToString(" · ").ifBlank { if (p.misiones.isEmpty()) "Sin misiones por ahora" else "En curso" }
-    Plegable(Seccion.MISIONES, if (p.misiones.isEmpty()) "Misiones" else "Misiones · ${p.misiones.size}", resMisiones.replaceFirstChar { it.uppercase() },
-        nav, "scroll-text") {
-        // Su piloto (v1.269): qué hace, «Pausar» y «Hacer su Historia».
-        p.piloto?.let { PilotoDeLaFicha(p, it, control, nav) }
-        // Vacía, sin repetir lo que ya dice la línea de arriba («Sin misiones por ahora»).
-        if (p.misiones.isEmpty()) Texto(if (p.conectado) "Las que acepte salen aquí, con lo que llevan y su premio."
-            else "Sin conectar: sus misiones aparecen al entrar.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
-        p.misiones.forEachIndexed { i, m ->
-            if (i > 0) Separador()
-            FilaMision(p.clave, m, parada && !m.lista, control, nav)
-        }
-        // Las que puede empezar (v1.269), con «Hacer».
-        if (p.paraEmpezar.isNotEmpty()) ParaEmpezar(p, control, nav)
-    }
-    // Equipo (abierto de entrada).
-    Plegable(Seccion.EQUIPO, "Equipo", resumenDeEquipo(p), nav, "shield") {
-        if (p.equipo.isEmpty()) Texto("Todavía no veo su equipo.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            p.equipo.chunked(2).forEach { fila ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    fila.forEach { f -> PiezaDeEquipo(f, Modifier.weight(1f)) { nav.detalle = f.clave } }
-                    if (fila.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-        if (p.equipo.isNotEmpty()) Texto("Toca una pieza para refinarla, cambiarla o ver dónde cae.", letra(12f, 500, c.tinta3), Modifier.padding(top = 10.dp))
-    }
-    p.pase?.let { pase ->
-        Plegable(Seccion.PASE, "Pase de Batalla", "Nivel ${pase.nivel} de ${pase.de} · ${pase.pendientes} por hacer" +
-            (if (pase.premios > 0) " · ${pase.premios} premio${if (pase.premios > 1) "s" else ""}" else ""), nav, "ticket") { ContenidoPase(pase) }
-    }
-    val b = p.build
-    Plegable(Seccion.BUILD, "Build", if (b == null) "Sin build: repartes tú" else b.nombre + (b.fase?.let { " · $it" } ?: "") +
-        (if (b.libres > 0) " · ${b.libres} libres" else ""), nav, "trophy") { ContenidoBuild(p, nav) }
-    val ataque = p.habilidades.count { it.uso == UsoHabilidad.ATAQUE }
-    val apoyo = p.habilidades.count { it.uso == UsoHabilidad.APOYO }
-    Plegable(Seccion.HABILIDADES, "Habilidades", if (p.habilidades.isEmpty()) "Todavía no las veo" else listOfNotNull("${p.habilidades.size}",
-        ataque.takeIf { it > 0 }?.let { "$it de ataque" }, apoyo.takeIf { it > 0 }?.let { "$it de apoyo" }).joinToString(" · "), nav, "zap") {
-        ContenidoHabilidades(p)
-    }
-    val seVenden = p.mochila.count { it.motivo == null && it.valor.any(Char::isDigit) }
-    Plegable(Seccion.MOCHILA, "Mochila", if (p.mochila.isEmpty()) "Vacía" else listOfNotNull("${p.mochila.size} objetos",
-        seVenden.takeIf { it > 0 }?.let { "$it se venden" }, p.resumen.pesoPct?.let { "peso $it %" }).joinToString(" · "), nav, "backpack") {
-        ContenidoMochila(p)
-    }
-    val k = p.combate
-    Plegable(Seccion.COMBATE, "Daño", resumenDeCombate(k, pausado), nav, "activity") {
-        if (k == null) Texto("Todavía no hay combate: el juego manda su medidor mientras caza.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 8.dp))
-        else ContenidoCombate(k, pausado)
-    }
-    Plegable(Seccion.BOT, "Bot del juego", resumenDelBot(p.botJuego, p.conectado), nav, "bot") { EditorBotDelJuego(p, control, nav) }
-}
-
 /** «7 piezas · arma +7 · 1 mejora · 1 vacía». */
 fun resumenDeEquipo(p: VistaPersonaje): String {
     if (p.equipo.isEmpty()) return "Todavía no lo veo"
@@ -425,7 +711,7 @@ fun resumenDeEquipo(p: VistaPersonaje): String {
     return listOfNotNull(
         "${p.equipo.count { it.estado != EstadoFila.VACIO }} piezas",
         arma?.let { "arma +${it.refino}" },
-        if (p.resumen.municionFalta != null) "sin munición" else null,
+        if (p.resumen.municionFalta != null) (if (p.municionTrabada) "sin munición" else "va a comprar munición") else null,
         mejoras.takeIf { it > 0 }?.let { if (it == 1) "1 mejora" else "$it mejoras" },
         vacias.takeIf { it > 0 }?.let { if (it == 1) "1 vacía" else "$it vacías" },
         if (mejoras == 0 && vacias == 0 && p.resumen.municionFalta == null) "al día" else null,
@@ -442,36 +728,6 @@ private fun resumenDeCombate(k: CombateVista?, pausado: Boolean): String {
         k.medido -> listOfNotNull("${cifraCorta((k.danoSeg ?: 0L).toDouble())} daño/s", k.abatesHora?.let { "${cifraCorta(it.toDouble())} monstruos/h" }, muertes)
             .joinToString(" · ")
         else -> listOfNotNull(k.abatesHora?.let { "${cifraCorta(it.toDouble())} monstruos/h" }, "calculado").joinToString(" · ")
-    }
-}
-
-/**
- * Una parte de la ficha que se abre y se cierra con un toque: su título, su resumen (lo que se ve cerrada) y lo de adentro. Si se pidió
- * ([EstadoNav.enfocar]), baja hasta ella.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Plegable(s: Seccion, titulo: String, resumen: String, nav: EstadoNav, icono: String, contenido: @Composable ColumnScope.() -> Unit) {
-    val c = ro
-    val abierta = nav.abierta(s)
-    val pedir = remember { BringIntoViewRequester() }
-    LaunchedEffect(nav.enfocar) {
-        if (nav.enfocar == s) { delay(450); pedir.bringIntoView(); nav.enfocar = null }
-    }
-    val forma = redondo(16f)
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(pedir).background(c.superficie, forma).marco(c.borde, forma).clip(forma)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).filaTocable { nav.alternar(s) }.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icono(icono, c.tinta2, 19f)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Texto(titulo, letra(15f, 600, c.tinta), lineas = 1)
-                Texto(resumen, letra(12.5f, 500, c.tinta2), lineas = 1)
-            }
-            Icono(if (abierta) "chevron-up" else "chevron-down", c.tinta3, 18f, trazo = 2.2f)
-        }
-        AnimatedVisibility(abierta, enter = fadeIn(tween(200)) + expandVertically(tween(250)), exit = fadeOut(tween(150)) + shrinkVertically(tween(200))) {
-            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), content = contenido)
-        }
     }
 }
 
