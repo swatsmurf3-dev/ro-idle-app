@@ -775,7 +775,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 val detalle = x?.let { p -> try { listOfNotNull(p.claseNombre?.takeIf { it.isNotBlank() }, p.nivel?.let { "Nv. $it" }).joinToString(" · ") } catch (e: Exception) { "" } }
                     .orEmpty().ifBlank { if (x == null) "sin conectar" else "conectando" }
                 val lugar = when {
-                    esLider -> roidle.nucleo.TuGrupo.Lugar.LIDER.texto + (if (f.ranura == null) " · elige el mapa" else "")
+                    // La corona ya dice «Líder»: abajo, lo que hace.
+                    esLider -> if (f.ranura == null) "elige el mapa" else "lleva el grupo"
                     f.ranura == null && otroLider != null -> roidle.nucleo.TuGrupo.Lugar.EN_EL_GRUPO.texto
                     else -> f.lugar.texto
                 }

@@ -10526,7 +10526,7 @@ grupo y quiénes serían independientes, también quisiera poder seleccionar el 
 - **Nombre del grupo**: un campo de hasta 23 letras con «Guardar». Vacío, el grupo se llama como el líder (lo de antes). Debajo dice cómo se
   llama ahora el grupo armado.
 - **Cada cuenta en una fila** (las guardadas, aunque no estén conectadas), con su clase y nivel y su lugar:
-  - la principal, «Líder · elige el mapa» (la corona): siempre va en el grupo, porque es la que elige el mapa;
+  - la principal, con la corona de «Líder» («elige el mapa»): siempre va en el grupo, porque es la que elige el mapa;
   - cada acompañante, con un interruptor: encendido va en el grupo y sigue al líder; apagado juega por su cuenta (su mapa, sus misiones, su
     tienda). Es el mismo «Por su cuenta» de su ficha: se cambia en los dos lados.
   - debajo, «3 en el grupo · 1 por su cuenta».
@@ -10574,5 +10574,7 @@ grupo y quiénes serían independientes, también quisiera poder seleccionar el 
 - `GrupoV268Test`, `RevisionV212Test`, `CadaUnoV269Test`, `PerfilesTest` y las demás del grupo, igual. El núcleo entero: 225 archivos de
   prueba, 1.337 pruebas, todas bien.
 - La app: `AppRealTest.tuGrupoEnAjustes` (la app de verdad: las filas aunque no estén conectadas, el nombre limpio y guardado, sacar a uno
-  del grupo, armar uno desde «Cada uno», «Solo principal» no cambia nada, las reglas, el título de Grupo, y la captura `24-real-tu-grupo`) y la captura
-  `11d-ajustes-tu-grupo-cada-uno`. En «Pruebas».
+  del grupo, armar uno desde «Cada uno», «Solo principal» no cambia nada, las reglas y el título de Grupo) y las capturas
+  `11b-ajustes-enteros` (juntos, con el nombre y uno por su cuenta) y `11d-ajustes-tu-grupo-cada-uno`.
+- «Pruebas» en la rama: núcleo, app, capturas y el APK, todo bien (el primer intento falló al compilar el núcleo por falta de memoria en
+  la máquina de GitHub, en un archivo que no cambió; al repetirlo, pasó).

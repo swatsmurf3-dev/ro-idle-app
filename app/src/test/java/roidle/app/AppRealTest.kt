@@ -977,13 +977,13 @@ class AppRealTest {
             (0 until Acompanantes.MAX).forEach { Credenciales.guardarPorSuCuenta(ctx, it, false) }
             Preferencias.guardarGrupo(ctx, Preferencias.Grupo(true, "", "", true, true))
 
-            val (act, nav) = abrir()
+            val (act, _) = abrir()
             val c = act.controlador
             fun grupo() = c.also { it.refrescarYa() }.vista.juego!!.grupo!!
 
             val g = grupo()
             assertEquals(listOf("Arkan", "Bruma", "Vesper"), g.filas.map { it.nombre })
-            assertEquals(listOf("Líder · elige el mapa", "En el grupo", "En el grupo"), g.filas.map { it.lugar })
+            assertEquals(listOf("elige el mapa", "En el grupo", "En el grupo"), g.filas.map { it.lugar })
             assertEquals(listOf(false, true, true), g.filas.map { it.sePuedeCambiar })
             assertTrue(g.filas[0].lider && g.filas.all { it.enGrupo })
             assertEquals("sin conectar", g.filas[1].detalle)
@@ -1010,9 +1010,6 @@ class AppRealTest {
             assertEquals("2 en el grupo · 1 por su cuenta", grupo().resumen)
             assertNull(c.enElGrupo(1, false))
 
-            nav.pestana = Pestana.AJUSTES
-            esperar()
-            capturar(act, "24-real-tu-grupo")
 
             // Cada uno por su cuenta: poner a Bruma en el grupo arma uno con Arkan y Vesper sigue sola.
             c.modoDeJuego(1)

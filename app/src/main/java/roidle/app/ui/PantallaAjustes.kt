@@ -178,7 +178,8 @@ private fun CuentaDeTuGrupo(f: FilaTuGrupo, alCambiar: (Boolean) -> Unit) {
         Box(Modifier.size(34.dp).background(color.al(0.14f), redondo(9f)), contentAlignment = Alignment.Center) { Icono(f.icono, color, 17f) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Texto(f.nombre, letra(14.5f, 600, c.tinta), lineas = 1)
-            Texto(f.detalle + " · " + f.lugar, letra(12.5f, 500, if (f.enGrupo) c.tinta2 else c.tinta3), lineas = 1)
+            // El lugar va abajo con el interruptor y con la corona; si no, ya lo dice la píldora de la derecha.
+            Texto(if (f.sePuedeCambiar || f.lider) f.detalle + " · " + f.lugar else f.detalle, letra(12.5f, 500, if (f.enGrupo) c.tinta2 else c.tinta3), lineas = 1)
         }
         when {
             f.lider -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {

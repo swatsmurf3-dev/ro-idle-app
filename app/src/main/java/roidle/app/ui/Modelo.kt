@@ -214,8 +214,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 )
 
 /**
- * Una cuenta en Tu grupo: [ranura] null es la principal; [detalle], su clase y nivel (o «sin conectar»); [lugar], «Líder», «En el grupo», «Por su
- * cuenta» o «No se conecta»; [enGrupo], su interruptor; [sePuedeCambiar], si el interruptor se ve.
+ * Una cuenta en Tu grupo: [ranura] null es la principal; [detalle], su clase y nivel (o «sin conectar»); [lugar], «En el grupo», «Por su
+ * cuenta» o, del líder ([lider], con la corona), «elige el mapa»; [enGrupo], su interruptor; [sePuedeCambiar], si el interruptor se ve.
  */
 @Immutable data class FilaTuGrupo(
     val ranura: Int?,

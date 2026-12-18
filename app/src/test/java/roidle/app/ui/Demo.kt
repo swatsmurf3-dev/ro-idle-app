@@ -307,7 +307,7 @@ object Demo {
         fun suya(nombre: String, ranura: Int, detalle: String, icono: String, enGrupo: Boolean) =
             FilaTuGrupo(ranura, nombre, detalle, icono, if (enGrupo && juntos) "En el grupo" else "Por su cuenta", enGrupo && juntos, sePuedeCambiar = true)
         return TuGrupoVista(if (juntos) "Los de Payon" else "", "Arkan", listOf(
-            if (juntos) FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "Líder · elige el mapa", true, lider = true)
+            if (juntos) FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "elige el mapa", true, lider = true)
             else FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "Por su cuenta", false),
             suya("Bruma", 0, "Espadachín · Nv. 55", "sword", true),
             suya("Vesper", 1, "Pistolero · Nv. 61", "crosshair", false),
