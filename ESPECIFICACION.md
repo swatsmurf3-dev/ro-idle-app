@@ -11677,13 +11677,35 @@ Los de Payon tiene 2 y Grupo 3 tiene 2: …».
 - «Pruebas» en la rama, la corrida 50457904660 (con la v1.293 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
 
-## La copia de las 05:29 del 19-dic, marcada (v1.295, 19-dic-2026)
+## La 1.2.2: el Catalizador otra vez (v1.295, 19-dic-2026)
 
-Adaptación de la sesión automática a la copia del cliente del 19-dic-2026 a las 05:29 UTC (cliente 2.0.0-20261219011734, wiki
-d13375ce9a, motor contenido 281). Es la misma versión del juego que la v1.288 ya adaptó con la copia bajada en la sesión a las 02:52:
-los datos no cambian (`--aplicar` deja igual `juego.json` y `catalogo-es.json`). Solo cambia `herramientas/adaptacion/estado.json`,
-para que `adaptar.py --bajar` deje de avisar por el historial de esta copia.
+Adaptación de la sesión automática a dos copias del cliente del 19-dic-2026:
 
-- El historial anota como «Paquetes del cliente (CZ) nuevos» `RAGIDLE_CONFIRMAR` (4050), `RAGIDLE_GRUPO_ACAO` (4043) y
-  `RAGIDLE_PEDIR_GRUPO` (4045): no son nuevos en el juego; desde la v1.286 `cliente-del-juego.py` también lee los CZ con nombre. La
-  app los usa con esos mismos números.
+- la de las 05:29 UTC (cliente 2.0.0-20261219011734): la misma versión que la v1.288 ya adaptó con la copia bajada en la sesión a las
+  02:52. Su historial anota como «Paquetes del cliente (CZ) nuevos» `RAGIDLE_CONFIRMAR` (4050), `RAGIDLE_GRUPO_ACAO` (4043) y
+  `RAGIDLE_PEDIR_GRUPO` (4045): no son nuevos en el juego (desde la v1.286 `cliente-del-juego.py` también lee los CZ con nombre), y la
+  app los usa con esos mismos números;
+- la de las 12:35 UTC (cliente 2.0.0-20261219115506, wiki 8406224ead, motor 281 sin cambios, nota de parche 1.2.2).
+
+### Qué cambió en el juego (1.2.2)
+
+- **Catalizador de Runa, otra vez**: la Legendaria garantizada pasa a la **50.ª** lapidación seguida sin Legendaria (en la 1.2.1 era la
+  25.ª; la cuenta sigue donde estaba). La Común, la Poco común y la Rara pueden **subir o bajar** en cada lapidación (la 1.2.1 había
+  dicho que la Poco común no bajaba). La Legendaria no baja: solo cambia su valor. Quedarse con la runa anterior sigue costando 250.000
+  zeny, y el Catalizador se gasta igual.
+- **«Em breve, com farm também»**: el juego va a poner formas de conseguir el Catalizador jugando. Es decir: hoy los Fragmentos de
+  Catalizador todavía no caen cazando. Lo de la v1.291 (cambiar cada 20 fragmentos por un Catalizador) queda listo para cuando caigan.
+- La guía de la Navidad ya está en la wiki, y se corrigió en la wiki el aviso de la Furia de los monstruos.
+- En el protocolo, `especial-upgrade-cash` y `especial-upgrade-gerar`: mejorar un paquete especial con RO Cash o con PIX. La app no
+  paga nunca: no los usa.
+- La traducción del juego: 20 textos y 11 modelos nuevos.
+
+### Qué cambia en la app
+
+- `catalogo-es.json` con la traducción de la copia de las 12:35 y los casos de `CatalogoOficialV242Test` rehechos; `juego.json` sin
+  cambios.
+- `herramientas/adaptacion/estado.json`, marcado con esta copia.
+
+### Comprobado
+
+- El núcleo entero en la sesión: 241 clases de prueba, 1.450 pruebas, todas bien.
