@@ -11571,3 +11571,4 @@ mineral».
   - con la tienda en pausa no compra nada.
 - Siguen bien las de antes: `NatalDeLutieV286Test`, `TorreNatalV286Test`, `BonoDeExpV264Test` y `TorreTest`.
 - El núcleo entero: 240 archivos de prueba, 1.444 pruebas, todas bien.
+- «Pruebas» en la rama, la corrida 50456330798: núcleo, app (pantallas y Robolectric), capturas y el APK, todo bien.
