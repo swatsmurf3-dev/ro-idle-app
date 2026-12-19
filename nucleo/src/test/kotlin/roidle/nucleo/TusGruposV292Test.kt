@@ -166,7 +166,7 @@ class TusGruposV292Test {
         CoordinadorDeGrupo.entrada = null
         val clave1 = publica("ArkanV292", setOf("ArkanV292", "BrumaV292"), 501, 100_000)
         val clave2 = publica("LumenV292", setOf("LumenV292", "VesperV292"), 502, 200_000)
-        assertEquals(501L, CoordinadorDeGrupo.entradaDe("arkanv291")!!.grupoId)
+        assertEquals(501L, CoordinadorDeGrupo.entradaDe("arkanv292")!!.grupoId)
         assertEquals(502L, CoordinadorDeGrupo.entradaDe("LumenV292")!!.grupoId)
         val sinGrupo = EstadoDeGrupo(false, false, emptyList(), null, null)
         // Bruma (grupo de Arkan) entra al de Arkan aunque Lumen publicó después; Vesper, al de Lumen.

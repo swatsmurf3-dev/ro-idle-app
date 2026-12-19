@@ -11418,7 +11418,7 @@ Esto ya estaba bien y no cambia:
   - los textos y guardar y leer el reparto.
 - `PerfilesTest`: los perfiles con su reparto y los de antes.
 - `ListaDeCuentasV261Test`: con los textos nuevos («Cuenta 1 · Grupo 1»).
-- El núcleo entero.
+- El núcleo entero, con la v1.291 de `main` adentro: 237 archivos de prueba, 1.422 pruebas, todas bien.
 - App (Robolectric):
   - `AppRealTest` 19/19, con la nueva `cuentasYGruposEnAjustes`: cada texto de Cuentas y grupos, el orden, el título, la cuenta nueva y
     «Copiar cuentas»;
