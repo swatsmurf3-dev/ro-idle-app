@@ -11137,6 +11137,7 @@ era peligroso.
   pruebas, todas bien; con la v1.288 de `main` adentro (y la v1.290), 235 archivos y 1.399 pruebas, todas bien.
 - «Pruebas» en la rama, la corrida 50437715307 (antes de mezclar la v1.288 de `main`, cuando esta versión se llamaba v1.288): núcleo,
   app (pantallas y Robolectric), capturas y el APK, todo bien.
+- Con la v1.288 de `main` adentro, la corrida 50439407028 (la de la v1.290): también todo bien.
 
 ## El apoyo caza sola con el espacio de pelea aunque no tenga «Solo apoyo» (v1.290, 19-dic-2026)
 
@@ -11210,3 +11211,5 @@ paso al 2 (…)». También dice cuándo la app no los cambia: con otro espacio 
   - la línea del diagnóstico.
 - `EspacioDePeleaV244Test` y las demás del espacio de pelea, igual. El núcleo entero, con la v1.288 de `main` adentro: 235 archivos de
   prueba, 1.399 pruebas, todas bien.
+- «Pruebas» en la rama, la corrida 50439407028 (con la v1.288 de `main` y la v1.289 adentro): núcleo, app (pantallas y Robolectric),
+  capturas y el APK, todo bien.
