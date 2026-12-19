@@ -79,7 +79,7 @@ object PlanDeMisiones {
     /**
      * Lo que tomó solo y ya no puede hacer (los ids a quitar de la cola): la Historia si pasaste al estilo «Só itens» (si no, el piloto la
      * pasaba a «Aventura completa»), y lo que todavía no aceptó y ya no se acepta (otro contrato llenó la vaga, «uno a la vez», un rechazo, lo
-     * abandonaste) o, con [quien] (v1.288), ya no se puede hacer con su nivel de ahora ([factible]: con el grupo, el de menor nivel; lo tomó
+     * abandonaste) o, con [quien] (v1.289), ya no se puede hacer con su nivel de ahora ([factible]: con el grupo, el de menor nivel; lo tomó
      * mientras ese no contaba porque lo jugabas a mano). Lo aceptado sigue hasta entregarlo; lo ya entregado lo saca el piloto.
      */
     fun soltar(lista: ListaDeMisiones?, historia: Historia?, piloto: PilotoDeMisiones, quien: Quien? = null): List<String> {
@@ -294,7 +294,7 @@ object PlanDeMisiones {
      * Si el piloto puede hacer [m]: cada objetivo sin cumplir se caza en su mapa (que abre para su nivel) o, si no trae mapa, donde vive su
      * monstruo; lo que pide entregar ya lo tiene (mochila y almacén), lo vende una tienda o cae en un mapa abierto; o se cumple subiendo de
      * nivel. Lo que no es cazar, juntar, comprar ni subir de nivel (hablar con alguien) no: eso queda para ti. Sin objetivos, solo el encargo
-     * del tablero («Llevar el encargo»: se acepta y se entrega); de otra sin objetivos no se sabe qué pide. [enOtroMapa] (v1.288, para
+     * del tablero («Llevar el encargo»: se acepta y se entrega); de otra sin objetivos no se sabe qué pide. [enOtroMapa] (v1.289, para
      * [soltar]): un monstruo cuyo mapa no abre también vale si vive en otro que sí (el piloto lo caza ahí, [PilotoDeMisiones]); para tomar algo
      * nuevo, no.
      */
@@ -318,7 +318,7 @@ object PlanDeMisiones {
             // Un mapa que no está en el catálogo: el servidor lo ofreció para su nivel; se intenta.
             val mp = cat?.mapa(mapa) ?: return true
             if (abre(mp, q.nivel)) return true
-            // Su monstruo también vive en otro mapa que abre (v1.288, [soltar]): el piloto lo caza ahí ([PilotoDeMisiones]).
+            // Su monstruo también vive en otro mapa que abre (v1.289, [soltar]): el piloto lo caza ahí ([PilotoDeMisiones]).
             if (!enOtroMapa || o.monstruo == null) return false
         }
         // «Chegue ao nível 10»: se cumple cazando (el piloto espera mientras el bot caza).

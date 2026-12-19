@@ -10,7 +10,7 @@ sealed class PasoPiloto {
      */
     data class Cazar(val mision: String, val objetivo: Objetivo, val mapa: String, val ignorar: List<Int>?, val itemId: Int?) : PasoPiloto()
     /**
-     * Esperar, diciendo [texto]. [sinTurno] (v1.288): lo que espera a que su mapa abra para todo el grupo, que no es cosa de un rato: no
+     * Esperar, diciendo [texto]. [sinTurno] (v1.289): lo que espera a que su mapa abra para todo el grupo, que no es cosa de un rato: no
      * guarda su turno los 2 min de [PilotoDeMisiones.ESPERA_MAX] y le toca enseguida al siguiente (y si no hay, el piloto no frena al
      * autopiloto, al pase ni al equipo). Antes, en esos 2 min por misión, el líder se quedaba en un mapa donde el apoyo no entraba.
      */
@@ -226,7 +226,7 @@ class PilotoDeMisiones {
     @Volatile var nivelPersonaje = 0
 
     /**
-     * Con el grupo, quién tiene [nivelPersonaje] si no es el propio personaje (v1.288; lo pone el servicio): para decir por quién espera un
+     * Con el grupo, quién tiene [nivelPersonaje] si no es el propio personaje (v1.289; lo pone el servicio): para decir por quién espera un
      * mapa («abre en el nivel 40 y X tiene 39»). Null = el propio, o no se sabe.
      */
     @Volatile var elDeMenorNivel: String? = null
@@ -617,7 +617,7 @@ class PilotoDeMisiones {
                 continue
             } else r0
             if (!esEspera(r)) { esperaDesde -= id; return r to false }
-            // Espera a que su mapa abra para todo el grupo (v1.288): no guarda el turno; le toca enseguida a la siguiente de su parte.
+            // Espera a que su mapa abra para todo el grupo (v1.289): no guarda el turno; le toca enseguida a la siguiente de su parte.
             if (r is PasoPiloto.Esperar && r.sinTurno) {
                 if (primeraEspera == null) primeraEspera = r
                 if (parte.size > 1) alFinalDeSuParte(id)
@@ -709,7 +709,7 @@ class PilotoDeMisiones {
         // Lo que tomó solo y el estilo «Só itens» no deja aceptar: sale de la cola (el estilo lo elegiste tú; no se cambia por esto).
         if (id in solas && !m.aceptada && !m.lista && (porElEstilo(m.rechazo) || porElEstilo(motivoRechazo[id]))) { olvidar(id); return null }
         val r = decidirUna(m, lista, catalogo, mapaActual, ahora, cambiaElEstilo = id !in solas, sola = id in solas)
-        // La Jornada que tomó solo de relleno y cuyo mapa ya no abre para todo el grupo (v1.288; la tomó mientras el de menor nivel no
+        // La Jornada que tomó solo de relleno y cuyo mapa ya no abre para todo el grupo (v1.289; la tomó mientras el de menor nivel no
         // contaba: lo jugabas a mano o estaba desconectado) sale de la cola con las demás de ese mapa: [PlanDeMisiones] elige uno que abre
         // para todos. Antes esperaba 2 min por misión con el turno y el líder seguía ahí, sin el apoyo, que no entraba.
         if (r is PasoPiloto.Esperar && r.sinTurno && id in relleno && m.origen == "jornada") { dejarLaJornada(m, lista, catalogo); return null }
@@ -717,7 +717,7 @@ class PilotoDeMisiones {
     }
 
     /**
-     * Saca de la cola lo de relleno de la Jornada en el mapa de [m] (v1.288, [pasoDe]): ese mapa no abre para [nivelPersonaje]. Lo dice una
+     * Saca de la cola lo de relleno de la Jornada en el mapa de [m] (v1.289, [pasoDe]): ese mapa no abre para [nivelPersonaje]. Lo dice una
      * vez por mapa ([avisos]). Es lo que tomó solo: [PlanDeMisiones] lo vuelve a tomar cuando su mapa abra para todos.
      */
     private fun dejarLaJornada(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?) {
@@ -737,13 +737,13 @@ class PilotoDeMisiones {
     /** « y X tiene 39» ([elDeMenorNivel]) o, sin saber quién, « (el de menor nivel tiene 39)». */
     private fun porQuien(): String = elDeMenorNivel?.let { " y $it tiene $nivelPersonaje" } ?: " (el de menor nivel tiene $nivelPersonaje)"
 
-    /** En qué nivel abre [mapa] si no abre para [nivelPersonaje] (v1.288); null si abre o no se sabe. */
+    /** En qué nivel abre [mapa] si no abre para [nivelPersonaje] (v1.289); null si abre o no se sabe. */
     private fun abreDespues(mapa: String, catalogo: Catalogo?): Int? =
         catalogo?.mapa(mapa.substringBefore('@'))?.nivelQueAbre?.takeIf { nivelPersonaje in 1 until it }
 
     /**
      * El mapa (su nombre) y su nivel de un objetivo de matar de [m] que no abre para [nivelPersonaje] y cuyo monstruo no vive en otro mapa que
-     * abra (v1.288): ese no se puede cazar con todo el grupo. Null si todo lo de matar se puede (lo de juntar o comprar lo decide lo demás).
+     * abra (v1.289): ese no se puede cazar con todo el grupo. Null si todo lo de matar se puede (lo de juntar o comprar lo decide lo demás).
      */
     private fun mapaCerradoDe(m: Mision, catalogo: Catalogo?): Pair<String, Int>? {
         if (nivelPersonaje <= 0 || catalogo == null) return null
@@ -805,7 +805,7 @@ class PilotoDeMisiones {
         if (p.mapa != null) {
             // El mapa del paso no abre para su nivel (recusaDaViagem): el viaje no sale; se espera a tener el nivel.
             p.recusaViaje?.let { return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${it.trimEnd('.')}; sigo cuando llegues.") }
-            // La tomó sola y el mapa del paso no abre para todo el grupo (v1.288): espera, sin el turno, a que abra para todos (antes iba igual
+            // La tomó sola y el mapa del paso no abre para todo el grupo (v1.289): espera, sin el turno, a que abra para todos (antes iba igual
             // y el que no entraba, el apoyo, cazaba aparte). La que pusiste tú con «Hacer la Historia» va igual, como antes.
             if (!tuya) abreDespues(p.mapa, catalogo)?.let { abre ->
                 return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${p.mapaNombre ?: catalogo?.mapa(p.mapa.substringBefore('@'))?.nombre ?: p.mapa} abre en el nivel $abre" +
@@ -878,7 +878,7 @@ class PilotoDeMisiones {
                 // Cada tipo tiene sus vagas (v1.214): la troca de clase, la Jornada o una página del Álbum no esperan por los contratos.
                 lista.sinVagaPara(m) -> PasoPiloto.Esperar("Sin vaga para aceptar «${m.nombre}»: entrega o abandona otra de su tipo.")
                 // Lo que tomó solo no se acepta mientras haya que cazarlo en un mapa que no abre para todo el grupo y no viva en otro que sí
-                // (v1.288; [PlanDeMisiones.soltar] lo saca de la cola): aceptado, ocupaba su vaga sin poder hacerse.
+                // (v1.289; [PlanDeMisiones.soltar] lo saca de la cola): aceptado, ocupaba su vaga sin poder hacerse.
                 sola && !delGrupo(m) && mapaCerradoDe(m, catalogo) != null -> mapaCerradoDe(m, catalogo)!!.let { (donde, abre) ->
                     PasoPiloto.Esperar("«${m.nombre}»: $donde abre en el nivel $abre" + porQuien() + "; no la acepto hasta que abra para todos.", sinTurno = true)
                 }
@@ -906,7 +906,7 @@ class PilotoDeMisiones {
         if (obj != null) {
             val mapa = obj.mapa!!.substringBefore('@')
             // La Jornada solo cuenta el abate en su mapa (v1.275): si no abre para su nivel (o para el de menor nivel del grupo), se espera.
-            // Sin el turno (v1.288): eso no se arregla en 2 min, y mientras tanto el grupo caza en otro lado.
+            // Sin el turno (v1.289): eso no se arregla en 2 min, y mientras tanto el grupo caza en otro lado.
             if (jornada) abreDespues(mapa, catalogo)?.let { abre ->
                 return PasoPiloto.Esperar("«${m.nombre}»: ${obj.mapaNombre ?: mapa} abre en el nivel $abre" + (if (elDeMenorNivel != null) porQuien() else "") +
                     "; solo cuentan los que caces ahí.", sinTurno = true)
@@ -923,7 +923,7 @@ class PilotoDeMisiones {
                 val ignorar = alt.monstruos.filter { mo -> if (obj.monstruo != null) mo.id != obj.monstruo else obj.itemId !in mo.drops }.map { it.id }
                 return PasoPiloto.Cazar(m.id, obj.copy(mapa = alt.id, mapaNombre = alt.nombre), alt.id, ignorar, obj.itemId)
             }
-            // Sin otro mapa que abra para todos, lo que tomó solo espera (v1.288), sin el turno: lo tomó cuando su mapa abría para el de menor
+            // Sin otro mapa que abra para todos, lo que tomó solo espera (v1.289), sin el turno: lo tomó cuando su mapa abría para el de menor
             // nivel (o mientras ese no contaba: lo jugabas a mano). Lo que elegiste tú va igual al de la misión, como antes.
             if (sola && !delGrupo(m)) abreDespues(mapa, catalogo)?.let { abre ->
                 return PasoPiloto.Esperar("«${m.nombre}»: ${obj.mapaNombre ?: catalogo?.mapa(mapa)?.nombre ?: mapa} abre en el nivel $abre" + porQuien() +

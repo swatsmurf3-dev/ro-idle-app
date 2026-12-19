@@ -8,12 +8,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.288: lo que el piloto de misiones tomó solo en un mapa que no abre para el de menor nivel del grupo (lo tomó mientras ese no contaba: lo
+ * v1.289: lo que el piloto de misiones tomó solo en un mapa que no abre para el de menor nivel del grupo (lo tomó mientras ese no contaba: lo
  * jugabas a mano o estaba desconectado) ya no retiene al líder ahí. La Jornada de ese mapa sale de la cola y el plan elige un mapa que abre
  * para todos; lo demás espera sin el turno (no los 2 min por misión de [PilotoDeMisiones.ESPERA_MAX]) y no se acepta. Antes el líder seguía
  * en ese mapa sin el apoyo, que cazaba aparte porque no entraba, y moría sin curas.
  */
-class MapaDelGrupoV288Test {
+class MapaDelGrupoV289Test {
     // Bosque de Payon (10) abre en el 40: Nereid (solo vive ahí), Greatest General y Dokebi. Cueva de Payon (4) abre en el 37:
     // Greatest General y Dokebi. Mazmorra de los Orcos (F2) abre en el 31: Orc Zombie y Orc Skeleton.
     private val cat = ArmadorDeCatalogo.armar(listOf(JSONObject("""{"mapas":[

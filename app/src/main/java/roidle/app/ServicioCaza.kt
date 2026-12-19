@@ -417,9 +417,9 @@ class ServicioCaza : Service() {
 
     /**
      * A dónde vuelve la principal tras morir en [m] (null = al mismo). Con el pase decidiendo, al mismo. Con el piloto de misiones, al mapa
-     * donde caza ahora (v1.288: si lo cambió mientras estaba muerta, va directo ahí) y, si ahora solo espera, a [m], salvo que [m] no abra para
+     * donde caza ahora (v1.289: si lo cambió mientras estaba muerta, va directo ahí) y, si ahora solo espera, a [m], salvo que [m] no abra para
      * alguien que caza con ella: entonces lo que diga el autopiloto ([Autopiloto.destinoTrasMorir], solo por eso). Sin piloto ni pase, el
-     * autopiloto (que desde la v1.288 tampoco vuelve a un mapa que no abre para todo el grupo). Antes, con el piloto activo, volvía siempre a
+     * autopiloto (que desde la v1.289 tampoco vuelve a un mapa que no abre para todo el grupo). Antes, con el piloto activo, volvía siempre a
      * donde murió: el líder iba solo a un mapa donde el apoyo, un nivel abajo, no entraba, y moría otra vez sin curas.
      */
     private fun destinoTrasMorirPrincipal(m: String, s: Sesion): String? {
@@ -5006,7 +5006,7 @@ class ServicioCaza : Service() {
         if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) "la Historia" else "«${lista.misiones.firstOrNull { it.id == id }?.nombre ?: id}»"
 
     /**
-     * Por qué suelta lo que había tomado solo: el estilo «Só itens» (la Historia), que con el nivel de [quien] ya no se puede hacer (v1.288:
+     * Por qué suelta lo que había tomado solo: el estilo «Só itens» (la Historia), que con el nivel de [quien] ya no se puede hacer (v1.289:
      * con el grupo, su mapa no abre para el de menor nivel) o que ya no se puede aceptar.
      */
     private fun porQueSuelta(id: String, lista: roidle.nucleo.ListaDeMisiones? = null, quien: roidle.nucleo.PlanDeMisiones.Quien? = null): String {
@@ -5043,7 +5043,7 @@ class ServicioCaza : Service() {
             mapaActual = Registro.mapaActual,
             // Lo de relleno (v1.276), solo donde el grupo (o ella sola) caza sin riesgo, como el pase; los MVP no (el bot no los ataca).
             seguro = { mapa -> mapaSeguroParaElRelleno(mapa, ahora) }, esMvp = { esMvp(it) })
-        // Lo que tomó solo y ya no puede hacer con el nivel de ahora también sale (v1.288: lo tomó mientras el de menor nivel no contaba).
+        // Lo que tomó solo y ya no puede hacer con el nivel de ahora también sale (v1.289: lo tomó mientras el de menor nivel no contaba).
         for (id in roidle.nucleo.PlanDeMisiones.soltar(lista, historia, p, quien.takeIf { nivel > 0 })) {
             p.quitar(id)
             Registro.anotar("Misiones solas: dejo ${nombreParaElPlan(id, lista)} (${porQueSuelta(id, lista, quien)}).")
@@ -5175,7 +5175,7 @@ class ServicioCaza : Service() {
         val quien = roidle.nucleo.PlanDeMisiones.Quien(nivelMinimoDelGrupo(), Registro.catalogo, Registro.datos.tiendas,
             enMochila = { id -> a.mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad } }, mapaActual = Registro.mapaActual,
             seguro = { false }, esMvp = { esMvp(it) })
-        // Con el nivel del de menor nivel del grupo, como lo tomó (v1.288): lo que ya no puede hacer con el de ahora también sale.
+        // Con el nivel del de menor nivel del grupo, como lo tomó (v1.289): lo que ya no puede hacer con el de ahora también sale.
         for (id in roidle.nucleo.PlanDeMisiones.soltar(lista, a.historia, p, quien.takeIf { it.nivel > 0 })) {
             if (id in c.espejadas) continue
             p.quitar(id); c.edenEnSuPiloto -= id
@@ -5357,7 +5357,7 @@ class ServicioCaza : Service() {
     private fun nivelMinimoDelGrupo(): Int = Autopiloto.nivelDeAcceso(nivelPrincipal())
 
     /**
-     * Quién del grupo tiene [nivel], el que limita los mapas (v1.288, para el piloto: «abre en el nivel 40 y X tiene 39»); null si es la
+     * Quién del grupo tiene [nivel], el que limita los mapas (v1.289, para el piloto: «abre en el nivel 40 y X tiene 39»); null si es la
      * principal o no coincide (se dice sin nombre).
      */
     private fun elDeMenorNivel(nivel: Int): String? = Autopiloto.elMenorDelGrupo(nivelPrincipal())?.takeIf { it.second == nivel }?.first
@@ -5955,7 +5955,7 @@ class ServicioCaza : Service() {
     private val intentosEscena = HashMap<String, Int>()
     private var pilotoEstabaActivo = false
     /**
-     * El mapa donde la última decisión del piloto mandó a cazar a la principal (v1.288); null si la última no fue cazar (espera, entrega…).
+     * El mapa donde la última decisión del piloto mandó a cazar a la principal (v1.289); null si la última no fue cazar (espera, entrega…).
      * Para la vuelta tras morir ([destinoTrasMorirPrincipal]).
      */
     @Volatile private var mapaDelPiloto: String? = null
@@ -6138,7 +6138,7 @@ class ServicioCaza : Service() {
         // caza en otro donde vive el mismo monstruo). Antes solo para los monstruos sin mapa, y con los que estaban cazando en ese momento.
         val conGrupo = Preferencias.grupo(this).activo && ranurasExternas == null
         p.nivelPersonaje = Registro.luchador()?.nivel?.let { yo -> if (conGrupo) Autopiloto.nivelDeAcceso(yo) else yo } ?: 0
-        // Por quién espera un mapa que no abre para todo el grupo (v1.288).
+        // Por quién espera un mapa que no abre para todo el grupo (v1.289).
         p.elDeMenorNivel = if (conGrupo) elDeMenorNivel(p.nivelPersonaje) else null
         // Los agresivos que hacen daño y el grupo vence no se ignoran (v1.271): el bot también los mata, para que no se junten.
         p.protegerIgnorados = { m, l -> Autopiloto.protegerIgnorados(m, l) }

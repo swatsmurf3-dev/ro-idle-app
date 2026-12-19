@@ -697,7 +697,7 @@ object Autopiloto {
     fun destinoTrasMorir(mapa: String, s: roidle.nucleo.Sesion, soloSiNoAbre: Boolean = false): String? {
         configDeLaVuelta = null
         if (modo != Modo.AUTO || s.pausadoPorTi || Registro.grupoMiembro) return null
-        // Un mapa que no abre para alguien que caza contigo (v1.288: lo eligió el piloto de misiones mientras ese no contaba, porque lo jugabas a
+        // Un mapa que no abre para alguien que caza contigo (v1.289: lo eligió el piloto de misiones mientras ese no contaba, porque lo jugabas a
         // mano o estaba desconectado) no se repite: el mejor de los calculados que abre para todos, el mismo al que el autopiloto la movería.
         // Antes volvía ahí y el apoyo, que no entraba, cazaba aparte.
         val destino = otroQueAbreParaTodos(mapa) ?: run {
@@ -716,7 +716,7 @@ object Autopiloto {
     }
 
     /**
-     * Si [mapa] no abre para alguien que caza contigo ([nivelDeAcceso], v1.288), el mejor de los mapas que calculó el autopiloto que abren para
+     * Si [mapa] no abre para alguien que caza contigo ([nivelDeAcceso], v1.289), el mejor de los mapas que calculó el autopiloto que abren para
      * todos; null si abre, si lo fijaste tú o si no hay otro.
      */
     private fun otroQueAbreParaTodos(mapa: String): String? {
