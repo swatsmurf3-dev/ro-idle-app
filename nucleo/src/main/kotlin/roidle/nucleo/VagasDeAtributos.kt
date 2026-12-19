@@ -100,6 +100,35 @@ object VagaDePelea {
     }
 
     /**
+     * Si quien es de [clase] es el apoyo del grupo, para elegir su espacio y su plaza (v1.290): lo elegiste tú («Solo apoyo», [soloApoyo]),
+     * su papel de ahora es «solo apoyo» ([rolApoyo]) o es de la línea del Acólito sin una build de daño ([buildId]): con el grupo, el reparto
+     * de papeles le da «solo apoyo» ([DecisorDeRoles.soloApoyaEnGrupo]). Lo último no cambia cuando caza sola ni con la principal en su
+     * plaza, donde su papel de ahora es el de quien caza sola («apoyo y ataque»). Antes, sin «Solo apoyo», con ese papel no pasaba al espacio
+     * de pelea o, si ya estaba, al minuto volvía al de apoyo, y entraba a su plaza con sus atributos de apoyo. Sin build (todavía no se sabe,
+     * o «No seguir build»), lo dice su papel, como antes: si no, una build de daño que tarda en llegar la cambiaba de espacio unos segundos.
+     */
+    fun esApoyo(clase: Int?, buildId: String?, soloApoyo: Boolean, rolApoyo: Boolean): Boolean =
+        soloApoyo || rolApoyo ||
+            (clase != null && clase in CLASES && buildId != null && DecisorDeRoles.soloApoyaEnGrupo(SeguirBuild.CLASES[clase], buildId))
+
+    /** Por qué caza sola (v1.290): lo que dice al pasar al espacio de pelea. */
+    enum class Sola(val porque: String) {
+        /** Fuera del reparto de EXP por el nivel ([ApoyoAtrasado]). */
+        ATRASADA("cazo sola para alcanzar al grupo"),
+        /** El mapa del grupo no le abre. */
+        MAPA_CERRADO("cazo sola mientras el mapa del grupo no me abre"),
+        /** Juega por su cuenta (v1.269). */
+        POR_SU_CUENTA("juego por mi cuenta"),
+    }
+
+    /** Lo que dice al pasar a [vaga] (la de [quiere]) cazando sola por [sola] (null = con el grupo); "" sin espacio. */
+    fun porQue(vaga: Int?, sola: Sola?): String = when (vaga) {
+        VagasDeAtributos.PELEA -> "${(sola ?: Sola.ATRASADA).porque}: con FUE y DES mato mucho más que con INT"
+        VagasDeAtributos.APOYO -> "con el grupo, con mis atributos de apoyo"
+        else -> ""
+    }
+
+    /**
      * Si [v] sirve de vaga de pelea: vacía o con un reparto de pelea (INT y SUE en 1). Una con otros puntos es tuya: no se usa (ni se le
      * reparten puntos).
      */

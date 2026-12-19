@@ -488,8 +488,9 @@ class ServicioCaza : Service() {
                         c.a.aparte = null
                         val enSuPrueba = enSuPruebaSolo(c)
                         c.sesion.noSeguirAlLider = true
-                        // Caza sola: el apoyo puro de la línea del Acólito, con el espacio de pelea de las builds de puntos (v1.244).
-                        elegirVaga(c.sesion, c.a.claseId, c.a.soloApoyo || c.apoyoAparte, true)
+                        // Caza sola: el apoyo puro de la línea del Acólito, con el espacio de pelea de las builds de puntos (v1.244). Desde la
+                        // v1.290 también sin «Solo apoyo»: la que con el grupo solo apoya ([apoyaConElGrupo]).
+                        elegirVaga(c.sesion, c.a.claseId, apoyaConElGrupo(c), roidle.nucleo.VagaDePelea.Sola.POR_SU_CUENTA)
                         c.sesion.porQueNoSigo = if (enSuPrueba) "estoy en mi prueba de clase" else "juego por mi cuenta"
                         cazarPorSuCuenta(c)
                         return@paso
@@ -511,8 +512,13 @@ class ServicioCaza : Service() {
                     c.sesion.noSeguirAlLider = enSuPrueba || c.mapaCerrado != null || c.atrasado
                     // El espacio de las builds de puntos (v1.244): el apoyo puro de la línea del Acólito caza sola (fuera del reparto o con el
                     // mapa del líder cerrado para ella) con el de pelea (FUE, DES, AGI) y con el grupo vuelve al de apoyo. Con los atributos de
-                    // apoyo casi no mata y el grupo la dejaba atrás.
-                    elegirVaga(c.sesion, c.a.claseId, c.a.esApoyoPuro() || c.apoyoAparte, c.atrasado || c.mapaCerrado != null)
+                    // apoyo casi no mata y el grupo la dejaba atrás. Si es el apoyo lo dice [apoyaConElGrupo] (v1.290), no su papel de ahora: cazando
+                    // sola es «apoyo y ataque» y, sin «Solo apoyo», no pasaba al de pelea o al minuto volvía al de apoyo.
+                    elegirVaga(c.sesion, c.a.claseId, apoyaConElGrupo(c), when {
+                        c.atrasado -> roidle.nucleo.VagaDePelea.Sola.ATRASADA
+                        c.mapaCerrado != null -> roidle.nucleo.VagaDePelea.Sola.MAPA_CERRADO
+                        else -> null
+                    })
                     c.sesion.porQueNoSigo = when {
                         enSuPrueba -> "estoy en mi prueba de clase"
                         c.atrasado -> "cazo aparte por el nivel"
@@ -1027,19 +1033,24 @@ class ServicioCaza : Service() {
 
     /**
      * El espacio de las builds de puntos que quiere [s] (v1.244, [roidle.nucleo.VagaDePelea]): el apoyo puro de la línea del Acólito, el de
-     * pelea cuando caza sola ([sola]) y el de apoyo con el grupo; los demás, ninguno (la app no toca sus espacios). Lo hace su sesión: pausa
-     * el bot, cambia (gratis, el juego lo deja una vez por minuto) y vuelve a cazar; los puntos del espacio de pelea, con su build.
+     * pelea cuando caza sola (por lo que dice [sola]; null = con el grupo) y el de apoyo con el grupo; los demás, ninguno (la app no toca sus
+     * espacios). Lo hace su sesión: pausa el bot, cambia (gratis, el juego lo deja una vez por minuto) y vuelve a cazar; los puntos del
+     * espacio de pelea, con su build.
      */
-    private fun elegirVaga(s: Sesion, clase: Int?, apoyoPuro: Boolean, sola: Boolean) {
-        val v = roidle.nucleo.VagaDePelea.quiere(clase, apoyoPuro, sola)
+    private fun elegirVaga(s: Sesion, clase: Int?, apoyoPuro: Boolean, sola: roidle.nucleo.VagaDePelea.Sola?) {
+        val v = roidle.nucleo.VagaDePelea.quiere(clase, apoyoPuro, sola != null)
         s.buildDePelea = if (v != null) roidle.nucleo.VagaDePelea.build else null
-        s.porQueLaVaga = when (v) {
-            roidle.nucleo.VagasDeAtributos.PELEA -> "cazo sola para alcanzar al grupo: con FUE y DES mato mucho más que con INT"
-            roidle.nucleo.VagasDeAtributos.APOYO -> "con el grupo, con mis atributos de apoyo"
-            else -> ""
-        }
+        s.porQueLaVaga = roidle.nucleo.VagaDePelea.porQue(v, sola)
         s.vagaQueQuiero = v
     }
+
+    /**
+     * Si [c] es el apoyo del grupo, para su espacio de las builds de puntos y su plaza (v1.290, [roidle.nucleo.VagaDePelea.esApoyo]): «Solo
+     * apoyo», su papel de ahora o, de la línea del Acólito, su build; o lo era al salir del grupo ([Companero.apoyoAparte]). No depende solo de
+     * su papel de ahora, que cazando aparte, por su cuenta o con la principal en su plaza es el de quien caza sola («apoyo y ataque»).
+     */
+    private fun apoyaConElGrupo(c: Companero): Boolean = c.apoyoAparte ||
+        roidle.nucleo.VagaDePelea.esApoyo(c.a.claseId, c.a.build?.id, c.a.soloApoyo, c.a.rol?.rol == roidle.nucleo.Rol.APOYO)
 
     /**
      * El nombre del mapa donde [c] (null = la principal) usa sus objetos de EXP ahora (v1.264, [Sesion.mapaDeMasExp]); null = no está en él.
@@ -1821,8 +1832,9 @@ class ServicioCaza : Service() {
         val nivelPropio = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel
         salirDeLaPracaSiSeAleja(s, nivelPropio)
         // La principal de apoyo puro de la línea del Acólito (v1.244): con el grupo, su espacio de apoyo; a su praça entra con el de pelea.
-        val apoyoPuro = Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO
-        elegirVaga(s, Registro.clase, apoyoPuro, sola = false)
+        // Por su build también cuando su papel de ahora es el de quien caza sola (v1.290): si no, entraba con sus atributos de apoyo.
+        val apoyoPuro = roidle.nucleo.VagaDePelea.esApoyo(Registro.clase, Autopiloto.build?.id, false, Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO)
+        elegirVaga(s, Registro.clase, apoyoPuro, sola = null)
         // La principal: con el pase o el farmeo de cartas también va, de a uno (v1.190): el tiempo de la praça es del día y se pierde, la
         // misión del pase sigue mañana. Antes, como el pase casi nunca para, la principal no
         // entraba nunca y, con ella cazando, el apoyo puro tampoco (InvictoSkuner y Tamiris con sus 30 + 30 min libres al final del día).
@@ -1894,7 +1906,9 @@ class ServicioCaza : Service() {
         // atrasado sigue entrando a la de mortos-vivos con Curar (en la común no hace daño), aunque al cazar solo su papel cambie.
         val apoyoLibre = principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
             c.atrasado || c.mapaCerrado != null || indep
-        val apoyo = a.esApoyoPuro() || c.apoyoAparte
+        // El apoyo, aunque su papel de ahora sea el de quien caza sola (v1.290: así entraba a su plaza con sus atributos de apoyo, sin el espacio
+        // de pelea): con la principal en su plaza, aparte o por su cuenta.
+        val apoyo = apoyaConElGrupo(c)
         revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, apoyo, a.skills.any { it.id == 28 && it.nivel > 0 },
             a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre, nivel = nivelConElGrupo, pelea = conPelea(c.sesion, a.claseId, apoyo)) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
     }

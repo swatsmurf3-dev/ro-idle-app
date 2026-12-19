@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas; si el juego no deja el nombre, el líder prueba otro y Tu grupo dice por qué no hay grupo; el que juega por su cuenta no cuenta para los 15 niveles; el líder no se queda en un mapa donde su apoyo no entra | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas; si el juego no deja el nombre, el líder prueba otro y Tu grupo dice por qué no hay grupo; el que juega por su cuenta no cuenta para los 15 niveles; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -850,6 +850,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   el piloto tomó solo en un mapa que no abre para el de menor nivel del grupo ya no lo retiene ahí. La Jornada de ese mapa sale de la cola
   enseguida y el plan elige una que abre para todos; lo demás espera sin el turno y no se acepta. Al revivir va al mapa del piloto o a uno
   que abre para todos (`PilotoDeMisiones`, `PlanDeMisiones.soltar`). Detalle en `ESPECIFICACION.md`, sección v1.289.
+- ✓ v1.290 · **10.11 El apoyo caza sola con el espacio de pelea aunque no tenga «Solo apoyo»** (Angel: «revisa en general que los
+  soportes cambien de build o de página de atributos cuando cazen solos o cuando entren a la plaza exp o zeny»): si es el apoyo lo dice
+  también su build (la línea del Acólito sin una build de daño), no solo su papel de ahora, que sola es «apoyo y ataque». Aparte, con el
+  mapa del grupo cerrado, por su cuenta y en sus plazas usa el espacio de pelea; el diagnóstico dice qué espacio usa cada uno y por qué
+  (`VagaDePelea.esApoyo`, `Sesion.textoDeEspacios`). Detalle en `ESPECIFICACION.md`, sección v1.290.
 
 ---
 

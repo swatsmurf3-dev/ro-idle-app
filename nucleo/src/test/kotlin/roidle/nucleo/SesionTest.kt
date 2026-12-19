@@ -988,6 +988,37 @@ class SesionTest {
     }
 
     @Test
+    fun `cazando sola con el papel de apoyo y ataque sigue en el espacio de pelea`() {
+        cazandoConPracas()
+        apoyoPuro(VagasDeAtributos.PELEA)
+        // Como la app cada segundo (v1.290): sola, su papel es «apoyo y ataque» y no tiene «Solo apoyo»; es el apoyo por su build. Antes con
+        // eso no pedía espacio y al minuto la sesión la devolvía al de apoyo (con INT, cazando sola).
+        fun comoLaApp() {
+            sesion.vagaQueQuiero = VagaDePelea.quiere(4, VagaDePelea.esApoyo(4, "sacerdote-suporte", soloApoyo = false, rolApoyo = false), sola = true)
+            sesion.porQueLaVaga = VagaDePelea.porQue(sesion.vagaQueQuiero, VagaDePelea.Sola.MAPA_CERRADO)
+        }
+        comoLaApp()
+        llega(ServidorFalso.parametro(11, 20), ServidorFalso.estado(9, Atributos(1, 1, 12, 35, 2, 1)))
+        pasar(2_000)
+        val porque = "cazo sola mientras el mapa del grupo no me abre: con FUE y DES mato mucho más que con INT"
+        llega(retratoDeVagas(1))
+        assertEquals("Builds de puntos: espacio 1 en uso; paso al 2 ($porque)", sesion.textoDeEspacios)
+        pasar(1_000)
+        assertTrue("Builds de puntos: paso al espacio 2 ($porque)" in lineas(), lineas())
+        pasar(13_000)
+        llega(retratoDeVagas(2, resultado = trocaOk(2), espera = 60_000))
+        assertTrue("Builds de puntos: ya estoy en el espacio 2" in lineas(), lineas())
+        repeat(15) { comoLaApp(); vivo(10_000) }
+        assertTrue(pedidosDeVaga().none { it.getString("acao") == "trocar" && it.optInt("vaga") == 1 }, pedidosDeVaga().toString())
+        assertTrue("ya no cazo con el espacio de pelea" !in lineas(), lineas())
+        // El diagnóstico dice en qué espacio está y por qué (v1.290).
+        assertEquals("Builds de puntos: espacio 2 en uso ($porque)", sesion.textoDeEspacios)
+        // Sin que la app pida espacio, en el de pelea que puso ella: vuelve al 1.
+        sesion.vagaQueQuiero = null
+        assertEquals("Builds de puntos: espacio 2 en uso; vuelvo al 1, el de mis atributos de siempre", sesion.textoDeEspacios)
+    }
+
+    @Test
     fun `con tus puntos guardados en el espacio 2 o con otro espacio en uso no toca nada`() {
         cazandoConPracas()
         apoyoPuro(VagasDeAtributos.PELEA)

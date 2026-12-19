@@ -3484,6 +3484,27 @@ class Sesion(
     }
 
     /**
+     * Las builds de puntos para el diagnóstico (v1.290): el espacio en uso, el que pide la app y por qué. null si la app no maneja los
+     * espacios de este personaje y el juego no los mandó.
+     */
+    val textoDeEspacios: String? get() {
+        val r = vagas
+        val q = vagaQueQuiero
+        if (r == null && q == null) return null
+        val porque = porQueLaVaga.takeIf { it.isNotBlank() && q != null }?.let { " ($it)" } ?: ""
+        return "Builds de puntos: " + when {
+            r == null -> "quiero el espacio $q$porque; " + (if (vagasSinRespuesta >= 3) "el juego no manda los espacios" else "el juego todavía no los mandó")
+            !VagaDePelea.puedeManejar(r) -> "espacio ${r.activa} en uso; no los cambio porque " +
+                if (r.activa !in setOf(VagasDeAtributos.APOYO, VagasDeAtributos.PELEA)) "usas el espacio ${r.activa}" else "el espacio 2 tiene tus puntos guardados (con INT o SUE)"
+            q == null -> "espacio ${r.activa} en uso; " +
+                if (r.activa == VagasDeAtributos.PELEA && (vagaPuestaPorMi || vigilaElEspacioDePelea())) "vuelvo al 1, el de mis atributos de siempre"
+                else "la app no los cambia (no soy el apoyo de la línea del Acólito)"
+            r.activa == q -> "espacio ${r.activa} en uso$porque"
+            else -> "espacio ${r.activa} en uso; paso al $q$porque"
+        }
+    }
+
+    /**
      * Si la sesión vigila el espacio de pelea aunque la app no pida ninguno (v1.246): la línea del Acólito ([VagaDePelea.CLASES]) con una
      * build de siempre que pide INT o SUE en este nivel. Esa build nunca va en el espacio de pelea (INT y SUE en 1): si está ahí, lo puso
      * la app (tras reiniciarla no se sabe) o es de otro reparto, y repartirla le quitaba lo que lo hace servir.

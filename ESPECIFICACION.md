@@ -11134,4 +11134,79 @@ era peligroso.
   - lo no aceptado no se acepta y el plan lo suelta (sin el nivel, como antes, no);
   - la Historia que tomó solo espera; la que pusiste tú va a su mapa.
 - Las demás del piloto y del plan, igual (los textos de antes no cambian sin grupo). El núcleo entero: 234 archivos de prueba, 1.395
-  pruebas, todas bien.
+  pruebas, todas bien; con la v1.288 de `main` adentro (y la v1.290), 235 archivos y 1.399 pruebas, todas bien.
+- «Pruebas» en la rama, la corrida 50437715307 (antes de mezclar la v1.288 de `main`, cuando esta versión se llamaba v1.288): núcleo,
+  app (pantallas y Robolectric), capturas y el APK, todo bien.
+
+## El apoyo caza sola con el espacio de pelea aunque no tenga «Solo apoyo» (v1.290, 19-dic-2026)
+
+**Pedido** (Angel): «Al terminar revisa en general que los soportes cambien de build o de página de atributos cuando cazen solos o cuando
+entren a la plaza exp o zeny como ya se había arreglado antes, al parecer solo fue 1 builds...».
+
+### Lo que pasaba
+
+- Desde la v1.244, el apoyo de la línea del Acólito (Acólito, Sacerdote y sus transclases) caza sola con el espacio 2 de las builds de
+  puntos, el de pelea (FUE, DES y AGI, con su propia build de puntos), y con el grupo vuelve al espacio 1, el de sus atributos de apoyo. A
+  su Plaza de EXP o de Zeny entra con el espacio de pelea.
+- La app decidía si era el apoyo con «Solo apoyo» o con su papel de ahora. Con el grupo, su papel es «solo apoyo». Pero cazando sola
+  (aparte por el nivel, con el mapa del grupo cerrado o por su cuenta) y con la principal en su plaza, el papel se calcula con ella sola:
+  «apoyo y ataque».
+- Con ese papel y sin «Solo apoyo»:
+  - no pasaba al espacio de pelea;
+  - si ya estaba en él, al minuto volvía al de apoyo («ya no cazo con el espacio de pelea: vuelvo a mis atributos de siempre»);
+  - entraba a su plaza con INT.
+- Solo andaba con «Solo apoyo» encendido, o mientras le duraba la marca de «salió del grupo siendo el apoyo», que se perdía al reiniciar la
+  app. Por eso parecía que servía para una sola: dependía de esa opción, no de la build.
+- En el último diagnóstico, la Acólita (Nv 39, «Apoyo de lanzamiento rápido», «Solo apoyo» apagado) cazaba aparte en el Campo de Prontera
+  (04) con «apoyo y ataque» e INT 49.
+
+### Qué cambia
+
+**Si es el apoyo lo dice también su build** (`VagaDePelea.esApoyo`). Es el apoyo si es de la línea del Acólito y su build no es de daño:
+Esconjurar, Exorcista, Batalla con maza y Batalla crítica atacan también en grupo y no lo son. Es la misma regla con la que el reparto de
+papeles le da «solo apoyo» en grupo (`DecisorDeRoles.soloApoyaEnGrupo`), y no cambia cuando caza sola. Sin build (todavía no llegó, o
+«No seguir build»), lo dice su papel, como antes. «Solo apoyo» sigue valiendo.
+
+| Cuándo | Antes (sin «Solo apoyo») | Ahora |
+|---|---|---|
+| Aparte por el nivel | Espacio 1, con INT | Espacio 2: «Builds de puntos: paso al espacio 2 (cazo sola para alcanzar al grupo: con FUE y DES mato mucho más que con INT)» |
+| Con el mapa del grupo cerrado | Espacio 1 | Espacio 2: «… (cazo sola mientras el mapa del grupo no me abre: …)» |
+| Por su cuenta | Espacio 1 | Espacio 2: «… (juego por mi cuenta: …)» |
+| A su Plaza de EXP o de Zeny | Con sus atributos de apoyo y sus ataques | Con el espacio de pelea, a golpes («con el espacio de pelea de las builds de puntos: FUE, DES y AGI, a golpes») |
+| Con el grupo | Espacio 1 | Espacio 1, igual |
+
+Antes la línea decía «cazo sola para alcanzar al grupo» aunque cazara sola por otra cosa. Ahora dice por qué.
+
+La principal de apoyo de la línea del Acólito entra a su plaza con el espacio de pelea por la misma regla.
+
+**En el diagnóstico**, una línea con el espacio que usa cada uno, el que pide la app y por qué, junto a su build. Por ejemplo: «Builds de
+puntos: espacio 2 en uso (cazo sola mientras el mapa del grupo no me abre: con FUE y DES mato mucho más que con INT)», o «espacio 1 en uso;
+paso al 2 (…)». También dice cuándo la app no los cambia: con otro espacio en uso o con tus puntos guardados en el 2.
+
+### Lo que queda (para Angel)
+
+- La principal sola, sin grupo, sigue con sus atributos de siempre al cazar (como en la v1.244). Solo su plaza usa el espacio de pelea.
+- El Bardo y la Odalisca de apoyo no tienen espacio de pelea (como en la v1.244).
+- La build «Apoyo de lanzamiento rápido» dice «Magnus sola». El espacio de pelea es de maza, con INT 1: de Sacerdote, con Magnus Exorcismus
+  aprendido, Magnus pegaría poco cazando sola. Hoy no pasa (la Acólita no tiene Magnus). Si prefieres que de Sacerdote cace sola con Magnus
+  y sus atributos de siempre, dímelo.
+- «Solo apoyo» ya no hace falta para el cambio de espacio. Sigue sirviendo para que nunca ataque en grupo.
+
+### Comprobar en vivo
+
+- Con la Acólita cazando aparte: en Actividad, «[MordeSlime] Builds de puntos: paso al espacio 2 (cazo sola …)». En el diagnóstico, en su
+  parte, «Builds de puntos: espacio 2 en uso (…)». Al volver con el grupo, «paso al espacio 1 (con el grupo, con mis atributos de apoyo)».
+- En su plaza: «Plaza de …: … voy sola (con el espacio de pelea de las builds de puntos: FUE, DES y AGI, a golpes)».
+
+### Comprobado
+
+- `EspacioDelApoyoV290Test` (núcleo, 3 pruebas):
+  - la Acólita con «Apoyo de lanzamiento rápido» y sin «Solo apoyo» es «solo apoyo» con el grupo y «apoyo y ataque» sola. Antes, sola, no
+    pedía espacio. Ahora pide el de pelea y, de vuelta con el grupo, el de apoyo. El Sacerdote y las transclases, igual;
+  - las builds de daño, el Bardo, el Monje y sin build no cambian;
+  - lo que dice según por qué caza sola.
+- `SesionTest`, una prueba nueva:
+  - sola con el papel «apoyo y ataque», pasa al espacio 2 y se queda ahí (antes volvía al 1 al minuto);
+  - la línea del diagnóstico.
+- `EspacioDePeleaV244Test` y las demás del espacio de pelea, igual. El núcleo entero, con la v1.288 de `main` adentro: 235 archivos de
+  prueba, 1.399 pruebas, todas bien.

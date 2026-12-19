@@ -226,6 +226,14 @@ object CatalogoDeApoyo {
  */
 object DecisorDeRoles {
     private val CLASES_TANQUE = setOf("Swordman", "Knight", "Crusader")
+    /** Las builds de daño del Sacerdote: con ellas también ataca en grupo. */
+    val BUILDS_DE_DANO = setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico")
+
+    /**
+     * Si en grupo solo apoya, como lo decide [asignar]: el Acólito o el Sacerdote (o sus transclases) sin una build de daño
+     * ([BUILDS_DE_DANO]). Solo, también ataca; para su espacio de las builds de puntos sigue siendo el apoyo (v1.290, [VagaDePelea.esApoyo]).
+     */
+    fun soloApoyaEnGrupo(clase: String?, buildId: String?): Boolean = clase in setOf("Acolyte", "Priest") && buildId !in BUILDS_DE_DANO
     private val DISTANCIA_ARMAS = setOf("Bow", "Revolver", "Rifle", "Gatling", "Shotgun", "Grenade", "Musical", "Whip")
 
     fun rolNatural(p: PerfilDeCombate): Pair<Rol, String> {
@@ -234,7 +242,7 @@ object DecisorDeRoles {
         val clase = p.clase ?: "Novice"
         if (p.armaTipo in DISTANCIA_ARMAS && clase !in setOf("Bard", "Dancer")) return Rol.DISTANCIA to "usa arma a distancia (${p.armaTipo})"
         val build = p.buildId
-        if (clase == "Priest" && build in setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico"))
+        if (clase == "Priest" && build in BUILDS_DE_DANO)
             return Rol.APOYO_ATAQUE to "especialización de daño seleccionada"
         if (clase in setOf("Bard", "Dancer") && build in setOf("bardo-bragi", "bardo-defensivo", "odalisca-sp", "odalisca-control"))
             return Rol.APOYO to "especialización de apoyo seleccionada"
@@ -272,7 +280,7 @@ object DecisorDeRoles {
         }
         // En grupo, el Acólito/Sacerdote solo apoya: cura y da buffs desde atrás, nunca ataca (si pega, recibe golpes y
         // se cura a sí mismo en vez de al tanque).
-        grupo.filter { it.clase in setOf("Acolyte", "Priest") && it.buildId !in setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico") }.forEach { p ->
+        grupo.filter { soloApoyaEnGrupo(it.clase, it.buildId) }.forEach { p ->
             out[p.nombre]?.takeIf { it.rol != Rol.APOYO }?.let { out[p.nombre] = Asignacion(Rol.APOYO, "sacerdote en grupo: solo cura y da buffs, no ataca") }
         }
         // El dúo (v1.254): con la pareja en el grupo lo toca el Bardo o el Ministril, como el perfil «Percepción Mental» del bot del juego

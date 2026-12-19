@@ -1461,6 +1461,7 @@ object Registro {
         appendLine("${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         appendLine(resumenSesion())
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
+        ServicioCaza.sesionDe(nombrePersonaje)?.textoDeEspacios?.let { appendLine(it) }
         appendLine("Autopiloto: ${Autopiloto.modo.texto} · progresión de equipo ${if (Autopiloto.progresionEquipo) "activa" else "desactivada"}")
         appendLine(Autopiloto.textoMapa())
         // La Jornada de Midgard (v1.185): lo que falta aquí y los mapas con más EXP pendiente.
@@ -1561,6 +1562,8 @@ object Registro {
             if (pesoA != null && pesoMaxA != null && pesoMaxA > 0 && pesoA * 100 / pesoMaxA >= 40)
                 loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
+            // El espacio de las builds de puntos que usa y el que pide la app (v1.290): el apoyo, el de pelea cuando caza sola.
+            ServicioCaza.sesionDe(a.nombre)?.textoDeEspacios?.let { appendLine(it) }
             if (a.medidor.texto.isNotBlank()) appendLine("Daño medido: ${a.medidor.texto}")
             textoRunas(a.mochila) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
             a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
