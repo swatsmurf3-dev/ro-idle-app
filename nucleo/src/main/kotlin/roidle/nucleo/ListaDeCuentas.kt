@@ -15,7 +15,7 @@ import java.time.ZoneId
 object ListaDeCuentas {
 
     /**
-     * Una cuenta para copiar. [uso]: dónde la usa la app («Tu principal», «Acompañante 2», «Sin usar»…). [creada]: cuándo la creó la app
+     * Una cuenta para copiar. [uso]: dónde la usa la app («Cuenta 1 · Grupo 1», «Cuenta 3 · sola», «Sin usar»…). [creada]: cuándo la creó la app
      * (0 = no la creó la app); con ella van [correo], [nombre] y [telefono], los datos del registro.
      */
     data class Fila(
@@ -47,7 +47,7 @@ object ListaDeCuentas {
     /**
      * Para las notas. Arriba, cuántas y [hoy] (el día en que se copió, en [zona]); después, un bloque por cuenta:
      * ```
-     * 1. Tu principal
+     * 1. Cuenta 1 · Grupo 1
      * Usuario: ana_lopez1234
      * Contraseña: K7mPq2xRt9Lb
      * Personaje: Wynlavain

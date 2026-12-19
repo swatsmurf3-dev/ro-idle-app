@@ -164,6 +164,14 @@ object Preferencias {
         val mapa = t.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
         return Triple(t[0], mapa, t.getOrNull(2)?.toIntOrNull())
     }
+    /** Olvida el mapa fijado de la cuenta del lugar 0 (v1.292: pasó a otro lugar, o el perfil trae otra cuenta). */
+    fun olvidarMapaFijadoPrincipal(c: Context) { p(c).edit().remove("mapa_fijado_principal").apply() }
+
+    /** El mapa fijado de la cuenta del lugar 0 como lo guarda [guardarMapaFijadoPrincipal], para [personaje] (v1.292: viene de otro lugar). */
+    fun ponerMapaFijadoPrincipal(c: Context, personaje: String, mapa: String) {
+        p(c).edit().putString("mapa_fijado_principal", "${personaje.trim()}|$mapa|").apply()
+    }
+
     /** Guarda el mapa fijado de la principal como está ahora ([Autopiloto.mapaFijado], [Registro.objetoBuscado]). */
     fun guardarMapaFijadoPrincipal(c: Context) {
         val mapa = Autopiloto.mapaFijado
@@ -497,10 +505,69 @@ object Preferencias {
         p(c).edit().putString("a_mano_principal", m.principal).putString("a_mano_acompanantes", m.acompanantes.sorted().joinToString(",")).apply()
     }
 
-    /** Grupo entre tus cuentas: activo, líder (vacío = el personaje principal), otros personajes tuyos y reparto de EXP. */
+    /**
+     * El grupo que lleva la app por dentro (v1.292): el de la cuenta del lugar 0, que al conectar es el líder de tu primer grupo armado
+     * ([roidle.nucleo.TusGrupos.conductora]). [Grupo.activo]: ese grupo se arma (2 cuentas o más); el nombre y las reglas son las suyas. [Grupo.lider]
+     * va vacío: lo lleva ella. Los otros personajes tuyos y la diferencia de nivel para entrar son de todos los grupos. Lo de cada grupo está
+     * en [reparto].
+     */
     fun grupo(c: Context): Grupo = p(c).let { x ->
-        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true), x.getInt("g_diferencia", 0).takeIf { it > 0 },
-            x.getBoolean("g_independientes", false), x.getString("g_nombre", "")!!).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
+        val r = reparto(c)
+        val cuentas = Credenciales.lugaresGuardados(c)
+        val n = r.lugar(0).takeIf { it in 1..roidle.nucleo.TusGrupos.GRUPOS && r.armado(it, cuentas) }
+        val g = r.grupo(n ?: 1)
+        Grupo(n != null, "", x.getString("g_otros", "")!!, g.expRepartida, g.botinComun, x.getInt("g_diferencia", 0).takeIf { it > 0 }, false, g.nombre)
+            .also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
+    }
+
+    /** Lo de antes de la v1.292 (Cómo juegan tus cuentas, Tu grupo), tal como se guardó: para pasarlo a [reparto] una vez. */
+    private fun grupoDeAntes(c: Context): Grupo = p(c).let { x ->
+        Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true),
+            x.getInt("g_diferencia", 0).takeIf { it > 0 }, x.getBoolean("g_independientes", false), x.getString("g_nombre", "")!!)
+    }
+
+    // ── Tus cuentas y tus grupos (v1.292) ──────────────────────────────────────────────────────────
+
+    /** Lo último leído de [reparto] (el texto guardado y lo que dice): se lee cada segundo y el texto solo cambia desde Ajustes. */
+    @Volatile private var repartoLeido: Pair<String, roidle.nucleo.TusGrupos.Reparto>? = null
+
+    /**
+     * Dónde juega cada cuenta (en un grupo, sola o apagada) y el nombre, el líder y las reglas de cada grupo ([roidle.nucleo.TusGrupos]). La
+     * primera vez sale de lo de antes: «Juntos en grupo» pone a todas en el grupo 1 (las «Por su cuenta», solas), «Cada uno por su cuenta» a
+     * todas solas y «Solo la principal» a la del lugar 0 sola y a las demás apagadas. Con la app recién instalada, todas en el grupo 1.
+     */
+    fun reparto(c: Context): roidle.nucleo.TusGrupos.Reparto {
+        val x = p(c)
+        val t = x.getString("tg_reparto", null)
+        if (t != null) {
+            repartoLeido?.let { (texto, r) -> if (texto == t) return r }
+            roidle.nucleo.TusGrupos.leer(t)?.let { r -> repartoLeido = t to r; return r }
+        }
+        val r = repartoDeAntes(c)
+        guardarReparto(c, r)
+        return r
+    }
+
+    private fun repartoDeAntes(c: Context): roidle.nucleo.TusGrupos.Reparto {
+        val x = p(c)
+        val cuentas = Credenciales.lugaresGuardados(c)
+        if (!x.contains("g_activo") && cuentas.all { it == 0 }) return roidle.nucleo.TusGrupos.Reparto()
+        val g = grupoDeAntes(c)
+        val nombres = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { Credenciales.cuenta(c, it).personaje }
+        val suya = listOf(false) + (0 until roidle.nucleo.TusGrupos.CUENTAS - 1).map { Credenciales.porSuCuenta(c, it) }
+        return roidle.nucleo.TusGrupos.desdeAntes(g.activo, g.independientes, g.lider, nombres, suya, g.nombre, g.expRepartida, g.botinComun)
+    }
+
+    fun guardarReparto(c: Context, r: roidle.nucleo.TusGrupos.Reparto) {
+        val t = roidle.nucleo.TusGrupos.aTexto(r)
+        repartoLeido = t to r
+        p(c).edit().putString("tg_reparto", t).apply()
+        grupo(c)
+    }
+
+    /** Lo de todos los grupos (los otros personajes tuyos, la diferencia de nivel para entrar). */
+    fun guardarDeTodosLosGrupos(c: Context, otros: String, diferenciaEntrada: Int?) {
+        p(c).edit().putString("g_otros", otros).putInt("g_diferencia", diferenciaEntrada ?: 0).apply()
     }
 
     /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */

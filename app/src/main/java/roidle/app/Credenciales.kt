@@ -32,7 +32,7 @@ object Credenciales {
         abiertas ?: run {
             val ctx = contexto.applicationContext ?: contexto
             simples?.takeIf { System.currentTimeMillis() - fallaEn < 60_000L }
-                ?: abrir(ctx)?.also { abiertas = it; simples = null }
+                ?: abrir(ctx)?.also { abiertas = it; simples = null; lugaresLeidos = null }
                 ?: ctx.getSharedPreferences(ARCHIVO + "_simple", Context.MODE_PRIVATE).also { simples = it; fallaEn = System.currentTimeMillis() }
         }
     }
@@ -88,15 +88,89 @@ object Credenciales {
     }
 
     fun guardar(contexto: Context, cuenta: Cuenta) {
-        prefs(contexto).edit()
+        val p = prefs(contexto)
+        // Como en los demás lugares (v1.292): lo de la cuenta (solo apoyo, su mapa fijado) se olvida al cambiar la cuenta o el personaje.
+        val cambio = cuenta.usuario != p.getString("usuario", "") || cuenta.personaje != p.getString("personaje", "")
+        p.edit()
+            .apply { if (cambio) { remove("soloApoyo"); remove("porSuCuenta"); remove("mapaFijado") } }
             .putString("usuario", cuenta.usuario)
             .putString("contrasena", cuenta.contrasena)
             .putString("personaje", cuenta.personaje)
             .apply()
+        cambiaron()
     }
 
     /** Prefijo de cada cuenta acompañante: la primera conserva el de antes («a_»). */
     private fun pre(ranura: Int) = if (ranura == 0) "a_" else "a${ranura}_"
+
+    // ── Las cuentas, todas iguales (v1.292) ──────────────────────────────────────────────────────────
+    // Seis lugares (del 0 al 5): el 0 con las claves de siempre (sin prefijo) y del 1 al 5 los de las acompañantes de antes (la ranura es el
+    // lugar menos uno). Por dentro, la cuenta que lleva el autopiloto va en el lugar 0 ([roidle.nucleo.TusGrupos.conductora]); cuál es lo
+    // decides tú con los grupos, y la app la pone ahí al conectar ([intercambiar]).
+
+    /** El prefijo de las claves del lugar [lugar]. */
+    private fun prefijo(lugar: Int) = if (lugar == 0) "" else pre(lugar - 1)
+
+    /** La cuenta del lugar [lugar] (0 a 5). */
+    fun cuenta(contexto: Context, lugar: Int): Cuenta = if (lugar == 0) leer(contexto) else leerAcompanante(contexto, lugar - 1)
+
+    /** Guarda la cuenta del lugar [lugar] (lo de la cuenta se olvida si cambia la cuenta o el personaje). */
+    fun guardarCuenta(contexto: Context, lugar: Int, cuenta: Cuenta) {
+        if (lugar == 0) guardar(contexto, cuenta) else if (lugar in 1 until roidle.nucleo.TusGrupos.CUENTAS) guardarAcompanante(contexto, lugar - 1, cuenta)
+    }
+
+    /** Lo último de [lugaresGuardados] (descifrar las 6 cuentas cada vez es lento y se pregunta cada segundo); se olvida al guardar. */
+    @Volatile private var lugaresLeidos: List<Int>? = null
+    private fun cambiaron() { lugaresLeidos = null }
+
+    /** Los lugares con usuario y contraseña guardados, en orden. */
+    fun lugaresGuardados(contexto: Context): List<Int> = lugaresLeidos ?: (0 until roidle.nucleo.TusGrupos.CUENTAS).filter { l ->
+        cuenta(contexto, l).let { it.usuario.isNotBlank() && it.contrasena.isNotBlank() }
+    }.also { if (abiertas != null) lugaresLeidos = it }
+
+    /**
+     * Las cuentas de los lugares [a] y [b] cambian de lugar, con lo de cada una (solo apoyo, por su cuenta, el mapa fijado). Se escribe ya
+     * (commit): enseguida se conecta con ellas.
+     */
+    fun intercambiar(contexto: Context, a: Int, b: Int) {
+        if (a == b || a !in 0 until roidle.nucleo.TusGrupos.CUENTAS || b !in 0 until roidle.nucleo.TusGrupos.CUENTAS) return
+        val p = prefs(contexto); val xa = prefijo(a); val xb = prefijo(b)
+        val e = p.edit()
+        for (k in listOf("usuario", "contrasena", "personaje", "mapaFijado")) {
+            val va = p.getString(xa + k, null); val vb = p.getString(xb + k, null)
+            if (vb == null) e.remove(xa + k) else e.putString(xa + k, vb)
+            if (va == null) e.remove(xb + k) else e.putString(xb + k, va)
+        }
+        for (k in listOf("soloApoyo", "porSuCuenta")) {
+            val va = p.getBoolean(xa + k, false); val vb = p.getBoolean(xb + k, false)
+            e.putBoolean(xa + k, vb).putBoolean(xb + k, va)
+        }
+        e.commit()
+        cambiaron()
+    }
+
+    /** «Solo apoyo» de la cuenta del lugar [lugar] (el del lugar 0 viaja con su cuenta al cambiar de lugar: [intercambiar]). */
+    fun soloApoyoDelLugar(contexto: Context, lugar: Int): Boolean =
+        lugar in 0 until roidle.nucleo.TusGrupos.CUENTAS && prefs(contexto).getBoolean(prefijo(lugar) + "soloApoyo", false)
+
+    fun guardarSoloApoyoDelLugar(contexto: Context, lugar: Int, valor: Boolean) {
+        if (lugar in 0 until roidle.nucleo.TusGrupos.CUENTAS) prefs(contexto).edit().putBoolean(prefijo(lugar) + "soloApoyo", valor).apply()
+    }
+
+    /** El mapa fijado guardado en el lugar [lugar] (el del lugar 0 lo usa la app solo al cambiar de lugar las cuentas). */
+    fun mapaFijadoDelLugar(contexto: Context, lugar: Int): String? = prefs(contexto).getString(prefijo(lugar) + "mapaFijado", null)?.takeIf { it.isNotBlank() }
+
+    fun guardarMapaFijadoDelLugar(contexto: Context, lugar: Int, mapa: String?) {
+        prefs(contexto).edit().apply { if (mapa == null) remove(prefijo(lugar) + "mapaFijado") else putString(prefijo(lugar) + "mapaFijado", mapa) }.apply()
+    }
+
+    /** Borra la cuenta del lugar [lugar] (y lo suyo). */
+    fun borrarCuenta(contexto: Context, lugar: Int) {
+        if (lugar !in 0 until roidle.nucleo.TusGrupos.CUENTAS) return
+        val x = prefijo(lugar)
+        prefs(contexto).edit().apply { for (k in listOf("usuario", "contrasena", "personaje", "mapaFijado", "soloApoyo", "porSuCuenta")) remove(x + k) }.apply()
+        cambiaron()
+    }
 
     /** Una cuenta acompañante del grupo (ranura 0…4), con las mismas reglas que la principal. */
     fun leerAcompanante(contexto: Context, ranura: Int = 0): Cuenta {
@@ -109,6 +183,7 @@ object Credenciales {
         val p = prefs(contexto)
         val cambio = cuenta.usuario != p.getString(x + "usuario", "") || cuenta.personaje != p.getString(x + "personaje", "")
         p.edit().apply { if (cambio) { remove(x + "soloApoyo"); remove(x + "porSuCuenta"); remove(x + "mapaFijado") } }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
+        cambiaron()
     }
 
     fun soloApoyo(contexto: Context, ranura: Int) = prefs(contexto).getBoolean(pre(ranura) + "soloApoyo", false)
@@ -191,7 +266,7 @@ object Credenciales {
     /** El nombre del último perfil guardado o cargado ("" si ninguno). */
     fun perfilActivo(contexto: Context): String = activoLeido ?: (prefs(contexto).getString("perfil_activo", "") ?: "").also { activoLeido = it }
 
-    /** El equipo de ahora: la principal, las acompañantes con su «solo apoyo» y el grupo (con [nombre]). */
+    /** El equipo de ahora: las 6 cuentas con su «solo apoyo», dónde juega cada una y sus grupos (v1.292), con [nombre]. */
     fun equipoActual(contexto: Context, nombre: String = ""): roidle.nucleo.Perfiles.Perfil {
         val p = prefs(contexto)
         fun cuenta(x: String) = Cuenta(p.getString(x + "usuario", "") ?: "", p.getString(x + "contrasena", "") ?: "", p.getString(x + "personaje", "") ?: "")
@@ -199,7 +274,7 @@ object Credenciales {
         return roidle.nucleo.Perfiles.Perfil(nombre, cuenta(""), (0 until Acompanantes.MAX).map { cuenta(pre(it)) },
             (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "soloApoyo", false) },
             roidle.nucleo.Perfiles.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes, g.nombre),
-            (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "porSuCuenta", false) })
+            (0 until Acompanantes.MAX).map { p.getBoolean(pre(it) + "porSuCuenta", false) }, Preferencias.reparto(contexto))
     }
 
     /** Guarda el equipo de ahora como [nombre] (reemplaza al del mismo nombre). Null si el nombre está vacío o ya hay demasiados. */
@@ -212,10 +287,15 @@ object Credenciales {
         return perfil
     }
 
-    /** Pone las cuentas y el grupo de [perfil] en lugar de los de ahora. */
+    /** Pone las cuentas y los grupos de [perfil] en lugar de los de ahora. */
     fun cargarPerfil(contexto: Context, perfil: roidle.nucleo.Perfiles.Perfil) {
         val p = prefs(contexto)
         val e = p.edit()
+        // Otra cuenta en el lugar 0: lo de la de antes (su mapa fijado) no pasa a la nueva (v1.292).
+        if (perfil.principal.usuario != p.getString("usuario", "") || perfil.principal.personaje != p.getString("personaje", "")) {
+            e.remove("soloApoyo").remove("porSuCuenta").remove("mapaFijado")
+            Preferencias.olvidarMapaFijadoPrincipal(contexto)
+        }
         e.putString("usuario", perfil.principal.usuario).putString("contrasena", perfil.principal.contrasena).putString("personaje", perfil.principal.personaje)
         for (i in 0 until Acompanantes.MAX) {
             val c = perfil.acompanantes.getOrNull(i) ?: Cuenta("", "", "")
@@ -225,8 +305,11 @@ object Credenciales {
                 .putBoolean(x + "porSuCuenta", c.usuario.isNotBlank() && perfil.porSuCuenta.getOrNull(i) == true)
         }
         e.putString("perfil_activo", perfil.nombre).apply()
+        cambiaron()
         activoLeido = perfil.nombre
         perfil.grupo?.let { g -> Preferencias.guardarGrupo(contexto, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes, g.nombre)) }
+        // Dónde juega cada una y los grupos (v1.292; el de un perfil de antes sale de su grupo).
+        Preferencias.guardarReparto(contexto, perfil.repartoOAntes())
     }
 
     /** Borra el perfil [nombre]. */

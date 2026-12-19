@@ -189,12 +189,13 @@ class AppRealTest {
     /** Sin principal, acompañantes ni cuentas hechas por la app (las preferencias cifradas quedan abiertas entre pruebas). */
     private fun limpiarCuentas() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
-        Credenciales.guardar(ctx, Cuenta("", "", ""))
-        (0 until Acompanantes.MAX).forEach { Credenciales.guardarAcompanante(ctx, it, Cuenta("", "", "")) }
+        (0 until roidle.nucleo.TusGrupos.CUENTAS).forEach { Credenciales.borrarCuenta(ctx, it) }
         Credenciales.guardarCuentasNuevas(ctx, emptyList())
         Credenciales.guardarCuentaNuevaActual(ctx, 0L)
         Credenciales.guardarCorreoPropio(ctx, "")
-        Preferencias.guardarGrupo(ctx, Preferencias.grupo(ctx).copy(activo = false))
+        // Tus grupos como con la app recién instalada (v1.292): todas en el Grupo 1, sin nombre y con las reglas de siempre.
+        Preferencias.guardarReparto(ctx, roidle.nucleo.TusGrupos.Reparto())
+        Preferencias.guardarDeTodosLosGrupos(ctx, "", null)
     }
 
     /**
@@ -231,7 +232,7 @@ class AppRealTest {
             assertEquals("Escribe tu correo: el juego pide uno de verdad.", c.revisarCuentaNueva(v))
             assertEquals("Escribe tu correo: el juego pide uno de verdad.", c.crearCuenta())
             assertTrue(v.telefono.startsWith("+1 (") && "555-01" in v.telefono)
-            assertEquals("Va a ser tu cuenta principal: al terminar, la app entra a cazar con ella.", v.destino)
+            assertEquals("Va a ser tu primera cuenta en la app: al terminar, entra a cazar con ella.", v.destino)
             assertEquals(v.usuario, Credenciales.cuentasNuevas(act).single().usuario)
 
             // Un correo de los reservados para ejemplos no recibe mensajes: el juego lo rechaza, y la app no lo recuerda.
@@ -294,17 +295,17 @@ class AppRealTest {
             assertEquals(2, pedidos.size)
             assertNotEquals(pedidos[0].second.nombre, pedidos[1].second.nombre)
 
-            // Creado: no había principal, así que queda de principal (con la contraseña de la página) y entra a cazar.
+            // Creado: no había ninguna, así que queda en el primer lugar (con la contraseña de la página) y entra a cazar.
             avisar!!(CreacionVista(EstadoCreacion.LISTO, nombre = pedidos[1].second.nombre, ranura = 0))
             esperar(300)
             assertEquals(EstadoCuentaNueva.LISTA, c.cuentaNueva!!.estado)
-            assertEquals("Quedó como tu cuenta principal y ya entra a cazar.", c.cuentaNueva!!.destino)
+            assertEquals("Quedó en la app y ya entra a cazar.", c.cuentaNueva!!.destino)
             assertEquals(Cuenta(mandada.usuario, "OtraClave99", pedidos[1].second.nombre), Credenciales.leer(act))
             assertTrue(Registro.activo)
 
-            // La segunda, con la principal ya puesta: queda de acompañante 1 (y el grupo se enciende).
+            // La segunda, con la primera ya puesta: queda en el lugar libre, en el grupo de la primera (el grupo se arma).
             assertNull(c.generarCuenta(false))
-            assertEquals("Va a ser tu acompañante 1: al terminar, se conecta con tu grupo.", c.cuentaNueva!!.destino)
+            assertEquals("Al terminar, va a la app en Grupo 1 y se conecta con las demás.", c.cuentaNueva!!.destino)
             assertNull(c.crearCuenta())
             val otra = Credenciales.cuentasNuevas(act).first { it.creada == 0L }
             Credenciales.cambiarCuentaNueva(act, CrearCuentaActivity.hecha(otra, null, otra.usuario, 1_765_990_000_000L))
@@ -312,12 +313,12 @@ class AppRealTest {
             esperar(300)
             avisar!!(CreacionVista(EstadoCreacion.LISTO, nombre = CrearPersonaje.normalizar(otra.personaje), ranura = 0))
             esperar(300)
-            assertEquals("Quedó como tu acompañante 1: entra con tu grupo al conectar.", c.cuentaNueva!!.destino)
+            assertEquals("Quedó en la app, en Grupo 1 con ${pedidos[1].second.nombre}: entra al conectar.", c.cuentaNueva!!.destino)
             assertEquals(Cuenta(otra.usuario, otra.contrasena, CrearPersonaje.normalizar(otra.personaje)), Credenciales.leerAcompanante(act, 0))
             assertTrue(Preferencias.grupo(act).activo)
 
             // La lista de las creadas, la más nueva primero, con dónde está cada una; «Copiar todo» lleva todo.
-            assertEquals(listOf(otra.usuario to "Acompañante 1", mandada.usuario to "Tu principal"), c.cuentasCreadas.map { it.usuario to it.donde })
+            assertEquals(listOf(otra.usuario to "En la app · Grupo 1", mandada.usuario to "En la app · Grupo 1"), c.cuentasCreadas.map { it.usuario to it.donde })
             assertEquals("Copiados el usuario, la contraseña y los demás datos de ${otra.usuario}.", c.copiarCuentaCreada(c.cuentasCreadas[0].id))
             val pp = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             val copiado = pp.primaryClip!!.getItemAt(0).text.toString()
@@ -463,7 +464,7 @@ class AppRealTest {
             esperar(100)
             assertEquals("Falta su personaje", f.creadas.first { it.id == a.generada }.donde)
             assertEquals(b0.personaje, f.creadas.first { it.id == b0.generada }.personaje)
-            assertEquals("Tu principal", f.creadas.first { it.id == b0.generada }.donde)
+            assertEquals("En la app · Grupo 1", f.creadas.first { it.id == b0.generada }.donde)
         } finally {
             FlujoDeCuentaNueva.crearEnElJuego = antes
             limpiarCuentas()
@@ -961,87 +962,103 @@ class AppRealTest {
      * todavía no están en la app.
      */
     /**
-     * Tu grupo (v1.282, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
-     * seleccionar el nombre del grupo»), con la app de verdad y sin el servicio: cada cuenta guardada con su lugar (aunque no esté conectada),
-     * el nombre del grupo (limpio y guardado), sacar a uno del grupo, armar un grupo con algunos desde «Cada uno por su cuenta» y las reglas.
+     * Cuentas y grupos (v1.292, Ajustes; Angel: «No trates a la primer cuenta como cuenta principal. Se deberá poder hacer más de un grupo, por si
+     * decido ir en 2 grupos diferentes y poder seleccionar a qué grupo pertenece cada uno»), con la app de verdad y sin el servicio: cada cuenta
+     * guardada con su grupo (aunque no esté conectada), dos grupos con su líder, su nombre y sus reglas, «Solo apoyo», una sola, una apagada y
+     * el título de Inicio. Ninguna es «la principal».
      */
     @Test
-    fun tuGrupoEnAjustes() {
+    fun cuentasYGruposEnAjustes() {
         limpiarCuentas()
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
-        val antes = Preferencias.grupo(ctx)
         try {
-            Credenciales.guardar(ctx, Cuenta("arkan_pay", "x1", "Arkan"))
-            Credenciales.guardarAcompanante(ctx, 0, Cuenta("bruma_pay", "x2", "Bruma"))
-            Credenciales.guardarAcompanante(ctx, 1, Cuenta("vesper_pay", "x3", "Vesper"))
-            (0 until Acompanantes.MAX).forEach { Credenciales.guardarPorSuCuenta(ctx, it, false) }
-            Preferencias.guardarGrupo(ctx, Preferencias.Grupo(true, "", "", true, true))
-
-            val (act, _) = abrir()
+            listOf("Arkan", "Bruma", "Vesper", "Lumen").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val (act, nav) = abrir()
             val c = act.controlador
-            fun grupo() = c.also { it.refrescarYa() }.vista.juego!!.grupo!!
+            fun grupos() = c.also { it.refrescarYa() }.vista.grupos!!
+            fun queHace(nombre: String) = grupos().cuentas.first { it.nombre == nombre }.queHace
 
-            val g = grupo()
-            assertEquals(listOf("Arkan", "Bruma", "Vesper"), g.filas.map { it.nombre })
-            assertEquals(listOf("elige el mapa", "En el grupo", "En el grupo"), g.filas.map { it.lugar })
-            assertEquals(listOf(false, true, true), g.filas.map { it.sePuedeCambiar })
-            assertTrue(g.filas[0].lider && g.filas.all { it.enGrupo })
-            assertEquals("sin conectar", g.filas[1].detalle)
-            assertEquals("3 en el grupo", g.resumen)
-            assertEquals("", g.nombre)
-            assertEquals("Arkan", g.lider)
-            assertTrue("Tu grupo" in c.vista.juego!!.explicacion)
+            // Recién guardadas: todas en el Grupo 1, que lleva la primera.
+            val g = grupos()
+            assertEquals(listOf("Arkan", "Bruma", "Vesper", "Lumen"), g.cuentas.map { it.nombre })
+            assertEquals(listOf(1, 1, 1, 1), g.cuentas.map { it.grupo })
+            assertEquals(listOf(true, false, false, false), g.cuentas.map { it.lider })
+            assertEquals("Lidera Grupo 1 · elige el mapa", g.cuentas[0].queHace)
+            assertEquals("Grupo 1 · sigue a Arkan", g.cuentas[1].queHace)
+            assertEquals("Guardada", g.cuentas[1].detalle)
+            assertEquals(listOf(false, true, true, true), g.cuentas.map { it.puedeApoyar })
+            assertEquals("1 grupo de 4", g.resumen)
+            assertEquals(listOf(1), g.grupos.map { it.numero })
+            assertTrue(g.grupos[0].armado)
+            assertEquals("Arkan", g.grupos[0].lider)
+            assertEquals("Tu grupo", roidle.app.ui.tituloDelGrupo(c.vista))
+            assertFalse(g.cuentas.any { "rincipal" in it.queHace || "compañ" in it.queHace })
 
-            // El nombre: limpio, cortado como el juego y guardado; el mismo otra vez no hace nada.
-            assertEquals("Guardado: el grupo se va a llamar «Los de Payon» al conectar.", c.nombreDelGrupo("  Los   de Payon "))
-            assertEquals("Los de Payon", Preferencias.grupo(ctx).nombre)
-            assertNull(c.nombreDelGrupo("Los de Payon"))
-            assertEquals("Los de Payon", grupo().nombre)
-            // El título de la pestaña Grupo.
-            assertEquals("Los de Payon", roidle.app.ui.tituloDelGrupo(c.vista))
-            c.nombreDelGrupo("x".repeat(40))
-            assertEquals(23, Preferencias.grupo(ctx).nombre.length)
-            c.nombreDelGrupo("Los de Payon")
+            // Lumen al Grupo 2: sola en él hasta que llegue otra (con una no se arma).
+            assertEquals("Lumen va en Grupo 2. Con una sola cuenta no se arma: juega sola hasta que pongas otra.", c.grupoDeCuenta(3, 2))
+            assertEquals("En Grupo 2, sola: agrega otra cuenta para armarlo", queHace("Lumen"))
+            assertFalse(grupos().grupos.first { it.numero == 2 }.armado)
+            assertEquals("Tus cuentas", roidle.app.ui.tituloDelGrupo(c.vista))
+            // Vesper también: el Grupo 2 se arma y lo lleva su primera cuenta; después, Lumen.
+            assertEquals("Vesper va en Grupo 2 y lo lleva: elige el mapa y arma el grupo en el juego.", c.grupoDeCuenta(2, 2))
+            assertEquals("2 grupos", grupos().resumen)
+            assertEquals("Lumen lleva Grupo 2: elige el mapa y arma el grupo; las demás la siguen.", c.liderDeGrupo(3))
+            assertNull(c.liderDeGrupo(3))
+            assertEquals(listOf("Arkan", "Bruma", "Lumen", "Vesper"), grupos().cuentas.map { it.nombre })
+            assertEquals("Grupo 2 · sigue a Lumen", queHace("Vesper"))
+            assertEquals("Tus grupos", roidle.app.ui.tituloDelGrupo(c.vista))
+            assertEquals(listOf("Arkan", "Lumen"), grupos().grupos.map { it.lider })
 
-            // Vesper, por su cuenta (el mismo interruptor que el de su ficha).
-            assertTrue(c.enElGrupo(1, false)!!.startsWith("Vesper juega por su cuenta"))
-            assertTrue(Credenciales.porSuCuenta(ctx, 1))
-            assertEquals("Por su cuenta", grupo().filas[2].lugar)
-            assertEquals("2 en el grupo · 1 por su cuenta", grupo().resumen)
-            assertNull(c.enElGrupo(1, false))
+            // El nombre de cada grupo: limpio, cortado como el juego y guardado; el mismo otra vez no hace nada.
+            assertEquals("Guardado: el grupo se va a llamar «Los de Payon» al conectar.", c.nombreDeGrupo(2, "  Los   de Payon "))
+            assertEquals("Los de Payon", Preferencias.reparto(ctx).grupo(2).nombre)
+            assertEquals("", Preferencias.reparto(ctx).grupo(1).nombre)
+            assertNull(c.nombreDeGrupo(2, "Los de Payon"))
+            assertEquals("Los de Payon", grupos().titulo(2))
+            assertEquals("Los de Payon · sigue a Lumen", queHace("Vesper"))
+            c.nombreDeGrupo(2, "x".repeat(40))
+            assertEquals(23, Preferencias.reparto(ctx).grupo(2).nombre.length)
+            assertEquals("Guardado: el grupo se va a llamar como su líder al conectar.", c.nombreDeGrupo(2, "   "))
+            assertEquals("", Preferencias.reparto(ctx).grupo(2).nombre)
 
+            // Las reglas, de cada grupo.
+            assertEquals("EXP para quien mata: su líder se lo pide al juego.", c.reglaDeGrupo(2, 0, false))
+            assertFalse(Preferencias.reparto(ctx).grupo(2).expRepartida)
+            assertTrue(Preferencias.reparto(ctx).grupo(1).expRepartida)
+            assertEquals("Sin bolsa común: cada una se queda con lo que suelta el monstruo que mata.", c.reglaDeGrupo(2, 1, false))
+            assertFalse(Preferencias.reparto(ctx).grupo(2).botinComun)
+            assertNull(c.reglaDeGrupo(2, 1, false))
+            // La cuenta del lugar 0 lleva el Grupo 1: lo que lee la app por dentro es lo suyo.
+            assertTrue(Preferencias.grupo(ctx).expRepartida && Preferencias.grupo(ctx).botinComun && Preferencias.grupo(ctx).activo)
 
-            // Cada uno por su cuenta: poner a Bruma en el grupo arma uno con Arkan y Vesper sigue sola.
-            c.modoDeJuego(1)
-            assertTrue(grupo().filas.all { it.lugar == "Por su cuenta" })
-            // Cada uno por su cuenta no hay grupo: el título no es el del grupo.
-            assertNotEquals("Los de Payon", roidle.app.ui.tituloDelGrupo(c.vista))
-            assertEquals("Ahora juegan juntos: Bruma va en el grupo de tu principal y los demás siguen por su cuenta.", c.enElGrupo(0, true))
-            assertEquals(roidle.nucleo.ModoDeJuego.JUNTOS, Preferencias.grupo(ctx).modo)
-            assertFalse(Credenciales.porSuCuenta(ctx, 0))
-            assertTrue(Credenciales.porSuCuenta(ctx, 1))
-            assertEquals("Los de Payon", Preferencias.grupo(ctx).nombre)
+            // Solo apoyo: para las que siguen a su líder; al hacerla líder, vuelve a cazar.
+            assertEquals("Bruma va solo de apoyo: usa habilidades de apoyo y se queda atrás.", c.soloApoyo(1, true))
+            assertTrue(Credenciales.soloApoyoDelLugar(ctx, 1))
+            assertEquals("«Solo apoyo» es para las que siguen al líder de su grupo.", c.soloApoyo(3, true))
+            assertEquals("Bruma lleva Grupo 1: elige el mapa y arma el grupo; las demás la siguen. Ya no va solo de apoyo: el líder caza.", c.liderDeGrupo(1))
+            assertFalse(Credenciales.soloApoyoDelLugar(ctx, 1))
 
-            // Solo la principal: no se conectan, no hay nada que cambiar.
-            c.modoDeJuego(2)
-            assertEquals("Con «Solo la principal» tus acompañantes no se conectan: elige «Juntos» arriba.", c.enElGrupo(0, false))
-            assertFalse(Credenciales.porSuCuenta(ctx, 0))
-            c.modoDeJuego(0)
+            // Sola y apagada: el Grupo 1 se deshace (Arkan queda sola en él).
+            assertEquals("Bruma juega sola: elige su mapa y hace sus misiones. Arkan queda sola en Grupo 1: juega sola hasta que pongas otra.",
+                c.grupoDeCuenta(1, roidle.app.ui.TusGruposVista.SOLA))
+            assertEquals("1 grupo de 2 · 2 solas", grupos().resumen)
+            assertEquals("Arkan no se conecta.", c.grupoDeCuenta(0, roidle.app.ui.TusGruposVista.APAGADA))
+            assertEquals("1 grupo de 2 · 1 sola · 1 apagada", grupos().resumen)
+            assertEquals(listOf("Lumen", "Vesper", "Bruma", "Arkan"), grupos().cuentas.map { it.nombre })
+            assertEquals("Apagada", grupos().cuentas.last().detalle)
+            c.grupoDeCuenta(1, roidle.app.ui.TusGruposVista.APAGADA)
+            assertEquals("Vesper no se conecta. Lumen queda sola en Grupo 2: juega sola hasta que pongas otra.",
+                c.grupoDeCuenta(2, roidle.app.ui.TusGruposVista.APAGADA))
+            assertEquals("Deja al menos una cuenta encendida: si no, no se conecta ninguna.", c.grupoDeCuenta(3, roidle.app.ui.TusGruposVista.APAGADA))
+            assertEquals(2, Preferencias.reparto(ctx).lugar(3))
 
-            // Las reglas.
-            assertEquals("EXP para quien mata: el líder se lo pide al juego.", c.reglaDelGrupo(0, false))
-            assertFalse(Preferencias.grupo(ctx).expRepartida)
-            assertEquals("Sin bolsa común: cada uno se queda con lo que suelta el monstruo que mata.", c.reglaDelGrupo(1, false))
-            assertFalse(Preferencias.grupo(ctx).botinComun)
-            assertNull(c.reglaDelGrupo(1, false))
-
-            // Vacío: vuelve a llamarse como el líder.
-            assertEquals("Guardado: el grupo se va a llamar como el líder al conectar.", c.nombreDelGrupo("   "))
-            assertEquals("", Preferencias.grupo(ctx).nombre)
+            // En Ajustes y en la hoja de la pantalla de inicio, con una cuenta abierta: se arma sin errores.
+            c.grupoDeCuenta(0, 1); c.grupoDeCuenta(1, 1)
+            nav.ir(Pestana.AJUSTES); nav.cuentaAbierta = "l2"; esperar(600)
+            nav.cuentas = true; esperar(600)
+            nav.cuentas = false; nav.cuentaAbierta = null; esperar()
             assertEquals(emptyList<String>(), erroresDePantalla())
         } finally {
-            (0 until Acompanantes.MAX).forEach { Credenciales.guardarPorSuCuenta(ctx, it, false) }
-            Preferencias.guardarGrupo(ctx, antes)
             limpiarCuentas()
         }
     }
@@ -1057,7 +1074,7 @@ class AppRealTest {
             Credenciales.guardar(ctx, Cuenta("tomas_san4513", "K7mPq2xRt9Lb", ""))
             Credenciales.guardarAcompanante(ctx, 0, Cuenta("noche_sol3307", "Np5Lq8Rt2Wx", "Selene"))
             assertNotNull(Credenciales.guardarPerfil(ctx, "Noche"))
-            // El equipo de hoy: la principal, la acompañante 1 (creada con la app) y la 3. Otra creada sin personaje y un borrador.
+            // Las cuentas de hoy, en los lugares 1, 2 (creada con la app) y 4. Otra creada sin personaje y un borrador.
             val creada = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(5), true, ahora - 3_600_000L, correo)
                 .let { CrearCuentaActivity.hecha(it, null, null, ahora - 3_000_000L) }.copy(conPersonaje = true)
             val sinPersonaje = roidle.nucleo.CuentasNuevas.generar(kotlin.random.Random(6), false, ahora - 1_800_000L, correo)
@@ -1081,8 +1098,8 @@ class AppRealTest {
             assertEquals("tomas_san4513", copiado())
             assertFalse(sensible())
 
-            // Cuántas y cuáles (el borrador no es una cuenta todavía; la principal del perfil es la de hoy).
-            assertEquals("5 cuentas: tu principal, 2 acompañantes y 2 sin usar", ctl.resumenDeCuentas())
+            // Cuántas y cuáles (el borrador no es una cuenta todavía; la primera del perfil es la de hoy).
+            assertEquals("5 cuentas: 3 en la app y 2 sin usar", ctl.resumenDeCuentas())
 
             // Todas en lista: en orden, una por usuario, con los datos del registro de las creadas.
             assertEquals("Copiadas tus 5 cuentas en lista: pégalas en tus notas.", ctl.copiarCuentas(tabla = false))
@@ -1090,7 +1107,7 @@ class AppRealTest {
             val lista = copiado()
             assertTrue(lista, lista.startsWith("RO Idle · 5 cuentas · copiadas el "))
             val bloques = lista.split("\n\n").drop(1)
-            assertEquals(listOf("1. Tu principal", "2. Acompañante 1", "3. Acompañante 3", "4. Falta su personaje", "5. En el perfil «Noche»"),
+            assertEquals(listOf("1. Cuenta 1 · Grupo 1", "2. Cuenta 2 · Grupo 1", "3. Cuenta 4 · Grupo 1", "4. Falta su personaje", "5. En el perfil «Noche»"),
                 bloques.map { it.lines().first() })
             assertTrue(bloques[0], "Usuario: tomas_san4513\nContraseña: K7mPq2xRt9Lb\nPersonaje: (el primero de la cuenta)" in bloques[0])
             assertTrue(bloques[1], ("Usuario: ${creada.usuario}\nContraseña: ${creada.contrasena}\nPersonaje: ${creada.personaje}\nCorreo: $correo\n" +
@@ -1106,7 +1123,7 @@ class AppRealTest {
             val tabla = copiado().split('\n')
             assertEquals(roidle.nucleo.ListaDeCuentas.COLUMNAS.joinToString("\t"), tabla[0])
             assertEquals(6, tabla.size)
-            assertEquals("lucia_mor2231\t'0042\t'2\tAcompañante 3\t\t\t\t", tabla[3])
+            assertEquals("lucia_mor2231\t'0042\t'2\tCuenta 4 · Grupo 1\t\t\t\t", tabla[3])
 
             // Lo copiado, de vuelta: la lista y la tabla dan las mismas cuentas.
             CuentasEnTexto.copiar(act, lista, sensible = true)
@@ -1119,7 +1136,10 @@ class AppRealTest {
             // Lo guardado de cada uno, para verlo y copiarlo en Cuentas.
             assertEquals(CredencialVista("tomas_san4513", "K7mPq2xRt9Lb", ""), ctl.credencialesDe("p"))
             assertEquals(CredencialVista("lucia_mor2231", "0042", "2"), ctl.credencialesDe("a2"))
+            // Por su lugar (v1.292: Cuentas y grupos), también sin conectar.
+            assertEquals(CredencialVista("lucia_mor2231", "0042", "2"), ctl.credencialesDe("l3"))
             assertNull(ctl.credencialesDe("a1"))
+            assertNull(ctl.credencialesDe("l2"))
             assertNull(ctl.credencialesDe("x"))
 
             // «Agregar cuenta» › «Pegar»: pone, una tras otra, las de lo copiado que todavía no están en la app.
@@ -1138,8 +1158,10 @@ class AppRealTest {
             assertEquals(listOf("nueva_dos5678", "Xyz98765", ""), campos.map { it.text.toString() })
             dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
             esperar(300)
-            val agregada = Credenciales.leerAcompanante(ctx, 1)
+            // En el primer lugar libre (el 3) y en tu grupo.
+            val agregada = Credenciales.cuenta(ctx, 2)
             assertEquals("nueva_dos5678" to "Xyz98765", agregada.usuario to agregada.contrasena)
+            assertEquals(1, Preferencias.reparto(ctx).lugar(2))
 
             // Sin cuentas nuevas en lo copiado, lo dice.
             CuentasEnTexto.copiar(act, "hola, nos vemos mañana", sensible = false)
@@ -1223,7 +1245,7 @@ class AppRealTest {
             assertEquals(emptyList<String>(), erroresDePantalla())
             fun bloqueadas() = (act.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0
             assertFalse(bloqueadas())
-            nav.cuentaAbierta = "p"; esperar(600)
+            nav.cuentaAbierta = "l0"; esperar(600)
             assertTrue(bloqueadas())
             nav.cuentaAbierta = null; esperar(600)
             assertFalse(bloqueadas())

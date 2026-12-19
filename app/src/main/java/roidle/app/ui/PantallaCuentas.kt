@@ -34,7 +34,8 @@ import androidx.compose.ui.unit.dp
 
 /** Lo de antes que todavía no tiene diseño: se abre en una hoja aparte con su panel de siempre (con los colores nuevos). */
 enum class Avanzado(val titulo: String, val icono: String) {
-    GRUPO("Grupo y acompañantes", "users"),
+    /** v1.292: lo de todos tus grupos y cómo está cada uno en el juego (antes «Grupo y acompañantes»: las cuentas y el grupo están en Cuentas y grupos). */
+    GRUPO("Grupo en el juego: detalles", "users"),
     /** Cómo va, lo que propone («Hazlo») y los límites. Sin interruptores (v1.204): esos están solo en Ajustes › Lo que hace solo (v1.265). */
     AUTOPILOTO("Autopiloto: cómo va y límites", "sliders-horizontal"),
     MISIONES("Misiones e historia", "scroll-text"),
@@ -46,8 +47,8 @@ enum class Avanzado(val titulo: String, val icono: String) {
 }
 
 /**
- * Cuentas (la rueda de la pantalla de conectar): las cuentas, guardarlas, los perfiles de equipo, el cupón, los ajustes de antes, las
- * actualizaciones y desconectar. Con la app conectada, lo mismo está en Ajustes (v1.265), con piezas compartidas.
+ * Cuentas y grupos (la rueda de la pantalla de conectar): tus cuentas y tus grupos (v1.292), guardarlas, los perfiles de equipo, el cupón,
+ * los ajustes de antes, las actualizaciones y desconectar. Con la app conectada, lo mismo está en Ajustes (v1.265), con piezas compartidas.
  */
 @Composable
 fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
@@ -56,12 +57,12 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     LaunchedEffect(Unit) { scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TituloOrnamental("Cuentas") {
+        TituloOrnamental("Cuentas y grupos") {
             BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.cuentas = false }
         }
-        ListaDeCuentas(v, control, nav)
-        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
+        CuentasYGrupos(v, control, nav)
         CuentasAMano(v, control, nav)
+        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
         PerfilesDeEquipo(v, control, nav)
         Cupon(control, nav)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -70,43 +71,6 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         }
         Actualizaciones(v, control, nav)
         BotonDesconectar(v, control, nav)
-    }
-}
-
-/** Las cuentas: al tocar una, su usuario, su contraseña y su personaje, cada uno se copia con un toque (v1.261); y «+ Agregar cuenta». */
-@Composable
-fun ListaDeCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
-    val c = ro
-    TarjetaLista {
-        v.cuentas.forEach { cu ->
-            val esta = nav.cuentaAbierta == cu.clave
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).filaTocable { nav.cuentaAbierta = if (esta) null else cu.clave }.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icono(cu.icono, c.tinta2, 21f)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Texto(cu.nombre, letra(15f, 600, c.tinta), lineas = 1)
-                    Texto(cu.rol, letra(12.5f, 500, c.tinta3), lineas = 1)
-                }
-                Box(Modifier.size(9.dp).background(if (cu.conectada) c.verde else c.apagado2, CircleShape))
-                Icono(if (esta) "chevron-up" else "chevron-down", c.tinta3, 16f)
-            }
-            if (esta) {
-                val cr = remember(cu.clave) { control.credencialesDe(cu.clave) }
-                Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (cr == null) Texto("No encontré sus datos guardados.", letra(13f, 500, c.tinta3))
-                    else {
-                        DatoCopiable("Usuario", cr.usuario, "Copiado el usuario ${cr.usuario}.", control, nav)
-                        DatoCopiable("Contraseña", cr.contrasena, "Copiada la contraseña de ${cr.usuario}.", control, nav, sensible = true)
-                        if (cr.personaje.isNotBlank()) DatoCopiable("Personaje", cr.personaje, "Copiado el personaje ${cr.personaje}.", control, nav)
-                    }
-                }
-            }
-            Separador()
-        }
-        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.aviso.mostrar(control.agregarCuenta()) },
-            contentAlignment = Alignment.Center) {
-            Texto("+ Agregar cuenta", letra(14f, 600, c.enlace), lineas = 1)
-        }
     }
 }
 

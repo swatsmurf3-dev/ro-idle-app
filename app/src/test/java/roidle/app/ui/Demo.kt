@@ -161,7 +161,7 @@ object Demo {
             combate = CombateVista(true, danoSeg = 820, dano = 1_230_000, recibido = 486_000, cura = 0, abates = 84, abatesHora = 201, muertes = 1,
                 minutos = 25, ahora = "Atacando Wolf"),
             expHoraValor = 980_000.0, hoy = HoyVista(190, 3_080_000, 640, 1),
-            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista(enCola = 1, hayHistoria = true),
+            piloto = PilotoVista(enCola = 1, hayHistoria = true),
             haceSolo = haceSolo(apagadas = setOf("pase", "misiones")))
 
         val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
@@ -190,7 +190,7 @@ object Demo {
             PaseVista(16, 30, 2, 0, listOf(ObjetivoVista("Cazar 30 Wolf", TipoObjetivo.CAZAR, 22, 30), ObjetivoVista("Cazar 40 Spore", TipoObjetivo.CAZAR, 40, 40),
                 ObjetivoVista("Cazar 20 Willow", TipoObjetivo.CAZAR, 5, 20)), "Diarias 3/5 · Semanales 1/3"),
             bot(vesperHab, modo = 0, hp = 45, sp = 20), hoy = HoyVista(95, 1_420_000, 318, 0),
-            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista())
+            piloto = PilotoVista())
 
         val lumenMats = mapOf("Elunium" to 3, "Oridecon" to 0)
         val lumenHab = listOf(hab("Curar", 10, UsoHabilidad.APOYO), hab("Bendición", 10, UsoHabilidad.APOYO), hab("Aumentar AGI", 10, UsoHabilidad.APOYO),
@@ -225,8 +225,14 @@ object Demo {
             combate = CombateVista(true, danoSeg = 60, dano = 90_000, magicoPct = 100, recibido = 38_200, cura = 412_000, curaSeg = 275, abates = 6,
                 abatesHora = 14, muertes = 0, minutos = 25, ahora = "Curando Bruma"),
             expHoraValor = 1_050_000.0, hoy = HoyVista(190, 3_330_000, 41, 0),
-            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista(pausado = true, enCola = 1))
-        return listOf(arkan, bruma, vesper, lumen)
+            piloto = PilotoVista(pausado = true, enCola = 1))
+        // Tus grupos (v1.292): Arkan lleva «Los de Payon» con Bruma y Lumen; Vesper juega sola.
+        return listOf(
+            arkan.copy(lugar = 0, grupo = 1, lider = true, papel = "Lidera Los de Payon · elige el mapa"),
+            bruma.copy(lugar = 1, grupo = 1, papel = "Los de Payon · sigue a Arkan"),
+            vesper.copy(lugar = 2, grupo = TusGruposVista.SOLA, papel = "Juega sola: su mapa, sus misiones", porSuCuenta = PorSuCuentaVista(independiente = true)),
+            lumen.copy(lugar = 3, grupo = 1, papel = "Los de Payon · sigue a Arkan"),
+        )
     }
 
     val registro = listOf(
@@ -282,40 +288,40 @@ object Demo {
         return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2, roidle.app.LoQueHaceLaApp.EXPLICA_MODO,
             listOf(PropuestaVista("c:2213", "Comprar para Arkan", "Gorro [1] (12.000 z en Tienda de Prontera): +1.240 z/h · se paga en 9,7 h")),
             "Cazan en Bosque de Payon. El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más."),
-            ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, (if (k == 0) "Principal · " else "Acompañante · ") + p.claseNombre, p.icono, true) },
+            ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, "Cuenta ${k + 1} · " + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
             version = "1.204",
             ahora = AhoraVista(FuenteCaza.MISION, "Contrato del Tablón: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
                 listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min"))),
             actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true),
-            juego = modoDeJuego(0))
+            grupos = tusGrupos())
     }
 
-    /** Cómo juegan tus cuentas (v1.269): [elegido] 0 juntos · 1 cada uno por su cuenta · 2 solo la principal. */
-    fun modoDeJuego(elegido: Int) = ModoDeJuegoVista(elegido, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, when (elegido) {
-        0 -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo caza lo de las misiones " +
-            "de todos, por turnos: una de cada uno. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
-        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda. " +
-            "Para que algunos jueguen juntos, ponlos en el grupo abajo, en «Tu grupo»."
-        else -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
-    }, grupo = tuGrupo(elegido))
-
     /**
-     * Tu grupo (v1.282): juntos, Arkan lidera, Bruma y Lumen van con él y Vesper juega por su cuenta; el grupo se llama «Los de Payon» y todavía
-     * está armado como «Arkan» (el líder lo vuelve a crear). Cada uno por su cuenta, todos así.
+     * Tus cuentas y tus grupos (v1.292): Arkan lleva «Los de Payon» con Bruma y Lumen (que solo apoya) y Vesper juega sola. Con [dosGrupos], Lumen
+     * lleva el Grupo 2 con Vesper, y el Grupo 2 espera a Vesper, que fue a la ciudad.
      */
-    fun tuGrupo(elegido: Int): TuGrupoVista? {
-        if (elegido == 2) return null
-        val juntos = elegido == 0
-        fun suya(nombre: String, ranura: Int, detalle: String, icono: String, enGrupo: Boolean) =
-            FilaTuGrupo(ranura, nombre, detalle, icono, if (enGrupo && juntos) "En el grupo" else "Por su cuenta", enGrupo && juntos, sePuedeCambiar = true)
-        return TuGrupoVista(if (juntos) "Los de Payon" else "", "Arkan", listOf(
-            if (juntos) FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "elige el mapa", true, lider = true)
-            else FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "Por su cuenta", false),
-            suya("Bruma", 0, "Espadachín · Nv. 55", "sword", true),
-            suya("Vesper", 1, "Pistolero · Nv. 61", "crosshair", false),
-            suya("Lumen", 2, "Sacerdote · Nv. 71", "cross", true),
-        ), if (juntos) "3 en el grupo · 1 por su cuenta" else "Cada uno por su cuenta", true, true, nombreAhora = if (juntos) "Arkan" else null)
+    fun tusGrupos(dosGrupos: Boolean = false): TusGruposVista {
+        fun cuenta(l: Int, clave: String, nombre: String, detalle: String, icono: String, grupo: Int, lider: Boolean, queHace: String, apoyo: Boolean = false) =
+            CuentaEnGruposVista(l, clave, nombre, detalle, icono, grupo, lider, queHace, conectada = true, soloApoyo = apoyo, puedeApoyar = !lider && grupo > 0)
+        val cuentas = if (!dosGrupos) listOf(
+            cuenta(0, "p", "Arkan", "Espadachín · Nv 58", "sword", 1, true, "Lidera Los de Payon · elige el mapa"),
+            cuenta(1, "a0", "Bruma", "Espadachín · Nv 55", "sword", 1, false, "Los de Payon · sigue a Arkan"),
+            cuenta(3, "a2", "Lumen", "Sacerdote · Nv 71", "cross", 1, false, "Los de Payon · sigue a Arkan", apoyo = true),
+            cuenta(2, "a1", "Vesper", "Pistolero · Nv 61", "crosshair", TusGruposVista.SOLA, false, "Juega sola: su mapa, sus misiones"),
+        ) else listOf(
+            cuenta(0, "p", "Arkan", "Espadachín · Nv 58", "sword", 1, true, "Lidera Los de Payon · elige el mapa"),
+            cuenta(1, "a0", "Bruma", "Espadachín · Nv 55", "sword", 1, false, "Los de Payon · sigue a Arkan"),
+            cuenta(3, "a2", "Lumen", "Sacerdote · Nv 71", "cross", 2, true, "Lidera Grupo 2 · elige el mapa"),
+            cuenta(2, "a1", "Vesper", "Pistolero · Nv 61", "crosshair", 2, false, "Grupo 2 · sigue a Lumen"),
+        )
+        val grupos = listOfNotNull(
+            GrupoVista(1, "Los de Payon", "Los de Payon", "Arkan", true, nombreAhora = "Arkan", mapa = "Bosque de Payon",
+                expHora = if (dosGrupos) "1,9 M" else "2,9 M"),
+            if (dosGrupos) GrupoVista(2, "", "Grupo 2", "Lumen", true, mapa = "Cueva de Payon 1", expHora = "≈1,6 M",
+                estado = "Falta Vesper: viajando o cambiando de mapa: la invito al llegar.") else null,
+        )
+        return TusGruposVista(cuentas, grupos, if (dosGrupos) "2 grupos" else "1 grupo de 3 · 1 sola", titulos = listOf("Los de Payon", "Grupo 2", "Grupo 3"))
     }
 
     /**
@@ -333,9 +339,9 @@ object Demo {
         val mision = MisionVista("m7", "Contrato del Tablón: Zombie", "Tablón", 12, 30, false,
             listOf(ObjetivoVista("Cazar 30 Zombie", TipoObjetivo.CAZAR, 12, 30, aqui, falta = "≈ 14 min")), recompensa = "2.600 z · 900 EXP base",
             piloto = PilotoMision.HACIENDO, enCola = 1, nota = delPiloto, quitar = true)
-        return p.copy(frase = "Por su cuenta en $aqui", resumen = p.resumen.copy(mapa = aqui), expHora = "1,18 M", expHoraValor = 1_180_000.0,
-            combate = p.combate?.copy(ahora = "Atacando Zombie"),
-            porSuCuenta = PorSuCuentaVista(marcado = true, sePuedeMarcar = true, independiente = true, mapa = mapa, propuesto = propuesto, fijado = fijado),
+        return p.copy(frase = "Caza sola en $aqui", resumen = p.resumen.copy(mapa = aqui), expHora = "1,18 M", expHoraValor = 1_180_000.0,
+            combate = p.combate?.copy(ahora = "Atacando Zombie"), grupo = TusGruposVista.SOLA, lider = false, papel = "Juega sola: su mapa, sus misiones",
+            porSuCuenta = PorSuCuentaVista(independiente = true, mapa = mapa, propuesto = propuesto, fijado = fijado),
             piloto = PilotoVista(delPiloto, enCola = 2, historia = true, hayHistoria = true),
             misiones = listOf(mision) + p.misiones.map { if (it.piloto == PilotoMision.EN_COLA) it.copy(piloto = PilotoMision.SU_PILOTO, enCola = 0) else it },
             paraEmpezar = listOf(MisionVista("m8", "Contrato del Tablón: Skeleton", "Tablón", 0, 25, false,

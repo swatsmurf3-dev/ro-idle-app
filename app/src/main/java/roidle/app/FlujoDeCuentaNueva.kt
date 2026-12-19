@@ -16,6 +16,7 @@ import roidle.nucleo.CuentaNueva
 import roidle.nucleo.CuentasNuevas
 import roidle.nucleo.ListaDeCuentas
 import roidle.nucleo.NuevoPersonaje
+import roidle.nucleo.TusGrupos
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,8 +26,8 @@ import kotlin.random.Random
  * «Crear cuenta» de la pantalla de inicio (v1.259). La app inventa los datos (o los escribes tú) y los guarda cifrados con las demás
  * cuentas ([Credenciales]); el correo es el tuyo, que recuerda para las próximas (el juego pide uno de verdad). Abre la página oficial del juego con todo escrito ([CrearCuentaActivity]); ahí tú pasas la verificación de
  * Cloudflare si la pide y tocas «Registrarme». Cuando el juego la acepta, al volver ([alVolver]) la app crea el personaje en ella
- * ([CreadorDePersonajes]) y la pone en uso: de principal si no tienes ninguna (y entra a cazar), si no de acompañante en la primera
- * ranura libre (y se conecta con el grupo, como «Agregar cuenta»).
+ * ([CreadorDePersonajes]) y la pone en uso como cualquier otra ([TusCuentas], v1.292): en el primer lugar libre y en tu primer grupo; si es
+ * la primera, la app entra a cazar con ella, y si no, se conecta con las demás.
  *
  * [conectar]: lo de «Conectar» de la pantalla de inicio. [abrirPagina]: abre la página con la cuenta (su «generada»).
  */
@@ -251,62 +252,53 @@ class FlujoDeCuentaNueva(
         pintar()
     }
 
-    /** Ya con su personaje: de principal si no hay ninguna (y entra a cazar), si no de acompañante en la primera ranura libre. */
+    /** Ya con su personaje: a la app como las demás, en el primer lugar libre ([TusCuentas.guardarOAgregar]); la primera entra a cazar. */
     private fun ponerEnUso(id: Long, nombre: String) {
         val c0 = lista.firstOrNull { it.generada == id } ?: return
         val personaje = nombre.ifBlank { CrearPersonaje.normalizar(c0.personaje) }
         val cuenta = Cuenta(c0.usuario, c0.contrasena, personaje)
-        val libre = ranuraLibre()
-        val destino: Int?
-        val texto: String
-        when {
-            Credenciales.leer(contexto).usuario.isBlank() -> {
-                destino = CuentaNueva.PRINCIPAL
-                Credenciales.guardar(contexto, cuenta)
-                texto = if (Registro.activo) "Quedó como tu cuenta principal: entra a cazar la próxima vez que conectes."
-                else conectar(cuenta)?.let { "Quedó como tu cuenta principal. $it" } ?: "Quedó como tu cuenta principal y ya entra a cazar."
-            }
-            libre != null -> {
-                destino = libre
-                Credenciales.guardarAcompanante(contexto, libre, cuenta)
-                val g = Preferencias.grupo(contexto)
-                // Con «Cada uno por su cuenta» (v1.269) se queda así: se conecta y juega por su cuenta; con «solo la principal», el grupo.
-                val cadaUno = g.modo == roidle.nucleo.ModoDeJuego.CADA_UNO
-                if (g.modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) Preferencias.guardarGrupo(contexto, g.conModo(roidle.nucleo.ModoDeJuego.JUNTOS))
-                texto = "Quedó como tu acompañante ${libre + 1}" + when {
-                    ServicioCaza.aplicarGrupoYa() -> if (cadaUno) " y ya se está conectando: juega por su cuenta." else " y ya se está conectando con tu grupo."
-                    cadaUno -> ": entra al conectar y juega por su cuenta."
-                    else -> ": entra con tu grupo al conectar."
-                }
-            }
+        val primera = Credenciales.lugaresGuardados(contexto).isEmpty()
+        val lugar = TusCuentas.guardarOAgregar(contexto, cuenta)?.first
+        val texto = when {
+            lugar == null -> "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: quedó guardada en la lista de abajo, sin usar."
+            primera && Registro.activo -> "Quedó en la app: entra a cazar la próxima vez que conectes."
+            primera -> conectar(cuenta)?.let { "Quedó en la app. $it" } ?: "Quedó en la app y ya entra a cazar."
             else -> {
-                destino = null
-                texto = "Ya tienes ${Acompanantes.MAX} acompañantes: quedó guardada en la lista de abajo, sin usar."
+                // Con la app conectada, el servicio la suma enseguida a su grupo (o la conecta sola).
+                val conectada = ServicioCaza.reacomodar(contexto)
+                "Quedó en la app, " + TusCuentas.conQuienes(contexto, lugar, ::nombreDe) +
+                    if (conectada) ", y ya se está conectando." else ": entra al conectar."
             }
         }
+        // Lo guardado: el lugar 0 como antes la «principal» (CuentaNueva.PRINCIPAL), los demás en su ranura (lugar − 1).
+        val destino = lugar?.let { if (it == 0) CuentaNueva.PRINCIPAL else it - 1 }
         guardar(c0.copy(personaje = personaje, conPersonaje = true, destino = destino))
         terminadas[id] = texto
         Registro.anotar("Crear cuenta: ${roidle.nucleo.Tapar.usuario(c0.usuario)} ya tiene a $personaje. $texto")
     }
 
-    private fun ranuraLibre(): Int? = (0 until Acompanantes.MAX).firstOrNull { Credenciales.leerAcompanante(contexto, it).usuario.isBlank() }
+    /** El nombre de la cuenta del lugar [lugar] para los avisos: su personaje o, sin él, su usuario. */
+    private fun nombreDe(lugar: Int): String {
+        val c = Credenciales.cuenta(contexto, lugar)
+        return c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: c.usuario.trim().ifBlank { "Cuenta ${lugar + 1}" }
+    }
 
     /** Dónde va a quedar al terminar, para decirlo antes de crearla. */
     private fun destinoPrevisto(): String {
-        if (Credenciales.leer(contexto).usuario.isBlank()) return "Va a ser tu cuenta principal: al terminar, la app entra a cazar con ella."
-        val libre = ranuraLibre() ?: return "Ya tienes ${Acompanantes.MAX} acompañantes: va a quedar guardada en la lista, sin usar."
-        return "Va a ser tu acompañante ${libre + 1}: al terminar, se conecta con tu grupo."
+        val guardadas = Credenciales.lugaresGuardados(contexto)
+        if (guardadas.isEmpty()) return "Va a ser tu primera cuenta en la app: al terminar, entra a cazar con ella."
+        if (TusCuentas.lugarLibre(contexto) == null) return "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: va a quedar guardada en la lista, sin usar."
+        val r = Preferencias.reparto(contexto)
+        return "Al terminar, va a la app en ${TusGrupos.nombre(r, TusCuentas.grupoParaNueva(r, guardadas))} y se conecta con las demás."
     }
 
-    /** Cómo la usa la app ahora (puede haber cambiado después de crearla). */
+    /** Cómo la usa la app ahora (puede haber cambiado después de crearla): «En la app · Grupo 1», «En la app · sola», «Sin usar». */
     private fun dondeEsta(c: CuentaNueva): String {
         if (c.generada == creandoId) return "Creando su personaje"
         if (c.generada == pendiente) return "Su personaje va después"
         if (!c.conPersonaje) return "Falta su personaje"
-        val u = c.usuario.trim()
-        if (Credenciales.leer(contexto).usuario.trim().equals(u, true)) return "Tu principal"
-        val r = (0 until Acompanantes.MAX).firstOrNull { Credenciales.leerAcompanante(contexto, it).usuario.trim().equals(u, true) }
-        return if (r != null) "Acompañante ${r + 1}" else "Sin usar"
+        val juega = TusCuentas.dondeJuega(contexto, c.usuario) ?: return "Sin usar"
+        return "En la app · $juega"
     }
 
     // ── Guardar y pintar ─────────────────────────────────────────────────────────────────────────────
@@ -345,11 +337,14 @@ class FlujoDeCuentaNueva(
             else -> ""
         }
         val destino = when (estado) {
-            EstadoCuentaNueva.LISTA -> terminadas[c.generada] ?: when (val d = dondeEsta(c)) {
-                "Tu principal" -> "Es tu cuenta principal."
-                "Sin usar" -> "No está en uso: la tienes en la lista de abajo."
-                else -> "Es tu ${d.lowercase()}."
-            }
+            EstadoCuentaNueva.LISTA -> terminadas[c.generada] ?: TusCuentas.lugarDe(contexto, c.usuario)?.let { l ->
+                val r = Preferencias.reparto(contexto)
+                when (val n = r.lugar(l)) {
+                    TusGrupos.SOLA -> "Está en la app y juega sola."
+                    TusGrupos.APAGADA -> "Está en la app, apagada: no se conecta."
+                    else -> "Está en la app, en ${TusGrupos.nombre(r, n)}."
+                }
+            } ?: "No está en uso: la tienes en la lista de abajo."
             else -> destinoPrevisto()
         }
         return CuentaNuevaVista(c.generada, c.nombre, c.telefono, c.correo, c.usuario, c.contrasena, c.femenino, c.personaje, c.peinado, c.color,

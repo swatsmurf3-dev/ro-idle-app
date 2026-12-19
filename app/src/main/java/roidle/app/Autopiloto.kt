@@ -166,6 +166,30 @@ object Autopiloto {
     }
 
     /**
+     * Un grupo que lleva una de tus acompañantes (v1.292, [roidle.nucleo.TusGrupos]): sus miembros para los cálculos de grupo
+     * ([roidle.nucleo.CazaEnGrupo]), [lider] primero, con el papel de cada uno entre ellos y los buffs que se dan. Cuentan los que tienen sus
+     * números (nivel, atributos y HP), estén donde estén: el mapa tiene que servirles a todos. Null si quedan menos de dos.
+     */
+    fun miembrosDe(lider: Acompanante, otros: List<Acompanante>): List<roidle.nucleo.CazaEnGrupo.Miembro>? {
+        val d = Registro.datos
+        val comps = (listOf(lider) + otros.filter { it !== lider }).mapNotNull { a ->
+            val l = a.luchador(d) ?: return@mapNotNull null
+            Triple(a, roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo, a.skills.associate { it.id to it.nivel },
+                apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
+                a.skills.filter { it.soloGrupo }.map { it.id }.toSet(), a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id }), l)
+        }
+        if (comps.size < 2) return null
+        val asign = roidle.nucleo.DecisorDeRoles.asignar(comps.map { it.second })
+        val lista = comps.map { (a, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol, a.habilidades(d), a.spMax(), pocionDe(a, d)) }
+        val gente = lista.map { m ->
+            val a = comps.first { it.second.nombre == m.nombre }.first
+            roidle.nucleo.Buffs.Persona(m.nombre, m.yo, a.buffsQueDa(), a.estados, m.tanque, a.spMax(), a.skills.associate { it.id to it.nivel })
+        }
+        val r = roidle.nucleo.Buffs.deGrupo(gente)
+        return lista.map { it.copy(yo = r[it.nombre] ?: it.yo) }
+    }
+
+    /**
      * El grupo para «Farmear el equipo» (v1.223): los mismos miembros con que se elige el mapa del grupo (con los buffs que se dan) y, de
      * cada uno, lo que necesita [roidle.nucleo.PlanDeFarmeo]: su build, su mochila, sus pociones, lo que ignora su bot, si ofrece «Farmar» y
      * su zeny y el peso que le queda para pociones (v1.248: contra un mini jefe, el que más pociones toma tiene que poder pagarlas y cargar las de
@@ -296,7 +320,14 @@ object Autopiloto {
     fun calcularAcompanante(acomp: Acompanante, liderExterno: Boolean = false, filtroPase: List<Int>? = null, ensayoAtaque: Boolean = false, objetivoPase: Int? = null, ensayoNormal:Boolean=false,
                             enPrueba: Boolean = false, ignorarPrueba: List<Int>? = null,
                             /** El grupo caza su prueba de clase con él: sigue en el grupo (cura a todos) pero también ataca. */
-                            atacaEnGrupo: Boolean = false): ParaAcompanante? {
+                            atacaEnGrupo: Boolean = false,
+                            /**
+                             * v1.292: los de su grupo cuando lo lleva una de tus acompañantes (él incluido): los papeles se reparten entre ellos, sin la
+                             * cuenta del lugar 0. Null: el grupo de la app (lo de siempre).
+                             */
+                            conSuGrupo: List<Acompanante>? = null,
+                            /** v1.292: lo que ignora el líder de su grupo (vale para todo su grupo, como lo de la cuenta del lugar 0 para el de la app). */
+                            ignorarDelLider: List<Int>? = null): ParaAcompanante? {
         val d = Registro.datos
         if (acomp.config == null) { acomp.falta = "su bot aún no mandó la config"; return null }
         if (acomp.skills.isEmpty()) { acomp.falta = "su bot aún no mandó sus habilidades"; return null }
@@ -306,8 +337,10 @@ object Autopiloto {
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
         // Con la principal en su praça (30–60 min), los papeles se reparten entre los que quedan afuera: si no, un apoyo se
         // quedaba esa media hora apoyando a quien no está.
-        val yo = if (liderExterno || enPrueba || ServicioCaza.principalEnPraca()) null else Registro.luchador()
-        val perfiles = if (enPrueba) listOf(pa) else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false, aparte = acomp).map { it.second }.ifEmpty { listOf(pa) }
+        val yo = if (conSuGrupo != null || liderExterno || enPrueba || ServicioCaza.principalEnPraca()) null else Registro.luchador()
+        val perfiles = if (enPrueba) listOf(pa)
+            else if (conSuGrupo != null) (listOf(pa) + conSuGrupo.filter { it !== acomp }.mapNotNull { perfilAcompanante(it, d)?.first })
+            else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false, aparte = acomp).map { it.second }.ifEmpty { listOf(pa) }
         val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.distinctBy { it.nombre }, liderExterno && !enPrueba)
         val a0 = asign[pa.nombre] ?: roidle.nucleo.DecisorDeRoles.rolNatural(pa).let { roidle.nucleo.DecisorDeRoles.Asignacion(it.first, it.second) }
         // Con el grupo cazando su prueba: el que solo apoya también ataca (los objetos que pide la prueba caen de lo que mata él) y
@@ -324,9 +357,12 @@ object Autopiloto {
         // acompañantes de afuera atacaban lo que ignorabas). En su prueba, los de la prueba.
         val cfgPrincipal = ServicioCaza.configDeAntesDePraca() ?: Registro.config
         val vetados = (if (enPrueba) ignorarPrueba ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null) ?: filtroPase
+            ?: (if (conSuGrupo != null) ignorarDelLider ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null)
             ?: cfgPrincipal?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
-        val conGrupo = if (enPrueba) la else yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
+        // Con los buffs que se dan en su grupo: el de la app o, si lo lleva una de tus acompañantes (v1.292), el suyo.
+        val conGrupo = if (enPrueba) la else if (conSuGrupo != null) miembrosDe(conSuGrupo.first(), conSuGrupo.drop(1))?.firstOrNull { m -> m.nombre == pa.nombre }?.yo ?: la
+            else yo?.let { miembrosDelGrupo(it)?.firstOrNull { m -> m.nombre == pa.nombre }?.yo } ?: la
         val grupoA = if (enPrueba) null else grupoDeApoyo(acomp.grupoDelBot, asign, liderExterno)
         val (c0, plan) = configDeRol(baseA, pa, conGrupo, acomp.habilidades(d), acomp.spMax(), mapa, a.rol, !enPrueba, hayTanque, acomp.parametro("SP")?.toInt(), grupoA, topeGeneral(acomp.limitesDelBot), duo)
         // En su prueba (sola o con el grupo) caza: el que solo apoya trae «cacar» apagado y así no mataba a ninguno de la prueba.
@@ -531,10 +567,23 @@ object Autopiloto {
      * cazando solo (cada uno con otra cifra, aunque el juego les da lo mismo) y el que solo apoya, «sin EXP».
      */
     fun expEnGrupo(nombre: String, mapa: String, ahora: Long = System.currentTimeMillis()): Double? {
-        val g = grupoAqui ?: return null
-        if (nombre.isBlank() || ahora - grupoAquiEn > 15 * 60_000L || roidle.nucleo.Lugar.base(mapa) != roidle.nucleo.Lugar.base(g.mapa)) return null
-        return g.expHora.entries.firstOrNull { it.key.trim().equals(nombre.trim(), ignoreCase = true) }?.value?.takeIf { it > 0 && it.isFinite() }
+        if (nombre.isBlank()) return null
+        // También los grupos que llevan otras de tus cuentas (v1.292), mientras su líder lo siga llevando: antes, la de otro grupo salía con lo
+        // que ganaría cazando sola.
+        val grupos = listOfNotNull(grupoAqui?.let { it to grupoAquiEn }) +
+            otrosGruposAqui.filterKeys { Acompanantes.de(it)?.lideraGrupo == true }.values
+        for ((g, en) in grupos) {
+            if (ahora - en > 15 * 60_000L || roidle.nucleo.Lugar.base(mapa) != roidle.nucleo.Lugar.base(g.mapa)) continue
+            g.expHora.entries.firstOrNull { it.key.trim().equals(nombre.trim(), ignoreCase = true) }?.value?.takeIf { it > 0 && it.isFinite() }?.let { return it }
+        }
+        return null
     }
+
+    /**
+     * Lo que rinde aquí cada grupo que lleva otra de tus cuentas (v1.292), por la ranura de su líder y con cuándo se calculó: lo deja su
+     * elección de mapa ([ServicioCaza]) con el mapa donde está. Para [expEnGrupo].
+     */
+    val otrosGruposAqui = java.util.concurrent.ConcurrentHashMap<Int, Pair<roidle.nucleo.CazaEnGrupo.Resultado, Long>>()
 
     /**
      * Quién tiene un bono de EXP puesto que todavía suma, o un objeto de EXP para usar (v1.264, [roidle.nucleo.BonoDeExp.quiereMasExp]): la
@@ -549,7 +598,7 @@ object Autopiloto {
                 roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), a.nivel?.toInt()),
                 roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente")))
         }.map { it.quien() }
-        val quienes = (if (yo) listOf(nombrePrincipal().ifBlank { "tu principal" }) else emptyList()) + ellos
+        val quienes = (if (yo) listOf(nombrePrincipal().ifBlank { "la cuenta que lleva el grupo" }) else emptyList()) + ellos
         if (quienes.isEmpty()) return null
         return "bonos de EXP de " + quienes.joinToString(", ")
     }
@@ -667,7 +716,7 @@ object Autopiloto {
 
     /** Anota lo decidido con los ignorados de [quien] (null = la principal) en [mapa], solo si cambió. */
     fun anotarIgnorados(quien: String?, mapa: String, j: roidle.nucleo.Ignorados.Juicio) {
-        val clave = (quien ?: nombrePrincipal().ifBlank { "Principal" }) + "|" + roidle.nucleo.Lugar.base(mapa)
+        val clave = (quien ?: nombrePrincipal().ifBlank { "Tu cuenta" }) + "|" + roidle.nucleo.Lugar.base(mapa)
         if (ignoradosAnotados.put(clave, j.firma) == j.firma) return
         val donde = Registro.datos.mapas[roidle.nucleo.Lugar.base(mapa)]?.nombre ?: mapa
         val texto = j.texto() ?: run { ignoradosDecididos.remove(clave); return }
@@ -812,7 +861,7 @@ object Autopiloto {
         hilo.execute {
             var bien = false
             try { calcularAcompanantes(); bien = true }
-            catch (e: Exception) { Registro.anotar("Autopiloto: no pude calcular el equipo de los acompañantes (${e.javaClass.simpleName} · ${e.message}).") }
+            catch (e: Exception) { Registro.anotar("Autopiloto: no pude calcular el equipo de las otras cuentas (${e.javaClass.simpleName} · ${e.message}).") }
             finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
             if (bien) try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
             val siguiente = synchronized(this) { otraVuelta.also { otraVuelta = null } }
@@ -1363,7 +1412,7 @@ object Autopiloto {
             return false
         }
         if (s.enMandado || s.viajando || s.muerto || s.configuracionPendiente || s.pruebaCanalPase) {
-            Registro.anotar("Autopiloto: ahora no (tu principal está comprando, viajando, muerta o con la config pendiente); lo intento en la próxima vuelta.")
+            Registro.anotar("Autopiloto: ahora no (${nombrePrincipal().ifBlank { "la cuenta que lo lleva" }} está comprando, viajando, muerta o con la config pendiente); lo intento en la próxima vuelta.")
             return false
         }
         when (a) {
@@ -1511,7 +1560,7 @@ object Autopiloto {
         if (vecesRolPrincipal >= 2) {
             if (vecesRolPrincipal == 2) {
                 vecesRolPrincipal++
-                Registro.anotar("Autopiloto: el servidor guarda la config de tu principal pero no la deja igual a la pedida (2 intentos); dejo de insistir con esta y sigo con equipo y mapa. Queda distinto → " +
+                Registro.anotar("Autopiloto: el servidor guarda la config de ${nombrePrincipal().ifBlank { "la cuenta que lo lleva" }} pero no la deja igual a la pedida (2 intentos); dejo de insistir con esta y sigo con equipo y mapa. Queda distinto → " +
                     (r.principal?.let { roidle.nucleo.ConfigDeRol.diferencias(Registro.config, it).joinToString(" · ").take(400) } ?: "—"))
             }
             return false

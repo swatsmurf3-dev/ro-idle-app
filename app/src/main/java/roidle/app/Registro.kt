@@ -1349,7 +1349,7 @@ object Registro {
             is Evento.Estados -> estados = e.activos
             is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)
             is Evento.Pase -> pase = e.estado
-            is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Principal" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
+            is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Tu cuenta" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
             // Para medir contra el cálculo: solo lo que se vende (igual que el zeny por hora).
             is Evento.Recogido -> {
@@ -1455,7 +1455,7 @@ object Registro {
     fun todo(detallado: Boolean = false): String = buildString {
         appendLine("RO Idle · versión ${BuildConfigLite.version} · " + if (detallado) "diagnóstico técnico" else "resumen")
         if (seguridad.isNotBlank()) appendLine(seguridad)
-        appendLine("── Principal ──")
+        appendLine("── Cuenta 1 · lleva el autopiloto ──")
         appendLine("${nombrePersonaje.ifBlank { "Sin personaje" }} · Base ${parametros["Nivel base"] ?: "—"} / Job ${parametros["Nivel de clase"] ?: "—"} · ${claseNombre() ?: "clase no informada"}")
         appendLine(roidle.nucleo.BitacoraCompacta.atributos(atributos))
         appendLine("${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
@@ -1602,7 +1602,7 @@ object Registro {
         if (!botin.vacio) appendLine("Botín: " + resumenBotin(5))
         if (detallado) {
             appendLine("Fuente: ${conocimiento.fuente}")
-            appendLine("Diagnóstico principal:")
+            appendLine("Diagnóstico de la cuenta 1:")
             roidle.nucleo.ReglasHabilidades.diagnostico(aprendidas, datos, l?.armaTipo ?: "desconocida", config, combateObservado).forEach { appendLine("  $it") }
             appendLine("Estados recibidos: $estados")
         }
@@ -1611,7 +1611,7 @@ object Registro {
         val logs = lineas.toList()
         (if (detallado) logs.takeLast(150) else roidle.nucleo.BitacoraCompacta.seleccionar(logs)).forEach { appendLine(it) }
         if (detallado) {
-            config?.let { appendLine(); appendLine("── Config principal ──"); appendLine(it.toString()) }
+            config?.let { appendLine(); appendLine("── Config de la cuenta 1 ──"); appendLine(it.toString()) }
             if (misionesCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones ──"); appendLine(misionesCrudo.take(6000)) }
             if (misionesNuevasCrudo.isNotEmpty()) { appendLine(); appendLine("── Misiones v2 ──"); appendLine(misionesNuevasCrudo.take(3000)) }
         }

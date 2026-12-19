@@ -96,7 +96,7 @@ object FarmeoDeEquipo {
      */
     fun avisos(salida: PlanDeFarmeo.Salida?): List<String> {
         if (salida?.modo != PlanDeFarmeo.Modo.SOLO) return emptyList()
-        val lider = Autopiloto.nombrePrincipal().ifBlank { "la principal" }
+        val lider = Autopiloto.nombrePrincipal().ifBlank { "quien lleva el grupo" }
         val copian = Acompanantes.conectados().filter { a -> a.config?.let { EditarConfig.copiaLaCazaDelLider(it) } == true }.map { it.quien() }
         return listOfNotNull(
             Registro.config?.let { PlanDeFarmeo.avisoAsa(salida, lider, EditarConfig.asaAutomatica(it), Registro.asaVip) },

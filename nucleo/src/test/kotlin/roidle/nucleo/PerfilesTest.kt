@@ -84,8 +84,35 @@ class PerfilesTest {
     @Test
     fun `el resumen dice quién va y nunca la contraseña`() {
         val r = perfil().resumen()
-        assertEquals("Principal: Ana (usuario ana123) · 2 acompañantes: Beto, Cuenta 2", r)
+        // v1.292: sin «principal»; las cuentas por su lugar y cómo juegan.
+        assertEquals("Ana (usuario ana123), Beto y Cuenta 3 · 1 grupo de 3", r)
         assertFalse("secreta1" in r || "clave2" in r || "clave3" in r)
-        assertEquals("Principal: sin cuenta · sin acompañantes", perfil(principal = vacia, acs = emptyList(), apoyo = emptyList()).resumen())
+        assertEquals("Sin cuentas", perfil(principal = vacia, acs = emptyList(), apoyo = emptyList()).resumen())
+        assertEquals("Beto (usuario beto) · Una cuenta, sola", perfil(principal = vacia, acs = listOf(beto), apoyo = emptyList(), g = null)
+            .copy(reparto = TusGrupos.Reparto(List(6) { TusGrupos.SOLA })).resumen())
+    }
+
+    @Test
+    fun `v1_291 el perfil guarda dónde juega cada cuenta y sus grupos`() {
+        val r = TusGrupos.Reparto(listOf(1, 2, 2, TusGrupos.APAGADA, TusGrupos.APAGADA, TusGrupos.APAGADA))
+            .conLider(2).conGrupo(TusGrupos.Grupo(2, "Los Pibes", 2, expRepartida = false))
+        val p = perfil().copy(reparto = r)
+        assertEquals(listOf(p), Perfiles.leer(Perfiles.aTexto(listOf(p))))
+        // Ana quedó sola en el grupo 1 (no se arma con una): juega sola.
+        assertEquals("Ana (usuario ana123), Beto y Cuenta 3 · 1 grupo de 2 · 1 sola", p.resumen())
+        // Otro reparto ya no es el mismo equipo; un lugar libre no cuenta.
+        assertFalse(Perfiles.igual(p, p.copy(reparto = r.conLugar(1, TusGrupos.SOLA))))
+        assertTrue(Perfiles.igual(p, p.copy(reparto = r.conLugar(4, 1))))
+    }
+
+    @Test
+    fun `v1_291 un perfil de antes arma su reparto con su grupo`() {
+        // «Juntos en grupo», con Beto «por su cuenta».
+        val viejo = perfil().copy(porSuCuenta = listOf(true, false, false, false, false))
+        assertEquals(listOf(1, TusGrupos.SOLA, 1, 1, 1, 1), viejo.repartoOAntes().completos())
+        // «Cada uno por su cuenta».
+        assertEquals(List(6) { TusGrupos.SOLA }, perfil(g = grupo.copy(activo = false, independientes = true)).repartoOAntes().completos())
+        // Sin grupo guardado: juntos.
+        assertEquals(List(6) { 1 }, perfil(g = null).repartoOAntes().completos())
     }
 }

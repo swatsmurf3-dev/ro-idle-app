@@ -38,6 +38,25 @@ class Acompanante(val ranura: Int) {
      */
     @Volatile var independiente = false
     /**
+     * Tus grupos (v1.292, [roidle.nucleo.TusGrupos]): el número de su grupo (null = juega sola), si lo lleva ella ([lideraGrupo]: elige el mapa
+     * del grupo, lo arma en el juego y lleva sus misiones) y, si lo lleva otra de tus acompañantes, cuál ([sigueA], su ranura; null = la cuenta
+     * del lugar 0 o ninguna). Con el grupo que lleva la cuenta del lugar 0 (la que lleva el autopiloto), [independiente] es false; en los
+     * demás grupos es true: no cuenta para ese grupo y su líder decide. Lo pone el servicio.
+     */
+    @Volatile var numeroDeGrupo: Int? = null
+    @Volatile var lideraGrupo = false
+    @Volatile var sigueA: Int? = null
+    /** Va en un grupo que lleva una de tus acompañantes (v1.292): lo lleva ella o sigue a otra. */
+    val enOtroGrupo: Boolean get() = lideraGrupo || sigueA != null
+    /**
+     * Elige su mapa y lleva lo suyo (v1.292): juega sola o lleva un grupo que no es el de la cuenta del lugar 0. La que sigue a otra de tus
+     * cuentas no: va a donde la lleva su líder ([sigueA]), y su mapa y sus cálculos son los de su grupo.
+     */
+    val eligeSuMapa: Boolean get() = independiente && sigueA == null
+    /** Llevando su grupo (v1.292): quién falta en él y por qué, y por qué todavía no lo tiene en el juego (para su tarjeta y el diagnóstico). */
+    @Volatile var faltanEnSuGrupo: List<String> = emptyList()
+    @Volatile var porQueNoHaySuGrupo = ""
+    /**
      * El mapa que le fijaste mientras juega por su cuenta (v1.269): se queda ahí hasta soltarlo (también su pase, sus cartas y su equipo
      * esperan). Desde la v1.274 se guarda en su ranura ([Credenciales.mapaFijado]) y sigue al volver a abrir la app.
      */
@@ -245,7 +264,8 @@ class Acompanante(val ranura: Int) {
         return pm > 0 && Registro.pesoVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } * 100 / pm >= 5
     }
 
-    fun quien() = nombre.ifBlank { "acompañante ${ranura + 1}" }
+    /** Su nombre o, sin él todavía, «la cuenta N» por su lugar (v1.292: antes «acompañante N»). */
+    fun quien() = nombre.ifBlank { "la cuenta ${ranura + 2}" }
 
     /** Sus misiones (lo que piden las aceptadas no se vende hasta entregarlas). */
     @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
