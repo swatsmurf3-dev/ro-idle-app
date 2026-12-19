@@ -11790,3 +11790,4 @@ correcta». El número v1.295 ya lo usa la adaptación automática del 19-dic (P
   (la Cueva de hielo (1)). En el Campo de Prontera, con monstruos de 2 a 6 de EXP, los redondeos del juego dan 180 / 280 de base y 140 / 190
   de clase, y no justo la mitad.
 - El núcleo entero: 1.457 pruebas, sin fallas (antes de esta versión, 1.450).
+- «Pruebas» en la rama, la corrida 50467674817: núcleo, app (pantallas y Robolectric), capturas y el APK, todo bien.
