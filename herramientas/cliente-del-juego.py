@@ -198,8 +198,10 @@ def protocolo(js):
     # El objeto de los paquetes cambia de nombre al minificar (R el 20-nov, z el 28-nov): cualquier identificador.
     ns = r"[A-Za-z_$][\w$]*"
     zc = {m.group(2): int(m.group(1)) for m in re.finditer(r"(\d{4}):" + ns + r"\.ZC\.(RAGIDLE_[A-Z0-9_]+)", js)}
+    # El build puede venir sin nombre o con él (`function build(){`: CONFIRMAR, PEDIR_GRUPO y GRUPO_ACAO; antes de la v1.286 se
+    # quedaban fuera).
     cz = {m.group(1): int(m.group(2)) for m in
-          re.finditer(ns + r"\.CZ\.(RAGIDLE_[A-Z0-9_]+)\.prototype\.build=function\(\)\{.{0,400}?writeShort\((\d+)\)", js)}
+          re.finditer(ns + r"\.CZ\.(RAGIDLE_[A-Z0-9_]+)\.prototype\.build=function(?: [\w$]+)?\(\)\{.{0,400}?writeShort\((\d+)\)", js)}
     acoes = sorted(set(re.findall(r"acao:`([A-Za-z0-9_-]+)`", js)) | set(re.findall(r"acao:\"([A-Za-z0-9_-]+)\"", js)))
     tipos = sorted(set(re.findall(r"tipo===`([A-Za-z0-9_-]+)`", js)))
     eixos = {}
