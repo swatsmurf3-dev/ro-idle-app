@@ -4798,7 +4798,13 @@ class ServicioCaza : Service() {
         // Cómo terminó la visita al Mestre: se avisa una vez.
         s.claseActiva?.takeIf { it.terminado && mandadosDeClaseVistos.add(it) }?.let { m ->
             if (m.exito) { avisar(AVISO_CLASE, "$nombre ahora es ${m.destino.nombreEs}", "Cambió de clase con el Maestro y sigue con su build."); Registro.cambioDeClase[clave] = "Ya es ${m.destino.nombreEs}." }
-            else avisar(AVISO_CLASE, "$nombre no cambió de clase", m.motivo.replaceFirstChar { it.uppercase() } + ". Lo vuelvo a intentar más tarde; el diagnóstico trae lo que dijo el Maestro.")
+            else {
+                // Lo que dijo el Maestro, en el aviso mismo (v1.284; antes solo en el diagnóstico).
+                val dijo = dijoElMaestro(m)
+                avisar(AVISO_CLASE, "$nombre no cambió de clase", m.motivo.replaceFirstChar { it.uppercase() } + "." +
+                    (if (dijo.isNotBlank()) " El Maestro dijo: «$dijo»." else "") + " Lo vuelvo a intentar más tarde.")
+                Registro.cambioDeClase[clave] = "No cambió: ${m.motivo}." + (if (dijo.isNotBlank()) " El Maestro dijo: «$dijo»." else "")
+            }
         }
         s.claseActiva?.takeIf { !it.terminado }?.let { Registro.cambioDeClase[clave] = "Con el Maestro para ser ${it.destino.nombreEs}."; return null }
         if (ahora < (proximaRevisionClase[clave] ?: 0L)) return null
@@ -4806,10 +4812,13 @@ class ServicioCaza : Service() {
         // La clase real (v1.185: con las trascendidas por su nombre, para el renacimiento y el camino trascendido).
         val clase = roidle.nucleo.Trascendidas.nombre(s.claseActual)
         val tuya = build != null && Preferencias.build(this, nombre) == build.id && Preferencias.buildElegidaPorTi(this, nombre)
-        val paso = roidle.nucleo.PlanDeClase.decidir(build, tuya, clase, s.nivelClase, s.nivelBaseActual, s.marcoDeClase(), Registro.datos.clases, s.destinosDeClase)
+        // Con los puntos de habilidad sin gastar (v1.284), si el cambio los pide, espera a gastarlos antes de ir con el Maestro.
+        val paso = roidle.nucleo.PlanDeClase.decidir(build, tuya, clase, s.nivelClase, s.nivelBaseActual, s.marcoDeClase(), Registro.datos.clases, s.destinosDeClase,
+            s.puntosDeHabilidad)
         // Las segundas clases (y el Justiceiro y el Ninja) piden gastar todos los puntos de habilidad: con el nivel de clase listo,
-        // la sesión gasta los que la build ya no pide (si no, el Mestre no la cambiaba y se esperaba para siempre).
-        s.gastarPuntosParaCambio = tuya && roidle.nucleo.PlanDeClase.pideGastarPuntos(build, clase, s.nivelClase, Registro.datos.clases)
+        // la sesión gasta los que la build ya no pide (si no, el Mestre no la cambiaba y se esperaba para siempre). v1.284: también si lo
+        // pide el Marco del servidor.
+        s.gastarPuntosParaCambio = tuya && roidle.nucleo.PlanDeClase.pideGastarPuntos(build, clase, s.nivelClase, Registro.datos.clases, s.marcoDeClase())
         // En la última clase de la build que elegiste, los puntos de habilidad que la build ya no pide van a las útiles (v1.200).
         s.gastarPuntosSobrantes = tuya && roidle.nucleo.PlanDeClase.esLaUltima(build, clase)
         // Mientras hace la prueba o va con el Mestre, la sesión sabe a qué clase va: si el servidor abre solo el diálogo del Mestre
@@ -4842,6 +4851,12 @@ class ServicioCaza : Service() {
         return paso
     }
 
+    /** Lo último que dijo el Maestro en la visita [m] (y su menú o la pregunta del juego), como en el juego en español (v1.284). */
+    private fun dijoElMaestro(m: roidle.nucleo.MandadoDeClase): String = m.dialogo.takeLast(3).joinToString(" / ") { l ->
+        val (pre, t) = listOf("Menú: ", "Pregunta: ").firstOrNull { l.startsWith(it) }?.let { it to l.removePrefix(it) } ?: ("" to l)
+        pre + (if (pre == "Menú: ") t.split(" | ").joinToString(" | ") { Registro.tr.texto(it) } else Registro.tr.texto(t))
+    }
+
     /** Cuándo se pidió bajarse del Peco para renacer, por personaje. */
     private val desmontadoEn = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /**
@@ -4871,7 +4886,9 @@ class ServicioCaza : Service() {
             // 10 min tras el primer intento fallido (antes 30), luego 30 y 60; desde el cuarto, cada 6 h.
             val espera = when (s.claseFallos) { 1 -> 10 * 60_000L; 2 -> 30 * 60_000L; 3 -> 60 * 60_000L; else -> 6 * 3_600_000L }
             if (ahora - s.claseFalloEn < espera) {
-                Registro.cambioDeClase[nombre.lowercase()] = "El Maestro no salió (${s.claseActiva?.motivo ?: "sin motivo"}); lo vuelvo a intentar en ${(espera - (ahora - s.claseFalloEn)) / 60_000 + 1} min."
+                val dijo = s.claseActiva?.let { dijoElMaestro(it) }.orEmpty()
+                Registro.cambioDeClase[nombre.lowercase()] = "No cambió de clase (${s.claseActiva?.motivo ?: "sin motivo"}" + (if (dijo.isNotBlank()) "; el Maestro dijo: «$dijo»" else "") +
+                    "); lo vuelvo a intentar en ${(espera - (ahora - s.claseFalloEn)) / 60_000 + 1} min."
                 return false
             }
         }

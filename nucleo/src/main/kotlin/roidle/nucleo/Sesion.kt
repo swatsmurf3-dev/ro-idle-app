@@ -638,6 +638,29 @@ class Sesion(
         return null
     }
 
+    /** Las preguntas del juego ya anotadas (su id), para no repetir la línea. */
+    private val preguntasVistas = LinkedHashSet<Long>()
+
+    /**
+     * La ventana de confirmación del juego (ZC_RAGIDLE_CONFIRMAR, v1.284). Hablando con el Mestre la contesta la visita (sí, si es la del cambio);
+     * fuera de eso no es de nada que haga la app: se anota y no se contesta (como si quedara abierta en el juego).
+     */
+    private fun recibirPregunta(t: String) {
+        val o = try { org.json.JSONObject(t) } catch (e: Exception) { return }
+        if (o.has("removedor") || !o.has("id")) return
+        val id = o.optLong("id")
+        val texto = o.optString("texto").ifBlank { "Confirma?" }
+        val m = claseActiva?.takeIf { it.hablando }
+        if (m != null) { enviar(Armar.czConfirmar(id, m.pregunta(manos, texto))); return }
+        if (preguntasVistas.add(id)) {
+            if (preguntasVistas.size > 50) preguntasVistas.remove(preguntasVistas.first())
+            linea("El juego pregunta «${MandadoDeClase.limpiar(texto)}» (no es de nada que haga la app; no contesto).")
+        }
+    }
+
+    /** Los puntos de habilidad sin gastar (v1.284: el cambio de clase espera a gastarlos si los pide). */
+    val puntosDeHabilidad: Int get() = puntosHabilidad
+
     /** El servidor cambió la clase del personaje: nueva ficha (clase y nivel de clase 1) para que la app siga con su build. */
     private fun claseCambiada(job: Int) {
         val antes = claseActual
@@ -2310,7 +2333,15 @@ class Sesion(
                         puntosHabilidad = par.valor.toInt(); avisarPuntos()
                     }
                     11 -> nivelBase = par.valor.toInt()
-                    55 -> nivelClase = par.valor.toInt()
+                    55 -> {
+                        val antes = nivelClase
+                        nivelClase = par.valor.toInt()
+                        // v1.284: hablando con el Mestre, el nivel de clase que vuelve a 1 es la clase nueva (aunque el aspecto no llegue).
+                        claseActiva?.takeIf { it.hablando && claseActual != it.destino.job && MandadoDeClase.cambioPorNivel(antes, nivelClase) }?.let {
+                            linea("Cambio de clase: mi nivel de clase volvió a 1 (era $antes): el Maestro ya me cambió de clase.")
+                            claseCambiada(it.destino.job)
+                        }
+                    }
                     22 -> expBaseSiguiente = par.valor
                     23 -> expClaseSiguiente = par.valor
                     20 -> zeny = par.valor
@@ -2611,10 +2642,11 @@ class Sesion(
             0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 armazemActivo?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
-            // ZC_SPRITE_CHANGE2: el tipo 0 es la clase. La propia (cuenta o personaje) = el cambio de clase se hizo.
-            0x01d7 -> try {
+            // ZC_SPRITE_CHANGE2 (y ZC_SPRITE_CHANGE, con el valor en un byte; v1.284): el tipo 0 es la clase. La propia (cuenta o personaje) = el
+            // cambio de clase se hizo.
+            Id.ZC_SPRITE_CHANGE2, Id.ZC_SPRITE_CHANGE -> try {
                 val r = p.lector(false); val quien = r.u32(); val tipo = r.u8()
-                val valor = if (p.datos.size >= 15) r.u32().toInt() else r.u16()
+                val valor = if (p.id == Id.ZC_SPRITE_CHANGE) r.u8() else if (p.datos.size >= 15) r.u32().toInt() else r.u16()
                 // Solo una clase de verdad y otra que la de ahora (v1.211): montado en el Peco el aspecto es otro número de la misma clase
                 // (13 = Cavaleiro, 21 = Templário, 4014, 4022) y los trajes del juego (boda, Navidad…) no son clases; antes cualquiera
                 // ponía el nivel de clase en 1.
@@ -2622,6 +2654,7 @@ class Sesion(
                 if (tipo == 0 && valor >= 0 && valor != claseActual && nueva != null && nueva != Trascendidas.nombre(claseActual) &&
                     (quien == gid || quien == (login?.aid ?: -1L) || quien == elegido?.gid)) claseCambiada(valor)
             } catch (e: FaltanBytes) {}
+            Id.ZC_RAGIDLE_CONFIRMAR -> recibirPregunta(Leer.json(p))
             Id.ZC_RAGIDLE_MUDANCA_DE_CLASSE -> DestinoDeClase.leer(Leer.json(p))?.let { d ->
                 destinosDeClase = d
                 if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${CatalogoOficial.compartido?.traducir(it.nombre) ?: it.nombre} (${it.mestre?.let { m -> CatalogoOficial.compartido?.traducir(m) ?: m } ?: "Maestro"} en ${it.mapa})" } + ".")

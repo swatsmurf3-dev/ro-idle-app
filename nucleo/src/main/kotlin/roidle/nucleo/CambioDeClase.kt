@@ -52,8 +52,12 @@ data class PruebaDeClase(val id: String, val titulo: String, val tipo: String, v
 /** Una clase que ofrece la troca (`marco.troca.ofertas[]`): a dónde ir y qué prueba la bloquea. */
 data class OfertaDeClase(val clase: String, val nombre: String, val mestre: String?, val ciudad: String?, val mapa: String?, val viagem: String?, val pruebaId: String?)
 
-/** La troca de ahora (`marco.troca`): troca-de-classe, segunda-profissao, renascimento…; disponivel o bloqueada. */
-data class TrocaDeClase(val id: String, val estado: String, val recusa: String?, val faltas: List<String>, val renacer: Boolean, val ofertas: List<OfertaDeClase>)
+/**
+ * La troca de ahora (`marco.troca`): troca-de-classe, segunda-profissao, renascimento…; disponivel o bloqueada. [faltasCodigo]: el código de cada
+ * falta, en su orden (v1.284; `pontos-de-habilidade` = gastar los puntos de habilidad que sobran, como lo lee el cliente).
+ */
+data class TrocaDeClase(val id: String, val estado: String, val recusa: String?, val faltas: List<String>, val renacer: Boolean, val ofertas: List<OfertaDeClase>,
+                        val faltasCodigo: List<String> = emptyList())
 
 /**
  * El Marco de Classe, como `aplicarMensagemDoFioNovo` del cliente: `{tipo:"marco", troca:{id, estado, titulo, recusa, faltas,
@@ -83,7 +87,8 @@ data class MarcoDeClase(val troca: TrocaDeClase?, val pruebas: List<PruebaDeClas
                     (0 until of.length()).mapNotNull { of.optJSONObject(it) }.mapNotNull { o ->
                         val clase = texto(o, "classe") ?: return@mapNotNull null
                         OfertaDeClase(clase, texto(o, "nomePt") ?: clase, texto(o, "mestre"), texto(o, "cidade"), texto(o, "mapa"), texto(o, "viagem"), texto(o, "bloqueadaPorId"))
-                    })
+                    },
+                    t.optJSONArray("faltasCodigo")?.let { a -> (0 until a.length()).map { if (a.isNull(it)) "" else a.optString(it) } } ?: emptyList())
             }
             return MarcoDeClase(troca, pruebas)
         }
@@ -144,12 +149,23 @@ object PlanDeClase {
      * Si el siguiente cambio de clase de [build] pide gastar todos los puntos de habilidad y ya tiene el nivel de clase para él
      * (las segundas clases, el Justiceiro, el Ninja): entonces se gastan los que sobran aunque la build no los pida.
      */
-    fun pideGastarPuntos(build: Build?, clase: String?, nivelClase: Int, clases: Map<String, ClaseDelJuego>): Boolean {
+    fun pideGastarPuntos(build: Build?, clase: String?, nivelClase: Int, clases: Map<String, ClaseDelJuego>, marco: MarcoDeClase? = null): Boolean {
         build ?: return false; clase ?: return false
         val sig = siguiente(build, clase) ?: return false
         // También el renacimiento (v1.185): el juego pide gastar todos los puntos de habilidad antes de renacer.
         val troca = clases.values.firstOrNull { igual(it.id, sig) }?.troca ?: return false
-        return troca.gastarPuntos && nivelClase >= troca.nivelClase
+        // v1.284: también si el Marco del servidor lo pone entre lo que falta (aunque la enciclopedia diga que esa clase no lo pide).
+        return (troca.gastarPuntos || pidePuntos(marco?.troca)) && nivelClase >= troca.nivelClase
+    }
+
+    /**
+     * Si la troca del Marco pide gastar los puntos de habilidad que sobran (v1.284): su código `pontos-de-habilidade` o, sin códigos, el texto
+     * («gastar os 3 pontos de habilidade que sobram», «Você ainda tem 3 pontos de habilidade»).
+     */
+    fun pidePuntos(t: TrocaDeClase?): Boolean {
+        t ?: return false
+        if (t.faltasCodigo.any { it == "pontos-de-habilidade" }) return true
+        return t.faltas.any { "pontos de habilidade" in sinAcentos(it) }
     }
 
     /** Si [clase] es la última del camino de [build] (con el renacimiento): ahí los puntos de habilidad que la build no pide ya no sirven para otra clase. */
@@ -164,8 +180,13 @@ object PlanDeClase {
     fun otras(clase: String, destino: String, clases: Map<String, ClaseDelJuego>): List<String> =
         clases.values.filter { c -> c.de.any { igual(it, clase) } && !igual(c.id, destino) }.flatMap { listOf(it.nombre, it.id.replace('_', ' ')) }.distinct()
 
+    /**
+     * [puntosHabilidad]: los puntos de habilidad sin gastar (v1.284). Si el cambio pide gastarlos (las segundas clases, el renacimiento, o lo dice
+     * el Marco), con alguno sin gastar no va con el Mestre: espera a gastarlos. Antes iba igual, con los
+     * puntos sin gastar (en un mandado la sesión no los reparte): el Mestre no la cambiaba y la visita contaba como fallida.
+     */
     fun decidir(build: Build?, buildTuya: Boolean, clase: String?, nivelClase: Int, nivelBase: Int, marco: MarcoDeClase?, clases: Map<String, ClaseDelJuego>,
-                avisos: List<DestinoDeClase> = emptyList()): PasoDeClase {
+                avisos: List<DestinoDeClase> = emptyList(), puntosHabilidad: Int = 0): PasoDeClase {
         clase ?: return PasoDeClase.Esperar("Todavía no sé su clase.")
         if (nivelClase <= 0) return PasoDeClase.Esperar("Todavía no sé su nivel de clase.")
         if (build == null) {
@@ -195,6 +216,8 @@ object PlanDeClase {
         // El renacimiento viene «disponible» aunque le falte algo (gastar los puntos de habilidad, bajarse del Peco…): el juego no deja
         // ir con la Valquiria hasta cumplirlo (esconde el botón). v1.200: antes se iba igual, no renacía y se reintentaba cada 10 min.
         if (t.renacer && t.faltas.isNotEmpty()) return PasoDeClase.Esperar("${datos.nombreEs}: falta " + t.faltas.joinToString("; ") + ".")
+        if (puntosHabilidad > 0 && (troca.gastarPuntos || pidePuntos(t)))
+            return PasoDeClase.Esperar("${datos.nombreEs}: antes de ir con el Maestro gasto los $puntosHabilidad puntos de habilidad que sobran (el cambio de clase lo pide).")
         val aviso = avisos.firstOrNull { igual(it.clase, datos.id) || igual(it.nombre, datos.nombre) || igual(it.nombre, oferta.nombre) }
         val mapa = oferta.mapa ?: aviso?.mapa ?: troca.mestre?.mapa ?: return PasoDeClase.Esperar("No sé dónde está el Maestro de ${datos.nombreEs}.")
         return PasoDeClase.IrAlMestre(datos, oferta.nombre.ifBlank { datos.nombre }, troca.mestre, oferta.mestre ?: aviso?.mestre, mapa, oferta.viagem ?: aviso?.viagem)
@@ -465,6 +488,28 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
 
     fun dialogoTexto(gid: Long, texto: String) { if (gid == npc && !terminado) { contesto = true; limpiar(texto).takeIf { it.isNotBlank() }?.let { dialogo += it } } }
 
+    /** Ya le habla al Mestre: su diálogo está abierto o se cerró y se espera el cambio (v1.284). */
+    val hablando: Boolean get() = !terminado && (fase == Fase.DIALOGO || fase == Fase.CONFIRMAR)
+
+    /**
+     * La ventana de confirmación del juego (ZC_RAGIDLE_CONFIRMAR, v1.284) mientras habla con el Mestre: true = contestar que sí. Solo si
+     * habla del cambio o de esta clase (y de ninguna otra) y no es para dejar algo; si no, que no (como cerrarla en el juego). Antes la app no
+     * la contestaba: si el Mestre preguntaba así, su diálogo se cerraba, la clase no cambiaba y la visita contaba como fallida.
+     */
+    fun pregunta(m: ManosDelMandado, texto: String): Boolean {
+        if (!hablando) return false
+        val t = limpiar(texto)
+        dialogo += "Pregunta: $t"
+        val si = confirma(t, objetivo, otras, renacer)
+        m.linea("Cambio de clase: el juego pregunta «$t»; " + if (si) "contesto que sí." else "contesto que no (no es para ser $nombre).")
+        // Lo que se espera tras la confirmación cuenta desde ahora (el servidor cambia la clase al contestar).
+        if (si) { contesto = true; if (fase == Fase.CONFIRMAR) desde = m.ahora }
+        return si
+    }
+
+    /** Lo último que dijo el Mestre (y su menú), para el aviso cuando no se pudo (v1.284). Vacío si no dijo nada. */
+    fun loQueDijo(n: Int = 3): String = dialogo.takeLast(n).joinToString(" / ")
+
     /** El NPC espera «siguiente» (hasta 20 veces en toda la charla). */
     fun siguiente(m: ManosDelMandado, gid: Long) {
         if (gid != npc || terminado || siguientes >= 20) return
@@ -537,6 +582,24 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
             "esquec", "outra hora", "agora nao", "ainda nao")
 
         fun limpiar(s: String): String = s.replace(Regex("\\^[0-9a-fA-F]{6}"), "").replace("\u0000", "").trim()
+
+        /**
+         * Si una pregunta del juego (la ventana de confirmación) es la del cambio a [objetivo] (v1.284): nombra la clase o el cambio (o, al
+         * renacer, el renacimiento), no nombra otra de las que se pueden elegir y no es para dejar algo (desistir, cancelar…; al renacer,
+         * volver al nivel 1 sí es lo que se busca).
+         */
+        fun confirma(texto: String, objetivo: List<String>, otras: List<String>, renacer: Boolean = false): Boolean {
+            val t = " " + norm(texto) + " "
+            if (PELIGRO.any { w -> t.contains(" $w") && !(renacer && w in PELIGRO_DEL_RENACER) }) return false
+            val delCambio = PALABRAS_DEL_CAMBIO.any { it in t }
+            // Al renacer (como en el menú de la Valquiria): «Renascer» lo dice todo; si no, que no cuente otras trascendidas.
+            if (renacer) return nombra(texto, objetivo) || (delCambio && !nombra(texto, otras.filter { norm(it) !in PALABRAS_COMUNES }))
+            if (nombra(texto, otras)) return false
+            return nombra(texto, objetivo) || delCambio
+        }
+
+        /** El nivel de clase volvió a 1 (de 2 o más) hablando con el Mestre: es la clase nueva (v1.284; el juego empieza cada clase en el 1). */
+        fun cambioPorNivel(antes: Int, ahora: Int): Boolean = antes >= 2 && ahora == 1
         fun opciones(menu: String): List<String> = menu.trimEnd('\u0000').split(':').map { limpiar(it) }
         private fun norm(s: String) = sinAcentos(s).replace(Regex("[^a-z0-9]+"), " ").trim()
 

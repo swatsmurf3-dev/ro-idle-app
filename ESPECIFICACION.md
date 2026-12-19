@@ -10735,3 +10735,67 @@ otra delante: el grupo le hacía las suyas y las de los demás esperaban. Solo l
   Bruma al entregar la suya (y avisa) y vuelve a la suya cuando la de Bruma queda hecha; al entregar un paso de la Historia, lo de la
   principal pasa detrás.
 - `MisionesDelGrupoV264Test` (la Historia por turnos) con `cederTurno`: el mismo orden que antes.
+- «Pruebas» en GitHub (núcleo y app, con las capturas): bien.
+
+## El cambio de clase que no cambiaba (v1.284, 19-dic-2026)
+
+**Pedido** (Angel): «Revisa también por qué ahora, con la actualización que se hizo de la app, dejó de funcionar la selección de
+profesión». Es el cambio de clase solo: va con el Maestro, le habla y la clase no cambia («hablé con el Maestro pero la clase no
+cambió»), a todos. Sin las líneas de Actividad («solo trata de buscar el posible problema»).
+
+### Lo que se revisó
+
+- El juego (la 1.2.0, la Navidad de Lutie): el protocolo del Maestro no cambió (el aviso «Você já pode evoluir», los botones
+  «Tornar-se», el aspecto 0x01d7), sus textos tampoco (la traducción oficial de ahora contra la que trae la app desde la v1.273) y la
+  enciclopedia de las clases es la misma desde la v1.267.
+- La app: la visita al Maestro, el menú y la regla para elegir no cambiaron; lo nuevo de estos días (el piloto que toma solo sus misiones,
+  las plazas de la principal, el Peco Peco, Tu grupo, «Hace solo») no entra en la visita.
+- Sin lo que dijo el Maestro no se puede saber cuál fue. Quedaron tres huecos por donde la visita termina así, y se cierran los tres.
+
+### Qué cambia
+
+- **No va con puntos de habilidad sin gastar si el cambio los pide.** Las segundas clases y el renacimiento piden gastar todos los
+  puntos de habilidad (y el juego también lo pide para la primera: «gaste os pontos de habilidade que sobraram»). La app los gasta sola,
+  pero solo cuando no está en un mandado: si la prueba ya estaba entregada al llegar al nivel de clase, salía con el Maestro enseguida,
+  con los puntos sin gastar; el Maestro no la cambiaba y la visita contaba como fallida (y esperaba 10 min, 30, 1 h…). Ahora espera a
+  gastarlos: «Caballero: antes de ir con el Maestro gasto los 3 puntos de habilidad que sobran (el cambio de clase lo pide)».
+  Vale cuando lo pide la enciclopedia del juego o cuando el Marco de Classe del servidor lo pone entre lo que falta (su código
+  `pontos-de-habilidade`, como lo lee el cliente); en ese caso también los gasta en lo útil, aunque la build no los pida.
+- **Contesta la ventana de confirmación del juego.** El juego tiene una ventana «¿Confirma?» aparte de los diálogos de los NPC
+  (`ZC_RAGIDLE_CONFIRMAR`, 4049; se contesta con 4050) y la app no la contestaba nunca: si el Maestro pregunta así, su diálogo se cierra
+  y la clase no cambia. Hablando con el Maestro, la app contesta que sí cuando la pregunta es la del cambio a la clase de la build
+  (nombra esa clase o el cambio, ninguna otra, y no es para desistir o dejar algo; al renacer, volver al nivel 1 sí es lo que se busca),
+  y que no a las demás. Fuera de la visita no contesta nada: lo anota en Actividad («El juego pregunta «…» (no es de nada que haga la
+  app; no contesto).»).
+- **Nota el cambio aunque no llegue el aspecto.** Hasta ahora solo el aspecto de la clase (0x01d7) decía que cambió. Ahora también:
+  - el nivel de clase que vuelve a 1 hablando con el Maestro («Cambio de clase: mi nivel de clase volvió a 1 (era 40): el Maestro ya me
+    cambió de clase.»);
+  - el aspecto con el valor en un byte (0x00c3), que el cliente del juego también lee.
+- **Lo que dijo el Maestro, en el aviso.** Si no cambia, el aviso del teléfono y su ficha («Cambio de clase») dicen lo último que dijo
+  el Maestro y su menú, como en el juego en español: «Hablé con el Maestro pero la clase no cambió. El Maestro dijo: «…». Lo vuelvo a
+  intentar más tarde.». Antes estaba solo en el diagnóstico. Y mientras espera el reintento: «No cambió de clase (…; el Maestro dijo:
+  «…»); lo vuelvo a intentar en N min.» (antes «El Maestro no salió», aunque sí había salido).
+
+### Cómo
+
+- `PlanDeClase.decidir(…, puntosHabilidad)`: con puntos sin gastar y el cambio que los pide, `Esperar`. `PlanDeClase.pidePuntos(troca)`
+  (el código o el texto de sus faltas) y `pideGastarPuntos(…, marco)`. `TrocaDeClase.faltasCodigo`, del Marco.
+- `MandadoDeClase.pregunta` y `MandadoDeClase.confirma` (la ventana del juego), `hablando`, `loQueDijo` y `cambioPorNivel`.
+- `Sesion`: `ZC_RAGIDLE_CONFIRMAR` (`recibirPregunta`), el nivel de clase (parámetro 55) que vuelve a 1 en la visita, `ZC_SPRITE_CHANGE`
+  junto con `ZC_SPRITE_CHANGE2`, y `puntosDeHabilidad`. `Armar.czConfirmar`.
+- `ServicioCaza`: el plan con los puntos sin gastar, el gasto también si lo pide el Marco, y lo que dijo el Maestro en el aviso.
+
+### Lo que queda para Angel
+
+- Si vuelve a fallar, el aviso ya trae lo que dijo el Maestro: con esa frase se sabe qué pide.
+
+### Comprobado
+
+- `CambioDeClaseV284Test` (núcleo): con puntos sin gastar no va con el Maestro del Caballero, y gastados sí; el Marco que pide gastar
+  (por código o por texto) hace esperar y gastar también al Aprendiz, y sin que nadie lo pida los puntos no frenan el primer cambio; la
+  pregunta del juego: sí a la del cambio a su clase, no a otra clase, a desistir o a un «Confirma?» suelto, sí al renacer; en la sesión,
+  como llega del servidor: el nivel de clase que vuelve a 1 hablando con el Maestro es la clase nueva (sin el aspecto); el aspecto 0x00c3
+  también; la ventana de confirmación se contesta en la visita (sí y no) y fuera de ella solo se anota; si no cambia, queda lo que dijo
+  el Maestro.
+- Las de antes del cambio de clase (`CambioDeClaseTest`, `RenacimientoTest`), sin cambios. Todo el núcleo: 229 archivos de prueba, 1.362
+  pruebas, sin fallas.
