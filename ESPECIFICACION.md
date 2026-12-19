@@ -11674,3 +11674,5 @@ Los de Payon tiene 2 y Grupo 3 tiene 2: …».
   sin ninguno de 4, el aviso nombra a todos («Grupo 1 tiene 2, Los de Payon tiene 2 y Grupo 3 tiene 2»); todas solas.
 - El núcleo entero, con la v1.293 de `main` adentro: 241 archivos de prueba, 1.450 pruebas, todas bien. La app: `AppRealTest` 21/21 y
   `CapturasTest` 70/70.
+- «Pruebas» en la rama, la corrida 50457904660 (con la v1.293 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
+  APK, todo bien.
