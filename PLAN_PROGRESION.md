@@ -855,6 +855,20 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   también su build (la línea del Acólito sin una build de daño), no solo su papel de ahora, que sola es «apoyo y ataque». Aparte, con el
   mapa del grupo cerrado, por su cuenta y en sus plazas usa el espacio de pelea; el diagnóstico dice qué espacio usa cada uno y por qué
   (`VagaDePelea.esApoyo`, `Sesion.textoDeEspacios`). Detalle en `ESPECIFICACION.md`, sección v1.290.
+- **10.12 Lo que el juego tiene y la app no usa, estudiado el 19-dic** (sin versión: estudio; Angel: «investigar, comprender y aprender
+  todo sobre el juego, lo que no estamos usando, lo que no sabemos como usar aún»). Está en `ESTUDIO_DEL_JUEGO.md`. Lo que salió, por
+  lo que daría:
+  1. la Tienda de Campanas: 500 Oridecon y 500 Elunium de la Cuenta por cuenta, por 1.500 Campanas, hasta el 10-ene. Hoy las Campanas
+     se van a la Colección, que no da atributos (decisión 11);
+  2. el cambio a la 2.ª clase en el nivel de clase 50: 10 niveles de habilidad más hasta renacer, sin atrasar el renacer (decisión 12);
+  3. la Galleta de jengibre: ya llega 1 por día con el contrato y no se come (la propuesta de la v1.288), hasta el 10-ene;
+  4. la Torre: la salida a los 30 min en un piso, que ahora dura 20 min, y el límite semanal que la app no lee;
+  5. «Desaprender» en la ventana de Habilidades, si el servidor lo tiene encendido: arreglaría a KnightSkuner sin el reset;
+  6. Dormir en vez de salir cuando Android cierra la app (decisión 15);
+  7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
+     termine el efecto» y «Objetos que quitan estados»;
+  8. la Moneda de MVP (decisión 13), los boletos ya pagados (decisión 14), las pociones de velocidad, los hitos del Codex, lo que el
+     servidor ya mide, lo que cuesta de verdad el refino +8 a +10 y los votos (el VIP).
 
 ---
 
@@ -902,3 +916,18 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
    Cruzado deja Flagelo del Demonio 5 y un nivel de Protección Divina para Montar Peco Peco 1 y Maestría de Caballería 5; Fe 10 se queda
    (la propuesta bajaba Fe a 9, −218 de HP; medido, Protección Divina 2 da lo mismo sin perder HP). Montado mata lo mismo de media y
    carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset, a mano (decisión 9).
+11. **La Tienda de Campanas** (hasta el 10-ene; `ESTUDIO_DEL_JUEGO.md`, 1.1). Hoy la app gasta las Campanas en lo más barato de la
+    Colección de Navidad, que no da atributos. ¿Cambio el orden? Primero los 5 Oridecon y los 5 Elunium de la Cuenta (1.500 Campanas
+    por cuenta: 500 de cada uno, el único mineral que se compra), después las Galletas, y la Colección con lo que sobre. Recomiendo que
+    sí, ya: cada canje de hoy en la Colección es mineral que no se compra.
+12. **El cambio a la 2.ª clase** (`ESTUDIO_DEL_JUEGO.md`, 1.3). La app cambia en el nivel de clase 40 y deja 88 puntos de habilidad; las
+    builds de dos clases piden de 94 a 98. ¿Que espere al 50 cuando la build pide más de 88? Recomiendo que sí: son unos 20 niveles de
+    base más como 1.ª clase, a cambio de 10 niveles de habilidad durante el resto del juego, y el renacer no se atrasa. Le toca ya al
+    Arquero y a la Acólita.
+13. **Las Monedas de MVP** (`ESTUDIO_DEL_JUEGO.md`, 2.3). Caen 1 de cada 20.000 monstruos y la app las guarda sin contarlas. ¿Las muestro
+    en el panel y las guardo hasta el nivel 70? La primera la usarías tú, con la app registrando el menú; después, si conviene, la usaría
+    sola. Recomiendo mostrarlas ya.
+14. **Los boletos ya pagados** (`ESTUDIO_DEL_JUEGO.md`, 2.4). ¿Uso los que ya están en la mochila: el de la Torre del piso 10 (una
+    subida más con los cuatro) y los de la Plaza de EXP, si compras alguno con Campanas? Recomiendo que sí.
+15. **Desconectar** (`ESTUDIO_DEL_JUEGO.md`, 2.1). ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de
+    sacar al personaje? Y cuando Android cierra la app, que no lo saque. Recomiendo que sí, con una opción para salir del todo.
