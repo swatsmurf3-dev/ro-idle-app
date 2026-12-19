@@ -356,6 +356,14 @@ object Preferencias {
             x.all.keys.filter { it.startsWith("medidor_") }.forEach { e.remove(it) }
             e.putString("ap_memoria", Autopiloto.memoria.aTexto()).putFloat("calibracion", 1f).putBoolean("ap_motor_v217", true).apply()
         }
+        // v1.296: la EXP de cada monstruo sale tal cual la da el juego (sin escalarla a la media del catálogo de mapas, sin decimales tras la
+        // diferencia de nivel y la etapa) y los Elite solo cuentan donde salen; lo que se mide va sin los bonos temporales (el manual, la
+        // comida, el voto, la Twitch, el Cofre). Lo aprendido de EXP corregía el cálculo viejo y traía esos bonos: se olvida una vez y se
+        // vuelve a aprender (el ritmo, las pociones, el botín, las muertes y las horas se quedan).
+        if (!x.getBoolean("ap_exp_v296", false)) {
+            Autopiloto.memoria.olvidar(roidle.nucleo.MemoriaDeMapas.Medida.EXP)
+            x.edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).putBoolean("ap_exp_v296", true).apply()
+        }
         roidle.nucleo.MotorDeCaza.correccion = Autopiloto.memoria
         roidle.nucleo.MotorDeCaza.jugadoresDe = { Autopiloto.jugadores(it) }
         Autopiloto.descartadas = x.getString("ap_descartadas", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()

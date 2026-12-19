@@ -257,6 +257,8 @@ object Registro {
 
     // ── Medición real (ventana de 5 min, junto con los abates) ──────────────────────────────────
     private var expVentana = 0.0
+    /** En esta ventana hubo un bono de EXP que no se sabe cuánto da (v1.296): su EXP no se mide. */
+    private var expVentanaDudosa = false
     private var botinVentana = 0.0
     private var zenyDirectoVentana = 0.0
     private var pocionesVentana = 0
@@ -264,7 +266,7 @@ object Registro {
     private var ultimoZeny: Long? = null
     private var ultimasPociones: Int? = null
 
-    private fun reiniciarVentana() { expVentana = 0.0; botinVentana = 0.0; zenyDirectoVentana = 0.0; pocionesVentana = 0 }
+    private fun reiniciarVentana() { expVentana = 0.0; expVentanaDudosa = false; botinVentana = 0.0; zenyDirectoVentana = 0.0; pocionesVentana = 0 }
 
     /** Lo que gana o gasta de verdad mientras caza: EXP, zeny que cae, pociones que bebe. */
     private fun medirParametro(nombre: String, valor: Long) {
@@ -277,7 +279,11 @@ object Registro {
                 // transclase, 4 veces la original desde el 50).
                 val ganada = roidle.nucleo.ExpGanada.entre(antes, valor, (parametros["Nivel base"] ?: 1L).toInt(),
                     datos.curvaDe(clase?.let { roidle.nucleo.Trascendidas.CLASES.containsKey(it) } == true))
-                expVentana += ganada
+                // Lo que se aprende de cada mapa va sin los bonos temporales de EXP (v1.296, [roidle.nucleo.BonoDeExp.sinTemporales]): el
+                // manual, la comida, el voto, la Twitch y el Cofre no son del mapa. Con uno que no se sabe cuánto da (el evento de EXP del
+                // servidor, la live), esta ventana no mide la EXP.
+                val sinTemporales = roidle.nucleo.BonoDeExp.sinTemporales(estados.keys)
+                if (sinTemporales == null) expVentanaDudosa = true else expVentana += ganada * sinTemporales
                 expGanada += ganada
             }
             "Zeny" -> {
@@ -1207,11 +1213,12 @@ object Registro {
             // EXP y botín por abate, y pociones por hora, reales contra el cálculo.
             val mem = Autopiloto.memoria
             val porAbateCalc = { v: Double -> if (r.abatesHora > 0) v / r.abatesHora else 0.0 }
-            if (expVentana > 0 && porAbateCalc(r.expHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.EXP, expVentana / abates, porAbateCalc(r.expHora))
+            if (!expVentanaDudosa && expVentana > 0 && porAbateCalc(r.expHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.EXP, expVentana / abates, porAbateCalc(r.expHora))
             if (porAbateCalc(r.zenyBrutoHora) > 0) mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.BOTIN, (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora))
             mem.medirExtra(mapa, roidle.nucleo.MemoriaDeMapas.Medida.POCIONES, pocionesVentana / (seg / 3600) + 0.5, r.pocionesHora + 0.5)
-            anotar("Motor: en 5 min, real contra cálculo — EXP/monstruo %.0f/%.0f, botín/monstruo %.0f/%.0f z, pociones/h %.1f/%.1f.".format(
-                expVentana / abates, porAbateCalc(r.expHora), (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora), pocionesVentana / (seg / 3600), r.pocionesHora))
+            anotar("Motor: en 5 min, real contra cálculo — EXP/monstruo %s/%.0f, botín/monstruo %.0f/%.0f z, pociones/h %.1f/%.1f.".format(
+                if (expVentanaDudosa) "— (con un bono de EXP que no se sabe cuánto da)" else "%.0f".format(expVentana / abates) + " (sin bonos temporales)",
+                porAbateCalc(r.expHora), (botinVentana + zenyDirectoVentana) / abates, porAbateCalc(r.zenyBrutoHora), pocionesVentana / (seg / 3600), r.pocionesHora))
             Autopiloto.alGuardarMemoria?.invoke()
             if (reparto == null) {
                 calibracion = roidle.nucleo.MotorDeCaza.calibrar(calibracion, real, r.segPorAbate)

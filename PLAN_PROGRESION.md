@@ -17,7 +17,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 
 | Área | Qué hace solo | Desde |
 |---|---|---|
-| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
+| Caza y mapa | Elige el mapa por EXP/h (la de cada monstruo como la da el juego) y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271, v1.296 |
 | Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos; la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; la líder de cada grupo, lo mismo para todas las de su grupo; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292, v1.294 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
@@ -548,6 +548,7 @@ Con el próximo diagnóstico confirmar:
    - *Cómo:* sumar al EXP/h de cada mapa lo que paga lo que falta de su Jornada, y rotar al completar.
    - *Comprobar:* la línea «Mapa: … + Jornada N EXP pendiente».
 2. ✓ v1.185 · **Monstruos Elite:** (en la tasa de cartas; en la EXP por hora se compensa con su HP) triple de EXP y de drop en 1 de cada 100 monstruos. Sumarlo a los cálculos; sube un poco todo.
+   v1.296: solo en los que pueden nacer Elite (ni los mini jefes ni los de la Guarida de los Jefes; wiki «Monstros Elite»).
 3. **Praça de MVP** (Base 70, con VIP 1 h al día o con ticket). Ver si las cuentas tienen VIP o tickets. Si los tienen, ir con el
    grupo. Ahí morir no quita EXP y caen cartas de MVP. Va en la Fase 6.
 4. ✓ v1.264 · **Los objetos de EXP donde más EXP dan.** Angel: «si tienen ítems o artefactos que dan bonificación de exp etc que se usen
@@ -883,6 +884,13 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,
   ignoran lo mismo y, buscando las piezas, las que pegan usan su Goma de Mascar. Ajustes ya no dice que no hay Torre sin Fin cuando el
   grupo de 4 es otro que el primero. Detalle en `ESPECIFICACION.md`, sección v1.294.
+- ✓ v1.296 · **10.15 La EXP por mapa como la da el juego** (Angel: «Asegurarte que se está calculando correctamente la exp por mapas,
+  revisa a fondo y investiga si es la manera correcta»): la EXP de cada monstruo tal cual, con la tasa de su diferencia de nivel y la etapa
+  de tu nivel, sin decimales, como el cliente (`MotorDeCaza.expPorAbate`). Ya no se escala a la «EXP media» del catálogo de mapas, que
+  llega sin decimales y es solo de los comunes (en los mapas de nivel bajo movía la EXP hasta un 17 %). Los Elite, solo donde salen (ni
+  los mini jefes ni la Guarida); los bonos de EXP se suman; lo que se aprende de cada mapa va sin los bonos temporales (el manual ya no
+  deja un mapa un 50 % arriba durante horas) y lo aprendido de EXP se olvida una vez. Queda la decisión 17. Detalle en `ESPECIFICACION.md`,
+  sección v1.296.
 
 ---
 
@@ -949,3 +957,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
     subida más con los cuatro) y los de la Plaza de EXP, si compras alguno con Campanas? Recomiendo que sí.
 16. **Desconectar** (`ESTUDIO_DEL_JUEGO.md`, 2.1). ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de
     sacar al personaje? Y cuando Android cierra la app, que no lo saque. Recomiendo que sí, con una opción para salir del todo.
+17. **La Bonificación de EXP (1 hora)** (v1.296; `ESPECIFICACION.md`, sección v1.296, «Lo que queda»). Desde la v1.264 la app la usa como
+    un manual de experiencia (+50 %, no junto con el manual). En el juego parece la Bonificación de EXP de Twitch: +10 % de base y de clase,
+    que se suma con el manual (su icono, el 1920). ¿La trato como su propio bono: usarla también con un manual puesto y decir «+10 %»?
+    Recomiendo que sí, después de verla una vez en vivo (el icono que pone al usarla).

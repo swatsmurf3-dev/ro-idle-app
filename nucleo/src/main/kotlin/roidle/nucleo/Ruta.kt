@@ -202,11 +202,14 @@ object CazaEnGrupo {
         val ids = lider.peleas.map { it.monstruo.id }
         val pesos = ids.map { (cuantos[it] ?: 1).toDouble() }
         val total = pesos.sum().coerceAtLeast(1.0)
+        // Los Elite de cada uno (v1.296, [MotorDeCaza.elite]): ninguno entre los mini jefes ni en la Guarida.
+        val guarida = datos.mapas[mapa]?.guarida == true
+        val elites = lider.peleas.map { MotorDeCaza.elite(it.monstruo, guarida) }
         // Lo que tarda en encontrar al siguiente (lo del líder: su ciclo menos sus peleas). Su ciclo es el de una pelea: con una de área,
         // cada pelea da varios abates (v1.188; antes se restaba la pelea entera del tiempo de un abate y la búsqueda quedaba en 0,5 s).
         // Sin la espera de la Guarida (v1.238): esa va aparte, abajo.
         val busqueda = max(0.5, (lider.segPorAbate - lider.segEspera) * lider.abatesPorPelea -
-            ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total * MotorDeCaza.ELITE_PROMEDIO)
+            ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] * elites[i] } / total)
         // En una pelea de área te pegan varios a la vez (hasta 3), los de la pelea en que se usa: lo mismo que en el cálculo de uno solo.
         val atacantesArea = solos.filter { it.second.abatesPorPelea > 1.0001 }.maxOfOrNull { it.second.estrategia?.atacantesEnArea ?: 1.0 } ?: 1.0
         val niveles = miembros.map { it.yo.nivel }
@@ -231,14 +234,14 @@ object CazaEnGrupo {
             // Quien solo apoya no pega: no suma daño (sí recibe su parte de EXP si es repartida).
             val dps = ps.map { (m, p) -> if (!m.ataca || p == null || p.segundos <= 0) 0.0 else p.monstruo.hp / p.segundos }
             val suma = dps.sum().coerceAtLeast(0.0001)
-            // Lo que tarda el grupo en una pelea normal; con los Elite (1 de cada 100, triple de vida), un 2 % más en promedio.
+            // Lo que tarda el grupo en una pelea normal; con los Elite (1 de cada 100, triple de vida), un 2 % más en promedio (donde salen).
             val seg = ps.firstNotNullOf { it.second }.monstruo.hp / suma
             // Daño en área (v1.188): lo que pega cada uno con su habilidad de área también les llega a los que están juntos; caen
             // 1 + Σ (su parte del daño × los de más que mata por pelea).
             val extra = solos.indices.sumOf { j -> if (dps[j] <= 0) 0.0 else dps[j] / suma * (solos[j].second.abatesPorPelea - 1).coerceAtLeast(0.0) }
             val porPelea = 1 + extra
-            ciclo += (seg * MotorDeCaza.ELITE_PROMEDIO + busqueda) * w / porPelea
-            segPeleas += (seg * MotorDeCaza.ELITE_PROMEDIO + busqueda) * w
+            ciclo += (seg * elites[i] + busqueda) * w / porPelea
+            segPeleas += (seg * elites[i] + busqueda) * w
             // El monstruo que apanha de más de uno da +25 % de EXP por cada atacante de más que hizo al menos el 5 % del daño (v1.186;
             // wiki, «Bônus de quem ajuda no abate»): con todos pegando, 3 atacantes son ×1,5. Los que caen por el área solo los pegan
             // los de área (v1.188).
@@ -257,17 +260,17 @@ object CazaEnGrupo {
                 // Reparto igual del juego: el fondo entre los elegibles y luego el bono de grupo sobre esa parte.
                 val parte = if (repartida) (1.0 / miembros.size) * (1 + bonoDe(miembros.size) / 100.0) else dps[j] / suma
                 val exp = if (repartida) expDelMonstruo else p.exp
-                expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + exp * parte * w * bonoPromedio * MotorDeCaza.ELITE_PROMEDIO
+                expAbate[m.nombre] = (expAbate[m.nombre] ?: 0.0) + exp * parte * w * bonoPromedio * elites[i]
             }
-            zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w * MotorDeCaza.ELITE_PROMEDIO
+            zenyAbate += (ps.firstNotNullOf { it.second }.zeny) * w * elites[i]
             val pt = porId.first { it.first == tanque }.second[id]
             // Lo que recibe el tanque en la pelea (el monstruo y, en promedio, los agresivos que se suman) menos lo que le curan
             // mientras (sacerdote, Kyrie, recuperación).
             if (pt != null && pt.segundos > 0) {
                 val bruto = (pt.danoRecibido + pt.extraAgresivos) * seg / pt.segundos
-                brutoTanque += bruto * w * MotorDeCaza.ELITE_PROMEDIO
+                brutoTanque += bruto * w * elites[i]
                 val recibe = max(0.0, bruto - tanque.yo.curaExtraSeg * seg)
-                pierdeAbate += recibe * w * MotorDeCaza.ELITE_PROMEDIO
+                pierdeAbate += recibe * w * elites[i]
                 // En una pelea de área le pegan varios a la vez (hasta 3; v1.188): para lo que aguanta.
                 dpsTanque[i] = (pt.danoRecibido + pt.extraAgresivos) / pt.segundos * (if (porPelea > 1.0001) atacantesArea else 1.0)
                 segTanque[i] = seg
@@ -300,7 +303,7 @@ object CazaEnGrupo {
         var peor: Aguante.Resultado? = null
         for (i in ids.indices) {
             if (segTanque[i] <= 0) continue
-            val elite = abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0
+            val elite = elites[i] > 1.0 && abates * pesos[i] / total * MotorDeCaza.PROB_ELITE >= 1.0
             val a = Aguante.pelea(tanque.yo.hpMax.toDouble(), dpsTanque[i], segTanque[i] * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0), golpeTanque[i],
                 regen, cura, Aguante.UMBRAL, empiezaLlena)
             if (peor == null || a.nivel > peor.nivel) peor = a

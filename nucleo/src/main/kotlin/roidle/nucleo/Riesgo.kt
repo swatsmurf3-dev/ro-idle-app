@@ -59,9 +59,10 @@ object SimuladorDeRiesgo {
         // mismo modelo del motor). El que se suma es uno de los que mata.
         val atacados = peleas.mapTo(HashSet()) { it.monstruo.id }
         val pila = r.ignoradosEncima.dps
-        // Lo que no es pelea en cada abate (las peleas de [r] son las de un monstruo normal; el ciclo trae el 2 % de los Elite).
-        // El ciclo es el de una pelea: con una de área cada pelea da varios abates (v1.188).
-        val busqueda = max(0.5, r.segPorAbate * r.abatesPorPelea - peleas.indices.sumOf { peleas[it].segundos * pesos[it] } / total * MotorDeCaza.ELITE_PROMEDIO)
+        // Lo que no es pelea en cada abate (las peleas de [r] son las de un monstruo normal; el ciclo trae el 2 % de los Elite, v1.296: solo
+        // de los que pueden nacer Elite, [MotorDeCaza.elite]). El ciclo es el de una pelea: con una de área cada pelea da varios abates (v1.188).
+        val elites = DoubleArray(peleas.size) { MotorDeCaza.elite(peleas[it].monstruo, info.guarida) }
+        val busqueda = max(0.5, r.segPorAbate * r.abatesPorPelea - peleas.indices.sumOf { peleas[it].segundos * pesos[it] * elites[it] } / total)
         // Lo natural solo bajo el 70 % de peso (como en el motor) y lo que te curan.
         val regenSeg = MotorDeCaza.regenSeg(yo)
         val cura = pocion.curaProm * yo.multPocion
@@ -103,8 +104,8 @@ object SimuladorDeRiesgo {
             val p = peleas[i]
             val m = p.monstruo
             // Un Elite (1 de cada 100) tarda el triple en caer (v1.186), y en una pelea tres veces más larga es más fácil que se sume un
-            // agresivo.
-            val elite = rnd.nextDouble() < MotorDeCaza.PROB_ELITE
+            // agresivo. v1.296: solo entre los que pueden nacer Elite (ni los mini jefes ni los de la Guarida).
+            val elite = rnd.nextDouble() < MotorDeCaza.PROB_ELITE && elites[i] > 1.0
             val seg = p.segundos * (if (elite) MotorDeCaza.VIDA_ELITE else 1.0)
             val pJunta = if (elite) min(0.9, pSuma * MotorDeCaza.VIDA_ELITE) else pSuma
             // Duración con azar: los golpes que fallan alargan; un crítico o buen daño acortan.

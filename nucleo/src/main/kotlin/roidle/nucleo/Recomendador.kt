@@ -350,6 +350,22 @@ object Recomendador {
     private fun miles(v: Double) = "%,.0f".format(v)
 
     /**
+     * La EXP de base de un monstruo cualquiera de [mapa] para [nivel], sin tus números de combate (v1.296): la de cada monstruo común como la
+     * da el juego ([MotorDeCaza.expPorAbate]: su diferencia de nivel y la etapa de tu nivel, sin decimales), pesada por cuántos hay, sin los
+     * Elite; y lo que da la diferencia de nivel en promedio (en %). Null si el mapa no está en los datos de la app. Antes se usaba la media
+     * del catálogo del servidor, sin decimales y con la diferencia de nivel del nivel medio del mapa.
+     */
+    fun expPorMonstruo(mapa: String, nivel: Int, catalogo: Catalogo?, datos: DatosDelJuego): Pair<Double, Int>? {
+        val spawn = datos.mapas[mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruo(id, mapa)?.takeIf { !it.jefe }?.let { it to n.toDouble() } }
+        val total = spawn.sumOf { it.second }.takeIf { it > 0 } ?: return null
+        val etapa = datos.combate?.etapaExp(nivel) ?: 100
+        val tasa = { m: MonstruoInfo -> catalogo?.tasaExp(m.nivel - nivel) ?: 100 }
+        val exp = spawn.sumOf { (m, n) -> MotorDeCaza.expPorAbate(m.exp, tasa(m), etapa) * n } / total
+        val tasaMedia = spawn.sumOf { (m, n) -> m.exp.toDouble() * tasa(m) * n } / spawn.sumOf { (m, n) -> m.exp.toDouble() * n }.coerceAtLeast(1.0)
+        return exp to Math.round(tasaMedia).toInt()
+    }
+
+    /**
      * Con [yo] (tus números de combate), simula cada mapa abierto con [MotorDeCaza] y ordena por lo que
      * rinde por hora; sin ellos, usa la estimación por nivel de antes.
      */
@@ -375,10 +391,13 @@ object Recomendador {
                 val info = datos.mapas[m.id] ?: return@mapNotNull null
                 val hp = info.hpPromedio.takeIf { it > 0 } ?: return@mapNotNull null
                 val gente = catalogo.jugadores[m.id] ?: 0
-                val tasa = catalogo.tasaExp(Math.round(m.nivelMedio - nivel).toInt())
                 // Con la etapa de EXP de su nivel, como el motor (v1.186).
                 val etapa = datos.combate?.etapaExp(nivel) ?: 100
-                val expReal = m.expBase * tasa / 100.0 * etapa / 100.0
+                // v1.296: la de cada monstruo como la da el juego ([expPorMonstruo]); la media del catálogo (sin decimales) solo si el mapa no
+                // está en los datos de la app.
+                val porMonstruo = expPorMonstruo(m.id, nivel, catalogo, datos)
+                val expReal = porMonstruo?.first ?: (m.expBase * catalogo.tasaExp(Math.round(m.nivelMedio - nivel).toInt()) / 100.0 * etapa / 100.0)
+                val tasa = porMonstruo?.second ?: catalogo.tasaExp(Math.round(m.nivelMedio - nivel).toInt())
                 val base = if (meta == Meta.EXP) expReal / hp else (info.zenyPor100 / 100.0) / hp
                 if (base <= 0) return@mapNotNull null
                 Sugerencia(

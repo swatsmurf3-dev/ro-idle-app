@@ -243,9 +243,16 @@ object PlanDeFarmeo {
         return datos.chancePorAbate(item, c, m.jefe)
     }
 
-    /** Cuántas de [item] caen por hora en [mapa] con [abates] de cada monstruo (como [Rendimiento.objetoHora]). */
-    fun porHora(item: Int, abates: Map<Int, Double>, datos: DatosDelJuego, mapa: String? = null): Double =
-        abates.entries.sumOf { (mob, n) -> n * chance(mob, item, datos, mapa) / 10000.0 } * MotorDeCaza.ELITE_PROMEDIO
+    /**
+     * Cuántas de [item] caen por hora en [mapa] con [abates] de cada monstruo (como [Rendimiento.objetoHora]; con los Elite solo de los que
+     * pueden nacer Elite, v1.296: [MotorDeCaza.elite]).
+     */
+    fun porHora(item: Int, abates: Map<Int, Double>, datos: DatosDelJuego, mapa: String? = null): Double {
+        val guarida = mapa?.let { datos.mapas[it]?.guarida } == true
+        return abates.entries.sumOf { (mob, n) ->
+            n * chance(mob, item, datos, mapa) / 10000.0 * (datos.monstruo(mob, mapa)?.let { MotorDeCaza.elite(it, guarida) } ?: MotorDeCaza.ELITE_PROMEDIO)
+        }
+    }
 
     /**
      * La salida: de los mapas donde cae alguna pieza de la lista de alguien, abiertos para todos ([nivelMin]) y no [descartados] (la app deja

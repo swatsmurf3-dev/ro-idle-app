@@ -21,14 +21,20 @@ class MotorPrecisoTest {
         assertEquals(100, t.etapaExp(11)); assertEquals(100, t.etapaExp(30))
         assertEquals(80, t.etapaExp(31)); assertEquals(80, t.etapaExp(49))
         assertEquals(40, t.etapaExp(50)); assertEquals(40, t.etapaExp(99))
-        // El mismo personaje (los mismos números) en el 45 y en el 55: la EXP por hora es la mitad (80 % → 40 %).
+        // El mismo personaje (los mismos números) en el 45 y en el 55: la etapa baja de 80 % a 40 %, la EXP por hora a la mitad.
         MotorDeCaza.olvidarCalculos()
         val yo = espadachin()
-        val r45 = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo.copy(nivel = 45), datos, null, corregir = false))
-        val r55 = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo.copy(nivel = 55), datos, null, corregir = false))
+        val r45 = assertNotNull(MotorDeCaza.rendimiento("ice_dun01", yo.copy(nivel = 45), datos, null, corregir = false))
+        val r55 = assertNotNull(MotorDeCaza.rendimiento("ice_dun01", yo.copy(nivel = 55), datos, null, corregir = false))
         assertEquals(r45.abatesHora, r55.abatesHora, 1e-9)
-        assertEquals(0.5, r55.expHora / r45.expHora, 1e-9)
-        assertEquals(0.5, r55.expClaseHora / r45.expClaseHora, 1e-9)
+        assertEquals(0.5, r55.expHora / r45.expHora, 0.001)
+        assertEquals(0.5, r55.expClaseHora / r45.expClaseHora, 0.001)
+        // v1.296: con los redondeos del juego (⌊EXP × etapa⌋, al menos 1), donde los monstruos dan 2 a 6 de EXP (el Campo de Prontera) no
+        // es justo la mitad: 180 / 280 de base y 140 / 190 de clase, por cada 140 monstruos.
+        val p45 = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo.copy(nivel = 45), datos, null, corregir = false))
+        val p55 = assertNotNull(MotorDeCaza.rendimiento("prt_fild08", yo.copy(nivel = 55), datos, null, corregir = false))
+        assertEquals(180.0 / 280, p55.expHora / p45.expHora, 1e-9)
+        assertEquals(140.0 / 190, p55.expClaseHora / p45.expClaseHora, 1e-9)
     }
 
     @Test

@@ -791,6 +791,20 @@ object MotorDeCaza {
     const val ELITE_PROMEDIO = 1 + PROB_ELITE * (VIDA_ELITE - 1)
 
     /**
+     * Lo que suben por los Elite la pelea, la EXP y el botín de cada abate de [m] (v1.296): [ELITE_PROMEDIO] en los comunes y nada en los que
+     * nunca nacen Elite (wiki «Monstros Elite», «Quem nunca vira Elite»): los MVP, los mini jefes y los moradores de la Guarida de los Jefes
+     * ([guarida]). Antes la app sumaba el 2 % también a los mini jefes y en la Guarida.
+     */
+    fun elite(m: MonstruoInfo, guarida: Boolean = false): Double = if (m.jefe || m.mini || guarida) 1.0 else ELITE_PROMEDIO
+
+    /**
+     * La EXP de un abate de un monstruo que da [exp], como la da el juego (v1.296; el cliente, «Para você» en la página de cada monstruo):
+     * por la [tasa] de la diferencia de nivel ([Catalogo.tasaExp]) y por la [etapa] de tu nivel ([TablasDeCombate.etapaExp]), las dos en %,
+     * cada vez sin decimales y al menos 1. Los bonos (VIP, manuales, la carta de raza, el Banquete de Njord…) van después.
+     */
+    fun expPorAbate(exp: Int, tasa: Int, etapa: Int): Long = max(1L, exp.coerceAtLeast(0).toLong() * tasa / 100 * etapa / 100)
+
+    /**
      * Los abates por hora donde los monstruos tardan en volver (v1.238; la Guarida de los Jefes: «Eles voltam de 10 a 20 minutos depois de
      * caídos», texto del juego, y [DatosDelJuego.InfoMapa.reaparicionSeg]). Cada uno de los [monstruos] que se atacan cae como mucho una vez
      * cada [reaparicionSeg] más lo que tarda su abate, así que no pasan de monstruos × 3600 / (reaparición + segundos por abate): en la
@@ -974,7 +988,11 @@ object MotorDeCaza {
         return flagelo + feras
     }
 
-    fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
+    /**
+     * La pelea con [m]. [expEtapa]: la etapa de EXP de tu nivel en tanto por uno (1.0 = 100 %; [TablasDeCombate.etapaExp] / 100); [expTasa]:
+     * la de la diferencia de nivel, en % ([Catalogo.tasaExp]).
+     */
+    fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expEtapa: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
         val tamano = castigoDeTamano(yo, m, t)
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
         val wMax = yo.atkArma.toDouble()
@@ -1006,10 +1024,13 @@ object MotorDeCaza {
         val expuesto = if (yo.aDistancia) max(0.0, segundos - yo.intervaloSeg) else segundos
         val recibido = if (m.ataca) teAcierta * golpeSuyo * expuesto / (m.intervaloMs / 1000.0) else 0.0
         val zeny = m.drops.sumOf { (item, ch) -> ch / 10000.0 * venta(item) }
-        // La EXP extra por raza del equipo (Carta Am Mut…; v1.188).
-        val expExtra = yo.efectos.expMult(m) * (1 + yo.expPct / 100.0)
+        // La EXP del abate como la da el juego (v1.296: sin decimales tras la diferencia de nivel y tras la etapa) con los bonos que lleva el
+        // luchador: la EXP extra por raza del equipo (Carta Am Mut…; v1.188) y el Banquete de Njord. Los bonos de EXP del juego se suman
+        // (wiki «Cofre da Cidade»: «soma com os outros bônus de EXP»); antes la app los multiplicaba.
+        val etapa = Math.round(expEtapa * 100).toInt()
+        val expExtra = yo.efectos.expMult(m) + yo.expPct / 100.0
         return Pelea(m, pAcierto * 100, porGolpe, golpes, segundos, recibido, teAcierta * 100,
-            m.exp * expFactor * expTasa / 100.0 * expExtra, m.expClase * expFactor * expTasa / 100.0 * expExtra, zeny)
+            expPorAbate(m.exp, expTasa, etapa) * expExtra, expPorAbate(m.expClase, expTasa, etapa) * expExtra, zeny)
     }
 
     /**
@@ -1123,26 +1144,21 @@ object MotorDeCaza {
         val objetivos = spawn.filter { it.first.id !in evitar }
         if (objetivos.isEmpty()) return null
 
-        // EXP: la de la wiki escalada a lo que dice el catálogo del servidor para ese mapa.
-        val mc = catalogo?.mapa(mapa)
-        val wikiProm = spawn.sumOf { it.first.exp.toDouble() * it.second } / spawn.sumOf { it.second }
-        val factor = if (mc != null && mc.expBase > 0 && wikiProm > 0) clamp(mc.expBase / wikiProm, 0.05, 50.0) else 1.0
-        val factorClase = run {
-            val w = spawn.sumOf { it.first.expClase.toDouble() * it.second } / spawn.sumOf { it.second }
-            if (mc != null && mc.expClase > 0 && w > 0) clamp(mc.expClase / w, 0.05, 50.0) else factor
-        }
+        // EXP: la de cada monstruo, la misma que da el servidor (la de la wiki del juego, en juego.json). v1.296: antes se escalaba a la «EXP
+        // media por abate» del catálogo de mapas, que el servidor manda sin decimales (en los mapas de nivel bajo movía la EXP hasta un 17 %, y
+        // la de clase hasta un 19 %) y que es solo de los monstruos comunes, así que donde hay mini jefes la torcía sin que el servidor diera
+        // otra EXP.
         // Solo lo que de verdad se vende (con tus reglas); lo que se guarda se cuenta aparte.
         val vende = seVende
         val venta: (Int) -> Int = { id -> if (vende == null || vende(id)) datos.objeto(id)?.ventaNpc ?: 0 else 0 }
         val guardadoDe: (MonstruoInfo) -> Double = { m -> if (vende == null) 0.0 else m.drops.sumOf { (item, ch) -> if (vende(item)) 0.0 else ch / 10000.0 * (datos.objeto(item)?.ventaNpc ?: 0) } }
         // La etapa de EXP de su nivel (v1.186): toda la EXP que da el juego se multiplica por ella.
         val etapa = t.etapaExp(yo.nivel) / 100.0
-        var peleas = objetivos.map { (m, _) ->
-            val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
-            pelea(yo, m, t, factor * etapa, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * etapa * tasa / 100.0) else p }
-        }
+        var peleas = objetivos.map { (m, _) -> pelea(yo, m, t, etapa, catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100, venta) }
         val pesos = objetivos.map { it.second.toDouble() }
         val total = pesos.sum()
+        // Los Elite de cada uno (v1.296, [elite]): ninguno entre los mini jefes ni en la Guarida.
+        val elites = objetivos.map { elite(it.first, info.guarida) }
 
         // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia. La gente es la del canal al
         // que entra la app (el más vacío): la que vio al elegir canal o, si no, la parte del total del mapa que suele tocar.
@@ -1171,9 +1187,10 @@ object MotorDeCaza {
         }
         // Los Elite (1 de cada 100, con el triple de vida, de EXP y de botín; wiki «Monstro Elite»): en promedio cada abate tarda, recibe,
         // da y suelta un 2 % más (v1.186; se aplica abajo, en la misma copia de los agresivos). La pelea con uno, aparte, entra en la peor.
+        // v1.296: solo en los que pueden nacer Elite ([elites]): ni los mini jefes ni los de la Guarida.
         // Con una de área, cada pelea (y su búsqueda) da varios abates (v1.188).
         val porPelea = if (estrategia != null && estrategia.usarHabilidades) estrategia.objetivos.coerceAtLeast(1.0) else 1.0
-        val ciclo = peleas.indices.sumOf { (peleas[it].segundos * ELITE_PROMEDIO + busqueda) * pesos[it] } / total * calibracion / porPelea
+        val ciclo = peleas.indices.sumOf { (peleas[it].segundos * elites[it] + busqueda) * pesos[it] } / total * calibracion / porPelea
         // En la Guarida de los Jefes vuelven de 10 a 20 min después de caer (v1.238): no se matan más de los que vuelven, y con otros
         // cazando en el canal se reparten (v1.240). El tiempo de un abate al siguiente lleva esa espera (y en ella también se regenera).
         // v1.243: cada uno de los demás, por lo que se lleva según lo medido en esta Guarida ([MemoriaDeMapas.reparto]); sin medidas,
@@ -1182,7 +1199,8 @@ object MotorDeCaza {
         val competidores = gente * (reparto?.valor ?: 1.0)
         val abatesHora = conReaparicion(3600.0 / ciclo, info.reaparicionSeg, total, competidores)
         val segPorAbate = 3600.0 / abatesHora
-        fun prom(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] } / total
+        // Lo de cada abate en promedio, con sus Elite (v1.296: solo en los que pueden nacer Elite).
+        fun promElite(f: (Pelea) -> Double) = peleas.indices.sumOf { f(peleas[it]) * pesos[it] * elites[it] } / total
 
         // Agresivos: mientras matas a uno, a veces se suma otro (el mismo modelo del simulador de riesgo). En promedio suma
         // lo que pega un agresivo cualquiera (por cuántos hay) durante la pelea. Solo los que el bot mata (v1.271): uno que ignora no se
@@ -1204,7 +1222,7 @@ object MotorDeCaza {
         // regeneras (1 + HPmáx/200 + VIT/5 cada 6 s, solo bajo el 70 % de peso) y lo que te curan.
         val regen = regenSeg(yo, viajesPropios)
         val extraProm = peleas.indices.sumOf { extraSuma[it] * pesos[it] } / total
-        val pierde = (prom { it.danoRecibido } + extraProm) * ELITE_PROMEDIO + (pila.dps - regen) * segPorAbate
+        val pierde = peleas.indices.sumOf { (peleas[it].danoRecibido + extraSuma[it]) * pesos[it] * elites[it] } / total + (pila.dps - regen) * segPorAbate
         // Lo que cura cada poción con su VIT y sus habilidades (v1.217: Aumentar Recuperação de HP y Aprender Poções también suman).
         val cura = pocion.curaProm * yo.multPocion
         val pocionesHora = max(0.0, pierde) / cura * abatesHora
@@ -1251,7 +1269,8 @@ object MotorDeCaza {
         var peorElite = 0.0
         var eliteDe: String? = null
         for (i in peleas.indices) {
-            if (abatesHora * pesos[i] / total * PROB_ELITE < 1.0) continue
+            // v1.296: solo los que pueden nacer Elite (un mini jefe o uno de la Guarida, nunca).
+            if (elites[i] <= 1.0 || abatesHora * pesos[i] / total * PROB_ELITE < 1.0) continue
             val a = aguanta(dpsDe[i], expuesto(peleas[i]) * VIDA_ELITE, golpeDe[i])
             if (peorQue(a, peorAguante) && (conAgresivos == null || a.nivel > conAgresivos.nivel)) {
                 peorAguante = a; peorDe = peleas[i]; golpeQuien = quienGolpea(i)
@@ -1299,7 +1318,7 @@ object MotorDeCaza {
         var horasLlena = 0.0
         val v = if (corregir) viajesPropios else null
         if (v != null && v.pesoLibre > 0) {
-            val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total * ELITE_PROMEDIO
+            val pesoPorAbate = peleas.indices.sumOf { i -> pesos[i] * elites[i] * peleas[i].monstruo.drops.sumOf { (item, ch) -> ch / 10000.0 * (datos.objeto(item)?.peso ?: 0) } } / total
             val pesoHora = pesoPorAbate * abates
             if (pesoHora > 0) {
                 horasLlena = v.pesoLibre / pesoHora
@@ -1399,13 +1418,13 @@ object MotorDeCaza {
         // aplica igual. Multiplicado tal cual, un mapa donde el cálculo daba casi cero seguía en casi cero aunque se gastaran.
         val pocionesH = max(0.0, (pocionesHora + 0.5) * fPociones - 0.5) * fViaje
         val objetoHora = objetoId?.let { id ->
-            peleas.indices.sumOf { i -> pesos[i] * datos.chancePorAbate(id, peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0, peleas[i].monstruo.jefe) / 10000.0 } / total * abates * ELITE_PROMEDIO
+            peleas.indices.sumOf { i -> pesos[i] * elites[i] * datos.chancePorAbate(id, peleas[i].monstruo.drops.firstOrNull { it.first == id }?.second ?: 0, peleas[i].monstruo.jefe) / 10000.0 } / total * abates
         } ?: 0.0
         return Rendimiento(
             mapa = mapa, abatesHora = abates, segPorAbate = 3600.0 / abates,
-            expHora = prom { it.exp } * ELITE_PROMEDIO * fExp * abates, expClaseHora = prom { it.expClase } * ELITE_PROMEDIO * fExp * abates,
-            zenyBrutoHora = prom { it.zeny } * ELITE_PROMEDIO * fBotin * abates,
-            guardadoHora = prom { guardadoDe(it.monstruo) } * ELITE_PROMEDIO * fBotin * abates,
+            expHora = promElite { it.exp } * fExp * abates, expClaseHora = promElite { it.expClase } * fExp * abates,
+            zenyBrutoHora = promElite { it.zeny } * fBotin * abates,
+            guardadoHora = promElite { guardadoDe(it.monstruo) } * fBotin * abates,
             pocionesHora = pocionesH, costoPocionesHora = pocionesH * pocion.precio,
             objetoHora = objetoHora, riesgo = riesgo, peleas = peleas.sortedByDescending { it.monstruo.nivel },
             objetivos = objetivos.size, notas = notas, estrategia = estrategia, abatesPorPelea = porPelea,

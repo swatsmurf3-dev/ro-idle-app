@@ -11676,3 +11676,117 @@ Los de Payon tiene 2 y Grupo 3 tiene 2: …».
   `CapturasTest` 70/70.
 - «Pruebas» en la rama, la corrida 50457904660 (con la v1.293 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
+
+## La EXP por mapa, como la da el juego (v1.296, 19-dic-2026)
+
+**Pedido** (Angel): «Asegurarte que se está calculando correctamente la exp por mapas, revisa a fondo y investiga si es la manera
+correcta». El número v1.295 ya lo usa la adaptación automática del 19-dic (PR #19).
+
+### Cómo la da el juego (lo comprobado en la copia del cliente)
+
+- **Cada monstruo** (el cliente, «Para você» en la página de cada monstruo): `max(1, ⌊⌊EXP × diferencia / 100⌋ × etapa / 100⌋)`, la de
+  base y la de clase.
+  - La diferencia: la tabla del servidor (`taxaDeExpPorDiferenca`; en la copia, `penalidadeDeNivel`): nivel del monstruo − el tuyo, de 0
+    a 2 el 100 %, de 3 a 10 del 102 % al 120 %, de 11 a 15 el 100 % y desde 16 el 40 %. Con menos nivel que tú, 100 % (nota 1.0.8). Al
+    MVP no se le aplica.
+  - La etapa de tu nivel: 300 % hasta el 10, 100 % hasta el 30, 80 % hasta el 49 y 40 % después (ya estaba bien).
+- **La EXP de cada monstruo** en `juego.json` es la del servidor: los 457, iguales a la wiki del juego. Las poblaciones de cada mapa,
+  también (solo cambian los MVP, que no se cazan).
+- **Los Elite** (wiki «Monstros Elite»): 1 de cada 100, con el triple de vida, de EXP y de botín. Nunca son Elite los MVP, los mini
+  jefes, los raros errantes, los de la Guarida de los Jefes ni los que explotan con su propia vida.
+- **Los bonos de EXP se suman** (wiki «Cofre da Cidade»: «soma com os outros bônus de EXP»). El tope de +150 % corta solo la parte del
+  Cofre. Los iconos de estado con su bono, de la tabla del cliente:
+
+  | Icono | Bono | % |
+  |---|---|---|
+  | 1902 | VIP | +30 % de base y de clase |
+  | 923 (y 1085, 939, 984) | Manual de experiencia | +50 % de base |
+  | 1913 / 1935 | Comida de Halloween / Galleta de jengibre | +20 % de base cada una |
+  | 1916 | Bono de EXP por votos | +25 % de base y de clase |
+  | 1920 | Bonificación de EXP de Twitch | +10 % de base y de clase |
+  | 1924 a 1932 | Cofre de la Ciudad | +5 % a +50 % de base |
+  | 250 / 1923 | Evento de EXP del servidor / ver una live oficial | el juego no dice cuánto |
+
+- **El grupo** (sin cambios: ya estaba como en la wiki). La EXP se reparte igual entre los del mismo mapa y canal y luego entra el bono
+  por el tamaño del grupo. Hay +25 % por cada atacante de más con al menos el 5 % del daño, y con más de 15 niveles de diferencia no se
+  reparte.
+- El propio juego avisa en su «Análisis de caza» que el promedio de EXP se mueve con un bono puesto: «Bono de EXP activo desde …: el
+  promedio de la sesión todavía está subiendo».
+
+### Lo que pasaba
+
+1. **La EXP de cada monstruo se escalaba a la «EXP media por abate» del catálogo de mapas** (`expMedia`). Esa media no agrega nada,
+   porque la EXP de cada monstruo ya es la del servidor, pero metía dos errores:
+   - **Llega sin decimales** (el cliente solo la acepta entera). En los mapas de nivel 1 a 5 movía toda la EXP del mapa. En el Campo de
+     Geffen (00) la media es 2,42 y llega 2: un 17 % de menos. En el Campo de Prontera, 3,29 llega 3: un 9 % de menos. En el Campo de
+     Geffen (07), 3,64 llega 4: un 10 % de más. La de clase, igual: en el Campo de Prontera (01), 2,47 llega 2, un 19 % de menos.
+   - **Es la de los «monstros comuns»**. Si el servidor deja fuera a los mini jefes, en los 13 mapas con mini jefes y comunes la EXP
+     salía muy torcida. Por ejemplo, en el Monasterio maldito (3) daba la mitad y en la Guarida de los Jefes I un 70 % de más.
+2. **Sin los redondeos del juego.** La app no cortaba los decimales tras la diferencia y tras la etapa. Era poco: en los mapas de nivel
+   bajo, hasta un 1,8 % de más (como 1 de EXP por monstruo); en el resto, casi nada.
+3. **Los Elite en todos.** La app sumaba el 2 % de los Elite también a los mini jefes y a la Guarida de los Jefes, en la EXP, el
+   botín, el peso, el tiempo de cada abate y el HP perdido. También contaba la pelea con un mini jefe Elite de triple vida en el riesgo.
+   En los mapas llenos de mini jefes la EXP salía hasta un 2 % de más y el riesgo, a veces, peor.
+4. **Los bonos de EXP se multiplicaban.** Con la carta de raza (+10 %) y el Banquete de Njord (+22 %) daba +34,2 % en vez de +32 %.
+5. **Lo aprendido de cada mapa traía los bonos temporales.** La app compara la EXP real de cada 5 min con la calculada y aprende un
+   factor por mapa. La real traía el manual, la comida, el voto, la Twitch y el Cofre. El mapa donde se usó el manual quedaba un 50 %
+   mejor durante horas, y el autopiloto lo seguía eligiendo. Además, los objetos de EXP se usan justo en el mapa que más da.
+6. **Sin tus números de combate**, el recomendador usaba la media del catálogo con la diferencia de nivel del nivel medio del mapa.
+
+### Qué cambia
+
+- **La EXP de cada monstruo, tal cual** (`MotorDeCaza.calcular`, `MotorDeCaza.expPorAbate`). Va con su diferencia de nivel y la etapa de
+  tu nivel, sin decimales, como el cliente. La media del catálogo ya no se usa para la EXP.
+- **Los Elite solo donde salen** (`MotorDeCaza.elite`): el 2 % en los comunes, nada en los mini jefes ni en la Guarida de los Jefes.
+  Vale en la caza de uno, en grupo (`CazaEnGrupo`), en el riesgo simulado (`Riesgo`) y en las piezas por hora (`PlanDeFarmeo.porHora`).
+  La pelea con un Elite de triple vida solo se mira en los que pueden salir Elite.
+- **Los bonos se suman** (`MotorDeCaza.pelea`): la carta de raza y el Banquete de Njord.
+- **Lo que se aprende de cada mapa va sin los bonos temporales** (`BonoDeExp.sinTemporales`, `Registro`). Cada EXP que se gana se
+  multiplica por lo que queda sin ellos, con los iconos de ese momento. Con el VIP y el manual queda 130 / 180. El VIP se queda, porque
+  dura el mes y es la EXP que da de verdad. Con el evento de EXP del servidor o la live puestos no se sabe cuánto dan, y esa ventana no
+  mide la EXP.
+- **Se olvida una vez lo aprendido de EXP** (`Preferencias`, la marca `ap_exp_v296`), como en la v1.186. Corregía el cálculo viejo y
+  traía los bonos. Se vuelve a aprender cazando. El ritmo, las pociones, el botín, las muertes y las horas se quedan.
+- **Sin tus números de combate** (`Recomendador.expPorMonstruo`), «EXP por monstruo» es también la de cada monstruo como la da el juego,
+  pesada por cuántos hay. La media del catálogo queda solo para un mapa que no esté en los datos de la app.
+
+**Lo que se ve:**
+
+| Dónde | Antes | Ahora |
+|---|---|---|
+| Mapas, la EXP por hora | con los errores de arriba | la de cada monstruo como la da el juego |
+| Actividad, cada 5 min | «Motor: en 5 min, real contra cálculo — EXP/monstruo 75/50, …» con el manual puesto | «… — EXP/monstruo 50 (sin bonos temporales)/50, …» |
+| Actividad, con el evento de EXP | igual | «… — EXP/monstruo — (con un bono de EXP que no se sabe cuánto da)/50, …» |
+
+### Lo que queda (para Angel)
+
+- **La Bonificación de EXP (1 hora)** (9000173). Desde la v1.264 la app la trata como un manual: +50 % de base y de clase, que no se
+  suma con el manual sino que lo alarga. En el juego es `Bonus_De_Exp_Da_Live_1h`, la hermana de la Bonificación de Daño (9000175, que
+  ya va con su icono 1919). Su icono sería el 1920, «Bonificación de EXP de Twitch»: +10 % de base y de clase, «Soma com o Manual e com
+  os outros bônus». Hoy, al usarla, la app no ve el icono del manual: dice «se gastó y no vi su bono» y la deja 30 min. Propuesta:
+  tratarla como su propio bono (el 1920), usarla aunque haya un manual puesto y decir «+10 %». No lo cambié porque decide cuándo se usa.
+  Lo de esta versión ya la cuenta bien al medir, por su icono.
+- **Los que explotan con su propia vida** no salen marcados en los datos: siguen con el 2 % de los Elite, que es poco.
+- **El pronóstico no suma los bonos temporales**, a propósito: se acaban. El VIP sí entra, por lo aprendido.
+
+### Comprobar en vivo
+
+- Con un Manual de experiencia puesto, en Actividad cada 5 min: «Motor: en 5 min, real contra cálculo — EXP/monstruo N (sin bonos
+  temporales)/M». N tiene que quedar cerca de M, y no un 50 % arriba.
+- En el Campo de Prontera con un personaje de nivel 1 a 10: la EXP por monstruo de Mapas, contra la de «Para você» en la wiki de cada
+  monstruo, pesada por cuántos hay.
+
+### Comprobado
+
+- `ExpPorMapaV296Test` (núcleo, 7 pruebas):
+  - la EXP de un abate como el cliente (los dos redondeos y el mínimo de 1);
+  - la media del catálogo ya no mueve nada, y cada monstruo con su diferencia y su etapa;
+  - con más nivel que el monstruo no se corta;
+  - los Elite solo donde salen (el Monasterio maldito (3) y la Guarida de los Jefes I);
+  - los bonos se suman;
+  - lo medido sin los bonos temporales, con el tope del Cofre;
+  - sin números de combate, la EXP por monstruo del mapa.
+- `MotorPrecisoTest`, «las etapas de EXP del juego»: la mitad de la EXP del 45 al 55 se mira ahora donde los monstruos dan miles de EXP
+  (la Cueva de hielo (1)). En el Campo de Prontera, con monstruos de 2 a 6 de EXP, los redondeos del juego dan 180 / 280 de base y 140 / 190
+  de clase, y no justo la mitad.
+- El núcleo entero: 1.457 pruebas, sin fallas (antes de esta versión, 1.450).

@@ -47,6 +47,48 @@ object BonoDeExp {
     /** Hasta cuándo se come la Galleta: el 10-ene-2027 a la medianoche de Brasilia, como el canje de la Navidad. */
     const val GALLETA_HASTA_MS = NatalDeLutie.CANJE_HASTA_MS
 
+    // Los demás iconos de los bonos de EXP de base (v1.296; el cliente del juego, los que guarda su «Análise de caçada» y la descripción
+    // de cada icono): el VIP (+30 % de base y de clase, wiki «VIP e Loja»), el Cartão de EXP del voto (+25 % de base y de clase por 2 h,
+    // wiki «Eventos»), el de la Twitch (+10 % de base y de clase), el del Cofre de la ciudad (+5 % a +50 % de base, un icono por bono), el
+    // evento de EXP del servidor (CASH_PLUSEXP: sin el %) y la bendición de ver una live oficial (sin el %).
+    /** «VIP» (+30 % de EXP de base y de clase). */
+    const val ESTADO_VIP = 1902
+    const val VIP_PCT = 30
+    /** «Bônus de EXP por votos» (+25 %). */
+    const val ESTADO_VOTO = 1916
+    /** «Bônus de EXP da Twitch» (+10 %). */
+    const val ESTADO_TWITCH = 1920
+    /** El evento de EXP del servidor (CASH_PLUSEXP): el juego no dice cuánto da. */
+    const val ESTADO_EVENTO = 250
+    /** «Viewer Blessing»: la bendición por ver una live oficial (la de EXP, sin el %). */
+    const val ESTADO_LIVE = 1923
+    /** Los iconos del Cofre de la ciudad por su bono de EXP de base en %. */
+    val ESTADOS_COFRE = mapOf(5 to 1924, 10 to 1925, 15 to 1926, 20 to 1927, 25 to 1928, 30 to 1929, 35 to 1930, 40 to 1931, 50 to 1932)
+    /** Lo más que suman los bonos de EXP (wiki «Cofre da Cidade»: el tope corta solo la parte del Cofre). */
+    const val TOPE_PCT = 150
+
+    /**
+     * Lo que queda de la EXP de base que se gana con los bonos [activos] (sus iconos) sin los temporales (v1.296), para lo que la app aprende
+     * de cada mapa ([MemoriaDeMapas.Medida.EXP]): el manual (+50 %), la comida de Halloween y la Galleta (+20 % cada una), el Cartão del voto
+     * (+25 %), la Twitch (+10 %) y el Cofre (lo que deja el tope de +150 %). Los bonos de EXP del juego se suman: con el VIP (+30 %, que sí
+     * se queda: dura el mes) y el manual, 130 / 180. Null si hay uno que no se sabe cuánto da (el evento de EXP del servidor, la live): esa EXP
+     * no sirve para medir. Antes la EXP medida traía los bonos: el mapa donde se usó el manual quedaba un 50 % mejor por horas, y el
+     * autopiloto lo seguía eligiendo.
+     */
+    fun sinTemporales(activos: Set<Int>): Double? {
+        if (ESTADO_EVENTO in activos || ESTADO_LIVE in activos) return null
+        val fijo = if (ESTADO_VIP in activos) VIP_PCT else 0
+        var temporal = 0
+        if (activos.any { it in ESTADOS_BASE }) temporal += 50
+        if (ESTADO_COMIDA in activos) temporal += 20
+        if (ESTADO_GALLETA in activos) temporal += 20
+        if (ESTADO_VOTO in activos) temporal += 25
+        if (ESTADO_TWITCH in activos) temporal += 10
+        val cofre = ESTADOS_COFRE.filterValues { it in activos }.keys.maxOrNull() ?: 0
+        temporal += cofre.coerceAtMost((TOPE_PCT - fijo - temporal).coerceAtLeast(0))
+        return (100.0 + fijo) / (100.0 + fijo + temporal)
+    }
+
     /** Tras usar uno, cuánto se espera a ver su bono puesto. */
     const val CONFIRMAR_MS = 15_000L
     /** Si no se vio el bono, cuánto no se intenta otra vez ese objeto. */
