@@ -165,8 +165,8 @@ object LoQueHaceLaApp {
         "confirmación dice gratis y 0 zeny, y entra con la gratis: nunca usa tickets ni la entrada por zeny, ni paga niveles de amenaza " +
         "ni saltos de piso. Adentro caza el bot (sin " +
         "monstruos ignorados: el piso se pasa matándolos a todos) y quien cae espera a que lo levanten o termine el piso. Al salir " +
-        "reclama los premios de los hitos y el Cofre de la Cumbre y vuelve a su mapa. La subida dura hasta 1 h: no empieza de 07:00 a 09:00 " +
-        "(Brasilia), porque la entrada cierra a las 08:00 por el Server Save. Apagado, no va; quien va de camino vuelve a cazar y quien " +
+        "reclama los premios de los hitos y el Cofre de la Cumbre y vuelve a su mapa. La subida dura hasta 1 h 30 min: no empieza de 06:00 a " +
+        "09:00 (Brasilia), porque la entrada cierra a las 07:30 por el Server Save. Apagado, no va; quien va de camino vuelve a cazar y quien " +
         "ya está adentro termina la subida."
 
     const val EXPLICA_MISIONES = "El piloto de misiones toma solo lo que puede hacer, detrás de lo que elijas tú: el paso de la Historia " +

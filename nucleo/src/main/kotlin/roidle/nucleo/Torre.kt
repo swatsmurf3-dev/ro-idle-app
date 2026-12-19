@@ -22,8 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
  *   30 s después), `{acao:"torre", passo:"chegou"}`.
  *
  * Adentro: quien cae se queda caído hasta que lo levanten o termine el piso (no se vuelve al punto de guardado); no hay teletransporte,
- * Asa de Mosca ni Dormir; el grupo queda trabado. Al morir el último monstruo, en 5 s el grupo sube solo. 12 min por piso (si se acaban,
- * el piso empieza de nuevo) y 1 h para toda la subida (1.1.16; antes 4 h). Si se cae la conexión, al volver aparece en el piso del grupo.
+ * Asa de Mosca ni Dormir; el grupo queda trabado. Al morir el último monstruo, en 5 s el grupo sube solo. 20 min por piso (1.2.0; eran 12; si se
+ * acaban, el piso empieza de nuevo) y 1 h 30 min para toda la subida (1.2.0; antes 1 h, y antes de la 1.1.16, 4 h). Si se cae la conexión, al volver aparece en el piso del grupo.
  */
 object Torre {
     const val CZ = 4130
@@ -39,13 +39,16 @@ object Torre {
     /** Los hitos con premio (la primera vez, para siempre) y los pisos del Baú do Topo (cada semana). */
     val HITOS = listOf(5, 10, 15, 20, 25, 30, 35, 40, 45, 50)
     val BAUS = listOf(30, 40, 50)
-    /** Lo más que dura una subida (1.1.16: «a subida inteira, 1 hora»; antes 4 h): no se empieza si el Server Save cae antes de que termine. */
-    const val DURACION_MAXIMA_MS = 3_600_000L
     /**
-     * La ventana del Server Save en UTC, si el servidor no manda otra en `regras.serverSave`: la entrada cierra de 08:00 a 09:00 de Brasilia
-     * (1.1.17; antes de 05:00 a 09:00).
+     * Lo más que dura una subida (1.2.0: «a subida inteira pode durar 1h30»; antes 1 h, y antes de la 1.1.16, 4 h): no se empieza si el
+     * Server Save cae antes de que termine.
      */
-    val SERVER_SAVE = "11:00" to "12:00"
+    const val DURACION_MAXIMA_MS = 5_400_000L
+    /**
+     * La ventana del Server Save en UTC, si el servidor no manda otra en `regras.serverSave`: la entrada cierra de 07:30 a 09:00 de Brasilia
+     * (1.2.0, como `janela-do-server-save` del cliente; antes, desde la 1.1.17, de 08:00 a 09:00, y antes de 05:00 a 09:00).
+     */
+    val SERVER_SAVE = "10:30" to "12:00"
     /** Brasilia: UTC−3 todo el año (sin horario de verano desde 2019). */
     private const val BRASILIA_MS = -3 * 3_600_000L
     private const val DIA_MS = 86_400_000L
@@ -119,7 +122,8 @@ object Torre {
 
     /**
      * Por qué no se empieza a esta hora (null = se puede). En la ventana del Server Save ([SERVER_SAVE], o la que mande el servidor) no se
-     * entra, y una subida dura hasta 1 h: tampoco se empieza en la hora de antes (08:00–09:00 de Brasilia: no se empieza de 07:00 a 09:00).
+     * entra, y una subida dura hasta 1 h 30 min: tampoco se empieza en ese rato de antes (07:30–09:00 de Brasilia: no se empieza de 06:00 a
+     * 09:00).
      */
     fun motivoDeHora(ahoraMs: Long, serverSave: Pair<String, String>? = null): String? {
         val ini = minutos(serverSave?.first) ?: minutos(SERVER_SAVE.first)!!
@@ -130,7 +134,13 @@ object Torre {
         if (!dentro) return null
         val brasilia = -180
         return "de ${hora(desde + brasilia)} a ${hora(fin + brasilia)} (Brasilia) no empiezo la Torre: a las ${hora(ini + brasilia)} se cierra " +
-            "la entrada por el Server Save y una subida dura hasta ${DURACION_MAXIMA_MS / 3_600_000L} h"
+            "la entrada por el Server Save y una subida dura hasta ${horasYMinutos(DURACION_MAXIMA_MS)}"
+    }
+
+    /** «1 h», «1 h 30 min» o «45 min». */
+    fun horasYMinutos(ms: Long): String {
+        val min = ms / 60_000L; val h = min / 60; val m = min % 60
+        return when { h == 0L -> "$m min"; m == 0L -> "$h h"; else -> "$h h $m min" }
     }
 
     // ── Lo que contesta el servidor ─────────────────────────────────────────────────────────────
@@ -395,7 +405,7 @@ object Torre {
         else -> MOTIVOS_DEL_MIEMBRO[codigo] ?: "no puede entrar ahora («$codigo»)"
     }
 
-    /** «de 08:00 a 09:00 (Brasilia) no se entra, por el Server Save», con la ventana de [j] o la de siempre. */
+    /** «de 07:30 a 09:00 (Brasilia) no se entra, por el Server Save», con la ventana de [j] o la de siempre. */
     private fun textoDelServerSave(j: Janela): String {
         val (ini, fin) = j.serverSave ?: SERVER_SAVE
         val brasilia = -180

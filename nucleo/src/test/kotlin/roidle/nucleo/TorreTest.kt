@@ -35,7 +35,7 @@ class TorreTest {
         .put("andaresDePartida", JSONArray(listOf(1))).put("precoDoPulo", JSONObject().put("ateOAndar24", 5_000_000).put("doAndar25EmDiante", 10_000_000))
         .put("regras", (if (diaria) JSONObject().put("gratisPorDia", 1).put("ticketsPorDia", 2).put("zenyPorDia", 1).put("precoDaEntradaEmZeny", 35_000_000)
             else JSONObject().put("gratisPorSemana", 1).put("ticketsPorSemana", 2)).put("nivelMinimo", 50).put("grupoMaximo", 4)
-            .put("serverSave", JSONObject().put("inicio", "11:00").put("fim", "12:00")))
+            .put("serverSave", JSONObject().put("inicio", "10:30").put("fim", "12:00")))
         .apply { vagas?.let { put("vagas", it) }; trilha?.let { put("trilha", it) }
             repetidas?.let { put("umaClassePorGrupo", true).put("classesRepetidas", it) } }
         .toString()
@@ -68,7 +68,7 @@ class TorreTest {
         assertTrue(j.miembros[0].lider); assertFalse(j.miembros[1].lider)
         assertTrue(j.miembros.all { it.gratis && it.motivos == listOf("fora-do-mapa") && it.nivel == 60 })
         assertEquals(listOf(7, 8, 18, 12), j.miembros.map { it.claseId })
-        assertEquals("11:00" to "12:00", j.serverSave)
+        assertEquals("10:30" to "12:00", j.serverSave)
         // Por día (1.1.16: `gratisPorDia`) o por semana (`gratisPorSemana`); sin reglas, no se sabe.
         assertEquals(true, j.diaria)
         assertEquals(false, (Torre.leer(janela(diaria = false)) as Torre.Janela).diaria)
@@ -162,18 +162,18 @@ class TorreTest {
     }
 
     @Test fun noSeEmpiezaEnLaHoraAntesDelServerSave() {
-        // 1.1.17: la entrada cierra de 08:00 a 09:00 de Brasilia (11:00 a 12:00 UTC) y la subida dura hasta 1 h (1.1.16).
+        // 1.2.0: la entrada cierra de 07:30 a 09:00 de Brasilia (10:30 a 12:00 UTC) y la subida dura hasta 1 h 30 min.
         fun a(hhmm: String) = Instant.parse("2026-12-14T$hhmm:00Z").toEpochMilli()
-        assertNull(Torre.motivoDeHora(a("09:59")))
-        assertEquals("de 07:00 a 09:00 (Brasilia) no empiezo la Torre: a las 08:00 se cierra la entrada por el Server Save y una subida dura hasta 1 h",
-            Torre.motivoDeHora(a("10:00")))
+        assertNull(Torre.motivoDeHora(a("08:59")))
+        assertEquals("de 06:00 a 09:00 (Brasilia) no empiezo la Torre: a las 07:30 se cierra la entrada por el Server Save y una subida dura hasta 1 h 30 min",
+            Torre.motivoDeHora(a("09:00")))
         assertNotNull(Torre.motivoDeHora(a("11:59")))
         assertNull(Torre.motivoDeHora(a("12:00")))
         // De madrugada ya se puede (antes no se empezaba de 01:00 a 09:00 de Brasilia).
         assertNull(Torre.motivoDeHora(a("05:00")))
         // Con la ventana que mande el servidor (también si cruza la medianoche).
-        assertNotNull(Torre.motivoDeHora(a("08:00"), "09:00" to "13:00")); assertNull(Torre.motivoDeHora(a("07:59"), "09:00" to "13:00"))
-        assertNotNull(Torre.motivoDeHora(a("00:00"), "01:00" to "02:00")); assertNull(Torre.motivoDeHora(a("23:59"), "01:00" to "02:00"))
+        assertNotNull(Torre.motivoDeHora(a("07:30"), "09:00" to "13:00")); assertNull(Torre.motivoDeHora(a("07:29"), "09:00" to "13:00"))
+        assertNotNull(Torre.motivoDeHora(a("00:00"), "01:00" to "02:00")); assertNull(Torre.motivoDeHora(a("23:29"), "01:00" to "02:00"))
     }
 
     private val tarde = Instant.parse("2026-12-14T15:00:00Z").toEpochMilli()
@@ -213,11 +213,11 @@ class TorreTest {
             motivo(janela(vagas = JSONObject().put("livres", 0).put("total", 10).put("pico", true).put("fimPico", "02:00")))!!.texto)
         assertEquals("en la hora pico cada cuenta empieza una sola subida y esta ya empezó una",
             motivo(janela(vagas = JSONObject().put("livres", 3).put("total", 10).put("pico", true).put("umaPorConta", true).put("contaSubiuNoPico", true)))!!.texto)
-        assertTrue(motivo(janela(), ahora = Instant.parse("2026-12-14T10:30:00Z").toEpochMilli())!!.texto.startsWith("de 07:00 a 09:00 (Brasilia)"))
+        assertTrue(motivo(janela(), ahora = Instant.parse("2026-12-14T10:30:00Z").toEpochMilli())!!.texto.startsWith("de 06:00 a 09:00 (Brasilia)"))
         // Los del grupo: el de la confirmación en curso se espera; «solo el líder inicia» no cuenta (el líder se revisa aparte).
         motivo(janela(grupo = listOf("confirmacao-em-andamento")), lejos = false)!!.let { assertTrue(it.esperar) }
         assertNull(motivo(janela(grupo = listOf("so-o-lider-inicia"))))
-        assertEquals("de 08:00 a 09:00 (Brasilia) no se entra, por el Server Save", motivo(janela(grupo = listOf("janela-do-server-save")))!!.texto)
+        assertEquals("de 07:30 a 09:00 (Brasilia) no se entra, por el Server Save", motivo(janela(grupo = listOf("janela-do-server-save")))!!.texto)
         // Un motivo que el servidor ponga a alguien también para (p. ej. le falta zeny: algo cobraría).
         assertEquals("Cura le falta zeny para la tasa", motivo(janela(cuatro().toMutableList().also { it[1] = miembro("Cura", 102, 8, motivos = arrayOf("sem-zeny")) }))!!.texto)
     }
@@ -509,7 +509,7 @@ class TorreTest {
         grupoDelLider()
         pasar(70_000)
         assertTrue(lider.acciones().isEmpty())
-        assertTrue(lider.lineas().any { it.startsWith("Torre sin Fin: no subo ahora: de 07:00 a 09:00 (Brasilia) no empiezo la Torre") })
+        assertTrue(lider.lineas().any { it.startsWith("Torre sin Fin: no subo ahora: de 06:00 a 09:00 (Brasilia) no empiezo la Torre") })
         // Una hora después ya se puede, pero uno apagó la Torre: tampoco (ni viaja nadie).
         sombra.sesion.torreAutomatica = false
         pasar(3_700_000L)

@@ -10887,3 +10887,81 @@ con «Los Pibes 2» (3 pedidos); probó antes con «Los Pibes», «Arkan»») o,
 - `TuGrupoV282Test`, `GrupoV268Test`, `GrupoTest`, `RevisionGrupoTest`, `InvitacionesDeGrupoTest`, `CadaUnoV269Test` y las demás del
   grupo, igual. El núcleo entero, con la v1.283 y la v1.284 de `main` adentro: 230 archivos de prueba, 1.378 pruebas, todas bien.
 - «Pruebas» en la rama: núcleo, app (pantallas y Robolectric), capturas y el APK, todo bien.
+
+## La Torre sin Fin de la 1.2.0 y la Navidad de Lutie (v1.286, 19-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 18-dic-2026 a las 13:04 UTC (cliente 2.0.0-20261218120758, wiki
+858f562d4e, motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido de Lutie»). Empezó como v1.276; `main` usó
+ese número y los siguientes, y esta trae adentro hasta la v1.285. Con la copia del 18-dic a las 22:13 UTC (cliente 2.0.0-20261218151453),
+sin cambios en el juego.
+
+### Qué cambió en el juego
+
+- **Torre sin Fin**: 20 min por piso (eran 12), la subida entera hasta 1 h 30 min (era 1 h) y la entrada (y la cola) cierra a las 07:30
+  de Brasilia (antes, 08:00) hasta el Server Save de las 09:00. El cliente: `MCe=12e5` y «Sem entradas das 07:30 às 09:00».
+- **El Natal Perdido de Lutie** (del 18-dic a las 18:00 de Brasilia al 03-ene): cazando (con Dormir no cuenta) y con el contrato del
+  día se ganan Sinos de Lutie, que se cambian por 12 objetos de la Colección (hasta el 10-ene). En el protocolo, las acciones
+  `ir-cacar` y `resgatar-tudo` (botones de la ventana del evento), `especial-cash` (la tienda con RO Cash) y los tipos `aba`, `bloco`,
+  `data` y `natal-pacotes-anuncio`. Nada de lo que la app usa cambió de número ni se fue.
+- **Susurros**: `/ex`, `/in`, `/exall` e `/inall` para ignorar a alguien.
+- **Correcciones del motor**: la petrificación (al terminar antes de tiempo, el personaje vuelve a atacar enseguida) y Bomba Ácida (los dos frascos); el contenido 279
+  trae los objetos de Navidad (Gorro, Bufanda, Cuernos de Reno…). En los datos de la app no cambió ningún número: solo la versión del
+  motor y la traducción del juego (201 modelos nuevos, los textos del evento).
+
+### Qué cambia en la app
+
+- `Torre.DURACION_MAXIMA_MS` pasa a 1 h 30 min y `Torre.SERVER_SAVE`, si el servidor no manda la suya, a 10:30–12:00 UTC: la app no
+  empieza la subida de 06:00 a 09:00 de Brasilia (antes, de 07:00 a 09:00), para no quedarse sin tiempo antes del cierre.
+- El aviso dice «una subida dura hasta 1 h 30 min» (`Torre.horasYMinutos`), y la explicación de Ajustes (`LoQueHaceLaApp.EXPLICA_TORRE`)
+  da las horas nuevas.
+- `juego.json` con el motor 279; `catalogo-es.json` con la traducción del juego de esta copia; los casos de `CatalogoOficialV242Test`
+  rehechos.
+
+### La Navidad Perdida de Lutie (Angel: «Ok hazlo»)
+
+El Contrato del día del evento no se acepta: avanza solo con la caza (con Dormir no cuenta). La app hace sola lo que el jugador tocaría
+en la ventana del evento (`NatalDeLutie`, `CampanasDeLutie`):
+
+- **Pide el estado** cada 30 min, desde los 150 s de conexión estable, por RAGIDLE_EVENTO (CZ 4096) con `{v: 1, evento: "natal-2026",
+  acao: "estado"}`. Lo que llega con `evento: "natal-2026"` va a la Navidad; lo demás, a los otros eventos como antes.
+- **Reclama todo lo listo**, como «Reclamar todo»: el Contrato del día, el de la semana, el extra (si estaba comprado) y los días
+  pasados sin reclamar (`resgatar` con `alvo` y, para otro día, `dia`). No repite un premio en 2 min.
+- **Canjea la Colección** mientras haya Campanas, hasta el 10-ene (medianoche de Brasilia, como el cliente): pide la Colección
+  (`blocos: ["colecao"]`) cada 30 min o cuando cambia el saldo, y canjea (`trocar`) el objeto disponible más barato que alcanza, de a
+  uno, esperando la respuesta (llega en `r` del estado siguiente) o 10 s. Lo canjeado llega por el correo, que la app ya retira.
+- **Lo rechazado se deja**: el que ya es suyo o no se canjea, para siempre; el trabado, 6 h; sin Campanas, hasta otro saldo; lo demás
+  (el correo lleno), 30 min.
+- **Nunca paga**: ni el día perdido ni el contrato extra (`comprar-*`), ni la tienda con RO Cash (`especial-cash`), ni las copias
+  (`retirar`). Tampoco la Tienda de Campanas (consumibles con límite por día): solo la Colección.
+- En Actividad: «Navidad: reclamo …», «Navidad: canjeo … por N Campanas (tengo M).», «Navidad: … es tuyo; llega por el correo.» y, si
+  el servidor no quiere, «Navidad: no pude …». Lo último también sale en el diagnóstico, con lo del correo y los eventos.
+
+### Las herramientas: tres paquetes que no se veían
+
+Con la v1.284 la app empezó a contestar la confirmación del Maestro de la clase con `CZ_RAGIDLE_CONFIRMAR` (4050), y
+`adaptar.py --bajar` lo marcó como «ya no está» (rompe la conexión). No era cierto: el cliente lo tiene, con el mismo número y la
+misma forma (id de 4 bytes y la respuesta). `protocolo()` de `cliente-del-juego.py` solo leía los CZ con `build=function(){…}`, y
+tres vienen con nombre, `build=function build(){…}`: `CONFIRMAR` (4050), `PEDIR_GRUPO` (4045) y `GRUPO_ACAO` (4043). Ya venían así en
+el cliente anterior.
+
+- `cliente-del-juego.py` los lee también con nombre. La copia siguiente los anotará como «Paquetes del cliente (CZ) nuevos»: no lo son
+  para el juego, solo para `protocolo.json`.
+- `adaptar.py` completa los CZ de `protocolo.json` con los del `Online.js` de la copia, así la copia de ahora tampoco da la falsa
+  alarma.
+
+### Lo que queda para Angel
+
+- Comprobar en vivo, desde las 18:00 de Brasilia del 18-dic: que el estado llega, que reclama y que el canje llega por el correo.
+- Si prefieres otro orden para la Colección (por ejemplo, primero un objeto en particular), se cambia en `CampanasDeLutie.alColeccion`.
+
+### Comprobado
+
+- `TorreNatalV286Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
+- `NatalDeLutieV286Test` (núcleo, 6 pruebas): los pedidos como el cliente; lo listo, como `todosOsPremiosProntos` (sin días repetidos ni
+  inválidos), y que los otros eventos siguen aparte; reclamar una vez; el canje del más barato que alcanza, de a uno; lo rechazado; el
+  canje hecho; sin Campanas, con el evento cerrado o pasado el 10-ene, nada.
+- El núcleo entero en la sesión, con la v1.285 de `main` adentro: 232 clases de prueba, 1.386 pruebas, todas bien.
+- `TorreTest`: las horas y los textos nuevos, y la ventana `regras.serverSave` de 10:30 a 12:00 UTC.
+- `BalanceV206Test` y `AdaptacionV273Test`: el motor 279.
+- En «Pruebas» (corrida 50340042394, antes de mezclar la v1.280 de `main`): el núcleo, las pruebas de la app (pantallas y
+  Robolectric), las capturas y el APK final, todo bien.
