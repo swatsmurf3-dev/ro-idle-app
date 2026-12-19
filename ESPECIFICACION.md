@@ -11214,6 +11214,39 @@ paso al 2 (…)». También dice cuándo la app no los cambia: con otro espacio 
 - «Pruebas» en la rama, la corrida 50439407028 (con la v1.288 de `main` y la v1.289 adentro): núcleo, app (pantallas y Robolectric),
   capturas y el APK, todo bien.
 
+## Los Fragmentos de Catalizador, cambiados solos (v1.291, 19-dic-2026)
+
+Angel: «Sí, haz que cambie los fragmentos sola».
+
+### Cómo es en el juego
+
+- Cazando caen **Fragmentos de Catalizador de Runa** («¡Encontraste un Fragmento de Catalizador de Runa! Junta 20 y cámbialos por un
+  Catalizador de Runa (doble clic en el fragmento)»). Pesan 0 y no se venden. Cuánto caen lo decide el servidor: no está publicado.
+- **20 Fragmentos = 1 Catalizador**, con doble clic en el fragmento. El juego no deja cambiarlos en medio de un intercambio con otro
+  jugador ni con la mochila demasiado pesada (y no cobra nada).
+- El **Catalizador** lapida una runa en la ventana de Runas: el atributo queda y se sortean de nuevo la rareza y el valor (1
+  Catalizador y 2.000.000 de zeny, más 250.000 para quedarse con la anterior; sin RO Cash). Desde la 1.2.1, la 25.ª lapidación seguida
+  sin Legendaria da Legendaria, la Legendaria sigue Legendaria, la Poco común no baja y la Rara baja como mucho a Poco común. Se puede
+  intercambiar, vender en la tienda del jugador y en el Mercado, y guardar en el almacén.
+
+### Qué hace la app
+
+- `FragmentosDeCatalizador`: con 20 o más fragmentos en la mochila (entre todas las pilas), usa uno: el doble clic del juego es el uso de
+  siempre (CZ_USE_ITEM 0x0439; el cliente no trata el fragmento aparte) y el cambio lo hace el servidor. Espera a ver en la mochila menos
+  fragmentos o un Catalizador más; si en 15 s no cambia nada, no lo intenta en 30 min. Un cambio por vez: con 40, el segundo va después.
+- Va en el tic de caza, con la conexión estable, fuera de mandados y viajes, y 3 s después de usar otra cosa (comparte la espera con
+  la Cocina, la Goma y los objetos de EXP).
+- En Actividad: «Fragmentos de Catalizador: cambié 20 por 1 Catalizador de Runa (tengo N; quedan M fragmentos).» o «… el juego no los
+  cambió; lo intento otra vez en 30 min.».
+- Ni los fragmentos ni el Catalizador van al almacén ni se venden (la app deja fuera todo lo de id 9.000.000 o más): se quedan en la
+  mochila. **La app no lapida**: cada intento cuesta 2 millones y elegir la runa depende de la build.
+
+### Comprobado
+
+- `FragmentosDeCatalizadorV291Test` (núcleo, 4 pruebas): solo con 20 o más entre todas las pilas; usa uno, ve el cambio y sigue con
+  los que alcanzan, uno por vez; si el juego no los cambia, espera 30 min; si el pedido no salió, no queda esperando.
+- El núcleo entero en la sesión: 236 clases de prueba, 1.403 pruebas, todas bien.
+
 ## Cuentas iguales y varios grupos (v1.292, 19-dic-2026)
 
 **Pedido** (Angel): «Lo siguiente que pediré será un cambio grande. 1.- No trates a la primer cuenta como cuenta principal. 2.- Se deberá

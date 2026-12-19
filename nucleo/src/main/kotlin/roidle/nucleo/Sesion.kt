@@ -297,6 +297,8 @@ class Sesion(
      */
     @Volatile var quiereBonoDeDrop = false
     private val goma = BonoDeDrop.Uso()
+    /** Los Fragmentos de Catalizador de Runa (v1.291): cada 20, 1 Catalizador. */
+    private val fragmentos = FragmentosDeCatalizador.Cambio()
     /**
      * El nombre del mapa que más EXP le da, mientras caza ahí con el autopiloto (v1.264; lo pone el servicio); null = no está ahí. Ahí (y
      * adentro de la Plaza de EXP, que lo sabe la sesión) usa sus objetos de EXP ([BonoDeExp]).
@@ -1738,6 +1740,15 @@ class Sesion(
      * La Goma de Mascar (v1.232), en cada tic de caza: con la salida a farmear en su mapa, si no hay ya un bono de drop. Como la Culinária:
      * con el bot cazando y la conexión estable, fuera de mandados, y 3 s después de usar otra cosa (comparten la espera).
      */
+    /**
+     * Los Fragmentos de Catalizador de Runa (v1.291): con 20 o más, usa uno (el doble clic del juego) y el servidor los cambia por un
+     * Catalizador. Con la conexión estable, fuera de mandados y viajes, y 3 s después de usar otra cosa (comparte la espera con la Cocina).
+     */
+    private fun ticFragmentos() {
+        if (!protocoloEstable || enMandado || muerto || viajando || ahora - cocina.ultimoUso < 3_000) return
+        if (fragmentos.tic(ahora, mochila.todo(), { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
+    }
+
     private fun ticBonoDeDrop() {
         if (!protocoloEstable || botLigado != true || pausadoPorTi || enMandado || muerto || viajando || ahora - cocina.ultimoUso < 3_000) return
         if (goma.tic(ahora, quiereBonoDeDrop, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
@@ -2105,6 +2116,7 @@ class Sesion(
                 }
                 ticBonoDeDrop()
                 ticBonoDeExp()
+                ticFragmentos()
                 ticCocina()
                 ticMontura()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
