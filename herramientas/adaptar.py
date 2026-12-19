@@ -209,12 +209,25 @@ def paquetes_de_la_app():
             for m in re.finditer(r"const val (ZC|CZ)_(RAGIDLE_\w+)\s*=\s*(0x[0-9a-fA-F]+|\d+)", texto)}
 
 
+def paquetes_cz_del_cliente(copia):
+    """Los paquetes CZ propios del Online.js de la copia, como protocolo() de cliente-del-juego.py: {"RAGIDLE_…": número}."""
+    ruta = copia / "cliente" / "Online.js.gz"
+    if not ruta.exists():
+        return {}
+    js = gzip.decompress(ruta.read_bytes()).decode("utf-8", "replace")
+    ns = r"[A-Za-z_$][\w$]*"
+    return {m.group(1): int(m.group(2)) for m in
+            re.finditer(ns + r"\.CZ\.(RAGIDLE_[A-Z0-9_]+)\.prototype\.build=function(?: [\w$]+)?\(\)\{.{0,400}?writeShort\((\d+)\)", js)}
+
+
 def paquetes_rotos(copia):
     """Los paquetes de la app que en la copia tienen otro número o ya no están: [(lado, nombre, de la app, de la copia)]."""
     ruta = copia / "protocolo.json"
     if not ruta.exists():
         return []
     proto = leer_json(ruta)
+    # Los CZ de un build con nombre (`function build(){`) no entraban en protocolo.json hasta la v1.286: se leen también del Online.js.
+    proto["cz"] = {**paquetes_cz_del_cliente(copia), **(proto.get("cz") or {})}
     return [(lado, nombre, n, (proto.get(lado) or {}).get(nombre))
             for (lado, nombre), n in sorted(paquetes_de_la_app().items()) if (proto.get(lado) or {}).get(nombre) != n]
 

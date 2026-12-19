@@ -120,7 +120,9 @@ object Demo {
             // v1.274: su plan a largo plazo, en su ficha.
             plan = PlanVista("1 zeny vale ≈ 3,20 EXP en su ruta (antes, 10 siempre)",
                 "Al 99: ~310 h (12,9 días de caza) con lo que la app compra y refina por el camino (28 h menos que sin comprar nada)",
-                "Esperan zeny: Manto de Muffler (≈32.000 z), Mandoble +8 (≈48.000 z)"))
+                "Esperan zeny: Manto de Muffler (≈32.000 z), Mandoble +8 (≈48.000 z)"),
+            // v1.281: lo que hace solo, con lo suyo (las plazas apagadas en su ficha; la Torre no está, y el Codex apagado en Ajustes).
+            haceSolo = haceSolo(apagadas = setOf("pracas"), generalApagadas = setOf("codex")))
 
         val brumaMats = mapOf("Elunium" to 0, "Oridecon" to 0)
         val brumaHab = listOf(hab("Golpe Fulminante", 8, UsoHabilidad.ATAQUE), hab("Provocar", 10, UsoHabilidad.APOYO), hab("Aguante", 5, UsoHabilidad.APOYO),
@@ -159,7 +161,8 @@ object Demo {
             combate = CombateVista(true, danoSeg = 820, dano = 1_230_000, recibido = 486_000, cura = 0, abates = 84, abatesHora = 201, muertes = 1,
                 minutos = 25, ahora = "Atacando Wolf"),
             expHoraValor = 980_000.0, hoy = HoyVista(190, 3_080_000, 640, 1),
-            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista(enCola = 1, hayHistoria = true))
+            porSuCuenta = PorSuCuentaVista(sePuedeMarcar = true), piloto = PilotoVista(enCola = 1, hayHistoria = true),
+            haceSolo = haceSolo(apagadas = setOf("pase", "misiones")))
 
         val vesperMats = mapOf("Elunium" to 1, "Oridecon" to 0)
         val vesperHab = listOf(hab("Seguimiento", 10, UsoHabilidad.ATAQUE), hab("Acción Triple", 3, UsoHabilidad.ATAQUE), hab("Aumentar Precisión", 10, UsoHabilidad.PASIVA),
@@ -291,10 +294,29 @@ object Demo {
     /** Cómo juegan tus cuentas (v1.269): [elegido] 0 juntos · 1 cada uno por su cuenta · 2 solo la principal. */
     fun modoDeJuego(elegido: Int) = ModoDeJuegoVista(elegido, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, when (elegido) {
         0 -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo caza lo de las misiones " +
-            "de todos. En la ficha de cada uno puedes dejar a alguno «Por su cuenta»."
-        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda."
+            "de todos, por turnos: una de cada uno. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
+        1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda. " +
+            "Para que algunos jueguen juntos, ponlos en el grupo abajo, en «Tu grupo»."
         else -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
-    })
+    }, grupo = tuGrupo(elegido))
+
+    /**
+     * Tu grupo (v1.282): juntos, Arkan lidera, Bruma y Lumen van con él y Vesper juega por su cuenta; el grupo se llama «Los de Payon» y todavía
+     * está armado como «Arkan» (el líder lo vuelve a crear). Cada uno por su cuenta, todos así.
+     */
+    fun tuGrupo(elegido: Int): TuGrupoVista? {
+        if (elegido == 2) return null
+        val juntos = elegido == 0
+        fun suya(nombre: String, ranura: Int, detalle: String, icono: String, enGrupo: Boolean) =
+            FilaTuGrupo(ranura, nombre, detalle, icono, if (enGrupo && juntos) "En el grupo" else "Por su cuenta", enGrupo && juntos, sePuedeCambiar = true)
+        return TuGrupoVista(if (juntos) "Los de Payon" else "", "Arkan", listOf(
+            if (juntos) FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "elige el mapa", true, lider = true)
+            else FilaTuGrupo(null, "Arkan", "Espadachín · Nv. 58", "sword", "Por su cuenta", false),
+            suya("Bruma", 0, "Espadachín · Nv. 55", "sword", true),
+            suya("Vesper", 1, "Pistolero · Nv. 61", "crosshair", false),
+            suya("Lumen", 2, "Sacerdote · Nv. 71", "cross", true),
+        ), if (juntos) "3 en el grupo · 1 por su cuenta" else "Cada uno por su cuenta", true, true, nombreAhora = if (juntos) "Arkan" else null)
+    }
 
     /**
      * Bruma por su cuenta (v1.270): caza en su mapa, con su piloto y lo que le conviene. [propuesto]: el mapa que le conviene (con «Ir»);
@@ -413,6 +435,10 @@ object Demo {
 }
 
 /** Un [ControlUi] con los datos de ejemplo: las órdenes solo devuelven el aviso del prototipo. */
+/** Lo que hace solo de un personaje de la demo (v1.281): [apagadas] en su ficha, [generalApagadas] en Ajustes. */
+fun haceSolo(apagadas: Set<String> = emptySet(), generalApagadas: Set<String> = emptySet()): List<InterruptorPropio> =
+    roidle.nucleo.LoQueHaceCadaUno.PARTES.map { InterruptorPropio(it.clave, it.texto, it.clave !in apagadas, it.clave !in generalApagadas) }
+
 class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: CreacionVista = CreacionVista(),
                   cuentaNueva: CuentaNuevaVista? = null, cuentasCreadas: List<CuentaCreadaVista> = emptyList()) : ControlUi {
     override var vista: VistaApp by mutableStateOf(if (activa) Demo.vista(pausados) else Demo.vista(pausados).copy(activa = false, personajes = emptyList()))
@@ -446,6 +472,12 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun elegirBuild(clave: String, id: String?) = "Build elegida."
     override fun todoAutomatico(encender: Boolean) = if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
     override fun parteAutomatica(clave: String, encender: Boolean): String? = null
+    override fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? {
+        vista = vista.copy(personajes = vista.personajes.map { p ->
+            if (p.clave != clave) p else p.copy(haceSolo = p.haceSolo.map { if (it.clave == parte) it.copy(propio = hacer) else it })
+        })
+        return "${nombre(clave)}: «${roidle.nucleo.LoQueHaceCadaUno.texto(parte)}» ${if (hacer) "encendido" else "apagado"}."
+    }
     override fun modoAutopiloto(modo: Int): String? = null
     override fun actualizarSola(encender: Boolean): String? = null
     override fun buscarActualizacion(): String? = null

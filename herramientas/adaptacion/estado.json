@@ -1,9 +1,9 @@
 {
  "copia": {
-  "cliente": "2.0.0-20261218120758",
+  "cliente": "2.0.0-20261218151453",
   "wiki": "858f562d4e",
-  "copiadoEn": "2026-12-18 13:04 UTC",
-  "cargador": "1797595678172",
+  "copiadoEn": "2026-12-18 22:13 UTC",
+  "cargador": "1797606893790",
   "motor": {
    "contenido": 279,
    "rev": "91827d9fe2",
@@ -23,5 +23,5 @@
   }
  },
  "ultimaNota": "1.2.0",
- "marcadoEn": "2026-12-18 19:48 UTC"
+ "marcadoEn": "2026-12-19 01:49 UTC"
 }

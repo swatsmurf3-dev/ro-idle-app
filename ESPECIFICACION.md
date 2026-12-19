@@ -10539,11 +10539,361 @@ repetidos) ya no la frenaba, pero lo demás sí.
 - El núcleo entero: 225 clases de prueba, 1.331 pruebas, todas bien.
 - La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
 
-## La Torre sin Fin de la 1.2.0 y la Navidad de Lutie (v1.281, 18-dic-2026)
+## Lo que hace solo, elegido para cada uno (v1.281, 18-dic-2026)
+
+**Pedido** (Angel): «Aunque la principal esté en la app, necesito poder seleccionar entre cada uno que haga automáticamente».
+
+### Lo que pasaba
+
+Cada interruptor de Ajustes › Lo que hace solo era para todos o para nadie. Con el pase encendido, lo pedían todos; con «Hacer las
+misiones solas», todos tomaban las suyas; con las plazas, todos hacían fila. No había forma de dejar, por ejemplo, a la principal sin
+plazas y a los acompañantes con ellas, o a un acompañante sin almacén.
+
+### Qué cambia
+
+- **En la ficha de cada uno, una parte nueva: «Hace solo».** Tiene cada interruptor de Ajustes › Lo que hace solo, con el suyo:
+  - Comprar y refinar equipo, Farmear el equipo, Misiones del Pase de Batalla y Farmear cartas del álbum;
+  - Hacer las misiones solas, Usar las plazas de EXP y Zeny y Guardar en el almacén de la Kafra;
+  - Comer y cocinar, Subirse al Peco Peco, Registrar cartas del álbum y Gastar puntos del Codex.
+
+  La Torre sin Fin no está: sube con los 4 o no sube.
+- **El de Ajustes manda.** Apagado ahí, no lo hace nadie, y la ficha lo dice debajo («Apagado en Ajustes: no lo hace nadie»). Encendido
+  ahí, cada uno lo hace salvo que se lo apagues en su ficha («Apagado solo aquí: los demás lo hacen»).
+- Debajo de cada interruptor de Ajustes, a quiénes se lo apagaste: «… · Apagado en la ficha de Bruma».
+- Se guarda por el nombre del personaje: vale para la principal y para cada acompañante, en el grupo o por su cuenta, y sigue al volver a
+  abrir la app.
+- Lo que hace cada uno apagado en su ficha:
+  - **Comprar y refinar equipo**: no compra, no refina, no encaja cartas ni se pone nada de la mochila. La forja tampoco saca del almacén
+    sus materiales.
+  - **Farmear el equipo**: sus piezas no se buscan al elegir la salida; va con el grupo igual. Si nadie del grupo lo tiene, el grupo no
+    sale («nadie del grupo farmea su equipo»). Por su cuenta, no sale a buscar las suyas.
+  - **Misiones del Pase de Batalla**: no pide su pase seguido y sus misiones no cuentan al elegir qué cazar; va con el grupo igual. Si
+    nadie del grupo lo tiene: «Nadie del grupo hace las misiones del pase (apagadas en su ficha).».
+  - **Farmear cartas del álbum**: sus cartas no cuentan al elegir qué farmear; va con el grupo igual.
+  - **Hacer las misiones solas**: su piloto no toma nada por su cuenta y lo que había tomado sale de su cola; lo que elegiste tú sigue. En
+    el grupo, lo que la principal tomó sola no se le copia.
+  - **Usar las plazas**: no hace fila. Si estaba en la fila, la deja («le apagaste las plazas en su ficha»); si ya está adentro, termina su
+    tiempo.
+  - **Guardar en el almacén**, **Comer y cocinar**, **Subirse al Peco Peco**, **Registrar cartas del álbum** y **Gastar puntos del
+    Codex**: él no lo hace; los demás, sí.
+- Se aplica en el momento: lo de su sesión (álbum, Codex, Peco Peco, pedir el pase) cada segundo; el pase, las cartas y el farmeo se
+  vuelven a elegir; las misiones salen de su piloto; la Cocina se revisa. En Actividad: «Bruma: «Usar las plazas de EXP y Zeny» apagado
+  en su ficha.».
+
+### Comprobar en vivo
+
+- En la ficha de la principal, «Hace solo» › apagar «Usar las plazas de EXP y Zeny». La principal deja la fila (o no entra); los
+  acompañantes siguen yendo. En Ajustes, debajo de las plazas: «Apagado en la ficha de …».
+- En la ficha de un acompañante del grupo, apagar «Misiones del Pase de Batalla»: deja de pedir su pase y el grupo caza lo que les falta
+  a los demás.
+
+### Comprobado
+
+- `LoQueHaceCadaUnoV281Test` (núcleo, 7 pruebas):
+  - lo hace con el de Ajustes y el suyo encendidos;
+  - se guarda por nombre, sin mayúsculas ni espacios de más; sin nombre o con la Torre no cambia;
+  - se guarda y se lee (lo roto, nada);
+  - los interruptores son los de Ajustes menos la Torre, con sus nombres;
+  - a quiénes se les apagó, para decirlo en Ajustes;
+  - con el farmeo apagado en su ficha, sus piezas no cuentan (`PlanDeFarmeo.Integrante.buscaPiezas`).
+- `AppRealTest.loQueHaceSoloSeEligePorPersonaje` (la app de verdad, Robolectric): la parte «Hace solo» en la ficha; apagar las plazas se
+  guarda por su nombre, se ve en su ficha y en Ajustes; con el de Ajustes apagado lo dice; la Torre y una ficha que ya no está no cambian
+  nada; encenderlo lo devuelve.
+- Capturas: `12b-hace-solo` y `12c-hace-solo-apagado` (`CapturasTest`), `21-real-hace-solo` y `21-real-hace-solo-apagado`.
+- El núcleo entero: 226 clases de prueba, 1.338 pruebas, todas bien.
+- La app, en «Pruebas»: compila, pasan sus pruebas (pantallas y Robolectric) y las capturas, y el APK final se arma.
+
+## Tu grupo: quién va en el grupo, quién por su cuenta y cómo se llama (v1.282, 18-dic-2026)
+
+**Pedido** (Angel): «Necesito mejorar más la aplicación, actualmente solo es en grupo o solos, pero no puedo seleccionar quiénes pueden hacer
+grupo y quiénes serían independientes, también quisiera poder seleccionar el nombre del grupo etc».
+
+### Lo que había
+
+- En Ajustes › Cómo juegan tus cuentas solo estaban «Juntos», «Cada uno» y «Solo principal»: todos en el grupo o todos solos.
+- Dejar a uno «Por su cuenta» con «Juntos» ya se podía desde la v1.269, pero solo desde la ficha de cada acompañante (el mando «Juega»),
+  de a uno y con el acompañante conectado. No se veía de un vistazo quién iba con quién.
+- El grupo siempre se llamaba como el personaje del líder (v1.268). Las reglas (EXP en partes iguales, botín en bolsa común) solo estaban en
+  «Más ajustes», la pantalla vieja.
+
+### Lo que dice el juego
+
+- La ventana «Criar grupo» tiene «Nome do grupo»: hasta 23 letras (`maxlength="23"`) y «Vazio usa o nome do seu personagem». La app ya lo
+  creaba con la misma acción (`criar`, con `nome`).
+- No hay forma de cambiarle el nombre a un grupo armado: entre las acciones del cliente no hay ninguna para eso (sí `trocar-nome-da-guilda`,
+  que es del clan).
+- El estado del grupo (`ZC_RAGIDLE_GRUPO`) trae `grupo.nome`: es el título de la ventana Grupo del juego.
+
+### Qué cambia
+
+**1. Ajustes › Tu grupo** (debajo de «Cómo juegan tus cuentas», con acompañantes guardados y sin «Solo principal»):
+- **Nombre del grupo**: un campo de hasta 23 letras con «Guardar». Vacío, el grupo se llama como el líder (lo de antes). Debajo dice cómo se
+  llama ahora el grupo armado.
+- **Cada cuenta en una fila** (las guardadas, aunque no estén conectadas), con su clase y nivel y su lugar:
+  - la principal, con la corona de «Líder» («elige el mapa»): siempre va en el grupo, porque es la que elige el mapa;
+  - cada acompañante, con un interruptor: encendido va en el grupo y sigue al líder; apagado juega por su cuenta (su mapa, sus misiones, su
+    tienda). Es el mismo «Por su cuenta» de su ficha: se cambia en los dos lados.
+  - debajo, «3 en el grupo · 1 por su cuenta».
+- **Con «Cada uno por su cuenta»**, poner a uno en el grupo pasa a «Juntos» con los demás marcados «Por su cuenta»: se arma un grupo de tu
+  principal con él y el resto sigue solo. Así se elige un grupo con algunos sin ir uno por uno.
+- **Las reglas** (con «Juntos»): «EXP en partes iguales» y «Botín en bolsa común», los mismos de «Más ajustes».
+- El texto de «Juntos» y de «Cada uno» dice que esto está en «Tu grupo».
+- Jugando juntos, el nombre elegido es el título de la pestaña Grupo (antes, el perfil en uso o «Tu grupo», que siguen si no hay nombre).
+- Si el líder es otro personaje escrito en «Más ajustes» (no la principal), su fila dice «Líder» y la principal, «En el grupo».
+
+**2. El grupo con el nombre que elegiste** (`NombreDelGrupo`, `ConfigDeGrupo.nombre`, `EstadoDeGrupo.nombre`):
+- El líder lo crea con ese nombre (sin espacios de más y cortado a 23 letras, como el juego).
+- Los tuyos aceptan la invitación de un grupo con ese nombre (además de la del líder, que la app reconoce siempre). Un grupo de otro jugador
+  con otro nombre, no.
+- **El grupo ya armado con otro nombre se rehace:** el juego no deja cambiarle el nombre, así que el líder sale («el grupo se llama «Arkan» y
+  elegiste «Los de Payon»; el juego no deja cambiarle el nombre, así que lo vuelvo a crear»), lo crea enseguida con el nombre nuevo y los
+  demás salen solos del viejo (ya lo hacían en un grupo sin su líder) y entran al nuevo. Como mucho dos veces por nombre y cada 5 minutos
+  (si el juego lo guardara de otra manera, no queda saliendo y entrando); no en medio de un mandado ni en la Torre sin Fin (ahí el grupo
+  está trabado: espera sin gastar un intento). Sin nombre
+  elegido no rehace nada: el grupo con el nombre del líder, o el de antes de la v1.268, sigue sirviendo.
+- Se guarda con el grupo (`g_nombre`) y en los perfiles de equipo (su grupo lleva el nombre; los perfiles de antes quedan sin nombre).
+
+### Lo que queda (para Angel)
+
+- **Elegir otro líder** desde Tu grupo no está. La principal es la que elige el mapa (el autopiloto); con un acompañante de líder, la
+  principal pasa a ser «del grupo de otro» y nadie elegiría el mapa. Se puede seguir escribiendo en «Más ajustes» (para el líder en el
+  navegador). Si lo quieres, habría que llevar el autopiloto al líder elegido.
+- **Que la principal juegue por su cuenta** mientras algunos acompañantes van juntos (un grupo sin la principal): por lo mismo, no está.
+- **Dos grupos a la vez** (por ejemplo dos y dos): el juego deja un grupo por personaje, pero la app arma uno solo (el de tu líder).
+
+### Comprobar en vivo
+
+- Ajustes › Tu grupo: escribir un nombre y «Guardar». Con el grupo armado, en Actividad «Grupo: salgo del grupo (el grupo se llama «…» y
+  elegiste «…»…)» y después «Grupo: creo el grupo privado «…»»; en el juego, la ventana Grupo con ese nombre y los demás adentro en un
+  minuto.
+- Apagar a uno: sale del grupo y en su ficha dice «Por su cuenta». Con «Cada uno», encender a uno: «Ahora juegan juntos…» y «Juntos» arriba.
+
+### Comprobado
+
+- `TuGrupoV282Test` (núcleo, 10 pruebas): el nombre limpio y cortado como el juego; el estado del grupo trae su nombre; el líder lo crea
+  con el elegido; los tuyos lo aceptan (y no otro nombre); el grupo con otro nombre se rehace dos veces como mucho y cada 5 min, y con otro
+  nombre elegido vuelve a contar; no se rehace con el nombre ya puesto, sin nombre elegido, sin saber el nombre, en un mandado, en la Torre
+  ni siendo miembro; el perfil guarda el nombre; las filas de Tu grupo en cada modo, el resumen y el interruptor de cada uno (con «Cada uno», pasa a
+  «Juntos» con los demás por su cuenta).
+- `GrupoV268Test`, `RevisionV212Test`, `CadaUnoV269Test`, `PerfilesTest` y las demás del grupo, igual. El núcleo entero (con la v1.280 y la v1.281 de
+  `main` adentro): 227 archivos de prueba, 1.348 pruebas, todas bien.
+- La app: `AppRealTest.tuGrupoEnAjustes` (la app de verdad: las filas aunque no estén conectadas, el nombre limpio y guardado, sacar a uno
+  del grupo, armar uno desde «Cada uno», «Solo principal» no cambia nada, las reglas y el título de Grupo) y las capturas
+  `11b-ajustes-enteros` (juntos, con el nombre y uno por su cuenta) y `11d-ajustes-tu-grupo-cada-uno`.
+- «Pruebas» en la rama: núcleo, app, capturas y el APK, todo bien (el primer intento falló al compilar el núcleo por falta de memoria en
+  la máquina de GitHub, en un archivo que no cambió; al repetirlo, pasó).
+- Con la v1.280 y la v1.281 de `main` adentro, el núcleo ya no compilaba en GitHub («Not enough memory to run compilation», dos veces
+  seguidas). Las pruebas del núcleo corren con `gradle -p nucleo`, que no lee el `gradle.properties` de la raíz: compilaba con la
+  memoria mínima de Gradle. `nucleo/gradle.properties` le da la misma que a la app (2 GB, también al compilador de Kotlin).
+
+## Las misiones de todos, por turnos en el grupo (v1.283, 18-dic-2026)
+
+**Pedido** (Angel): «Necesito que cuando estén en grupo y tengan misiones se ayuden respectivamente, no solo ayuden al líder a hacer
+las de él».
+
+### Lo que pasaba
+
+Desde la v1.264, el piloto de cada acompañante ya toma sus misiones, y lo que hay que cazar entra en el piloto de la principal como «… (de
+Bruma)»: el grupo va a ese mapa y lo que matan cuenta para todos. Pero entraba **al final de la cola**, y el piloto hace la cola en
+orden. La principal toma misiones sola (la Historia, el Prólogo, los contratos del Tablón, las de habilidad), así que casi siempre tenía
+otra delante: el grupo le hacía las suyas y las de los demás esperaban. Solo la Historia iba por turnos (un paso cada uno, v1.264).
+
+### Qué cambia
+
+- **Por turnos, una misión de cada uno.** Cuando alguien entrega una misión (o un paso de su Historia), lo que le queda pasa detrás de lo
+  de los demás. El grupo sigue con la del siguiente, después con la del otro y vuelve a la principal: la principal, Bruma, Lumen, la
+  principal…
+- Vale para la principal y para cada acompañante que va en el grupo, con lo que elegiste tú y con lo que toma solo su piloto.
+- **Lo que tienen en común se hace junto, como antes**: la misión de un acompañante que la principal también tiene va pegada detrás de
+  la de ella, y lo que caza el grupo en ese mapa cuenta para los dos.
+- **No se mueve**:
+  - la prueba de clase (la de la principal y la de cada acompañante) sigue primero: cambiar de clase es lo que más sube;
+  - lo de relleno (la Jornada, los contratos que se repiten) sigue para cuando no hay otra cosa.
+- Si nadie más tiene algo en la cola, no cambia nada.
+- En Actividad: «Piloto: por turnos en el grupo, ahora le toca a «Encargo (de Bruma)».» y, al entregar un paso de la Historia de la
+  principal: «Historia: entregué mi paso; por turnos en el grupo, ahora le toca a … y después sigue lo mío.».
+- En Ajustes, la explicación de «Juntos en grupo» lo dice: «el grupo caza lo de las misiones de todos, por turnos: una de cada uno».
+
+### Cómo
+
+- `MisionesDelGrupo.dueno(id)`: de quién es cada cosa de la cola de la principal (la principal o la ranura de «grupo:ranura:…»).
+- `MisionesDelGrupo.cederTurno(cola, dueño, mueve)`: lo de ese dueño que se mueve pasa, en su orden, detrás de lo último de los demás.
+  Reemplaza a `turnoDeLaHistoria`, que solo movía la Historia de la principal.
+- `PilotoDeMisiones.cederTurno(dueño, lista)`: con lo que no se mueve (relleno, pruebas de clase) y lo que toca ahora en palabras.
+- El piloto de la principal cede el turno cuando la primera de la cola sale (entregada, o la del acompañante ya no viene porque terminó
+  su paso). El servicio lo cede al entregar un paso de la Historia de la principal (la Historia no sale de la cola: tiene otro paso).
+
+### Lo que queda para Angel
+
+- El turno es por misión entregada: una misión larga (cazar 300) ocupa su turno entero. Se podría poner un tiempo por turno.
+- Elegir primero el mapa donde avanzan varias misiones a la vez (de distintos) sería otra mejora.
+
+### Comprobado
+
+- `TurnosDelGrupoV283Test` (núcleo): de quién es cada una; una misión cada uno por turnos (la principal, Bruma, Lumen y la principal otra
+  vez); sin nadie más o ya detrás, nada cambia; la prueba de clase y lo de relleno no se mueven; el piloto de la principal pasa a la de
+  Bruma al entregar la suya (y avisa) y vuelve a la suya cuando la de Bruma queda hecha; al entregar un paso de la Historia, lo de la
+  principal pasa detrás.
+- `MisionesDelGrupoV264Test` (la Historia por turnos) con `cederTurno`: el mismo orden que antes.
+- «Pruebas» en GitHub (núcleo y app, con las capturas): bien.
+
+## El cambio de clase que no cambiaba (v1.284, 19-dic-2026)
+
+**Pedido** (Angel): «Revisa también por qué ahora, con la actualización que se hizo de la app, dejó de funcionar la selección de
+profesión». Es el cambio de clase solo: va con el Maestro, le habla y la clase no cambia («hablé con el Maestro pero la clase no
+cambió»), a todos. Sin las líneas de Actividad («solo trata de buscar el posible problema»).
+
+### Lo que se revisó
+
+- El juego (la 1.2.0, la Navidad de Lutie): el protocolo del Maestro no cambió (el aviso «Você já pode evoluir», los botones
+  «Tornar-se», el aspecto 0x01d7), sus textos tampoco (la traducción oficial de ahora contra la que trae la app desde la v1.273) y la
+  enciclopedia de las clases es la misma desde la v1.267.
+- La app: la visita al Maestro, el menú y la regla para elegir no cambiaron; lo nuevo de estos días (el piloto que toma solo sus misiones,
+  las plazas de la principal, el Peco Peco, Tu grupo, «Hace solo») no entra en la visita.
+- Sin lo que dijo el Maestro no se puede saber cuál fue. Quedaron tres huecos por donde la visita termina así, y se cierran los tres.
+
+### Qué cambia
+
+- **No va con puntos de habilidad sin gastar si el cambio los pide.** Las segundas clases y el renacimiento piden gastar todos los
+  puntos de habilidad (y el juego también lo pide para la primera: «gaste os pontos de habilidade que sobraram»). La app los gasta sola,
+  pero solo cuando no está en un mandado: si la prueba ya estaba entregada al llegar al nivel de clase, salía con el Maestro enseguida,
+  con los puntos sin gastar; el Maestro no la cambiaba y la visita contaba como fallida (y esperaba 10 min, 30, 1 h…). Ahora espera a
+  gastarlos: «Caballero: antes de ir con el Maestro gasto los 3 puntos de habilidad que sobran (el cambio de clase lo pide)».
+  Vale cuando lo pide la enciclopedia del juego o cuando el Marco de Classe del servidor lo pone entre lo que falta (su código
+  `pontos-de-habilidade`, como lo lee el cliente); en ese caso también los gasta en lo útil, aunque la build no los pida.
+- **Contesta la ventana de confirmación del juego.** El juego tiene una ventana «¿Confirma?» aparte de los diálogos de los NPC
+  (`ZC_RAGIDLE_CONFIRMAR`, 4049; se contesta con 4050) y la app no la contestaba nunca: si el Maestro pregunta así, su diálogo se cierra
+  y la clase no cambia. Hablando con el Maestro, la app contesta que sí cuando la pregunta es la del cambio a la clase de la build
+  (nombra esa clase o el cambio, ninguna otra, y no es para desistir o dejar algo; al renacer, volver al nivel 1 sí es lo que se busca),
+  y que no a las demás. Fuera de la visita no contesta nada: lo anota en Actividad («El juego pregunta «…» (no es de nada que haga la
+  app; no contesto).»).
+- **Nota el cambio aunque no llegue el aspecto.** Hasta ahora solo el aspecto de la clase (0x01d7) decía que cambió. Ahora también:
+  - el nivel de clase que vuelve a 1 hablando con el Maestro («Cambio de clase: mi nivel de clase volvió a 1 (era 40): el Maestro ya me
+    cambió de clase.»);
+  - el aspecto con el valor en un byte (0x00c3), que el cliente del juego también lee.
+- **Lo que dijo el Maestro, en el aviso.** Si no cambia, el aviso del teléfono y su ficha («Cambio de clase») dicen lo último que dijo
+  el Maestro y su menú, como en el juego en español: «Hablé con el Maestro pero la clase no cambió. El Maestro dijo: «…». Lo vuelvo a
+  intentar más tarde.». Antes estaba solo en el diagnóstico. Y mientras espera el reintento: «No cambió de clase (…; el Maestro dijo:
+  «…»); lo vuelvo a intentar en N min.» (antes «El Maestro no salió», aunque sí había salido).
+
+### Cómo
+
+- `PlanDeClase.decidir(…, puntosHabilidad)`: con puntos sin gastar y el cambio que los pide, `Esperar`. `PlanDeClase.pidePuntos(troca)`
+  (el código o el texto de sus faltas) y `pideGastarPuntos(…, marco)`. `TrocaDeClase.faltasCodigo`, del Marco.
+- `MandadoDeClase.pregunta` y `MandadoDeClase.confirma` (la ventana del juego), `hablando`, `loQueDijo` y `cambioPorNivel`.
+- `Sesion`: `ZC_RAGIDLE_CONFIRMAR` (`recibirPregunta`), el nivel de clase (parámetro 55) que vuelve a 1 en la visita, `ZC_SPRITE_CHANGE`
+  junto con `ZC_SPRITE_CHANGE2`, y `puntosDeHabilidad`. `Armar.czConfirmar`.
+- `ServicioCaza`: el plan con los puntos sin gastar, el gasto también si lo pide el Marco, y lo que dijo el Maestro en el aviso.
+
+### Lo que queda para Angel
+
+- Si vuelve a fallar, el aviso ya trae lo que dijo el Maestro: con esa frase se sabe qué pide.
+
+### Comprobado
+
+- `CambioDeClaseV284Test` (núcleo): con puntos sin gastar no va con el Maestro del Caballero, y gastados sí; el Marco que pide gastar
+  (por código o por texto) hace esperar y gastar también al Aprendiz, y sin que nadie lo pida los puntos no frenan el primer cambio; la
+  pregunta del juego: sí a la del cambio a su clase, no a otra clase, a desistir o a un «Confirma?» suelto, sí al renacer; en la sesión,
+  como llega del servidor: el nivel de clase que vuelve a 1 hablando con el Maestro es la clase nueva (sin el aspecto); el aspecto 0x00c3
+  también; la ventana de confirmación se contesta en la visita (sí y no) y fuera de ella solo se anota; si no cambia, queda lo que dijo
+  el Maestro.
+- Las de antes del cambio de clase (`CambioDeClaseTest`, `RenacimientoTest`), sin cambios. Todo el núcleo: 229 archivos de prueba, 1.362
+  pruebas, sin fallas.
+
+## El grupo se arma aunque el juego no deje el nombre (v1.285, 19-dic-2026)
+
+**Pedido** (Angel): «No se están haciendo los grupos, cambio el nombre y tampoco, entro manualmente y no se hacen los grupos».
+
+### Lo que había
+
+- El líder pedía crear el grupo cada 30 s con el mismo nombre (dos veces como la ventana de grupos del juego y después, para siempre, con el
+  paquete clásico) y **no leía lo que contestaba el juego**: ni `ZC_ACK_MAKE_GROUP` (250, la respuesta al paquete clásico) ni el resultado
+  de `criar` en `ZC_RAGIDLE_LFG_RESULTADO` (4072), que solo se copiaba a Actividad.
+- En el juego los nombres de grupo no se repiten (el cliente tiene el mensaje «ya existe un grupo con ese nombre») y un grupo sigue hasta
+  24 h aunque no quede nadie conectado (guía «Jogar em grupo»). Con un grupo viejo con el nombre del líder (el de antes de rehacerlo por el
+  nombre, o uno con un acompañante que quedó desconectado adentro), con el nombre de Tu grupo ya usado por otro jugador o con un nombre que el
+  juego no acepta (nota 1.1.9: los nombres ofensivos se rechazan también en el grupo), el líder repetía el mismo pedido para siempre y el
+  grupo no se armaba nunca. Cambiar el nombre en Tu grupo con el grupo armado lo empeoraba: el líder salía para rehacerlo y, si el nombre
+  nuevo tampoco se podía, se quedaba sin grupo.
+- Con la principal jugada a mano en el navegador, los acompañantes rechazaban la invitación del grupo con el nombre de Tu grupo (solo valía
+  para el líder en la app) y la de cualquier grupo que no saliera en la lista de grupos del juego, que no los trae todos («+N grupos fora da
+  lista»). El aviso de la app prometía que aceptaban la de su grupo «aunque se llame como sea».
+- Sin grupo no había dónde ver por qué: el diagnóstico solo decía quién faltaba en un grupo ya armado.
+
+### Lo que dice el juego
+
+- `ZC_ACK_MAKE_GROUP` (250, 3 bytes: resultado u8; `onPartyCreate` del cliente): 0 creado, 1 ya hay un grupo con ese nombre, 2 ya está en un
+  grupo, 3 en ese mapa no se puede. La tabla de tamaños de la app ya lo traía: llegaba y no se leía.
+- La ventana de grupos contesta a `criar` con `{acao: "criar", ok, motivo}`; el `motivo`, en portugués, es lo que muestra el juego.
+- Sin nombre, la ventana no manda `nome` y el juego usa el del personaje («Vazio usa o nome do seu personagem»).
+
+### Qué cambia
+
+**1. El líder lee la respuesta del juego** (`RespuestaAlCrear`), por los dos caminos (la misma respuesta por los dos cuenta una vez), y la
+dice en Actividad: «Grupo: el juego no dejó crear el grupo con «Los Pibes» (ya existe un grupo con ese nombre); lo creo con «Arkan»».
+
+**2. Si es por el nombre, prueba otro enseguida** (`CoordinadorDeGrupo.nombresParaCrear`), en este orden:
+- el que elegiste en Tu grupo (sin elegir, el del líder);
+- el del líder;
+- el primero con « 2» y con « 3» (cortado para que quepa en las 23 letras del juego).
+
+El nombre que el juego no dejó no se vuelve a pedir en 30 min. Si no deja ninguno, vuelve a empezar a los 30 s y dice que puedes elegir otro
+en Tu grupo. Dos pedidos con un nombre sin ninguna respuesta del juego también pasan al siguiente.
+
+**3. Cada nombre, por los dos caminos:** el primer pedido como la ventana del juego (privado, con contraseña) y el segundo con el paquete
+clásico. Antes, tras dos pedidos, el clásico para siempre.
+
+**4. Por otra razón** (en ese mapa no se puede), sigue con el mismo nombre cada 30 s y lo dice.
+
+**5. «Ya estoy en un grupo» sin que el estado lo muestre:** pide el estado; a la segunda, sale de ese grupo (cada 5 min como mucho y no en
+un mandado) y crea el suyo.
+
+**6. No rehace el grupo por el nombre elegido si el juego no lo dejó usar en la última media hora:** antes salía del grupo armado y se
+quedaba sin ninguno.
+
+**7. Con la principal en el navegador**, los acompañantes:
+- aceptan la invitación del grupo con el nombre que elegiste en Tu grupo;
+- la que no reconocen, ya con la lista de grupos del juego a la vista: la aceptan si el grupo de la principal no sale en la lista o sale sin
+  nombre (si no era el suyo, salen enseguida, como ya hacían en un grupo sin su líder); la rechazan si sale con otro nombre.
+
+**8. Dónde se ve:** en Ajustes › Tu grupo, debajo del nombre y en ámbar, por qué todavía no hay grupo («Todavía sin grupo: el líder lo pide
+con «Los Pibes 2» (3 pedidos); probó antes con «Los Pibes», «Arkan»») o, con el grupo armado, quién falta y por qué. En el diagnóstico,
+«Grupo · todavía sin grupo: …». Al soltar a la principal para jugarla a mano, lo que decía su sesión del grupo se borra.
+
+**9.** Crear como la ventana del juego sin nombre ya no manda `nome` vacío: lo deja fuera, como el juego.
+
+### Lo que queda (para Angel)
+
+- Si Tu grupo sigue diciendo «Todavía sin grupo», pásame ese texto o el diagnóstico: ahí está lo que contestó el juego.
+- El nombre con « 2» lo reconocen los tuyos porque los invita el líder desde la app. Con la principal en el navegador, pon en Tu grupo el
+  mismo nombre que le pongas al grupo en el juego, o créalo sin nombre (se llama como tu principal).
+
+### Comprobar en vivo
+
+- Con «Juntos en grupo», sin grupo: en Actividad «Grupo: creo el grupo privado «…»» y enseguida «Grupo: el juego creó el grupo «…»» o, si
+  no lo dejó, «Grupo: el juego no dejó crear el grupo con «…» (…); lo creo con «…»». En Ajustes › Tu grupo, mientras tanto, «Todavía sin
+  grupo: …».
+- Con la principal en el navegador: crear el grupo con el nombre de Tu grupo, invitarlos y que entren.
+
+### Comprobado
+
+- `GrupoSeArmaV285Test` (núcleo, 16 pruebas): la respuesta del paquete clásico con los números del cliente y en la tabla de tamaños; la de
+  la ventana de grupos y por qué no lo creó (el nombre, ya en un grupo, otra razón); crear sin nombre no manda `nome`; los nombres en orden y
+  sin pasarse de 23 letras; con el nombre en uso, el siguiente enseguida (y la respuesta repetida cuenta una vez); sin respuesta, cada nombre
+  por los dos caminos y después el siguiente; por el mapa, el mismo nombre; sin ninguno que sirva, desde el primero a los 30 s; al armarse,
+  de nuevo como el juego y con el primero que sirve; «ya en un grupo», salir a la segunda (no en un mandado); no rehacer con un nombre
+  rechazado; qué dice sin grupo; con la principal en el navegador, el nombre elegido y la invitación que no se reconoce; y contra un servidor
+  de grupos de mentira, el grupo se arma con el nombre del líder ocupado por un grupo viejo y con el nombre elegido ocupado por otro jugador.
+- `TuGrupoV282Test`, `GrupoV268Test`, `GrupoTest`, `RevisionGrupoTest`, `InvitacionesDeGrupoTest`, `CadaUnoV269Test` y las demás del
+  grupo, igual. El núcleo entero, con la v1.283 y la v1.284 de `main` adentro: 230 archivos de prueba, 1.378 pruebas, todas bien.
+- «Pruebas» en la rama: núcleo, app (pantallas y Robolectric), capturas y el APK, todo bien.
+
+## La Torre sin Fin de la 1.2.0 y la Navidad de Lutie (v1.286, 19-dic-2026)
 
 Adaptación de la sesión automática a la copia del cliente del 18-dic-2026 a las 13:04 UTC (cliente 2.0.0-20261218120758, wiki
 858f562d4e, motor contenido 279, código 0aaa8c1f24, nota de parche 1.2.0 «O Natal Perdido de Lutie»). Empezó como v1.276; `main` usó
-ese número y los siguientes, y esta trae adentro hasta la v1.280.
+ese número y los siguientes, y esta trae adentro hasta la v1.285. Con la copia del 18-dic a las 22:13 UTC (cliente 2.0.0-20261218151453),
+sin cambios en el juego.
 
 ### Qué cambió en el juego
 
@@ -10586,6 +10936,19 @@ en la ventana del evento (`NatalDeLutie`, `CampanasDeLutie`):
 - En Actividad: «Navidad: reclamo …», «Navidad: canjeo … por N Campanas (tengo M).», «Navidad: … es tuyo; llega por el correo.» y, si
   el servidor no quiere, «Navidad: no pude …». Lo último también sale en el diagnóstico, con lo del correo y los eventos.
 
+### Las herramientas: tres paquetes que no se veían
+
+Con la v1.284 la app empezó a contestar la confirmación del Maestro de la clase con `CZ_RAGIDLE_CONFIRMAR` (4050), y
+`adaptar.py --bajar` lo marcó como «ya no está» (rompe la conexión). No era cierto: el cliente lo tiene, con el mismo número y la
+misma forma (id de 4 bytes y la respuesta). `protocolo()` de `cliente-del-juego.py` solo leía los CZ con `build=function(){…}`, y
+tres vienen con nombre, `build=function build(){…}`: `CONFIRMAR` (4050), `PEDIR_GRUPO` (4045) y `GRUPO_ACAO` (4043). Ya venían así en
+el cliente anterior.
+
+- `cliente-del-juego.py` los lee también con nombre. La copia siguiente los anotará como «Paquetes del cliente (CZ) nuevos»: no lo son
+  para el juego, solo para `protocolo.json`.
+- `adaptar.py` completa los CZ de `protocolo.json` con los del `Online.js` de la copia, así la copia de ahora tampoco da la falsa
+  alarma.
+
 ### Lo que queda para Angel
 
 - Comprobar en vivo, desde las 18:00 de Brasilia del 18-dic: que el estado llega, que reclama y que el canje llega por el correo.
@@ -10593,11 +10956,11 @@ en la ventana del evento (`NatalDeLutie`, `CampanasDeLutie`):
 
 ### Comprobado
 
-- `TorreNatalV281Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
-- `NatalDeLutieV281Test` (núcleo, 6 pruebas): los pedidos como el cliente; lo listo, como `todosOsPremiosProntos` (sin días repetidos ni
+- `TorreNatalV286Test` (núcleo): la duración, la ventana y desde qué hora no empieza.
+- `NatalDeLutieV286Test` (núcleo, 6 pruebas): los pedidos como el cliente; lo listo, como `todosOsPremiosProntos` (sin días repetidos ni
   inválidos), y que los otros eventos siguen aparte; reclamar una vez; el canje del más barato que alcanza, de a uno; lo rechazado; el
   canje hecho; sin Campanas, con el evento cerrado o pasado el 10-ene, nada.
-- El núcleo entero en la sesión: 222 clases de prueba, 1.303 pruebas, todas bien.
+- El núcleo entero en la sesión, con la v1.285 de `main` adentro: 232 clases de prueba, 1.386 pruebas, todas bien.
 - `TorreTest`: las horas y los textos nuevos, y la ventana `regras.serverSave` de 10:30 a 12:00 UTC.
 - `BalanceV206Test` y `AdaptacionV273Test`: el motor 279.
 - En «Pruebas» (corrida 50340042394, antes de mezclar la v1.280 de `main`): el núcleo, las pruebas de la app (pantallas y

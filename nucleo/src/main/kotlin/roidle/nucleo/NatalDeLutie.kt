@@ -4,7 +4,7 @@ import org.json.JSONObject
 import kotlin.random.Random
 
 /**
- * La Navidad Perdida de Lutie (juego 1.2.0, del 18-dic-2026 a las 18:00 de Brasilia al 03-ene-2027; app v1.281, Angel: «Ok hazlo»).
+ * La Navidad Perdida de Lutie (juego 1.2.0, del 18-dic-2026 a las 18:00 de Brasilia al 03-ene-2027; app v1.286, Angel: «Ok hazlo»).
  * Cazando (con Dormir no cuenta) avanza solo el Contrato del día, y cumplido paga Campanas de Lutie, que se canjean por los objetos de la
  * Colección hasta el 10-ene. El contrato no se acepta: avanza con la caza. Lo que la app hace sola es lo que el jugador tendría que
  * tocar en la ventana del evento: «Reclamar todo» y, con Campanas suficientes, canjear un objeto de la Colección. Nunca paga: ni el día

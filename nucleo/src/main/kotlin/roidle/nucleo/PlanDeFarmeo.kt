@@ -52,6 +52,11 @@ object PlanDeFarmeo {
          * pociones toma tiene que cargar las de cada viaje ([porViaje]).
          */
         val pesoLibre: Long? = null,
+        /**
+         * Si se buscan sus piezas (v1.281): con «Farmear el equipo» apagado en su ficha, caza con el grupo pero lo suyo no cuenta para elegir la
+         * salida ([piezas] vacío).
+         */
+        val buscaPiezas: Boolean = true,
     )
 
     /** Una pieza de la build de [quien] que no tiene y cae de monstruos; [razon]: por qué la quiere ([EquipoDeBuild.Objetivo]). */
@@ -201,7 +206,7 @@ object PlanDeFarmeo {
      * Las piezas de la build de [i] que no tiene, caen de monstruos y se pondría si cayeran ([EquipoDeBuild.paraFarmear]; el arma, si es de
      * los que no simulan su arma: [Integrante.apoyo] o una build de magia).
      */
-    fun piezas(i: Integrante, datos: DatosDelJuego): List<Pieza> =
+    fun piezas(i: Integrante, datos: DatosDelJuego): List<Pieza> = if (!i.buscaPiezas) emptyList() else
         EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo, fueraDeLaBuild = i.fueraDeLaBuild)
             .filter { datos.objeto(it.itemId)?.tipo != "Carta" }
             .map { Pieza(i.nombre, it.itemId, EquipoDeBuild.nombreConRanuras(datos.objeto(it.itemId), it.itemId), it.razon) }

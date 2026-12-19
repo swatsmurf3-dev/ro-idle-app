@@ -19,6 +19,8 @@ object GrupoPaquetes {
     const val ZC_RESPUESTA_INVITACION_CLASICA = 0x00fd
     /** Si este personaje rechaza las invitaciones por nombre: u8 (1 = las rechaza). */
     const val ZC_CONFIG_INVITACIONES = 0x02c9
+    /** Lo que contesta el juego al crear un grupo con el paquete clásico: resultado u8 ([RespuestaAlCrear]; v1.285). */
+    const val ZC_ACK_MAKE_GROUP = 0x00fa
 
     private fun json(id: Int, o: JSONObject): ByteArray {
         val b = o.toString().toByteArray(Charsets.UTF_8)
@@ -43,9 +45,13 @@ object GrupoPaquetes {
      * invitar a este personaje por nombre: quien lo intenta recibe el rechazo (v1.210).
      */
     fun recibirInvitaciones(si: Boolean): ByteArray = accion(JSONObject().put("acao", "preferencias").put("convites", si))
-    /** Crear grupo como la ventana de grupo del juego (privado, con contraseña: solo entran los invitados). */
+    /**
+     * Crear grupo como la ventana de grupo del juego (privado, con contraseña: solo entran los invitados). Sin nombre, como el juego: no lo
+     * manda y el juego usa el del personaje (v1.285).
+     */
     fun crearComoElJuego(nombre: String, senha: String, diferencia: Int = 15): ByteArray =
-        json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "criar").put("privado", true).put("senha", senha).put("diferenca", diferencia).put("nome", nombre))
+        json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "criar").put("privado", true).put("senha", senha).put("diferenca", diferencia)
+            .apply { NombreDelGrupo.limpio(nombre).takeIf { it.isNotEmpty() }?.let { put("nome", it) } })
     fun irAlLider(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "teleportar"))
     /** Ponerle contraseña al grupo (privado), como el candado de la ventana de grupos del juego. */
     fun contrasena(senha: String): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "privacidade").put("privado", true).put("senha", senha))
@@ -213,6 +219,50 @@ object RespuestaAInvitacion {
     } catch (e: Exception) { null }
 }
 
+/**
+ * Lo que contesta el juego al crear un grupo (v1.285). Con el paquete clásico, [GrupoPaquetes.ZC_ACK_MAKE_GROUP] con un número (los del cliente
+ * del juego: 0 creado, 1 ya hay un grupo con ese nombre, 2 ya está en un grupo, 3 en ese mapa no se puede); como la ventana de grupos del juego,
+ * ZC_RAGIDLE_LFG_RESULTADO (4072) con `acao: criar`, `ok` y, si no se pudo, el `motivo` en portugués. Antes la app no lo leía: con el nombre en
+ * uso (los nombres de grupo no se repiten, y un grupo sigue hasta 24 h aunque no quede nadie conectado) el líder lo volvía a pedir cada 30 s con
+ * el mismo nombre y el grupo no se armaba nunca.
+ */
+object RespuestaAlCrear {
+    const val CREADO = 0
+    const val NOMBRE_EN_USO = 1
+    const val YA_EN_UN_GRUPO = 2
+    const val MAPA_NO_DEJA = 3
+
+    fun texto(codigo: Int): String = when (codigo) {
+        CREADO -> "grupo creado"
+        NOMBRE_EN_USO -> "ya existe un grupo con ese nombre"
+        YA_EN_UN_GRUPO -> "ya estoy en un grupo"
+        MAPA_NO_DEJA -> "en este mapa no se puede crear un grupo"
+        else -> "el juego contestó $codigo"
+    }
+
+    /** El número del paquete clásico; null si no se puede leer. */
+    fun leer(p: Fragmento.Paquete): Int? = try { p.lector(variable = false).u8() } catch (e: Exception) { null }
+
+    /** Lo que contestó la ventana de grupos al crear: [ok] y, si no, el [motivo] tal como lo dice el juego. */
+    data class DeLaVentana(val ok: Boolean, val motivo: String)
+
+    /** ZC_RAGIDLE_LFG_RESULTADO: lo que contestó a `criar`, o null si es la respuesta a otra cosa. */
+    fun deLaVentana(json: String): DeLaVentana? = try {
+        val o = JSONObject(json)
+        if (o.optString("acao") != "criar") null
+        else DeLaVentana(o.optBoolean("ok", true), listOf("motivo", "texto").map { o.optString(it).trim() }.firstOrNull { it.isNotEmpty() && it != "null" }.orEmpty())
+    } catch (e: Exception) { null }
+
+    private val YA_EN_GRUPO = Regex("j[aá]\\s+(est[aá]|faz\\s+parte|tem|participa|pertence)[^.]{0,24}grupo", RegexOption.IGNORE_CASE)
+    private val POR_EL_NOMBRE = Regex("\\bnome\\b|j[aá]\\s+existe|em\\s+uso|ofens|inv[aá]lid|proibid|impr[oó]pri|n[aã]o\\s+permitid|outro\\s+nome", RegexOption.IGNORE_CASE)
+
+    /** ¿El motivo dice que ya está en un grupo? («Você já está em um grupo.») */
+    fun porEstarEnGrupo(motivo: String): Boolean = YA_EN_GRUPO.containsMatchIn(motivo)
+
+    /** ¿El motivo es el nombre? (en uso, ofensivo, inválido…; el juego lo dice en portugués) */
+    fun porElNombre(motivo: String): Boolean = !porEstarEnGrupo(motivo) && POR_EL_NOMBRE.containsMatchIn(motivo)
+}
+
 /** El lugar de un personaje es mapa + canal: el juego escribe el canal en el mapa («@c2») o en un campo aparte. */
 object Lugar {
     fun base(mapa: String) = mapa.removeSuffix(".gat").substringBefore('@').lowercase()
@@ -232,6 +282,8 @@ data class EstadoDeGrupo(
     val diferenciaEntrada: Int? = null,
     /** «Convites» de este personaje en la ventana Grupo del juego: false = nadie lo puede invitar por nombre; null = el juego no lo dijo. */
     val aceptaInvitaciones: Boolean? = null,
+    /** Cómo se llama el grupo (`grupo.nome`, el título de la ventana Grupo del juego; v1.282). Vacío = el juego no lo dijo. */
+    val nombre: String = "",
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
     /** Diferencia de nivel entre el más alto y el más bajo (0 si el juego no dio niveles). */
@@ -265,9 +317,26 @@ data class EstadoDeGrupo(
                 miembros, g?.takeIf { it.has("exp") }?.optInt("exp"), g?.takeIf { it.has("itens") }?.optInt("itens"),
                 chama, o.optString("recado").takeIf { it != "null" } ?: "", probs,
                 rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla, diferencia,
-                eu?.takeIf { it.has("aceitaConvites") && !it.isNull("aceitaConvites") }?.optBoolean("aceitaConvites"))
+                eu?.takeIf { it.has("aceitaConvites") && !it.isNull("aceitaConvites") }?.optBoolean("aceitaConvites"),
+                g?.takeIf { it.has("nome") && !it.isNull("nome") }?.optString("nome")?.trim().orEmpty())
         } catch (e: Exception) { null }
     }
+}
+
+/**
+ * El nombre del grupo (v1.282, Angel: «quisiera poder seleccionar el nombre del grupo»). Como la ventana «Criar grupo» del juego: «Nome do
+ * grupo», hasta [MAX] letras, y vacío usa el nombre del personaje que lo crea. El juego no deja cambiarle el nombre a un grupo ya armado (no
+ * hay acción para eso): el líder lo rehace ([CoordinadorDeGrupo]).
+ */
+object NombreDelGrupo {
+    /** Lo que deja escribir el juego («maxlength=23» en «Nome do grupo»). */
+    const val MAX = 23
+
+    /** Sin espacios de más y cortado como lo corta el juego. */
+    fun limpio(nombre: String): String = nombre.trim().replace(Regex("\\s+"), " ").take(MAX).trim()
+
+    /** El nombre con que se crea: el [elegido] o, vacío, el del [lider]. */
+    fun para(elegido: String, lider: String): String = limpio(elegido).ifEmpty { limpio(lider) }
 }
 
 /** Grupo entre tus cuentas: quién es el líder (nombre de su personaje) y quiénes son los tuyos. */
@@ -298,6 +367,11 @@ data class ConfigDeGrupo(
      * bot del juego se va con el líder). Con un grupo de otros jugadores no se mete. Va con [activo] en false.
      */
     val independiente: Boolean = false,
+    /**
+     * El nombre del grupo que elegiste en la app (v1.282, Ajustes › Tu grupo); vacío = el del líder, como la ventana «Criar grupo» del juego
+     * («Vazio usa o nome do seu personagem»). Ver [NombreDelGrupo].
+     */
+    val nombre: String = "",
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -328,7 +402,12 @@ data class ConfigDeGrupo(
 class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     sealed class Accion {
         object PedirEstado : Accion()
-        data class Crear(val nombre: String) : Accion()
+        /**
+         * Crear el grupo con [nombre]: [comoElJuego], como la ventana de grupos del juego (privado, con contraseña); si no, con el paquete
+         * clásico. Con cada nombre, el primer pedido como el juego y el siguiente con el clásico (v1.285: antes, tras dos pedidos, el clásico
+         * para siempre).
+         */
+        data class Crear(val nombre: String, val comoElJuego: Boolean = true) : Accion()
         data class Invitar(val nombre: String) : Accion()
         data class ReglaExp(val repartir: Boolean) : Accion()
         data class ReglaDiferencia(val niveles: Int) : Accion()
@@ -488,9 +567,28 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
 
     /** El juego dijo que [nombre] no está en línea: no invitarlo en 10 min (y no retrasar a los demás). */
     fun noEstaEnLinea(nombre: String, ahora: Long) { desconectados[nombre.trim().lowercase()] = ahora }
-    /** Cuántas veces se intentó crear el grupo (las primeras como el juego; luego el paquete clásico). */
+    /** Cuántas veces seguidas se pidió crear el grupo, con cualquier nombre (vuelve a cero al estar en uno). */
     var intentosCrear = 0
         private set
+    /**
+     * Los nombres con que el juego no dejó crear el grupo (v1.285: ya hay uno con ese nombre, no lo acepta, o dos pedidos sin respuesta) y desde
+     * cuándo: el líder prueba con el siguiente de [nombresParaCrear] y no vuelve a ese en 30 min (el grupo que lo tenía pudo deshacerse).
+     */
+    private val nombresRechazados = LinkedHashMap<String, Long>()
+    /** El nombre del último pedido de crear el grupo, cuántas veces seguidas se pidió con él y cuántas el juego no contestó nada. */
+    private var creandoCon = ""
+    private var pedidosConEseNombre = 0
+    private var sinRespuesta = 0
+    /** El juego dijo «ya está en un grupo» sin que su estado lo muestre: cuántas veces seguidas y cuándo se salió de ese grupo la última vez. */
+    private var yaEnGrupoSinVerlo = 0
+    private var ultimaSalidaFantasma = Long.MIN_VALUE / 2
+    /** Lo último que contestó el juego al pedir crear el grupo, en palabras, a qué nombre y cuándo (para el diagnóstico y Tu grupo; v1.285). */
+    var respuestaAlCrear: String = ""
+        private set
+    private var respuestaAlCrearCon = ""
+    private var respuestaAlCrearEn = Long.MIN_VALUE / 2
+    /** Se dejó un nombre porque el juego no contestó a dos pedidos con él (hasta que conteste algo). */
+    private var callado = false
     private var ultimaLlamada = Long.MIN_VALUE / 2
     private var mapaLlamado: String? = null
     private var destinoExterno = ""
@@ -506,6 +604,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private var ultimaSalida = Long.MIN_VALUE / 2
     private var fallosIr = 0
     private var esperarIrHasta = 0L
+    /** El nombre que elegiste con que ya se intentó rehacer el grupo, cuántas veces y cuándo la última (v1.282). */
+    private var rehacerCon = ""
+    private var rehechos = 0
+    private var ultimoRehacer = Long.MIN_VALUE / 2
 
     /** El juego no dejó teletransportarse al líder («não é possível teleportar…»). */
     fun falloIrAlLider(ahora: Long) { fallosIr++; if (fallosIr >= 4) { fallosIr = 0; esperarIrHasta = ahora + 300_000; avisoIr = true } }
@@ -518,10 +620,110 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun forzarLlamada() { ultimaLlamada = Long.MIN_VALUE / 2; mapaLlamado = null; ultimoPedido = 0 }
 
     /**
-     * Nombre con el que el líder crea el grupo: el de su personaje, así los miembros reconocen la invitación (v1.268: antes
-     * «RO Idle Nombre», que los demás jugadores ven en la lista de grupos; esos se siguen reconociendo, [nombreViejo]).
+     * Nombre con el que el líder crea el grupo: el que elegiste en la app (v1.282, [ConfigDeGrupo.nombre]) o, sin elegir, el de su personaje,
+     * así los miembros reconocen la invitación (v1.268: antes «RO Idle Nombre», que los demás jugadores ven en la lista de grupos; esos se
+     * siguen reconociendo, [nombreViejo]).
      */
-    fun nombreDelGrupo(miNombre: String) = miNombre.trim().take(23)
+    fun nombreDelGrupo(miNombre: String) = NombreDelGrupo.para(config.nombre, miNombre)
+
+    /** Cómo se llama el grupo que la app crea a nombre de [quien], sin nombre elegido (el de su personaje, cortado como lo corta el juego). */
+    private fun nombreDe(quien: String) = NombreDelGrupo.limpio(quien)
+
+    /**
+     * Con qué nombres prueba el líder crear el grupo, en orden (v1.285): el que elegiste (o, sin elegir, el de su personaje), el de su personaje y
+     * el primero con « 2» y « 3». Los nombres de grupo no se repiten en el juego: si uno ya está en uso (un grupo viejo dura hasta 24 h aunque no
+     * quede nadie conectado, o es de otro jugador) o el juego no lo acepta, va el siguiente. Cada uno cabe en lo que deja el juego ([NombreDelGrupo.MAX]).
+     */
+    fun nombresParaCrear(miNombre: String): List<String> {
+        val base = nombreDelGrupo(miNombre)
+        val numerados = (2..3).map { n -> " $n".let { suf -> NombreDelGrupo.limpio(base.take(NombreDelGrupo.MAX - suf.length)) + suf } }
+        return (listOf(base, nombreDe(miNombre)) + numerados).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+    }
+
+    /** ¿El juego no dejó crear el grupo con [nombre] hace menos de 30 min? */
+    private fun rechazado(nombre: String, ahora: Long) = nombresRechazados[nombre.trim().lowercase()]?.let { ahora - it < 30 * 60_000L } == true
+
+    /** El próximo pedido de crear el grupo (v1.285): el primer nombre de [nombresParaCrear] que el juego no rechazó; si los rechazó todos, desde el primero. */
+    private fun pedidoDeCrear(ahora: Long, miNombre: String): Accion.Crear {
+        // Dos pedidos con el mismo nombre sin que el juego conteste nada (ni como la ventana del juego ni con el clásico): ese no sirve por ahora.
+        if (creandoCon.isNotEmpty() && sinRespuesta >= 2 && !rechazado(creandoCon, ahora)) { nombresRechazados[creandoCon.lowercase()] = ahora; callado = true }
+        nombresRechazados.entries.removeAll { ahora - it.value >= 30 * 60_000L }
+        val candidatos = nombresParaCrear(miNombre)
+        val nombre = candidatos.firstOrNull { !rechazado(it, ahora) } ?: run { nombresRechazados.clear(); candidatos.first() }
+        if (!nombre.equals(creandoCon, true)) { creandoCon = nombre; pedidosConEseNombre = 0; sinRespuesta = 0 }
+        creandoConDe = miNombre
+        pedidosConEseNombre++; sinRespuesta++; intentosCrear++
+        return Accion.Crear(nombre, comoElJuego = pedidosConEseNombre % 2 == 1)
+    }
+
+    /**
+     * Lo que contestó el juego al pedido de crear el grupo (v1.285), con el paquete clásico ([RespuestaAlCrear]) o como la ventana de grupos
+     * ([creado], [porElNombre], [yaEnGrupo] y el [motivo] en palabras). Si fue por el nombre, el siguiente pedido va enseguida con otro; si dice
+     * que ya está en un grupo, se pide el estado. Devuelve qué hacer (o nada) y qué decir en el registro.
+     */
+    fun alCrear(ahora: Long, creado: Boolean, porElNombre: Boolean, yaEnGrupo: Boolean, motivo: String): Pair<List<Accion>, String> {
+        val con = creandoCon
+        // La misma respuesta por los dos caminos (la ventana de grupos y el paquete clásico) cuenta una vez.
+        val clave = "$con|" + when { creado -> "creado"; yaEnGrupo -> "en-grupo"; porElNombre -> "nombre"; else -> "otro" }
+        if (clave == claveAlCrear && ahora - respuestaAlCrearEn in 0..3_000) return emptyList<Accion>() to ""
+        claveAlCrear = clave
+        sinRespuesta = 0; callado = false
+        val dijo = motivo.trim().trimEnd('.', ' ').ifBlank { "el juego no lo creó" }
+        respuestaAlCrear = if (creado) "" else dijo
+        respuestaAlCrearCon = con
+        respuestaAlCrearEn = ahora
+        if (creado) return listOf<Accion>(Accion.PedirEstado) to "Grupo: el juego creó el grupo" + (if (con.isNotEmpty()) " «$con»." else ".")
+        if (yaEnGrupo) {
+            yaEnGrupoSinVerlo++
+            return listOf<Accion>(Accion.PedirEstado) to "Grupo: el juego no creó el grupo ($dijo). Pido el estado del grupo."
+        }
+        if (porElNombre && con.isNotEmpty()) {
+            nombresRechazados[con.lowercase()] = ahora
+            val otro = nombresParaCrear(creandoConDe).firstOrNull { !rechazado(it, ahora) }
+            // Con otro nombre, el siguiente pedido va en unos segundos (no en los 30 s de entre pedidos).
+            if (otro != null) ultimoCrear = minOf(ultimoCrear, ahora - 25_000)
+            return emptyList<Accion>() to "Grupo: el juego no dejó crear el grupo con «$con» ($dijo); " +
+                (if (otro != null) "lo creo con «$otro»." else "no dejó ninguno de los nombres que pruebo; los vuelvo a probar en 30 s. Puedes elegir otro en Ajustes › Tu grupo.")
+        }
+        return emptyList<Accion>() to "Grupo: el juego no creó el grupo" + (if (con.isNotEmpty()) " «$con»" else "") + " ($dijo). Lo vuelvo a pedir en 30 s."
+    }
+    /** El personaje del líder con que se armaron los nombres del último pedido (para elegir el siguiente al contestar el juego). */
+    private var creandoConDe = ""
+    private var claveAlCrear = ""
+
+    /**
+     * Para el diagnóstico y Tu grupo (v1.285): por qué el líder todavía no tiene grupo, o null si no es el líder, si tiene grupo o si aún no lo
+     * pidió.
+     */
+    fun sinGrupo(ahora: Long, miNombre: String, estado: EstadoDeGrupo?): String? {
+        val c = config
+        if (!c.activo || miNombre.isBlank() || !c.soyLider(miNombre) || estado?.enGrupo == true || creandoCon.isEmpty()) return null
+        val rechazados = nombresRechazados.filter { ahora - it.value < 30 * 60_000L }.keys
+        // Lo que contestó a este nombre (lo de los anteriores ya lo dice «probó antes con»).
+        val dijo = respuestaAlCrear.takeIf { it.isNotEmpty() && respuestaAlCrearCon.equals(creandoCon, true) && ahora - respuestaAlCrearEn < 10 * 60_000L }
+        val antes = nombresParaCrear(miNombre).filter { it.lowercase() in rechazados && !it.equals(creandoCon, true) }
+        return "todavía sin grupo: el líder lo pide con «$creandoCon» (" + (if (intentosCrear == 1) "1 pedido" else "$intentosCrear pedidos") + ")" +
+            (if (dijo != null) "; el juego contestó: $dijo" else if (callado || sinRespuesta >= 2) "; el juego no contesta" else "") +
+            (if (antes.isNotEmpty()) "; probó antes con " + antes.joinToString(", ") { "«$it»" } else "")
+    }
+
+    /**
+     * El grupo armado se llama distinto del nombre que elegiste ([ConfigDeGrupo.nombre]; v1.282): el juego no deja cambiárselo, así que el líder
+     * sale (los tuyos salen solos de un grupo sin él), lo crea con ese nombre y los vuelve a invitar. Dos veces como mucho por nombre y cada
+     * 5 min (si el juego lo guarda de otra manera, no queda saliendo y entrando); no en medio de un mandado ni con el grupo trabado (yendo a la
+     * Torre sin Fin o adentro: [tic] con `trabado`). Sin nombre elegido, nada: el de siempre (el del líder o el de antes de la v1.268) sirve igual.
+     */
+    private fun rehacerPorElNombre(ahora: Long, estado: EstadoDeGrupo, ocupado: Boolean): Accion? {
+        val quiero = NombreDelGrupo.limpio(config.nombre)
+        val tiene = estado.nombre.trim()
+        if (quiero.isEmpty() || tiene.isEmpty() || tiene == quiero || ocupado || !estado.soyLider) return null
+        // El juego no dejó crearlo con ese nombre hace poco (v1.285): salir sería quedarse sin grupo para volver a crearlo con otro.
+        if (rechazado(quiero, ahora)) return null
+        if (rehacerCon != quiero) { rehacerCon = quiero; rehechos = 0 }
+        if (rehechos >= 2 || ahora - ultimoRehacer < 300_000) return null
+        rehechos++; ultimoRehacer = ahora; ultimaSalida = ahora; ultimoCrear = 0
+        return Accion.SalirDelGrupo("el grupo se llama «$tiene» y elegiste «$quiero»; el juego no deja cambiarle el nombre, así que lo vuelvo a crear", alDelLider = false)
+    }
 
     /** Cómo se llamaba el grupo de la app hasta la v1.267, cortado como lo corta el juego: el que ya está armado sigue sirviendo. */
     private fun nombreViejo(nombre: String) = "RO Idle $nombre".take(23)
@@ -546,8 +748,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     /**
      * [seguirAlLider] = false: no se va con el líder (ni con el teletransporte ni viajando), p. ej. mientras hace sola su prueba
      * de clase; lo demás del grupo sigue igual. Así sus cuentas (intentos, esperas) no cambian y al volver lo sigue enseguida.
+     * [trabado] (v1.282): el grupo no puede cambiar (la Torre sin Fin): no se rehace por el nombre.
      */
-    fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean, seguirAlLider: Boolean = true): List<Accion> {
+    fun tic(ahora: Long, miNombre: String, mapa: String, estado: EstadoDeGrupo?, ocupado: Boolean, seguirAlLider: Boolean = true,
+            trabado: Boolean = false): List<Accion> {
         val c = config
         if (c.independiente) return porSuCuenta(ahora, miNombre, estado, ocupado)
         if (!c.activo || miNombre.isBlank()) return emptyList()
@@ -613,12 +817,19 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 senhaPropia = null
                 diferenciaSolicitada = null
                 if (entrada?.lider?.equals(miNombre, true) == true) entrada = null
-                if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; intentosCrear++; out += Accion.Crear(nombreDelGrupo(miNombre)) }
+                // El juego dijo dos veces que ya está en un grupo y su estado no lo muestra (v1.285): salir de ese grupo que no se ve, para
+                // poder crear el suyo (cada 5 min como mucho).
+                if (yaEnGrupoSinVerlo >= 2 && !ocupado && ahora - ultimaSalidaFantasma >= 300_000) {
+                    yaEnGrupoSinVerlo = 0; ultimaSalidaFantasma = ahora; ultimaSalida = ahora; ultimoCrear = ahora - 25_000
+                    out += Accion.SalirDelGrupo("el juego dice que ya estoy en un grupo, pero no me lo muestra; salgo de ese para crear el mío", alDelLider = false)
+                    return out
+                }
+                if (ahora - ultimoCrear >= 30_000) { ultimoCrear = ahora; out += pedidoDeCrear(ahora, miNombre) }
                 return out
             }
-            // Ya hay grupo: el próximo que se cree vuelve a probar primero como la ventana del juego (con contraseña). Antes los intentos
-            // no volvían a cero y, tras dos grupos creados, todos salían con el paquete clásico, sin contraseña para entrar directo.
-            intentosCrear = 0
+            // Ya hay grupo: el próximo que se cree vuelve a probar primero como la ventana del juego (con contraseña), con el primer nombre que el
+            // juego no rechazó. Antes los intentos no volvían a cero y, tras dos grupos creados, todos salían con el paquete clásico.
+            intentosCrear = 0; creandoCon = ""; pedidosConEseNombre = 0; sinRespuesta = 0; yaEnGrupoSinVerlo = 0; respuestaAlCrear = ""
             // Estoy en un grupo que manda otro que ya no va a pasar la corona (desconectado o no es tuyo): salir y crear el mío.
             val jefe = estado.lider
             if (!estado.soyLider && jefe != null && !jefe.yo && (!jefe.online || !c.esMio(jefe.nombre)) && !ocupado && ahora - ultimaSalida >= 60_000) {
@@ -626,6 +837,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío", alDelLider = false)
                 return out
             }
+            // Se llama distinto del nombre que elegiste (v1.282): rehacerlo con ese nombre.
+            rehacerPorElNombre(ahora, estado, ocupado || trabado)?.let { out += it; return out }
             // Una solicitud por cambio: no insistir si el servidor rechaza o no confirma el rango.
             val rango = c.diferenciaEntrada
             if (estado.soyLider && rango != diferenciaSolicitada) {
@@ -831,7 +1044,23 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (meInvitoTuLider(miNombre, ahora)) return true
         // Tu líder juega en el navegador: su grupo se reconoce por la lista de grupos del juego (su nombre puede ser cualquiera).
         if (c.liderExterno && grupoDelLider?.let { g -> g.nombre.isNotBlank() && g.nombre.trim().equals(n, true) } == true) return true
+        // El nombre que elegiste para el grupo (v1.282), también con tu líder en el navegador (v1.285: ahí antes solo valía si el grupo salía en la
+        // lista de grupos del juego, y la invitación del grupo «Los Pibes» que armaste tú se rechazaba).
+        if (NombreDelGrupo.limpio(c.nombre).let { it.isNotEmpty() && it.equals(NombreDelGrupo.limpio(n), true) }) return true
         return nombraA(n, c.lider) || c.misPersonajes.any { !it.equals(miNombre, true) && nombraA(n, it) }
+    }
+
+    /**
+     * Con tu líder en el navegador (v1.285), la invitación que no se reconoce por el nombre, ya con la lista de grupos del juego a la vista: se
+     * acepta si el grupo de tu líder no sale en la lista (la del juego no los trae todos: «+N grupos fora da lista») o sale sin nombre, y se
+     * rechaza si sale con otro nombre (es la de otro grupo). Si no era el suyo, sale solo enseguida (está en un grupo sin tu líder). Antes se
+     * rechazaba siempre que no saliera en la lista, aunque el aviso de la app prometía aceptar la de su grupo «aunque se llame como sea».
+     */
+    fun aceptarSinReconocer(miNombre: String): Boolean {
+        val c = config
+        if (!c.activo || !c.liderExterno || c.soyLider(miNombre) || c.esAparte(miNombre)) return false
+        val g = grupoDelLider ?: return true
+        return g.nombre.isBlank()
     }
 
     /**
@@ -843,7 +1072,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     private fun nombraA(n: String, quien: String): Boolean {
         val q = quien.trim()
         if (q.isEmpty()) return false
-        if (n.equals(nombreDelGrupo(q), true) || n.equals(nombreViejo(q), true) || n.equals(q, true)) return true
+        if (n.equals(nombreDe(q), true) || n.equals(nombreViejo(q), true) || n.equals(q, true)) return true
         return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(q) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(n)
     }
 

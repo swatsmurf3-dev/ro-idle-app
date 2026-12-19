@@ -117,6 +117,15 @@ object Id {
     const val ZC_RAGIDLE_FILA_DA_PRACA = 4124
     /** «Você já pode evoluir de classe»: JSON v1 {destinos:[{nomePt, mestre, mapa, viagem}]} (ClassChangeNotice del cliente). */
     const val ZC_RAGIDLE_MUDANCA_DE_CLASSE = 4078
+    /**
+     * La ventana de confirmación del juego (v1.284): JSON {id, texto, sim, nao} (o del removedor de cartas, con `removedor`); se contesta con
+     * CZ (4050): id (u32) y la respuesta (u8: 1 sí, 0 no), como `RagidleConfirmarEngine` del cliente.
+     */
+    const val ZC_RAGIDLE_CONFIRMAR = 4049
+    const val CZ_RAGIDLE_CONFIRMAR = 4050
+    /** ZC_SPRITE_CHANGE (el aspecto, con el valor en un byte): el tipo 0 es la clase, como en ZC_SPRITE_CHANGE2 (0x01d7). */
+    const val ZC_SPRITE_CHANGE = 0x00c3
+    const val ZC_SPRITE_CHANGE2 = 0x01d7
     const val CZ_RAGIDLE_FILA_DA_PRACA = 4125
     const val ZC_RAGIDLE_ALBUM = 4123
     // El armazém de la Kafra (v1.207): las listas llegan como las de la mochila, con invType 2, entre SET (0x0b08) y RESULT (0x0b0b).
@@ -201,6 +210,8 @@ object Armar {
         json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", acao).put("id", id).apply { arma?.let { put("arma", it) } }.toString())
 
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
+    /** La respuesta a la ventana de confirmación del juego [id] (v1.284). */
+    fun czConfirmar(id: Long, si: Boolean): ByteArray = Escritor(7).u16(Id.CZ_RAGIDLE_CONFIRMAR).u32(id).u8(if (si) 1 else 0).bytes()
 
     /** CZ_RAGIDLE_CACA_ACAO (4058): un pedido JSON de la pestaña de caza (p. ej. `{acao:"praca", praca, passo}`). */
     fun czCacaAcao(json: String): ByteArray = json(Id.CZ_RAGIDLE_CACA_ACAO, json)

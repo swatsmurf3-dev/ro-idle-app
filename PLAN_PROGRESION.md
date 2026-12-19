@@ -18,20 +18,20 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo | v1.177–178, v1.244, v1.269, v1.274 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas; si el juego no deja el nombre, el líder prueba otro y Tu grupo dice por qué no hay grupo | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
 | Pieza nueva | Se refina en la mochila hasta superar a la puesta y entonces se pone | v1.184 |
-| Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar | v1.16x, v1.205 |
-| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando (o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten; las cartas del álbum van aparte, después de las misiones | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276, v1.277, v1.278 |
+| Clase | 1ª y 2ª clase solas (prueba, Mestre, build); entre varios NPCs con el nombre del Mestre, el de su lugar; no va con puntos de habilidad sin gastar si el cambio los pide, contesta la confirmación del juego y nota el cambio también por el nivel de clase | v1.16x, v1.205, v1.284 |
+| Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando, por turnos (una de cada uno; o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten; las cartas del álbum van aparte, después de las misiones | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276, v1.277, v1.278, v1.283 |
 | Praças | EXP y Zeny de a uno; la principal entra también con el piloto de misiones cazando (menos en una prueba de cambio de clase) | v1.13x, v1.280 |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
 | Codex | Gasta los puntos según el papel | v1.182 |
 | Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta), aparte de las misiones: después del pase y del piloto de misiones | v1.179, v1.274, v1.277 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
 | Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
-| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app); el APK sale solo si pasan sus pruebas | v1.204, v1.206 |
+| App | Se actualiza sola desde Releases (con la llave de GitHub); lo automático, en un solo lugar (Bot › Lo que hace la app), y en la ficha de cada uno lo suyo (se apaga para él solo); el APK sale solo si pasan sus pruebas | v1.204, v1.206, v1.281 |
 
 ---
 
@@ -832,6 +832,15 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 - ✓ v1.280 · **10.6 La principal, a sus plazas con el piloto de misiones** (Angel: «Sí, deja que la principal vaya a sus plazas»): entra
   aunque el piloto tenga algo, como los acompañantes, y la misión sigue al volver; solo una prueba de cambio de clase va primero
   (`LoDeCadaUno.pilotoYLaPlaza`). Detalle en `ESPECIFICACION.md`, sección v1.280.
+- ✓ v1.281 · **10.7 Lo que hace solo, elegido para cada uno** (Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre
+  cada uno que haga automáticamente»): en la ficha de cada uno, «Hace solo» con cada interruptor de Ajustes menos la Torre. El de Ajustes
+  manda (apagado ahí, nadie); encendido, cada uno lo hace salvo que se lo apagues en su ficha. Se guarda por nombre
+  (`LoQueHaceCadaUno`). Detalle en `ESPECIFICACION.md`, sección v1.281.
+- ✓ v1.285 · **10.8 El grupo se arma aunque el juego no deje el nombre** (Angel: «No se están haciendo los grupos, cambio el nombre y
+  tampoco»): el líder lee lo que contesta el juego al crear el grupo y, si el nombre está en uso o no lo acepta, prueba el siguiente (el del
+  líder, con « 2», « 3»); con la principal en el navegador, los tuyos aceptan la invitación del grupo con el nombre de Tu grupo; y Tu grupo
+  dice por qué todavía no hay grupo (`RespuestaAlCrear`, `CoordinadorDeGrupo.nombresParaCrear`). Detalle en `ESPECIFICACION.md`, sección
+  v1.285.
 
 ---
 

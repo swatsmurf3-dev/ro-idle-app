@@ -8,8 +8,8 @@ package roidle.nucleo
  * Cada acompañante tiene su propio [PilotoDeMisiones]: acepta, entrega, abre y cierra las escenas de su Historia, elige el arma de la
  * recompensa y compra lo suyo. Cuando le toca cazar, [deCaza] lo vuelve una misión de la principal («grupo:ranura:id»): el piloto de la
  * principal lleva al grupo a ese mapa, y el abate de cualquiera en el mismo mapa cuenta para las misiones de todos (wiki «Jogar em
- * grupo»). Nadie caza lo suyo solo. En la cola de la principal cada una va detrás de la misma de ella ([insertar]) y, tras cada paso de su
- * Historia, la de la principal cede el turno a las de ellos ([turnoDeLaHistoria]).
+ * grupo»). Nadie caza lo suyo solo. En la cola de la principal cada una va detrás de la misma de ella ([insertar]) y van por turnos
+ * ([cederTurno], v1.283): quien entrega una misión o un paso de su Historia pasa detrás de los demás, la principal también.
  */
 object MisionesDelGrupo {
     /** Un paso de la Historia de un acompañante, en el piloto de la principal. */
@@ -57,20 +57,29 @@ object MisionesDelGrupo {
         cola.add(id)
     }
 
+    /** De quién es [id] en la cola de la principal: [PRINCIPAL] o la ranura del acompañante («grupo:ranura:…»). */
+    const val PRINCIPAL = ""
+    fun dueno(id: String): String = if (id.startsWith("grupo:")) id.split(':', limit = 3).getOrNull(1).orEmpty() else PRINCIPAL
+
     /**
-     * La principal recibió un paso de su Historia: la suya pasa detrás de las de los acompañantes que el grupo tiene para cazar. Así les toca
-     * a ellos (la de la principal siempre tiene un paso más y no les dejaba turno) y la de cada uno vuelve detrás de la de ella al cambiar
-     * de paso: por turnos, un paso cada uno. true si cambió el orden.
+     * Por turnos en el grupo (v1.283; Angel: «que cuando estén en grupo y tengan misiones se ayuden respectivamente, no solo ayuden al
+     * líder a hacer las de él»). [dueno] terminó su turno (entregó una misión o un paso de su Historia): lo suyo que [mueve] pasa detrás
+     * de lo último de los demás, en el mismo orden. Así le toca al siguiente, una misión cada uno. Antes lo de los acompañantes iba al final
+     * de la cola y la principal, que toma misiones sola, siempre tenía otra delante: el grupo solo le hacía las suyas (los turnos eran solo
+     * de la Historia, v1.264). Lo que no [mueve] (lo de relleno, una prueba de clase) se queda donde está. true si cambió el orden.
      */
-    fun turnoDeLaHistoria(cola: MutableList<String>): Boolean {
+    fun cederTurno(cola: MutableList<String>, dueno: String, mueve: (String) -> Boolean = { true }): Boolean {
         val l = cola.toList()
-        val i = l.indexOf(PilotoDeMisiones.HISTORIA)
-        if (i < 0) return false
-        val ultima = l.indexOfLast { suya(it) == PilotoDeMisiones.HISTORIA }
-        if (ultima < i) return false
-        // La pantalla puede cambiar la cola en el medio: si ya no está (la vaciaste), nada; si ya no cabe ahí, al final (no se pierde).
-        if (!cola.remove(PilotoDeMisiones.HISTORIA)) return false
-        try { cola.add(ultima, PilotoDeMisiones.HISTORIA) } catch (_: IndexOutOfBoundsException) { cola.add(PilotoDeMisiones.HISTORIA) }
+        val suyos = l.filter { dueno(it) == dueno && mueve(it) }
+        if (suyos.isEmpty()) return false
+        val ancla = l.lastOrNull { dueno(it) != dueno && mueve(it) } ?: return false
+        // Ya está todo lo suyo detrás de lo de los demás: no cambia nada.
+        if (l.indexOf(suyos.first()) > l.indexOf(ancla)) return false
+        // La pantalla puede cambiar la cola en el medio: lo que ya no está no vuelve; si el ancla ya no está, al final (no se pierde).
+        val quedan = suyos.filter { cola.remove(it) }
+        if (quedan.isEmpty()) return false
+        val i = cola.indexOf(ancla)
+        try { if (i >= 0) cola.addAll(i + 1, quedan) else cola.addAll(quedan) } catch (_: IndexOutOfBoundsException) { cola.addAll(quedan) }
         return true
     }
 

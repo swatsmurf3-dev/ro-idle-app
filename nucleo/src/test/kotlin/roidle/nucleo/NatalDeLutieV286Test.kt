@@ -8,8 +8,8 @@ import org.junit.Test
 import java.time.Instant
 import kotlin.random.Random
 
-/** v1.281: la Navidad Perdida de Lutie (1.2.0): la app reclama las Campanas y las canjea por la Colección. */
-class NatalDeLutieV281Test {
+/** v1.286: la Navidad Perdida de Lutie (1.2.0): la app reclama las Campanas y las canjea por la Colección. */
+class NatalDeLutieV286Test {
     private val ahora = Instant.parse("2026-12-20T15:00:00Z").toEpochMilli()
 
     private fun cuerpo(b: ByteArray): JSONObject {

@@ -280,7 +280,7 @@ class Sesion(
     private val presencia = Presencia()
     /** Las misiones y baúles de los eventos con fecha (v1.211). */
     private val eventosDelJuego = RecogidaDeEventos()
-    /** La Navidad Perdida de Lutie (v1.281): reclamar las Campanas y canjearlas por la Colección. */
+    /** La Navidad Perdida de Lutie (v1.286): reclamar las Campanas y canjearlas por la Colección. */
     private val navidad = CampanasDeLutie()
     /** Lo último del correo, de la Presença y de los eventos, en palabras (para el diagnóstico). */
     val recogidas: List<String> get() = listOfNotNull(buzon.ultimo?.let { "Correo: $it" }, presencia.ultimo, eventosDelJuego.ultimo, navidad.ultimo)
@@ -639,6 +639,29 @@ class Sesion(
         contarVisitaDeClase()
         return null
     }
+
+    /** Las preguntas del juego ya anotadas (su id), para no repetir la línea. */
+    private val preguntasVistas = LinkedHashSet<Long>()
+
+    /**
+     * La ventana de confirmación del juego (ZC_RAGIDLE_CONFIRMAR, v1.284). Hablando con el Mestre la contesta la visita (sí, si es la del cambio);
+     * fuera de eso no es de nada que haga la app: se anota y no se contesta (como si quedara abierta en el juego).
+     */
+    private fun recibirPregunta(t: String) {
+        val o = try { org.json.JSONObject(t) } catch (e: Exception) { return }
+        if (o.has("removedor") || !o.has("id")) return
+        val id = o.optLong("id")
+        val texto = o.optString("texto").ifBlank { "Confirma?" }
+        val m = claseActiva?.takeIf { it.hablando }
+        if (m != null) { enviar(Armar.czConfirmar(id, m.pregunta(manos, texto))); return }
+        if (preguntasVistas.add(id)) {
+            if (preguntasVistas.size > 50) preguntasVistas.remove(preguntasVistas.first())
+            linea("El juego pregunta «${MandadoDeClase.limpiar(texto)}» (no es de nada que haga la app; no contesto).")
+        }
+    }
+
+    /** Los puntos de habilidad sin gastar (v1.284: el cambio de clase espera a gastarlos si los pide). */
+    val puntosDeHabilidad: Int get() = puntosHabilidad
 
     /** El servidor cambió la clase del personaje: nueva ficha (clase y nivel de clase 1) para que la app siga con su build. */
     private fun claseCambiada(job: Int) {
@@ -1310,6 +1333,29 @@ class Sesion(
     }
 
     /**
+     * Para el diagnóstico y Tu grupo (v1.285): si este personaje es el líder elegido y todavía no tiene grupo, por qué (con qué nombre lo pide y
+     * qué contestó el juego, [CoordinadorDeGrupo.sinGrupo]); vacío si tiene grupo; null si no es el líder.
+     */
+    fun porQueNoHayGrupo(): String? {
+        if (!configDeGrupo.activo) return null
+        val c = configEfectiva()
+        if (!c.soyLider(miNombre)) return null
+        grupo.config = c
+        return grupo.sinGrupo(ahora, miNombre, estadoGrupo).orEmpty()
+    }
+
+    /**
+     * Lo que contestó el juego al pedido de crear el grupo (v1.285), con el paquete clásico o como la ventana de grupos: lo anota el coordinador
+     * (si fue por el nombre, el siguiente pedido va con otro) y se dice en el registro.
+     */
+    private fun alCrearElGrupo(creado: Boolean, porElNombre: Boolean, yaEnGrupo: Boolean, motivo: String) {
+        grupo.config = configEfectiva()
+        val (acciones, texto) = grupo.alCrear(ahora, creado, porElNombre, yaEnGrupo, motivo)
+        if (texto.isNotEmpty()) linea(texto)
+        if (acciones.any { it == CoordinadorDeGrupo.Accion.PedirEstado }) enviar(GrupoPaquetes.pedirEstado())
+    }
+
+    /**
      * Mientras el grupo farmea el equipo cada uno en su zona (v1.223, [PlanDeFarmeo.Modo.SOLO]): el botín es de quien lo recoge («Quem
      * pega, fica»), para que la pieza que cae en la zona de cada uno sea suya. Al terminar, la regla que tengas elegida.
      */
@@ -1493,7 +1539,7 @@ class Sesion(
         // y tiraba esa config (las pociones compradas nunca llegaban a las listas del bot). Primero llega y la guarda; después el
         // grupo lo lleva con el líder.
         val ocupado = enMandado || canalPedido != null || muerteMapa != null || turnoDePraca != null || viajeConConfig
-        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado, seguirAlLider = !noSeguirAlLider)) {
+        for (a in grupo.tic(ahora, miNombre, mapaConCanal, estadoGrupo, ocupado, seguirAlLider = !noSeguirAlLider, trabado = torreActiva?.terminado == false)) {
             // Yendo a la Torre o adentro (v1.222) los 4 van juntos y el grupo queda trabado: nada de seguir, llamar, invitar, sacar, salir
             // ni pasar la corona (un grupo que cambia no puede entrar); solo pedir el estado.
             if (torreActiva?.terminado == false && a != CoordinadorDeGrupo.Accion.PedirEstado) continue
@@ -1503,13 +1549,14 @@ class Sesion(
             when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
             is CoordinadorDeGrupo.Accion.Crear -> {
-                // Como la ventana de grupo del juego (privado con contraseña); si dos intentos no lo crean, el paquete clásico.
-                if (grupo.intentosCrear <= 2) {
+                // Como la ventana de grupo del juego (privado con contraseña); con cada nombre, el segundo pedido con el paquete clásico. Lo que
+                // conteste el juego llega en ZC_RAGIDLE_LFG_RESULTADO o en ZC_ACK_MAKE_GROUP ([alCrearElGrupo]; v1.285).
+                if (a.comoElJuego) {
                     val senha = (100000..999999).random(AzarSeguro.random).toString() // v1.267: con el azar criptográfico
                     linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
                     grupo.creadoConContrasena(senha)
                     enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
-                } else { linea("Grupo: el juego no creó el grupo; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
+                } else { linea("Grupo: el juego no creó el grupo «${a.nombre}»; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
             }
             is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en bolsa común." else "para quien lo recoge.")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
             CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
@@ -2313,7 +2360,15 @@ class Sesion(
                         puntosHabilidad = par.valor.toInt(); avisarPuntos()
                     }
                     11 -> nivelBase = par.valor.toInt()
-                    55 -> nivelClase = par.valor.toInt()
+                    55 -> {
+                        val antes = nivelClase
+                        nivelClase = par.valor.toInt()
+                        // v1.284: hablando con el Mestre, el nivel de clase que vuelve a 1 es la clase nueva (aunque el aspecto no llegue).
+                        claseActiva?.takeIf { it.hablando && claseActual != it.destino.job && MandadoDeClase.cambioPorNivel(antes, nivelClase) }?.let {
+                            linea("Cambio de clase: mi nivel de clase volvió a 1 (era $antes): el Maestro ya me cambió de clase.")
+                            claseCambiada(it.destino.job)
+                        }
+                    }
                     22 -> expBaseSiguiente = par.valor
                     23 -> expClaseSiguiente = par.valor
                     20 -> zeny = par.valor
@@ -2454,7 +2509,7 @@ class Sesion(
                 val t = Leer.json(p)
                 val natal = try { org.json.JSONObject(t).let { if (NatalDeLutie.esDelNatal(it)) it else null } } catch (e: Exception) { null }
                 if (natal != null) {
-                    // La Navidad de Lutie (v1.281): lo listo se reclama y, con Campanas, se canjea la Colección.
+                    // La Navidad de Lutie (v1.286): lo listo se reclama y, con Campanas, se canjea la Colección.
                     val paso = when (val m = NatalDeLutie.leer(natal)) {
                         is NatalDeLutie.Estado -> navidad.alEstado(m, ahora)
                         is NatalDeLutie.Coleccion -> navidad.alColeccion(m, ahora)
@@ -2492,14 +2547,25 @@ class Sesion(
                     grupo.config = configEfectiva()
                     grupo.alVerGrupos(GrupoDeLaLista.leer(t), ahora)
                     invitacionPendiente?.let { inv ->
-                        if (grupo.aceptarInvitacion(inv.nombre, miNombre, System.currentTimeMillis())) contestarInvitacion(inv, true, "acepto (es el grupo de ${configDeGrupo.lider}).")
-                        else contestarInvitacion(inv, false, "no acepto: no es el grupo de ${configDeGrupo.lider}.")
+                        when {
+                            grupo.aceptarInvitacion(inv.nombre, miNombre, System.currentTimeMillis()) -> contestarInvitacion(inv, true, "acepto (es el grupo de ${configDeGrupo.lider}).")
+                            // Su grupo no sale en la lista (o sale sin nombre): se acepta y, si no era el suyo, sale enseguida (v1.285).
+                            grupo.aceptarSinReconocer(miNombre) -> contestarInvitacion(inv, true, "acepto: el grupo de ${configDeGrupo.lider} no sale con su nombre en la " +
+                                "lista de grupos del juego, así que puede ser este; si no lo es, salgo enseguida.")
+                            else -> contestarInvitacion(inv, false, "no acepto: el grupo de ${configDeGrupo.lider} se llama «${grupo.grupoDelLider?.nombre.orEmpty()}».")
+                        }
                     }
                 }
             }
-            4072 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_RESULTADO
+            4072 -> if (configDeGrupo.activo) Leer.json(p).let resultado@{ t -> // ZC_RAGIDLE_LFG_RESULTADO
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
                 val texto = o?.optString("texto")?.takeIf { it.isNotBlank() && it != "null" } ?: o?.optString("motivo")?.takeIf { it.isNotBlank() && it != "null" }
+                // Lo que contestó al crear el grupo (v1.285): si fue por el nombre, el líder prueba con otro.
+                RespuestaAlCrear.deLaVentana(t)?.let { r ->
+                    alCrearElGrupo(r.ok, !r.ok && RespuestaAlCrear.porElNombre(r.motivo), !r.ok && RespuestaAlCrear.porEstarEnGrupo(r.motivo),
+                        r.motivo.ifBlank { if (r.ok) "grupo creado" else "el juego no lo creó" })
+                    return@resultado
+                }
                 // El teletransporte al líder no se pudo: contarlo (tras dos, se viaja directo).
                 if (o?.optString("acao") == "teleportar" && o?.optBoolean("ok", true) == false || (texto?.contains("teleportar para o líder") == true && texto.startsWith("não"))) {
                     grupo.falloIrAlLider(ahora); cazarAlLlegar = null
@@ -2550,6 +2616,10 @@ class Sesion(
                         enviar(GrupoPaquetes.responderLlamada(pedido, true))
                     }
                 }
+            }
+            // Lo que contestó el juego al crear el grupo con el paquete clásico (v1.285; antes no se leía).
+            GrupoPaquetes.ZC_ACK_MAKE_GROUP -> if (configDeGrupo.activo) RespuestaAlCrear.leer(p)?.let { r ->
+                alCrearElGrupo(r == RespuestaAlCrear.CREADO, r == RespuestaAlCrear.NOMBRE_EN_USO, r == RespuestaAlCrear.YA_EN_UN_GRUPO, RespuestaAlCrear.texto(r))
             }
             // La respuesta del juego a una invitación (la recibe quien invitó) y si este personaje rechaza las invitaciones (v1.210).
             GrupoPaquetes.ZC_RESPUESTA_INVITACION, GrupoPaquetes.ZC_RESPUESTA_INVITACION_CLASICA ->
@@ -2626,10 +2696,11 @@ class Sesion(
             0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 armazemActivo?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
-            // ZC_SPRITE_CHANGE2: el tipo 0 es la clase. La propia (cuenta o personaje) = el cambio de clase se hizo.
-            0x01d7 -> try {
+            // ZC_SPRITE_CHANGE2 (y ZC_SPRITE_CHANGE, con el valor en un byte; v1.284): el tipo 0 es la clase. La propia (cuenta o personaje) = el
+            // cambio de clase se hizo.
+            Id.ZC_SPRITE_CHANGE2, Id.ZC_SPRITE_CHANGE -> try {
                 val r = p.lector(false); val quien = r.u32(); val tipo = r.u8()
-                val valor = if (p.datos.size >= 15) r.u32().toInt() else r.u16()
+                val valor = if (p.id == Id.ZC_SPRITE_CHANGE) r.u8() else if (p.datos.size >= 15) r.u32().toInt() else r.u16()
                 // Solo una clase de verdad y otra que la de ahora (v1.211): montado en el Peco el aspecto es otro número de la misma clase
                 // (13 = Cavaleiro, 21 = Templário, 4014, 4022) y los trajes del juego (boda, Navidad…) no son clases; antes cualquiera
                 // ponía el nivel de clase en 1.
@@ -2637,6 +2708,7 @@ class Sesion(
                 if (tipo == 0 && valor >= 0 && valor != claseActual && nueva != null && nueva != Trascendidas.nombre(claseActual) &&
                     (quien == gid || quien == (login?.aid ?: -1L) || quien == elegido?.gid)) claseCambiada(valor)
             } catch (e: FaltanBytes) {}
+            Id.ZC_RAGIDLE_CONFIRMAR -> recibirPregunta(Leer.json(p))
             Id.ZC_RAGIDLE_MUDANCA_DE_CLASSE -> DestinoDeClase.leer(Leer.json(p))?.let { d ->
                 destinosDeClase = d
                 if (d.isNotEmpty()) linea("El juego avisa que ya puede evolucionar de clase: " + d.joinToString(" · ") { "${CatalogoOficial.compartido?.traducir(it.nombre) ?: it.nombre} (${it.mestre?.let { m -> CatalogoOficial.compartido?.traducir(m) ?: m } ?: "Maestro"} en ${it.mapa})" } + ".")

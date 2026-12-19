@@ -298,6 +298,7 @@ object Preferencias {
         Autopiloto.reserva = x.getLong("ap_reserva", 50_000)
         Autopiloto.topeHoras = x.getFloat("ap_tope", 10f).toDouble()
         Autopiloto.progresionEquipo = x.getBoolean("ap_progresion_equipo",true)
+        apagadasCache = roidle.nucleo.LoQueHaceCadaUno.leer(x.getString("lo_de_cada_uno", null))
         Autopiloto.fueraDeLaBuild = x.getBoolean("ap_fuera_de_la_build", true)
         Autopiloto.refinoPorIgual = x.getBoolean("ap_refino_por_igual", false)
         Autopiloto.mejoraEquipoPct = x.getInt("ap_equipo_mejora",5).coerceIn(2,30)
@@ -419,6 +420,36 @@ object Preferencias {
     fun codexAutomatico(c: Context): Boolean = p(c).getBoolean("codex_automatico", true)
     fun guardarCodexAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("codex_automatico", v).apply() }
 
+    // ── Lo que hace solo cada uno (v1.281) ───────────────────────────────────────────────────────────
+
+    /**
+     * Lo que apagaste a cada personaje en su ficha (v1.281, [roidle.nucleo.LoQueHaceCadaUno]): nombre → interruptores. Se lee una vez y queda
+     * aquí (el servicio lo mira cada segundo y el autopiloto no tiene un Context).
+     */
+    @Volatile var apagadasCache: Map<String, Set<String>>? = null
+        private set
+    private fun apagadas(c: Context?): Map<String, Set<String>> = apagadasCache
+        ?: c?.let { roidle.nucleo.LoQueHaceCadaUno.leer(p(it).getString("lo_de_cada_uno", null)).also { m -> apagadasCache = m } }.orEmpty()
+    /** Lo que apagaste a [nombre] en su ficha (vacío = hace todo lo que está encendido en Ajustes). */
+    fun apagadasDe(c: Context?, nombre: String): Set<String> = apagadas(c)[roidle.nucleo.LoQueHaceCadaUno.clave(nombre)].orEmpty()
+    /** Todo lo apagado por personaje (para decir debajo de cada interruptor de Ajustes a quién se le apagó). */
+    fun apagadasDeTodos(c: Context?): Map<String, Set<String>> = apagadas(c)
+    /** Enciende ([hacer]) o apaga [parte] solo para [nombre]. */
+    @Synchronized fun guardarDeCadaUno(c: Context, nombre: String, parte: String, hacer: Boolean) {
+        val m = roidle.nucleo.LoQueHaceCadaUno.cambiar(apagadas(c), nombre, parte, hacer)
+        p(c).edit().putString("lo_de_cada_uno", roidle.nucleo.LoQueHaceCadaUno.escribir(m)).apply()
+        apagadasCache = m
+    }
+
+    /** El interruptor [parte] de Ajustes › Lo que hace solo, el de todos ([LoQueHaceLaApp.encendida]). */
+    fun general(c: Context, parte: String): Boolean = LoQueHaceLaApp.encendida(c, parte)
+
+    /**
+     * Si [nombre] hace solo [parte] (v1.281): encendido en Ajustes y no apagado en su ficha. Sin nombre todavía (no conectó), lo de Ajustes.
+     */
+    fun haceSolo(c: Context, parte: String, nombre: String): Boolean =
+        roidle.nucleo.LoQueHaceCadaUno.hace(general(c, parte), apagadasDe(c, nombre), parte)
+
     // ── Actualizaciones de la app (v1.204) ───────────────────────────────────────────────────────────
 
     /** «Actualizar sola»: bajar cada versión nueva apenas sale e instalarla en un momento tranquilo (por omisión, sí). */
@@ -469,7 +500,7 @@ object Preferencias {
     /** Grupo entre tus cuentas: activo, líder (vacío = el personaje principal), otros personajes tuyos y reparto de EXP. */
     fun grupo(c: Context): Grupo = p(c).let { x ->
         Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true), x.getInt("g_diferencia", 0).takeIf { it > 0 },
-            x.getBoolean("g_independientes", false)).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
+            x.getBoolean("g_independientes", false), x.getString("g_nombre", "")!!).also { expRepartidaCache = it.expRepartida; botinComunCache = it.botinComun }
     }
 
     /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */
@@ -479,15 +510,15 @@ object Preferencias {
 
     fun guardarGrupo(c: Context, g: Grupo) {
         p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).putBoolean("g_botin", g.botinComun).putInt("g_diferencia", g.diferenciaEntrada ?: 0)
-            .putBoolean("g_independientes", g.independientes).apply()
+            .putBoolean("g_independientes", g.independientes).putString("g_nombre", roidle.nucleo.NombreDelGrupo.limpio(g.nombre)).apply()
     }
 
     /**
      * [independientes] (v1.269): con el grupo apagado, los acompañantes igual se conectan y cada uno juega por su cuenta («Cada uno por su
-     * cuenta»); con el grupo encendido no cuenta.
+     * cuenta»); con el grupo encendido no cuenta. [nombre] (v1.282, Ajustes › Tu grupo): el nombre del grupo; vacío = el del líder.
      */
     data class Grupo(val activo: Boolean, val lider: String, val otros: String, val expRepartida: Boolean, val botinComun: Boolean = true, val diferenciaEntrada: Int? = null,
-                     val independientes: Boolean = false) {
+                     val independientes: Boolean = false, val nombre: String = "") {
         val otrosNombres: Set<String> get() = otros.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         /** Cómo juegan tus cuentas (v1.269). */
         val modo: roidle.nucleo.ModoDeJuego get() = roidle.nucleo.CadaUno.modo(activo, independientes)
