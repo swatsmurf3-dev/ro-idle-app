@@ -11424,3 +11424,5 @@ Esto ya estaba bien y no cambia:
     «Copiar cuentas»;
   - `CapturasTest` 70/70, con tres capturas nuevas: `00j-grupo-dos-grupos`, `11e-ajustes-cuentas-y-grupos` y
     `01g-personaje-de-otro-grupo`.
+- «Pruebas» en la rama, la corrida 50452673954 (con la v1.291 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
+  APK, todo bien.
