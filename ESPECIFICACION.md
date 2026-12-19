@@ -11026,3 +11026,45 @@ ya no sale en ámbar como algo que falta, ni el que juegas a mano: eso lo elegis
   1.390 pruebas, todas bien.
 - «Pruebas» en la rama, la corrida 50431094171 (antes de mezclar la v1.286) y la 50432123778 (con la v1.286 de `main` adentro): núcleo,
   app (pantallas y Robolectric), capturas y el APK, todo bien.
+
+## La 1.2.1 y la página de la Navidad en la wiki (v1.288, 19-dic-2026)
+
+Adaptación a la copia del cliente del 19-dic-2026 a las 02:52 UTC (cliente 2.0.0-20261219011734, wiki d13375ce9a, motor contenido
+281, código 285b916034, nota de parche 1.2.1), bajada en la sesión con `herramientas/cliente-del-juego.py` antes de que la copiara el
+workflow (Angel: «Al parecer hay una actualización»).
+
+### Qué cambió en el juego
+
+- **Catalizador de Runa** (1.2.1): la 25.ª lapidación seguida sin Legendaria da Legendaria; una Legendaria sigue Legendaria; la Poco
+  común no baja y la Rara baja como mucho a Poco común; con el valor máximo, avisa y no cobra. Los Catalizadores usados vuelven por el
+  correo (el zeny no). También: los nombres con letras especiales ya compran los Paquetes de Navidad, y una pieza libre con una carta
+  presa vuelve a ser libre al sacar la carta.
+- **Motor 281**: el estado Max Pain y las respuestas a ignorar en el chat (00d1 y 00d2). En los datos de la app no cambia ningún
+  número: solo la versión del motor y 16 textos de la traducción.
+- **La wiki explica la Navidad** («Natal 2026: O Natal Perdido de Lutie»), y confirma lo que hace la app desde la v1.286:
+  - el Contrato del día (derrotar entre 2.000 y 3.000 monstruos según el nivel más alto de la cuenta y recuperar 30 materiales) se
+    reclama en dos partes de 175 Campanas (la segunda, con 1 Galleta de Jengibre); completo y sin reclamar, sigue valiendo;
+  - los materiales del Presente Maligno (hasta 120 por día; desde el 21-dic, la Fábrica de Presentes los hace regalos) son un contador
+    del evento, no objetos de la mochila: la app no los puede vender ni guardar por error;
+  - las Campanas y la Colección son de la cuenta. Con dos personajes de la misma cuenta, el segundo puede ver «Navidad: no pude
+    reclamar…» de lo que ya reclamó el primero: no es un error;
+  - de la Colección, el título, el marco y los trajes quedan en la cuenta; lo demás llega por el correo al que lo canjeó (los otros
+    personajes pueden «Retirar» su copia: la app no lo hace).
+
+### Qué cambia en la app
+
+- `juego.json` con el motor 281, `catalogo-es.json` con la traducción de esta copia y los casos de `CatalogoOficialV242Test` rehechos.
+- `BalanceV206Test` y `AdaptacionV273Test`: el motor 281.
+- La app no lapida runas: la 1.2.1 no le cambia ninguna regla (lo devuelto llega por el correo, que ya retira).
+
+### Lo que queda para Angel
+
+- **Propuesta: la Galleta de Jengibre.** +20 % de EXP de base por 30 min, una a la vez, hasta el 10-ene; «o Bot não usa o Biscoito».
+  La app podría comerla sola al cazar (1 por día de la Parte 2, y hasta 3 por día en la Tienda de Campanas a 15 Campanas). No lo hace
+  todavía.
+- La copia del workflow (rama `cliente-del-juego`) todavía no tiene esta versión; cuando la copie, la sesión automática verá «Nada que
+  adaptar».
+
+### Comprobado
+
+- El núcleo entero en la sesión: 233 clases de prueba, 1.390 pruebas; fallaban solo las tres que fijan el motor, corregidas.
