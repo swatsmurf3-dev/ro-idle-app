@@ -684,6 +684,54 @@ class AppRealTest {
         }
     }
 
+    /**
+     * v1.293: otro de tus grupos caza lo del pase de todas (Angel: «Se supone que la app es para que todo se automatice»; hasta la v1.292 esperaba
+     * mientras iban con su líder). La ficha de la líder y la de la que la sigue dicen «Por el pase del grupo en …», en el pase de la que la sigue
+     * sale el monstruo que caza su grupo («El grupo caza …», no «Caza … para su pase») y en Mapas, «AHORA · POR EL PASE DEL GRUPO». Lo de una sola
+     * sigue como antes («Por su pase»).
+     */
+    @Test
+    fun otroGrupoCazaElPaseDeTodas() {
+        simularPrincipal()
+        val pase = roidle.nucleo.EstadoDelPase(1, 50, 0, 1000,
+            listOf(roidle.nucleo.MisionDelPase("v1", "x", 1002, 20, 5, false, true, false, true, "")), 0, null, null)
+        fun cuenta(ranura: Int, nombre: String) = Acompanante(ranura).apply {
+            this.nombre = nombre; mapa = "pay_fild01"; paso = Paso.CAZANDO; independiente = true; numeroDeGrupo = 2; this.pase = pase
+        }
+        val lumen = cuenta(1, "Lumen").apply {
+            lideraGrupo = true; mapaDeSuObjetivo = "pay_fild01"; tipoDeSuObjetivo = "PASE"; mobDeSuObjetivo = 1002; objetivoDelGrupo = true
+        }
+        val vesper = cuenta(0, "Vesper").apply { sigueA = 1 }
+        Acompanantes.lista.addAll(listOf(lumen, vesper))
+        try {
+            val (act, _) = abrir()
+            val ctl = act.controlador
+            ctl.refrescarYa(); esperar()
+            fun ficha(n: String) = ctl.vista.personajes.first { it.nombre == n }
+            val enElMapa = ficha("Lumen").frase
+            assertTrue(enElMapa, enElMapa.startsWith("Por el pase del grupo en "))
+            assertEquals(enElMapa, ficha("Vesper").frase)
+            assertEquals("Poring", ficha("Vesper").pase?.cazando)
+            assertFalse("lo caza su grupo", ficha("Vesper").pase!!.solo)
+            assertFalse(ficha("Lumen").pase!!.solo)
+            assertEquals("AHORA · POR EL PASE DEL GRUPO", ctl.ahoraMapa(ficha("Lumen").clave)?.porQue)
+            assertEquals("AHORA · POR EL PASE DEL GRUPO", ctl.ahoraMapa(ficha("Vesper").clave)?.porQue)
+            // La que la sigue en otro mapa (fue a la tienda): no.
+            vesper.mapa = "payon"
+            ctl.refrescarYa(); esperar()
+            assertFalse(ficha("Vesper").frase.startsWith("Por el pase del grupo"))
+            // Lo de ella sola, como antes; a la que la sigue no le toca.
+            vesper.mapa = "pay_fild01"; lumen.objetivoDelGrupo = false
+            ctl.refrescarYa(); esperar()
+            assertTrue(ficha("Lumen").frase, ficha("Lumen").frase.startsWith("Por su pase en "))
+            assertTrue(ficha("Lumen").pase!!.solo)
+            assertNull(ficha("Vesper").pase?.cazando)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Acompanantes.lista.clear()
+        }
+    }
+
     @Test
     fun principalSimuladaRecorreTodo() {
         simularPrincipal()
@@ -1058,6 +1106,41 @@ class AppRealTest {
             nav.cuentas = true; esperar(600)
             nav.cuentas = false; nav.cuentaAbierta = null; esperar()
             assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * La Torre sin Fin la sube cualquiera de tus grupos que tenga 4 (v1.293): el aviso de debajo del interruptor mira todos los grupos. Hasta
+     * la v1.293 solo miraba el primero, y un Grupo 2 de 4, que sí sube, salía como «Grupo 1 tiene 2». Con tres grupos los nombra a todos.
+     */
+    @Test
+    fun laTorreMiraTodosLosGrupos() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        try {
+            Preferencias.guardarUsarTorre(ctx, true)
+            listOf("Arkan", "Bruma", "Vesper", "Lumen", "Rion", "Sela").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val (act, _) = abrir()
+            val c = act.controlador
+            fun torre() = c.also { it.refrescarYa() }.vista.botApp.partes.first { it.clave == "torre" }.ultimo
+
+            // Las seis en el Grupo 1: no es de 4.
+            assertEquals("Encendido · Grupo 1 tiene 6: la Torre pide un grupo de exactamente 4", torre())
+            // Cuatro al Grupo 2: ese la sube.
+            (2..5).forEach { c.grupoDeCuenta(it, 2) }
+            assertEquals("Encendido · empieza al conectar", torre())
+            // Una de vuelta al Grupo 1: ninguno tiene 4.
+            c.grupoDeCuenta(5, 1)
+            assertEquals("Encendido · Grupo 1 tiene 3 y Grupo 2 tiene 3: la Torre pide un grupo de exactamente 4", torre())
+            // Tres grupos de 2, uno con su nombre.
+            c.nombreDeGrupo(2, "Los de Payon")
+            c.grupoDeCuenta(4, 3); c.grupoDeCuenta(5, 3)
+            assertEquals("Encendido · Grupo 1 tiene 2, Los de Payon tiene 2 y Grupo 3 tiene 2: la Torre pide un grupo de exactamente 4", torre())
+            // Sin grupo armado.
+            (0..5).forEach { c.grupoDeCuenta(it, roidle.app.ui.TusGruposVista.SOLA) }
+            assertEquals("Encendido · todas juegan solas: la Torre pide un grupo de 4 (ármalo en Ajustes › Cuentas y grupos)", torre())
         } finally {
             limpiarCuentas()
         }

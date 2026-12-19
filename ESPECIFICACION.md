@@ -11394,8 +11394,8 @@ Esto ya estaba bien y no cambia:
 
 - **Pase, cartas y equipo de los otros grupos.** Mientras una cuenta va con un grupo que no es el del autopiloto, su pase, sus cartas y su
   equipo esperan. Sí se cazan sus misiones y las del Eden, porque las lleva su líder. Propuesta: que la líder de cada grupo también las
-  cace por turnos, como el primer grupo. Dime si lo quieres.
-- **La Torre sin Fin** es del grupo del autopiloto.
+  cace por turnos, como el primer grupo. Dime si lo quieres. (Hecho en la v1.293.)
+- **La Torre sin Fin** es del grupo del autopiloto. (No era así: ver la v1.293.)
 - **Para dejar un grupo en un mapa**, fíjaselo a su líder en Mapas.
 - **Con el líder en el navegador**, todas van con él mientras tanto. Lo que elijas en Cuentas y grupos vale cuando conectes en la app.
 - **Los monstruos por hora** en AHORA de la líder de otro grupo son los que mide su cuenta.
@@ -11426,3 +11426,103 @@ Esto ya estaba bien y no cambia:
     `01g-personaje-de-otro-grupo`.
 - «Pruebas» en la rama, la corrida 50452673954 (con la v1.291 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
+
+## El pase, las cartas y el equipo de cada grupo (v1.293, 19-dic-2026)
+
+**Pedido** (Angel, sobre lo que quedó de la v1.292): «¿A qué te refieres a que una cuenta va en un grupo que no es del autopiloto? Se
+supone que la app es para que todo se automatice». Es la decisión 11 de `PLAN_PROGRESION.md`.
+
+### Lo que pasaba
+
+En todos los grupos la app ya elegía el mapa del grupo y movía a todas. También repartía quién cura y quién ataca, hacía las misiones
+(también las del Eden), compraba, vendía, guardaba en el almacén, refinaba, comía y subía de clase.
+
+Lo que no hacía en los grupos 2 y 3 era cazar a propósito tres cosas: el monstruo del Pase de Batalla, las cartas del Álbum y las piezas
+de la build. Mientras una cuenta iba con la líder de otro grupo, eso esperaba. La líder lo soltaba: «lleva su grupo: el mapa es el del
+grupo».
+
+### Qué cambia
+
+**La líder de cada grupo lo caza para todas las de su grupo**, como el grupo del autopiloto (`CazaPorSuCuenta.elegirEnGrupo`). Va en
+el mismo orden que una cuenta sola, antes que su mapa:
+
+| Qué | Cómo se elige con su grupo |
+|---|---|
+| Las piezas | Las de la build de todas. Gana el mapa donde el grupo junto saca más piezas útiles por hora, con la regla «Botín en bolsa común» de su grupo (`PlanDeFarmeo`). |
+| El pase | El monstruo que más de ellas necesitan (`PilotoDelPase.elegir`). Se deja si una hora cazándolo vale menos del 40 % de una en el mejor mapa del grupo, como el del autopiloto. |
+| Las cartas | La que más cartas útiles le da por hora al grupo. De lo que cae, cuenta la parte de las que la necesitan (`PilotoDeCartas.rinde`). Se sigue con la misma mientras otra no rinda 1,5 veces más. |
+
+- **Lo que rinde es el del grupo entero**, como cuando elige el mapa del grupo (`CazaEnGrupo`): los papeles, los buffs que se dan y la
+  regla «EXP en partes iguales» de su grupo. Los mapas tienen que abrirle a la de menos nivel. Los agresivos que el grupo vence no se
+  ignoran (`Ignorados.proteger`).
+- **Quiénes cuentan:** la líder y las que la siguen. Las que cazan aparte por el nivel no cuentan: van por su lado hasta que vuelven.
+  Una que tiene apagado un interruptor en su ficha caza con el grupo igual, pero lo suyo de eso no se busca.
+- **Van juntas.** La líder viaja con la config de su papel en el grupo, ignorando todo menos lo que busca. Las que la siguen van con ella
+  e ignoran lo mismo; su config se rehace enseguida, sin esperar el minuto de siempre. Al terminar, todas vuelven a lo de antes.
+- **La Goma de Mascar.** Buscando las piezas, en el mapa de la salida, la usan las del grupo que pegan, como en el grupo del autopiloto.
+  Fuera de ese mapa, o al cambiar de grupo, se apaga.
+- **El tope del día** de «Farmear el equipo» es el de la líder.
+- **Se vuelve a elegir** cada 15 min, cuando sube de nivel cualquiera de ellas y cuando cambian las de su grupo (entra, sale o se queda
+  atrás una). En ese último caso: «[Lumen] Pase: dejo Poring: cambiaron las de su grupo: lo vuelvo a elegir para todas.». Si queda sola,
+  lo elige para ella sola.
+- **Se deja** como lo de una sola. El pase, cuando ya no le falta ese monstruo a ninguna. La carta, cuando ya la tienen todas las que la
+  buscaban. El equipo, cuando se acaba el tope. También al apagar el interruptor, si murió dos veces en una hora en ese mapa, con 20 min
+  ahí sin que avance el pase (contando lo que les falta a todas) o si no llegó al mapa en 3 viajes.
+- **Lo de las misiones va antes**, como en una cuenta sola. El piloto de la líder lleva también las misiones de las que la siguen. Lo de
+  relleno (la Jornada, los contratos que se repiten) cede al equipo y al pase; las cartas esperan a las misiones.
+- Con el mapa fijado a la líder, lo del grupo espera: «Lo fijaste: se queda en … hasta que lo sueltes. Lo de su grupo (el pase, las
+  cartas, el equipo) espera.».
+- **Una cuenta que cambia de grupo o de líder** suelta lo que cazaba, que se vuelve a elegir con su grupo de ahora. Antes, la que pasaba a
+  seguir a otra se quedaba con lo que había elegido para ella.
+
+**Lo que se ve:**
+
+| Dónde | Texto |
+|---|---|
+| Actividad, al elegir | «[Lumen] Pase: caza Poring en … · Lumen 3/10 · Vesper 15/20 (con su grupo).» |
+| Actividad, las piezas | «[Lumen] Equipo: busca Sandalias [1] para Lumen (una cada 29 min) en Monte Mjolnir (01) (con su grupo).» |
+| Actividad, las cartas | «[Lumen] Cartas: busca Carta … de … en … (una cada …) · la necesitan: Lumen, Vesper (con su grupo).» |
+| Actividad, el viaje | «[Lumen] Pase: caza Poring en … (~240 por hora): voy para allá con mi grupo; después volvemos a nuestro mapa.» |
+| Actividad, sin nada | «[Lumen] Lo de su grupo (equipo, cartas, pase): nada que cazar ahora. Pase: a ninguna de su grupo le quedan misiones de cazar que sumen XP. …» |
+| La ficha de la líder y de las que la siguen, en ese mapa | «Por el pase del grupo en …», «Por el equipo del grupo en …» o «Por una carta en …» |
+| Mapas › AHORA, de cualquiera de ellas | «AHORA · POR EL PASE DEL GRUPO», «AHORA · POR EL EQUIPO DEL GRUPO» o «AHORA · POR UNA CARTA» |
+| El pase de la que la sigue | «El grupo caza Poring para el pase». En la v1.292 no salía nada. |
+
+Lo de una cuenta sola no cambia: «Por su pase», «(por su cuenta)», «Caza Poring para su pase».
+
+**La Torre sin Fin.** Ya la subía cualquier grupo de 4 que lleve una de tus cuentas: la empieza la líder del grupo del juego. En la v1.292
+escribí que era solo del grupo del autopiloto, y no es así. Lo que estaba mal era el texto de Ajustes: solo miraba el primer grupo. Con un
+Grupo 2 de 4 decía «Los de Payon tiene 2: la Torre pide un grupo de exactamente 4». Ahora mira todos los grupos. Si ninguno tiene 4, dice
+cuántas tiene cada uno: «Los de Payon tiene 2 y Grupo 2 tiene 3: la Torre pide un grupo de exactamente 4». Con tres grupos: «Grupo 1 tiene 2,
+Los de Payon tiene 2 y Grupo 3 tiene 2: …».
+
+### Lo que queda (para Angel)
+
+- **El tope de «Farmear el equipo»** de un grupo es el de su líder. El de las que la siguen no se gasta mientras van con ella.
+- **Las que cazan aparte por el nivel** no cuentan para lo del grupo mientras están aparte. Lo suyo espera hasta que vuelven.
+
+### Comprobar en vivo
+
+- Con «Misiones del Pase de Batalla» encendido y un Grupo 2 de dos, a las que les falta el mismo monstruo. En Actividad, su líder: «[…]
+  Pase: caza … · A x/y · B x/y (con su grupo).» y «… voy para allá con mi grupo …». Las dos van al mapa. En la ficha de cada una: «Por el
+  pase del grupo en …». En el pase de la que la sigue: «El grupo caza … para el pase».
+- Con «Farmear el equipo» y una pieza que le falte a la que sigue: «Equipo: busca … para <la que sigue> …». En ese mapa, las que pegan
+  usan su Goma de Mascar si la tienen.
+- Saca a la que sigue del Grupo 2 en Cuentas y grupos: «… cambiaron las de su grupo …» o, si la líder queda sola, «… ya no lleva a nadie:
+  lo vuelvo a elegir para ella sola.».
+
+### Comprobado
+
+- `CazaPorSuCuentaV293Test` (núcleo, 6 pruebas):
+  - el pase: el monstruo que más de ellas necesitan, a quién le falta cuánto, el mismo mapa que una sola y seguir con el mismo;
+  - el pase sin mapa seguro, que no compensa o sin misiones, con los textos del grupo;
+  - las cartas: la parte de las que la necesitan y «la necesitan: …»;
+  - las piezas de todas, «para …» y el interruptor apagado en una ficha;
+  - cuándo sigue lo del grupo (`sigueEnGrupo`);
+  - el orden con los motivos de todas.
+- `CazaPorSuCuentaV274Test`: lo de una cuenta sola, igual (8 pruebas).
+- `AppRealTest.otroGrupoCazaElPaseDeTodas` (app, Robolectric): las fichas de la líder y de la que la sigue, su pase, «AHORA · POR EL PASE
+  DEL GRUPO», la que se fue a otro mapa y lo de una sola como antes.
+- `AppRealTest.laTorreMiraTodosLosGrupos` (app, Robolectric): con seis cuentas, un Grupo 2 de 4 sube la Torre aunque el Grupo 1 tenga 2;
+  sin ninguno de 4, el aviso nombra a todos («Grupo 1 tiene 2, Los de Payon tiene 2 y Grupo 3 tiene 2»); todas solas.
+- El núcleo entero: 238 archivos de prueba, 1.428 pruebas, todas bien. La app: `AppRealTest` 21/21 y `CapturasTest` 70/70.

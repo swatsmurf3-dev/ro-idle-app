@@ -75,6 +75,8 @@ class Acompanante(val ranura: Int) {
     @Volatile var mapaDeSuObjetivo: String? = null
     @Volatile var tipoDeSuObjetivo = ""
     @Volatile var mobDeSuObjetivo: Int? = null
+    /** Lo de ahora lo eligió para su grupo (v1.293: lleva otro de tus grupos y lo caza con las que la siguen), no para ella sola. */
+    @Volatile var objetivoDelGrupo = false
     @Volatile var objetivoMotivo = ""
     /** Por qué aún no se configuró su bot (para mostrarlo). */
     @Volatile var falta: String = ""
@@ -141,7 +143,7 @@ class Acompanante(val ranura: Int) {
         pocionesMax = 0; cacheRend = null
         historia = null; escena = null; pilotoTexto = ""; pilotoTextos = emptyMap(); cazasDelGrupo = emptyList()
         mapaPropioTexto = ""; mapaPropuesto = null
-        mapaDeSuObjetivo = null; tipoDeSuObjetivo = ""; mobDeSuObjetivo = null; objetivoMotivo = ""
+        mapaDeSuObjetivo = null; tipoDeSuObjetivo = ""; mobDeSuObjetivo = null; objetivoMotivo = ""; objetivoDelGrupo = false
     }
 
     @Volatile var estados: Map<Int, Int> = emptyMap()

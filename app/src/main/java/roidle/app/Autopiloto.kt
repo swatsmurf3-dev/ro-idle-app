@@ -226,6 +226,31 @@ object Autopiloto {
         return grupo to lista
     }
 
+    /**
+     * El grupo para buscar las piezas de un grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.293): como
+     * [grupoParaFarmear], con los miembros de [miembrosDe] ([lider] primero, con el papel de cada una entre ellas y los buffs que se dan) y, de
+     * cada una, su build, su mochila, sus pociones, lo que ignora su bot, su zeny y el peso que le queda. Null si quedan menos de dos.
+     */
+    fun grupoParaFarmearDe(lider: Acompanante, otros: List<Acompanante>): Pair<List<roidle.nucleo.CazaEnGrupo.Miembro>, List<roidle.nucleo.PlanDeFarmeo.Integrante>>? {
+        val d = Registro.datos
+        val grupo = miembrosDe(lider, otros) ?: return null
+        val todas = listOf(lider) + otros.filter { it !== lider }
+        fun evitados(c: org.json.JSONObject?) = c?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
+        val lista = grupo.mapNotNull { m ->
+            val a = todas.firstOrNull { it.quien() == m.nombre } ?: return@mapNotNull null
+            val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            roidle.nucleo.PlanDeFarmeo.Integrante(m.nombre, a.luchador(d) ?: return@mapNotNull null, clase, a.build, a.mochila, lider = a === lider,
+                apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
+                habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocionDe(a, d), evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
+                fueraDeLaBuild = fueraDeLaBuild, zeny = a.parametro("Zeny"),
+                pesoLibre = Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
+                    { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) },
+                // «Farmear el equipo» apagado en su ficha: caza con su grupo, pero sus piezas no se buscan.
+                buscaPiezas = buscaSusPiezas(a.nombre))
+        }
+        return if (lista.size == grupo.size) grupo to lista else null
+    }
+
     /** Si se buscan las piezas de [nombre] al farmear el equipo (v1.281): no, con «Farmear el equipo» apagado en su ficha. */
     private fun buscaSusPiezas(nombre: String) = roidle.nucleo.LoQueHaceCadaUno.hace(true, Preferencias.apagadasDe(null, nombre), "farmeo")
 

@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos; la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos; la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; la líder de cada grupo, lo mismo para todas las de su grupo; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292, v1.293 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -861,6 +861,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   reglas), sola o apagada. El autopiloto completo lo lleva la líder del primer grupo; la de cada otro grupo elige su mapa con lo que rinde
   su grupo. Ajustes empieza por «Cuentas y grupos»; Inicio va por grupos. Sin «principal» ni «acompañante» en lo que ve el jugador. Los
   cálculos con varios grupos, revisados uno por uno: 12 corregidos (`TusGrupos`). Detalle en `ESPECIFICACION.md`, sección v1.292.
+- ✓ v1.293 · **10.13 El pase, las cartas y el equipo de cada grupo** (decisión 11; Angel: «Se supone que la app es para que todo se
+  automatice»): la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su
+  grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,
+  ignoran lo mismo y, buscando las piezas, las que pegan usan su Goma de Mascar. Ajustes ya no dice que no hay Torre sin Fin cuando el
+  grupo de 4 es otro que el primero. Detalle en `ESPECIFICACION.md`, sección v1.293.
 
 ---
 
@@ -908,6 +913,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
    Cruzado deja Flagelo del Demonio 5 y un nivel de Protección Divina para Montar Peco Peco 1 y Maestría de Caballería 5; Fe 10 se queda
    (la propuesta bajaba Fe a 9, −218 de HP; medido, Protección Divina 2 da lo mismo sin perder HP). Montado mata lo mismo de media y
    carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset, a mano (decisión 9).
-11. **El pase, las cartas y el equipo de los otros grupos** (v1.292). Mientras una cuenta va con un grupo que no es el del autopiloto, eso
-   espera; sus misiones y las del Eden sí se cazan (las lleva su líder). ¿Que la líder de cada grupo también lo cace por turnos, como el
-   primero? Recomiendo que sí, después de ver en vivo dos grupos cazando.
+11. ✓ v1.293, sí (Angel: «Se supone que la app es para que todo se automatice») · **El pase, las cartas y el equipo de los otros
+   grupos.** En la v1.292, mientras una cuenta iba con un grupo que no era el del autopiloto, eso esperaba (sus misiones y las del Eden sí
+   se cazaban: las lleva su líder). Ahora la líder de cada grupo lo caza para todas las de su grupo, como el primero: las piezas de todas,
+   el monstruo del pase que más de ellas necesitan y la carta que más rinde al grupo, con lo que rinde el grupo entero.

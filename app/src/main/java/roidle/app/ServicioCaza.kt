@@ -196,6 +196,13 @@ class ServicioCaza : Service() {
         var objetivoEn = 0L
         var objetivoNivel = 0
         @Volatile var calculandoObjetivo = false
+        /**
+         * Las de su grupo con que se eligió lo de ahora (v1.293: llevando otro de tus grupos, lo del pase, las cartas y el equipo es de todas;
+         * si cambian, se vuelve a elegir). Vacío: ella sola.
+         */
+        var firmaDeSuObjetivo = ""
+        /** Las de su grupo que usan su Goma de Mascar buscando las piezas del grupo (v1.293: las que pegan, en minúsculas). */
+        @Volatile var usanBonoDelGrupo: Set<String> = emptySet()
         /** Los monstruos que deja hasta cuándo (sin mapa seguro para él, no compensa, no avanza o no llegó al mapa). */
         val objetivosDejados = HashMap<Int, Long>()
         /** Si cazando lo de su pase no baja lo que falta (20 min en su mapa sin avance: se deja). */
@@ -1371,7 +1378,8 @@ class ServicioCaza : Service() {
 
     /**
      * [c] cambió de grupo o de líder sin dejar de jugar aparte del grupo de la cuenta del lugar 0 (v1.292): lo dice en el registro, suelta lo
-     * de antes (cazar aparte por el nivel, el mapa elegido, lo que el grupo cazaba para ella) y rehace su config y la de los grupos.
+     * de antes (cazar aparte por el nivel, el mapa elegido, lo que el grupo cazaba para ella y, v1.293, lo del pase, las cartas y el equipo que
+     * cazaba) y rehace su config y la de los grupos.
      */
     private fun cambioDeGrupo(c: Companero) {
         val a = c.a
@@ -1381,6 +1389,10 @@ class ServicioCaza : Service() {
         c.ultimoSeguir = 0L; c.intentosSeguir = 0; c.destinoSeguido = ""
         c.configurarPronto = true; c.firmaPreferencia = ""
         a.cazasDelGrupo = emptyList(); c.espejadas.clear()
+        // Lo del pase, las cartas y el equipo que cazaba (para ella o para su grupo de antes, v1.293) se vuelve a elegir con el de ahora; su
+        // Goma de Mascar, apagada (la que pasa a seguir a otra ya no pasa por [cazarPorSuCuenta], que la apagaba).
+        soltarObjetivo(c, null); c.firmaDeSuObjetivo = ""
+        c.sesion.quiereBonoDeDrop = false
         Registro.anotar("[${a.quien()}] " + queHaceAhora(c) + ".")
         aplicarGrupo()
         companeros.forEach { it.misionesRevisadasEn = 0L }
@@ -1426,6 +1438,10 @@ class ServicioCaza : Service() {
             c.mapaCerrado != null -> "el mapa de ${l.a.quien()} (${c.mapaCerrado}) no me abre"
             else -> ""
         }
+        // Su Goma de Mascar (v1.293): con su grupo buscando las piezas de todas, en el mapa de la salida, la usan las que pegan (como en el grupo
+        // del autopiloto).
+        s2.quiereBonoDeDrop = l.objetivo?.let { o -> o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && a.paso == Paso.CAZANDO && !c.atrasado &&
+            c.mapaCerrado == null && !enSuPrueba && roidle.nucleo.Lugar.base(s2.mapaConCanal) == o.mapa.mapa && a.quien().trim().lowercase() in l.usanBonoDelGrupo } == true
         if (a.paso != Paso.CAZANDO || s2.pruebaCanalPase || s2.turnoDePraca != null) return
         val libre = !s2.enMandado && !s2.muerto && !s2.viajando
         if (c.atrasado) { if (libre && !irATiendaSiHaceFalta(c)) cazarParaSubir(c); return }
@@ -1469,7 +1485,7 @@ class ServicioCaza : Service() {
         a.mapaPropuesto = null; a.mapaPropioTexto = ""; c.propuestaAvisada = ""
         c.mapaDelPiloto = null; c.cazaPiloto = ""
         // Lo suyo (v1.274: su equipo, sus cartas, su pase) se vuelve a elegir; con el grupo, lo caza el piloto de la principal.
-        olvidarObjetivo(c)
+        olvidarObjetivo(c); c.firmaDeSuObjetivo = ""
         c.ultimoSeguir = 0L; c.intentosSeguir = 0; c.destinoSeguido = ""
         c.configurarPronto = true; c.firmaPreferencia = ""
         if (indep) {
@@ -1502,9 +1518,11 @@ class ServicioCaza : Service() {
      */
     private fun cazarPorSuCuenta(c: Companero) {
         val a = c.a; val s2 = c.sesion
-        // Su Goma de Mascar (v1.274) solo buscando sus piezas en su mapa: fuera de ahí (de viaje, en la tienda, muerto), no.
-        c.objetivo?.let { o -> if (o.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO || a.paso != Paso.CAZANDO ||
-            roidle.nucleo.Lugar.base(s2.mapaConCanal) != o.mapa.mapa) { s2.quiereBonoDeDrop = false; c.equipoUltimoTic = 0L } }
+        // Su Goma de Mascar (v1.274) solo buscando sus piezas en su mapa: fuera de ahí (de viaje, en la tienda, muerto) o sin piezas que
+        // buscar, no (v1.293: así tampoco queda encendida la del grupo que seguía).
+        val buscando = c.objetivo
+        if (buscando == null || buscando.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO || a.paso != Paso.CAZANDO ||
+            roidle.nucleo.Lugar.base(s2.mapaConCanal) != buscando.mapa.mapa) { s2.quiereBonoDeDrop = false; c.equipoUltimoTic = 0L }
         if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase || s2.turnoDePraca != null) return
         if (s2.pracaActiva?.terminado == false || s2.claseActiva?.terminado == false) return
         if (irATiendaSiHaceFalta(c)) { pausarObjetivo(c); return }
@@ -1512,14 +1530,20 @@ class ServicioCaza : Service() {
         fun nombre(m: String) = d.mapas[m]?.nombre ?: m
         // Su prueba de clase (la hace solo) y lo que caza su piloto de misiones mandan sobre su mapa (y sobre lo suyo, que espera).
         if (enSuPruebaSolo(c)) { pausarObjetivo(c); a.mapaPropioTexto = "Hace su prueba de clase; después vuelve a su mapa."; return }
-        // Llevando un grupo con las suyas conectadas (v1.292), lo suyo (su equipo, sus cartas, su pase) espera: el mapa es el del grupo.
+        // Llevando un grupo con las suyas conectadas, lo del pase, las cartas y el equipo es de todo su grupo (v1.293; en la v1.292 esperaba):
+        // si cambian las que van con ella, se vuelve a elegir.
         val conSuGrupo = a.lideraGrupo && seguidoras(c).isNotEmpty()
-        if (conSuGrupo && c.objetivo != null) soltarObjetivo(c, "lleva su grupo: el mapa es el del grupo")
+        val firma = conQuienesLoSuyo(c).drop(1).joinToString(",") { it.a.ranura.toString() }
+        if (firma != c.firmaDeSuObjetivo) {
+            c.firmaDeSuObjetivo = firma
+            if (c.objetivo != null) soltarObjetivo(c, if (firma.isEmpty()) "ya no lleva a nadie: lo vuelvo a elegir para ella sola"
+                else "cambiaron las de su grupo: lo vuelvo a elegir para todas") else c.objetivoEn = 0L
+        }
         c.mapaDelPiloto?.let { m ->
             // Lo de relleno de su piloto (v1.276: su Jornada, sus contratos repetidos) cede a lo suyo: si tiene su equipo o su pase por cazar, va
             // primero (su piloto lo ve en su vuelta y espera). Sus cartas no (v1.277): van aparte, después de sus misiones, y esperan; lo suyo se
             // sigue revisando (si le aparece algo del pase, va antes que lo de relleno).
-            if (!conSuGrupo && !a.piloto.ocupado && a.piloto.enRelleno) {
+            if (!a.piloto.ocupado && a.piloto.enRelleno) {
                 val ahora = System.currentTimeMillis()
                 if (c.objetivo?.tipo?.antesQueElRelleno == false) revisarSuObjetivo(c, ahora)
                 else if (cazarSuObjetivo(c, roidle.nucleo.Lugar.base(s2.mapaConCanal), ahora) && c.objetivo != null) return
@@ -1532,8 +1556,11 @@ class ServicioCaza : Service() {
             // Lo fijaste: tampoco lo mueven su equipo, sus cartas ni su pase (v1.274).
             if (c.objetivo != null) soltarObjetivo(c, "le fijaste ${nombre(f)}")
             a.mapaPropuesto = null; c.moverA = null; c.destinoPropio = f
-            val esperan = if (haceSolo("pase", a.nombre) || haceSolo("cartas", a.nombre) || haceSolo("farmeo", a.nombre))
-                " Lo suyo (su pase, sus cartas, su equipo) espera." else ""
+            val esperan = when {
+                conQuienesLoSuyo(c).none { o -> haceSolo("pase", o.a.nombre) || haceSolo("cartas", o.a.nombre) || haceSolo("farmeo", o.a.nombre) } -> ""
+                c.firmaDeSuObjetivo.isNotEmpty() -> " Lo de su grupo (el pase, las cartas, el equipo) espera."
+                else -> " Lo suyo (su pase, sus cartas, su equipo) espera."
+            }
             a.mapaPropioTexto = "Lo fijaste: se queda en ${nombre(f)} hasta que lo sueltes.$esperan"
             // Sus objetos de EXP, en el mapa que le fijaste si tiene un bono que aprovechar (v1.278: antes, con el mapa fijado, no se usaban).
             c.mapaPorExp = f.takeIf { roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys,
@@ -1545,8 +1572,8 @@ class ServicioCaza : Service() {
             }
             return
         }
-        // Su equipo, su pase y sus cartas (v1.274; desde la v1.277 las cartas al final), como la principal con su grupo: antes que su mapa.
-        if (!conSuGrupo && cazarSuObjetivo(c, aqui, ahora)) return
+        // Su equipo, su pase y sus cartas (v1.274; desde la v1.277 las cartas al final; v1.293: llevando un grupo, los de todas), antes que su mapa.
+        if (cazarSuObjetivo(c, aqui, ahora)) return
         // Sin nada de eso ni una misión que cazar, lo que ignoraba vuelve a como estaba (si lo cambió lo suyo).
         if (!a.piloto.activo) devolverEvitadosAcompanante(c)
         c.moverA?.let { (m, razon) ->
@@ -1794,11 +1821,19 @@ class ServicioCaza : Service() {
             // Eligiendo lo primero (o lo siguiente al terminar lo de antes) con su mapa por elegir: se queda donde está, sin ir a su mapa
             // para después volver.
             if (!c.calculandoObjetivo || c.mapaPropioEn != 0L) return false
-            a.mapaPropioTexto = "Mira qué le toca cazar ahora (su equipo, su pase, sus cartas)."
+            a.mapaPropioTexto = if (c.firmaDeSuObjetivo.isNotEmpty()) "Mira qué le toca cazar ahora a su grupo (el equipo, el pase, las cartas)."
+                else "Mira qué le toca cazar ahora (su equipo, su pase, sus cartas)."
             return true
         }
         return cazarSuObjetivoYa(c, o, aqui, ahora)
     }
+
+    /**
+     * Con quiénes elige y caza lo del pase, las cartas y el equipo (v1.293): llevando otro de tus grupos, ella primero y las que la siguen sin
+     * cazar aparte por el nivel; si no, ella sola.
+     */
+    private fun conQuienesLoSuyo(c: Companero): List<Companero> =
+        if (c.a.lideraGrupo) listOf(c) + seguidoras(c).filter { !it.atrasado } else listOf(c)
 
     /**
      * Si lo suyo de ahora sigue (terminó lo del pase, le cayó la carta, se acabó el tope, apagaste el interruptor, murió dos veces ahí: si no,
@@ -1808,54 +1843,79 @@ class ServicioCaza : Service() {
     private fun revisarSuObjetivo(c: Companero, ahora: Long): Boolean {
         val a = c.a
         val d = Registro.datos
+        // Llevando otro de tus grupos (v1.293), lo de todas las suyas: lo hace si alguna lo hace.
+        val todas = conQuienesLoSuyo(c)
+        val enGrupo = todas.size > 1
         // Con el interruptor de Ajustes y el suyo (v1.281: se apaga para él en su ficha).
-        val conEquipo = haceSolo("farmeo", a.nombre)
-        val conCartas = haceSolo("cartas", a.nombre)
-        val conPase = haceSolo("pase", a.nombre)
+        val conEquipo = todas.any { haceSolo("farmeo", it.a.nombre) }
+        val conCartas = todas.any { haceSolo("cartas", it.a.nombre) }
+        val conPase = todas.any { haceSolo("pase", it.a.nombre) }
         fun nombreMapa(m: String) = d.mapas[m]?.nombre ?: m
-        fun apagaste(parte: String, texto: String) =
-            if (parte in Preferencias.apagadasDe(this, a.nombre)) "le apagaste «$texto» en su ficha"
-            else "apagaste «$texto»"
+        fun apagaste(parte: String, texto: String) = when {
+            todas.all { parte in Preferencias.apagadasDe(this, it.a.nombre) } -> if (enGrupo) "le apagaste «$texto» en su ficha a todas las de su grupo" else "le apagaste «$texto» en su ficha"
+            else -> "apagaste «$texto»"
+        }
         c.objetivo?.let { o ->
             val queda = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) quedaEquipoDe(a.nombre, ahora) else null
-            val cartas = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) cartasQueLeFaltan(a) else null
+            val sigue = when {
+                !enGrupo -> roidle.nucleo.CazaPorSuCuenta.sigue(o, a.pase,
+                    if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) cartasQueLeFaltan(a) else null, queda)
+                else -> roidle.nucleo.CazaPorSuCuenta.sigueEnGrupo(o, todas.filter { haceSolo("pase", it.a.nombre) }.map { it.a.pase },
+                    if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) todas.filter { haceSolo("cartas", it.a.nombre) }.map { cartasQueLeFaltan(it.a) } else emptyList(),
+                    queda)
+            }
             val motivo = when {
                 o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && !conEquipo -> apagaste("farmeo", "Farmear el equipo")
                 o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS && !conCartas -> apagaste("cartas", "Farmear cartas del álbum")
                 o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE && !conPase -> apagaste("pase", "Misiones del Pase de Batalla")
                 vetado(c, o.mapa.mapa) -> "murió 2 veces en una hora en ${nombreMapa(o.mapa.mapa)}"
-                !roidle.nucleo.CazaPorSuCuenta.sigue(o, a.pase, cartas, queda) -> when (o.tipo) {
-                    roidle.nucleo.CazaPorSuCuenta.Tipo.PASE -> "ya no le falta nada de ${d.monstruos[o.mob]?.nombre ?: "ese monstruo"} en su pase"
-                    roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> "ya tiene ${o.carta?.let { d.objeto(it)?.nombre } ?: "esa carta"}"
+                !sigue -> when (o.tipo) {
+                    roidle.nucleo.CazaPorSuCuenta.Tipo.PASE -> (if (enGrupo) "a ninguna de su grupo le falta ya" else "ya no le falta nada de") +
+                        " ${d.monstruos[o.mob]?.nombre ?: "ese monstruo"} en su pase"
+                    roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> (if (enGrupo) "ya la tienen todas las que la buscaban:" else "ya tiene") +
+                        " ${o.carta?.let { d.objeto(it)?.nombre } ?: "esa carta"}"
                     roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO -> "se acabó su tope de hoy (${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(this))})"
                 }
                 else -> null
             }
             if (motivo != null) soltarObjetivo(c, motivo)
         }
-        val nivel = a.nivel?.toInt() ?: 0
+        // Se vuelve a elegir cada 15 min o cuando sube de nivel cualquiera de las que lo hacen.
+        val niveles = todas.map { it.a.nivel?.toInt() ?: 0 }
+        val nivel = if (niveles.any { it <= 0 }) 0 else if (enGrupo) niveles.sum() * 100 + niveles.size else niveles.first()
         if (!conEquipo && !conCartas && !conPase) { a.objetivoMotivo = ""; return false }
         if (!c.calculandoObjetivo && nivel > 0 && (c.objetivoEn == 0L || nivel != c.objetivoNivel || ahora - c.objetivoEn >= 15 * 60_000L))
-            pedirObjetivo(c, nivel, ahora)
+            if (enGrupo) pedirObjetivoDelGrupo(c, todas, nivel, ahora) else pedirObjetivo(c, nivel, ahora)
         return true
     }
 
-    /** Caza [o], lo suyo de ahora (en [cazarSuObjetivo]): va a su mapa, ignora a los demás y cuenta su tope o su avance. True mientras manda. */
+    /**
+     * Caza [o], lo suyo de ahora (en [cazarSuObjetivo]): va a su mapa, ignora a los demás y cuenta su tope o su avance. True mientras manda.
+     * Llevando otro de tus grupos (v1.293), va con su grupo: las que la siguen van con ella e ignoran lo mismo ([ignoradosDelGrupo]).
+     */
     private fun cazarSuObjetivoYa(c: Companero, o: roidle.nucleo.CazaPorSuCuenta.Objetivo, aqui: String, ahora: Long): Boolean {
         val a = c.a
         val d = Registro.datos
         fun nombreMapa(m: String) = d.mapas[m]?.nombre ?: m
+        val conElla = conQuienesLoSuyo(c)
+        val enGrupo = c.firmaDeSuObjetivo.isNotEmpty()
         // Lo que ignora cazándolo (todos menos el suyo): lo suyo de siempre se guarda para devolverlo al terminar (lo mismo que su piloto).
         if (a.nombre.isNotBlank() && Preferencias.evitarAntesDelPiloto(this, a.nombre) == null)
             a.config?.let { cfg -> Preferencias.guardarEvitarAntesDelPiloto(this, a.nombre, EditarConfig.evitadosDe(cfg)) }
-        if (o.mapa.ignorar != c.ignorarMision) { c.ignorarMision = o.mapa.ignorar; c.configurarPronto = true }
+        if (o.mapa.ignorar != c.ignorarMision) {
+            c.ignorarMision = o.mapa.ignorar; c.configurarPronto = true
+            // Las que la siguen toman lo que ignora ella: su config, enseguida.
+            conElla.drop(1).forEach { it.configurarPronto = true }
+        }
         a.mapaPropuesto = null; c.moverA = null; c.destinoPropio = o.mapa.mapa
         a.mapaDeSuObjetivo = o.mapa.mapa; a.tipoDeSuObjetivo = o.tipo.name; a.mobDeSuObjetivo = o.mob; a.objetivoMotivo = ""
         val ahi = aqui == o.mapa.mapa
         a.mapaPropioTexto = o.texto + (if (ahi) "." else " (va para allá).")
-        // Lo del pase sin avance en 20 min en su mapa (el servidor no lo cuenta, o casi no sale): se deja 6 h y sigue con otra cosa.
-        if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE &&
-            c.avanceDelPase.tic(o.mob, roidle.nucleo.CazaPorSuCuenta.faltanDe(a.pase, o.mob), ahi, ahora)) {
+        // Lo del pase sin avance en 20 min en su mapa (el servidor no lo cuenta, o casi no sale): se deja 6 h y sigue con otra cosa. Con su
+        // grupo, lo que les falta a todas las que hacen el pase.
+        val faltan = if (!enGrupo) roidle.nucleo.CazaPorSuCuenta.faltanDe(a.pase, o.mob)
+            else conElla.filter { haceSolo("pase", it.a.nombre) }.sumOf { roidle.nucleo.CazaPorSuCuenta.faltanDe(it.a.pase, o.mob) }
+        if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE && c.avanceDelPase.tic(o.mob, faltan, ahi, ahora)) {
             dejarMonstruo(c, o.mob, roidle.nucleo.CazaPorSuCuenta.HORAS_SIN_MAPA)
             soltarObjetivo(c, "${roidle.nucleo.CazaPorSuCuenta.MIN_SIN_AVANCE} min en ${nombreMapa(o.mapa.mapa)} sin que avance su misión; lo dejo 6 h")
             return true
@@ -1869,8 +1929,9 @@ class ServicioCaza : Service() {
             }
             c.equipoUltimoTic = if (ahi) ahora else 0L
         }
-        // Buscando sus piezas en su mapa usa su Goma de Mascar (v1.232, como la salida del grupo): lo que cae es suyo.
-        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO
+        // Buscando sus piezas en su mapa usa su Goma de Mascar (v1.232, como la salida del grupo): lo que cae es suyo. Con su grupo, si pega
+        // (las que la siguen, en [seguirASuLider]).
+        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && (!enGrupo || a.quien().trim().lowercase() in c.usanBonoDelGrupo)
         if (ahi) { c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L; return true }
         // Al mapa una vez (y otra si a los 90 s no llegó); a la cuarta sin llegar, ese mapa se deja 6 h y se elige otra cosa.
         if (o.clave != c.claveObjetivo) { c.claveObjetivo = o.clave; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L }
@@ -1882,11 +1943,15 @@ class ServicioCaza : Service() {
             return true
         }
         c.viajeObjetivoEn = ahora
-        // Con una config que caza (la de quien caza solo, ignorando a los demás); si no se puede armar, la suya con eso ignorado.
-        val config = try { Autopiloto.calcularAcompanante(a, enPrueba = true, ignorarPrueba = o.mapa.ignorar)?.config } catch (e: Exception) { null }
-            ?: a.config?.let { EditarConfig.evitar(it, o.mapa.ignorar) }
+        // Con una config que caza (la de quien caza solo, ignorando a los demás; llevando su grupo, la de su papel en el grupo, como lo de su
+        // piloto); si no se puede armar, la suya con eso ignorado.
+        val grupoAhora = if (enGrupo) suGrupo(c) else null
+        val config = try {
+            (if (grupoAhora != null) Autopiloto.calcularAcompanante(a, conSuGrupo = grupoAhora.map { it.a }, ignorarDelLider = o.mapa.ignorar)
+                else Autopiloto.calcularAcompanante(a, enPrueba = true, ignorarPrueba = o.mapa.ignorar))?.config
+        } catch (e: Exception) { null } ?: a.config?.let { EditarConfig.evitar(it, o.mapa.ignorar) }
         val ritmo = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE) " (~${o.mapa.abatesHora.toInt()} por hora)" else ""
-        Registro.anotar("[${a.quien()}] ${o.texto}$ritmo: voy para allá; después vuelve a su mapa.")
+        Registro.anotar("[${a.quien()}] ${o.texto}$ritmo: " + if (enGrupo) "voy para allá con mi grupo; después volvemos a nuestro mapa." else "voy para allá; después vuelve a su mapa.")
         c.sesion.viajarYCazar(o.mapa.mapa, config)
         return true
     }
@@ -1938,19 +2003,27 @@ class ServicioCaza : Service() {
         c.mapaPropioEn = 0L
         if (motivo != null) Registro.anotar("[${a.quien()}] ${o.tipo.etiqueta}: dejo ${Registro.datos.monstruos[o.mob]?.nombre ?: "monstruo ${o.mob}"}: $motivo.")
         if (c.mapaDelPiloto == null) devolverEvitadosAcompanante(c)
+        // Las de su grupo (v1.293) ignoraban lo mismo que ella: su config, enseguida.
+        seguidoras(c).forEach { it.configurarPronto = true }
     }
 
     /** Lo suyo, sin nada elegido (se vuelve a elegir en la vuelta siguiente). */
     private fun olvidarObjetivo(c: Companero) {
         val a = c.a
         c.objetivo = null; c.objetivoEn = 0L; c.claveObjetivo = ""; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L; c.equipoUltimoTic = 0L
+        c.usanBonoDelGrupo = emptySet()
         c.avanceDelPase.reiniciar()
         c.sesion.quiereBonoDeDrop = false
-        a.mapaDeSuObjetivo = null; a.tipoDeSuObjetivo = ""; a.mobDeSuObjetivo = null
+        a.mapaDeSuObjetivo = null; a.tipoDeSuObjetivo = ""; a.mobDeSuObjetivo = null; a.objetivoDelGrupo = false
     }
 
-    /** Lo que eligió [elegirObjetivo]: la elección y, del mapa elegido, lo decidido con los monstruos que ignora (para el registro). */
-    private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val juicio: roidle.nucleo.Ignorados.Juicio? = null)
+    /**
+     * Lo que eligió [elegirObjetivo] (o [elegirObjetivoDelGrupo]): la elección y, del mapa elegido, lo decidido con los monstruos que ignora
+     * (para el registro). Con su grupo (v1.293), las que la siguen con que se eligió ([firma]: si cambian mientras se calcula, no vale) y las
+     * que usan su Goma de Mascar buscando las piezas ([usanBono]).
+     */
+    private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val juicio: roidle.nucleo.Ignorados.Juicio? = null,
+                                  val firma: String = "", val usanBono: Set<String> = emptySet())
 
     /**
      * Pide la elección de lo suyo para [c] ([elegirObjetivo]): lo de él se lee aquí, en el hilo de las sesiones; la simulación corre aparte, en
@@ -2032,6 +2105,87 @@ class ServicioCaza : Service() {
         return ObjetivoElegido(e, juicio)
     }
 
+    /** Lo del grupo que lleva una de tus cuentas para elegir qué caza (v1.293), leído en el hilo de las sesiones. */
+    private class ParaLoDelGrupo(val nivelMin: Int, val miembros: List<roidle.nucleo.CazaEnGrupo.Miembro>, val equipo: roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo?,
+                                 val cartas: Map<String, Set<Int>>, val pases: Map<String, roidle.nucleo.EstadoDelPase?>, val expRepartida: Boolean,
+                                 val expPorZeny: Double?, val evitar: Set<Int>)
+
+    /**
+     * Como [pedirObjetivo], para el grupo que lleva [c] (v1.293): [todas], ella primero y las que la siguen sin cazar aparte por el nivel. De
+     * cada una, lo que tiene encendido: sus piezas ([Autopiloto.grupoParaFarmearDe]: con sus papeles y los buffs que se dan), las cartas que le
+     * faltan y su pase. [firmaNiveles]: la de los niveles de todas (se vuelve a elegir cuando sube cualquiera). El tope del día de «Farmear el
+     * equipo» es el de quien lleva el grupo.
+     */
+    private fun pedirObjetivoDelGrupo(c: Companero, todas: List<Companero>, firmaNiveles: Int, ahora: Long) {
+        val a = c.a
+        c.objetivoEn = ahora; c.objetivoNivel = firmaNiveles
+        val delGrupo = Autopiloto.grupoParaFarmearDe(a, todas.drop(1).map { it.a })
+        if (delGrupo == null) {
+            // Sin los números de alguna (nivel, atributos y HP): se vuelve a mirar al minuto.
+            a.objetivoMotivo = "Esperando los números de las de su grupo (nivel, atributos y HP)."
+            c.objetivoEn = ahora - 14 * 60_000L
+            return
+        }
+        val (miembros, integrantes) = delGrupo
+        val reglas = a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it) }
+        val equipo = if (todas.none { haceSolo("farmeo", it.a.nombre) }) null
+            else roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo(integrantes, miembros, reglas?.botinComun ?: true, quedaEquipoDe(a.nombre, ahora))
+        // Por su nombre en el grupo (el de las piezas y los papeles): «la necesitan: …», «Pase: … · Arkan 3/10».
+        val cartas = todas.filter { haceSolo("cartas", it.a.nombre) }.mapNotNull { o -> cartasQueLeFaltan(o.a)?.let { o.a.quien() to it } }.toMap()
+        val pases = todas.filter { haceSolo("pase", it.a.nombre) }.mapNotNull { o -> o.a.pase?.let { o.a.quien() to it } }.toMap()
+        if (equipo == null && cartas.isEmpty() && pases.isEmpty()) {
+            // Encendido, pero todavía sin el estado de su Álbum o de su pase: se vuelve a mirar al minuto.
+            a.objetivoMotivo = "Esperando el estado del Álbum y del pase de las de su grupo."
+            c.objetivoEn = ahora - 14 * 60_000L
+            return
+        }
+        c.objetivosDejados.entries.removeIf { it.value <= ahora }
+        val dejados = c.objetivosDejados.keys.toSet()
+        val vetados = c.mapasVetados.filterValues { it > ahora }.keys.toSet()
+        val actual = c.objetivo
+        // Su mejor mapa: los de la última elección del mapa del grupo, con lo que ignora ella (lo que ignora su grupo).
+        val mejores = c.opcionesPropias.take(3)
+        val evitar = (a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) } ?: a.config?.let { EditarConfig.evitadosDe(it) }.orEmpty()).toSet()
+        val g = ParaLoDelGrupo(todas.minOf { it.a.nivel?.toInt() ?: 0 }, miembros, equipo, cartas, pases, reglas?.expRepartida ?: true,
+            todas.mapNotNull { Autopiloto.precioZenyDe(it.a.nombre) }.takeIf { it.isNotEmpty() }?.average(), evitar)
+        val firma = c.firmaDeSuObjetivo
+        val usan = roidle.nucleo.BonoDeDrop.quienes(integrantes)
+        val h = hilo ?: return
+        c.calculandoObjetivo = true
+        val pedido = Runnable {
+            val r = try { elegirObjetivoDelGrupo(g, actual, dejados, vetados, mejores, firma, usan) }
+                catch (e: Throwable) { ObjetivoElegido(roidle.nucleo.CazaPorSuCuenta.Eleccion(null, "No pude elegir qué cazar con su grupo (${e.javaClass.simpleName})."), firma = firma) }
+            if (!alHilo(h) { c.calculandoObjetivo = false; if (c in companeros) aplicarObjetivo(c, r) }) c.calculandoObjetivo = false
+        }
+        try { calculoPropio.execute(pedido) } catch (e: java.util.concurrent.RejectedExecutionException) { c.calculandoObjetivo = false }
+    }
+
+    /**
+     * Lo del grupo que lleva una de tus cuentas (v1.293, [roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo]), con lo que rinde el grupo entero
+     * ([roidle.nucleo.CazaEnGrupo]: sus papeles, los buffs que se dan y la regla de EXP de su grupo) en los mapas que le abren a la de menos
+     * nivel, sin los que dejó ([vetados]), con los agresivos que el grupo vence protegidos. Lo del pase se compara con su mejor mapa
+     * ([mejores]), con la EXP de todas y el zeny a lo que valen en sus planes. Corre fuera del hilo de las sesiones: no toca la sesión.
+     */
+    private fun elegirObjetivoDelGrupo(g: ParaLoDelGrupo, actual: roidle.nucleo.CazaPorSuCuenta.Objetivo?, dejados: Set<Int>, vetados: Set<String>,
+                                       mejores: List<String>, firma: String, usan: Set<String>): ObjetivoElegido {
+        val d = Registro.datos; val cat = Registro.catalogo; val cal = Registro.calibracion
+        fun rend(m: String, ignorar: Set<Int>) = roidle.nucleo.CazaEnGrupo.rendimiento(m, g.miembros, d, cat, g.expRepartida, cal, ignorar)
+        fun valor(m: String, ignorar: Set<Int>): Double? = rend(m, ignorar)?.takeIf { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
+            ?.let { roidle.nucleo.BonoDeExp.valorDelMapa(it.zenyHoraGrupo, it.expHora.values.sum(), 0.0, 0.0, false, g.expPorZeny) }
+        // Su mejor mapa: los de la última elección del mapa del grupo o, si todavía no eligió, los que le abren a la de menos nivel.
+        val dondeComparar = mejores.ifEmpty {
+            roidle.nucleo.PlanificadorDeRuta.mapasPara(g.nivelMin, d, cat).filter { Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, g.nivelMin, d, cat) }
+        }
+        val valorMejor = dondeComparar.filter { it !in vetados }.mapNotNull { valor(it, g.evitar) }.maxOrNull()
+        val juicios = ArrayList<Pair<String, roidle.nucleo.Ignorados.Juicio>>()
+        val e = roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo(g.nivelMin, d, cat, g.equipo, g.cartas, g.pases, g.expRepartida, actual, dejados, vetados, cal,
+            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, g.miembros, d).also { synchronized(juicios) { juicios += m to it } }.ignorar.toSet() },
+            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor) { m, ignorar -> rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
+        val o = e.objetivo
+        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
+        return ObjetivoElegido(e, juicio, firma, usan)
+    }
+
     /**
      * Lo elegido por [elegirObjetivo] para [c] (en el hilo de las sesiones): lo que se dejó (al registro, una vez por monstruo mientras dure),
      * lo nuevo que caza (al registro, con lo decidido con los ignorados) o, sin nada, por qué (en su ficha y una vez por cambio al registro).
@@ -2039,6 +2193,9 @@ class ServicioCaza : Service() {
     private fun aplicarObjetivo(c: Companero, r: ObjetivoElegido) {
         val a = c.a
         if (!a.independiente || a.mapaFijado != null) return
+        // Elegido para otras de su grupo (cambiaron mientras se calculaba): no vale; se vuelve a elegir enseguida.
+        if (r.firma != c.firmaDeSuObjetivo) { c.objetivoEn = 0L; return }
+        val conGrupo = r.firma.isNotEmpty()
         val ahora = System.currentTimeMillis()
         for (x in r.e.descartes) {
             val nuevo = (c.objetivosDejados[x.mob] ?: 0L) <= ahora
@@ -2051,7 +2208,7 @@ class ServicioCaza : Service() {
             a.objetivoMotivo = r.e.motivo
             if (r.e.motivo.isNotBlank() && r.e.motivo != c.objetivoMotivoAnotado) {
                 c.objetivoMotivoAnotado = r.e.motivo
-                Registro.anotar("[${a.quien()}] Lo suyo (equipo, cartas, pase): nada que cazar ahora. ${r.e.motivo}")
+                Registro.anotar("[${a.quien()}] " + (if (conGrupo) "Lo de su grupo" else "Lo suyo") + " (equipo, cartas, pase): nada que cazar ahora. ${r.e.motivo}")
             }
             if (antes != null) {
                 val objetivoEn = c.objetivoEn
@@ -2064,14 +2221,15 @@ class ServicioCaza : Service() {
         if (antes?.clave != o.clave) {
             // Con su etiqueta delante («Pase: …», «Cartas: busca …», «Equipo: busca …»): en Ajustes, lo último de cada interruptor dice quién.
             val deAntes = antes?.let { x -> "; antes: ${x.tipo.etiqueta.lowercase()}, ${Registro.datos.monstruos[x.mob]?.nombre ?: "monstruo ${x.mob}"}" } ?: ""
-            Registro.anotar("[${a.quien()}] ${o.texto} (por su cuenta$deAntes).")
+            Registro.anotar("[${a.quien()}] ${o.texto} (" + (if (conGrupo) "con su grupo" else "por su cuenta") + "$deAntes).")
             r.juicio?.let { Autopiloto.anotarIgnorados(a.quien(), o.mapa.mapa, it) }
             c.claveObjetivo = ""; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L
             if (antes == null || antes.tipo != o.tipo || antes.mob != o.mob) c.avanceDelPase.reiniciar()
             if (o.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) c.equipoUltimoTic = 0L
         }
         c.objetivo = o
-        a.mapaDeSuObjetivo = o.mapa.mapa; a.tipoDeSuObjetivo = o.tipo.name; a.mobDeSuObjetivo = o.mob
+        c.usanBonoDelGrupo = r.usanBono
+        a.mapaDeSuObjetivo = o.mapa.mapa; a.tipoDeSuObjetivo = o.tipo.name; a.mobDeSuObjetivo = o.mob; a.objetivoDelGrupo = conGrupo
     }
 
     /**
