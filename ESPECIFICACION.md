@@ -11676,3 +11676,14 @@ Los de Payon tiene 2 y Grupo 3 tiene 2: …».
   `CapturasTest` 70/70.
 - «Pruebas» en la rama, la corrida 50457904660 (con la v1.293 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
+
+## La copia de las 05:29 del 19-dic, marcada (v1.295, 19-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 19-dic-2026 a las 05:29 UTC (cliente 2.0.0-20261219011734, wiki
+d13375ce9a, motor contenido 281). Es la misma versión del juego que la v1.288 ya adaptó con la copia bajada en la sesión a las 02:52:
+los datos no cambian (`--aplicar` deja igual `juego.json` y `catalogo-es.json`). Solo cambia `herramientas/adaptacion/estado.json`,
+para que `adaptar.py --bajar` deje de avisar por el historial de esta copia.
+
+- El historial anota como «Paquetes del cliente (CZ) nuevos» `RAGIDLE_CONFIRMAR` (4050), `RAGIDLE_GRUPO_ACAO` (4043) y
+  `RAGIDLE_PEDIR_GRUPO` (4045): no son nuevos en el juego; desde la v1.286 `cliente-del-juego.py` también lee los CZ con nombre. La
+  app los usa con esos mismos números.
