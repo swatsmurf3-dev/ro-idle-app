@@ -705,7 +705,7 @@ class ServicioCaza : Service() {
         // Sin saber aún quién es la principal (no se conectó en la app: a mano, el líder en el navegador), no es «del grupo de otro» (v1.278):
         // antes cualquier líder escrito, aunque fuera ella misma, la dejaba así y frenaba el almacén y la forja de todos.
         Registro.grupoMiembro = roidle.nucleo.LoDeCadaUno.enGrupoDeOtroLider(g.activo, g.lider, nombrePrincipal)
-        if (!g.activo && ranurasExternas == null) Registro.faltanEnGrupo = emptyList()
+        if (!g.activo && ranurasExternas == null) { Registro.faltanEnGrupo = emptyList(); Registro.grupoSinArmar = "" }
         // Cambió el grupo (p. ej. la bolsa común): reconfigurar ya a los acompañantes (recoger o no).
         companeros.forEach { it.configurarPronto = true }
     }
@@ -790,8 +790,10 @@ class ServicioCaza : Service() {
                 is Evento.CatalogoListo -> if (ranurasExternas != null) Registro.catalogo = Registro.tr.catalogo(e.catalogo)
                 is Evento.MapaActual -> c?.let { it.configurarPronto = true; it.firmaPreferencia = "" }
                 is Evento.Grupo -> c?.let {
-                    // Si el líder elegido es este acompañante: quién falta en su grupo y por qué, para el diagnóstico (v1.210).
+                    // Si el líder elegido es este acompañante: quién falta en su grupo y por qué, para el diagnóstico (v1.210), o por qué todavía
+                    // no lo tiene (v1.285).
                     it.sesion.quienFaltaEnElGrupo()?.let { f -> Registro.faltanEnGrupo = f }
+                    it.sesion.porQueNoHayGrupo()?.let { t -> Registro.grupoSinArmar = t }
                     if (!e.estado.enGrupo) it.firmaPreferencia = ""
                     // Fuera de su prueba de clase (en ella su papel puede adelantarse y lo manda su config; antes esto la devolvía a
                     // «mantener distancia» cada pocos segundos y la config la volvía a «adelantarse» cada minuto).
@@ -2740,6 +2742,8 @@ class ServicioCaza : Service() {
         }
         liderExterno = nombre
         ranurasExternas = siguen.map { it.a.ranura }.toSet()
+        // Lo que decía la sesión de la principal del grupo ya no vale: el grupo lo arma ella en el navegador (v1.285).
+        Registro.faltanEnGrupo = emptyList(); Registro.grupoSinArmar = ""
         aplicarGrupo()
         Registro.anotar("A mano: $nombre se juega en el navegador; ${siguen.size} acompañante(s) siguen con la app y lo siguen como líder.")
         ponerEnPrimerPlano("${siguen.size} acompañante(s) · $nombre a mano en el navegador")
@@ -4756,8 +4760,9 @@ class ServicioCaza : Service() {
             is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true); pasear(it) }
             // La principal: su preferencia en el grupo según su papel, de nuevo si cambió el grupo.
             is Evento.Grupo -> sesion?.let { s ->
-                // La principal líder: quién falta en su grupo y por qué, para el diagnóstico (v1.210).
+                // La principal líder: quién falta en su grupo y por qué, para el diagnóstico (v1.210), o por qué todavía no lo tiene (v1.285).
                 s.quienFaltaEnElGrupo()?.let { f -> Registro.faltanEnGrupo = f }
+                s.porQueNoHayGrupo()?.let { t -> Registro.grupoSinArmar = t }
                 val rol = Autopiloto.roles[Registro.nombrePersonaje]?.rol ?: return@let
                 val firma = firmaDe(e.estado, rol.avanza)
                 if (e.estado.enGrupo && firma != firmaPreferenciaPrincipal) { firmaPreferenciaPrincipal = firma; s.preferenciaDeGrupo(rol.avanza) }
@@ -6457,7 +6462,7 @@ class ServicioCaza : Service() {
         hilo = null
         // Lo que queda de un servicio anterior (su hilo termina tras arrancar uno nuevo) no toca el estado del de ahora (v1.211).
         val actual = instancia === this || instancia == null
-        if (actual) Registro.faltanEnGrupo = emptyList()
+        if (actual) { Registro.faltanEnGrupo = emptyList(); Registro.grupoSinArmar = "" }
         if (historialSinGuardar) try { guardarHistorial() } catch (e: Exception) { }
         casillas?.cerrar(); casillas = null
         h?.execute { detenerAcompanantes(motivo ?: "Se detuvo la principal.") } ?: detenerAcompanantes(motivo ?: "Se detuvo la principal.")

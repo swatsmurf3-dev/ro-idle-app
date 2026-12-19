@@ -211,6 +211,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val expRepartida: Boolean,
     val botinComun: Boolean,
     val nombreAhora: String? = null,
+    /** Por qué todavía no hay grupo, o quién falta y por qué, según el líder (v1.285); null = nada que decir. */
+    val estado: String? = null,
 )
 
 /**

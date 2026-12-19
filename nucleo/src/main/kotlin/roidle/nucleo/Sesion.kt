@@ -1308,6 +1308,29 @@ class Sesion(
     }
 
     /**
+     * Para el diagnóstico y Tu grupo (v1.285): si este personaje es el líder elegido y todavía no tiene grupo, por qué (con qué nombre lo pide y
+     * qué contestó el juego, [CoordinadorDeGrupo.sinGrupo]); vacío si tiene grupo; null si no es el líder.
+     */
+    fun porQueNoHayGrupo(): String? {
+        if (!configDeGrupo.activo) return null
+        val c = configEfectiva()
+        if (!c.soyLider(miNombre)) return null
+        grupo.config = c
+        return grupo.sinGrupo(ahora, miNombre, estadoGrupo).orEmpty()
+    }
+
+    /**
+     * Lo que contestó el juego al pedido de crear el grupo (v1.285), con el paquete clásico o como la ventana de grupos: lo anota el coordinador
+     * (si fue por el nombre, el siguiente pedido va con otro) y se dice en el registro.
+     */
+    private fun alCrearElGrupo(creado: Boolean, porElNombre: Boolean, yaEnGrupo: Boolean, motivo: String) {
+        grupo.config = configEfectiva()
+        val (acciones, texto) = grupo.alCrear(ahora, creado, porElNombre, yaEnGrupo, motivo)
+        if (texto.isNotEmpty()) linea(texto)
+        if (acciones.any { it == CoordinadorDeGrupo.Accion.PedirEstado }) enviar(GrupoPaquetes.pedirEstado())
+    }
+
+    /**
      * Mientras el grupo farmea el equipo cada uno en su zona (v1.223, [PlanDeFarmeo.Modo.SOLO]): el botín es de quien lo recoge («Quem
      * pega, fica»), para que la pieza que cae en la zona de cada uno sea suya. Al terminar, la regla que tengas elegida.
      */
@@ -1501,13 +1524,14 @@ class Sesion(
             when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
             is CoordinadorDeGrupo.Accion.Crear -> {
-                // Como la ventana de grupo del juego (privado con contraseña); si dos intentos no lo crean, el paquete clásico.
-                if (grupo.intentosCrear <= 2) {
+                // Como la ventana de grupo del juego (privado con contraseña); con cada nombre, el segundo pedido con el paquete clásico. Lo que
+                // conteste el juego llega en ZC_RAGIDLE_LFG_RESULTADO o en ZC_ACK_MAKE_GROUP ([alCrearElGrupo]; v1.285).
+                if (a.comoElJuego) {
                     val senha = (100000..999999).random(AzarSeguro.random).toString() // v1.267: con el azar criptográfico
                     linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
                     grupo.creadoConContrasena(senha)
                     enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
-                } else { linea("Grupo: el juego no creó el grupo; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
+                } else { linea("Grupo: el juego no creó el grupo «${a.nombre}»; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
             }
             is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en bolsa común." else "para quien lo recoge.")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
             CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
@@ -2477,14 +2501,25 @@ class Sesion(
                     grupo.config = configEfectiva()
                     grupo.alVerGrupos(GrupoDeLaLista.leer(t), ahora)
                     invitacionPendiente?.let { inv ->
-                        if (grupo.aceptarInvitacion(inv.nombre, miNombre, System.currentTimeMillis())) contestarInvitacion(inv, true, "acepto (es el grupo de ${configDeGrupo.lider}).")
-                        else contestarInvitacion(inv, false, "no acepto: no es el grupo de ${configDeGrupo.lider}.")
+                        when {
+                            grupo.aceptarInvitacion(inv.nombre, miNombre, System.currentTimeMillis()) -> contestarInvitacion(inv, true, "acepto (es el grupo de ${configDeGrupo.lider}).")
+                            // Su grupo no sale en la lista (o sale sin nombre): se acepta y, si no era el suyo, sale enseguida (v1.285).
+                            grupo.aceptarSinReconocer(miNombre) -> contestarInvitacion(inv, true, "acepto: el grupo de ${configDeGrupo.lider} no sale con su nombre en la " +
+                                "lista de grupos del juego, así que puede ser este; si no lo es, salgo enseguida.")
+                            else -> contestarInvitacion(inv, false, "no acepto: el grupo de ${configDeGrupo.lider} se llama «${grupo.grupoDelLider?.nombre.orEmpty()}».")
+                        }
                     }
                 }
             }
-            4072 -> if (configDeGrupo.activo) Leer.json(p).let { t -> // ZC_RAGIDLE_LFG_RESULTADO
+            4072 -> if (configDeGrupo.activo) Leer.json(p).let resultado@{ t -> // ZC_RAGIDLE_LFG_RESULTADO
                 val o = try { org.json.JSONObject(t) } catch (e: Exception) { null }
                 val texto = o?.optString("texto")?.takeIf { it.isNotBlank() && it != "null" } ?: o?.optString("motivo")?.takeIf { it.isNotBlank() && it != "null" }
+                // Lo que contestó al crear el grupo (v1.285): si fue por el nombre, el líder prueba con otro.
+                RespuestaAlCrear.deLaVentana(t)?.let { r ->
+                    alCrearElGrupo(r.ok, !r.ok && RespuestaAlCrear.porElNombre(r.motivo), !r.ok && RespuestaAlCrear.porEstarEnGrupo(r.motivo),
+                        r.motivo.ifBlank { if (r.ok) "grupo creado" else "el juego no lo creó" })
+                    return@resultado
+                }
                 // El teletransporte al líder no se pudo: contarlo (tras dos, se viaja directo).
                 if (o?.optString("acao") == "teleportar" && o?.optBoolean("ok", true) == false || (texto?.contains("teleportar para o líder") == true && texto.startsWith("não"))) {
                     grupo.falloIrAlLider(ahora); cazarAlLlegar = null
@@ -2535,6 +2570,10 @@ class Sesion(
                         enviar(GrupoPaquetes.responderLlamada(pedido, true))
                     }
                 }
+            }
+            // Lo que contestó el juego al crear el grupo con el paquete clásico (v1.285; antes no se leía).
+            GrupoPaquetes.ZC_ACK_MAKE_GROUP -> if (configDeGrupo.activo) RespuestaAlCrear.leer(p)?.let { r ->
+                alCrearElGrupo(r == RespuestaAlCrear.CREADO, r == RespuestaAlCrear.NOMBRE_EN_USO, r == RespuestaAlCrear.YA_EN_UN_GRUPO, RespuestaAlCrear.texto(r))
             }
             // La respuesta del juego a una invitación (la recibe quien invitó) y si este personaje rechaza las invitaciones (v1.210).
             GrupoPaquetes.ZC_RESPUESTA_INVITACION, GrupoPaquetes.ZC_RESPUESTA_INVITACION_CLASICA ->

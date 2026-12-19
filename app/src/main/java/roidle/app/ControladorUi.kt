@@ -818,7 +818,19 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             expRepartida = g.expRepartida,
             botinComun = g.botinComun,
             nombreAhora = Registro.grupo?.takeIf { it.enGrupo && modo == roidle.nucleo.ModoDeJuego.JUNTOS }?.nombre?.trim()?.ifBlank { null },
+            estado = estadoDeTuGrupo(modo),
         )
+    }
+
+    /**
+     * Lo que dice el líder de su grupo (v1.285; Angel: «no se están haciendo los grupos»): por qué todavía no lo tiene (con qué nombre lo pide y
+     * qué contestó el juego) o, si lo tiene, quién falta y por qué. Solo con «Juntos en grupo».
+     */
+    private fun estadoDeTuGrupo(modo: roidle.nucleo.ModoDeJuego): String? {
+        if (modo != roidle.nucleo.ModoDeJuego.JUNTOS) return null
+        Registro.grupoSinArmar.trim().takeIf { it.isNotBlank() }?.let { return it.replaceFirstChar { c -> c.uppercase() } + "." }
+        val faltan = Registro.faltanEnGrupo.takeIf { it.isNotEmpty() && Registro.grupo?.enGrupo == true } ?: return null
+        return "Falta " + faltan.joinToString("; ") + "."
     }
 
     override fun nombreDelGrupo(nombre: String): String? {

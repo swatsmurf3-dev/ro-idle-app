@@ -10685,3 +10685,90 @@ grupo y quiénes serían independientes, también quisiera poder seleccionar el 
 - Con la v1.280 y la v1.281 de `main` adentro, el núcleo ya no compilaba en GitHub («Not enough memory to run compilation», dos veces
   seguidas). Las pruebas del núcleo corren con `gradle -p nucleo`, que no lee el `gradle.properties` de la raíz: compilaba con la
   memoria mínima de Gradle. `nucleo/gradle.properties` le da la misma que a la app (2 GB, también al compilador de Kotlin).
+
+## El grupo se arma aunque el juego no deje el nombre (v1.285, 19-dic-2026)
+
+**Pedido** (Angel): «No se están haciendo los grupos, cambio el nombre y tampoco, entro manualmente y no se hacen los grupos».
+
+### Lo que había
+
+- El líder pedía crear el grupo cada 30 s con el mismo nombre (dos veces como la ventana de grupos del juego y después, para siempre, con el
+  paquete clásico) y **no leía lo que contestaba el juego**: ni `ZC_ACK_MAKE_GROUP` (250, la respuesta al paquete clásico) ni el resultado
+  de `criar` en `ZC_RAGIDLE_LFG_RESULTADO` (4072), que solo se copiaba a Actividad.
+- En el juego los nombres de grupo no se repiten (el cliente tiene el mensaje «ya existe un grupo con ese nombre») y un grupo sigue hasta
+  24 h aunque no quede nadie conectado (guía «Jogar em grupo»). Con un grupo viejo con el nombre del líder (el de antes de rehacerlo por el
+  nombre, o uno con un acompañante que quedó desconectado adentro), con el nombre de Tu grupo ya usado por otro jugador o con un nombre que el
+  juego no acepta (nota 1.1.9: los nombres ofensivos se rechazan también en el grupo), el líder repetía el mismo pedido para siempre y el
+  grupo no se armaba nunca. Cambiar el nombre en Tu grupo con el grupo armado lo empeoraba: el líder salía para rehacerlo y, si el nombre
+  nuevo tampoco se podía, se quedaba sin grupo.
+- Con la principal jugada a mano en el navegador, los acompañantes rechazaban la invitación del grupo con el nombre de Tu grupo (solo valía
+  para el líder en la app) y la de cualquier grupo que no saliera en la lista de grupos del juego, que no los trae todos («+N grupos fora da
+  lista»). El aviso de la app prometía que aceptaban la de su grupo «aunque se llame como sea».
+- Sin grupo no había dónde ver por qué: el diagnóstico solo decía quién faltaba en un grupo ya armado.
+
+### Lo que dice el juego
+
+- `ZC_ACK_MAKE_GROUP` (250, 3 bytes: resultado u8; `onPartyCreate` del cliente): 0 creado, 1 ya hay un grupo con ese nombre, 2 ya está en un
+  grupo, 3 en ese mapa no se puede. La tabla de tamaños de la app ya lo traía: llegaba y no se leía.
+- La ventana de grupos contesta a `criar` con `{acao: "criar", ok, motivo}`; el `motivo`, en portugués, es lo que muestra el juego.
+- Sin nombre, la ventana no manda `nome` y el juego usa el del personaje («Vazio usa o nome do seu personagem»).
+
+### Qué cambia
+
+**1. El líder lee la respuesta del juego** (`RespuestaAlCrear`), por los dos caminos (la misma respuesta por los dos cuenta una vez), y la
+dice en Actividad: «Grupo: el juego no dejó crear el grupo con «Los Pibes» (ya existe un grupo con ese nombre); lo creo con «Arkan»».
+
+**2. Si es por el nombre, prueba otro enseguida** (`CoordinadorDeGrupo.nombresParaCrear`), en este orden:
+- el que elegiste en Tu grupo (sin elegir, el del líder);
+- el del líder;
+- el primero con « 2» y con « 3» (cortado para que quepa en las 23 letras del juego).
+
+El nombre que el juego no dejó no se vuelve a pedir en 30 min. Si no deja ninguno, vuelve a empezar a los 30 s y dice que puedes elegir otro
+en Tu grupo. Dos pedidos con un nombre sin ninguna respuesta del juego también pasan al siguiente.
+
+**3. Cada nombre, por los dos caminos:** el primer pedido como la ventana del juego (privado, con contraseña) y el segundo con el paquete
+clásico. Antes, tras dos pedidos, el clásico para siempre.
+
+**4. Por otra razón** (en ese mapa no se puede), sigue con el mismo nombre cada 30 s y lo dice.
+
+**5. «Ya estoy en un grupo» sin que el estado lo muestre:** pide el estado; a la segunda, sale de ese grupo (cada 5 min como mucho y no en
+un mandado) y crea el suyo.
+
+**6. No rehace el grupo por el nombre elegido si el juego no lo dejó usar en la última media hora:** antes salía del grupo armado y se
+quedaba sin ninguno.
+
+**7. Con la principal en el navegador**, los acompañantes:
+- aceptan la invitación del grupo con el nombre que elegiste en Tu grupo;
+- la que no reconocen, ya con la lista de grupos del juego a la vista: la aceptan si el grupo de la principal no sale en la lista o sale sin
+  nombre (si no era el suyo, salen enseguida, como ya hacían en un grupo sin su líder); la rechazan si sale con otro nombre.
+
+**8. Dónde se ve:** en Ajustes › Tu grupo, debajo del nombre y en ámbar, por qué todavía no hay grupo («Todavía sin grupo: el líder lo pide
+con «Los Pibes 2» (3 pedidos); probó antes con «Los Pibes», «Arkan»») o, con el grupo armado, quién falta y por qué. En el diagnóstico,
+«Grupo · todavía sin grupo: …». Al soltar a la principal para jugarla a mano, lo que decía su sesión del grupo se borra.
+
+**9.** Crear como la ventana del juego sin nombre ya no manda `nome` vacío: lo deja fuera, como el juego.
+
+### Lo que queda (para Angel)
+
+- Si Tu grupo sigue diciendo «Todavía sin grupo», pásame ese texto o el diagnóstico: ahí está lo que contestó el juego.
+- El nombre con « 2» lo reconocen los tuyos porque los invita el líder desde la app. Con la principal en el navegador, pon en Tu grupo el
+  mismo nombre que le pongas al grupo en el juego, o créalo sin nombre (se llama como tu principal).
+
+### Comprobar en vivo
+
+- Con «Juntos en grupo», sin grupo: en Actividad «Grupo: creo el grupo privado «…»» y enseguida «Grupo: el juego creó el grupo «…»» o, si
+  no lo dejó, «Grupo: el juego no dejó crear el grupo con «…» (…); lo creo con «…»». En Ajustes › Tu grupo, mientras tanto, «Todavía sin
+  grupo: …».
+- Con la principal en el navegador: crear el grupo con el nombre de Tu grupo, invitarlos y que entren.
+
+### Comprobado
+
+- `GrupoSeArmaV285Test` (núcleo, 16 pruebas): la respuesta del paquete clásico con los números del cliente y en la tabla de tamaños; la de
+  la ventana de grupos y por qué no lo creó (el nombre, ya en un grupo, otra razón); crear sin nombre no manda `nome`; los nombres en orden y
+  sin pasarse de 23 letras; con el nombre en uso, el siguiente enseguida (y la respuesta repetida cuenta una vez); sin respuesta, cada nombre
+  por los dos caminos y después el siguiente; por el mapa, el mismo nombre; sin ninguno que sirva, desde el primero a los 30 s; al armarse,
+  de nuevo como el juego y con el primero que sirve; «ya en un grupo», salir a la segunda (no en un mandado); no rehacer con un nombre
+  rechazado; qué dice sin grupo; con la principal en el navegador, el nombre elegido y la invitación que no se reconoce; y contra un servidor
+  de grupos de mentira, el grupo se arma con el nombre del líder ocupado por un grupo viejo y con el nombre elegido ocupado por otro jugador.
+- `TuGrupoV282Test`, `GrupoV268Test`, `GrupoTest`, `RevisionGrupoTest`, `InvitacionesDeGrupoTest`, `CadaUnoV269Test` y las demás del
+  grupo, igual. El núcleo entero: 228 archivos de prueba, 1.364 pruebas, todas bien.

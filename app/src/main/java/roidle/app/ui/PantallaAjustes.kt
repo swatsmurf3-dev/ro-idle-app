@@ -152,6 +152,8 @@ private fun TarjetaTuGrupo(g: TuGrupoVista, juntos: Boolean, control: ControlUi,
             ahora != null -> "Ahora se llama «$ahora». Hasta ${roidle.nucleo.NombreDelGrupo.MAX} letras; así lo ven los demás jugadores en la lista de grupos."
             else -> "Hasta ${roidle.nucleo.NombreDelGrupo.MAX} letras; así lo ven los demás jugadores en la lista de grupos. Si ya hay grupo, el líder lo vuelve a crear con el nombre nuevo."
         }, letra(12.5f, 500, c.tinta3, alto = 1.35f))
+        // Por qué todavía no hay grupo, o quién falta (v1.285): lo que dice el líder, con lo que contestó el juego.
+        g.estado?.let { Texto(it, letra(12.5f, 500, c.ambar, alto = 1.35f)) }
     }
     TarjetaLista {
         g.filas.forEachIndexed { i, f ->

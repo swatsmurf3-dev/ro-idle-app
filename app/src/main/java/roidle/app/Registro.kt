@@ -460,6 +460,8 @@ object Registro {
     @Volatile var culinariaActiva = true
     /** Los tuyos que el líder quiere en el grupo y no están, cada uno con por qué (lo pone la sesión del líder; v1.210). */
     @Volatile var faltanEnGrupo: List<String> = emptyList()
+    /** Por qué el líder todavía no tiene grupo: con qué nombre lo pide y qué contestó el juego (lo pone la sesión del líder; v1.285). Vacío = tiene. */
+    @Volatile var grupoSinArmar: String = ""
 
     /** Materiales de refino y sus minerales (Fracon, Emveretarcon, Oridecon, Elunium; y los «de la cuenta»). */
     private val MATERIALES_REFINO = setOf(1010, 1011, 984, 985, 756, 757, 7619, 7620, 6223, 6224)
@@ -1536,7 +1538,8 @@ object Registro {
             appendLine("EXP del grupo calculada (${gr.mapa}): " + gr.expHora.entries.joinToString(" · ") { "${it.key} %,.0f/h".format(it.value) } +
                 if (gr.repartida) " · repartida: la misma parte para todos" else " · según el daño de cada uno")
         }
-        // Los tuyos que no están en el grupo y por qué, según el líder (v1.210).
+        // Por qué todavía no hay grupo (v1.285) y los tuyos que no están en él y por qué, según el líder (v1.210).
+        if (grupoSinArmar.isNotBlank()) appendLine("Grupo · $grupoSinArmar")
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         else if (FarmeoDeEquipo.texto.isNotBlank()) appendLine("Equipo: ${FarmeoDeEquipo.texto}")
