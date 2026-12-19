@@ -313,21 +313,26 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return HoyVista((s.segundos / 60).toInt(), s.exp.toLong().coerceAtLeast(0), s.abates.coerceAtLeast(0), s.muertes.coerceAtLeast(0))
     }
 
-    private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): Pair<EstadoPj, String> = when {
-        aMano -> EstadoPj.PAUSA to "Lo juegas a mano"
-        x.paso == Paso.DETENIDO -> EstadoPj.DETENIDO to (x.motivo.ifBlank { null }?.let { "Detenido: $it" } ?: "Sin conectar")
-        x.paso != Paso.CAZANDO -> EstadoPj.PAUSA to x.paso.texto
-        x.ocupacion == "muerta" -> EstadoPj.DETENIDO to "Murió · espera revivir"
-        x.ocupacion.isNotBlank() -> EstadoPj.CAZANDO to x.ocupacion.replaceFirstChar { it.uppercase() }
-        x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act)) "Bot apagado por ti" else "Bot apagado")
-        sinMunicion != null && municionBloqueada != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
-        // La va a comprar sola (v1.270): no está parada por algo que tengas que hacer tú.
-        sinMunicion != null -> EstadoPj.PAUSA to "Sin $sinMunicion: va a comprar"
-        // Por su cuenta (v1.269): caza sola aunque en el grupo solo apoye. Cazando lo suyo (v1.274), qué: «Por su pase en …».
-        (x as? PersonajeAcompanante)?.a?.independiente == true -> EstadoPj.CAZANDO to (porQueCazaSolo((x as PersonajeAcompanante).a, x.mapa) +
-            (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
-        x.esApoyoPuro() || (x as? PersonajeAcompanante)?.a?.soloApoyo == true -> EstadoPj.APOYANDO to "Apoyando al grupo"
-        else -> EstadoPj.CAZANDO to ("Cazando" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
+    private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): Pair<EstadoPj, String> {
+        // Juega con el grupo pero caza aparte (v1.287: su nivel o el mapa del grupo cerrado para él): ahí ataca aunque en el grupo solo apoye.
+        val aparte = (x as? PersonajeAcompanante)?.a?.aparte
+        return when {
+            aMano -> EstadoPj.PAUSA to "Lo juegas a mano"
+            x.paso == Paso.DETENIDO -> EstadoPj.DETENIDO to (x.motivo.ifBlank { null }?.let { "Detenido: $it" } ?: "Sin conectar")
+            x.paso != Paso.CAZANDO -> EstadoPj.PAUSA to x.paso.texto
+            x.ocupacion == "muerta" -> EstadoPj.DETENIDO to "Murió · espera revivir"
+            x.ocupacion.isNotBlank() -> EstadoPj.CAZANDO to x.ocupacion.replaceFirstChar { it.uppercase() }
+            x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act)) "Bot apagado por ti" else "Bot apagado")
+            sinMunicion != null && municionBloqueada != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
+            // La va a comprar sola (v1.270): no está parada por algo que tengas que hacer tú.
+            sinMunicion != null -> EstadoPj.PAUSA to "Sin $sinMunicion: va a comprar"
+            // Por su cuenta (v1.269): caza sola aunque en el grupo solo apoye. Cazando lo suyo (v1.274), qué: «Por su pase en …».
+            (x as? PersonajeAcompanante)?.a?.independiente == true -> EstadoPj.CAZANDO to (porQueCazaSolo((x as PersonajeAcompanante).a, x.mapa) +
+                (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
+            aparte != null -> EstadoPj.CAZANDO to (aparte.estado + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
+            x.esApoyoPuro() || (x as? PersonajeAcompanante)?.a?.soloApoyo == true -> EstadoPj.APOYANDO to "Apoyando al grupo"
+            else -> EstadoPj.CAZANDO to ("Cazando" + (nombreMapa(x.mapa)?.let { " en $it" } ?: ""))
+        }
     }
 
     /** Quien juega por su cuenta (v1.274): «Por su equipo», «Por una carta» o «Por su pase» si caza lo suyo en [mapa]; si no, «Por su cuenta». */
@@ -699,6 +704,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             fijado = a.mapaFijado?.takeIf { indep }?.let { nombre(it) },
             // Con el pase, las cartas o el equipo encendidos y nada de eso que cazar (v1.274): por qué.
             loSuyo = a.objetivoMotivo.ifBlank { null }?.takeIf { indep && a.mapaDeSuObjetivo == null && a.mapaFijado == null },
+            // Con el grupo pero cazando aparte (v1.287): su mapa no es el del grupo.
+            aparte = a.aparte?.takeIf { !indep }?.mapa,
         )
     }
 
@@ -829,7 +836,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private fun estadoDeTuGrupo(modo: roidle.nucleo.ModoDeJuego): String? {
         if (modo != roidle.nucleo.ModoDeJuego.JUNTOS) return null
         Registro.grupoSinArmar.trim().takeIf { it.isNotBlank() }?.let { return it.replaceFirstChar { c -> c.uppercase() } + "." }
-        val faltan = Registro.faltanEnGrupo.takeIf { it.isNotEmpty() && Registro.grupo?.enGrupo == true } ?: return null
+        // Sin los que faltan porque lo elegiste (v1.287): a mano o por su cuenta.
+        val faltan = Registro.faltanEnGrupo.filterNot { roidle.nucleo.CoordinadorDeGrupo.faltaPorEleccion(it) }
+            .takeIf { it.isNotEmpty() && Registro.grupo?.enGrupo == true } ?: return null
         return "Falta " + faltan.joinToString("; ") + "."
     }
 

@@ -149,6 +149,41 @@ object ApoyoAtrasado {
     /** Más de esto por debajo del más alto, cualquiera (no solo el apoyo) sube por su cuenta. */
     const val MUY_ATRAS = 30
 
+    /** Otro de tus personajes, para [nivelesDelReparto]: su nivel y si va con el grupo. */
+    data class Otro(val nivel: Int?, val aparte: Boolean = false, val porSuCuenta: Boolean = false, val detenido: Boolean = false)
+
+    /**
+     * Los niveles con los que el juego mide la regla de los 15 niveles para un acompañante (v1.287): la principal ([principal]) y los otros
+     * acompañantes que van con el grupo ([otros], sin él). No cuentan los que ya cazan aparte por el nivel ([Otro.aparte]), los que juegan
+     * por su cuenta ([Otro.porSuCuenta]: salen del grupo del juego) ni los desconectados. Antes contaba el que juega por su cuenta: con la
+     * principal en 44 y otro por su cuenta en 56, la Acólita de 38, solo apoyo, salía del grupo «18 niveles abajo» (eran 6) y cazaba sola,
+     * atacando.
+     */
+    fun nivelesDelReparto(principal: Int, otros: List<Otro>): List<Int> =
+        listOf(principal) + otros.filter { !it.aparte && !it.porSuCuenta && !it.detenido }.mapNotNull { it.nivel }
+
+    /**
+     * Por qué caza aparte un acompañante que juega con el grupo (v1.287), para su tarjeta: [estado], lo que hace (seguido del mapa), y
+     * [mapa], quién eligió su mapa. Cazando aparte ataca aunque en el grupo solo apoye: antes su tarjeta decía «Apoyando al grupo» y su mapa,
+     * «con el grupo», mientras cazaba sola atacando.
+     */
+    enum class Aparte(val estado: String, val mapa: String) {
+        /** Fuera del reparto por el nivel: sube hasta quedar a [VUELVE_A] o menos del más alto. */
+        ATRASADO("Sube aparte", "sube aparte por el nivel"),
+        /** Muy por encima de la principal, que renació ([adelantado]). */
+        ADELANTADO("Caza a su nivel", "a su nivel: la principal renació"),
+        /** El mapa del grupo no le abre (su nivel no alcanza). */
+        MAPA_CERRADO("Caza aparte", "el del grupo no le abre"),
+    }
+
+    /** Por qué caza aparte ([Aparte]); null si va con el grupo. [adelantado] también es [atrasado] (sale del grupo). */
+    fun aparte(atrasado: Boolean, adelantado: Boolean, mapaCerrado: Boolean): Aparte? = when {
+        adelantado -> Aparte.ADELANTADO
+        atrasado -> Aparte.ATRASADO
+        mapaCerrado -> Aparte.MAPA_CERRADO
+        else -> null
+    }
+
     /**
      * Si [nivel] (un acompañante) quedó muy por encima de la principal ([principal]): la principal renació (v1.200). Con ella a más de
      * [MUY_ATRAS] niveles abajo, el grupo bajaba con ella a los mapas de nivel 1 y nadie ganaba nada (sin reparto, los altos matan todo y
@@ -372,8 +407,14 @@ data class ConfigDeGrupo(
      * («Vazio usa o nome do seu personagem»). Ver [NombreDelGrupo].
      */
     val nombre: String = "",
+    /**
+     * De los de [aparte], los que juegan por su cuenta (v1.287): para decir por qué faltan en el grupo («juega por su cuenta», no «caza aparte
+     * por el nivel»).
+     */
+    val porSuCuenta: Set<String> = emptySet(),
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun juegaPorSuCuenta(nombre: String) = nombre.isNotBlank() && porSuCuenta.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAparte(nombre: String) = nombre.isNotBlank() && aparte.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun soyLider(miNombre: String) = lider.isNotBlank() && lider.equals(miNombre.trim(), ignoreCase = true)
@@ -442,6 +483,15 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
 
     companion object {
         const val DIFERENCIA_MAX = 15
+        /** Por qué falta en el grupo quien lo juegas a mano y quien juega por su cuenta ([quienFalta]): lo elegiste tú, no es un problema. */
+        const val FALTA_A_MANO = "la juegas a mano (no la invito)"
+        const val FALTA_POR_SU_CUENTA = "juega por su cuenta (no la invito)"
+
+        /**
+         * Si [linea] (una de [quienFalta]) falta porque lo elegiste (v1.287): la juegas a mano o juega por su cuenta. Ajustes › Tu grupo no la
+         * muestra como algo que falta; el diagnóstico, sí.
+         */
+        fun faltaPorEleccion(linea: String): Boolean = linea.endsWith(": $FALTA_A_MANO") || linea.endsWith(": $FALTA_POR_SU_CUENTA")
         /** Invitaciones que mandó tu líder (todas las cuentas viven en la misma app): nombre → cuándo. */
         fun invitacionReciente(nombre: String, ahora: Long) = invitados[nombre.trim().lowercase()]?.let { ahora - it in 0..15_000 } == true
         private val invitados = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -1023,7 +1073,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val fuera = desconectados[k]?.takeIf { ahora - it < 600_000 }
         val invitada = ultimaInvitacion[k]
         return when {
-            c.esAMano(n) -> "la juegas a mano (no la invito)"
+            c.esAMano(n) -> FALTA_A_MANO
+            c.juegaPorSuCuenta(n) -> FALTA_POR_SU_CUENTA
             c.esAparte(n) -> "caza aparte por el nivel (no la invito)"
             estaEnPraca(n) -> "en su plaza"
             r != null -> "el juego contestó a la invitación: " + RespuestaAInvitacion.texto(r.first, n) + " (" + hace(r.second) + ")"

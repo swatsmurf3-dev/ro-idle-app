@@ -182,6 +182,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val fijado: String? = null,
     /** Lo suyo (v1.274): con el pase, las cartas o el equipo encendidos y nada de eso que cazar, por qué (null = caza algo o están apagados). */
     val loSuyo: String? = null,
+    /** Con el grupo pero cazando aparte (v1.287): por qué, en su mapa («sube aparte por el nivel»); null = con el grupo o por su cuenta. */
+    val aparte: String? = null,
 )
 
 /**

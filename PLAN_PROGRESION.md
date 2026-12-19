@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas; si el juego no deja el nombre, el líder prueba otro y Tu grupo dice por qué no hay grupo | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas; si el juego no deja el nombre, el líder prueba otro y Tu grupo dice por qué no hay grupo; el que juega por su cuenta no cuenta para los 15 niveles | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -841,6 +841,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   líder, con « 2», « 3»); con la principal en el navegador, los tuyos aceptan la invitación del grupo con el nombre de Tu grupo; y Tu grupo
   dice por qué todavía no hay grupo (`RespuestaAlCrear`, `CoordinadorDeGrupo.nombresParaCrear`). Detalle en `ESPECIFICACION.md`, sección
   v1.285.
+- ✓ v1.287 · **10.9 La que solo apoya ya no sale del grupo por quien juega por su cuenta** (Angel: «¿Por qué si solo es de apoyo aparece
+  atacando?»): la regla de los 15 niveles cuenta solo a los que van con el grupo (antes, el de 56 por su cuenta sacaba a la Acólita de 38 con
+  la principal en 44, y sola atacaba). Su tarjeta dice por qué caza aparte («Sube aparte en …»), «N atrás» se mide con los del grupo y Tu grupo
+  no da por faltante al que juega por su cuenta (`ApoyoAtrasado.nivelesDelReparto`, `ApoyoAtrasado.aparte`). Detalle en
+  `ESPECIFICACION.md`, sección v1.287.
 
 ---
 

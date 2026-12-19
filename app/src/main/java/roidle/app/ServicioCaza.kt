@@ -471,6 +471,7 @@ class ServicioCaza : Service() {
                     if (indep != c.a.independiente) cambioPorSuCuenta(c, indep)
                     if (indep) {
                         c.a.porSuCuenta = true
+                        c.a.aparte = null
                         val enSuPrueba = enSuPruebaSolo(c)
                         c.sesion.noSeguirAlLider = true
                         // Caza sola: el apoyo puro de la línea del Acólito, con el espacio de pelea de las builds de puntos (v1.244).
@@ -487,6 +488,8 @@ class ServicioCaza : Service() {
                     if (c.atrasado != antes) aplicarGrupo()
                     // El mapa del líder no le abre (su nivel no alcanza): caza por su cuenta hasta que el líder vuelva a uno que le abra.
                     c.mapaCerrado = if (c.atrasado) null else mapaDelLiderCerrado(c)
+                    // Por qué caza aparte, para su tarjeta (v1.287): ahí ataca aunque en el grupo solo apoye.
+                    c.a.aparte = roidle.nucleo.ApoyoAtrasado.aparte(c.atrasado, c.adelantado, c.mapaCerrado != null)
                     // En su prueba de clase sola, o con el mapa del líder cerrado para él, su sesión tampoco se va con el líder (el
                     // teletransporte del grupo del juego, su llamada, al revivir): antes la sacaba del mapa de la prueba a los 25 s, o
                     // intentaba entrar a un mapa que no le abre y se quedaba parado. Con el Mestre no hace falta: va en un mandado.
@@ -690,17 +693,20 @@ class ServicioCaza : Service() {
         // Los que cazan aparte por el nivel (v1.200) y los que juegan por su cuenta (v1.269): salen del grupo y el líder no los invita ni los
         // llama (hasta que vuelvan al rango o con el grupo).
         val aparte = companeros.filter { it.atrasado || it.a.independiente }.map { it.a.nombre.trim() }.filter { it.isNotBlank() && !it.equals(lider, true) }.toSet()
+        // De ellos, los que juegan por su cuenta (v1.287): en el diagnóstico, «juega por su cuenta» y no «caza aparte por el nivel».
+        val porSuCuenta = companeros.filter { it.a.independiente }.map { it.a.nombre.trim() }.filter { it in aparte }.toSet()
         // El nombre del grupo que elegiste (v1.282): con él lo crea el líder y lo reconocen los demás.
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres, aparte = aparte,
-            nombre = g.nombre)
+            nombre = g.nombre, porSuCuenta = porSuCuenta)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder. El que juega por su cuenta (v1.269), con su propia config: no sigue
         // ni invita, y sale del grupo si está con otro de tus personajes ([roidle.nucleo.ConfigDeGrupo.independiente]).
         companeros.forEach { c ->
             c.sesion.configDeGrupo = if (c.a.independiente)
                 roidle.nucleo.ConfigDeGrupo(false, lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider,
-                    aparte = aparte, independiente = true, nombre = g.nombre)
+                    aparte = aparte, independiente = true, nombre = g.nombre, porSuCuenta = porSuCuenta)
             else roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun,
-                liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider, aparte = aparte, nombre = g.nombre)
+                liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider, aparte = aparte, nombre = g.nombre,
+                porSuCuenta = porSuCuenta)
         }
         // Sin saber aún quién es la principal (no se conectó en la app: a mano, el líder en el navegador), no es «del grupo de otro» (v1.278):
         // antes cualquier líder escrito, aunque fuera ella misma, la dejaba así y frenaba el almacén y la forja de todos.
@@ -975,7 +981,10 @@ class ServicioCaza : Service() {
         if (sesion == null || ranurasExternas != null || !g.activo || Registro.grupoMiembro) { c.adelantado = false; c.apoyoAparte = false; return false }
         val nivel = c.a.nivel?.toInt() ?: return c.atrasado
         val principal = nivelPrincipal()
-        val delGrupo = listOf(principal) + companeros.filter { it !== c && !it.atrasado }.mapNotNull { it.a.nivel?.toInt() }
+        // Solo los que van con el grupo del juego (v1.287): sin el que juega por su cuenta ni el desconectado. Antes, con uno por su cuenta
+        // 18 niveles arriba, la Acólita que solo apoya salía del grupo y cazaba sola, atacando, a 6 niveles de la principal.
+        val delGrupo = roidle.nucleo.ApoyoAtrasado.nivelesDelReparto(principal, companeros.filter { it !== c }.map {
+            roidle.nucleo.ApoyoAtrasado.Otro(it.a.nivel?.toInt(), it.atrasado, it.a.independiente || juegaPorSuCuenta(it), it.a.paso == Paso.DETENIDO) })
         // El apoyo puro sale con más de 15 abajo solo con la EXP repartida (v1.177). Cualquiera, con más de 30 abajo (el que renació) o más
         // de 30 por encima de la principal (la principal renació), también con la EXP para quien mata (v1.200: antes esa regla quedaba dentro
         // de la EXP repartida, y con la principal renacida el grupo entero bajaba con ella a los mapas de nivel 1).

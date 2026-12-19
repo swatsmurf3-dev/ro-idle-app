@@ -96,7 +96,8 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
 private fun CabeceraDeFicha(v: VistaApp, p: VistaPersonaje, pausado: Boolean, color: Color, nav: EstadoNav) {
     val c = ro
     val r = p.resumen
-    val maxNv = v.personajes.mapNotNull { it.nivelBase }.maxOrNull()
+    // Contra los que juegan con el grupo (v1.287): el que juega por su cuenta no cuenta para el reparto.
+    val maxNv = nivelDeReferencia(v.personajes, p)
     Tarjeta(relleno = PaddingValues(12.dp), espacio = 10f) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             Retrato(p.icono, color, 46f)
@@ -349,6 +350,8 @@ private fun TarjetaDelMapa(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
         p.aMano -> "lo juegas tú"
         s?.fijado != null -> "lo fijaste"
         s != null -> "lo elige la app"
+        // Con el grupo pero cazando aparte (v1.287): su nivel o el mapa del grupo cerrado para él.
+        p.porSuCuenta?.aparte != null -> p.porSuCuenta.aparte
         p.porSuCuenta != null -> "con el grupo"
         v.juego?.elegido == 1 -> "lo elige la app"
         else -> null

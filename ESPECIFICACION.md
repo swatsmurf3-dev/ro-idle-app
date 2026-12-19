@@ -10887,3 +10887,61 @@ con «Los Pibes 2» (3 pedidos); probó antes con «Los Pibes», «Arkan»») o,
 - `TuGrupoV282Test`, `GrupoV268Test`, `GrupoTest`, `RevisionGrupoTest`, `InvitacionesDeGrupoTest`, `CadaUnoV269Test` y las demás del
   grupo, igual. El núcleo entero, con la v1.283 y la v1.284 de `main` adentro: 230 archivos de prueba, 1.378 pruebas, todas bien.
 - «Pruebas» en la rama: núcleo, app (pantallas y Robolectric), capturas y el APK, todo bien.
+
+## La que solo apoya ya no sale del grupo por quien juega por su cuenta (v1.287, 19-dic-2026)
+
+**Pedido** (Angel, con la captura de una Acólita «Apoyando al grupo · Atacando Orc Skeleton» y su diagnóstico): «¿Por qué si solo es de
+apoyo aparece atacando?».
+
+### Lo que había
+
+- La Acólita (Nv 38, «solo apoyo») iba con la principal (Arquero, Nv 44, la líder) y con un Caballero de Nv 56 marcado «Por su cuenta». La
+  app la sacó del grupo: «Quedó 18 niveles por debajo del más alto del grupo (Nv 56): fuera del reparto de EXP, y como apoyo no mata».
+- Para la regla de los 15 niveles contaba a todos los acompañantes, también al que juega por su cuenta. Ese no está en el grupo del juego ni
+  en su reparto: con el grupo de verdad, la Acólita iba 6 niveles abajo.
+- Fuera del grupo, el apoyo caza sola para subir y tiene que matar (v1.177). Su config pasa a la de quien caza solo, sin «solo apoyo», y su
+  rol, por su FUE, a «apoyo y ataque». Por eso atacaba.
+- Mientras tanto su tarjeta seguía diciendo «Apoyando al grupo», su mapa «con el grupo» y su nivel «18 atrás» (contra el de 56). En el
+  diagnóstico, el que juega por su cuenta salía como «caza aparte por el nivel (no la invito)».
+
+### Qué cambia
+
+**1. El reparto se mide con los que van con el grupo** (`ApoyoAtrasado.nivelesDelReparto`): la principal y los acompañantes que van con
+ella. No cuentan el que juega por su cuenta, el que ya caza aparte ni el desconectado. La Acólita de 38, con la principal en 44, se queda en
+el grupo y solo apoya. La que ya había salido así vuelve sola al segundo siguiente: «Ya estoy a 6 niveles del más alto del grupo: vuelvo
+con el grupo.».
+
+**2. Su tarjeta dice por qué caza aparte** (`ApoyoAtrasado.aparte`), en vez de «Apoyando al grupo». Cazando aparte ataca aunque en el grupo
+solo apoye:
+
+| Por qué | Lo que hace | Su mapa |
+|---|---|---|
+| Fuera del reparto por el nivel | «Sube aparte en …» | «sube aparte por el nivel» |
+| Muy por encima de la principal renacida | «Caza a su nivel en …» | «a su nivel: la principal renació» |
+| El mapa del grupo no le abre | «Caza aparte en …» | «el del grupo no le abre» |
+
+**3. «N atrás», contra los que van con el grupo:** en la ficha, en el tablero «Niveles» y en el aviso de arriba, el que juega por su cuenta
+ya no es «el más alto» de los demás. Él se mide contra todos. Sin grupo (todos por su cuenta, o todos menos uno), todos contra todos, como
+antes.
+
+**4. Diagnóstico y Tu grupo:** el que juega por su cuenta falta en el grupo con «juega por su cuenta (no la invito)». En Ajustes › Tu grupo
+ya no sale en ámbar como algo que falta, ni el que juegas a mano: eso lo elegiste tú. En el diagnóstico siguen los dos.
+
+### Lo que queda (para Angel)
+
+- Si de verdad queda a más de 15 niveles del más alto de los que van con el grupo, sigue saliendo a subir aparte, y ahí ataca. Si se
+  quedara, nadie del grupo recibiría la EXP repartida. Si prefieres que la que solo apoya nunca ataque, aunque no suba, dímelo.
+
+### Comprobar en vivo
+
+- La Acólita con «solo apoyo»: en Actividad, «Ya estoy a 6 niveles del más alto del grupo: vuelvo con el grupo.». Su tarjeta, «Apoyando al
+  grupo». En el diagnóstico, su rol «solo apoyo» y «Grupo · falta» sin ella.
+
+### Comprobado
+
+- `ApoyoAparteV287Test` (núcleo, 4 pruebas):
+  - el caso de la captura: con el de 56 por su cuenta, la de 38 se queda y la que ya había salido vuelve; con el de 56 contado, salía;
+  - con el de 56 en el grupo sí sale; solo cuentan los que van con el grupo;
+  - qué dice su tarjeta en cada caso;
+  - en el diagnóstico, «juega por su cuenta», y Tu grupo deja fuera lo que elegiste.
+- `InvitacionesDeGrupoTest` y las demás del grupo, igual. El núcleo entero: 231 archivos de prueba, 1.382 pruebas, todas bien.

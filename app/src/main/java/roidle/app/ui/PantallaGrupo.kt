@@ -37,6 +37,19 @@ import kotlin.math.abs
 const val NIVELES_ATRAS = 10
 
 /**
+ * Con quiénes se mide cuántos niveles va atrás cada uno (v1.287): los que juegan con el grupo. El que juega por su cuenta no está en el grupo
+ * del juego ni en su reparto: antes, con uno por su cuenta en 56 y la principal en 44, la que solo apoya en 38 salía «18 atrás» (eran 6). Sin
+ * grupo con quién medirse (todos por su cuenta, o todos menos uno), todos.
+ */
+fun losQueSeComparan(ps: List<VistaPersonaje>): List<VistaPersonaje> =
+    ps.filter { it.porSuCuenta?.independiente != true }.takeIf { it.size > 1 } ?: ps
+
+/** El nivel contra el que [p] va atrás (v1.287): el más alto de [losQueSeComparan]; el que juega por su cuenta, contra todos. */
+fun nivelDeReferencia(ps: List<VistaPersonaje>, p: VistaPersonaje): Int? =
+    (if (p.porSuCuenta?.independiente == true) ps else losQueSeComparan(ps).takeIf { l -> l.any { it.clave == p.clave } } ?: ps)
+        .mapNotNull { it.nivelBase }.maxOrNull()
+
+/**
  * Grupo (v1.265, «Tablero»; la de inicio): todos a la vez, sin entrar a cada uno. Arriba, lo que necesita tu atención (un aviso, algo que el
  * autopiloto quiere hacer, misiones listas, alguien que se quedó atrás), cada cosa con su botón; después, el tablero: una fila por
  * personaje con lo de la lente elegida (estado, misiones, daño, niveles o equipo); lo que caza el grupo ahora con lo sumado del grupo, y lo
@@ -147,7 +160,8 @@ fun cosasDeAtencion(v: VistaApp, vistos: Set<String> = emptySet()): List<Atencio
         l += Atencion("misiones", TipoAtencion.MISIONES, if (n == 1) "1 misión lista para entregar" else "$n misiones listas para entregar", texto,
             if (n == 1) "Entregar" else "Entregar las $n", n.toString())
     }
-    val niveles = v.personajes.mapNotNull { p -> p.nivelBase?.let { p to it } }
+    // Solo los que juegan con el grupo (v1.287; sin grupo, todos): el que juega por su cuenta no cuenta para el reparto.
+    val niveles = losQueSeComparan(v.personajes).mapNotNull { p -> p.nivelBase?.let { p to it } }
     val maximo = niveles.maxOfOrNull { it.second }
     if (maximo != null && niveles.size > 1) {
         // Los que van atrás, en una sola fila (v1.265: con 3 atrás eran 3 filas que decían lo mismo).
@@ -287,7 +301,6 @@ private class FilaDeTablero(
 private fun Tablero(v: VistaApp, nav: EstadoNav) {
     val c = ro
     val ps = v.personajes
-    val maxNv = ps.mapNotNull { it.nivelBase }.maxOrNull()
     val dps = ps.associate { it.clave to (it.combate?.takeIf { k -> k.medido }?.danoSeg ?: 0L) }
     val cura = ps.associate { it.clave to (it.combate?.curaSeg ?: 0L) }
     val maxDps = dps.values.maxOrNull()?.takeIf { it > 0 } ?: 1L
@@ -300,7 +313,7 @@ private fun Tablero(v: VistaApp, nav: EstadoNav) {
             val f = when (nav.lente) {
                 Lente.ESTADO -> filaDeEstado(p, pausado, colorEstado, c)
                 Lente.DANO -> filaDeDano(p, pausado, colorEstado, dps.getValue(p.clave), cura.getValue(p.clave), maxDps, maxCura, c)
-                Lente.NIVELES -> filaDeNiveles(p, maxNv, colorEstado, c)
+                Lente.NIVELES -> filaDeNiveles(p, nivelDeReferencia(ps, p), colorEstado, c)
                 else -> filaDeEquipo(p, colorEstado, c)
             }
             if (i > 0) Separador()

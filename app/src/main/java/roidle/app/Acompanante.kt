@@ -24,6 +24,11 @@ class Acompanante(val ranura: Int) {
      * más alto; v1.244) o el que juega por su cuenta ([independiente], v1.269). Mientras tanto no limita los mapas del grupo (no va con él).
      */
     @Volatile var porSuCuenta = false
+    /**
+     * Por qué caza aparte aunque juegue con el grupo (v1.287, [roidle.nucleo.ApoyoAtrasado.aparte]): su nivel o el mapa del grupo cerrado
+     * para él; null = va con el grupo (o juega por su cuenta). Lo pone el servicio cada segundo. En su tarjeta va en vez de «Apoyando al grupo».
+     */
+    @Volatile var aparte: roidle.nucleo.ApoyoAtrasado.Aparte? = null
     /** Lo marcaste «Por su cuenta» (v1.269; lo guardado en su ranura): con «Juntos en grupo», él juega aparte. */
     @Volatile var marcadoPorSuCuenta = false
     /**
@@ -110,6 +115,7 @@ class Acompanante(val ranura: Int) {
     fun reiniciar() {
         combateObservado = null; telemetria.limpiar(); estados = emptyMap()
         paso = Paso.DETENIDO; nombre = ""; mapa = ""; nivel = null; hp = null; hpMax = null; botLigado = null; motivo = ""; avisoEntrada = ""; grupo = null; ocupacion = ""
+        aparte = null
         claseId = null; atributos = null; config = null; skills = emptyList(); mochila = emptyList(); parametros.clear(); rol = null; planTexto = ""; build = null
         bot = null; abatesSesion = null; abatesPropiosHistorial = 0; conectadoDesde = 0; puntosAtributo = 0; puntosHabilidad = 0; botin.vaciar()
         zenyInicial = null; nivelInicial = null; expGanada = 0.0; ultimaExp = null
