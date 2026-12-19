@@ -11024,5 +11024,5 @@ ya no sale en ámbar como algo que falta, ni el que juegas a mano: eso lo elegis
   - en el diagnóstico, «juega por su cuenta», y Tu grupo deja fuera lo que elegiste.
 - `InvitacionesDeGrupoTest` y las demás del grupo, igual. El núcleo entero, con la v1.286 de `main` adentro: 233 archivos de prueba,
   1.390 pruebas, todas bien.
-- «Pruebas» en la rama (corrida 50431094171, antes de mezclar la v1.286): núcleo, app (pantallas y Robolectric), capturas y el APK, todo
-  bien.
+- «Pruebas» en la rama, la corrida 50431094171 (antes de mezclar la v1.286) y la 50432123778 (con la v1.286 de `main` adentro): núcleo,
+  app (pantallas y Robolectric), capturas y el APK, todo bien.
