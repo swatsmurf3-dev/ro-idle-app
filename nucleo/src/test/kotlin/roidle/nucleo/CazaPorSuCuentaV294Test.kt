@@ -8,11 +8,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.293: la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su grupo,
+ * v1.294: la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su grupo,
  * como el grupo del autopiloto ([CazaPorSuCuenta.elegirEnGrupo]). Angel, 19-dic: «Se supone que la app es para que todo se automatice».
  * Hasta la v1.292, lo de una cuenta que iba en un grupo que no era el del autopiloto esperaba.
  */
-class CazaPorSuCuentaV293Test {
+class CazaPorSuCuentaV294Test {
     private val d = DatosDelJuego.delRecurso()
     private val pocion = Pociones.de(listOf(504, 503, 505), d)
 

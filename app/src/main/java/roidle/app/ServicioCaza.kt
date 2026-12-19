@@ -197,11 +197,11 @@ class ServicioCaza : Service() {
         var objetivoNivel = 0
         @Volatile var calculandoObjetivo = false
         /**
-         * Las de su grupo con que se eligió lo de ahora (v1.293: llevando otro de tus grupos, lo del pase, las cartas y el equipo es de todas;
+         * Las de su grupo con que se eligió lo de ahora (v1.294: llevando otro de tus grupos, lo del pase, las cartas y el equipo es de todas;
          * si cambian, se vuelve a elegir). Vacío: ella sola.
          */
         var firmaDeSuObjetivo = ""
-        /** Las de su grupo que usan su Goma de Mascar buscando las piezas del grupo (v1.293: las que pegan, en minúsculas). */
+        /** Las de su grupo que usan su Goma de Mascar buscando las piezas del grupo (v1.294: las que pegan, en minúsculas). */
         @Volatile var usanBonoDelGrupo: Set<String> = emptySet()
         /** Los monstruos que deja hasta cuándo (sin mapa seguro para él, no compensa, no avanza o no llegó al mapa). */
         val objetivosDejados = HashMap<Int, Long>()
@@ -1378,7 +1378,7 @@ class ServicioCaza : Service() {
 
     /**
      * [c] cambió de grupo o de líder sin dejar de jugar aparte del grupo de la cuenta del lugar 0 (v1.292): lo dice en el registro, suelta lo
-     * de antes (cazar aparte por el nivel, el mapa elegido, lo que el grupo cazaba para ella y, v1.293, lo del pase, las cartas y el equipo que
+     * de antes (cazar aparte por el nivel, el mapa elegido, lo que el grupo cazaba para ella y, v1.294, lo del pase, las cartas y el equipo que
      * cazaba) y rehace su config y la de los grupos.
      */
     private fun cambioDeGrupo(c: Companero) {
@@ -1389,7 +1389,7 @@ class ServicioCaza : Service() {
         c.ultimoSeguir = 0L; c.intentosSeguir = 0; c.destinoSeguido = ""
         c.configurarPronto = true; c.firmaPreferencia = ""
         a.cazasDelGrupo = emptyList(); c.espejadas.clear()
-        // Lo del pase, las cartas y el equipo que cazaba (para ella o para su grupo de antes, v1.293) se vuelve a elegir con el de ahora; su
+        // Lo del pase, las cartas y el equipo que cazaba (para ella o para su grupo de antes, v1.294) se vuelve a elegir con el de ahora; su
         // Goma de Mascar, apagada (la que pasa a seguir a otra ya no pasa por [cazarPorSuCuenta], que la apagaba).
         soltarObjetivo(c, null); c.firmaDeSuObjetivo = ""
         c.sesion.quiereBonoDeDrop = false
@@ -1438,7 +1438,7 @@ class ServicioCaza : Service() {
             c.mapaCerrado != null -> "el mapa de ${l.a.quien()} (${c.mapaCerrado}) no me abre"
             else -> ""
         }
-        // Su Goma de Mascar (v1.293): con su grupo buscando las piezas de todas, en el mapa de la salida, la usan las que pegan (como en el grupo
+        // Su Goma de Mascar (v1.294): con su grupo buscando las piezas de todas, en el mapa de la salida, la usan las que pegan (como en el grupo
         // del autopiloto).
         s2.quiereBonoDeDrop = l.objetivo?.let { o -> o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && a.paso == Paso.CAZANDO && !c.atrasado &&
             c.mapaCerrado == null && !enSuPrueba && roidle.nucleo.Lugar.base(s2.mapaConCanal) == o.mapa.mapa && a.quien().trim().lowercase() in l.usanBonoDelGrupo } == true
@@ -1519,7 +1519,7 @@ class ServicioCaza : Service() {
     private fun cazarPorSuCuenta(c: Companero) {
         val a = c.a; val s2 = c.sesion
         // Su Goma de Mascar (v1.274) solo buscando sus piezas en su mapa: fuera de ahí (de viaje, en la tienda, muerto) o sin piezas que
-        // buscar, no (v1.293: así tampoco queda encendida la del grupo que seguía).
+        // buscar, no (v1.294: así tampoco queda encendida la del grupo que seguía).
         val buscando = c.objetivo
         if (buscando == null || buscando.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO || a.paso != Paso.CAZANDO ||
             roidle.nucleo.Lugar.base(s2.mapaConCanal) != buscando.mapa.mapa) { s2.quiereBonoDeDrop = false; c.equipoUltimoTic = 0L }
@@ -1530,7 +1530,7 @@ class ServicioCaza : Service() {
         fun nombre(m: String) = d.mapas[m]?.nombre ?: m
         // Su prueba de clase (la hace solo) y lo que caza su piloto de misiones mandan sobre su mapa (y sobre lo suyo, que espera).
         if (enSuPruebaSolo(c)) { pausarObjetivo(c); a.mapaPropioTexto = "Hace su prueba de clase; después vuelve a su mapa."; return }
-        // Llevando un grupo con las suyas conectadas, lo del pase, las cartas y el equipo es de todo su grupo (v1.293; en la v1.292 esperaba):
+        // Llevando un grupo con las suyas conectadas, lo del pase, las cartas y el equipo es de todo su grupo (v1.294; en la v1.292 esperaba):
         // si cambian las que van con ella, se vuelve a elegir.
         val conSuGrupo = a.lideraGrupo && seguidoras(c).isNotEmpty()
         val firma = conQuienesLoSuyo(c).drop(1).joinToString(",") { it.a.ranura.toString() }
@@ -1572,7 +1572,7 @@ class ServicioCaza : Service() {
             }
             return
         }
-        // Su equipo, su pase y sus cartas (v1.274; desde la v1.277 las cartas al final; v1.293: llevando un grupo, los de todas), antes que su mapa.
+        // Su equipo, su pase y sus cartas (v1.274; desde la v1.277 las cartas al final; v1.294: llevando un grupo, los de todas), antes que su mapa.
         if (cazarSuObjetivo(c, aqui, ahora)) return
         // Sin nada de eso ni una misión que cazar, lo que ignoraba vuelve a como estaba (si lo cambió lo suyo).
         if (!a.piloto.activo) devolverEvitadosAcompanante(c)
@@ -1829,7 +1829,7 @@ class ServicioCaza : Service() {
     }
 
     /**
-     * Con quiénes elige y caza lo del pase, las cartas y el equipo (v1.293): llevando otro de tus grupos, ella primero y las que la siguen sin
+     * Con quiénes elige y caza lo del pase, las cartas y el equipo (v1.294): llevando otro de tus grupos, ella primero y las que la siguen sin
      * cazar aparte por el nivel; si no, ella sola.
      */
     private fun conQuienesLoSuyo(c: Companero): List<Companero> =
@@ -1843,7 +1843,7 @@ class ServicioCaza : Service() {
     private fun revisarSuObjetivo(c: Companero, ahora: Long): Boolean {
         val a = c.a
         val d = Registro.datos
-        // Llevando otro de tus grupos (v1.293), lo de todas las suyas: lo hace si alguna lo hace.
+        // Llevando otro de tus grupos (v1.294), lo de todas las suyas: lo hace si alguna lo hace.
         val todas = conQuienesLoSuyo(c)
         val enGrupo = todas.size > 1
         // Con el interruptor de Ajustes y el suyo (v1.281: se apaga para él en su ficha).
@@ -1891,7 +1891,7 @@ class ServicioCaza : Service() {
 
     /**
      * Caza [o], lo suyo de ahora (en [cazarSuObjetivo]): va a su mapa, ignora a los demás y cuenta su tope o su avance. True mientras manda.
-     * Llevando otro de tus grupos (v1.293), va con su grupo: las que la siguen van con ella e ignoran lo mismo ([ignoradosDelGrupo]).
+     * Llevando otro de tus grupos (v1.294), va con su grupo: las que la siguen van con ella e ignoran lo mismo ([ignoradosDelGrupo]).
      */
     private fun cazarSuObjetivoYa(c: Companero, o: roidle.nucleo.CazaPorSuCuenta.Objetivo, aqui: String, ahora: Long): Boolean {
         val a = c.a
@@ -2003,7 +2003,7 @@ class ServicioCaza : Service() {
         c.mapaPropioEn = 0L
         if (motivo != null) Registro.anotar("[${a.quien()}] ${o.tipo.etiqueta}: dejo ${Registro.datos.monstruos[o.mob]?.nombre ?: "monstruo ${o.mob}"}: $motivo.")
         if (c.mapaDelPiloto == null) devolverEvitadosAcompanante(c)
-        // Las de su grupo (v1.293) ignoraban lo mismo que ella: su config, enseguida.
+        // Las de su grupo (v1.294) ignoraban lo mismo que ella: su config, enseguida.
         seguidoras(c).forEach { it.configurarPronto = true }
     }
 
@@ -2019,7 +2019,7 @@ class ServicioCaza : Service() {
 
     /**
      * Lo que eligió [elegirObjetivo] (o [elegirObjetivoDelGrupo]): la elección y, del mapa elegido, lo decidido con los monstruos que ignora
-     * (para el registro). Con su grupo (v1.293), las que la siguen con que se eligió ([firma]: si cambian mientras se calcula, no vale) y las
+     * (para el registro). Con su grupo (v1.294), las que la siguen con que se eligió ([firma]: si cambian mientras se calcula, no vale) y las
      * que usan su Goma de Mascar buscando las piezas ([usanBono]).
      */
     private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val juicio: roidle.nucleo.Ignorados.Juicio? = null,
@@ -2105,13 +2105,13 @@ class ServicioCaza : Service() {
         return ObjetivoElegido(e, juicio)
     }
 
-    /** Lo del grupo que lleva una de tus cuentas para elegir qué caza (v1.293), leído en el hilo de las sesiones. */
+    /** Lo del grupo que lleva una de tus cuentas para elegir qué caza (v1.294), leído en el hilo de las sesiones. */
     private class ParaLoDelGrupo(val nivelMin: Int, val miembros: List<roidle.nucleo.CazaEnGrupo.Miembro>, val equipo: roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo?,
                                  val cartas: Map<String, Set<Int>>, val pases: Map<String, roidle.nucleo.EstadoDelPase?>, val expRepartida: Boolean,
                                  val expPorZeny: Double?, val evitar: Set<Int>)
 
     /**
-     * Como [pedirObjetivo], para el grupo que lleva [c] (v1.293): [todas], ella primero y las que la siguen sin cazar aparte por el nivel. De
+     * Como [pedirObjetivo], para el grupo que lleva [c] (v1.294): [todas], ella primero y las que la siguen sin cazar aparte por el nivel. De
      * cada una, lo que tiene encendido: sus piezas ([Autopiloto.grupoParaFarmearDe]: con sus papeles y los buffs que se dan), las cartas que le
      * faltan y su pase. [firmaNiveles]: la de los niveles de todas (se vuelve a elegir cuando sube cualquiera). El tope del día de «Farmear el
      * equipo» es el de quien lleva el grupo.
@@ -2161,7 +2161,7 @@ class ServicioCaza : Service() {
     }
 
     /**
-     * Lo del grupo que lleva una de tus cuentas (v1.293, [roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo]), con lo que rinde el grupo entero
+     * Lo del grupo que lleva una de tus cuentas (v1.294, [roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo]), con lo que rinde el grupo entero
      * ([roidle.nucleo.CazaEnGrupo]: sus papeles, los buffs que se dan y la regla de EXP de su grupo) en los mapas que le abren a la de menos
      * nivel, sin los que dejó ([vetados]), con los agresivos que el grupo vence protegidos. Lo del pase se compara con su mejor mapa
      * ([mejores]), con la EXP de todas y el zeny a lo que valen en sus planes. Corre fuera del hilo de las sesiones: no toca la sesión.

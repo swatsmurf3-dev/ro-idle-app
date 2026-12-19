@@ -322,7 +322,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private fun estadoDe(x: Personaje, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): Pair<EstadoPj, String> {
         // Juega con el grupo pero caza aparte (v1.287: su nivel o el mapa del grupo cerrado para él): ahí ataca aunque en el grupo solo apoye.
         val aparte = (x as? PersonajeAcompanante)?.a?.aparte
-        // Sigue a la líder de otro de tus grupos (v1.293) y su grupo caza lo del pase, las cartas o el equipo en su mapa.
+        // Sigue a la líder de otro de tus grupos (v1.294) y su grupo caza lo del pase, las cartas o el equipo en su mapa.
         val conLoDelGrupo = (x as? PersonajeAcompanante)?.a?.let { loDelGrupoDe(it, x.mapa) }
         return when {
             aMano -> EstadoPj.PAUSA to "Lo juegas a mano"
@@ -357,7 +357,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * Lo que caza [a] antes que su mapa: lo suyo (v1.274: «Por su equipo», «Por una carta», «Por su pase») o, llevando otro de tus grupos, lo de
-     * todas las de su grupo (v1.293: «Por el equipo del grupo», «Por una carta», «Por el pase del grupo»).
+     * todas las de su grupo (v1.294: «Por el equipo del grupo», «Por una carta», «Por el pase del grupo»).
      */
     private fun porLoSuyo(a: Acompanante): String = when (a.tipoDeSuObjetivo) {
         roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO.name -> if (a.objetivoDelGrupo) "Por el equipo del grupo" else "Por su equipo"
@@ -366,7 +366,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * La líder de [a] (la que sigue en otro de tus grupos) si caza lo de su grupo (v1.293: el pase, las cartas o el equipo de todas) en
+     * La líder de [a] (la que sigue en otro de tus grupos) si caza lo de su grupo (v1.294: el pase, las cartas o el equipo de todas) en
      * [mapa], el de [a]; null si no.
      */
     private fun loDelGrupoDe(a: Acompanante, mapa: String?): Acompanante? {
@@ -1207,7 +1207,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val midiendo = midiendo(x)
         val a = (x as? PersonajeAcompanante)?.a
         // La que elige su mapa (sola o llevando otro grupo) caza lo suyo o lo de su grupo; la que sigue a la líder de otro grupo, lo que caza su
-        // grupo para el pase (v1.293; en la v1.292, nada: lo de su grupo esperaba); las del grupo de la cuenta del lugar 0, lo de su piloto.
+        // grupo para el pase (v1.294; en la v1.292, nada: lo de su grupo esperaba); las del grupo de la cuenta del lugar 0, lo de su piloto.
         val propia = a != null && a.eligeSuMapa
         fun delPase(x: Acompanante) = x.mobDeSuObjetivo?.takeIf { x.tipoDeSuObjetivo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE.name }
         val mob = when {
@@ -1215,7 +1215,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             propia -> delPase(a)
             else -> a.sigueA?.let { Acompanantes.de(it) }?.takeIf { it.objetivoDelGrupo }?.let { delPase(it) }
         }
-        // La cuenta del lugar 0 sin nadie en su grupo (todas solas, o solo ella): lo caza ella sola. Lo de un grupo, el grupo (v1.293).
+        // La cuenta del lugar 0 sin nadie en su grupo (todas solas, o solo ella): lo caza ella sola. Lo de un grupo, el grupo (v1.294).
         val solo = (propia && !a!!.objetivoDelGrupo) || (a == null && Acompanantes.lista.none { !it.independiente && it.paso != Paso.DETENIDO })
         val objetivos = p.misiones.sortedWith(compareBy({ if (it.pendiente) 0 else 1 }, { if (it.mobId != null && it.mobId == mob) 0 else 1 })).map { m ->
             val nombre = m.mobId?.let { d.monstruos[it]?.nombre }
@@ -1507,7 +1507,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * La Torre sin Fin pide un grupo de exactamente [roidle.nucleo.Torre.MIEMBROS] (v1.274) y la sube la líder del grupo del juego: la de
-     * cualquiera de tus grupos (v1.293; hasta la v1.292 aquí solo se contaba el primero armado, y un Grupo 2 de 4 que sí subía salía como si no).
+     * cualquiera de tus grupos (v1.294; hasta la v1.292 aquí solo se contaba el primero armado, y un Grupo 2 de 4 que sí subía salía como si no).
      * Sin grupo armado, o sin ninguno de ese tamaño (tus cuentas y, en el primero, los otros personajes tuyos), no sube, y debajo del interruptor
      * lo dice (antes quedaba «todavía nada en esta sesión», como si fuera a subir). Null si puede (o si el líder va en el navegador: lo ve la
      * sesión con el grupo del juego).
@@ -2134,13 +2134,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val porQue = when {
                 a.mapaDeSuMision == aqui -> "POR UNA MISIÓN"
                 a.mapaFijado == aqui -> "LO FIJASTE"
-                // Lo suyo (v1.274) o lo de su grupo (v1.293), como el grupo del autopiloto.
+                // Lo suyo (v1.274) o lo de su grupo (v1.294), como el grupo del autopiloto.
                 a.mapaDeSuObjetivo == aqui -> porLoSuyo(a).uppercase()
                 else -> "LO ELIGE LA APP"
             }
             return AhoraMapa(aqui, nombre, "AHORA · $porQue", riesgo, cifras, medido, a.mapaPropioTexto.ifBlank { null }, a.mapaFijado == aqui, propio = true)
         }
-        // La que sigue a la líder de otro grupo (v1.293): lo de su grupo, si lo caza aquí.
+        // La que sigue a la líder de otro grupo (v1.294): lo de su grupo, si lo caza aquí.
         suya?.let { loDelGrupoDe(it, aqui) }?.let { l -> return AhoraMapa(aqui, nombre, "AHORA · " + porLoSuyo(l).uppercase(), riesgo, cifras, medido) }
         if (!principal || ServicioCaza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
         val fijado = Autopiloto.mapaFijado == aqui

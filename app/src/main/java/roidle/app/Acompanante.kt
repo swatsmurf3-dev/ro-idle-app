@@ -75,7 +75,7 @@ class Acompanante(val ranura: Int) {
     @Volatile var mapaDeSuObjetivo: String? = null
     @Volatile var tipoDeSuObjetivo = ""
     @Volatile var mobDeSuObjetivo: Int? = null
-    /** Lo de ahora lo eligió para su grupo (v1.293: lleva otro de tus grupos y lo caza con las que la siguen), no para ella sola. */
+    /** Lo de ahora lo eligió para su grupo (v1.294: lleva otro de tus grupos y lo caza con las que la siguen), no para ella sola. */
     @Volatile var objetivoDelGrupo = false
     @Volatile var objetivoMotivo = ""
     /** Por qué aún no se configuró su bot (para mostrarlo). */

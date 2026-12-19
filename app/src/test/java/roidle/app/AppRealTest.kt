@@ -685,7 +685,7 @@ class AppRealTest {
     }
 
     /**
-     * v1.293: otro de tus grupos caza lo del pase de todas (Angel: «Se supone que la app es para que todo se automatice»; hasta la v1.292 esperaba
+     * v1.294: otro de tus grupos caza lo del pase de todas (Angel: «Se supone que la app es para que todo se automatice»; hasta la v1.292 esperaba
      * mientras iban con su líder). La ficha de la líder y la de la que la sigue dicen «Por el pase del grupo en …», en el pase de la que la sigue
      * sale el monstruo que caza su grupo («El grupo caza …», no «Caza … para su pase») y en Mapas, «AHORA · POR EL PASE DEL GRUPO». Lo de una sola
      * sigue como antes («Por su pase»).
@@ -1112,8 +1112,8 @@ class AppRealTest {
     }
 
     /**
-     * La Torre sin Fin la sube cualquiera de tus grupos que tenga 4 (v1.293): el aviso de debajo del interruptor mira todos los grupos. Hasta
-     * la v1.293 solo miraba el primero, y un Grupo 2 de 4, que sí sube, salía como «Grupo 1 tiene 2». Con tres grupos los nombra a todos.
+     * La Torre sin Fin la sube cualquiera de tus grupos que tenga 4 (v1.294): el aviso de debajo del interruptor mira todos los grupos. Hasta
+     * la v1.294 solo miraba el primero, y un Grupo 2 de 4, que sí sube, salía como «Grupo 1 tiene 2». Con tres grupos los nombra a todos.
      */
     @Test
     fun laTorreMiraTodosLosGrupos() {

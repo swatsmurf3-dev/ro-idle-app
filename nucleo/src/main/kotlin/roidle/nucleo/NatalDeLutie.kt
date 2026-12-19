@@ -5,19 +5,26 @@ import kotlin.random.Random
 
 /**
  * La Navidad Perdida de Lutie (juego 1.2.0, del 18-dic-2026 a las 18:00 de Brasilia al 03-ene-2027; app v1.286, Angel: «Ok hazlo»).
- * Cazando (con Dormir no cuenta) avanza solo el Contrato del día, y cumplido paga Campanas de Lutie, que se canjean por los objetos de la
- * Colección hasta el 10-ene. El contrato no se acepta: avanza con la caza. Lo que la app hace sola es lo que el jugador tendría que
- * tocar en la ventana del evento: «Reclamar todo» y, con Campanas suficientes, canjear un objeto de la Colección. Nunca paga: ni el día
- * perdido, ni el contrato extra, ni la tienda con RO Cash (`especial-cash`), ni las copias (`retirar`).
+ * Cazando (con Dormir no cuenta) avanza solo el Contrato del día, y cumplido paga Campanas de Lutie, que se gastan hasta el 10-ene en la
+ * Colección de Navidad (12 objetos sin atributos) y en la Tienda de Campanas (objetos de juego, con límite por cuenta). El contrato no se
+ * acepta: avanza con la caza. Lo que la app hace sola es lo que el jugador tendría que tocar en la ventana del evento: «Reclamar todo» y,
+ * con Campanas suficientes, gastarlas en este orden (v1.293, Angel: «compra primero el mineral»): el Oridecon y el Elunium de la Cuenta
+ * de la Tienda de Campanas (5 de 100 de cada uno en el evento; mientras falte alguno, las Campanas se guardan para él), las Galletas de
+ * jengibre que se vayan a comer (3 por día; [BonoDeExp.GALLETA]) y la Colección. Los boletos, las Monedas de MVP y el Sello de Runa de la
+ * tienda no los compra. Nunca paga: ni el día perdido, ni el contrato extra, ni la tienda con RO Cash (`especial-cash`), ni las copias
+ * (`retirar`).
  *
  * Protocolo (como `enviar$21` y `aoReceber$4` del cliente): RAGIDLE_EVENTO, el mismo paquete de los otros eventos (CZ 4096 / ZC 4097),
  * con `{v: 1, evento: "natal-2026", acao, …}`.
  * - pedidos: `estado` (con `blocos: ["colecao"]` trae también la Colección), `resgatar {pedido, alvo, dia?}` (`alvo`: `diaria`,
- *   `semanal` o `extra`; `dia`, AAAAMMDD, para el de otro día y el extra) y `trocar {pedido, chave}` (un objeto de la Colección);
- *   `pedido` es «n» y 15 letras al azar;
- * - respuestas: `tipo: "estado"` (la fase, el saldo `sinos`, `diaria`, `semanal`, `contratoExtra` y, en `r`, la respuesta al último
- *   pedido: `{pedido, ok, codigo, texto}`) y `tipo: "bloco"` con `bloco: "colecao"` (sus `itens`: `chave`, `nome`, `estado`
- *   `disponivel`/`possuido`, `precoSinos`, `abreEmMs`). Lo canjeado llega por el correo, que la app ya retira.
+ *   `semanal` o `extra`; `dia`, AAAAMMDD, para el de otro día y el extra) y `trocar {pedido, chave}` (un objeto de la Colección, una
+ *   línea de la Tienda de Campanas o la Galleta: el mismo pedido, `obterComSinos` del cliente); `pedido` es «n» y 15 letras al azar;
+ * - respuestas: `tipo: "estado"` (la fase, el saldo `sinos`, `diaria`, `semanal`, `contratoExtra`, `partes` —con `partes.loja.ligada`
+ *   false la tienda entera está en pausa— y, en `r`, la respuesta al último pedido: `{pedido, ok, codigo, texto}`) y `tipo: "bloco"` con
+ *   `bloco: "colecao"`: sus `itens` (`chave`, `nome`, `estado` `disponivel`/`possuido`, `precoSinos`, `abreEmMs`), `lojaDeSinos` (la
+ *   Tienda de Campanas: `chave`, `itemId`, `nome`, `quantidade`, `precoSinos`, `limite`, `restantes`, `presoA`) y `loja` (la Galleta:
+ *   `chave`, `itemId`, `nome`, `precoSinos`, `limiteDoDia`, `compradosHoje`, `valeAteMs`). Lo comprado llega por el correo, que la app
+ *   ya retira.
  */
 object NatalDeLutie {
     const val EVENTO = "natal-2026"
@@ -25,6 +32,10 @@ object NatalDeLutie {
     const val CANJE_HASTA_MS = 1_799_636_400_000L
     /** Las fases en que se reclama y se canjea (`oAe` del cliente). */
     val FASES_ABIERTAS = setOf("ativo", "so-resgate")
+    /** El mineral de refino de la Tienda de Campanas: el Oridecon y el Elunium de la Cuenta (y sus paquetes, y los comunes). */
+    val MINERALES = setOf(984, 985, 9000124, 9000125, 9000126, 9000127, 9000128, 9000129)
+    private const val BRASILIA_MS = -3 * 3_600_000L
+    private const val DIA_MS = 86_400_000L
     private const val LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
 
     /** Si [o] es del evento de Navidad (`corpoValido$1` del cliente, sin mirar la fase). */
@@ -65,13 +76,30 @@ object NatalDeLutie {
         val disponible get() = estado == "disponivel" && precio > 0
     }
 
+    /**
+     * Una línea de la Tienda de Campanas (`lojaDeSinosDaColecao` del cliente): [cantidad] de [itemId] por [precio] Campanas; quedan
+     * [restantes] de las [limite] del evento.
+     */
+    data class Oferta(val chave: String, val itemId: Int, val nombre: String, val cantidad: Int, val precio: Int, val limite: Int, val restantes: Int) {
+        /** El Oridecon o el Elunium (de la Cuenta): lo primero que se compra (v1.293). */
+        val esMineral get() = itemId in MINERALES || sinAcentos(nombre).let { "oridecon" in it || "elunium" in it }
+    }
+
+    /** La Galleta de jengibre de la tienda (`biscoitoDaLoja` del cliente): [hoy] de las [limite] de hoy ya compradas; se come hasta [valeHastaMs]. */
+    data class Galleta(val chave: String, val itemId: Int, val nombre: String, val precio: Int, val limite: Int, val hoy: Int, val valeHastaMs: Long)
+
     sealed interface Mensaje
 
-    data class Estado(val fase: String, val campanas: Int?, val premios: List<Premio>, val respuesta: Respuesta?) : Mensaje {
+    data class Estado(val fase: String, val campanas: Int?, val premios: List<Premio>, val respuesta: Respuesta?,
+                      /** `partes.loja.ligada` false (`lojaEmPausa` del cliente): no se compra nada, ni en la Colección. */
+                      val tiendaEnPausa: Boolean = false) : Mensaje {
         val abierto get() = fase in FASES_ABIERTAS
     }
 
-    data class Coleccion(val objetos: List<Objeto>) : Mensaje
+    data class Coleccion(val objetos: List<Objeto>, val tienda: List<Oferta> = emptyList(), val galleta: Galleta? = null) : Mensaje
+
+    /** Cuándo empieza el día siguiente en Brasilia (el límite de la Galleta vuelve a medianoche, como el Contrato del día). */
+    fun mananaMs(ahora: Long): Long = (Math.floorDiv(ahora + BRASILIA_MS, DIA_MS) + 1) * DIA_MS - BRASILIA_MS
 
     /** El JSON de RAGIDLE_EVENTO si es del evento de Navidad; null si es de otro evento o no se entiende. */
     fun leer(t: String): Mensaje? = try { leer(JSONObject(t)) } catch (e: Exception) { null }
@@ -79,11 +107,12 @@ object NatalDeLutie {
     fun leer(o: JSONObject): Mensaje? {
         if (!esDelNatal(o)) return null
         return when (o.optString("tipo")) {
-            "bloco" -> if (o.optString("bloco") != "colecao") null else Coleccion(objetos(o))
+            "bloco" -> if (o.optString("bloco") != "colecao") null else Coleccion(objetos(o), tienda(o), galleta(o))
             "estado" -> {
                 val fase = o.optString("fase").ifEmpty { "ativo" }
                 val r = o.optJSONObject("r")?.let { Respuesta(it.optString("pedido"), it.optBoolean("ok"), it.optString("codigo"), it.optString("texto")) }
-                Estado(fase, if (o.has("sinos") && !o.isNull("sinos")) o.optInt("sinos") else null, if (fase in FASES_ABIERTAS) premios(o) else emptyList(), r)
+                Estado(fase, if (o.has("sinos") && !o.isNull("sinos")) o.optInt("sinos") else null, if (fase in FASES_ABIERTAS) premios(o) else emptyList(), r,
+                    tiendaEnPausa = o.optJSONObject("partes")?.optJSONObject("loja")?.opt("ligada") == false)
             }
             else -> null
         }
@@ -97,6 +126,43 @@ object NatalDeLutie {
             if (chave.isEmpty() || nome.isBlank()) null
             else Objeto(chave, nome, it.optString("estado"), Math.round(it.optDouble("precoSinos", 0.0)).toInt(), it.optLong("abreEmMs", 0L))
         }
+    }
+
+    /** `inteiro$18` del cliente: un número (o un texto con número) redondeado, nunca menos de 0. */
+    private fun entero(v: Any?): Int {
+        val d = when (v) { is Number -> v.toDouble(); is String -> v.trim().toDoubleOrNull() ?: 0.0; is Boolean -> if (v) 1.0 else 0.0; else -> 0.0 }
+        return if (d.isFinite()) Math.round(d).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt() else 0
+    }
+
+    private fun texto(v: Any?): String? = (v as? String)?.takeIf { it.isNotBlank() }
+
+    /** `vinculoDoPresoA` del cliente: a quién queda atado (null = no se sabe y la línea no se muestra). */
+    private fun vinculo(presoA: Any?): String? = (presoA as? String)?.takeIf { it == "personagem" || it == "conta" }
+
+    /** La Tienda de Campanas, como `lojaDeSinosDaColecao` del cliente (sin precio, límite, cantidad o a quién queda atado, no va). */
+    private fun tienda(o: JSONObject): List<Oferta> {
+        val a = o.optJSONArray("lojaDeSinos") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val x = a.optJSONObject(i) ?: return@mapNotNull null
+            val chave = texto(x.opt("chave")) ?: return@mapNotNull null
+            val nome = texto(x.opt("nome")) ?: return@mapNotNull null
+            val precio = entero(x.opt("precoSinos")); val limite = entero(x.opt("limite")); val cantidad = entero(x.opt("quantidade"))
+            if (precio <= 0 || limite <= 0 || cantidad <= 0 || vinculo(x.opt("presoA")) == null) null
+            else Oferta(chave, entero(x.opt("itemId")), nome, cantidad, precio, limite, minOf(limite, entero(x.opt("restantes"))))
+        }
+    }
+
+    /** La Galleta, como `biscoitoDaLoja` del cliente: la primera de `loja` con clave, nombre, precio y límite del día. */
+    private fun galleta(o: JSONObject): Galleta? {
+        val a = o.optJSONArray("loja") ?: return null
+        val x = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull {
+            texto(it.opt("chave")) != null && texto(it.opt("nome")) != null && entero(it.opt("precoSinos")) > 0 && entero(it.opt("limiteDoDia")) > 0
+        } ?: return null
+        // Atada a otro que no sea el personaje o la cuenta: el cliente no la vende (`compraDoBiscoito`).
+        if (x.has("presoA") && texto(x.opt("presoA")) != null && vinculo(x.opt("presoA")) == null) return null
+        val limite = entero(x.opt("limiteDoDia"))
+        return Galleta(x.getString("chave"), entero(x.opt("itemId")), x.getString("nome"), entero(x.opt("precoSinos")), limite,
+            minOf(limite, entero(x.opt("compradosHoje"))), (x.opt("valeAteMs") as? Number)?.toLong() ?: 0L)
     }
 
     private fun diaValido(d: Int): Boolean = try {
@@ -131,10 +197,17 @@ object NatalDeLutie {
 }
 
 /**
- * Cuándo pedir el estado de la Navidad, qué reclamar y qué canjear. El estado se pide cada 30 min; lo listo se reclama todo junto (sin
- * repetir un premio en 2 min); con Campanas, se pide la Colección (cada 30 min o si cambió el saldo) y se canjea un objeto a la vez, el
- * más barato que alcance, hasta el [NatalDeLutie.CANJE_HASTA_MS]. Un objeto rechazado se deja: el que ya es suyo o no se canjea, para
- * siempre; el trabado, hasta que abra; sin Campanas, hasta que cambie el saldo; lo demás (el correo lleno…), 30 min.
+ * Cuándo pedir el estado de la Navidad, qué reclamar y en qué gastar las Campanas. El estado se pide cada 30 min; lo listo se reclama
+ * todo junto (sin repetir un premio en 2 min); con Campanas, se pide la Colección (cada 30 min o si cambió el saldo), que trae también la
+ * Tienda de Campanas, y se compra una cosa a la vez hasta el [NatalDeLutie.CANJE_HASTA_MS], en este orden (v1.293):
+ * 1. el mineral de la Tienda de Campanas (el Oridecon y el Elunium de la Cuenta), el que más quede por comprar; mientras quede alguno y
+ *    no alcancen las Campanas, se guardan para él (no si el servidor lo rechazó por otra cosa que el saldo: no traba lo demás);
+ * 2. la Galleta de jengibre, si se va a comer: la EXP de base todavía sube, hay menos de [GALLETAS_DE_RESERVA] en la mochila y todavía se
+ *    come (hasta el 10-ene); 3 por día;
+ * 3. el objeto más barato de la Colección (lo de antes de la v1.293).
+ * Con la tienda en pausa no se compra nada. Lo rechazado se deja: lo que ya es suyo, no se vende o llegó a su límite del evento, para
+ * siempre; la Galleta que llegó a las de hoy, hasta la medianoche de Brasilia; lo trabado o en pausa, 6 h; sin Campanas, hasta que cambie
+ * el saldo; lo demás (el correo lleno…), 30 min.
  */
 class CampanasDeLutie(private val azar: Random = Random.Default) {
     /** Lo último que hizo, en palabras (para el diagnóstico, que lo lee desde otro hilo). */
@@ -145,13 +218,18 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
     private var campanas: Int? = null
     private var campanasDeLaColeccion: Int? = null
     private var abierto = false
+    private var tiendaEnPausa = false
     private val reclamados = HashMap<String, Long>()
-    /** Lo pedido y sin respuesta: número del pedido → qué era («premio» o la clave del objeto). */
-    private val enCurso = HashMap<String, Pair<String, String>>()
+    /** Un pedido sin respuesta: [que], «premio» o la clave del objeto; [tienda], de la Tienda de Campanas o la Galleta (se compra). */
+    private class Pedido(val que: String, val nombre: String, val tienda: Boolean = false, val galleta: Boolean = false)
+    /** Lo pedido y sin respuesta, por número de pedido. */
+    private val enCurso = HashMap<String, Pedido>()
     private var canjeEnCursoDesde = NUNCA
     /** Los objetos rechazados: clave → hasta cuándo no se intentan ([Long.MAX_VALUE], nunca; [HASTA_QUE_CAMBIE], hasta otro saldo). */
     private val rechazados = HashMap<String, Long>()
     private val rechazadosConSaldo = HashMap<String, Int?>()
+    /** El saldo con que se dijo que se guardan las Campanas para el mineral (para decirlo una vez por saldo). */
+    private var guardandoCon: Int? = null
 
     fun tocaPedir(ahora: Long) = ahora - estadoPedidoEn >= CADA_MS
     fun pedido(ahora: Long) { estadoPedidoEn = ahora }
@@ -162,7 +240,8 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
     fun alEstado(e: NatalDeLutie.Estado, ahora: Long): Paso {
         val pedidos = ArrayList<ByteArray>(); val lineas = ArrayList<String>()
         abierto = e.abierto
-        e.respuesta?.let { r -> enCurso.remove(r.pedido)?.let { (que, nombre) -> alResponder(que, nombre, r, ahora, lineas) } }
+        tiendaEnPausa = e.tiendaEnPausa
+        e.respuesta?.let { r -> enCurso.remove(r.pedido)?.let { p -> alResponder(p, r, ahora, lineas) } }
         if (e.campanas != null) campanas = e.campanas
         if (!e.abierto) return Paso(pedidos, lineas)
         reclamados.entries.removeAll { ahora - it.value > REPETIR_MS }
@@ -170,13 +249,13 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
         ahoraSi.forEach { p ->
             reclamados[p.clave] = ahora
             val n = NatalDeLutie.nuevoPedido(azar)
-            enCurso[n] = "premio" to p.texto()
+            enCurso[n] = Pedido("premio", p.texto())
             pedidos += NatalDeLutie.reclamar(p, n)
         }
         if (ahoraSi.isNotEmpty()) lineas += "Navidad: reclamo ${ahoraSi.joinToString(", ") { it.texto() }}.".also { ultimo = it }
-        // Con Campanas, la Colección (cada 30 min o con otro saldo), mientras se puedan gastar.
+        // Con Campanas, la Colección y la tienda (cada 30 min o con otro saldo), mientras se puedan gastar y la tienda no esté en pausa.
         val c = campanas ?: 0
-        if (ahoraSi.isEmpty() && c > 0 && ahora < NatalDeLutie.CANJE_HASTA_MS && ahora - canjeEnCursoDesde > SOLTURA_MS &&
+        if (ahoraSi.isEmpty() && c > 0 && !tiendaEnPausa && ahora < NatalDeLutie.CANJE_HASTA_MS && ahora - canjeEnCursoDesde > SOLTURA_MS &&
             (campanasDeLaColeccion != c || ahora - coleccionPedidaEn >= CADA_MS) && ahora - coleccionPedidaEn >= SOLTURA_MS) {
             coleccionPedidaEn = ahora
             pedidos += NatalDeLutie.pedirEstado(conColeccion = true)
@@ -184,49 +263,88 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
         return Paso(pedidos, lineas)
     }
 
-    fun alColeccion(col: NatalDeLutie.Coleccion, ahora: Long): Paso {
+    /**
+     * Llegó la Colección (con la Tienda de Campanas): compra lo primero del orden que alcance. [galletas]: las Galletas de jengibre sin comer
+     * en la mochila; [comeGalletas]: la EXP de base todavía sube (en el tope, la Galleta no suma nada).
+     */
+    fun alColeccion(col: NatalDeLutie.Coleccion, ahora: Long, galletas: Int = 0, comeGalletas: Boolean = true): Paso {
         val c = campanas ?: return Paso(emptyList(), emptyList())
         campanasDeLaColeccion = c
-        if (!abierto || ahora >= NatalDeLutie.CANJE_HASTA_MS || ahora - canjeEnCursoDesde <= SOLTURA_MS) return Paso(emptyList(), emptyList())
+        if (!abierto || tiendaEnPausa || ahora >= NatalDeLutie.CANJE_HASTA_MS || ahora - canjeEnCursoDesde <= SOLTURA_MS) return Paso(emptyList(), emptyList())
         rechazados.entries.removeAll { (k, hasta) -> if (hasta == HASTA_QUE_CAMBIE) rechazadosConSaldo[k] != c else ahora >= hasta }
+        // 1. El mineral (Angel: «compra primero el mineral»): el que más quede por comprar; si no alcanza, las Campanas se guardan para él.
+        // Una línea rechazada por otra cosa que el saldo (el correo lleno, la pausa…) no frena lo demás mientras espera.
+        val minerales = col.tienda.filter { it.esMineral && it.restantes > 0 && rechazados[it.chave].let { r -> r == null || r == HASTA_QUE_CAMBIE } }
+        minerales.filter { it.precio <= c && it.chave !in rechazados }.maxByOrNull { it.restantes }?.let { o ->
+            val nombre = (if (o.cantidad > 1) "${o.cantidad} " else "") + Recogidas.comoEnElJuego(o.nombre)
+            return comprar(o.chave, Pedido(o.chave, nombre, tienda = true), ahora,
+                "Navidad: compro $nombre por ${o.precio} Campanas en la Tienda de Campanas (tengo $c; van ${o.limite - o.restantes + 1} de ${o.limite}).")
+        }
+        if (minerales.isNotEmpty()) {
+            val proximo = minerales.minOf { it.precio }
+            if (guardandoCon == c) return Paso(emptyList(), emptyList())
+            guardandoCon = c
+            val linea = "Navidad: guardo las Campanas para el mineral de la Tienda de Campanas (tengo $c; el próximo cuesta $proximo)."
+            ultimo = linea
+            return Paso(emptyList(), listOf(linea))
+        }
+        // 2. La Galleta de jengibre, si se va a comer.
+        col.galleta?.takeIf { g ->
+            comeGalletas && galletas < GALLETAS_DE_RESERVA && g.hoy < g.limite && g.precio <= c && g.chave !in rechazados &&
+                ahora < minOf(BonoDeExp.GALLETA_HASTA_MS, g.valeHastaMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        }?.let { g ->
+            val nombre = if (g.itemId == BonoDeExp.GALLETA) BonoDeExp.nombre(BonoDeExp.GALLETA) else Recogidas.comoEnElJuego(g.nombre)
+            return comprar(g.chave, Pedido(g.chave, nombre, tienda = true, galleta = true), ahora,
+                "Navidad: compro una $nombre por ${g.precio} Campanas en la Tienda de Campanas (tengo $c; hoy van ${g.hoy + 1} de ${g.limite}).")
+        }
+        // 3. La Colección: el más barato que alcance.
         val o = col.objetos.filter { it.disponible && it.precio <= c && it.chave !in rechazados && (it.abreEnMs <= 0 || it.abreEnMs <= ahora) }
             .minByOrNull { it.precio } ?: return Paso(emptyList(), emptyList())
-        canjeEnCursoDesde = ahora
-        val n = NatalDeLutie.nuevoPedido(azar)
         val nombre = Recogidas.comoEnElJuego(o.nombre)
-        enCurso[n] = o.chave to nombre
-        val linea = "Navidad: canjeo $nombre por ${o.precio} Campanas (tengo $c)."
-        ultimo = linea
-        return Paso(listOf(NatalDeLutie.canjear(o.chave, n)), listOf(linea))
+        return comprar(o.chave, Pedido(o.chave, nombre), ahora, "Navidad: canjeo $nombre por ${o.precio} Campanas (tengo $c).")
     }
 
-    private fun alResponder(que: String, nombre: String, r: NatalDeLutie.Respuesta, ahora: Long, lineas: MutableList<String>) {
-        if (que == "premio") {
-            if (!r.ok) lineas += "Navidad: no pude reclamar $nombre${porque(r)}."
+    private fun comprar(chave: String, p: Pedido, ahora: Long, linea: String): Paso {
+        canjeEnCursoDesde = ahora
+        guardandoCon = null
+        val n = NatalDeLutie.nuevoPedido(azar)
+        enCurso[n] = p
+        ultimo = linea
+        return Paso(listOf(NatalDeLutie.canjear(chave, n)), listOf(linea))
+    }
+
+    private fun alResponder(p: Pedido, r: NatalDeLutie.Respuesta, ahora: Long, lineas: MutableList<String>) {
+        if (p.que == "premio") {
+            if (!r.ok) lineas += "Navidad: no pude reclamar ${p.nombre}${porque(r, p)}."
             return
         }
         canjeEnCursoDesde = NUNCA
         if (r.ok) {
-            lineas += "Navidad: $nombre es tuyo; llega por el correo.".also { ultimo = it }
+            lineas += (if (p.tienda) "Navidad: compré ${p.nombre}; llega por el correo." else "Navidad: ${p.nombre} es tuyo; llega por el correo.").also { ultimo = it }
             coleccionPedidaEn = NUNCA
             return
         }
         when (r.codigo) {
-            "ja-tem", "parte-desligada", "teto" -> rechazados[que] = Long.MAX_VALUE
-            "bloqueado" -> rechazados[que] = ahora + 6 * 3_600_000L
-            "sem-sinos" -> { rechazados[que] = HASTA_QUE_CAMBIE; rechazadosConSaldo[que] = campanas }
-            else -> rechazados[que] = ahora + CADA_MS
+            // La Galleta que llegó a las de hoy vuelve a medianoche; lo demás que llegó a su límite (el del evento), nunca.
+            "teto" -> rechazados[p.que] = if (p.galleta) NatalDeLutie.mananaMs(ahora) else Long.MAX_VALUE
+            "ja-tem" -> rechazados[p.que] = Long.MAX_VALUE
+            // La tienda en pausa (v1.293; antes, nunca): se vuelve a mirar en 6 h, como lo trabado.
+            "bloqueado", "parte-desligada" -> rechazados[p.que] = ahora + 6 * 3_600_000L
+            "sem-sinos" -> { rechazados[p.que] = HASTA_QUE_CAMBIE; rechazadosConSaldo[p.que] = campanas }
+            else -> rechazados[p.que] = ahora + CADA_MS
         }
-        lineas += "Navidad: no pude canjear $nombre${porque(r)}.".also { ultimo = it }
+        lineas += "Navidad: no pude ${if (p.tienda) "comprar" else "canjear"} ${p.nombre}${porque(r, p)}.".also { ultimo = it }
     }
 
-    private fun porque(r: NatalDeLutie.Respuesta): String {
+    private fun porque(r: NatalDeLutie.Respuesta, p: Pedido): String {
         val t = when (r.codigo) {
             "ja-tem" -> "ya es tuyo"
             "bloqueado" -> "todavía está trabado"
             "sem-sinos" -> "faltan Campanas"
             "correio-cheio" -> "el correo está lleno"
             "ocupado" -> "el servidor está ocupado"
+            "parte-desligada" -> "la tienda está en pausa"
+            "teto" -> if (p.galleta) "ya compré las de hoy" else if (p.tienda) "ya compré todas las del evento" else Recogidas.comoEnElJuego(r.texto).ifBlank { r.codigo }
             else -> Recogidas.comoEnElJuego(r.texto).ifBlank { r.codigo }
         }
         return if (t.isBlank()) "" else " ($t)"
@@ -239,5 +357,7 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
         const val REPETIR_MS = 120_000L
         /** Lo que espera una respuesta antes de volver a intentar (`Zje` y `gMe` del cliente: 10 s). */
         const val SOLTURA_MS = 10_000L
+        /** Con estas Galletas sin comer en la mochila no se compran más (v1.293): las de un día de la tienda. */
+        const val GALLETAS_DE_RESERVA = 3
     }
 }

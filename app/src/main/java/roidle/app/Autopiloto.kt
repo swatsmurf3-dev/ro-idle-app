@@ -227,7 +227,7 @@ object Autopiloto {
     }
 
     /**
-     * El grupo para buscar las piezas de un grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.293): como
+     * El grupo para buscar las piezas de un grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.294): como
      * [grupoParaFarmear], con los miembros de [miembrosDe] ([lider] primero, con el papel de cada una entre ellas y los buffs que se dan) y, de
      * cada una, su build, su mochila, sus pociones, lo que ignora su bot, su zeny y el peso que le queda. Null si quedan menos de dos.
      */

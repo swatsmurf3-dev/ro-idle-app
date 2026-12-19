@@ -485,6 +485,23 @@ class TorreTest {
         assertEquals(listOf("abrir", "abrir"), lider.acciones())
     }
 
+    @Test fun porSemanaSubeUnaVezAunqueSeReinicieLaApp() {
+        // v1.293: la app se reinició (hasta ver la ventana cuenta por día) y esta semana ya subieron. La ventana dice «por semana» con
+        // `limite` (los 4 todavía tienen la segunda gratis): no vuelven; la segunda queda para ti.
+        SubidaDeTorre.periodoHecho = Torre.semana(reloj)
+        todos.forEach { it.entrar() }
+        grupoDelLider()
+        pasar(70_000)
+        assertEquals(listOf("abrir"), lider.acciones())
+        lider.torre(JSONObject(janela(cuatro("fora-do-mapa"))).apply { getJSONObject("regras").put("gratisPorDia", 2).put("limite", "semana") }.toString())
+        assertFalse(SubidaDeTorre.diaria)
+        assertNull(SubidaDeTorre.plan)
+        assertTrue(todos.all { it.viajes().isEmpty() })
+        assertEquals("la subida de esta semana ya está hecha", lider.sesion.resumenTorre())
+        pasar(3 * 3_600_000L)
+        assertEquals(listOf("abrir"), lider.acciones())
+    }
+
     @Test fun sinLaEntradaGratisDeHoyNoVaHastaManana() {
         todos.forEach { it.entrar() }
         grupoDelLider()

@@ -61,7 +61,7 @@ object CazaPorSuCuenta {
     const val MIN_SIN_AVANCE = 20
 
     /**
-     * Para buscar las piezas de un grupo (v1.293): cada una de sus cuentas como [integrantes] (su build, su mochila; con «Farmear el equipo»
+     * Para buscar las piezas de un grupo (v1.294): cada una de sus cuentas como [integrantes] (su build, su mochila; con «Farmear el equipo»
      * apagado en su ficha, sin sus piezas: [PlanDeFarmeo.Integrante.buscaPiezas]), el grupo que caza ([miembros]), la regla del botín de su
      * grupo ([botinComun]) y lo que le queda hoy al tope de quien lo lleva ([quedaMs]).
      */
@@ -92,7 +92,7 @@ object CazaPorSuCuenta {
         actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, simular)
 
     /**
-     * Lo que caza el grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.293; Angel: «Se supone que la app es para que todo
+     * Lo que caza el grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.294; Angel: «Se supone que la app es para que todo
      * se automatice»): lo mismo que [elegir], pero de todas las de su grupo y con lo que rinde el grupo entero, como el grupo del autopiloto:
      * - las piezas de todas ([equipo]), donde el grupo junto más saca por hora, con la regla del botín de su grupo ([PlanDeFarmeo]);
      * - el pase ([pases]: quién → su pase): el monstruo que más de ellas necesitan ([PilotoDelPase.elegir]);
@@ -225,7 +225,7 @@ object CazaPorSuCuenta {
     }
 
     /**
-     * Lo de un grupo ([elegirEnGrupo], v1.293) sigue si a alguna de las que lo hacen todavía le sirve: del pase, a una le falta algo de ese
+     * Lo de un grupo ([elegirEnGrupo], v1.294) sigue si a alguna de las que lo hacen todavía le sirve: del pase, a una le falta algo de ese
      * monstruo ([pases]: los de las que hacen el pase; null = no se sabe, sigue); de las cartas, a una le falta esa ([cartas], igual); del
      * equipo, al tope de quien lo lleva le queda tiempo hoy. Sin ninguna que lo haga, no sigue.
      */
