@@ -694,19 +694,38 @@ object Autopiloto {
      * pregunta», con el bot que apagaste o siguiendo a otro), y el cambio cuenta para la pausa de 30 min entre cambios de mapa
      * (antes no: el autopiloto lo podía volver a mover enseguida).
      */
-    fun destinoTrasMorir(mapa: String, s: roidle.nucleo.Sesion): String? {
+    fun destinoTrasMorir(mapa: String, s: roidle.nucleo.Sesion, soloSiNoAbre: Boolean = false): String? {
         configDeLaVuelta = null
         if (modo != Modo.AUTO || s.pausadoPorTi || Registro.grupoMiembro) return null
-        val simulado = if (riesgoMapa == mapa) riesgo?.mejor?.muertesPorHora ?: 0.0 else 0.0
-        // Las muertes se olvidan con el tiempo: dos seguidas suman casi 2. El tope por hora es el de la elección de mapa.
-        if (!memoria.peligroso(mapa, simulado)) return null
-        val destino = decisionMapa?.opciones?.filter { it.mapa != mapa }?.maxByOrNull { it.esperado }?.mapa ?: return null
+        // Un mapa que no abre para alguien que caza contigo (v1.288: lo eligió el piloto de misiones mientras ese no contaba, porque lo jugabas a
+        // mano o estaba desconectado) no se repite: el mejor de los calculados que abre para todos, el mismo al que el autopiloto la movería.
+        // Antes volvía ahí y el apoyo, que no entraba, cazaba aparte.
+        val destino = otroQueAbreParaTodos(mapa) ?: run {
+            if (soloSiNoAbre) return null
+            val simulado = if (riesgoMapa == mapa) riesgo?.mejor?.muertesPorHora ?: 0.0 else 0.0
+            // Las muertes se olvidan con el tiempo: dos seguidas suman casi 2. El tope por hora es el de la elección de mapa.
+            if (!memoria.peligroso(mapa, simulado)) return null
+            decisionMapa?.opciones?.filter { it.mapa != mapa }?.maxByOrNull { it.esperado }?.mapa ?: return null
+        }
         ultimoCambioDeMapa = System.currentTimeMillis(); explorandoDesde = 0
         // Morir seguido en el mapa que elegiste para cazar un objeto lo suelta, con los monstruos que ignoraba ahí (v1.212: antes
         // seguía «fijado»: la pantalla decía que se quedaba en ese mapa, el autopiloto no lo movía más y en el mapa nuevo el bot
         // seguía ignorando a los monstruos del otro, que pueden ser todos los de aquí).
         configDeLaVuelta = if (soltarFijado(destino)) Registro.configPara(Registro.config, emptyList(), null) else null
         return destino
+    }
+
+    /**
+     * Si [mapa] no abre para alguien que caza contigo ([nivelDeAcceso], v1.288), el mejor de los mapas que calculó el autopiloto que abren para
+     * todos; null si abre, si lo fijaste tú o si no hay otro.
+     */
+    private fun otroQueAbreParaTodos(mapa: String): String? {
+        val yo = Registro.luchador() ?: return null
+        if (mapaFijado == mapa) return null
+        val d = Registro.datos; val cat = Registro.catalogo
+        val acceso = nivelDeAcceso(yo.nivel)
+        if (roidle.nucleo.AccesoDelGrupo.entran(mapa, acceso, d, cat)) return null
+        return decisionMapa?.opciones?.filter { it.mapa != mapa && roidle.nucleo.AccesoDelGrupo.entran(it.mapa, acceso, d, cat) }?.maxByOrNull { it.esperado }?.mapa
     }
 
     /** La config con que vuelve a cazar tras morir en el mapa que dio [destinoTrasMorir] (la pide la sesión enseguida; null = la de ahora). */

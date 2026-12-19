@@ -11026,3 +11026,70 @@ ya no sale en ámbar como algo que falta, ni el que juegas a mano: eso lo elegis
   1.390 pruebas, todas bien.
 - «Pruebas» en la rama, la corrida 50431094171 (antes de mezclar la v1.286) y la 50432123778 (con la v1.286 de `main` adentro): núcleo,
   app (pantallas y Robolectric), capturas y el APK, todo bien.
+
+## El líder ya no se queda donde su apoyo no entra (v1.288, 19-dic-2026)
+
+**Pedido** (Angel, con el diagnóstico): «Revisa el porque ahora no está curando al lider».
+
+### Lo que pasó
+
+- A las 20:50 la Acólita (Nv 39, el apoyo) quedó «A mano en el juego» y a las 20:54 la app la sacó del grupo por estar desconectada.
+  Mientras no contaba, el nivel del grupo era el de la principal (Arquero, Nv 45, la líder). El plan de misiones tomó la Jornada del mapa
+  de más nivel que abría para 45: el Bosque de Payon (10), que abre en el 40.
+- La principal fue sola y murió ahí (20:56:19). A las 20:56:33 volvió la Acólita, con Nv 39. El Bosque de Payon (10) no le abre, así que
+  cazó aparte en el Campo de Prontera (04), con la config de quien caza solo: ataca y se cura solo a ella.
+- La principal revivió y volvió al Bosque de Payon (10). Con el piloto de misiones activo, tras morir siempre volvía a donde murió.
+- El piloto seguía con ese mapa. Cada misión de la Jornada que no abre para el de menor nivel esperaba 2 min con su turno, y mientras el
+  piloto tiene algo el autopiloto no cambia de mapa. El autopiloto ya proponía la Mazmorra de los Orcos (F2) («convendría …, pero el
+  piloto…»), sin poder moverla.
+- «Solo apoyo» está apagado para la Acólita en este diagnóstico (en el anterior estaba encendido). No es la causa: cazando aparte usa la
+  config de quien caza solo con esa opción o sin ella, y con el grupo su papel ya es «solo apoyo» (Acólita con INT alta y Curar). Se
+  guarda por ranura y se borra al cambiar la cuenta de la ranura o al cargar un perfil.
+
+### Qué cambia
+
+**1. La Jornada de un mapa que ya no abre para todos sale de la cola enseguida** (`PilotoDeMisiones`). Es lo que el piloto toma de
+relleno: lo deja en cuanto el de menor nivel del grupo no entra a ese mapa, sin esperar 2 min por misión, y lo dice una vez en Actividad:
+«Piloto: la Jornada en Bosque de Payon (10) abre en el nivel 40 y MordeSlime tiene 39: la dejo por ahora (2 misiones) y sigo en un mapa
+que abra para todos.». A los 15 s el plan de misiones toma la Jornada de un mapa que abre para todos. La de ese mapa vuelve cuando abra
+para todos.
+
+**2. Lo demás que tomó solo espera sin frenar al grupo.** Una misión del Tablón, del Álbum o de habilidad cuyo monstruo solo vive en un
+mapa que no abre para todos:
+
+| Cómo está | Lo que hace el piloto |
+|---|---|
+| Aceptada | Espera sin el turno: «… abre en el nivel 40 y MordeSlime tiene 39; la sigo cuando abra para todos.». Le toca enseguida a lo siguiente y, si no hay más, el piloto no frena al autopiloto, al pase ni al equipo. |
+| Sin aceptar | No la acepta («no la acepto hasta que abra para todos») y el plan la suelta: «Misiones solas: dejo «…» (con el nivel 39 ya no se puede hacer: su mapa no abre para todo el grupo).». Vuelve a tomarla cuando abra. |
+| Su monstruo vive en otro mapa que abre | Se caza ahí, como antes (y no se suelta). |
+
+La Historia que tomó solo, igual: espera sin el turno a que el mapa del paso abra para todos. Lo que eliges tú con «Hacer» va a su mapa,
+como antes.
+
+**3. Al revivir**, con el piloto de misiones, va al mapa donde caza el piloto ahora: si lo cambió mientras estaba muerta, directo ahí. Si
+el piloto solo espera y el mapa donde murió no abre para alguien del grupo, va al mejor mapa del autopiloto que abre para todos (en
+«Automático» y sin mapa fijado). Sin piloto, el autopiloto tampoco vuelve a un mapa que no abre para todo el grupo; antes, solo si ahí
+era peligroso.
+
+### Lo que queda (para Angel)
+
+- Volver a encender «Solo apoyo» de la Acólita, si lo quieres, en Más ajustes › Grupo y acompañantes.
+- Lo que eliges tú con «Hacer» sigue yendo a su mapa aunque no abra para todo el grupo, y el apoyo caza aparte mientras tanto. Si
+  prefieres que también espere, dímelo.
+
+### Comprobar en vivo
+
+- Con la Acólita conectada y la principal en un mapa que no le abre: en Actividad, «Piloto: la Jornada en … abre en el nivel … y … tiene
+  …: la dejo por ahora …». La principal pasa a un mapa que abre para las dos, la Acólita la sigue y solo apoya.
+
+### Comprobado
+
+- `MapaDelGrupoV288Test` (núcleo, 5 pruebas):
+  - la Jornada tomada con 45 en el Bosque de Payon (10) sale de la cola con el apoyo en 39, sin esperar, y el piloto sigue con la de la
+    Mazmorra de los Orcos (F2);
+  - la Jornada que elegiste tú espera sin frenar a lo demás;
+  - lo aceptado que tomó solo espera sin el turno y le toca a lo siguiente; si el monstruo vive en la Cueva de Payon (4), se caza ahí;
+  - lo no aceptado no se acepta y el plan lo suelta (sin el nivel, como antes, no);
+  - la Historia que tomó solo espera; la que pusiste tú va a su mapa.
+- Las demás del piloto y del plan, igual (los textos de antes no cambian sin grupo). El núcleo entero: 234 archivos de prueba, 1.395
+  pruebas, todas bien.
