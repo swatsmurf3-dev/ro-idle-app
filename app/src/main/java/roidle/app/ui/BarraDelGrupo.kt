@@ -43,7 +43,7 @@ private const val BORDE = 10
 /**
  * La barra del grupo (v1.270, «Foco»), fija arriba en Grupo y en la ficha, como la ventana del grupo del juego: «Todos» (el tablero) y
  * cada personaje con el color de su estado en el retrato, su HP debajo, un punto si algo espera tu atención (rojo parado, ámbar un aviso,
- * verde misiones para entregar) y, juntos en grupo, la marca de «por su cuenta» del que no va con el grupo. Un toque abre su ficha en la
+ * verde misiones para entregar) y, con varios grupos o cuentas solas (v1.292), el número de su grupo o la marca de «sola». Un toque abre su ficha en la
  * parte que estabas mirando (para comparar lo mismo de uno y de otro); «Todos» vuelve al tablero. Antes, para pasar de uno a otro había
  * que subir hasta los botones de arriba de la ficha o volver a Grupo.
  */
@@ -71,8 +71,9 @@ fun BarraDelGrupo(v: VistaApp, nav: EstadoNav, modifier: Modifier = Modifier) {
             MarcoDeTodos(cosasDeAtencion(v, nav.vistos).size, enGrupo, if (desliza) Modifier.width(ANCHO_TODOS.dp) else Modifier.weight(0.85f)) {
                 nav.ir(Pestana.GRUPO)
             }
+            val varias = seccionesDe(v).size > 1
             v.personajes.forEach { p ->
-                MarcoDePersonaje(v, p, p.clave == elegido, tam) {
+                MarcoDePersonaje(v, p, p.clave == elegido, varias, tam) {
                     nav.detalle = null
                     nav.verPersonaje(p.clave)
                 }
@@ -104,9 +105,12 @@ private fun MarcoDeTodos(atencion: Int, elegido: Boolean, modifier: Modifier, al
     }
 }
 
-/** Un personaje: su retrato con el color de su estado, el punto de atención, la marca de «por su cuenta», su nombre y su HP. */
+/**
+ * Un personaje: su retrato con el color de su estado, el punto de atención, su nombre y su HP; con [varias] partes (grupos o cuentas solas),
+ * el número de su grupo o la marca de «sola».
+ */
 @Composable
-private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, varias: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val c = ro
     val pausado = v.pausados && p.conectado
     val color = when {
@@ -115,9 +119,14 @@ private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, m
         else -> colorDeEstado(p.estado, c)
     }
     val punto = colorDeAtencion(v, p, c)
-    // Juntos en grupo, el que juega por su cuenta lleva su marca (con «Cada uno por su cuenta» son todos: no hace falta).
-    val porSuCuenta = p.porSuCuenta?.independiente == true && v.juego?.elegido != 1
-    val estado = listOfNotNull(textoDeEstado(p, pausado), if (porSuCuenta) "por su cuenta" else null, if (punto != null) "espera tu atención" else null)
+    // Con varias partes, de qué grupo es (su número) o si juega sola (con todas en un grupo, o todas solas, no hace falta).
+    val marca = if (!varias) null else if (p.grupo > 0) p.grupo.toString() else ""
+    val dondeVa = when {
+        marca == null -> null
+        p.grupo > 0 -> "en " + (v.grupos?.titulo(p.grupo) ?: "Grupo ${p.grupo}")
+        else -> "juega sola"
+    }
+    val estado = listOfNotNull(textoDeEstado(p, pausado), dondeVa, if (punto != null) "espera tu atención" else null)
     // El aro del punto y de la marca, del fondo del marco: en el elegido, violeta (con el de la barra quedaba un aro oscuro).
     val aro = if (elegido) c.acentoFondo else c.fondo
     MarcoBase(elegido, "${p.nombre}: ${estado.joinToString(", ")}", modifier, alTocar) {
@@ -127,10 +136,11 @@ private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, m
                 Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(11.dp).background(aro, CircleShape).padding(2.dp)
                     .background(punto, CircleShape))
             }
-            if (porSuCuenta) {
+            if (marca != null) {
                 Box(Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 3.dp).size(16.dp).background(aro, CircleShape).padding(1.5.dp)
                     .background(if (elegido) c.acento.al(0.3f) else c.acentoFondo, CircleShape), contentAlignment = Alignment.Center) {
-                    Icono("user", c.acentoTinta, 9.5f, trazo = 2.8f)
+                    if (marca.isEmpty()) Icono("user", c.acentoTinta, 9.5f, trazo = 2.8f)
+                    else Texto(marca, cifra(9.5f, c.acentoTinta, peso = 700), lineas = 1)
                 }
             }
         }

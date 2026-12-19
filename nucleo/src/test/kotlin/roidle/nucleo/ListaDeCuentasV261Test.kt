@@ -12,8 +12,8 @@ class ListaDeCuentasV261Test {
     private val creada = ZonedDateTime.of(2026, 12, 16, 15, 0, 0, 0, utc).toInstant().toEpochMilli()
     private val hoy = ZonedDateTime.of(2026, 12, 17, 9, 30, 0, 0, utc).toInstant().toEpochMilli()
 
-    private val principal = ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain", "Tu principal")
-    private val acompanante = ListaDeCuentas.Fila("lucia_mor2231", "0042", "", "Acompañante 1")
+    private val principal = ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain", "Cuenta 1 · Grupo 1")
+    private val acompanante = ListaDeCuentas.Fila("lucia_mor2231", "0042", "", "Cuenta 2 · Grupo 1")
     private val creadaSinPersonaje = ListaDeCuentas.Fila("ana_rui7781", "Zq3Lm8Pw2Kx", ListaDeCuentas.SIN_CREAR, "Falta su personaje",
         "tu.correo@gmail.com", "Ana Ruiz", "+1 (212) 555-0142", creada)
     private val todas = listOf(principal, acompanante, creadaSinPersonaje)
@@ -23,12 +23,12 @@ class ListaDeCuentasV261Test {
         assertEquals("""
             RO Idle · 3 cuentas · copiadas el 17 dic 2026
 
-            1. Tu principal
+            1. Cuenta 1 · Grupo 1
             Usuario: tomas_san4513
             Contraseña: K7mPq2xRt9Lb
             Personaje: Wynlavain
 
-            2. Acompañante 1
+            2. Cuenta 2 · Grupo 1
             Usuario: lucia_mor2231
             Contraseña: 0042
             Personaje: (el primero de la cuenta)
@@ -42,16 +42,16 @@ class ListaDeCuentasV261Test {
             Teléfono: +1 (212) 555-0142
             Creada con la app: 16 dic 2026
         """.trimIndent(), ListaDeCuentas.lista(todas, hoy, utc))
-        assertTrue(ListaDeCuentas.lista(listOf(principal), zona = utc).startsWith("RO Idle · 1 cuenta\n\n1. Tu principal\n"))
+        assertTrue(ListaDeCuentas.lista(listOf(principal), zona = utc).startsWith("RO Idle · 1 cuenta\n\n1. Cuenta 1 · Grupo 1\n"))
     }
 
     @Test
     fun `la tabla, para una hoja de cálculo`() {
         val filas = ListaDeCuentas.tabla(todas, utc).split('\n')
         assertEquals("Usuario\tContraseña\tPersonaje\tUso\tCorreo\tNombre\tTeléfono\tCreada", filas[0])
-        assertEquals("tomas_san4513\tK7mPq2xRt9Lb\tWynlavain\tTu principal\t\t\t\t", filas[1])
+        assertEquals("tomas_san4513\tK7mPq2xRt9Lb\tWynlavain\tCuenta 1 · Grupo 1\t\t\t\t", filas[1])
         // Solo cifras: con apóstrofo, para que la hoja no le quite los ceros.
-        assertEquals("lucia_mor2231\t'0042\t\tAcompañante 1\t\t\t\t", filas[2])
+        assertEquals("lucia_mor2231\t'0042\t\tCuenta 2 · Grupo 1\t\t\t\t", filas[2])
         // El teléfono empieza con +: con apóstrofo, para que la hoja no lo tome como fórmula. El día, como fecha.
         assertEquals("ana_rui7781\tZq3Lm8Pw2Kx\t(todavía sin crear)\tFalta su personaje\ttu.correo@gmail.com\tAna Ruiz\t'+1 (212) 555-0142\t2026-12-16",
             filas[3])
@@ -92,7 +92,7 @@ class ListaDeCuentasV261Test {
     @Test
     fun `filas copiadas de una hoja de cálculo, sin los títulos`() {
         // Lo que da copiar celdas de la hoja: sin apóstrofos, una fila por línea y una columna por tabulador.
-        val celdas = "tomas_san4513\tK7mPq2xRt9Lb\tWynlavain\tTu principal\nlucia_mor2231\t0042\t\tAcompañante 1\n"
+        val celdas = "tomas_san4513\tK7mPq2xRt9Lb\tWynlavain\tCuenta 1 · Grupo 1\nlucia_mor2231\t0042\t\tCuenta 2 · Grupo 1\n"
         assertEquals(listOf(ListaDeCuentas.Leida("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain"), ListaDeCuentas.Leida("lucia_mor2231", "0042", "")),
             ListaDeCuentas.leer(celdas))
         // Con los títulos en otro orden, cada dato sale de su columna.
@@ -141,15 +141,15 @@ class ListaDeCuentasV261Test {
     @Test
     fun `juntar deja una por usuario y completa lo que falta`() {
         val juntas = ListaDeCuentas.juntar(listOf(
-            ListaDeCuentas.Fila(" tomas_san4513 ", "K7mPq2xRt9Lb", "2", "Tu principal"),
-            ListaDeCuentas.Fila("lucia_mor2231", "", "Elenwe", "Acompañante 1"),
+            ListaDeCuentas.Fila(" tomas_san4513 ", "K7mPq2xRt9Lb", "2", "Cuenta 1 · Grupo 1"),
+            ListaDeCuentas.Fila("lucia_mor2231", "", "Elenwe", "Cuenta 2 · Grupo 1"),
             ListaDeCuentas.Fila("Tomas_San4513", "vieja", "Wynlavain", "Sin usar", "tu.correo@gmail.com", "Tomás San", "+1 (212) 555-0101", creada),
             ListaDeCuentas.Fila("ana_rui7781", "Zq3Lm8Pw2Kx", ListaDeCuentas.SIN_CREAR, "Falta su personaje"),
             ListaDeCuentas.Fila("ana_rui7781", "Zq3Lm8Pw2Kx", "", "En el perfil «Noche»"),
         ))
         assertEquals(listOf(
             // La primera manda (la contraseña y el uso); el nombre del personaje y los datos del registro vienen de la creada.
-            ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain", "Tu principal", "tu.correo@gmail.com", "Tomás San", "+1 (212) 555-0101", creada),
+            ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain", "Cuenta 1 · Grupo 1", "tu.correo@gmail.com", "Tomás San", "+1 (212) 555-0101", creada),
             ListaDeCuentas.Fila("ana_rui7781", "Zq3Lm8Pw2Kx", ListaDeCuentas.SIN_CREAR, "Falta su personaje"),
         ), juntas)
     }

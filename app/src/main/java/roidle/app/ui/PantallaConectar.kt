@@ -45,8 +45,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
 /**
- * Conectar: usuario, contraseña y personaje, «Conectar» y, si hay acompañantes guardados, conectarlos con el líder en el navegador.
- * Debajo (v1.256), para empezar de cero: «Crear cuenta» (v1.259: con datos que inventa la app, en la página oficial del juego ya
+ * Conectar (v1.292): con cuentas guardadas, tus grupos y «Conectar» (todas las que no apagaste), «Cuentas y grupos» y el líder en el navegador;
+ * debajo, «Agregar otra cuenta» (usuario, contraseña y personaje). Sin cuentas, ese formulario y «Conectar». Antes el formulario era siempre el de
+ * «tu principal» y las demás eran «acompañantes». Debajo (v1.256), para empezar de cero: «Crear cuenta» (v1.259: con datos que inventa la app, en la página oficial del juego ya
  * rellenada; al crearse, la app crea el personaje y la pone en uso) y «Crear personaje» (en la cuenta de arriba, sin abrir el juego).
  * Al final, las cuentas que creó la app, con sus datos.
  */
@@ -59,6 +60,9 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
     var contrasena by rememberSaveable { mutableStateOf(guardados.contrasena) }
     var personaje by rememberSaveable { mutableStateOf(guardados.personaje) }
     var ver by rememberSaveable { mutableStateOf(false) }
+    val t = v.grupos
+    // Con cuentas guardadas el formulario es para agregar otra: plegado hasta que lo abras (o lo llene «Pegar», una cuenta creada o «Crear personaje»).
+    var agregar by rememberSaveable { mutableStateOf(false) }
     // Con el ojo abierto la contraseña se ve: sin capturas de pantalla mientras tanto (v1.267).
     ProtegerDeCapturas(ver && contrasena.isNotEmpty())
     val creacion = control.creacion
@@ -91,13 +95,24 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
             }
             Column(Modifier.padding(top = 18.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TituloOrnamental("RO Idle", 32f)
-                Texto("Conecta tu cuenta y el grupo caza solo.", letra(14f, 500, c.tinta2), Modifier.padding(horizontal = 4.dp))
+                Texto(if (t == null) "Conecta tu cuenta y caza sola." else "Conecta tus cuentas y cada grupo caza solo.", letra(14f, 500, c.tinta2),
+                    Modifier.padding(horizontal = 4.dp))
             }
-            Tarjeta(radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+            if (t != null) TarjetaDeTusCuentas(t, control, nav)
+            val formulario = t == null || agregar || crearAbierto || usuario.isNotEmpty()
+            if (t != null && !formulario) {
+                BotonSecundario("Agregar otra cuenta", Modifier.fillMaxWidth(), alto = 46f, icono = "user-plus") { agregar = true }
+            }
+            if (formulario) Tarjeta(radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+                if (t != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Texto("Agregar otra cuenta", letra(15f, 600, c.tinta), Modifier.weight(1f), lineas = 1)
+                    Box(Modifier.size(40.dp).presionable(0.92f) { agregar = false; usuario = ""; contrasena = ""; personaje = ""; nav.copiadas = emptyList() },
+                        contentAlignment = Alignment.Center) { Icono("x", c.tinta2, 16f, descripcion = "Cerrar") }
+                }
                 // Pegar una cuenta copiada (v1.261): con una, va a los campos; con varias, se elige cuál.
                 fun poner(x: CredencialVista) {
                     usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje; nav.copiadas = emptyList()
-                    nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «Conectar».")
+                    nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «${if (t == null) "Conectar" else "Agregar y conectar"}».")
                 }
                 fun repartir(l: List<CredencialVista>) { if (l.size == 1) poner(l[0]) else nav.copiadas = l }
                 Campo("Usuario del juego", usuario, teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -121,11 +136,9 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                     teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next)) { contrasena = it }
                 Campo("Personaje: nombre o ranura (vacío = el primero)", personaje) { personaje = it }
                 if (nav.copiadas.isNotEmpty()) ElegirCopiada(nav.copiadas, alElegir = { poner(it) }, alCerrar = { nav.copiadas = emptyList() })
-                BotonPrincipal("Conectar", Modifier.fillMaxWidth().padding(top = 2.dp)) { nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, personaje.trim())) }
-                if (guardados.hayAcompanantes) {
-                    BotonDelineado("Conectar acompañantes · líder en navegador", Modifier.fillMaxWidth(), alto = 48f, tam = 14f) {
-                        nav.aviso.mostrar(control.conectarConLiderEnNavegador())
-                    }
+                if (t != null) Texto("Va en tu primer grupo; después la cambias en Cuentas y grupos.", letra(12.5f, 500, c.tinta3, alto = 1.35f))
+                BotonPrincipal(if (t == null) "Conectar" else "Agregar y conectar", Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                    nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, personaje.trim()))
                 }
             }
             if (v.motivoParada.isNotBlank()) {
@@ -164,12 +177,56 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
             }
 
             CuentasCreadas(control, nav) { x ->
-                usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje
-                nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «Conectar».")
+                usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje; agregar = true
+                nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «${if (t == null) "Conectar" else "Agregar y conectar"}».")
             }
 
             Texto("La app sigue conectada con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.",
                 letra(12.5f, 500, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
+        }
+    }
+}
+
+/**
+ * Tus cuentas guardadas (v1.292): cada grupo con las suyas (su líder primero), las que juegan solas y las apagadas; «Conectar» (todas las que no
+ * apagaste), «Cuentas y grupos» (donde se cambia todo eso) y el líder en el navegador.
+ */
+@Composable
+private fun TarjetaDeTusCuentas(t: TusGruposVista, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val conectan = t.cuentas.count { it.grupo != TusGruposVista.APAGADA }
+    Tarjeta(radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+        Texto("Tus cuentas", letra(15f, 600, c.tinta), lineas = 1)
+        t.grupos.forEach { g ->
+            val suyas = t.deGrupo(g.numero)
+            FilaDeTusCuentas(if (g.armado) "users" else "user", g.titulo,
+                suyas.joinToString(", ") { it.nombre + if (it.lider && g.armado) " (líder)" else "" } + if (!g.armado) " · sola hasta que pongas otra" else "")
+        }
+        if (t.solas.isNotEmpty()) FilaDeTusCuentas("user", if (t.solas.size == 1) "Sola" else "Solas", t.solas.joinToString(", ") { it.nombre })
+        if (t.apagadas.isNotEmpty()) FilaDeTusCuentas("power", if (t.apagadas.size == 1) "Apagada" else "Apagadas",
+            t.apagadas.joinToString(", ") { it.nombre } + " · no se conecta" + if (t.apagadas.size == 1) "" else "n", apagada = true)
+        BotonPrincipal(if (conectan <= 1) "Conectar" else "Conectar las $conectan", Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            nav.aviso.mostrar(control.conectar("", "", ""))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+            BotonSecundario("Cuentas y grupos", Modifier.weight(1f), alto = 44f, relleno = relleno, icono = "users") { nav.cuentas = true }
+            BotonSecundario("Líder en navegador", Modifier.weight(1f), alto = 44f, relleno = relleno, icono = "globe") {
+                nav.aviso.mostrar(control.conectarConLiderEnNavegador())
+            }
+        }
+    }
+}
+
+/** Una línea de Tus cuentas: el icono, el grupo (o «Solas») y sus cuentas. */
+@Composable
+private fun FilaDeTusCuentas(icono: String, titulo: String, cuentas: String, apagada: Boolean = false) {
+    val c = ro
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icono(icono, if (apagada) c.apagado else c.acento, 16f, Modifier.padding(top = 2.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Texto(titulo, letra(13.5f, 600, if (apagada) c.tinta2 else c.tinta), lineas = 1)
+            Texto(cuentas, letra(13f, 500, if (apagada) c.tinta3 else c.tinta2, alto = 1.35f))
         }
     }
 }

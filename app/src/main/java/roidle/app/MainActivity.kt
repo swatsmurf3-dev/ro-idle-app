@@ -217,7 +217,7 @@ class MainActivity : ComponentActivity() {
         val nombreActual = queCaza.substringAfter('«', "").substringBefore('»', "").ifBlank { null }
         when {
             x.ranura == null && deRanura != null && queCaza.isNotBlank() ->
-                lineas += Triple("EL GRUPO CAZA ${que.mayusculas} DE ${(Acompanantes.de(deRanura)?.quien() ?: "un acompañante").uppercase()}", queCaza, Hud.CIAN)
+                lineas += Triple("EL GRUPO CAZA ${que.mayusculas} DE ${(Acompanantes.de(deRanura)?.quien() ?: "otra de tus cuentas").uppercase()}", queCaza, Hud.CIAN)
             x.ranura != null && deRanura == x.ranura && queCaza.isNotBlank() ->
                 lineas += Triple("EL GRUPO CAZA ${que.suyo.uppercase()} AHORA", queCaza, Hud.CIAN)
             x.ranura != null && x.eden().first.isNotEmpty() && actual != null ->
@@ -276,44 +276,56 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    internal fun elegirAcompanantes(guardadas: List<Pair<Int, Cuenta>>) {
-        val principal = Credenciales.leer(this).usuario
-        val cuentas = guardadas.filterNot { it.second.usuario.equals(principal, true) }
-        if (cuentas.isEmpty()) { aviso("Primero agrega otra cuenta en Ajustes › Cuentas."); return }
-        val etiquetas = cuentas.map { (i, c) -> c.personaje.ifBlank { "Cuenta ${i + 1}" } }.toTypedArray()
-        val marcadas = BooleanArray(cuentas.size) { cuentas.size == 1 }
-        val selector = android.app.AlertDialog.Builder(this).setTitle("Acompañantes que se conectarán")
+    /**
+     * «Líder en navegador» (v1.292: con todas tus cuentas): eliges las que conecta la app y escribes el personaje que juegas tú en el navegador;
+     * las elegidas lo siguen. Así la app conecta hasta 5 (el lugar 0 es el de la que juegas tú): si eliges la de ese lugar, cambia de lugar con
+     * una que no elegiste. Antes solo se podían elegir «acompañantes».
+     */
+    internal fun elegirAcompanantes() {
+        val lugares = Credenciales.lugaresGuardados(this)
+        if (lugares.isEmpty()) { aviso("Primero agrega una cuenta en Ajustes › Cuentas y grupos."); return }
+        val r = Preferencias.reparto(this)
+        fun nombre(l: Int) = Credenciales.cuenta(this, l).let { c -> c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: c.usuario.trim() }
+        val etiquetas = lugares.map { l -> nombre(l) + " · " + roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(l)) }.toTypedArray()
+        val marcadas = BooleanArray(lugares.size) { lugares.size == 1 }
+        val selector = android.app.AlertDialog.Builder(this).setTitle("Cuentas que conecta la app")
             .setMultiChoiceItems(etiquetas, marcadas) { _, i, si -> marcadas[i] = si }
             .setNegativeButton("Cancelar", null).setPositiveButton("Continuar", null).show()
         selector.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val seleccion = cuentas.filterIndexed { i, _ -> marcadas[i] }
-            if (seleccion.isEmpty()) { aviso("Selecciona al menos un acompañante."); return@setOnClickListener }
-            if (seleccion.distinctBy { it.second.usuario.trim().lowercase() }.size != seleccion.size) {
-                aviso("Elige un solo personaje por cuenta."); return@setOnClickListener
-            }
+            var seleccion = lugares.filterIndexed { i, _ -> marcadas[i] }
+            if (seleccion.isEmpty()) { aviso("Elige al menos una cuenta."); return@setOnClickListener }
+            if (seleccion.size > Acompanantes.MAX) { aviso("Elige hasta ${Acompanantes.MAX}: la que juegas en el navegador no la conecta la app."); return@setOnClickListener }
             selector.dismiss()
-            elegirLiderExterno(seleccion)
+            if (0 in seleccion) {
+                val libre = (1 until roidle.nucleo.TusGrupos.CUENTAS).first { it !in seleccion }
+                Credenciales.intercambiar(this, 0, libre)
+                Preferencias.guardarReparto(this, roidle.nucleo.TusGrupos.intercambiar(Preferencias.reparto(this), 0, libre))
+                seleccion = seleccion.map { if (it == 0) libre else it }
+            }
+            // La que no elegiste, la primera: seguro la juegas tú.
+            val sugerido = Credenciales.lugaresGuardados(this).firstOrNull { it !in seleccion }?.let { l -> Credenciales.cuenta(this, l).personaje.trim() }
+                ?.takeUnless { it.toIntOrNull() != null }.orEmpty()
+            elegirLiderExterno(seleccion.map { it - 1 }, sugerido)
         }
     }
 
-    private fun elegirLiderExterno(seleccion: List<Pair<Int, Cuenta>>) {
-        val sugerido = Preferencias.grupo(this).lider.ifBlank { Credenciales.leer(this).personaje.trim() }
-        val campo = k.campo("Nombre del personaje en el navegador", InputType.TYPE_CLASS_TEXT,
-            sugerido.takeUnless { it.toIntOrNull() != null }.orEmpty())
+    private fun elegirLiderExterno(ranuras: List<Int>, sugerido: String) {
+        val campo = k.campo("Nombre del personaje en el navegador", InputType.TYPE_CLASS_TEXT, sugerido)
+        val elegidas = ranuras.map { Credenciales.leerAcompanante(this, it).personaje.trim() }
         val dialogo = android.app.AlertDialog.Builder(this).setTitle("Líder del grupo")
-            .setMessage("Abre tu principal en el navegador y crea tu grupo. Si es público, tus acompañantes entran solos; si es privado o cerrado, invítalos y aceptan (aunque el grupo se llame como sea).")
+            .setMessage("Abre en el navegador el personaje que vas a jugar y crea tu grupo. Si es público, tus cuentas entran solas; si es privado o cerrado, invítalas y aceptan (aunque el grupo se llame como sea).")
             .setView(campo).setNegativeButton("Cancelar", null).setPositiveButton("Conectar", null).show()
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val lider = campo.text.toString().trim()
-            if (lider.isBlank() || lider.toIntOrNull() != null || seleccion.any { lider.equals(it.second.personaje, true) }) {
+            if (lider.isBlank() || lider.toIntOrNull() != null || elegidas.any { lider.equals(it, true) }) {
                 campo.error = "Escribe el nombre del líder que jugarás en el navegador."
             } else {
                 dialogo.dismiss()
                 pedirPermisos()
                 ServicioCaza.olvidarAMano(this)
-                Preferencias.guardarModoExterno(this, lider, seleccion.map { it.first }.toSet())
+                Preferencias.guardarModoExterno(this, lider, ranuras.toSet())
                 startForegroundService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_ACOMPANANTE)
-                    .putExtra("ranuras", seleccion.map { it.first }.toIntArray()).putExtra("lider", lider))
+                    .putExtra("ranuras", ranuras.toIntArray()).putExtra("lider", lider))
                 Registro.activo = true
                 repintar()
             }
@@ -328,15 +340,15 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Confirma y suelta a [nombre] ([ranura] null = la principal) para jugarlo a mano: en la pantalla del juego de la app
+     * Confirma y suelta a [nombre] ([ranura] null = la del lugar 0, la que lleva el autopiloto) para jugarlo a mano: en la pantalla del juego de la app
      * entra directo a ese personaje con su misma sesión; en el navegador del teléfono hay que entrar con la cuenta.
      */
     internal fun jugarAMano(nombre: String, ranura: Int?) {
         val usuario = if (ranura == null) Credenciales.leer(this).usuario else Credenciales.leerAcompanante(this, ranura).usuario
         val demas = if (ranura == null) {
-            if (Acompanantes.conectados().isNotEmpty()) "Tus acompañantes siguen con la app y te siguen como líder: los verás a tu lado, apoyando y cazando."
-            else "No hay acompañantes conectados: la app se detiene hasta que vuelvas."
-        } else "Tu principal y los demás acompañantes siguen con la app."
+            if (Acompanantes.conectados().isNotEmpty()) "Tus otras cuentas siguen con la app: las de su grupo te siguen como líder (las verás a tu lado, apoyando y cazando) y las demás siguen con lo suyo."
+            else "No hay otras cuentas conectadas: la app se detiene hasta que vuelvas."
+        } else "Tus otras cuentas siguen con la app."
         android.app.AlertDialog.Builder(this).setTitle("Jugar a mano: $nombre")
             .setMessage("Una cuenta solo puede estar conectada en un lugar: la app suelta a $nombre y no lo reconecta hasta que toques «Volver al automático».\n\n" +
                 "Su bot del servidor sigue cazando con lo que le dejó la app (si iba a la tienda o al refinador, queda apagado en la ciudad). Puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
@@ -557,7 +569,7 @@ class MainActivity : ComponentActivity() {
     private fun armarPase(col: LinearLayout) {
         val activo = Preferencias.paseActivo(this)
         val d = Registro.datos
-        val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Principal" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
+        val personajes = listOf(Registro.nombrePersonaje.ifBlank { "Tu cuenta" } to Registro.pase) + Acompanantes.lista.filter { it.pase != null }.map { it.quien() to it.pase }
         val p = k.panel(gap = 8)
         val cab = k.fila()
         k.poner(cab, k.rotulo("PASE DE BATALLA · SUS MISIONES"), peso = 1f)
@@ -755,7 +767,7 @@ class MainActivity : ComponentActivity() {
             val pg = k.panel(gap = 6)
             k.poner(pg, k.rotulo("RUTA AL 99 DEL GRUPO (CONECTADOS EN EL BOT)"))
             k.poner(pg, k.texto(Autopiloto.textoGrupo(r), Hud.CIAN, 14f, Hud.monoNegrita()))
-            Autopiloto.ruta?.takeIf { it.horasTotal > 0 }?.let { solo -> k.poner(pg, k.texto("Solo, tu personaje principal: ~%.0f h".format(Autopiloto.horasAl99(solo)), Hud.TENUE, 12f)) }
+            Autopiloto.ruta?.takeIf { it.horasTotal > 0 }?.let { solo -> k.poner(pg, k.texto("Sin grupo, ${Registro.nombrePersonaje.ifBlank { "quien lo lleva" }}: ~%.0f h".format(Autopiloto.horasAl99(solo)), Hud.TENUE, 12f)) }
             r.tramos.take(8).forEach { t ->
                 k.poner(pg, k.texto(t.niveles.entries.joinToString(", ") { "${it.key} ${it.value.first}→${it.value.second}" } + ": ${t.nombreMapa} · " +
                     (if (t.horas >= 1) "%.0f h".format(t.horas) else "%.0f min".format(t.horas * 60)) + (if (t.repartida) " · EXP repartida" else " · EXP por daño"), Hud.TINTA, 12f))
@@ -786,145 +798,79 @@ class MainActivity : ComponentActivity() {
 
     private fun toast(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show()
 
-    /** Cuántas fichas de cuenta acompañante se muestran (las guardadas y las que agregues). */
-    private var ranurasVisibles = 0
-
-    private fun controlSoloApoyo(p: LinearLayout, i: Int) {
-        val papel = k.fila(10)
-        k.poner(papel, k.texto("Solo apoyo", Hud.TINTA, 14f), 0, peso = 1f)
-        k.poner(papel, k.interruptor(Credenciales.soloApoyo(this, i)) { si ->
-            Credenciales.guardarSoloApoyo(this, i, si)
-            ServicioCaza.actualizarRol(i, si)
-        }, ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, papel)
-        k.poner(p, k.texto("Activado: usa habilidades de apoyo y mantiene distancia. Apagado: rol automático.", Hud.TENUE, 12f))
+    /** Cómo está un grupo en el juego (lo que ve quien lo lleva): sus miembros, dónde está cada uno, el reparto y quiénes cuentan para el bono. */
+    private fun textoDelGrupoEnElJuego(e: roidle.nucleo.EstadoDeGrupo?): String = when {
+        e == null -> "Sin datos todavía (se pide cada 10–30 s con el grupo armado)."
+        !e.enGrupo -> "No está en un grupo del juego."
+        else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else (Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa) + " · canal " + roidle.nucleo.Lugar.canal(m.mapa, m.canal)}${if (!m.vivo) " (caído)" else ""}" } +
+            "\nEXP: " + (when (e.exp) { 1 -> "partes iguales"; 0 -> "quien mata"; else -> "sin dato" }) + " · Botín: " + (when (e.itens) { 1 -> "bolsa común"; 0 -> "quien lo recoge"; else -> "sin dato" }) +
+            (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "") +
+            (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bonoDe(el)}%)" } ?: "")
     }
 
-    /** Con el grupo, este acompañante juega por su cuenta (v1.269): fuera del grupo, con su mapa, sus misiones y su tienda. */
-    private fun controlPorSuCuenta(p: LinearLayout, i: Int) {
-        val f = k.fila(10)
-        k.poner(f, k.texto("Por su cuenta", Hud.TINTA, 14f), 0, peso = 1f)
-        k.poner(f, k.interruptor(Credenciales.porSuCuenta(this, i)) { si ->
-            Credenciales.guardarPorSuCuenta(this, i, si)
-            ServicioCaza.aplicarGrupoYa()
-        }, ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, f)
-        k.poner(p, k.texto("Activado: no entra al grupo ni sigue al líder; elige su mapa, hace sus misiones, su pase, sus cartas y su equipo, y va a la tienda solo.", Hud.TENUE, 12f))
-    }
-
-    /** Grupo entre tus cuentas: las cuentas acompañantes (hasta 5), quién lidera y el estado del grupo. */
+    /**
+     * Grupo en el juego: detalles (v1.292; antes «Grupo y acompañantes», con las cuentas, el líder y las reglas: eso se elige ahora en
+     * Ajustes › Cuentas y grupos). Aquí: lo de todos tus grupos (los otros personajes tuyos, la diferencia de nivel para entrar), cómo está
+     * cada grupo en el juego y la ficha de cada cuenta que conecta la app.
+     */
     private fun armarGrupo(col: LinearLayout) {
         val g = Preferencias.grupo(this)
-        // Cómo juegan (v1.274): con «Cada uno por su cuenta» decía «● APAGADO», como si no se conectaran.
-        val modo = g.modo
-        cabecera(col, "GRUPO", "Entre tus cuentas", k.rotulo("● " + modo.texto.uppercase(), if (modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) Hud.APAGADO else Hud.CIAN, 11f))
+        val r = Preferencias.reparto(this)
+        val cuentas = Credenciales.lugaresGuardados(this)
+        val armados = r.armados(cuentas)
+        cabecera(col, "GRUPO EN EL JUEGO", "Detalles", k.rotulo("● " + when (armados.size) { 0 -> "SIN GRUPOS"; 1 -> "1 GRUPO"; else -> "${armados.size} GRUPOS" },
+            if (armados.isEmpty()) Hud.APAGADO else Hud.CIAN, 11f))
         val p = k.panel(gap = 10)
-        val f = k.fila(10)
-        k.poner(f, k.texto("Hacer grupo entre mis cuentas", Hud.TINTA, 14f), 0, peso = 1f)
-        // Encendido: juntos; apagado, solo la principal (v1.269: «Cada uno por su cuenta» se elige en Ajustes › Cómo juegan tus cuentas).
-        k.poner(f, k.interruptor(g.activo) { si -> Preferencias.guardarGrupo(this, g.conModo(if (si) roidle.nucleo.ModoDeJuego.JUNTOS else roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL)); ServicioCaza.aplicarGrupoYa(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, f)
-        k.poner(p, k.texto("El líder (tu cuenta principal, salvo que pongas otro nombre) crea el grupo, invita a tus personajes, reparte la EXP y llama al grupo cuando cambia de mapa. " +
-            "Los demás aceptan solo invitaciones y llamadas de tus personajes y van con el líder. Hasta ${Acompanantes.MAX} cuentas acompañantes, cada una con su build, su rol y su bot.", Hud.TENUE, 12f))
-        if (modo == roidle.nucleo.ModoDeJuego.CADA_UNO) k.poner(p, k.texto("Ahora juegan cada uno por su cuenta (Ajustes › Cómo juegan tus cuentas): sin grupo, cada uno con su mapa, " +
-            "sus misiones, su pase, sus cartas y su equipo. Encender esto los vuelve a juntar.", Hud.CIAN, 12f))
-        // Las cuentas acompañantes.
-        val guardadas = (0 until Acompanantes.MAX).map { Credenciales.leerAcompanante(this, it) }
-        val ultimaUsada = guardadas.indexOfLast { it.usuario.isNotBlank() }
-        ranurasVisibles = maxOf(ranurasVisibles, ultimaUsada + 1, 1).coerceAtMost(Acompanantes.MAX)
-        val campos = ArrayList<Triple<EditText, EditText, EditText>>()
-        for (i in 0 until ranurasVisibles) {
-            val cu = guardadas[i]
-            val fila = k.fila(8)
-            k.poner(fila, k.rotulo("CUENTA ACOMPAÑANTE ${i + 1}" + (Acompanantes.de(i)?.nombre?.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")), peso = 1f)
-            if (cu.usuario.isNotBlank()) k.poner(fila, k.rotulo("QUITAR", Hud.ROJO, 10.5f).apply {
-                isClickable = true; minHeight = k.dp(40); gravity = android.view.Gravity.CENTER_VERTICAL
-                setOnClickListener { Credenciales.guardarAcompanante(this@MainActivity, i, Cuenta("", "", "")); ServicioCaza.aplicarGrupoYa(); toast("Cuenta ${i + 1} quitada."); repintar() }
-            }, ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(p, fila)
-            val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, cu.usuario)
-            val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, cu.contrasena)
-            val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, cu.personaje)
-            listOf(u, c, pj).forEach { k.poner(p, it, alto = k.dp(50)) }
-            campos += Triple(u, c, pj)
-            if (cu.usuario.isNotBlank()) {
-                controlSoloApoyo(p, i)
-                controlPorSuCuenta(p, i)
-            }
-        }
-        if (ranurasVisibles < Acompanantes.MAX) k.poner(p, k.botonLinea("+ Agregar otra cuenta", alto = 44) { ranurasVisibles++; repintar() })
-        k.poner(p, k.rotulo("LÍDER Y OTROS PERSONAJES TUYOS"))
-        val lider = k.campo("Líder (vacío = tu personaje principal)", InputType.TYPE_CLASS_TEXT, g.lider)
+        k.poner(p, k.texto("En qué grupo va cada cuenta, quién lo lleva, su nombre y sus reglas (EXP, botín) se eligen en Ajustes › Cuentas y grupos. " +
+            "Quien lleva cada grupo lo crea, invita a las suyas, pide las reglas al juego y lo llama cuando cambia de mapa; las demás aceptan solo invitaciones y llamadas de tus personajes.", Hud.TENUE, 12f))
+        k.poner(p, k.rotulo("DE TODOS TUS GRUPOS"))
         val otros = k.campo("Otros personajes tuyos, separados por coma", InputType.TYPE_CLASS_TEXT, g.otros)
-        k.poner(p, lider, alto = k.dp(50)); k.poner(p, otros, alto = k.dp(50))
-        val fe = k.fila(10)
-        k.poner(fe, k.texto("EXP en partes iguales", Hud.TINTA, 13.5f), 0, peso = 1f)
-        var exp = g.expRepartida
-        // Se guarda y se aplica al tocarlo (el líder se lo pide al juego en la siguiente revisión del grupo).
-        k.poner(fe, k.interruptor(exp) { si ->
-            exp = si
-            Preferencias.guardarGrupo(this, Preferencias.grupo(this).copy(expRepartida = si))
-            ServicioCaza.aplicarGrupoYa()
-            toast(if (si) "EXP en partes iguales: el líder se lo pide al juego." else "EXP para quien mata: el líder se lo pide al juego.")
-        }, ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, fe)
+        k.poner(p, otros, alto = k.dp(50))
+        k.poner(p, k.texto("Personajes tuyos que la app no conecta (los que juegas en otro lado): tus cuentas aceptan sus invitaciones y sus llamadas, y no los sacan del grupo.", Hud.TENUE, 12f))
         k.poner(p, k.texto("Diferencia de entrada (independiente de la EXP)", Hud.TINTA, 13.5f))
         val diferencia = k.campo("Vacío = rango del juego (15 al crear)", InputType.TYPE_CLASS_NUMBER, g.diferenciaEntrada?.toString() ?: "")
         k.poner(p, diferencia, alto = k.dp(50))
-        k.poner(p, k.texto("El servidor decide qué valores admite. No cambia el reparto de EXP; si no confirma el rango, la app no lo da por aplicado.", Hud.TENUE, 12f))
-        val fb = k.fila(10)
-        k.poner(fb, k.texto("Botín en bolsa común", Hud.TINTA, 13.5f), 0, peso = 1f)
-        var botin = g.botinComun
-        k.poner(fb, k.interruptor(botin) { si ->
-            botin = si
-            Preferencias.guardarGrupo(this, Preferencias.grupo(this).copy(botinComun = si))
-            ServicioCaza.aplicarGrupoYa()
-            toast(if (si) "Botín en bolsa común: el líder se lo pide al juego." else "Sin bolsa común: cada uno se queda con lo que mata.")
-        }, ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(p, fb)
-        k.poner(p, k.texto("Encendida: lo que cae va por turnos a cada uno (el peso se reparte). Apagada: cada uno se queda con lo que suelta el monstruo que mata (el juego se lo da directo). Sin intercambio entre personajes, el botín no se puede pasar a tu principal; cada acompañante vende lo suyo en la tienda.", Hud.TENUE, 11.5f))
-        k.poner(p, k.boton("Guardar grupo") {
+        k.poner(p, k.texto("La pide quien lleva cada grupo. El servidor decide qué valores admite; no cambia el reparto de EXP, y si no confirma el rango, la app no lo da por aplicado.", Hud.TENUE, 12f))
+        k.poner(p, k.boton("Guardar") {
             val textoDiferencia = diferencia.text.toString().trim()
             val rango = textoDiferencia.toIntOrNull()?.takeIf { it in 1..99 }
             if (textoDiferencia.isNotEmpty() && rango == null) { toast("Escribe una diferencia de 1 a 99 o déjala vacía."); return@boton }
-            campos.forEachIndexed { i, (u, c, pj) -> Credenciales.guardarAcompanante(this, i, Cuenta(u.text.toString().trim(), c.text.toString(), pj.text.toString().trim())) }
-            val antes = Preferencias.grupo(this)
-            Preferencias.guardarGrupo(this, Preferencias.Grupo(antes.activo, lider.text.toString().trim(), otros.text.toString().trim(), exp, botin, rango, antes.independientes, antes.nombre))
+            Preferencias.guardarDeTodosLosGrupos(this, otros.text.toString().trim(), rango)
             if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             repintar()
         })
         k.poner(col, p)
 
-        // Cada acompañante: estado, rol, build y la config de su bot.
-        Acompanantes.lista.forEach { a -> armarFichaAcompanante(col, a, conBuild = false) }
+        // Cada grupo armado, como lo ve quien lo lleva en el juego.
+        armados.forEach { n ->
+            val l = r.lider(n, cuentas) ?: return@forEach
+            val e = if (l == 0) Registro.grupo else Acompanantes.de(l - 1)?.grupo
+            val pg = k.panel(gap = 6)
+            k.poner(pg, k.rotulo(roidle.nucleo.TusGrupos.nombre(r, n).uppercase() + " EN EL JUEGO"))
+            k.poner(pg, k.texto(textoDelGrupoEnElJuego(e), Hud.TINTA, 12.5f))
+            k.poner(pg, k.texto("Diferencia de entrada: " + (e?.diferenciaEntrada?.let { "$it niveles (confirmado)" } ?: "sin confirmar") + (g.diferenciaEntrada?.let { " · pedido: $it" } ?: ""), Hud.TENUE, 12f))
+            k.poner(col, pg)
+        }
 
-        val e = Registro.grupo
-        val pg = k.panel(gap = 6)
-        k.poner(pg, k.rotulo("GRUPO EN EL JUEGO"))
-        k.poner(pg, k.texto(when {
-            e == null -> "Sin datos todavía (se pide cada 10–30 s con el grupo activo)."
-            !e.enGrupo -> "No estás en un grupo."
-            else -> e.miembros.joinToString("\n") { m -> "${if (m.lider) "★ " else "· "}${m.nombre} — ${if (!m.online) "desconectado" else (Registro.datos.mapas[m.mapa.substringBefore('@')]?.nombre ?: m.mapa) + " · canal " + roidle.nucleo.Lugar.canal(m.mapa, m.canal)}${if (!m.vivo) " (caído)" else ""}" } +
-                "\nEXP: " + (when (e.exp) { 1 -> "partes iguales"; 0 -> "quien mata"; else -> "sin dato" }) + " · Botín: " + (when (e.itens) { 1 -> "bolsa común"; 0 -> "quien lo recoge"; else -> "sin dato" }) +
-                (e.llamaAlViajar?.let { " · llamar al viajar: " + if (it) "sí" else "no" } ?: "") +
-                (e.elegibles?.let { el -> "\nCuentan para el reparto: $el de ${e.miembros.size} (bono +${e.bonoPorElegibles[el] ?: roidle.nucleo.CazaEnGrupo.bonoDe(el)}%)" } ?: "")
-        }, Hud.TINTA, 12.5f))
-        k.poner(pg, k.texto("Diferencia de entrada: " + (e?.diferenciaEntrada?.let { "$it niveles (confirmado)" } ?: "sin confirmar") + (g.diferenciaEntrada?.let { " · solicitado: $it" } ?: ""), Hud.TENUE, 12f))
-        k.poner(col, pg)
+        // La ficha de cada cuenta que conecta la app fuera del lugar 0 (la del lugar 0 tiene la suya en su pantalla).
+        Acompanantes.lista.forEach { a -> armarFichaAcompanante(col, a, conBuild = false) }
     }
 
     /** [conBuild] = false cuando su build ya se elige en su tarjeta de arriba (antes, en la pestaña BOT). */
     private fun armarFichaAcompanante(col: LinearLayout, a: Acompanante, conBuild: Boolean = true) {
         val p = k.panel(gap = 6)
-        k.poner(p, k.rotulo("ACOMPAÑANTE ${a.ranura + 1}" + (a.nombre.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" } ?: "")))
+        val r = Preferencias.reparto(this)
+        k.poner(p, k.rotulo(a.quien().uppercase() + " · " + roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(a.ranura + 1)).uppercase()))
         k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
+        val sola = a.independiente && !a.lideraGrupo && a.sigueA == null
         val estadoGrupo = when {
             a.avisoEntrada.isNotBlank() -> a.avisoEntrada
-            a.grupo?.enGrupo == true -> "Dentro del grupo del juego"
-            a.paso == roidle.nucleo.Paso.CAZANDO -> "Conectado; esperando entrada al grupo"
-            else -> "Todavía no está listo para el grupo"
+            sola -> "Juega sola: su mapa, sus misiones"
+            a.grupo?.enGrupo == true -> if (a.lideraGrupo) "Lleva su grupo en el juego" else "Dentro del grupo del juego"
+            a.paso == roidle.nucleo.Paso.CAZANDO -> "Conectada; esperando entrada al grupo"
+            else -> "Todavía no está lista para el grupo"
         }
-        k.poner(p, k.texto(estadoGrupo, if (a.grupo?.enGrupo == true) Hud.CIAN else Hud.AMBAR, 12f))
+        k.poner(p, k.texto(estadoGrupo, if (sola || a.grupo?.enGrupo == true) Hud.CIAN else Hud.AMBAR, 12f))
         a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
         a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no"), Hud.TENUE, 12f)) }
         if (a.nombre.isNotBlank() && conBuild) {
@@ -960,28 +906,28 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Los perfiles de equipo (v1.186): guardar el equipo de ahora con un nombre (la principal, las acompañantes con su contraseña, su
-     * personaje y «solo apoyo», y el grupo) y cargar otro sin volver a escribir sus cuentas.
+     * Los perfiles de equipo (v1.186): guardar el equipo de ahora con un nombre (tus cuentas con su contraseña, su personaje y «solo
+     * apoyo», y tus grupos) y cargar otro sin volver a escribir sus cuentas.
      */
     private fun armarPerfiles(col: LinearLayout) {
         val actual = Credenciales.equipoActual(this)
         val perfiles = Credenciales.perfiles(this)
         val guardadoComo = perfiles.firstOrNull { roidle.nucleo.Perfiles.igual(it, actual) }?.nombre
         val p = k.panel(gap = 8)
-        k.poner(p, k.texto("Un perfil guarda las cuentas del equipo de ahora (la principal y las acompañantes, con su contraseña, su personaje y " +
-            "«solo apoyo») y el grupo (líder, otros personajes y reparto), cifrados en el teléfono como las cuentas. Al cargar otro perfil, " +
+        k.poner(p, k.texto("Un perfil guarda tus cuentas de ahora (con su contraseña, su personaje y «solo apoyo») y tus grupos (en cuál va " +
+            "cada una, quién lo lleva, sus reglas y los otros personajes tuyos), cifrados en el teléfono como las cuentas. Al cargar otro perfil, " +
             "ese equipo toma el lugar del de ahora.", Hud.TENUE, 12f))
         k.poner(p, k.rotulo("EQUIPO DE AHORA"))
         k.poner(p, k.texto(actual.resumen() + when {
             guardadoComo != null -> " · guardado como «$guardadoComo»"
-            actual.principal.usuario.isBlank() -> ""
+            actual.lugares.isEmpty() -> ""
             else -> " · sin guardar en un perfil"
         }, Hud.TINTA, 13f))
         val nombre = k.campo("Nombre del perfil", InputType.TYPE_CLASS_TEXT, guardadoComo ?: Credenciales.perfilActivo(this))
         k.poner(p, nombre, alto = k.dp(50))
         k.poner(p, k.boton("Guardar el equipo de ahora") {
             val n = roidle.nucleo.Perfiles.nombreValido(nombre.text.toString()) ?: run { toast("Escribe un nombre para el perfil."); return@boton }
-            if (actual.principal.usuario.isBlank() || actual.principal.contrasena.isBlank()) { toast("Primero conecta tu cuenta principal."); return@boton }
+            if (actual.lugares.isEmpty()) { toast("Primero agrega una cuenta."); return@boton }
             val existe = perfiles.firstOrNull { roidle.nucleo.Perfiles.mismo(it.nombre, n) }
             fun guardarYa() {
                 if (Credenciales.guardarPerfil(this, n) == null) toast("Ya hay ${roidle.nucleo.Perfiles.MAX_PERFILES} perfiles: borra uno para guardar otro.")
@@ -1018,9 +964,9 @@ class MainActivity : ComponentActivity() {
     internal fun cargarPerfil(perfil: roidle.nucleo.Perfiles.Perfil, actual: roidle.nucleo.Perfiles.Perfil, guardados: List<roidle.nucleo.Perfiles.Perfil>) {
         if (roidle.nucleo.Perfiles.igual(perfil, actual)) { toast("«${perfil.nombre}» ya es el equipo de ahora."); return }
         val conectada = Registro.activo
-        val sinGuardar = actual.principal.usuario.isNotBlank() && guardados.none { roidle.nucleo.Perfiles.igual(it, actual) }
+        val sinGuardar = actual.lugares.isNotEmpty() && guardados.none { roidle.nucleo.Perfiles.igual(it, actual) }
         android.app.AlertDialog.Builder(this).setTitle("Cargar «${perfil.nombre}»")
-            .setMessage("${perfil.resumen()}.\n\nSus cuentas y su grupo toman el lugar de los de ahora." +
+            .setMessage("${perfil.resumen()}.\n\nSus cuentas y sus grupos toman el lugar de los de ahora." +
                 (if (sinGuardar) "\n\nOjo: el equipo de ahora no está guardado en ningún perfil (${actual.resumen()}). Guárdalo antes si lo vas a querer." else "") +
                 (if (conectada) "\n\nLa app está conectada: se desconecta para cambiar de equipo. Después toca «Conectar»." else ""))
             .setNegativeButton("Cancelar", null)
@@ -1030,7 +976,6 @@ class MainActivity : ComponentActivity() {
                 ServicioCaza.olvidarAMano(this)
                 Preferencias.guardarModoExterno(this, "", emptySet())
                 Credenciales.cargarPerfil(this, perfil)
-                ranurasVisibles = 1
                 toast("Equipo «${perfil.nombre}» cargado." + if (conectada) " Toca «Conectar» cuando la app termine de desconectarse." else " Toca «Conectar».")
                 repintar()
             }.show()
@@ -1298,7 +1243,7 @@ class MainActivity : ComponentActivity() {
         val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
         val p = k.panel(gap = 6)
         val lt = k.fila()
-        k.poner(lt, k.rotulo("TIENDA DE " + Registro.nombrePersonaje.ifBlank { "tu principal" }.uppercase()), peso = 1f)
+        k.poner(lt, k.rotulo("TIENDA DE " + Registro.nombrePersonaje.ifBlank { "tu cuenta" }.uppercase()), peso = 1f)
         // «EN CAMINO» solo si va a la tienda; en una praça o el refinador, dónde está.
         if (Registro.tiendaEnCurso) k.poner(lt, k.rotulo(Registro.mandadoTexto.takeIf { it.isNotBlank() && it != "en la tienda" }?.uppercase() ?: "EN CAMINO", Hud.AMBAR), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, lt)
@@ -1327,32 +1272,36 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * «+ Agregar cuenta» (Cuentas): una cuenta acompañante en la primera ranura libre. El grupo entre tus cuentas se enciende para
-     * que se conecte y vaya con tu principal (su build, su rol y «solo apoyo» se cambian en Más ajustes › Grupo y acompañantes).
+     * Agregar una cuenta ([lugar] null: va al primer lugar libre y a tu primer grupo, [TusCuentas]) o cambiar los datos de la del lugar [lugar]
+     * (su usuario, su contraseña o su personaje). v1.292: antes «+ Agregar cuenta» ponía una acompañante de tu principal y sus datos se
+     * cambiaban en Más ajustes › Grupo y acompañantes.
      */
-    internal fun dialogoAgregarCuenta() {
-        val principal = Credenciales.leer(this)
-        if (principal.usuario.isBlank()) { aviso("Primero conecta tu cuenta principal."); return }
-        val libre = (0 until Acompanantes.MAX).firstOrNull { Credenciales.leerAcompanante(this, it).usuario.isBlank() }
-        if (libre == null) { aviso("Ya tienes ${Acompanantes.MAX} cuentas acompañantes. Quita una en Más ajustes › Grupo y acompañantes."); return }
+    internal fun dialogoCuenta(lugar: Int?) {
+        val antes = lugar?.let { Credenciales.cuenta(this, it) }
+        if (lugar == null && TusCuentas.lugarLibre(this) == null) { aviso("Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."); return }
         val col = k.columna(8).apply { setPadding(k.dp(20), k.dp(8), k.dp(20), 0) }
-        val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, "")
-        val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
-        val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, "")
+        val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, antes?.usuario ?: "")
+        val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, antes?.contrasena ?: "")
+        val pj = k.campo("Personaje (vacío = el primero)", InputType.TYPE_CLASS_TEXT, antes?.personaje ?: "")
         listOf(u, c, pj).forEach { k.poner(col, it, alto = k.dp(50)) }
         // Lo que dice «Pegar» (v1.261): cuál de lo copiado puso y si hay más.
         val pegada = k.texto("", Hud.CIAN, 12f).apply { visibility = View.GONE }
         k.poner(col, pegada)
-        k.poner(col, k.texto("Juega junto a tu principal: entra a su grupo, la sigue y reparte sus puntos con su propia build.", Hud.TENUE, 12f))
-        val dialogo = android.app.AlertDialog.Builder(this).setTitle("Agregar cuenta")
-            .setView(col).setNeutralButton("Pegar", null).setNegativeButton("Cancelar", null).setPositiveButton("Agregar", null).show()
+        val r = Preferencias.reparto(this)
+        val guardadas = Credenciales.lugaresGuardados(this)
+        k.poner(col, k.texto(if (lugar == null) "Va en ${roidle.nucleo.TusGrupos.nombre(r, TusCuentas.grupoParaNueva(r, guardadas))} con tus otras cuentas; " +
+            "en Ajustes › Cuentas y grupos la cambias de grupo, la dejas sola o la apagas."
+            else "Si cambias el usuario o el personaje, lo de antes de esta cuenta (solo apoyo, su mapa fijado) se olvida.", Hud.TENUE, 12f))
+        val quien = antes?.let { x -> x.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: x.usuario.trim() }
+        val dialogo = android.app.AlertDialog.Builder(this).setTitle(if (lugar == null) "Agregar cuenta" else "Cambiar $quien")
+            .setView(col).apply { if (lugar == null) setNeutralButton("Pegar", null) }.setNegativeButton("Cancelar", null)
+            .setPositiveButton(if (lugar == null) "Agregar" else "Guardar", null).show()
         // «Pegar»: las cuentas de lo copiado que todavía no están en la app; cada toque pone la siguiente.
         var copiadas = emptyList<ListaDeCuentas.Leida>()
         var siguiente = 0
-        dialogo.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        dialogo.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
             if (siguiente >= copiadas.size) {
-                val ya = (listOf(principal.usuario) + (0 until Acompanantes.MAX).map { Credenciales.leerAcompanante(this, it).usuario })
-                    .map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+                val ya = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { Credenciales.cuenta(this, it).usuario.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
                 copiadas = ListaDeCuentas.leer(CuentasEnTexto.copiado(this)).filter { it.usuario.lowercase() !in ya }
                 siguiente = 0
             }
@@ -1371,22 +1320,43 @@ class MainActivity : ComponentActivity() {
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val usuario = u.text.toString().trim()
             val contrasena = c.text.toString()
+            val otra = TusCuentas.lugarDe(this, usuario)?.takeIf { it != lugar }
             when {
                 usuario.isEmpty() -> u.error = "Escribe el usuario."
                 contrasena.isEmpty() -> c.error = "Escribe la contraseña."
-                usuario.equals(principal.usuario.trim(), true) -> u.error = "Es la cuenta de tu principal."
-                (0 until Acompanantes.MAX).any { Credenciales.leerAcompanante(this, it).usuario.trim().equals(usuario, true) } -> u.error = "Esa cuenta ya está agregada."
+                otra != null -> u.error = "Esa cuenta ya está en la app."
                 else -> {
                     dialogo.dismiss()
-                    Credenciales.guardarAcompanante(this, libre, Cuenta(usuario, contrasena, pj.text.toString().trim()))
-                    val g = Preferencias.grupo(this)
-                    // Con «Cada uno por su cuenta» (v1.269) se queda así; con «solo la principal», el grupo.
-                    if (g.modo == roidle.nucleo.ModoDeJuego.SOLO_PRINCIPAL) Preferencias.guardarGrupo(this, g.conModo(roidle.nucleo.ModoDeJuego.JUNTOS))
-                    aviso(if (ServicioCaza.aplicarGrupoYa()) "Cuenta agregada: se está conectando." else "Cuenta agregada: se conecta con las demás al conectar.")
+                    val cuenta = Cuenta(usuario, contrasena, pj.text.toString().trim())
+                    val nombre = cuenta.personaje.takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: usuario
+                    if (lugar != null) {
+                        Credenciales.guardarCuenta(this, lugar, cuenta)
+                        ServicioCaza.reacomodar(this)
+                        aviso("Guardado." + if (Registro.activo) " $nombre se vuelve a conectar con los datos nuevos." else "")
+                    } else {
+                        val l = TusCuentas.guardarOAgregar(this, cuenta)?.first
+                        if (l == null) { aviso("Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."); return@setOnClickListener }
+                        ServicioCaza.reacomodar(this)
+                        val con = TusCuentas.conQuienes(this, l) { x -> Credenciales.cuenta(this, x).let { cu -> cu.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: cu.usuario.trim() } }
+                        aviso("Agregué a $nombre $con: " + if (Registro.activo) "se está conectando." else "se conecta al tocar «Conectar».")
+                    }
                     repintar()
                 }
             }
         }
+    }
+
+    /** Quitar de la app la cuenta del lugar [lugar] ([nombre]): pregunta antes. Su lugar queda libre. */
+    internal fun dialogoQuitarCuenta(lugar: Int, nombre: String) {
+        android.app.AlertDialog.Builder(this).setTitle("Quitar a $nombre")
+            .setMessage("Se borran del teléfono su usuario y su contraseña, y deja de conectarse. En el juego no cambia nada: la puedes volver a agregar cuando quieras.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Quitar") { _, _ ->
+                TusCuentas.quitar(this, lugar)
+                ServicioCaza.reacomodar(this)
+                aviso("Quité a $nombre de la app.")
+                repintar()
+            }.show()
     }
 
     // ── Actualizaciones (v1.204) ─────────────────────────────────────────────────────────────────

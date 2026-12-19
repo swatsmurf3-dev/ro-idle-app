@@ -465,6 +465,19 @@ class PilotoDeMisiones {
     }
 
     /**
+     * Lo de [otro] en este piloto (v1.292): la cola, lo que tomó solo, lo que quitaste, lo de relleno y la pausa. Cuando otra cuenta pasa a
+     * llevar el grupo, cada personaje sigue con su piloto aunque cambie de lugar en la app.
+     */
+    fun copiarDe(otro: PilotoDeMisiones) {
+        limpiar()
+        quitadasPorTi.clear(); quitadasPorTi.addAll(otro.quitadasPorTi)
+        relleno.addAll(otro.relleno.filter { it in otro.cola })
+        solas.addAll(otro.solas.filter { it in otro.cola })
+        cola.addAll(otro.cola)
+        pausado = otro.pausado
+    }
+
+    /**
      * Se murió en [mapa] haciendo lo de relleno (v1.276): lo de relleno de ese mapa sale de la cola y no vuelve a él en [RELLENO_VETO_MS]
      * ([PlanDeMisiones] elige otro). Antes, como lo demás, a la tercera muerte se pausaba el piloto entero (también la Historia).
      */

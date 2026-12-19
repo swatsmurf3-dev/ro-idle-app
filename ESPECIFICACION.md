@@ -11246,3 +11246,183 @@ Angel: «Sí, haz que cambie los fragmentos sola».
 - `FragmentosDeCatalizadorV291Test` (núcleo, 4 pruebas): solo con 20 o más entre todas las pilas; usa uno, ve el cambio y sigue con
   los que alcanzan, uno por vez; si el juego no los cambia, espera 30 min; si el pedido no salió, no queda esperando.
 - El núcleo entero en la sesión: 236 clases de prueba, 1.403 pruebas, todas bien.
+
+## Cuentas iguales y varios grupos (v1.292, 19-dic-2026)
+
+**Pedido** (Angel): «Lo siguiente que pediré será un cambio grande. 1.- No trates a la primer cuenta como cuenta principal. 2.- Se deberá
+poder hacer más de un grupo, por si decido ir en 2 grupos diferentes y poder seleccionar a qué grupo pertenece cada uno. 3.- Necesito que
+rediseñes la app y adaptes todos para que sea simple y todo este en orden sin que sea confunzo o este escondido todo. 4.- Revisa a detalle
+que todos los cálculos se hagan correctamente, ya sea si se casa solo, si se caza en grupo o si se caza en varios grupos».
+
+### Lo que pasaba
+
+- La cuenta del lugar 1 era «la principal». Llevaba el grupo y el autopiloto. Las otras cinco eran «acompañantes».
+- Había un solo grupo. Para que lo llevara otra cuenta, había que escribir su nombre como líder.
+- Lo del grupo estaba repartido en tres partes de Ajustes, cada una por su lado:
+  - «Cómo juegan tus cuentas»: Juntos, Cada uno o Solo principal;
+  - «Tu grupo»: el nombre, quién va en el grupo y quién «Por su cuenta», y las reglas;
+  - la lista «Cuentas».
+- «Por su cuenta» también se marcaba en la ficha.
+- Inicio, la notificación, Actividad y el informe decían «principal» y «acompañante».
+
+### Qué cambia
+
+**Todas las cuentas son iguales** (`TusGrupos`, núcleo). Se guardan hasta 6, de «Cuenta 1» a «Cuenta 6». Cada una juega de una de estas
+formas:
+
+| Dónde juega | Qué hace |
+|---|---|
+| En un grupo (1, 2 o 3) | El grupo se arma en el juego con 2 cuentas o más. Su líder lo crea, invita a las suyas, elige el mapa y lleva las misiones del grupo. Las demás la siguen. |
+| Sola | Elige su mapa, hace sus misiones y va sola a la tienda (lo que antes era «Por su cuenta»). |
+| Apagada | Queda guardada, pero no se conecta. |
+
+- Cada grupo tiene su nombre en el juego. Vacío, usa el nombre de su líder, como «Criar grupo».
+- El líder puede ser cualquiera de sus cuentas. Si no eliges ninguna, lo lleva la primera.
+- Cada grupo tiene sus propias reglas: «EXP en partes iguales» y «Botín en bolsa común».
+- Si un grupo tiene una sola cuenta, esa juega sola hasta que le agregues otra. Su fila dice «En Grupo 2, sola: agrega otra cuenta para
+  armarlo».
+- Con 6 cuentas caben hasta 3 grupos (3 de a 2).
+
+**Quién lleva el autopiloto.** La app lleva una de las cuentas con el autopiloto completo: el mapa, las pociones y las habilidades de su
+grupo, las misiones del grupo por turnos y la Torre. No se elige a mano:
+- es la líder del primer grupo armado;
+- sin grupos, es la primera cuenta que se conecta;
+- cambia sola cuando cambias el líder o los grupos.
+
+Al conectar, la app pone esa cuenta en el lugar 1, con su mapa fijado y su piloto de misiones. La que estaba ahí pasa al lugar que quedó
+libre. Nadie cambia de grupo. Actividad lo anota: «Tus grupos: Bruma lleva Los de Payon con el autopiloto completo; Arkan pasa a la
+cuenta 2 (sigue donde la pusiste).». Si cambias los grupos con la app conectada y la que lleva el autopiloto ya no es la misma, la app vuelve a
+conectar todas: «Para eso vuelvo a conectar todas (unos segundos).».
+
+**Los otros grupos.**
+- Su líder elige el mapa con lo que rinde todo el grupo (`CazaEnGrupo`). El mapa tiene que abrirle a la de menos nivel y usa la regla de
+  EXP de ese grupo. Lo vuelve a elegir cada 10 minutos y cuando sube de nivel cualquiera de las suyas.
+- El modo del autopiloto vale también para ella, como para las que juegan solas desde la v1.269:
+  - con «Automático», cambia de mapa sola cuando lleva media hora en el suyo;
+  - con «Me pregunta», te avisa y espera «Ir» en su ficha;
+  - si su mapa ya no le abre a la de menos nivel, se va enseguida.
+- Las misiones de las suyas van en el piloto de su líder.
+- Las suyas la siguen con las reglas de su grupo. Si su líder no está conectada, juegan solas.
+
+**De lo de antes**, la primera vez que se abre:
+
+| Antes | Ahora |
+|---|---|
+| «Juntos en grupo» | Todas al Grupo 1, menos las marcadas «Por su cuenta», que juegan solas. El líder escrito, si es una de tus cuentas, lleva el Grupo 1. El nombre y las reglas pasan al Grupo 1. |
+| «Cada uno por su cuenta» | Todas solas. |
+| «Solo la principal» | La Cuenta 1 sola y las demás apagadas. |
+| La app recién instalada | Todas en el Grupo 1. |
+
+- Los perfiles de antes se cargan igual: se arman con su grupo y sus «Por su cuenta».
+- Los perfiles nuevos guardan también dónde juega cada cuenta y cómo es cada grupo.
+- Cada personaje conserva su piloto de misiones aunque cambie de lugar (`PilotoDeMisiones.copiarDe`).
+
+**La app, ordenada.**
+- **Ajustes** empieza por «Cuentas y grupos», que reemplaza a «Cómo juegan tus cuentas», «Tu grupo» y «Cuentas»:
+  - una tarjeta por grupo con:
+    - su nombre y si está armado;
+    - «Líder: Arkan · Bosque de Payon · 1,9 M EXP/h»;
+    - sus cuentas, con una corona en la líder y un punto si está conectada;
+    - su nombre en el juego y sus reglas;
+    - lo que falta en el juego («Falta Vesper: …»);
+  - después, las que juegan solas, las apagadas y «Agregar cuenta»;
+  - al tocar una cuenta se abre:
+    - «Dónde juega»: los grupos, Sola o Apagada;
+    - «Que lleve el grupo» y «Solo apoyo»;
+    - sus datos para copiar;
+    - «Ver su ficha», «Cambiar datos» y «Quitar».
+- **Grupo** (Inicio):
+  - el tablero va por grupos, cada uno con su título («Grupo 2 · Cueva de Payon 1 · ≈1,6 M EXP/h»);
+  - al final, las que juegan solas;
+  - arriba, el nombre del grupo, «Tus grupos» o «Tus cuentas»;
+  - con varios grupos, la barra pone en cada personaje el número de su grupo.
+- **La ficha**:
+  - arriba, «Pistolero · en Grupo 2», «líder de Grupo 1» o «sola»;
+  - el cuadro «Juega» (o «Lleva», si es la líder) dice lo que hace («Grupo 2 · sigue a Lumen») y lleva a su cuenta en Ajustes;
+  - el interruptor «Por su cuenta» ya no está ahí: ahora se elige «Sola» en Cuentas y grupos;
+  - el estado dice «Lleva su grupo» o «Caza sola».
+- **Conectar**:
+  - la hoja de Cuentas muestra «Cuentas y grupos»;
+  - si ya hay cuentas guardadas, el formulario para agregar otra aparece cerrado.
+- **Cuenta nueva** (Crear cuenta y «Pegar»):
+  - va al primer lugar libre y al primer grupo;
+  - dice «Quedó en la app, en Grupo 1 con Arkan: entra al conectar.»;
+  - su fila dice «En la app · Grupo 1».
+- **«Copiar cuentas»**:
+  - cada cuenta dice dónde juega: «Cuenta 1 · Grupo 1», «Cuenta 3 · sola» o «Cuenta 4 · apagada»;
+  - el resumen dice, por ejemplo, «5 cuentas: 3 en la app y 2 sin usar».
+
+**Sin «principal» ni «acompañante»** en lo que ve el jugador:
+
+| Dónde | Cómo queda |
+|---|---|
+| La notificación | «4 cuentas en la app»; con el líder en el navegador, «2/4 cuentas conectadas · líder: Arkan» |
+| Los avisos | «la cuenta 3 estaba detenida…», «Grupo: conecto también la cuenta 4 (…)», «Ahora lleva el grupo Bruma: olvido las muertes por mapa de la anterior…», «Se quitó la cuenta.» |
+| El informe | «── Cuenta 1 · lleva el autopiloto ──», «Diagnóstico de la cuenta 1:», «── Config de la cuenta 1 ──» |
+| El autopiloto y el farmeo | «la cuenta que lleva el grupo», «el equipo de las otras cuentas» |
+| Las misiones en Inicio | «Misión de otra de tus cuentas» |
+| El nombre de una cuenta sin personaje | «Tu cuenta» |
+
+Por dentro, las claves y los nombres del código siguen como estaban.
+
+### Los cálculos con varios grupos
+
+Revisé cada cálculo cazando sola, en un grupo y en varios grupos. Estos daban mal con más de un grupo:
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Los mapas de la líder de otro grupo (Mapas) | Como si cazara sola | Para su grupo: con la de menos nivel y su regla de EXP («Para el grupo de 2 · los mueve a todos») |
+| Los mapas de una que sigue a la líder de otro grupo | Como si cazara sola | Los de su líder |
+| AHORA de la líder de otro grupo | Solo su EXP | Su EXP más la de las suyas en ese mapa |
+| La EXP por hora estimada (≈) de las de otro grupo | Como si cazaran solas | Su parte del grupo: la calcula su líder en ese mapa (vale 15 min) |
+| «Botín en bolsa común» | La regla del primer grupo, para todas | La de su grupo. El botín lo recoge su líder. |
+| Fijar, soltar, «Ir» y cazar un objeto | También a una que sigue a otra líder | Solo a la que elige su mapa (sola o líder). A la que sigue: «Bruma va con su grupo: el mapa lo elige quien lo lleva.» |
+| Las misiones de una que sigue a la líder de otro grupo | Salían sin hacer | Salen en el piloto de su líder, que las lleva |
+| El pase de una que sigue a la líder de otro grupo | «Caza X para su pase», como si cazara sola | Va con su grupo |
+| «Hace las misiones sola» | También a las que siguen | Solo a la que elige su mapa |
+| Los niveles atrás (Inicio y la ficha) | Contra todas las del grupo, también las de otro grupo | Contra las de su grupo; la que juega sola, contra todas |
+| La Torre sin Fin | «Grupo de N» contando todas | Cuenta las del primer grupo armado: «Encendido · Los de Payon tiene 2: la Torre pide un grupo de exactamente 4» |
+| La tarjeta del autopiloto en Ajustes | «Cazan en Bosque de Payon» aunque otro grupo cace en otro mapa | «Arkan y Bruma cazan en Bosque de Payon» |
+
+Esto ya estaba bien y no cambia:
+- la suma de cada grupo en su título de Inicio;
+- «EXP de todos/h», que suma la parte de cada una;
+- los cálculos del grupo del autopiloto, que dejan fuera a las de otros grupos y a las que juegan solas;
+- quién juega sola y qué papel tiene cada una en el servicio.
+
+### Lo que queda (para Angel)
+
+- **Pase, cartas y equipo de los otros grupos.** Mientras una cuenta va con un grupo que no es el del autopiloto, su pase, sus cartas y su
+  equipo esperan. Sí se cazan sus misiones y las del Eden, porque las lleva su líder. Propuesta: que la líder de cada grupo también las
+  cace por turnos, como el primer grupo. Dime si lo quieres.
+- **La Torre sin Fin** es del grupo del autopiloto.
+- **Para dejar un grupo en un mapa**, fíjaselo a su líder en Mapas.
+- **Con el líder en el navegador**, todas van con él mientras tanto. Lo que elijas en Cuentas y grupos vale cuando conectes en la app.
+- **Los monstruos por hora** en AHORA de la líder de otro grupo son los que mide su cuenta.
+
+### Comprobar en vivo
+
+- Ajustes › Cuentas y grupos: pasa una cuenta al Grupo 2 con otra. Su tarjeta dice «Líder: … · mapa · EXP/h». En Inicio sale su título
+  con su mapa. En Actividad, su líder: «[Lumen] Llevo mi grupo a … (≈ … EXP y … z por hora entre las 2 del grupo).».
+- Toca «Que lleve el grupo» en otra cuenta del primer grupo. Con la app conectada: «Para eso vuelvo a conectar todas (unos segundos).».
+  Después, en Actividad: «Tus grupos: X lleva … con el autopiloto completo; Y pasa a la cuenta N (sigue donde la pusiste).».
+- Con dos grupos y «Botín en bolsa común» apagado en uno: el botín de ese grupo lo recoge cada una. El del otro lo recoge su líder.
+- La notificación, Actividad y el informe ya no dicen «principal» ni «acompañante».
+
+### Comprobado
+
+- `TusGruposV292Test` (núcleo, 17 pruebas):
+  - el papel de cada cuenta, el líder (el elegido y la primera) y quién lleva el autopiloto;
+  - el intercambio de lugares;
+  - lo de antes («Juntos» con «Por su cuenta», «Cada uno», «Solo la principal», el líder escrito);
+  - los textos y guardar y leer el reparto.
+- `PerfilesTest`: los perfiles con su reparto y los de antes.
+- `ListaDeCuentasV261Test`: con los textos nuevos («Cuenta 1 · Grupo 1»).
+- El núcleo entero, con la v1.291 de `main` adentro: 237 archivos de prueba, 1.422 pruebas, todas bien.
+- App (Robolectric):
+  - `AppRealTest` 19/19, con la nueva `cuentasYGruposEnAjustes`: cada texto de Cuentas y grupos, el orden, el título, la cuenta nueva y
+    «Copiar cuentas»;
+  - `CapturasTest` 70/70, con tres capturas nuevas: `00j-grupo-dos-grupos`, `11e-ajustes-cuentas-y-grupos` y
+    `01g-personaje-de-otro-grupo`.
+- «Pruebas» en la rama, la corrida 50452673954 (con la v1.291 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
+  APK, todo bien.

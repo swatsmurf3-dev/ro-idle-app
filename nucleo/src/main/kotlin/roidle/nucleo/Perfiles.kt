@@ -4,8 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Los perfiles de equipo (v1.186): las cuentas de un equipo (la principal y las acompañantes, con su contraseña, su personaje y «solo
- * apoyo») y su grupo (líder, otros personajes, reparto), con un nombre, para cambiar de equipo sin volver a escribir cada cuenta. La app
+ * Los perfiles de equipo (v1.186): las cuentas de un equipo (con su contraseña, su personaje y «solo apoyo») y sus grupos (desde la v1.292,
+ * dónde juega cada cuenta y el nombre, el líder y las reglas de cada grupo), con un nombre, para cambiar de equipo sin volver a escribir cada
+ * cuenta. La app
  * los guarda cifrados en el teléfono, junto con las cuentas; aquí solo se arman, se comparan y se pasan a texto.
  */
 object Perfiles {
@@ -23,21 +24,38 @@ object Perfiles {
                      val diferenciaEntrada: Int?, val independientes: Boolean = false, val nombre: String = "")
 
     /**
-     * Un equipo guardado. [acompanantes], [soloApoyo] y [porSuCuenta] (v1.269: con el grupo, el que juega por su cuenta) van por ranura (la 1
-     * es el índice 0); una ranura vacía es una cuenta en blanco.
+     * Un equipo guardado. [principal] es la cuenta del lugar 1 y [acompanantes] las de los lugares 2 a 6 (los nombres son los de antes de la
+     * v1.292: desde entonces las cuentas son iguales). [soloApoyo] y [porSuCuenta] (v1.269: con el grupo, el que juega por su cuenta) van por
+     * esos lugares 2 a 6 (el índice 0 es el lugar 2); una cuenta vacía es un lugar libre. [reparto] (v1.292): dónde juega cada cuenta y cada
+     * grupo ([TusGrupos]); los perfiles de antes no lo traen y se arma con [grupo] y [porSuCuenta] ([repartoOAntes]).
      */
     data class Perfil(val nombre: String, val principal: Cuenta, val acompanantes: List<Cuenta>, val soloApoyo: List<Boolean>, val grupo: Grupo?,
-                      val porSuCuenta: List<Boolean> = emptyList()) {
+                      val porSuCuenta: List<Boolean> = emptyList(), val reparto: TusGrupos.Reparto? = null) {
         /** Las acompañantes con usuario y contraseña (las que se conectan). */
         val conCuenta: List<Cuenta> get() = acompanantes.filter { it.usuario.isNotBlank() && it.contrasena.isNotBlank() }
 
-        /** «Principal: Ana (usuario ana123) · 2 acompañantes: Beto, Cuenta 3». Nunca lleva la contraseña. */
+        /** Las 6 cuentas por lugar (del 0 al 5). */
+        val cuentas: List<Cuenta> get() = listOf(principal) + (0 until TusGrupos.CUENTAS - 1).map { acompanantes.getOrNull(it) ?: VACIA }
+
+        /** Los lugares con usuario y contraseña. */
+        val lugares: List<Int> get() = cuentas.withIndex().filter { it.value.usuario.isNotBlank() && it.value.contrasena.isNotBlank() }.map { it.index }
+
+        /** Dónde juega cada cuenta: lo guardado o, en un perfil de antes de la v1.292, lo que salía de su grupo. */
+        fun repartoOAntes(): TusGrupos.Reparto = reparto ?: grupo.let { g ->
+            TusGrupos.desdeAntes(g?.activo ?: true, g?.independientes ?: false, g?.lider.orEmpty(), cuentas.map { it.personaje },
+                listOf(false) + (0 until TusGrupos.CUENTAS - 1).map { porSuCuenta.getOrNull(it) == true }, g?.nombre.orEmpty(), g?.expRepartida ?: true,
+                g?.botinComun ?: true)
+        }
+
+        /** «Ana (usuario ana123), Beto y Cuenta 3 · 1 grupo de 3». Nunca lleva la contraseña. */
         fun resumen(): String {
-            fun quien(c: Cuenta, siNo: String) = c.personaje.trim().ifBlank { siNo }
-            val p = if (principal.usuario.isBlank()) "Principal: sin cuenta" else "Principal: ${quien(principal, "el primer personaje")} (usuario ${principal.usuario})"
-            val a = acompanantes.withIndex().filter { it.value.usuario.isNotBlank() && it.value.contrasena.isNotBlank() }
-            return p + if (a.isEmpty()) " · sin acompañantes"
-                else " · ${a.size} acompañante${if (a.size == 1) "" else "s"}: " + a.joinToString(", ") { quien(it.value, "Cuenta ${it.index + 1}") }
+            val l = lugares
+            if (l.isEmpty()) return "Sin cuentas"
+            val c = cuentas
+            fun quien(i: Int) = c[i].personaje.trim().ifBlank { "Cuenta ${i + 1}" }
+            val nombres = l.mapIndexed { k, i -> quien(i) + if (k == 0) " (usuario ${c[i].usuario})" else "" }
+            val lista = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
+            return "$lista · ${TusGrupos.resumen(repartoOAntes(), l)}"
         }
     }
 
@@ -66,14 +84,21 @@ object Perfiles {
      * y el mismo grupo. Para marcar el perfil cargado y avisar si el equipo de ahora no está guardado.
      */
     fun igual(a: Perfil, b: Perfil): Boolean {
-        if (a.principal != b.principal || a.grupo != b.grupo) return false
+        if (a.principal != b.principal) return false
+        // Desde la v1.292, dónde juega cada cuenta y los grupos (sin mirar los lugares libres); antes, el grupo de antes.
+        if (a.reparto != null || b.reparto != null) {
+            val ra = a.repartoOAntes(); val rb = b.repartoOAntes()
+            val l = (a.lugares + b.lugares).toSet()
+            if (l.any { ra.lugar(it) != rb.lugar(it) } || ra.todos() != rb.todos()) return false
+            if (a.grupo?.diferenciaEntrada != b.grupo?.diferenciaEntrada) return false
+        } else if (a.grupo != b.grupo) return false
         val n = maxOf(a.acompanantes.size, b.acompanantes.size)
         for (i in 0 until n) {
             val ca = a.acompanantes.getOrNull(i) ?: VACIA
             val cb = b.acompanantes.getOrNull(i) ?: VACIA
             if (ca != cb) return false
             if (ca.usuario.isNotBlank() && (a.soloApoyo.getOrNull(i) == true) != (b.soloApoyo.getOrNull(i) == true)) return false
-            if (ca.usuario.isNotBlank() && (a.porSuCuenta.getOrNull(i) == true) != (b.porSuCuenta.getOrNull(i) == true)) return false
+            if (a.reparto == null && b.reparto == null && ca.usuario.isNotBlank() && (a.porSuCuenta.getOrNull(i) == true) != (b.porSuCuenta.getOrNull(i) == true)) return false
         }
         return true
     }
@@ -94,6 +119,7 @@ object Perfiles {
                         .put("botin", g.botinComun).put("dif", g.diferenciaEntrada ?: 0).apply { if (g.independientes) put("cada", true) }
                         .apply { if (g.nombre.isNotBlank()) put("nombre", g.nombre) })
                 }
+                p.reparto?.let { put("r", TusGrupos.aJson(it)) }
             })
     }.toString()
 
@@ -115,7 +141,7 @@ object Perfiles {
                 Grupo(x.optBoolean("activo", false), x.optString("lider"), x.optString("otros"), x.optBoolean("exp", true), x.optBoolean("botin", true),
                     x.optInt("dif", 0).takeIf { it > 0 }, x.optBoolean("cada", false), NombreDelGrupo.limpio(x.optString("nombre")))
             }
-            out += Perfil(nombre, cuenta(o.optJSONObject("p")), cuentas, apoyo, g, suya)
+            out += Perfil(nombre, cuenta(o.optJSONObject("p")), cuentas, apoyo, g, suya, TusGrupos.deJson(o.optJSONObject("r")))
             if (out.size >= MAX_PERFILES) break
         }
         return out

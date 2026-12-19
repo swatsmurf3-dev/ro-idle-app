@@ -52,7 +52,7 @@ fun misionDelGrupo(id: String?): Pair<Acompanante, roidle.nucleo.Mision?>? {
  */
 fun nombreEnElPiloto(id: String, datos: roidle.nucleo.ListaDeMisiones): String = when {
     id == roidle.nucleo.PilotoDeMisiones.HISTORIA -> "Historia"
-    id.startsWith("grupo:") -> misionDelGrupo(id)?.let { (a, m) -> "${m?.nombre ?: "Su misión"} (de ${a.quien()})" } ?: "Misión de un acompañante"
+    id.startsWith("grupo:") -> misionDelGrupo(id)?.let { (a, m) -> "${m?.nombre ?: "Su misión"} (de ${a.quien()})" } ?: "Misión de otra de tus cuentas"
     else -> datos.misiones.firstOrNull { it.id == id }?.nombre ?: id
 }
 
@@ -98,7 +98,10 @@ abstract class Personaje {
     abstract fun sinBuildPorTi(c: Context): Boolean
 
     val clave: String get() = ranura?.let { "a$it" } ?: "p"
-    val quien: String get() = nombre.ifBlank { ranura?.let { "Cuenta ${it + 1}" } ?: "Principal" }
+    /** Su lugar entre tus cuentas (v1.292, [roidle.nucleo.TusGrupos]): 0 la que lleva el autopiloto, del 1 al 5 las demás (su ranura más uno). */
+    val lugar: Int get() = ranura?.plus(1) ?: 0
+    /** Su nombre o, sin él todavía, «Cuenta N» por su lugar (v1.292: antes «Principal» la del lugar 0). */
+    val quien: String get() = nombre.ifBlank { "Cuenta ${lugar + 1}" }
     val nivel: Long? get() = parametro("Nivel base")
     val nivelClase: Long? get() = parametro("Nivel de clase")
     val claseNombre: String? get() = claseId?.let { Registro.claseNombre(it) }
@@ -227,7 +230,7 @@ abstract class Personaje {
     fun semaforo(c: Context): Semaforo = (listOf(actividad().second) + avisos(c).map { it.nivel }).maxBy { it.ordinal }
 }
 
-/** La principal (lo que ve el Registro). */
+/** La cuenta del lugar 0, la que lleva el autopiloto (lo que ve el Registro; v1.292: ya no «la principal», la elige la app con tus grupos). */
 class PersonajePrincipal(private val c: Context) : Personaje() {
     override val ranura: Int? get() = null
     override val nombre: String get() = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" · ") }
@@ -262,7 +265,7 @@ class PersonajePrincipal(private val c: Context) : Personaje() {
     override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, Registro.nombrePersonaje)
 }
 
-/** Un acompañante. */
+/** Una de las demás cuentas (las del lugar 1 al 5). */
 class PersonajeAcompanante(val a: Acompanante) : Personaje() {
     override val ranura: Int? get() = a.ranura
     override val nombre get() = a.nombre

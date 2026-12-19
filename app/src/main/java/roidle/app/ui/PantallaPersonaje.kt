@@ -88,23 +88,22 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
 // ── La cabecera ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Quién es y cómo está, en una sola tarjeta (v1.270; antes la cabecera y «Haciendo ahora», aparte): su clase y si es tu principal o qué
- * acompañante, la EXP por hora, la franja de lo que hace (con el riesgo del mapa), la misión que lleva (la de su piloto o la del grupo, con
+ * Quién es y cómo está, en una sola tarjeta (v1.270; antes la cabecera y «Haciendo ahora», aparte): su clase y dónde juega (v1.292: su grupo,
+ * si lo lleva, o «sola»; antes «tu principal» o «acompañante N»), la EXP por hora, la franja de lo que hace (con el riesgo del mapa), la misión que lleva (la de su piloto o la del grupo, con
  * lo que lleva y lo que falta; un toque abre Misiones), el nivel y la clase con su barra, HP y SP, y sus pociones, su peso y su zeny.
  */
 @Composable
 private fun CabeceraDeFicha(v: VistaApp, p: VistaPersonaje, pausado: Boolean, color: Color, nav: EstadoNav) {
     val c = ro
     val r = p.resumen
-    // Contra los que juegan con el grupo (v1.287): el que juega por su cuenta no cuenta para el reparto.
+    // Contra las de su grupo (v1.287; v1.292 por grupo): las de otro grupo no se reparten la EXP con ella.
     val maxNv = nivelDeReferencia(v.personajes, p)
     Tarjeta(relleno = PaddingValues(12.dp), espacio = 10f) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             Retrato(p.icono, color, 46f)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Texto(p.nombre, cifra(21f, c.tinta, peso = 700), lineas = 1)
-                val rol = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, if (p.ranura == null) "tu principal" else "acompañante ${p.ranura + 1}")
-                    .joinToString(" · ")
+                val rol = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, dondeJuega(v, p)).joinToString(" · ")
                 Texto(rol, letra(12.5f, 500, c.tinta2), lineas = 1)
             }
             val exp = p.expHora.takeIf { it.isNotBlank() && it != "—" && !pausado && p.conectado }
@@ -197,13 +196,14 @@ private fun misionQueLleva(v: VistaApp, p: VistaPersonaje, pausado: Boolean): Mi
             conCifras?.fraccion ?: suya.takeIf { it.meta > 1 }?.let { it.progreso.toFloat() / it.meta }, o?.falta,
             if (p.ranura == null) "La hace el piloto" else "La hace su piloto")
     }
+    // Lo de «Ahora» es de la cuenta que lleva el autopiloto y de su grupo (las de otro grupo o solas cazan lo suyo).
     val g = v.ahora?.takeIf { !it.pausado && p.porSuCuenta?.independiente != true } ?: return null
     val ayuda = g.de?.takeIf { it != p.nombre }
     val que = if (g.fuente == FuenteCaza.MISION || g.fuente == FuenteCaza.HISTORIA) g.titulo else "${g.fuente.texto}: ${g.titulo}"
     val o = g.objetivos.firstOrNull { !it.completo } ?: g.objetivos.firstOrNull()
     val conCifras = o?.takeIf { it.actual != null && it.total != null && it.total > 0 }
     return MisionLlevada(g.fuente.icono, que, conCifras?.let { "${miles(it.actual!!)}/${miles(it.total!!)}" }, conCifras?.fraccion, o?.falta,
-        if (ayuda != null) "Ayuda a $ayuda" else "Con el grupo")
+        when { ayuda != null -> "Ayuda a $ayuda"; p.grupo > 0 -> "Con su grupo"; else -> "Caza sola" })
 }
 
 /** La misión que lleva, en la cabecera: su nombre, cuánto lleva con su barra, quién la hace y lo que falta. Un toque abre Misiones. */
@@ -234,8 +234,8 @@ private class Mando(
 )
 
 /**
- * Lo que se controla de cada uno (v1.270), junto y a la vista: cómo juega (con «Juntos en grupo», un toque lo deja por su cuenta o lo
- * devuelve al grupo), su piloto de misiones (un toque lo pausa o lo reanuda), quién lo juega (la app o tú, a mano) y su mapa (un toque abre
+ * Lo que se controla de cada uno (v1.270), junto y a la vista: su grupo (v1.292: en cuál va, si lo lleva o si juega sola; un toque lo abre en
+ * Ajustes › Cuentas y grupos, donde se cambia), su piloto de misiones (un toque lo pausa o lo reanuda), quién lo juega (la app o tú, a mano) y su mapa (un toque abre
  * Mapas para él; por su cuenta, con «Ir» al que le conviene y «Soltar» el que le fijaste). Antes estaba repartido: «Cómo juega» con tres
  * botones, «Pausar» dentro de Misiones y «Jugar a mano» al final de la ficha.
  */
@@ -244,7 +244,7 @@ private fun ControlDeFicha(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
     val c = ro
     // A mano, su aviso ya lo dice todo (con «Volver al automático»): la app no lo mueve, no hay nada más que mandar.
     if (p.aMano) return
-    val mandos = listOfNotNull(mandoDeJuego(v, p, control, nav, c), mandoDePiloto(p, control, nav, c), mandoDeQuienJuega(p, control, nav, c))
+    val mandos = listOfNotNull(mandoDeGrupo(v, p, nav, c), mandoDePiloto(p, control, nav, c), mandoDeQuienJuega(p, control, nav, c))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (mandos.size) {
             0 -> Unit
@@ -257,28 +257,31 @@ private fun ControlDeFicha(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
     }
 }
 
-/** Cómo juega: un acompañante, con el grupo o por su cuenta (con «Juntos en grupo», un toque lo cambia); la principal, cómo juegan tus cuentas. */
-private fun mandoDeJuego(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav, c: EsquemaRo): Mando? {
-    val s = p.porSuCuenta
-    if (s == null) {
-        // La principal: cómo juegan tus cuentas (Ajustes). Un acompañante sin esto (a mano), nada.
-        if (p.ranura != null) return null
-        val j = v.juego ?: return null
-        return Mando(if (j.elegido == 1) "user" else "users", "Juega", when (j.elegido) { 1 -> "Por su cuenta"; 2 -> "Sin grupo"; else -> "Con el grupo" },
-            c.acento, false, "Cómo juegan tus cuentas: se cambia en Ajustes") { nav.ir(Pestana.AJUSTES) }
+/** Dónde juega [p], corto (su cabecera): «líder de Grupo 1», «en Grupo 1», «sola» o, con el líder en el navegador, «con tu líder». */
+fun dondeJuega(v: VistaApp, p: VistaPersonaje): String? = when {
+    v.grupos == null -> null
+    v.grupos.porLider -> "con tu líder"
+    p.grupo > 0 && p.lider -> "líder de " + v.grupos.titulo(p.grupo)
+    p.grupo > 0 -> "en " + v.grupos.titulo(p.grupo)
+    else -> "sola"
+}
+
+/**
+ * Su grupo (v1.292; antes «Juega»: con el grupo o por su cuenta): en cuál va y si lo lleva, o si juega sola; debajo, lo que hace. Un toque la abre
+ * en Ajustes › Cuentas y grupos, donde se cambia de grupo, se deja sola o se hace líder.
+ */
+private fun mandoDeGrupo(v: VistaApp, p: VistaPersonaje, nav: EstadoNav, c: EsquemaRo): Mando? {
+    val t = v.grupos ?: return null
+    val (icono, valor) = when {
+        t.porLider -> "users" to "Con tu líder"
+        p.grupo > 0 && p.lider -> "crown" to t.titulo(p.grupo)
+        p.grupo > 0 -> "users" to t.titulo(p.grupo)
+        else -> "user" to "Sola"
     }
-    val suya = s.independiente || s.marcado
-    val valor = if (suya) "Por su cuenta" else "Con el grupo"
-    if (!s.sePuedeMarcar) {
-        // «Cada uno por su cuenta»: juegan todos así (se cambia en Ajustes); no se resalta, es lo de todos.
-        return Mando("user", "Juega", valor, c.acento, false, "Juegan todos por su cuenta: se cambia en Ajustes") {
-            nav.aviso.mostrar("Juegan todos por su cuenta: se cambia en Ajustes › Cómo juegan tus cuentas.")
-            nav.ir(Pestana.AJUSTES)
-        }
-    }
-    return Mando(if (suya) "user" else "users", "Juega", valor, c.acento, suya,
-        if (suya) "Toca para que vuelva con el grupo" else "Toca para que juegue por su cuenta") {
-        nav.aviso.mostrar(control.porSuCuenta(p.clave, !s.marcado))
+    return Mando(icono, if (p.lider && !t.porLider) "Lleva" else "Juega", valor, if (p.lider && !t.porLider) c.oro else c.acento, false,
+        p.papel.ifBlank { "Se cambia en Ajustes › Cuentas y grupos" }) {
+        nav.cuentaAbierta = "l${p.lugar}"
+        nav.ir(Pestana.AJUSTES)
     }
 }
 
@@ -343,18 +346,19 @@ private fun MandoDeFicha(m: Mando, modifier: Modifier, aLoAncho: Boolean = false
 @Composable
 private fun TarjetaDelMapa(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
     val c = ro
-    val s = p.porSuCuenta?.takeIf { it.independiente && p.conectado }
+    // Lo de su mapa propio (por qué está ahí, «Ir», «Soltar»): la que elige el suyo, sola o líder de un grupo (la que sigue va con su líder).
+    val s = p.porSuCuenta?.takeIf { it.independiente && p.conectado && (p.grupo <= 0 || p.lider) }
     val mapa = p.resumen.mapa?.takeIf { p.conectado && !p.aMano }
     val quien = when {
         !p.conectado -> "sin conectar"
         p.aMano -> "lo juegas tú"
         s?.fijado != null -> "lo fijaste"
-        s != null -> "lo elige la app"
         // Con el grupo pero cazando aparte (v1.287): su nivel o el mapa del grupo cerrado para él.
         p.porSuCuenta?.aparte != null -> p.porSuCuenta.aparte
-        p.porSuCuenta != null -> "con el grupo"
-        v.juego?.elegido == 1 -> "lo elige la app"
-        else -> null
+        v.grupos?.porLider == true -> "con tu líder"
+        p.grupo > 0 && !p.lider -> "con su grupo"
+        p.grupo > 0 -> "lo elige para su grupo"
+        else -> "lo elige la app"
     }
     TarjetaLista {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).filaTocable { nav.elegido = p.clave; nav.mapaAbierto = -1; nav.ir(Pestana.MAPAS) }
@@ -644,7 +648,7 @@ private fun ContenidoHoy(v: VistaApp, p: VistaPersonaje, pausado: Boolean) {
     val r = p.resumen
     val activo = p.conectado && !pausado && p.estado != EstadoPj.DETENIDO && !p.aMano
     val suya = p.misiones.firstOrNull { it.piloto == PilotoMision.HACIENDO }?.takeIf { activo }
-    // Lo del grupo no es de quien juega por su cuenta (v1.269).
+    // Lo de «Ahora» es de la cuenta que lleva el autopiloto y de su grupo (v1.269; v1.292: no de otro grupo ni de las que juegan solas).
     val grupo = v.ahora?.takeIf { activo && suya == null && !it.pausado && p.porSuCuenta?.independiente != true }
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val h = p.hoy

@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; o cada uno por su cuenta, sin grupo (todos o el acompañante que marques): su mapa, sus misiones con su piloto y su tienda, con control en su ficha, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build, él solo; en Ajustes › Tu grupo, quién va en el grupo y quién por su cuenta, el nombre del grupo y sus reglas; si el juego no deja el nombre, el líder prueba otro y Tu grupo dice por qué no hay grupo; el que juega por su cuenta no cuenta para los 15 niveles; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos; la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -855,19 +855,25 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   también su build (la línea del Acólito sin una build de daño), no solo su papel de ahora, que sola es «apoyo y ataque». Aparte, con el
   mapa del grupo cerrado, por su cuenta y en sus plazas usa el espacio de pelea; el diagnóstico dice qué espacio usa cada uno y por qué
   (`VagaDePelea.esApoyo`, `Sesion.textoDeEspacios`). Detalle en `ESPECIFICACION.md`, sección v1.290.
-- **10.12 Lo que el juego tiene y la app no usa, estudiado el 19-dic** (sin versión: estudio; Angel: «investigar, comprender y aprender
+- ✓ v1.292 · **10.12 Cuentas iguales y varios grupos** (Angel: «No trates a la primer cuenta como cuenta principal. Se deberá poder hacer
+  más de un grupo […] y poder seleccionar a qué grupo pertenece cada uno»; «Necesito que rediseñes la app y adaptes todos para que sea simple»; «Revisa a detalle
+  que todos los cálculos se hagan correctamente»): hasta 6 cuentas iguales, cada una en un grupo (hasta 3, con su nombre, su líder y sus
+  reglas), sola o apagada. El autopiloto completo lo lleva la líder del primer grupo; la de cada otro grupo elige su mapa con lo que rinde
+  su grupo. Ajustes empieza por «Cuentas y grupos»; Inicio va por grupos. Sin «principal» ni «acompañante» en lo que ve el jugador. Los
+  cálculos con varios grupos, revisados uno por uno: 12 corregidos (`TusGrupos`). Detalle en `ESPECIFICACION.md`, sección v1.292.
+- **10.13 Lo que el juego tiene y la app no usa, estudiado el 19-dic** (sin versión: estudio; Angel: «investigar, comprender y aprender
   todo sobre el juego, lo que no estamos usando, lo que no sabemos como usar aún»). Está en `ESTUDIO_DEL_JUEGO.md`. Lo que salió, por
   lo que daría:
   1. la Tienda de Campanas: 500 Oridecon y 500 Elunium de la Cuenta por cuenta, por 1.500 Campanas, hasta el 10-ene. Hoy las Campanas
-     se van a la Colección, que no da atributos (decisión 11);
-  2. el cambio a la 2.ª clase en el nivel de clase 50: 10 niveles de habilidad más hasta renacer, sin atrasar el renacer (decisión 12);
+     se van a la Colección, que no da atributos (decisión 12);
+  2. el cambio a la 2.ª clase en el nivel de clase 50: 10 niveles de habilidad más hasta renacer, sin atrasar el renacer (decisión 13);
   3. la Galleta de jengibre: ya llega 1 por día con el contrato y no se come (la propuesta de la v1.288), hasta el 10-ene;
   4. la Torre: la salida a los 30 min en un piso, que ahora dura 20 min, y el límite semanal que la app no lee;
   5. «Desaprender» en la ventana de Habilidades, si el servidor lo tiene encendido: arreglaría a KnightSkuner sin el reset;
-  6. Dormir en vez de salir cuando Android cierra la app (decisión 15);
+  6. Dormir en vez de salir cuando Android cierra la app (decisión 16);
   7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
      termine el efecto» y «Objetos que quitan estados»;
-  8. la Moneda de MVP (decisión 13), los boletos ya pagados (decisión 14), las pociones de velocidad, los hitos del Codex, lo que el
+  8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad, los hitos del Codex, lo que el
      servidor ya mide, lo que cuesta de verdad el refino +8 a +10 y los votos (el VIP).
 
 ---
@@ -916,18 +922,21 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
    Cruzado deja Flagelo del Demonio 5 y un nivel de Protección Divina para Montar Peco Peco 1 y Maestría de Caballería 5; Fe 10 se queda
    (la propuesta bajaba Fe a 9, −218 de HP; medido, Protección Divina 2 da lo mismo sin perder HP). Montado mata lo mismo de media y
    carga 1.000 más. KnightSkuner (Mandoble Acelerado 6) y un Cruzado que ya aprendió Flagelo necesitan el reset, a mano (decisión 9).
-11. **La Tienda de Campanas** (hasta el 10-ene; `ESTUDIO_DEL_JUEGO.md`, 1.1). Hoy la app gasta las Campanas en lo más barato de la
+11. **El pase, las cartas y el equipo de los otros grupos** (v1.292). Mientras una cuenta va con un grupo que no es el del autopiloto, eso
+   espera; sus misiones y las del Eden sí se cazan (las lleva su líder). ¿Que la líder de cada grupo también lo cace por turnos, como el
+   primero? Recomiendo que sí, después de ver en vivo dos grupos cazando.
+12. **La Tienda de Campanas** (hasta el 10-ene; `ESTUDIO_DEL_JUEGO.md`, 1.1). Hoy la app gasta las Campanas en lo más barato de la
     Colección de Navidad, que no da atributos. ¿Cambio el orden? Primero los 5 Oridecon y los 5 Elunium de la Cuenta (1.500 Campanas
     por cuenta: 500 de cada uno, el único mineral que se compra), después las Galletas, y la Colección con lo que sobre. Recomiendo que
     sí, ya: cada canje de hoy en la Colección es mineral que no se compra.
-12. **El cambio a la 2.ª clase** (`ESTUDIO_DEL_JUEGO.md`, 1.3). La app cambia en el nivel de clase 40 y deja 88 puntos de habilidad; las
+13. **El cambio a la 2.ª clase** (`ESTUDIO_DEL_JUEGO.md`, 1.3). La app cambia en el nivel de clase 40 y deja 88 puntos de habilidad; las
     builds de dos clases piden de 94 a 98. ¿Que espere al 50 cuando la build pide más de 88? Recomiendo que sí: son unos 20 niveles de
     base más como 1.ª clase, a cambio de 10 niveles de habilidad durante el resto del juego, y el renacer no se atrasa. Le toca ya al
     Arquero y a la Acólita.
-13. **Las Monedas de MVP** (`ESTUDIO_DEL_JUEGO.md`, 2.3). Caen 1 de cada 20.000 monstruos y la app las guarda sin contarlas. ¿Las muestro
+14. **Las Monedas de MVP** (`ESTUDIO_DEL_JUEGO.md`, 2.3). Caen 1 de cada 20.000 monstruos y la app las guarda sin contarlas. ¿Las muestro
     en el panel y las guardo hasta el nivel 70? La primera la usarías tú, con la app registrando el menú; después, si conviene, la usaría
     sola. Recomiendo mostrarlas ya.
-14. **Los boletos ya pagados** (`ESTUDIO_DEL_JUEGO.md`, 2.4). ¿Uso los que ya están en la mochila: el de la Torre del piso 10 (una
+15. **Los boletos ya pagados** (`ESTUDIO_DEL_JUEGO.md`, 2.4). ¿Uso los que ya están en la mochila: el de la Torre del piso 10 (una
     subida más con los cuatro) y los de la Plaza de EXP, si compras alguno con Campanas? Recomiendo que sí.
-15. **Desconectar** (`ESTUDIO_DEL_JUEGO.md`, 2.1). ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de
+16. **Desconectar** (`ESTUDIO_DEL_JUEGO.md`, 2.1). ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de
     sacar al personaje? Y cuando Android cierra la app, que no lo saque. Recomiendo que sí, con una opción para salir del todo.

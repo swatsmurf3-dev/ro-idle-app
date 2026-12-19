@@ -12,7 +12,7 @@ Fuentes: la copia del 19-dic de la rama `cliente-del-juego` (cliente 2.0.0-20261
 - el código de la app en la v1.291.
 
 El estudio no cambia nada de la app. Sirve para leer y decidir. Nada se probó en vivo, porque esta sesión no tiene el juego: lo que
-depende de lo que manda el servidor dice «sin comprobar». Las decisiones nuevas (11 a 15) también están en `PLAN_PROGRESION.md`.
+depende de lo que manda el servidor dice «sin comprobar». Las decisiones nuevas (12 a 16) también están en `PLAN_PROGRESION.md`.
 
 ---
 
@@ -20,15 +20,15 @@ depende de lo que manda el servidor dice «sin comprobar». Las decisiones nueva
 
 | # | Qué | Qué se gana | Qué hace falta |
 |---|---|---|---|
-| 1 | La Tienda de Campanas (1.1) | 500 Oridecon y 500 Elunium de la Cuenta por cuenta, por 1.500 Campanas: el único mineral que se compra. Hoy las Campanas se van a la Colección, que no da atributos | Decisión 11 y un cambio chico. Hasta el 10-ene |
-| 2 | El cambio a la 2.ª clase en el 40 o en el 50 (1.3) | 10 niveles de habilidad más hasta renacer: las builds de dos clases piden de 94 a 98 puntos, y con el cambio en el 40 se llega a 88 | Decisión 12. El Arquero y la Acólita van hacia ese cambio |
+| 1 | La Tienda de Campanas (1.1) | 500 Oridecon y 500 Elunium de la Cuenta por cuenta, por 1.500 Campanas: el único mineral que se compra. Hoy las Campanas se van a la Colección, que no da atributos | Decisión 12 y un cambio chico. Hasta el 10-ene |
+| 2 | El cambio a la 2.ª clase en el 40 o en el 50 (1.3) | 10 niveles de habilidad más hasta renacer: las builds de dos clases piden de 94 a 98 puntos, y con el cambio en el 40 se llega a 88 | Decisión 13. El Arquero y la Acólita van hacia ese cambio |
 | 3 | La Galleta de jengibre (1.2) | +20 % de EXP de base por 30 min. Ya llega 1 por día con el contrato y no se come | Un cambio chico. Hasta el 10-ene |
 | 4 | Dos reglas viejas de la Torre (1.4) | No rendirse a mitad del segundo intento de un piso, y saber si las entradas son del día o de la semana | Un arreglo chico, antes del lunes 21-dic |
 | 5 | «Desaprender» (1.5) | Arreglar a KnightSkuner y al Cruzado con Flagelo sin el reset, que es gratis solo hasta el 10-ene | Mirar en el juego si aparecen los botones |
-| 6 | Dormir en vez de salir (2.1) | Cuando Android cierra la app: 1 h más de caza y hasta 4 h al 70 % de la EXP, por personaje | Decisión 15 y un cambio medio |
+| 6 | Dormir en vez de salir (2.1) | Cuando Android cierra la app: 1 h más de caza y hasta 4 h al 70 % de la EXP, por personaje | Decisión 16 y un cambio medio |
 | 7 | La config del bot (2.2) | Que el bot haga lo que la app calcula: el área solo con 2 o más, el SP guardado sin retraso, menos SP por golpe y curar estados | Cambios medios, comprobar en vivo |
-| 8 | La Moneda de MVP (2.3) | Un MVP a elegir, solo, desde el nivel 70. Las que cayeron siguen en la mochila | Decisión 13 |
-| 9 | Los boletos ya pagados (2.4) | Una subida más a la Torre con el boleto del piso 10, y 30 min de Plaza de EXP por boleto | Decisión 14 |
+| 8 | La Moneda de MVP (2.3) | Un MVP a elegir, solo, desde el nivel 70. Las que cayeron siguen en la mochila | Decisión 14 |
+| 9 | Los boletos ya pagados (2.4) | Una subida más a la Torre con el boleto del piso 10, y 30 min de Plaza de EXP por boleto | Decisión 15 |
 | 10 | Las pociones de velocidad (2.5) | De 10 a 20 % menos de espera entre ataques | Medir con el motor si pagan el zeny |
 | 11 | Los hitos del Codex (2.6) | Puntos de atributos para toda la cuenta, eligiendo el mapa | Un cambio medio |
 | 12 | Lo que el servidor ya mide (2.7) | La EXP por hora, el riesgo y el Status, calculados por el servidor | Leer. Sin riesgo |
@@ -75,12 +75,12 @@ y al fallar puede bajar un nivel), llevar una pieza de +0 a +7 cuesta en promedi
 objeto, cantidad, precio, límite y restantes; la Galleta, en `loja`) y se compra con el mismo pedido (`trocar` con la clave). Así,
 cada día, unas 350 Campanas de cada cuenta se van a visuales sin atributos. Lo ya canjeado sale en Actividad: «Navidad: canjeo …».
 
-**Propuesta (decisión 11).** Un orden de compra por cuenta:
+**Propuesta (decisión 12).** Un orden de compra por cuenta:
 1. los 5 Oridecon y los 5 Elunium de la Cuenta (1.500 Campanas);
 2. las Galletas que se vayan a comer;
 3. la Colección, con lo que sobre.
 
-Los boletos y las Monedas de MVP, solo con las decisiones 13 y 14. El Sello de Runa no sirve mientras la app no resortee (decisión 1).
+Los boletos y las Monedas de MVP, solo con las decisiones 14 y 15. El Sello de Runa no sirve mientras la app no resortee (decisión 1).
 El cambio es chico: leer `lojaDeSinos` y `loja` del mismo bloque, elegir por la lista y canjear con el pedido de siempre. Cuanto
 antes, más Campanas quedan para el mineral.
 
@@ -114,8 +114,8 @@ antes, más Campanas quedan para el mineral.
   45 a cerca del 65 todavía de 1.ª clase.
 - **Lo que no cuesta.** El renacer no se atrasa: el 50 de la 2.ª clase pide 16,5 millones de EXP de clase y el 99 de base, 405
   millones, así que el 50 llega mucho antes. Del 65 al 99 está el 99 % de la EXP de base: es la mayor parte del juego.
-- **Por qué urge.** La principal (Arquero, nivel de base 45) y la Acólita (39) van hacia ese cambio.
-- **Propuesta (decisión 12).** Que espere al 50 cuando la build pide más de 88 puntos (hoy, todas las de dos clases). Como mínimo, que
+- **Por qué urge.** El Arquero (nivel de base 45, la líder) y la Acólita (39) van hacia ese cambio.
+- **Propuesta (decisión 13).** Que espere al 50 cuando la build pide más de 88 puntos (hoy, todas las de dos clases). Como mínimo, que
   el panel diga qué niveles de habilidad se pierden al cambiar en el 40.
 
 ### 1.4 La Torre sin Fin: dos reglas viejas
@@ -189,7 +189,7 @@ reclamado sigue valiendo, y dormir no cuenta para el contrato.
 - **Propuesta.**
   1. Cuando la parada no la pidió Angel (Android cerró el servicio), cerrar sin mandar la salida: el servidor sigue con la sesión
      desatendida.
-  2. En «Desconectar», mandar Dormir antes de cerrar si lleva 10 min cazando con EXP (decisión 15).
+  2. En «Desconectar», mandar Dormir antes de cerrar si lleva 10 min cazando con EXP (decisión 16).
   3. Anotar el sueño que manda el servidor y despertar al personaje (`{"acao": "acordar"}`), como el cliente.
 
   Hay que medir cómo convive con el reintento del código 8 («la cuenta seguía conectada») al volver.
@@ -275,7 +275,7 @@ las monedas del Pistolero) lo sigue encendiendo él a mano.
 más, así que **las que cayeron desde noviembre siguen ahí**. Cuenta cualquier monstruo: a 500 monstruos por hora entre los cuatro, es
 una cada 40 h de caza.
 
-**Propuesta (decisión 13).**
+**Propuesta (decisión 14).**
 1. Mostrar las Monedas de MVP de cada uno en su panel. Es barato y sin riesgo.
 2. Guardarlas hasta el nivel 70. Que Angel elija el MVP por el botín que le sirve a la build (la wiki: «guarde a moeda para o chefe
    que tem a carta ou o item que sua build precisa») y use una a mano, con la app registrando el menú.
@@ -291,7 +291,7 @@ una cada 40 h de caza.
   del plan («más adelante»).
 - **La app hoy.** No usa ningún boleto: cuando la Guardiana ofrece usarlo, contesta que no, porque «se compran con dinero real»
   (`Plazas.kt:29`). Ya no es siempre así. La Torre tampoco usa el suyo.
-- **Propuesta (decisión 14).** Usar los boletos que ya están en la mochila, cualquiera sea su origen, porque ya están pagados: en la
+- **Propuesta (decisión 15).** Usar los boletos que ya están en la mochila, cualquiera sea su origen, porque ya están pagados: en la
   Plaza de EXP, en el personaje y el piso que más EXP dan; en la Torre, una subida más con los cuatro.
 
 ### 2.5 Las pociones de velocidad de ataque
@@ -377,8 +377,7 @@ enlace de cada sitio, así que podría avisar. Gastar los votos sigue siendo de 
   de estado («fique caçando enquanto ele dura: vale para o Bot também»). La app conoce los estados (`BonoDeExp`, `BonoDeDrop`), pero
   no cambia de plan con ellos. Con uno encendido, podría no salir a los mandados que se pueden posponer y elegir el mapa que lo
   aprovecha.
-- **«Objetos ignorados».** La app usa esa lista de la recogida (hasta 300) solo para que los acompañantes dejen el botín a la
-  principal. Ignorar lo que vale poco por peso y no sirve para misiones, cartas ni refino daría menos viajes a vender.
+- **«Objetos ignorados».** La app usa esa lista de la recogida (hasta 300) solo para repartir el botín dentro del grupo. Ignorar lo que vale poco por peso y no sirve para misiones, cartas ni refino daría menos viajes a vender.
 - **El Pase de Batalla.** Las semanales son 15.000 monstruos de hasta 20 niveles menos que el tuyo, y avanzan solas cazando. Al farmear
   en mapas mucho más bajos no cuentan, y la app no lo pesa. Cambiar una diaria por otro monstruo (`trocar-missao`, 100.000 z) serviría
   con una diaria de un monstruo al que no se llega.
@@ -483,17 +482,17 @@ Las guías del juego también se contradicen entre ellas:
 
 ## 7. Decisiones para Angel
 
-11. **La Tienda de Campanas** (hasta el 10-ene). ¿Cambio el orden de las Campanas? Primero los 5 Oridecon y los 5 Elunium de la Cuenta
+12. **La Tienda de Campanas** (hasta el 10-ene). ¿Cambio el orden de las Campanas? Primero los 5 Oridecon y los 5 Elunium de la Cuenta
     (1.500 por cuenta), después las Galletas, y la Colección con lo que sobre. Recomiendo que sí, ya: cada canje de hoy en la
     Colección es mineral que no se compra.
-12. **El cambio a la 2.ª clase.** ¿Que espere al nivel de clase 50 cuando la build pide más de 88 puntos (hoy, todas las de dos
+13. **El cambio a la 2.ª clase.** ¿Que espere al nivel de clase 50 cuando la build pide más de 88 puntos (hoy, todas las de dos
     clases)? Recomiendo que sí: unos 20 niveles de base más como 1.ª clase, a cambio de 10 niveles de habilidad durante el resto del
     juego, y el renacer no se atrasa.
-13. **Las Monedas de MVP.** ¿Las muestro y las guardo hasta el nivel 70? La primera la usarías tú, con la app registrando el menú;
+14. **Las Monedas de MVP.** ¿Las muestro y las guardo hasta el nivel 70? La primera la usarías tú, con la app registrando el menú;
     después, si conviene, la usaría sola. Recomiendo mostrarlas ya.
-14. **Los boletos ya pagados.** ¿Uso los que ya están en la mochila: el de la Torre del piso 10 (una subida más con los cuatro) y los de
+15. **Los boletos ya pagados.** ¿Uso los que ya están en la mochila: el de la Torre del piso 10 (una subida más con los cuatro) y los de
     la Plaza de EXP, si compras con Campanas? Recomiendo que sí.
-15. **Desconectar.** ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de sacar al personaje? Cuando
+16. **Desconectar.** ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de sacar al personaje? Cuando
     Android cierra la app, que no lo saque. Recomiendo que sí, con una opción para salir del todo.
 
 Para mirar en el juego (sin decisión): si en la ventana de Habilidades aparecen «▼ Um nível» y «Desaprender» (1.5).

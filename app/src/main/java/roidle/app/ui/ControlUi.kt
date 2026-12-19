@@ -32,25 +32,28 @@ interface ControlUi {
     fun fijarMapa(clave: String?, mapa: FilaMapa): String? = null
     /** Suelta el mapa fijado (v1.257): el autopiloto vuelve a elegir. */
     fun soltarMapa(): String? = null
-    /** Suelta el mapa fijado de [clave] (v1.269: el de un acompañante que juega por su cuenta; si no, el de la principal y su grupo). */
+    /** Suelta el mapa fijado de [clave] (v1.269: el de una cuenta que juega sola; si no, el del grupo que lleva el autopiloto). */
     fun soltarMapa(clave: String?): String? = soltarMapa()
     fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa): String?
     fun entregarMision(clave: String, mision: MisionVista): String?
 
-    // ── Cada uno por su cuenta (v1.269) ───────────────────────────────────────────────────────
-    /** Cómo juegan tus cuentas: 0 juntos en grupo · 1 cada uno por su cuenta · 2 solo la principal. */
-    fun modoDeJuego(modo: Int): String? = null
-    /** El interruptor «Por su cuenta» de un acompañante (con «Juntos en grupo»). */
-    fun porSuCuenta(clave: String, si: Boolean): String? = null
+    // ── Cuentas y grupos (v1.292) ─────────────────────────────────────────────────────────────
+    /** La cuenta del lugar [lugar] va en el grupo [grupo] (1 a 3), sola ([TusGruposVista.SOLA]) o no se conecta ([TusGruposVista.APAGADA]). */
+    fun grupoDeCuenta(lugar: Int, grupo: Int): String? = null
+    /** La cuenta del lugar [lugar] lleva su grupo: elige el mapa, lo arma en el juego e invita a las demás. */
+    fun liderDeGrupo(lugar: Int): String? = null
+    /** El nombre del grupo [numero] (vacío = el de su líder). */
+    fun nombreDeGrupo(numero: Int, nombre: String): String? = null
+    /** Las reglas del grupo [numero]: 0 EXP en partes iguales · 1 botín en bolsa común. */
+    fun reglaDeGrupo(numero: Int, regla: Int, si: Boolean): String? = null
+    /** «Solo apoyo» de la cuenta del lugar [lugar] (la que sigue al líder): usa habilidades de apoyo y se queda atrás. */
+    fun soloApoyo(lugar: Int, si: Boolean): String? = null
+    /** Cambia el usuario, la contraseña o el personaje de la cuenta del lugar [lugar] (un diálogo). */
+    fun cambiarCuenta(lugar: Int): String? = null
+    /** Quita la cuenta del lugar [lugar] de la app (pregunta antes). */
+    fun quitarCuenta(lugar: Int): String? = null
 
-    // ── Tu grupo (v1.282) ─────────────────────────────────────────────────────────────────────
-    /** El nombre del grupo (vacío = el del líder). */
-    fun nombreDelGrupo(nombre: String): String? = null
-    /** El acompañante de [ranura] va en el grupo ([si]) o por su cuenta (con «Cada uno por su cuenta», ponerlo en el grupo pasa a «Juntos»). */
-    fun enElGrupo(ranura: Int, si: Boolean): String? = null
-    /** Las reglas del grupo: 0 EXP en partes iguales · 1 botín en bolsa común. */
-    fun reglaDelGrupo(regla: Int, si: Boolean): String? = null
-    /** «Ir»: el acompañante que juega por su cuenta va ya al mapa que le conviene. */
+    /** «Ir»: la cuenta que juega sola va ya al mapa que le conviene. */
     fun irAlMapaPropuesto(clave: String): String? = null
     /** Pausa o reanuda el piloto de misiones de [clave]. */
     fun pausarPiloto(clave: String, pausar: Boolean): String? = null
@@ -132,7 +135,7 @@ interface ControlUi {
     fun copiarDato(texto: String, aviso: String, sensible: Boolean = false): String? = aviso
     /** Copia todas las cuentas que conoce la app, ordenadas: [tabla] para una hoja de cálculo; si no, la lista para las notas. */
     fun copiarCuentas(tabla: Boolean): String? = null
-    /** Cuántas cuentas conoce la app y cuáles («6 cuentas: tu principal, 2 acompañantes y 3 sin usar»); "" = ninguna. */
+    /** Cuántas cuentas conoce la app y cuáles («6 cuentas: 3 en la app y 3 sin usar»); "" = ninguna. */
     fun resumenDeCuentas(): String = ""
     /** Las cuentas que hay en lo copiado (en el portapapeles), para ponerlas en los campos; vacía si no hay ninguna. */
     fun cuentasCopiadas(): List<CredencialVista> = emptyList()

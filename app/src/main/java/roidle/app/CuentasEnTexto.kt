@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
 import roidle.nucleo.ListaDeCuentas
+import roidle.nucleo.TusGrupos
 
 /**
  * Las cuentas que conoce la app, para copiarlas en orden y pegarlas de vuelta (v1.261), y el portapapeles. Lo que lleva una contraseña
@@ -15,44 +16,57 @@ import roidle.nucleo.ListaDeCuentas
 object CuentasEnTexto {
 
     /**
-     * Todas, una por usuario y en este orden: la principal, las acompañantes (por su número), [creadas] (las de «Cuentas creadas con la
-     * app», de la más vieja a la más nueva) y las de los perfiles guardados. De una creada que está en uso, la fila de arriba toma su
-     * correo, su nombre, su teléfono y el día.
+     * Todas, una por usuario y en este orden: las de la app (por su lugar, v1.292: «Cuenta 2 · Grupo 1»), [creadas] (las de «Cuentas
+     * creadas con la app», de la más vieja a la más nueva) y las de los perfiles guardados. De una creada que está en uso, la fila de arriba
+     * toma su correo, su nombre, su teléfono y el día.
      */
     fun todas(contexto: Context, creadas: List<ListaDeCuentas.Fila>): List<ListaDeCuentas.Fila> {
         val filas = ArrayList<ListaDeCuentas.Fila>()
-        val p = Credenciales.leer(contexto)
-        if (p.usuario.isNotBlank()) {
-            // El nombre del personaje conectado, si está conectada; si no, lo que dice el campo (un nombre, un número de espacio o nada).
-            val nombre = Registro.nombrePersonaje.takeIf { Registro.activo }.orEmpty()
-            filas += ListaDeCuentas.Fila(p.usuario, p.contrasena, nombre.ifBlank { p.personaje.trim() }, "Tu principal")
-        }
-        Credenciales.acompanantes(contexto).forEach { (r, c) ->
-            val nombre = Acompanantes.de(r)?.nombre.orEmpty()
-            filas += ListaDeCuentas.Fila(c.usuario, c.contrasena, nombre.ifBlank { c.personaje.trim() }, "Acompañante ${r + 1}")
+        val r = Preferencias.reparto(contexto)
+        Credenciales.lugaresGuardados(contexto).forEach { l ->
+            val c = Credenciales.cuenta(contexto, l)
+            filas += ListaDeCuentas.Fila(c.usuario, c.contrasena, nombre(l, c.personaje.trim()), uso(r, l))
         }
         filas += creadas
         Credenciales.perfiles(contexto).forEach { pf ->
-            (listOf(pf.principal) + pf.acompanantes).forEach { c ->
+            pf.cuentas.forEach { c ->
                 filas += ListaDeCuentas.Fila(c.usuario, c.contrasena, c.personaje.trim(), "En el perfil «${pf.nombre}»")
             }
         }
         return ListaDeCuentas.juntar(filas)
     }
 
-    /** «6 cuentas: tu principal, 2 acompañantes y 3 sin usar» ("" si no hay ninguna). */
+    /**
+     * El personaje de la cuenta del lugar [lugar]: el que dio el juego, si está conectada (y es el mismo que el guardado, o el guardado es un
+     * número de espacio); si no, lo que dice el campo (un nombre, un número de espacio o nada).
+     */
+    private fun nombre(lugar: Int, guardado: String): String {
+        val enJuego = (if (lugar == 0) Registro.nombrePersonaje.takeIf { Registro.activo && ServicioCaza.ranurasIndividuales == null }
+            else Acompanantes.de(lugar - 1)?.nombre)?.trim().orEmpty()
+        val sirve = enJuego.isNotEmpty() && (guardado.isEmpty() || guardado.toIntOrNull() != null || enJuego.equals(guardado, ignoreCase = true))
+        return if (sirve) enJuego else guardado
+    }
+
+    /** Dónde la usa la app: «Cuenta 1 · Grupo 1», «Cuenta 3 · sola», «Cuenta 4 · apagada». */
+    fun uso(r: TusGrupos.Reparto, lugar: Int): String = "$CUENTA${lugar + 1} · " + when (val n = r.lugar(lugar)) {
+        TusGrupos.SOLA -> "sola"
+        TusGrupos.APAGADA -> "apagada"
+        else -> TusGrupos.nombre(r, n)
+    }
+
+    private const val CUENTA = "Cuenta "
+
+    /** «5 cuentas: 3 en la app y 2 sin usar», «2 cuentas en la app» ("" si no hay ninguna). */
     fun resumen(filas: List<ListaDeCuentas.Fila>): String {
         if (filas.isEmpty()) return ""
-        val principal = filas.count { it.uso == "Tu principal" }
-        val acompanantes = filas.count { it.uso.startsWith("Acompañante") }
-        val otras = filas.size - principal - acompanantes
-        val partes = buildList {
-            if (principal > 0) add("tu principal")
-            if (acompanantes > 0) add(if (acompanantes == 1) "1 acompañante" else "$acompanantes acompañantes")
-            if (otras > 0) add("$otras sin usar")
+        val enLaApp = filas.count { it.uso.startsWith(CUENTA) }
+        val otras = filas.size - enLaApp
+        val cuantas = if (filas.size == 1) "1 cuenta" else "${filas.size} cuentas"
+        return when {
+            otras == 0 -> "$cuantas en la app"
+            enLaApp == 0 -> "$cuantas sin usar"
+            else -> "$cuantas: $enLaApp en la app y $otras sin usar"
         }
-        val juntas = if (partes.size == 1) partes[0] else partes.dropLast(1).joinToString(", ") + " y " + partes.last()
-        return (if (filas.size == 1) "1 cuenta: " else "${filas.size} cuentas: ") + juntas
     }
 
     /** Pone [texto] en el portapapeles; con [sensible] (lleva una contraseña), marcado como tal. */

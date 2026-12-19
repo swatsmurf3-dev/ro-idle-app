@@ -170,8 +170,8 @@ object ApoyoAtrasado {
     enum class Aparte(val estado: String, val mapa: String) {
         /** Fuera del reparto por el nivel: sube hasta quedar a [VUELVE_A] o menos del más alto. */
         ATRASADO("Sube aparte", "sube aparte por el nivel"),
-        /** Muy por encima de la principal, que renació ([adelantado]). */
-        ADELANTADO("Caza a su nivel", "a su nivel: la principal renació"),
+        /** Muy por encima de quien lleva el grupo, que renació ([adelantado]). */
+        ADELANTADO("Caza a su nivel", "a su nivel: quien lleva el grupo renació"),
         /** El mapa del grupo no le abre (su nivel no alcanza). */
         MAPA_CERRADO("Caza aparte", "el del grupo no le abre"),
     }
@@ -412,8 +412,14 @@ data class ConfigDeGrupo(
      * por el nivel»).
      */
     val porSuCuenta: Set<String> = emptySet(),
+    /**
+     * Tus personajes que van en otro de tus grupos (v1.292, [TusGrupos]): el líder no los invita (van en [aparte]) ni los cuenta entre los que
+     * faltan, y la invitación o la llamada de un grupo de ellos no se acepta (cada uno va con su líder).
+     */
+    val enOtroGrupo: Set<String> = emptySet(),
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun estaEnOtroGrupo(nombre: String) = nombre.isNotBlank() && enOtroGrupo.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun juegaPorSuCuenta(nombre: String) = nombre.isNotBlank() && porSuCuenta.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAparte(nombre: String) = nombre.isNotBlank() && aparte.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -508,7 +514,20 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
 
         /** El grupo de tu líder para entrar directo: lo deja el líder (misma app), lo usan los demás. */
         data class Entrada(val lider: String, val grupoId: Long, val senha: String, val cuando: Long)
-        @Volatile var entrada: Entrada? = null
+
+        /**
+         * Las entradas publicadas, una por líder (v1.292: con dos grupos a la vez, cada líder deja la suya y los de su grupo entran a la de
+         * su líder; antes había una sola y el segundo líder pisaba la del primero).
+         */
+        private val entradas = java.util.concurrent.ConcurrentHashMap<String, Entrada>()
+        fun entradaDe(lider: String): Entrada? = if (lider.isBlank()) null else entradas[lider.trim().lowercase()]
+        fun publicarEntrada(e: Entrada) { if (e.lider.isNotBlank()) entradas[e.lider.trim().lowercase()] = e }
+        fun quitarEntrada(lider: String) { if (lider.isNotBlank()) entradas.remove(lider.trim().lowercase()) }
+
+        /** La última entrada publicada (la de cualquier líder). Asignar una la publica para su líder; asignar null las borra todas. */
+        var entrada: Entrada?
+            get() = entradas.values.maxByOrNull { it.cuando }
+            set(v) { if (v == null) entradas.clear() else publicarEntrada(v) }
 
         /**
          * Tus personajes que están adentro de una praça (cada praça es solo de quien entró): no se les sigue, ni llama, ni
@@ -603,7 +622,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun alSaberMiGrupo(grupoId: Long, miNombre: String, soyLiderDelJuego: Boolean, ahora: Long) {
         val s = senhaPropia ?: return
         if (grupoId <= 0 || !soyLiderDelJuego || !config.soyLider(miNombre)) return
-        entrada = Entrada(miNombre, grupoId, s, ahora)
+        publicarEntrada(Entrada(miNombre, grupoId, s, ahora))
     }
 
     private var ultimoPedido = 0L
@@ -866,7 +885,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 // Sin grupo: la contraseña y la entrada publicadas eran del anterior.
                 senhaPropia = null
                 diferenciaSolicitada = null
-                if (entrada?.lider?.equals(miNombre, true) == true) entrada = null
+                quitarEntrada(miNombre)
                 // El juego dijo dos veces que ya está en un grupo y su estado no lo muestra (v1.285): salir de ese grupo que no se ve, para
                 // poder crear el suyo (cada 5 min como mucho).
                 if (yaEnGrupoSinVerlo >= 2 && !ocupado && ahora - ultimaSalidaFantasma >= 300_000) {
@@ -880,11 +899,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Ya hay grupo: el próximo que se cree vuelve a probar primero como la ventana del juego (con contraseña), con el primer nombre que el
             // juego no rechazó. Antes los intentos no volvían a cero y, tras dos grupos creados, todos salían con el paquete clásico.
             intentosCrear = 0; creandoCon = ""; pedidosConEseNombre = 0; sinRespuesta = 0; yaEnGrupoSinVerlo = 0; respuestaAlCrear = ""
-            // Estoy en un grupo que manda otro que ya no va a pasar la corona (desconectado o no es tuyo): salir y crear el mío.
+            // Estoy en un grupo que manda otro que ya no va a pasar la corona (desconectado, no es tuyo o, v1.292, lleva otro de tus grupos): salir
+            // y crear el mío.
             val jefe = estado.lider
-            if (!estado.soyLider && jefe != null && !jefe.yo && (!jefe.online || !c.esMio(jefe.nombre)) && !ocupado && ahora - ultimaSalida >= 60_000) {
+            if (!estado.soyLider && jefe != null && !jefe.yo && (!jefe.online || !c.esMio(jefe.nombre) || c.estaEnOtroGrupo(jefe.nombre)) && !ocupado &&
+                ahora - ultimaSalida >= 60_000) {
                 ultimaSalida = ahora; ultimoCrear = 0
-                out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else "que no es tuyo") + "; creo el mío", alDelLider = false)
+                out += Accion.SalirDelGrupo("el grupo lo manda ${jefe.nombre}, " + (if (!jefe.online) "que está desconectado" else if (!c.esMio(jefe.nombre)) "que no es tuyo"
+                    else "que lleva otro de tus grupos") + "; creo el mío", alDelLider = false)
                 return out
             }
             // Se llama distinto del nombre que elegiste (v1.282): rehacerlo con ese nombre.
@@ -942,8 +964,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Entrada directa (por si la invitación se pierde): contraseña conocida y el número del grupo, para los tuyos.
             if (estado.soyLider && faltan.isNotEmpty()) {
                 if (faltanDesde == 0L) faltanDesde = ahora
-                val e = entrada
-                val publicada = e != null && e.lider.equals(miNombre, true) && senhaPropia == e.senha
+                val e = entradaDe(miNombre)
+                val publicada = e != null && senhaPropia == e.senha
                 if (!publicada && ahora - faltanDesde >= 20_000) {
                     if (senhaPropia == null && ahora - ultimaContrasena >= 300_000) {
                         ultimaContrasena = ahora
@@ -996,8 +1018,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 }
             }
             // Sin grupo: entrar directo al de tu líder si dejó su número y contraseña en la app (cada 30 s).
-            val e = entrada
-            if (!estado.enGrupo && e != null && e.lider.equals(c.lider, true) && ahora - e.cuando < 6 * 3_600_000L && !ocupado && !invitacionReciente(miNombre, ahora) && ahora - ultimaEntrada >= 30_000 &&
+            val e = entradaDe(c.lider)
+            if (!estado.enGrupo && e != null && ahora - e.cuando < 6 * 3_600_000L && !ocupado && !invitacionReciente(miNombre, ahora) && ahora - ultimaEntrada >= 30_000 &&
                 (e.grupoId != ultimoGrupoSolicitado || ahora >= reintentarEntradaDesde)) {
                 if (e.grupoId != ultimoGrupoSolicitado) { reintentarEntradaDesde = 0; entradasFallidas = 0 }
                 ultimoGrupoSolicitado = e.grupoId
@@ -1061,7 +1083,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (!c.activo || miNombre.isBlank() || !c.soyLider(miNombre) || estado?.enGrupo != true) return emptyList()
         val dentro = estado.miembros.map { it.nombre.trim().lowercase() }.toSet()
         return c.misPersonajes.map { it.trim() }.distinctBy { it.lowercase() }
-            .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro }
+            .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.estaEnOtroGrupo(it) }
             .map { n -> "$n: " + porQueFalta(n, ahora) }
     }
 
@@ -1098,7 +1120,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         // El nombre que elegiste para el grupo (v1.282), también con tu líder en el navegador (v1.285: ahí antes solo valía si el grupo salía en la
         // lista de grupos del juego, y la invitación del grupo «Los Pibes» que armaste tú se rechazaba).
         if (NombreDelGrupo.limpio(c.nombre).let { it.isNotEmpty() && it.equals(NombreDelGrupo.limpio(n), true) }) return true
-        return nombraA(n, c.lider) || c.misPersonajes.any { !it.equals(miNombre, true) && nombraA(n, it) }
+        // El de tu líder, o el de otro de tus personajes de tu grupo; el de los de otro de tus grupos, no (v1.292: cada uno va con su líder).
+        if (nombraA(n, c.lider)) return true
+        if (c.enOtroGrupo.any { nombraA(n, it) }) return false
+        return c.misPersonajes.any { !it.equals(miNombre, true) && !c.estaEnOtroGrupo(it) && nombraA(n, it) }
     }
 
     /**

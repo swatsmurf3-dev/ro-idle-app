@@ -168,14 +168,11 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 )
 
 /**
- * Cómo juega un acompañante (v1.269): con el grupo o por su cuenta. [marcado]: su interruptor «Por su cuenta»; [sePuedeMarcar]: el
- * interruptor se ve (con «Juntos en grupo»; con «Cada uno por su cuenta» juegan todos así). [independiente]: juega por su cuenta ahora.
- * [mapa]: lo que dice de su mapa («Caza en …: ≈ … EXP y … z por hora»); [propuesto]: el mapa que le conviene, para «Ir»; [fijado]: el que
- * le fijaste (se queda ahí hasta que lo sueltes).
+ * Lo que juega una cuenta sola (v1.269; desde la v1.292 también la que lleva un grupo que no es el primero): [independiente], juega así ahora;
+ * [mapa]: lo que dice de su mapa («Caza en …: ≈ … EXP y … z por hora»); [propuesto]: el mapa que le conviene, para «Ir»; [fijado]: el que le
+ * fijaste (se queda ahí hasta que lo sueltes).
  */
 @Immutable data class PorSuCuentaVista(
-    val marcado: Boolean = false,
-    val sePuedeMarcar: Boolean = false,
     val independiente: Boolean = false,
     val mapa: String? = null,
     val propuesto: String? = null,
@@ -187,49 +184,75 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 )
 
 /**
- * Cómo juegan tus cuentas (v1.269), en Ajustes: [elegido] 0 juntos en grupo · 1 cada uno por su cuenta · 2 solo la principal; [textos], las
- * tres opciones; [explicacion], lo que hace la elegida; [porLider]: conectaste con «líder en navegador» (van juntos con él mientras tanto).
+ * Tus cuentas y tus grupos (v1.292, Ajustes › Cuentas y grupos; Angel: «No trates a la primer cuenta como cuenta principal. Se deberá poder
+ * hacer más de un grupo […] y poder seleccionar a qué grupo pertenece cada uno»). [cuentas]: todas las guardadas, en el orden en que se muestran
+ * (las de cada grupo, con su líder primero; después las solas y las apagadas); [grupos]: los grupos que tienen alguna cuenta, del 1 al 3;
+ * [resumen]: «2 grupos · 1 sola»; [porLider]: conectaste con «líder en navegador» (van con él mientras tanto).
  */
-@Immutable data class ModoDeJuegoVista(
-    val elegido: Int,
-    val textos: List<String>,
-    val explicacion: String,
-    val porLider: Boolean = false,
-    /** Tu grupo (v1.282): el nombre, quién va en el grupo y quién por su cuenta, y las reglas. */
-    val grupo: TuGrupoVista? = null,
-)
-
-/**
- * Tu grupo (v1.282, Ajustes; Angel: «no puedo seleccionar quiénes pueden hacer grupo y quiénes serían independientes, también quisiera poder
- * seleccionar el nombre del grupo»). [nombre]: el que elegiste (vacío = el del líder, [lider]); [nombreAhora]: cómo se llama el grupo armado
- * ahora (null sin grupo); [filas]: cada cuenta con su lugar; [resumen]: «3 en el grupo · 1 por su cuenta»; [expRepartida] y [botinComun]: las
- * reglas que el líder le pide al juego.
- */
-@Immutable data class TuGrupoVista(
-    val nombre: String,
-    val lider: String,
-    val filas: List<FilaTuGrupo>,
+@Immutable data class TusGruposVista(
+    val cuentas: List<CuentaEnGruposVista>,
+    val grupos: List<GrupoVista>,
     val resumen: String,
-    val expRepartida: Boolean,
-    val botinComun: Boolean,
-    val nombreAhora: String? = null,
-    /** Por qué todavía no hay grupo, o quién falta y por qué, según el líder (v1.285); null = nada que decir. */
-    val estado: String? = null,
-)
+    val porLider: Boolean = false,
+    /** Cómo se llama cada grupo (1 a 3), tenga cuentas o no: para elegir a cuál va una cuenta. */
+    val titulos: List<String> = (1..GRUPOS).map { "Grupo $it" },
+) {
+    fun titulo(n: Int) = titulos.getOrNull(n - 1) ?: "Grupo $n"
+
+    /** Las cuentas del grupo [n] (su líder primero). */
+    fun deGrupo(n: Int) = cuentas.filter { it.grupo == n }
+    val solas: List<CuentaEnGruposVista> get() = cuentas.filter { it.grupo == SOLA }
+    val apagadas: List<CuentaEnGruposVista> get() = cuentas.filter { it.grupo == APAGADA }
+
+    companion object {
+        /** Como [roidle.nucleo.TusGrupos]: la cuenta no se conecta, o juega sola. */
+        const val APAGADA = 0
+        const val SOLA = -1
+        /** Hasta cuántos grupos. */
+        const val GRUPOS = 3
+    }
+}
 
 /**
- * Una cuenta en Tu grupo: [ranura] null es la principal; [detalle], su clase y nivel (o «sin conectar»); [lugar], «En el grupo», «Por su
- * cuenta» o, del líder ([lider], con la corona), «elige el mapa»; [enGrupo], su interruptor; [sePuedeCambiar], si el interruptor se ve.
+ * Una cuenta en Cuentas y grupos: [lugar], el suyo (0 a 5; con él se cambia); [clave], la de su ficha si está conectada («p», «a0»…; null si
+ * no); [detalle], su clase y nivel o «sin conectar»; [grupo], 1 a 3, [TusGruposVista.SOLA] o [TusGruposVista.APAGADA]; [lider], lleva su grupo;
+ * [queHace], en palabras («Lidera Grupo 1 · elige el mapa», «Grupo 1 · sigue a Arkan», «Juega sola»…); [soloApoyo], su interruptor (solo
+ * se ve en las que siguen al líder: [puedeApoyar]).
  */
-@Immutable data class FilaTuGrupo(
-    val ranura: Int?,
+@Immutable data class CuentaEnGruposVista(
+    val lugar: Int,
+    val clave: String?,
     val nombre: String,
     val detalle: String,
     val icono: String,
-    val lugar: String,
-    val enGrupo: Boolean,
-    val lider: Boolean = false,
-    val sePuedeCambiar: Boolean = false,
+    val grupo: Int,
+    val lider: Boolean,
+    val queHace: String,
+    val conectada: Boolean,
+    val soloApoyo: Boolean = false,
+    val puedeApoyar: Boolean = false,
+    /** La juegas a mano en el navegador (v1.292: se dice en su fila). */
+    val aMano: Boolean = false,
+)
+
+/**
+ * Un grupo en Cuentas y grupos y en Inicio: [numero] (1 a 3); [nombre], el que elegiste (vacío = el del líder) y [titulo], cómo se muestra
+ * («Grupo 1» o el nombre); [lider], el nombre de su líder; [armado]: tiene 2 cuentas o más (con una, esa juega sola); [expRepartida] y
+ * [botinComun], sus reglas; [nombreAhora], cómo se llama en el juego ahora (null sin grupo armado); [estado], por qué todavía no está armado
+ * o quién falta, según su líder; [mapa], dónde caza ahora; [expHora], la EXP por hora de sus cuentas sumada («≈1,2 M»).
+ */
+@Immutable data class GrupoVista(
+    val numero: Int,
+    val nombre: String,
+    val titulo: String,
+    val lider: String,
+    val armado: Boolean,
+    val expRepartida: Boolean = true,
+    val botinComun: Boolean = true,
+    val nombreAhora: String? = null,
+    val estado: String? = null,
+    val mapa: String? = null,
+    val expHora: String? = null,
 )
 
 /**
@@ -380,8 +403,16 @@ sealed interface CambioBot {
     val expCalculada: Boolean = false,
     /** Sin EXP por hora todavía pero cazando hace menos de 10 min (v1.266): «midiendo», no «sin EXP». */
     val expMidiendo: Boolean = false,
-    /** Cómo juega (v1.269; null = la principal): con el grupo o por su cuenta, con su mapa. */
+    /** Lo que juega solo (v1.269; null = lo lleva el autopiloto con su grupo): su mapa, lo que propone, lo fijado. */
     val porSuCuenta: PorSuCuentaVista? = null,
+    /** Su lugar (v1.292: 0 a 5; con él se le cambia el grupo desde su ficha). */
+    val lugar: Int = 0,
+    /** Su grupo (v1.292): 1 a 3, o [TusGruposVista.SOLA]. */
+    val grupo: Int = TusGruposVista.SOLA,
+    /** Lleva su grupo (v1.292). */
+    val lider: Boolean = false,
+    /** Lo que hace en sus grupos, en palabras (v1.292: «Lidera Grupo 1 · elige el mapa», «Grupo 2 · sigue a Lumen», «Juega sola»). */
+    val papel: String = "",
     /** Su piloto de misiones (v1.269; null sin conectar). */
     val piloto: PilotoVista? = null,
     /** Las misiones que puede empezar (v1.269): todavía sin aceptar, con «Hacer» para su piloto. */
@@ -451,7 +482,10 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
     val explicacionModo: String = "",
     /** Lo que el autopiloto quiere hacer y espera tu «Hazlo» (v1.258: antes solo en Límites › Lo que propone). */
     val propuestas: List<PropuestaVista> = emptyList(),
-    /** Dónde cazan y qué hará el autopiloto con el mapa («Cazan en Bosque de Payon. El autopiloto se queda aquí…»); null sin conectar. */
+    /**
+     * Dónde cazan y qué hará el autopiloto con el mapa («Cazan en Bosque de Payon. El autopiloto se queda aquí…»; con otro grupo o una cuenta
+     * sola cazando en otro mapa, «Arkan y Bruma cazan en…»); null sin conectar.
+     */
     val estadoMapa: String? = null,
 ) {
     /** «Todo automático»: el modo en Automático y cada interruptor encendido. */
@@ -627,8 +661,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val ahora: AhoraVista? = null,
     /** Ajustes › Seguridad (v1.267). */
     val seguridad: SeguridadVista = SeguridadVista(),
-    /** Cómo juegan tus cuentas (v1.269; null sin acompañantes guardados). */
-    val juego: ModoDeJuegoVista? = null,
+    /** Tus cuentas y tus grupos (v1.292; null sin cuentas guardadas). */
+    val grupos: TusGruposVista? = null,
 )
 
 /** Una build para elegir en la lista «Elegir build». */

@@ -49,26 +49,49 @@ class CapturasTest {
         vista = vista.copy(personajes = vista.personajes.map { if (it.clave == "a0") Demo.brumaPorSuCuenta(it, propuesto, fijado) else it })
     }
 
-    /** «Cada uno por su cuenta» (v1.270): sin grupo, cada uno en su mapa y con su piloto. */
+    /** Todas solas (v1.270; v1.292, sin grupos armados): cada una en su mapa y con su piloto. */
     private fun cadaUno() = ControlDemo().apply {
-        vista = vista.copy(juego = Demo.modoDeJuego(1), ahora = null, personajes = vista.personajes.map { p ->
+        val g = Demo.tusGrupos()
+        val solas = g.copy(cuentas = g.cuentas.map { it.copy(grupo = TusGruposVista.SOLA, lider = false, queHace = "Juega sola: su mapa, sus misiones",
+            soloApoyo = false, puedeApoyar = false) }, grupos = emptyList(), resumen = "Cada una sola")
+        vista = vista.copy(grupos = solas, ahora = null, personajes = vista.personajes.map { p ->
+            val sola = p.copy(grupo = TusGruposVista.SOLA, lider = false, papel = "Juega sola: su mapa, sus misiones")
             when (p.clave) {
-                "a0" -> Demo.brumaPorSuCuenta(p).let { it.copy(porSuCuenta = it.porSuCuenta?.copy(marcado = false, sePuedeMarcar = false)) }
-                "a1" -> p.copy(porSuCuenta = PorSuCuentaVista(independiente = true))
-                "a2" -> p.copy(estado = EstadoPj.CAZANDO, frase = "Por su cuenta en Campos de Geffen 03", expHora = "420 k", expHoraValor = 420_000.0,
+                "a0" -> Demo.brumaPorSuCuenta(sola)
+                "a2" -> sola.copy(estado = EstadoPj.CAZANDO, frase = "Caza sola en Campos de Geffen 03", expHora = "420 k", expHoraValor = 420_000.0,
                     resumen = p.resumen.copy(mapa = "Campos de Geffen 03", riesgo = Riesgo.POCIONES),
                     porSuCuenta = PorSuCuentaVista(independiente = true, mapa = "Caza en Campos de Geffen 03: ≈ 420 k EXP y 18 k z por hora."))
+                else -> sola.copy(porSuCuenta = PorSuCuentaVista(independiente = true))
+            }
+        })
+    }
+
+    /**
+     * Dos grupos (v1.292): Arkan lleva «Los de Payon» con Bruma; Lumen lleva el Grupo 2 con Vesper en Cueva de Payon 1 (Vesper se quedó sin
+     * balas en la ciudad: el Grupo 2 la espera).
+     */
+    private fun dosGrupos() = ControlDemo().apply {
+        vista = vista.copy(grupos = Demo.tusGrupos(dosGrupos = true),
+            botApp = vista.botApp.copy(estadoMapa = "Arkan y Bruma cazan en Bosque de Payon. El autopiloto se queda aquí: sumando EXP y zeny, " +
+                "ningún otro rinde un 15\u00A0% más."),
+            personajes = vista.personajes.map { p ->
+            when (p.clave) {
+                "a2" -> p.copy(grupo = 2, lider = true, papel = "Lidera Grupo 2 · elige el mapa", estado = EstadoPj.CAZANDO, frase = "Lleva su grupo en Cueva de Payon 1",
+                    expHora = "≈ 820 k", expHoraValor = 820_000.0, expCalculada = true, resumen = p.resumen.copy(mapa = "Cueva de Payon 1"),
+                    combate = p.combate?.copy(ahora = "Atacando Zombie"),
+                    porSuCuenta = PorSuCuentaVista(independiente = true, mapa = "Caza en Cueva de Payon 1: ≈ 1,6 M EXP y 61 k z por hora entre las 2 del grupo."))
+                "a1" -> p.copy(grupo = 2, papel = "Grupo 2 · sigue a Lumen", porSuCuenta = PorSuCuentaVista(independiente = true))
                 else -> p
             }
         })
     }
 
-    /** Seis personajes (v1.270): la principal y cinco acompañantes (lo más que se puede); la barra del grupo se desliza. */
+    /** Seis personajes (v1.270): seis cuentas (lo más que se puede); la barra del grupo se desliza. */
     private fun seis() = ControlDemo().apply {
         val ps = vista.personajes
-        val nyx = ps[1].copy(clave = "a3", ranura = 3, nombre = "Nyx", claseNombre = "Mago", icono = "wand-sparkles", hp = 1900, hpMax = 2400)
+        val nyx = ps[1].copy(clave = "a3", ranura = 3, lugar = 4, nombre = "Nyx", claseNombre = "Mago", icono = "wand-sparkles", hp = 1900, hpMax = 2400)
         // Con lo de Lumen (un acompañante con el grupo), pero cazando como Arkan y con su piloto andando: un Arquero no cura.
-        val selwyn = ps[3].copy(clave = "a4", ranura = 4, nombre = "Selwyn", claseNombre = "Arquero", icono = "crosshair", estado = EstadoPj.CAZANDO,
+        val selwyn = ps[3].copy(clave = "a4", ranura = 4, lugar = 5, nombre = "Selwyn", claseNombre = "Arquero", icono = "crosshair", estado = EstadoPj.CAZANDO,
             frase = "Cazando en Bosque de Payon", hp = 2600, hpMax = 3100, combate = ps[0].combate, piloto = PilotoVista(enCola = 1))
         vista = vista.copy(personajes = ps + nyx + selwyn)
     }
@@ -121,6 +144,11 @@ class CapturasTest {
     // v1.270: «Cada uno por su cuenta» (sin grupo): cada uno en su mapa; con 6 personajes la barra se desliza (con el elegido a la vista).
     @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoCadaUno() = capturar("00h-grupo-cada-uno", cadaUno())
     @Test fun grupoSeis() = capturar("00i-grupo-seis", seis())
+    // v1.292: dos grupos en Inicio (cada uno con su título, su mapa y su EXP) y en Ajustes › Cuentas y grupos, con una cuenta abierta.
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoDosGrupos() = capturar("00j-grupo-dos-grupos", dosGrupos())
+    @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun ajustesCuentasYGrupos() =
+        capturar("11e-ajustes-cuentas-y-grupos", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.cuentaAbierta = "l3" }
+    @Test fun personajeDeOtroGrupo() = capturar("01g-personaje-de-otro-grupo", dosGrupos()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
     @Test fun personajeSextoDeSeis() = capturar("01f-personaje-sexto-de-seis", seis()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a4" }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =
         capturar("03-equipo") { it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.EQUIPO }
@@ -173,7 +201,7 @@ class CapturasTest {
     // v1.265: Ajustes junta el autopiloto, lo que hace solo, el bot del juego de cada uno, las cuentas, los perfiles y la app.
     @Test fun ajustes() = capturar("11-ajustes") { it.pestana = Pestana.AJUSTES }
     @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesEnteros() = capturar("11b-ajustes-enteros") { it.pestana = Pestana.AJUSTES }
-    // v1.282: Tu grupo, con «Cada uno por su cuenta» (poner a uno en el grupo arma uno con la principal).
+    // v1.282: Tu grupo con todas solas (v1.292: Cuentas y grupos, con cada una en «Solas»).
     @Test @Config(qualifiers = "w396dp-h5300dp-xhdpi") fun ajustesTuGrupoCadaUno() = capturar("11d-ajustes-tu-grupo-cada-uno", cadaUno()) { it.pestana = Pestana.AJUSTES }
     // v1.267: Ajustes › Seguridad con lo que el juego dijo de las cuentas, las cuentas sin cifrar (el almacén de llaves falla) y una llave
     // clásica de GitHub.
