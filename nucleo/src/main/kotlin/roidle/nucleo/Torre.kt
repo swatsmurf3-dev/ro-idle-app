@@ -6,10 +6,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * La Torre sem Fim (juego, 11-dic-2026; app v1.222, Angel: «4»): 50 pisos en grupo de exactamente 4, de nivel 50 o más y de 4 líneas de
- * clase distintas. Cada personaje tiene **1 entrada gratis por día** (1.1.16, 14-dic: vuelve a las 00:00 de Brasilia; antes era 1 por
- * semana, y si el servidor dice que va por semana, se sigue por semana: [Janela.diaria]) y con ella siempre se empieza en el piso 1. La
- * app hace sola esa subida con tus 4 personajes y después reclama los premios. **Nunca paga**: ni tickets (RO Cash), ni la entrada por
- * zeny (35 millones), ni niveles de amenaza, ni saltos de piso.
+ * clase distintas. Las entradas gratis van por semana desde la 1.1.18 (16-dic): **2 gratis por semana** por personaje, que vuelven el lunes
+ * a las 00:00 de Brasilia (en la 1.1.16 fueron 1 por día). Lo dice la ventana en `regras.limite` ([Janela.diaria], v1.293, como el
+ * cliente). Con la entrada gratis siempre se empieza en el piso 1. La app hace sola una subida por período (el día o la semana) con tus 4
+ * personajes y después reclama los premios; por semana, la segunda gratis queda para ti. **Nunca paga**: ni tickets (RO Cash), ni la
+ * entrada por zeny (35 millones), ni niveles de amenaza, ni saltos de piso.
  *
  * Protocolo (RAGIDLE_TORRE, CZ 4130 / ZC 4131, JSON v1; `lerMensagemDaTorre` y `pedidoDe*` del cliente):
  * - pedidos: `abrir`, `iniciar {nivel, andarInicial}` (solo el líder), `responder {aceita, pagaCom}` (con las entradas por día, con cuál
@@ -23,12 +24,13 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Adentro: quien cae se queda caído hasta que lo levanten o termine el piso (no se vuelve al punto de guardado); no hay teletransporte,
  * Asa de Mosca ni Dormir; el grupo queda trabado. Al morir el último monstruo, en 5 s el grupo sube solo. 20 min por piso (1.2.0; eran 12; si se
- * acaban, el piso empieza de nuevo) y 1 h 30 min para toda la subida (1.2.0; antes 1 h, y antes de la 1.1.16, 4 h). Si se cae la conexión, al volver aparece en el piso del grupo.
+ * acaban, el piso empieza de nuevo: [PISO_MS]) y 1 h 30 min para toda la subida (1.2.0; antes 1 h, y antes de la 1.1.16, 4 h). Si se cae la
+ * conexión, al volver aparece en el piso del grupo.
  */
 object Torre {
     const val CZ = 4130
     const val ZC = 4131
-    /** El nivel de amenaza gratis (los demás cobran de 50 a 250 millones de zeny por jugador y no se devuelven). */
+    /** El nivel de amenaza gratis (los demás cobran de 15 a 100 millones de zeny por jugador y no se devuelven). */
     const val NIVEL_GRATIS = 0
     /** La entrada gratis siempre empieza en el piso 1 (saltar pisos pide ticket y zeny). */
     const val PISO_INICIAL = 1
@@ -44,6 +46,13 @@ object Torre {
      * Server Save cae antes de que termine.
      */
     const val DURACION_MAXIMA_MS = 5_400_000L
+    /** Lo que dura cada piso (1.2.0: 20 min; eran 12). Si se acaba, el piso empieza de nuevo. */
+    const val PISO_MS = 20 * 60_000L
+    /**
+     * Cuánto se queda en un mismo piso antes de salir (v1.293): dos intentos enteros y 5 min de margen, 45 min. Antes eran 30 min, que con
+     * los pisos de 12 min eran dos intentos y medio; con los de 20, la app salía a mitad del segundo.
+     */
+    const val PISO_TRABADO_MS = 2 * PISO_MS + 5 * 60_000L
     /**
      * La ventana del Server Save en UTC, si el servidor no manda otra en `regras.serverSave`: la entrada cierra de 07:30 a 09:00 de Brasilia
      * (1.2.0, como `janela-do-server-save` del cliente; antes, desde la 1.1.17, de 08:00 a 09:00, y antes de 05:00 a 09:00).
@@ -182,8 +191,9 @@ object Torre {
         val clasesRepetidas: List<Set<Long>>,
         val trilha: Trilha?,
         /**
-         * Si la entrada gratis es por día (1.1.16: `regras.gratisPorDia`, como `regrasDoDia` del cliente) o por semana (`gratisPorSemana`);
-         * null si el servidor no lo dice.
+         * Si las entradas gratis son por día o por semana. Como `definirOPeriodoDaTorre` del cliente (v1.293): `regras.limite` «semana» es
+         * por semana (la 1.1.18) y otro, por día. Sin `limite`, `gratisPorDia` (la 1.1.16) es por día y `gratisPorSemana` (antes), por
+         * semana; null si el servidor no lo dice.
          */
         val diaria: Boolean? = null,
     ) : Mensaje
@@ -315,8 +325,24 @@ object Torre {
             nivelMinimo = (regras?.opt("nivelMinimo") as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 1 }?.let { Math.floor(it).toInt() },
             clasesRepetidas = repetidas,
             trilha = leerTrilha(o.opt("trilha")),
-            diaria = regras?.let { r -> if (positivo(r.opt("gratisPorDia"))) true else if (positivo(r.opt("gratisPorSemana"))) false else null },
+            diaria = regras?.let { r -> diaria(r) },
         )
+    }
+
+    /**
+     * Por día o por semana ([Janela.diaria]). El cliente decide solo con `limite` (sin él, por día); la app, sin `limite`, mira además los
+     * campos de la 1.1.16 (`gratisPorDia`) y los de antes (`gratisPorSemana`). Hasta la v1.292 la app no leía `limite`: si el servidor
+     * manda `gratisPorDia` con `limite: "semana"`, decía «del día» y al día siguiente subía con la segunda gratis de la semana.
+     */
+    private fun diaria(r: JSONObject): Boolean? {
+        val limite = (r.opt("limite") as? String)?.trim().orEmpty()
+        return when {
+            limite == "semana" -> false
+            limite.isNotEmpty() -> true
+            positivo(r.opt("gratisPorDia")) -> true
+            positivo(r.opt("gratisPorSemana")) -> false
+            else -> null
+        }
     }
 
     /** `positivoOuNulo` del cliente, como sí o no: un número mayor que 0. */
@@ -541,8 +567,8 @@ object SubidaDeTorre {
     private val ids = java.util.concurrent.atomic.AtomicLong()
 
     /**
-     * Si la entrada gratis es por día (1.1.16) o por semana: lo último que dijo la ventana de la Torre ([Torre.Janela.diaria]); hasta que
-     * lo diga, por día, como el juego desde el 14-dic.
+     * Si la entrada gratis es por día (1.1.16) o por semana (1.1.18): lo último que dijo la ventana de la Torre ([Torre.Janela.diaria]);
+     * hasta que lo diga, por día, como el cliente sin `limite`.
      */
     @Volatile var diaria: Boolean = true
     /**
@@ -710,11 +736,12 @@ class MandadoDeTorre(
                     salidaPedidaEn > 0 -> if (m.ahora - salidaPedidaEn > 120_000) { salidaPedidaEn = m.ahora; m.enviar(Torre.sair()) }
                     // Terminó (`resumo`) y sigue adentro: tras el piso 50 hay 60 s para salir.
                     resumenEn > 0 && m.ahora - resumenEn > 70_000 -> salir(m, "terminó la subida")
-                    // 30 min en el mismo piso (12 min por intento): no lo pasa; se sale para volver a cazar. Si el servidor no manda los pisos,
-                    // 10 min sin un abate.
-                    piso > 0 && m.ahora - pisoDesde > 30 * 60_000L -> salir(m, "llevo 30 min sin pasar el piso $piso")
-                    piso == 0 && m.ahora - maxOf(adentroDesde, abateEn) > 10 * 60_000L -> salir(m, "llevo 10 min sin cazar nada adentro")
-                    // El tiempo de la subida: lo que dijo el servidor en la última corrida o, si no lo dijo, el de las reglas (1 h).
+                    // Dos intentos enteros en el mismo piso (20 min cada uno; si se acaba el tiempo, el piso empieza de nuevo): no lo pasa;
+                    // se sale para volver a cazar (v1.293; antes, 30 min). Si el servidor no manda los pisos, un piso entero sin un abate.
+                    piso > 0 && m.ahora - pisoDesde > Torre.PISO_TRABADO_MS ->
+                        salir(m, "llevo ${Torre.PISO_TRABADO_MS / 60_000} min sin pasar el piso $piso (dos intentos de ${Torre.PISO_MS / 60_000} min)")
+                    piso == 0 && m.ahora - maxOf(adentroDesde, abateEn) > Torre.PISO_MS -> salir(m, "llevo ${Torre.PISO_MS / 60_000} min sin cazar nada adentro")
+                    // El tiempo de la subida: lo que dijo el servidor en la última corrida o, si no lo dijo, el de las reglas (1 h 30 min).
                     adentroDesde > 0 && m.ahora > (if (finDeLaSubida > 0) finDeLaSubida else adentroDesde + Torre.DURACION_MAXIMA_MS) + 10 * 60_000L ->
                         salir(m, "pasó el tiempo de la subida")
                 }
@@ -804,6 +831,12 @@ class MandadoDeTorre(
         when (fase) {
             Fase.ESPERAR -> if (lider) {
                 val nombres = plan?.nombres ?: return
+                // Con el período que dijo esta ventana (v1.293), la subida ya estaba hecha: por semana, la segunda gratis queda para ti.
+                if (SubidaDeTorre.hecho(m.ahora)) {
+                    val d = SubidaDeTorre.diaria
+                    terminar(m, "la subida ${Torre.delPeriodo(d)} ya está hecha" + (if (d) "" else "; la segunda gratis queda para ti"), Resultado.SIN_ENTRADA)
+                    return
+                }
                 val mot = Torre.motivoParaNoSubir(j, nombre, nombres, m.ahora, lejos = false)
                 when {
                     mot == null -> {

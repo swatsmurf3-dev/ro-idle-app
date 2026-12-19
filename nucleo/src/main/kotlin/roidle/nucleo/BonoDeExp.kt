@@ -9,6 +9,10 @@ package roidle.nucleo
  * - **Bonificación de EXP (1 hora)**: el mismo bono de los dos manuales (no se suma con ellos: alarga el que haya), una hora.
  * - Las **comidas de Halloween** (Pay de Calabaza, Pastel de Calabaza, Dulce de calabaza, Galleta de Murciélago): +20 % de EXP de base por
  *   30 min, una a la vez.
+ * - La **Galleta de jengibre** de la Navidad (v1.293, Angel: «Sí, haz la Galleta»): +20 % de EXP de base por 30 min, una a la vez (la
+ *   segunda se rechaza sin gastarse), y solo hasta el 10-ene ([GALLETA_HASTA_MS]). Llega 1 por día con el Contrato del día y la Tienda de
+ *   Campanas vende 3 por día; el bot del juego no la come y su tiempo corre aunque no estés cazando, por eso se come donde más EXP da.
+ *   En la mochila el juego en español la llama «Galleta bien horneada», como la galleta común (538): se reconoce por su número.
  * - **Bonificación de Daño (1 hora)**: +5 % del daño a los monstruos (más derrotas, más EXP), junto con los de EXP.
  * - Los paquetes que traen los dos manuales (de entrenamiento, de subida de nivel, completo de farmeo): se abren solo cuando toca un manual y
  *   no hay ninguno suelto.
@@ -25,6 +29,8 @@ object BonoDeExp {
     const val BONO_HORA = 9000173
     const val BONO_DANO = 9000175
     val COMIDAS = listOf(12192, 11550, 22841, 11605)
+    /** La Galleta de jengibre de la Navidad (v1.293). */
+    const val GALLETA = 12232
     /** Los paquetes que traen los dos manuales, en el orden en que se abren (el de entrenamiento no trae pociones). */
     val PAQUETES = listOf(9000110, 9000108, 9000109)
 
@@ -36,6 +42,10 @@ object BonoDeExp {
     const val ESTADO_COMIDA = 1913
     /** «Bonificación de Daño» (+5 % del daño a los monstruos). */
     const val ESTADO_DANO = 1919
+    /** «Galleta de jengibre» (+20 % de EXP de base; el 1935 del cliente). */
+    const val ESTADO_GALLETA = 1935
+    /** Hasta cuándo se come la Galleta: el 10-ene-2027 a la medianoche de Brasilia, como el canje de la Navidad. */
+    const val GALLETA_HASTA_MS = NatalDeLutie.CANJE_HASTA_MS
 
     /** Tras usar uno, cuánto se espera a ver su bono puesto. */
     const val CONFIRMAR_MS = 15_000L
@@ -50,7 +60,7 @@ object BonoDeExp {
     /** Los nombres como en el juego en español. */
     val NOMBRES = mapOf(MANUAL to "Manual de experiencia", MANUAL_CLASE to "Manual de experiencia de clase", BONO_HORA to "Bonificación de EXP (1 hora)",
         BONO_DANO to "Bonificación de Daño (1 hora)", 12192 to "Pay de Calabaza", 11550 to "Pastel de Calabaza", 22841 to "Dulce de calabaza",
-        11605 to "Galleta de Murciélago", 9000110 to "Paquete de entrenamiento", 9000108 to "Paquete de subida de nivel", 9000109 to "Paquete completo de farmeo")
+        11605 to "Galleta de Murciélago", GALLETA to "Galleta de jengibre", 9000110 to "Paquete de entrenamiento", 9000108 to "Paquete de subida de nivel", 9000109 to "Paquete completo de farmeo")
 
     fun nombre(item: Int): String = NOMBRES[item] ?: "objeto $item"
 
@@ -67,6 +77,7 @@ object BonoDeExp {
         BONO_HORA -> ESTADOS_BASE + ESTADOS_CLASE
         BONO_DANO -> setOf(ESTADO_DANO)
         in COMIDAS -> setOf(ESTADO_COMIDA)
+        GALLETA -> setOf(ESTADO_GALLETA)
         else -> emptySet()
     }
 
@@ -76,7 +87,7 @@ object BonoDeExp {
         MANUAL_CLASE -> "+50 % de EXP de clase por 6 h"
         BONO_HORA -> "+50 % de EXP de base y de clase por 1 h"
         BONO_DANO -> "+5 % de daño a los monstruos por 1 h"
-        in COMIDAS -> "+20 % de EXP de base por 30 min"
+        in COMIDAS, GALLETA -> "+20 % de EXP de base por 30 min"
         else -> "trae los dos manuales de experiencia"
     }
 
@@ -85,10 +96,11 @@ object BonoDeExp {
     /**
      * Lo que conviene usar ahora en [lugar] (null = no está donde más EXP da: nada), el primero que falte con uno en la mochila: el bono de
      * EXP de base (en la plaza la Bonificación de 1 hora, en el mapa el manual de 6 h; si no hay manual suelto, se abre un paquete), el de
-     * clase, la comida de Halloween y la Bonificación de Daño. [baseSirve] / [claseSirve]: la EXP de base o de clase todavía sube.
-     * [pausados]: los objetos que no se intentan ahora (no se vio su bono).
+     * clase, la comida de Halloween, la Galleta de jengibre (hasta el [GALLETA_HASTA_MS]) y la Bonificación de Daño. [baseSirve] /
+     * [claseSirve]: la EXP de base o de clase todavía sube. [pausados]: los objetos que no se intentan ahora (no se vio su bono).
      */
-    fun queUsar(bolsa: List<EnMochila>, activos: Set<Int>, lugar: Lugar?, baseSirve: Boolean, claseSirve: Boolean, pausados: Set<Int> = emptySet()): EnMochila? {
+    fun queUsar(bolsa: List<EnMochila>, activos: Set<Int>, lugar: Lugar?, baseSirve: Boolean, claseSirve: Boolean, pausados: Set<Int> = emptySet(),
+                ahora: Long = System.currentTimeMillis()): EnMochila? {
         lugar ?: return null
         if (!baseSirve && !claseSirve) return null
         fun uno(id: Int) = if (id in pausados) null else suelto(bolsa, id)
@@ -106,6 +118,7 @@ object BonoDeExp {
             if (MANUAL_CLASE !in pausados && suelto(bolsa, MANUAL_CLASE) == null) paquete()?.let { return it }
         }
         if (baseSirve && ESTADO_COMIDA !in activos) COMIDAS.firstNotNullOfOrNull { uno(it) }?.let { return it }
+        if (baseSirve && ESTADO_GALLETA !in activos && ahora < GALLETA_HASTA_MS) uno(GALLETA)?.let { return it }
         if (ESTADO_DANO !in activos) uno(BONO_DANO)?.let { return it }
         return null
     }
@@ -114,10 +127,10 @@ object BonoDeExp {
      * Le conviene cazar donde más EXP da (v1.264, para el autopiloto): tiene un bono de EXP puesto que todavía suma, o un objeto de EXP
      * (o un paquete con los manuales) que usaría ahí. La Bonificación de Daño sola no cuenta.
      */
-    fun quiereMasExp(bolsa: List<EnMochila>, activos: Set<Int>, baseSirve: Boolean, claseSirve: Boolean): Boolean {
-        if (baseSirve && (activos.any { it in ESTADOS_BASE } || ESTADO_COMIDA in activos)) return true
+    fun quiereMasExp(bolsa: List<EnMochila>, activos: Set<Int>, baseSirve: Boolean, claseSirve: Boolean, ahora: Long = System.currentTimeMillis()): Boolean {
+        if (baseSirve && (activos.any { it in ESTADOS_BASE } || ESTADO_COMIDA in activos || ESTADO_GALLETA in activos)) return true
         if (claseSirve && activos.any { it in ESTADOS_CLASE }) return true
-        val o = queUsar(bolsa, activos, Lugar.MAPA, baseSirve, claseSirve) ?: return false
+        val o = queUsar(bolsa, activos, Lugar.MAPA, baseSirve, claseSirve, ahora = ahora) ?: return false
         return o.itemId != BONO_DANO
     }
 
@@ -186,7 +199,7 @@ object BonoDeExp {
                 return false
             }
             val pausados = pausas.filterValues { it > ahora }.keys
-            val o = queUsar(bolsa, activos, lugar, baseSirve, claseSirve, pausados) ?: return false
+            val o = queUsar(bolsa, activos, lugar, baseSirve, claseSirve, pausados, ahora) ?: return false
             if (!usar(o)) return false
             esperando = o.itemId; usadoEn = ahora; antes = cuantos(bolsa, o.itemId); activosAntes = activos.toSet()
             val quedan = if (antes - 1 <= 0) "era el único" else "me quedan ${antes - 1}"

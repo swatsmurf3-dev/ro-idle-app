@@ -11426,3 +11426,148 @@ Esto ya estaba bien y no cambia:
     `01g-personaje-de-otro-grupo`.
 - «Pruebas» en la rama, la corrida 50452673954 (con la v1.291 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
+
+## La Galleta de jengibre, la Torre al día y el mineral primero (v1.293, 19-dic-2026)
+
+**Pedido** (Angel, sobre el estudio del juego, `ESTUDIO_DEL_JUEGO.md` 1.1, 1.2 y 1.4): «Sí, haz la Galleta y la Torre; compra primero el
+mineral».
+
+### 1. La Galleta de jengibre
+
+**En el juego** (la página de la Navidad en la wiki):
+- Da +20 % de EXP de base por 30 min. Su estado es el 1935, «Galleta de jengibre».
+- Se come una a la vez: la segunda se rechaza y no se gasta.
+- Su tiempo corre aunque no estés cazando, y el bot del juego no la come («O Bot não usa o Biscoito»).
+- Solo se come hasta el 10-ene. Queda atada al personaje.
+- Llega 1 por día con la segunda parte del Contrato del día. La Tienda de Campanas vende 3 por día, a 15 Campanas.
+- En la mochila, el juego en español la llama «Galleta bien horneada», igual que la galleta común (538). La app la reconoce por su
+  número, el 12232.
+
+**La app** (`BonoDeExp`):
+- La Galleta es un objeto de EXP más. La come donde más EXP da: adentro de la Plaza de EXP o en el mapa que eligió el autopiloto.
+- La come si no tiene su bono puesto, si la EXP de base todavía sube y hasta el 10-ene a la medianoche de Brasilia.
+- Va después del manual de experiencia y de la comida de Halloween, y antes de la Bonificación de Daño.
+- Con una en la mochila, o con su bono puesto, el autopiloto lleva al mapa que más EXP da, como con los manuales.
+- En Actividad: «Galleta de jengibre: lo uso en Campos de Prontera, el que más EXP da (+20 % de EXP de base por 30 min; me quedan 2).» y
+  «Galleta de jengibre: bono puesto (+20 % de EXP de base por 30 min).».
+
+### 2. La Torre sin Fin: las dos reglas viejas
+
+**En el juego:**
+- Desde la 1.2.0 (18-dic), cada piso dura 20 min (eran 12) y la subida entera, 1 h 30 min. Si se acaba el tiempo del piso, el piso
+  empieza de nuevo.
+- Desde la 1.1.18 (16-dic), las entradas van por semana. Cada personaje tiene 2 gratis, 2 con el boleto y 1 por zeny, y vuelven el
+  lunes a las 00:00 de Brasilia.
+- El cliente decide si van por día o por semana con `regras.limite`: «semana» es por semana; sin él, por día
+  (`definirOPeriodoDaTorre`).
+
+**Lo que cambia en la app:**
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Un piso que no sale | Salía a los 30 min en el mismo piso. Con los pisos de 12 min eran dos intentos y medio; con los de 20, salía a mitad del segundo | Sale a los 45 min: dos intentos enteros y 5 min de margen (`Torre.PISO_TRABADO_MS`). Que el piso empiece de nuevo no reinicia la cuenta |
+| Sin los pisos del servidor | Salía tras 10 min sin derrotar ningún monstruo | Tras un piso entero, 20 min |
+| Por día o por semana | Lo sacaba de `gratisPorDia` o `gratisPorSemana`, y no leía `limite` | Lee `regras.limite` como el cliente. Sin `limite`, lo de antes |
+| Tras reiniciarse la app | Hasta ver la ventana contaba por día. Por semana, al día siguiente de subir podía subir otra vez | Al llegar la ventana vuelve a mirar si la semana ya está hecha. Si está hecha, no sube |
+
+- Por semana, la app sube una vez y la segunda gratis queda para ti, como decía la v1.264. Los textos dicen «de esta semana» y «el
+  lunes».
+- En Actividad:
+  - «Torre: llevo 45 min sin pasar el piso 7 (dos intentos de 20 min); salgo de la Torre.»;
+  - si el líder ya está en Alberta y la ventana dice que la semana está hecha: «Torre: la subida de esta semana ya está hecha; la segunda
+    gratis queda para ti. Vuelvo a cazar a …».
+- Los comentarios del código quedan al día: 2 gratis por semana, amenaza de 15 a 100 millones de zeny por jugador, 20 min por piso,
+  1 h 30 min por subida.
+
+### 3. La Tienda de Campanas: el mineral primero (decisión 12)
+
+**En el juego:**
+- La ventana de la Navidad tiene la Colección, con 12 objetos sin atributos, y la Tienda de Campanas, con objetos de juego y un límite
+  por cuenta:
+
+| Objeto | Campanas | Límite |
+|---|---|---|
+| 100 Oridecon de la Cuenta | 150 | 5 en el evento |
+| 100 Elunium de la Cuenta | 150 | 5 en el evento |
+| Sello de Runa | 100 | 5 en el evento |
+| Boleto de la Plaza de EXP | 250 | 3 en el evento |
+| Boleto de la Plaza de MVP | 350 | 2 en el evento |
+| Moneda de MVP | 675 | 2 en el evento |
+| Galleta de jengibre | 15 | 3 por día |
+
+- Todo se compra con el mismo pedido (`trocar` con la clave), llega por el correo y se paga hasta el 10-ene.
+- El servidor manda la tienda en el mismo bloque que la Colección: `lojaDeSinos` y, para la Galleta, `loja`.
+- Si `partes.loja.ligada` es false, no se compra nada, ni en la Colección: «A loja está em pausa. Seus Sinos estão guardados.».
+
+**La app** (`CampanasDeLutie`) compra una cosa a la vez, en este orden:
+1. **El mineral**, el Oridecon o el Elunium de la Cuenta. Lo reconoce por su número (9000124 y 9000125) o por el nombre. Compra el que
+   más quede por comprar, así que van alternados.
+   - Si no alcanzan las Campanas, las guarda para el mineral. Lo dice una vez por saldo.
+2. **La Galleta**, si se va a comer: la EXP de base todavía sube, hay menos de 3 sin comer en la mochila y todavía se come. Compra
+   hasta 3 por día.
+3. **La Colección**: el objeto más barato, como antes.
+
+- No compra los boletos, las Monedas de MVP ni el Sello de Runa: los boletos y las Monedas esperan las decisiones 14 y 15, y la app no
+  resortea runas.
+- Con la tienda en pausa, no compra nada y no pide la Colección.
+- En Actividad:
+  - «Navidad: compro 100 Oridecon de la Cuenta por 150 Campanas en la Tienda de Campanas (tengo 400; van 1 de 5).»;
+  - «Navidad: compré 100 Oridecon de la Cuenta; llega por el correo.»;
+  - «Navidad: guardo las Campanas para el mineral de la Tienda de Campanas (tengo 100; el próximo cuesta 150).»;
+  - «Navidad: compro una Galleta de jengibre por 15 Campanas en la Tienda de Campanas (tengo 60; hoy van 1 de 3).».
+- Cuando el juego dice que no:
+
+| Por qué | Qué hace la app |
+|---|---|
+| Llegó al límite del evento | No lo pide más: «(ya compré todas las del evento)» |
+| Ya compró las Galletas de hoy | Vuelve a medianoche de Brasilia: «(ya compré las de hoy)» |
+| La tienda está en pausa | Lo vuelve a mirar en 6 h (antes, nunca) |
+| Faltan Campanas | Lo vuelve a intentar cuando cambia el saldo |
+| Otra cosa, como el correo lleno | Lo vuelve a intentar en 30 min. Un mineral rechazado por eso no frena las demás compras mientras espera |
+
+- El mineral cuesta 1.500 Campanas por cuenta: unos 4 o 5 días de contratos completos (350 por día). Después siguen las Galletas y la
+  Colección.
+
+### Lo que queda (para Angel)
+
+- **Las Galletas de la tienda esperan al mineral.** Mientras falte mineral, solo se come la del contrato, 1 por día. Es el orden que
+  aprobaste («compra primero el mineral»). Si prefieres comprar las Galletas antes, dímelo: son 45 Campanas por día.
+- **La Torre por semana.** La app sube una vez por semana y la segunda gratis queda para ti. Si quieres que use las dos, dímelo.
+- **Sin comprobar.** Falta ver en vivo:
+  - el número y el nombre que manda el servidor para el mineral. Si no fueran ni el 9000124 o el 9000125 ni dijeran «Oridecon» o
+    «Elunium», la app no lo reconocería y seguiría como si no hubiera mineral: Galletas y Colección;
+  - el `limite` de la Torre.
+
+### Comprobar en vivo
+
+- Con Campanas, en Actividad: «Navidad: compro 100 Oridecon de la Cuenta …» o «Navidad: guardo las Campanas para el mineral …». Al
+  retirar el correo, el Oridecon de la Cuenta en la mochila.
+- Con una Galleta en la mochila, cazando en el mapa de más EXP: «Galleta de jengibre: lo uso en …» y «… bono puesto …». En los estados
+  del personaje, el ícono de la Galleta.
+- Torre, en el diagnóstico: después de subir, «la subida de esta semana ya está hecha».
+
+### Comprobado
+
+- `GalletaDeJengibreV293Test` (núcleo, 6 pruebas):
+  - el número, el estado, el nombre y el efecto de la Galleta;
+  - se come donde más EXP da y sin su bono puesto;
+  - va después del manual y antes de la Bonificación de Daño, y solo hasta el 10-ene;
+  - con su bono puesto, el autopiloto quiere el mapa de más EXP;
+  - la come y espera a ver su bono.
+- `TorreV293Test` (núcleo, 6 pruebas):
+  - los pisos de 20 min y la salida a los 45;
+  - `regras.limite` como el cliente («semana» por semana, otro por día, sin él lo de antes);
+  - otro piso vuelve a contar desde cero;
+  - sin los pisos del servidor, sale tras un piso entero sin derrotar nada;
+  - con la semana hecha, el líder no la inicia y lo dice.
+- `TorreTest.porSemanaSubeUnaVezAunqueSeReinicieLaApp`: por semana, tras reiniciarse la app, no vuelve a subir al día siguiente.
+- `NatalDeLutieV293Test` (núcleo, 9 pruebas):
+  - lee la tienda y la Galleta como el cliente;
+  - el mineral primero, el que más quede por comprar, y sin Campanas para él las guarda;
+  - sin mineral, la Galleta que se come y después la Colección;
+  - no compra los boletos, la Moneda ni el Sello;
+  - lo que hace con cada rechazo: la Galleta de hoy agotada vuelve mañana, el mineral que llegó al límite no se pide más y el rechazado
+    por otra cosa no traba lo demás;
+  - con la tienda en pausa no compra nada.
+- Siguen bien las de antes: `NatalDeLutieV286Test`, `TorreNatalV286Test`, `BonoDeExpV264Test` y `TorreTest`.
+- El núcleo entero: 240 archivos de prueba, 1.444 pruebas, todas bien.

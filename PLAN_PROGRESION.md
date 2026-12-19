@@ -864,11 +864,14 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 - **10.13 Lo que el juego tiene y la app no usa, estudiado el 19-dic** (sin versión: estudio; Angel: «investigar, comprender y aprender
   todo sobre el juego, lo que no estamos usando, lo que no sabemos como usar aún»). Está en `ESTUDIO_DEL_JUEGO.md`. Lo que salió, por
   lo que daría:
-  1. la Tienda de Campanas: 500 Oridecon y 500 Elunium de la Cuenta por cuenta, por 1.500 Campanas, hasta el 10-ene. Hoy las Campanas
-     se van a la Colección, que no da atributos (decisión 12);
+  1. ✓ v1.293 · la Tienda de Campanas: 500 Oridecon y 500 Elunium de la Cuenta por cuenta, por 1.500 Campanas, hasta el 10-ene. Las
+     Campanas se iban a la Colección, que no da atributos (decisión 12). Ahora van primero al mineral, después a las Galletas y a la
+     Colección;
   2. el cambio a la 2.ª clase en el nivel de clase 50: 10 niveles de habilidad más hasta renacer, sin atrasar el renacer (decisión 13);
-  3. la Galleta de jengibre: ya llega 1 por día con el contrato y no se come (la propuesta de la v1.288), hasta el 10-ene;
-  4. la Torre: la salida a los 30 min en un piso, que ahora dura 20 min, y el límite semanal que la app no lee;
+  3. ✓ v1.293 · la Galleta de jengibre: ya llega 1 por día con el contrato y no se comía (la propuesta de la v1.288), hasta el 10-ene.
+     Ahora la app la come donde más EXP da;
+  4. ✓ v1.293 · la Torre: la salida a los 30 min en un piso, que ahora dura 20 min (ahora, a los 45: dos intentos enteros), y el límite
+     semanal que la app no leía (ahora lee `regras.limite`, como el cliente);
   5. «Desaprender» en la ventana de Habilidades, si el servidor lo tiene encendido: arreglaría a KnightSkuner sin el reset;
   6. Dormir en vez de salir cuando Android cierra la app (decisión 16);
   7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
@@ -925,7 +928,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 11. **El pase, las cartas y el equipo de los otros grupos** (v1.292). Mientras una cuenta va con un grupo que no es el del autopiloto, eso
    espera; sus misiones y las del Eden sí se cazan (las lleva su líder). ¿Que la líder de cada grupo también lo cace por turnos, como el
    primero? Recomiendo que sí, después de ver en vivo dos grupos cazando.
-12. **La Tienda de Campanas** (hasta el 10-ene; `ESTUDIO_DEL_JUEGO.md`, 1.1). Hoy la app gasta las Campanas en lo más barato de la
+12. ✓ v1.293, sí (Angel: «compra primero el mineral») · **La Tienda de Campanas** (hasta el 10-ene; `ESTUDIO_DEL_JUEGO.md`, 1.1). Hoy la app gasta las Campanas en lo más barato de la
     Colección de Navidad, que no da atributos. ¿Cambio el orden? Primero los 5 Oridecon y los 5 Elunium de la Cuenta (1.500 Campanas
     por cuenta: 500 de cada uno, el único mineral que se compra), después las Galletas, y la Colección con lo que sobre. Recomiendo que
     sí, ya: cada canje de hoy en la Colección es mineral que no se compra.

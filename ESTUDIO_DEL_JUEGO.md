@@ -14,6 +14,9 @@ Fuentes: la copia del 19-dic de la rama `cliente-del-juego` (cliente 2.0.0-20261
 El estudio no cambia nada de la app. Sirve para leer y decidir. Nada se probó en vivo, porque esta sesión no tiene el juego: lo que
 depende de lo que manda el servidor dice «sin comprobar». Las decisiones nuevas (12 a 16) también están en `PLAN_PROGRESION.md`.
 
+**Después del estudio.** La v1.293 hizo el 1 (el mineral primero, decisión 12), el 3 (la Galleta) y el 4 (la Torre). Angel: «Sí, haz
+la Galleta y la Torre; compra primero el mineral».
+
 ---
 
 ## En corto

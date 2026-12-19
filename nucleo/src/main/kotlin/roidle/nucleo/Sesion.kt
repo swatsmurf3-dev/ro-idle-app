@@ -986,6 +986,9 @@ class Sesion(
         val g = estadoGrupo ?: return
         if (!libreParaLaTorre) return
         val d = SubidaDeTorre.diaria
+        // Hecho con el período que dijo esta ventana (v1.293): tras reiniciarse la app se cuenta por día hasta verla, y por semana la
+        // segunda gratis queda para ti.
+        if (SubidaDeTorre.hecho(ahora)) return
         val m = Torre.motivoParaNoSubir(j, miNombre, g.miembros.map { it.nombre }, ahora, lejos = true, diaria = d)
         when {
             m == null -> {
@@ -2521,10 +2524,11 @@ class Sesion(
                 val t = Leer.json(p)
                 val natal = try { org.json.JSONObject(t).let { if (NatalDeLutie.esDelNatal(it)) it else null } } catch (e: Exception) { null }
                 if (natal != null) {
-                    // La Navidad de Lutie (v1.286): lo listo se reclama y, con Campanas, se canjea la Colección.
+                    // La Navidad de Lutie (v1.286): lo listo se reclama y, con Campanas, se compra el mineral de la Tienda de Campanas,
+                    // las Galletas que se van a comer y la Colección (v1.293).
                     val paso = when (val m = NatalDeLutie.leer(natal)) {
                         is NatalDeLutie.Estado -> navidad.alEstado(m, ahora)
-                        is NatalDeLutie.Coleccion -> navidad.alColeccion(m, ahora)
+                        is NatalDeLutie.Coleccion -> navidad.alColeccion(m, ahora, mochila.cantidad(BonoDeExp.GALLETA), expBaseSirve)
                         null -> null
                     }
                     paso?.let { it.lineas.forEach { l -> linea(l) }; it.pedidos.forEach { b -> enviar(b) } }
