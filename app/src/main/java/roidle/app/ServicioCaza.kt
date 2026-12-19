@@ -6223,8 +6223,9 @@ class ServicioCaza : Service() {
                 ""
             }
         }
-        // Entregó un paso de su Historia (v1.264): ahora les toca a los acompañantes cazar el suyo, por turnos, un paso cada uno (si no, la de
-        // ella, que siempre tiene un paso más, no les dejaba turno nunca). El paso puede ser una misión de la lista (se entrega como misión).
+        // Entregó un paso de su Historia (v1.264): ahora les toca a los acompañantes, por turnos (si no, la de ella, que siempre tiene un paso
+        // más, no les dejaba turno nunca). Desde la v1.283, lo de todos: lo suyo pasa detrás de lo de ellos ([roidle.nucleo.PilotoDeMisiones.
+        // cederTurno]); lo que entrega como misión, al salir de la cola. El paso puede ser una misión de la lista (se entrega como misión).
         val pasoDeSuHistoria = Registro.historia?.actual?.id
         val entregaSuHistoria = when (paso) {
             is roidle.nucleo.PasoPiloto.AccionHistoria -> paso.acao == "receber"
@@ -6232,8 +6233,9 @@ class ServicioCaza : Service() {
             is roidle.nucleo.PasoPiloto.ElegirArma -> paso.mision == pasoDeSuHistoria
             else -> false
         }
-        if (entregaSuHistoria && roidle.nucleo.MisionesDelGrupo.turnoDeLaHistoria(p.cola))
-            Registro.anotar("Historia: ahora el grupo caza el paso de la Historia de tus acompañantes; después sigue el tuyo.")
+        if (entregaSuHistoria) p.cederTurno(roidle.nucleo.MisionesDelGrupo.PRINCIPAL, lista)?.let {
+            Registro.anotar("Historia: entregué mi paso; por turnos en el grupo, ahora le toca a $it y después sigue lo mío.")
+        }
         pilotoEstabaActivo = p.cola.isNotEmpty()
         Registro.pilotoMision = when (paso) {
             is roidle.nucleo.PasoPiloto.Cazar -> paso.mision

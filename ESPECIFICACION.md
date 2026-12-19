@@ -10685,3 +10685,53 @@ grupo y quiénes serían independientes, también quisiera poder seleccionar el 
 - Con la v1.280 y la v1.281 de `main` adentro, el núcleo ya no compilaba en GitHub («Not enough memory to run compilation», dos veces
   seguidas). Las pruebas del núcleo corren con `gradle -p nucleo`, que no lee el `gradle.properties` de la raíz: compilaba con la
   memoria mínima de Gradle. `nucleo/gradle.properties` le da la misma que a la app (2 GB, también al compilador de Kotlin).
+
+## Las misiones de todos, por turnos en el grupo (v1.283, 18-dic-2026)
+
+**Pedido** (Angel): «Necesito que cuando estén en grupo y tengan misiones se ayuden respectivamente, no solo ayuden al líder a hacer
+las de él».
+
+### Lo que pasaba
+
+Desde la v1.264, el piloto de cada acompañante ya toma sus misiones, y lo que hay que cazar entra en el piloto de la principal como «… (de
+Bruma)»: el grupo va a ese mapa y lo que matan cuenta para todos. Pero entraba **al final de la cola**, y el piloto hace la cola en
+orden. La principal toma misiones sola (la Historia, el Prólogo, los contratos del Tablón, las de habilidad), así que casi siempre tenía
+otra delante: el grupo le hacía las suyas y las de los demás esperaban. Solo la Historia iba por turnos (un paso cada uno, v1.264).
+
+### Qué cambia
+
+- **Por turnos, una misión de cada uno.** Cuando alguien entrega una misión (o un paso de su Historia), lo que le queda pasa detrás de lo
+  de los demás. El grupo sigue con la del siguiente, después con la del otro y vuelve a la principal: la principal, Bruma, Lumen, la
+  principal…
+- Vale para la principal y para cada acompañante que va en el grupo, con lo que elegiste tú y con lo que toma solo su piloto.
+- **Lo que tienen en común se hace junto, como antes**: la misión de un acompañante que la principal también tiene va pegada detrás de
+  la de ella, y lo que caza el grupo en ese mapa cuenta para los dos.
+- **No se mueve**:
+  - la prueba de clase (la de la principal y la de cada acompañante) sigue primero: cambiar de clase es lo que más sube;
+  - lo de relleno (la Jornada, los contratos que se repiten) sigue para cuando no hay otra cosa.
+- Si nadie más tiene algo en la cola, no cambia nada.
+- En Actividad: «Piloto: por turnos en el grupo, ahora le toca a «Encargo (de Bruma)».» y, al entregar un paso de la Historia de la
+  principal: «Historia: entregué mi paso; por turnos en el grupo, ahora le toca a … y después sigue lo mío.».
+- En Ajustes, la explicación de «Juntos en grupo» lo dice: «el grupo caza lo de las misiones de todos, por turnos: una de cada uno».
+
+### Cómo
+
+- `MisionesDelGrupo.dueno(id)`: de quién es cada cosa de la cola de la principal (la principal o la ranura de «grupo:ranura:…»).
+- `MisionesDelGrupo.cederTurno(cola, dueño, mueve)`: lo de ese dueño que se mueve pasa, en su orden, detrás de lo último de los demás.
+  Reemplaza a `turnoDeLaHistoria`, que solo movía la Historia de la principal.
+- `PilotoDeMisiones.cederTurno(dueño, lista)`: con lo que no se mueve (relleno, pruebas de clase) y lo que toca ahora en palabras.
+- El piloto de la principal cede el turno cuando la primera de la cola sale (entregada, o la del acompañante ya no viene porque terminó
+  su paso). El servicio lo cede al entregar un paso de la Historia de la principal (la Historia no sale de la cola: tiene otro paso).
+
+### Lo que queda para Angel
+
+- El turno es por misión entregada: una misión larga (cazar 300) ocupa su turno entero. Se podría poner un tiempo por turno.
+- Elegir primero el mapa donde avanzan varias misiones a la vez (de distintos) sería otra mejora.
+
+### Comprobado
+
+- `TurnosDelGrupoV283Test` (núcleo): de quién es cada una; una misión cada uno por turnos (la principal, Bruma, Lumen y la principal otra
+  vez); sin nadie más o ya detrás, nada cambia; la prueba de clase y lo de relleno no se mueven; el piloto de la principal pasa a la de
+  Bruma al entregar la suya (y avisa) y vuelve a la suya cuando la de Bruma queda hecha; al entregar un paso de la Historia, lo de la
+  principal pasa detrás.
+- `MisionesDelGrupoV264Test` (la Historia por turnos) con `cederTurno`: el mismo orden que antes.

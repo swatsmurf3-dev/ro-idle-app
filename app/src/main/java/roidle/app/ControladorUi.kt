@@ -882,7 +882,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     private fun explicacionDeModo(m: roidle.nucleo.ModoDeJuego): String = when (m) {
         roidle.nucleo.ModoDeJuego.JUNTOS -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo " +
-            "caza lo de las misiones de todos. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
+            "caza lo de las misiones de todos, por turnos: una de cada uno. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
         roidle.nucleo.ModoDeJuego.CADA_UNO -> "Cada cuenta juega sola, sin grupo: elige su mapa (si se puede, uno distinto del de tus otras cuentas), " +
             "hace sus misiones con su propio piloto, su prueba de clase y sus cursos del Eden, mejora su equipo y va sola a la tienda. Con sus " +
             "interruptores encendidos, también busca las piezas de su build, las cartas que le faltan a su cuenta y su Pase de Batalla, él solo " +

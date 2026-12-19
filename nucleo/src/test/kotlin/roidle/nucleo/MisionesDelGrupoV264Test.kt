@@ -136,8 +136,8 @@ class MisionesDelGrupoV264Test {
         MisionesDelGrupo.insertar(cola, "grupo:0:historia")
         MisionesDelGrupo.insertar(cola, "grupo:1:historia")
         assertEquals(listOf(h, "grupo:0:historia", "grupo:1:historia", "e1"), cola)
-        // La principal recibió su paso: les toca a ellos.
-        assertTrue(MisionesDelGrupo.turnoDeLaHistoria(cola))
+        // La principal recibió su paso: les toca a ellos (desde la v1.283, con [MisionesDelGrupo.cederTurno], lo de todos).
+        assertTrue(MisionesDelGrupo.cederTurno(cola, MisionesDelGrupo.PRINCIPAL))
         assertEquals(listOf("grupo:0:historia", "grupo:1:historia", h, "e1"), cola)
         // El de 0 terminó su paso (sale) y vuelve con el siguiente: detrás del de ella.
         cola.remove("grupo:0:historia"); MisionesDelGrupo.insertar(cola, "grupo:0:historia")
@@ -147,7 +147,7 @@ class MisionesDelGrupoV264Test {
         assertEquals(listOf(h, "grupo:0:historia", "grupo:1:historia", "e1"), cola)
         // Sin las de ellos (o ya detrás), no cambia nada.
         val sola = mutableListOf("grupo:0:historia", h)
-        assertFalse(MisionesDelGrupo.turnoDeLaHistoria(sola))
-        assertFalse(MisionesDelGrupo.turnoDeLaHistoria(mutableListOf(h, "e1")))
+        assertFalse(MisionesDelGrupo.cederTurno(sola, MisionesDelGrupo.PRINCIPAL))
+        assertFalse(MisionesDelGrupo.cederTurno(mutableListOf(h, "e1"), MisionesDelGrupo.PRINCIPAL))
     }
 }

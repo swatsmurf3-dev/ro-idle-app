@@ -511,6 +511,20 @@ class PilotoDeMisiones {
     private fun esEspera(p: PasoPiloto) = p is PasoPiloto.Esperar || p is PasoPiloto.Npc
 
     /**
+     * Por turnos en el grupo (v1.283, [MisionesDelGrupo.cederTurno]): [dueno] terminó su turno y lo suyo pasa detrás de lo de los demás.
+     * Lo de relleno y las pruebas de clase (la de la principal y las del grupo, que van primero) no se mueven. Devuelve lo que toca ahora
+     * (`«Cazar 20 Poring (de Bruma)»`, `la Historia`), o null si no cambió nada (nadie más tiene algo en la cola).
+     */
+    fun cederTurno(dueno: String, lista: ListaDeMisiones?): String? {
+        val misiones = lista?.misiones?.associateBy { it.id } ?: emptyMap()
+        val fija = { id: String -> misiones[id]?.let { it.origen == "marco" || it.tipo == "prueba-grupo" } == true }
+        if (!MisionesDelGrupo.cederTurno(cola, dueno) { id -> id !in relleno && !fija(id) }) return null
+        firmeEspera = false
+        val ahora = cola.firstOrNull { it !in relleno } ?: return null
+        return if (ahora == HISTORIA) "la Historia" else "«${misiones[ahora]?.nombre ?: ahora}»"
+    }
+
+    /**
      * Una misión de un acompañante que caza el grupo junto: su curso del Eden («eden-grupo»), su prueba de clase («prueba-grupo») o, desde
      * v1.264, un paso de su Historia o una de sus misiones ([MisionesDelGrupo]). Ya trae el mapa que abre para todos.
      */
@@ -576,7 +590,11 @@ class PilotoDeMisiones {
             if (parte.isEmpty()) return primeraEspera?.let { it to true }
             if (revisadas >= parte.size) return (primeraEspera ?: PasoPiloto.Esperar("Esperando.")) to true
             val id = parte.first()
-            val r0 = pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) ?: continue
+            val r0 = pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) ?: run {
+                // Quedó hecha (o ya no está) la que tenía el turno: por turnos en el grupo (v1.283), le toca al siguiente.
+                if (!deRelleno) cederTurno(MisionesDelGrupo.dueno(id), lista)?.let { avisos += "por turnos en el grupo, ahora le toca a $it." }
+                null
+            } ?: continue
             // Lo de relleno en un mapa que se deja por ahora ([vetarRelleno]; un contrato ya aceptado sigue en la cola): espera su turno.
             val r = if (deRelleno && r0 is PasoPiloto.Cazar && rellenoVetado(r0.mapa, ahora)) {
                 val n = lista.misiones.firstOrNull { it.id == id }?.nombre ?: id

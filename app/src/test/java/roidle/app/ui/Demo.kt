@@ -294,7 +294,7 @@ object Demo {
     /** Cómo juegan tus cuentas (v1.269): [elegido] 0 juntos · 1 cada uno por su cuenta · 2 solo la principal. */
     fun modoDeJuego(elegido: Int) = ModoDeJuegoVista(elegido, roidle.nucleo.ModoDeJuego.entries.map { it.texto }, when (elegido) {
         0 -> "Tus acompañantes van con la principal en un grupo del juego: siguen al líder, se reparten la EXP y el grupo caza lo de las misiones " +
-            "de todos. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
+            "de todos, por turnos: una de cada uno. Abajo, en «Tu grupo», eliges quién va en el grupo y quién juega por su cuenta, y cómo se llama el grupo."
         1 -> "Cada cuenta juega sola, sin grupo: elige su mapa, hace sus misiones con su propio piloto, mejora su equipo, busca sus piezas, sus cartas y su pase, y va sola a la tienda. " +
             "Para que algunos jueguen juntos, ponlos en el grupo abajo, en «Tu grupo»."
         else -> "Solo se conecta tu principal; tus acompañantes quedan guardados, sin conectarse."
