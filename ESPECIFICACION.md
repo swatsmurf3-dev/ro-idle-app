@@ -10885,4 +10885,5 @@ con «Los Pibes 2» (3 pedidos); probó antes con «Los Pibes», «Arkan»») o,
   rechazado; qué dice sin grupo; con la principal en el navegador, el nombre elegido y la invitación que no se reconoce; y contra un servidor
   de grupos de mentira, el grupo se arma con el nombre del líder ocupado por un grupo viejo y con el nombre elegido ocupado por otro jugador.
 - `TuGrupoV282Test`, `GrupoV268Test`, `GrupoTest`, `RevisionGrupoTest`, `InvitacionesDeGrupoTest`, `CadaUnoV269Test` y las demás del
-  grupo, igual. El núcleo entero: 228 archivos de prueba, 1.364 pruebas, todas bien.
+  grupo, igual. El núcleo entero, con la v1.283 y la v1.284 de `main` adentro: 230 archivos de prueba, 1.378 pruebas, todas bien.
+- «Pruebas» en la rama: núcleo, app (pantallas y Robolectric), capturas y el APK, todo bien.
