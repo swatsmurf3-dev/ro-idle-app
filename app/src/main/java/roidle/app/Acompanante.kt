@@ -46,13 +46,19 @@ class Acompanante(val ranura: Int) {
     @Volatile var numeroDeGrupo: Int? = null
     @Volatile var lideraGrupo = false
     @Volatile var sigueA: Int? = null
-    /** Va en un grupo que lleva una de tus acompañantes (v1.292): lo lleva ella o sigue a otra. */
-    val enOtroGrupo: Boolean get() = lideraGrupo || sigueA != null
+    /**
+     * La que lleva su grupo es otra de tus acompañantes y la juegas a mano (v1.306): su nombre. La sigue como a la principal en el navegador
+     * (su coordinador de grupo la lleva a su mapa y canal, y sigue en el grupo del juego) y no elige mapa ni hace sus misiones. Antes jugaba
+     * sola y salía del grupo del juego: el grupo se deshacía. Lo pone el servicio.
+     */
+    @Volatile var liderAMano: String? = null
+    /** Va en un grupo que lleva una de tus acompañantes (v1.292): lo lleva ella o sigue a otra (v1.306: también a la que juegas a mano). */
+    val enOtroGrupo: Boolean get() = lideraGrupo || sigueA != null || liderAMano != null
     /**
      * Elige su mapa y lleva lo suyo (v1.292): juega sola o lleva un grupo que no es el de la cuenta del lugar 0. La que sigue a otra de tus
-     * cuentas no: va a donde la lleva su líder ([sigueA]), y su mapa y sus cálculos son los de su grupo.
+     * cuentas no: va a donde la lleva su líder ([sigueA], o [liderAMano] si la juegas a mano), y su mapa y sus cálculos son los de su grupo.
      */
-    val eligeSuMapa: Boolean get() = independiente && sigueA == null
+    val eligeSuMapa: Boolean get() = independiente && sigueA == null && liderAMano == null
     /** Llevando su grupo (v1.292): quién falta en él y por qué, y por qué todavía no lo tiene en el juego (para su tarjeta y el diagnóstico). */
     @Volatile var faltanEnSuGrupo: List<String> = emptyList()
     @Volatile var porQueNoHaySuGrupo = ""

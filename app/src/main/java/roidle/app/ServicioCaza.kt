@@ -551,12 +551,13 @@ class ServicioCaza : Service() {
                 paso("el cambio de clase") { cambioDeClaseAcompanante(c) }
                 // Jugando por su cuenta (v1.269) o llevando otro de tus grupos (v1.292), sus cursos del Eden y sus misiones los hace su piloto
                 // (también lo de cazar). La que sigue a otra de tus acompañantes, como con el grupo de la app: su líder los caza con ella.
-                paso("el Eden") { if (c.a.independiente && c.a.sigueA == null) edenPorSuCuenta(c) else edenAcompanante(c) }
+                paso("el Eden") { if (c.a.eligeSuMapa) edenPorSuCuenta(c) else edenAcompanante(c) }
                 // Por su cuenta, lo que su piloto toma solo (v1.275); con el grupo, lo de su líder ([misionesAcompanante]).
-                paso("sus misiones solas") { if (c.a.independiente && c.a.sigueA == null) planDeMisionesPorSuCuenta(c) }
+                paso("sus misiones solas") { if (c.a.eligeSuMapa) planDeMisionesPorSuCuenta(c) }
                 paso("sus misiones") {
                     val suyo = suLider(c)
-                    if (suyo != null) misionesAcompanante(c, suyo) else if (c.a.independiente) misionesPorSuCuenta(c) else misionesAcompanante(c)
+                    if (suyo != null) misionesAcompanante(c, suyo) else if (c.a.liderAMano != null) misionesConLiderAMano(c)
+                    else if (c.a.independiente) misionesPorSuCuenta(c) else misionesAcompanante(c)
                 }
                 paso("lo que se hace solo") { misionesSolas(c.sesion, c.a.misiones, c.a.paso, "[${c.a.quien()}] ", c.a.piloto.cola) }
                 paso("seguir al líder") {
@@ -567,6 +568,8 @@ class ServicioCaza : Service() {
                     val otroPapel = actualizarPapel(c)
                     if (indep != c.a.independiente) cambioPorSuCuenta(c, indep) else if (otroPapel) cambioDeGrupo(c)
                     suLider(c)?.let { l -> seguirASuLider(c, l); return@paso }
+                    // La que lleva su grupo la juegas a mano (v1.306): la sigue como a la principal en el navegador, sin salir del grupo.
+                    if (c.a.liderAMano != null) { seguirALiderAMano(c); return@paso }
                     if (indep) {
                         c.a.porSuCuenta = true
                         c.a.aparte = null
@@ -812,9 +815,13 @@ class ServicioCaza : Service() {
         // Los que cazan aparte por el nivel (v1.200) y los que juegan por su cuenta o en otro de tus grupos (v1.269, v1.292): salen del grupo y
         // el líder no los invita ni los llama (hasta que vuelvan al rango o con el grupo).
         val aparte = companeros.filter { it.atrasado || it.a.independiente }.map { it.a.nombre.trim() }.filter { it.isNotBlank() && !it.equals(lider, true) }.toSet()
+        // Las que siguen a una líder de otro de tus grupos que juegas a mano (v1.306): siguen en ese grupo (como las de la principal en el
+        // navegador). Por cada una, el número de su grupo y el nombre de su líder.
+        val conLiderAMano = companeros.mapNotNull { c -> suLiderAMano(c)?.let { c to it } }.toMap()
+        val enGruposAMano = conLiderAMano.entries.flatMap { (c, l) -> listOf(c.a.nombre.trim(), l.second) }.filter { it.isNotBlank() }.toSet()
         // De ellos, los que juegan solos (v1.287): en el diagnóstico, «juega por su cuenta» y no «caza aparte por el nivel».
-        val porSuCuenta = companeros.filter { it.a.independiente && !it.a.enOtroGrupo }.map { it.a.nombre.trim() }.filter { it.isNotBlank() }.toSet()
-        val enOtros = otrosGrupos.values.flatMap { nombres(it) }.toSet()
+        val porSuCuenta = companeros.filter { it.a.independiente && !it.a.enOtroGrupo && it !in conLiderAMano }.map { it.a.nombre.trim() }.filter { it.isNotBlank() }.toSet()
+        val enOtros = otrosGrupos.values.flatMap { nombres(it) }.toSet() + enGruposAMano
         // El nombre del grupo que elegiste (v1.282): con él lo crea el líder y lo reconocen los demás.
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres, aparte = aparte,
             nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
@@ -823,6 +830,7 @@ class ServicioCaza : Service() {
         companeros.forEach { c ->
             val quienLleva = if (c.a.lideraGrupo) c else suLider(c)?.takeIf { it.a.lideraGrupo }
             val suyos = quienLleva?.let { otrosGrupos[it] }
+            val suyaAMano = conLiderAMano[c]
             c.sesion.configDeGrupo = when {
                 // En un grupo que lleva una de tus acompañantes (v1.292): el líder es ella, con el nombre y las reglas de ese grupo. Las tuyas de
                 // fuera del grupo, aparte; las de los demás grupos, en otro grupo.
@@ -834,6 +842,17 @@ class ServicioCaza : Service() {
                     roidle.nucleo.ConfigDeGrupo(suNombre.isNotBlank(), suNombre, mios, gr.expRepartida, gr.botinComun, diferenciaEntrada = g.diferenciaEntrada,
                         aMano = aManoNombres - suNombre, aparte = fuera.filter { !it.equals(suNombre, true) }.toSet(), nombre = gr.nombre,
                         porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos))
+                }
+                // La que lleva su grupo la juegas a mano (v1.306): la siguen como a la principal en el navegador ([ConfigDeGrupo.liderExterno]: su
+                // coordinador las lleva a su mapa y canal, y no salen del grupo), con el nombre y las reglas de ese grupo. Antes jugaban solas y
+                // salían del grupo del juego («juego por mi cuenta y estoy en un grupo con…»): el grupo se deshacía.
+                suyaAMano != null -> {
+                    val (numero, suNombre) = suyaAMano
+                    val gr = r.grupo(numero)
+                    val estos = (conLiderAMano.filterValues { it.second.equals(suNombre, ignoreCase = true) }.keys.map { it.a.nombre.trim() } + suNombre)
+                        .filter { it.isNotBlank() }.toSet()
+                    roidle.nucleo.ConfigDeGrupo.conLiderAMano(suNombre, mios, gr.expRepartida, gr.botinComun, gr.nombre, estos, aManoNombres, delPrimero, enOtros,
+                        porSuCuenta, g.diferenciaEntrada)
                 }
                 c.a.independiente -> roidle.nucleo.ConfigDeGrupo(false, lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider,
                     aparte = aparte, independiente = true, nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
@@ -981,7 +1000,7 @@ class ServicioCaza : Service() {
                             soltarPrueba(cc); cc.pruebaPausadaHasta = ahoraM + 60 * 60_000L
                             val mapaNombre = Registro.datos.mapas[e.mapa]?.nombre ?: e.mapa
                             Registro.anotar("[${a.quien()}] Cambio de clase: murió 3 veces en una hora en su prueba ($mapaNombre); la dejo 1 h y sigue " +
-                                (if (a.independiente && a.sigueA == null) "con lo suyo." else "con el grupo."))
+                                (if (a.eligeSuMapa) "con lo suyo." else "con el grupo."))
                             avisar(AVISO_CLASE, "${a.nombre}: prueba en pausa", "Murió 3 veces en una hora en $mapaNombre haciendo su prueba de clase. La retoma en 1 h.")
                         }
                     } else try { alMorirAcompanante(cc, e.mapa) } catch (x: Exception) { Registro.anotar("[${a.quien()}] Muerte: ${x.message}") }
@@ -1000,7 +1019,7 @@ class ServicioCaza : Service() {
         s2.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
         // Jugando por su cuenta (v1.269), al revivir no vuelve a un mapa donde murió dos veces en una hora (ni al de una misión que su piloto
         // dejó por las muertes): va al siguiente de su última elección de mapa. Si no, adonde murió (lo de siempre).
-        s2.destinoTrasMorir = { m -> yo?.takeIf { a.independiente && a.sigueA == null }?.let { cc -> destinoPropioTrasMorir(cc, m) } }
+        s2.destinoTrasMorir = { m -> yo?.takeIf { a.eligeSuMapa }?.let { cc -> destinoPropioTrasMorir(cc, m) } }
         // El canal lo elige el líder; el acompañante solo cuando caza por su cuenta (su prueba de clase sola o sin grupo).
         s2.revisarCanales = true
         s2.alRechazarVersion = { configLeidaEn = 0L }
@@ -1338,21 +1357,75 @@ class ServicioCaza : Service() {
     }
 
     /**
-     * Pone en [c] su lugar en tus grupos (v1.292): su grupo, si lo lleva ella y a quién sigue. Si la que lo lleva no está conectada en la app,
-     * juega sola hasta que vuelva. True si cambió.
+     * Pone en [c] su lugar en tus grupos (v1.292): su grupo, si lo lleva ella y a quién sigue. Si la que lo lleva la juegas a mano, la sigue igual
+     * sin salir del grupo ([Acompanante.liderAMano], v1.306); si no está conectada en la app por otra cosa, juega sola hasta que vuelva. True si
+     * cambió.
      */
     private fun actualizarPapel(c: Companero): Boolean {
         val a = c.a
-        var n: Int? = null; var lidera = false; var sigue: Int? = null
+        var n: Int? = null; var lidera = false; var sigue: Int? = null; var suyaAMano: String? = null
         if (!liderPedido()) when (val p = papelDe(a.ranura + 1)) {
             is roidle.nucleo.TusGrupos.Papel.Lider -> { n = p.grupo; lidera = true }
+            // La que lo lleva, conectada en la app: la sigue. La que juegas a mano (v1.306): la sigue igual, como a la principal en el navegador.
             is roidle.nucleo.TusGrupos.Papel.Sigue -> if (p.lider == 0) n = p.grupo
                 else companeros.firstOrNull { it.a.ranura == p.lider - 1 && it.a.paso != Paso.DETENIDO }?.let { n = p.grupo; sigue = it.a.ranura }
+                    ?: liderAManoDe(p.lider - 1)?.let { n = p.grupo; suyaAMano = it }
             else -> Unit
         }
-        if (n == a.numeroDeGrupo && lidera == a.lideraGrupo && sigue == a.sigueA) return false
-        a.numeroDeGrupo = n; a.lideraGrupo = lidera; a.sigueA = sigue
+        if (n == a.numeroDeGrupo && lidera == a.lideraGrupo && sigue == a.sigueA && suyaAMano == a.liderAMano) return false
+        a.numeroDeGrupo = n; a.lideraGrupo = lidera; a.sigueA = sigue; a.liderAMano = suyaAMano
         return true
+    }
+
+    /**
+     * El nombre de la acompañante del lugar [ranura] si la juegas a mano (v1.306): la soltaste o entraste con su cuenta desde otro lugar (el
+     * juego la sacó de la app y está por soltarse). Null si la app la lleva o no se sabe su nombre.
+     */
+    private fun liderAManoDe(ranura: Int): String? {
+        val suya = companeros.firstOrNull { it.a.ranura == ranura }
+        if (ranura !in aMano.acompanantes && suya?.sesion?.expulsadaDesdeOtroLugar != true) return null
+        return listOf(Preferencias.nombreAMano(this, ranura), suya?.a?.nombre.orEmpty(), Credenciales.leerAcompanante(this, ranura).personaje)
+            .map { it.trim() }.firstOrNull { it.isNotBlank() && it.toIntOrNull() == null }
+    }
+
+    /**
+     * El grupo y el nombre de la líder de [c] cuando es una de tus acompañantes y la juegas a mano (v1.306), con lo que elegiste en Cuentas y
+     * grupos (no con lo que [actualizarPapel] puso en [c]: así vale también justo al soltarla). Null si no.
+     */
+    private fun suLiderAMano(c: Companero): Pair<Int, String>? {
+        if (liderPedido()) return null
+        val p = papelDe(c.a.ranura + 1) as? roidle.nucleo.TusGrupos.Papel.Sigue ?: return null
+        if (p.lider == 0 || companeros.any { it.a.ranura == p.lider - 1 && it.a.paso != Paso.DETENIDO }) return null
+        return liderAManoDe(p.lider - 1)?.let { p.grupo to it }
+    }
+
+    /**
+     * [c] sigue a la líder de su grupo, que juegas a mano (v1.306, [Acompanante.liderAMano]). Como con la principal en el navegador, a su mapa
+     * y canal la lleva su coordinador de grupo ([roidle.nucleo.ConfigDeGrupo.liderExterno]) y el grupo del juego no se toca. Aquí: el espacio
+     * de las builds de puntos del grupo (el apoyo, el de apoyo) y su tienda. No elige mapa ni hace sus misiones: el mapa lo eliges tú con
+     * la líder. Antes jugaba sola y salía del grupo del juego, y el grupo se deshacía.
+     */
+    private fun seguirALiderAMano(c: Companero) {
+        val a = c.a; val s2 = c.sesion
+        // No va con el grupo de la principal: no limita sus mapas ([Acompanante.porSuCuenta]), como la que sigue a otra de tus acompañantes.
+        a.porSuCuenta = true; a.aparte = null
+        c.atrasado = false; c.adelantado = false; c.mapaCerrado = null
+        val enSuPrueba = enSuPruebaSolo(c)
+        s2.noSeguirAlLider = enSuPrueba
+        s2.porQueNoSigo = if (enSuPrueba) "estoy en mi prueba de clase" else ""
+        elegirVaga(s2, a.claseId, apoyaConElGrupo(c), if (enSuPrueba) roidle.nucleo.VagaDePelea.Sola.POR_SU_CUENTA else null)
+        if (a.paso == Paso.CAZANDO && !s2.pruebaCanalPase && !s2.enMandado && !s2.muerto && !s2.viajando) irATiendaSiHaceFalta(c)
+    }
+
+    /**
+     * Con la líder de su grupo a mano (v1.306): su piloto espera, como el de las que siguen a la principal en el navegador (lo de cazar lo
+     * caza el grupo donde lo lleves tú).
+     */
+    private fun misionesConLiderAMano(c: Companero) {
+        val a = c.a
+        if (a.cazasDelGrupo.isNotEmpty()) a.cazasDelGrupo = emptyList()
+        a.pilotoTextos = emptyMap()
+        a.pilotoTexto = if (a.piloto.cola.isEmpty()) "" else "Su piloto espera: a su grupo lo lleva ${a.liderAMano}, que juegas a mano; para que haga lo suyo, ponla a jugar sola."
     }
 
     /** La que lleva el grupo de [c] cuando es una de tus acompañantes (v1.292); null si no sigue a ninguna. */
@@ -1405,6 +1478,7 @@ class ServicioCaza : Service() {
         return when {
             a.lideraGrupo -> "Llevo $grupo: elijo el mapa del grupo y las demás me siguen"
             a.sigueA != null -> "Voy en $grupo: sigo a ${suLider(c)?.a?.quien() ?: "su líder"}"
+            a.liderAMano != null -> "Voy en $grupo: sigo a ${a.liderAMano}, que juegas a mano (sin salir del grupo del juego)"
             !a.independiente -> "Voy en ${grupo ?: "el grupo"}: sigo a ${nombrePrincipal.ifBlank { "su líder" }}"
             a.numeroDeGrupo == null && papelDe(a.ranura + 1).let { it is roidle.nucleo.TusGrupos.Papel.Sigue } ->
                 "Juego sola: la que lleva mi grupo no está conectada en la app"
@@ -3035,7 +3109,10 @@ class ServicioCaza : Service() {
         // la de quien caza solo, con lo que ignora él (o, cazando lo de su piloto de misiones, todo menos el monstruo de la misión).
         // En un grupo que lleva una de tus acompañantes (v1.292), la de su papel en ese grupo: los papeles y los buffs entre ellas.
         val grupoPropio = suGrupo(c)
-        val separado = (c.mapaCerrado != null || c.atrasado || (a.independiente && grupoPropio == null)) && !enPrueba && !pruebaConGrupo
+        // Con la líder de su grupo a mano (v1.306): las de ese grupo que la app lleva, para los papeles (sin ella, como la principal en el
+        // navegador: el apoyo sigue de apoyo y le da Kyrie a la líder). Antes la config era la de quien caza sola y el apoyo atacaba.
+        val conLiderAMano = a.liderAMano?.let { l -> companeros.filter { it.a.liderAMano.equals(l, ignoreCase = true) && !it.atrasado && it.mapaCerrado == null } }
+        val separado = (c.mapaCerrado != null || c.atrasado || (a.independiente && grupoPropio == null && conLiderAMano == null)) && !enPrueba && !pruebaConGrupo
         val solo = enPrueba || separado
         val modoPrueba = if (solo) "solo" else if (pruebaConGrupo) "grupo" else ""
         // Al salir de la prueba se vuelve a armar su config de siempre una vez aunque el autopiloto esté apagado (si no, se quedaba
@@ -3129,9 +3206,10 @@ class ServicioCaza : Service() {
         c.configurarPronto = false; c.ultimaConfig = ahora
         val quien = a.quien()
         val conSuGrupo = grupoPropio?.takeIf { !solo }
-        val r = try { Autopiloto.calcularAcompanante(a, ranurasExternas != null && conSuGrupo == null, filtro,c.ensayoAtaquePase && filtroPase != null,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
-            enPrueba = solo, ignorarPrueba = if (enPrueba) c.ignorarPrueba else if (a.independiente) c.ignorarMision else null, atacaEnGrupo = pruebaConGrupo,
-            conSuGrupo = conSuGrupo?.map { it.a }, ignorarDelLider = conSuGrupo?.let { ignoradosDelGrupo(it.first()) }) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
+        val conLaDeAMano = conLiderAMano?.takeIf { !solo && conSuGrupo == null }
+        val r = try { Autopiloto.calcularAcompanante(a, (ranurasExternas != null && conSuGrupo == null) || conLaDeAMano != null, filtro,c.ensayoAtaquePase && filtroPase != null,Registro.paseObjetivo, c.ensayoNormalHasta > ahora,
+            enPrueba = solo, ignorarPrueba = if (enPrueba) c.ignorarPrueba else if (a.independiente && conLaDeAMano == null) c.ignorarMision else null, atacaEnGrupo = pruebaConGrupo,
+            conSuGrupo = conSuGrupo?.map { it.a } ?: conLaDeAMano?.map { it.a }, ignorarDelLider = conSuGrupo?.let { ignoradosDelGrupo(it.first()) }) } catch (e: Exception) { Registro.anotar("[$quien] No pude armar su config: ${e.javaClass.simpleName} · ${e.message}"); return }
         if (r == null) {
             if (a.falta != c.ultimaFalta) { c.ultimaFalta = a.falta; Registro.anotar("[$quien] Todavía no configuro su bot: ${a.falta}.") }
             return
@@ -3340,6 +3418,8 @@ class ServicioCaza : Service() {
             Registro.anotar("A mano: $quien se juega en el juego; la app no la reconecta hasta «Volver al automático».")
         }
         ranurasExternas?.let { ranurasExternas = it - ranura }
+        // Las de su grupo, si lo llevaba ella, la siguen igual (v1.306): su papel cambia ya, no en el segundo siguiente.
+        companeros.forEach { if (actualizarPapel(it)) cambioDeGrupo(it) }
         aplicarGrupo()
         if (sesion == null && companeros.isEmpty()) detenerTodo("Todos tus personajes están a mano en el navegador; toca «Conectar» para que la app los retome.")
     }
@@ -3355,6 +3435,8 @@ class ServicioCaza : Service() {
         ranurasExternas?.let { ranurasExternas = it + ranura }
         Registro.anotar("Vuelve al automático: reconecto a ${cuenta.personaje.ifBlank { "la cuenta ${ranura + 1}" }}.")
         if (companeros.none { it.a.ranura == ranura }) arrancarAcompanante(ranura, cuenta, config)
+        // Las de su grupo vuelven a seguirla en la app (v1.306): su papel cambia ya.
+        companeros.forEach { if (actualizarPapel(it)) cambioDeGrupo(it) }
         aplicarGrupo()
     }
 
@@ -6003,7 +6085,7 @@ class ServicioCaza : Service() {
                         soltarPrueba(c)
                         c.pruebaDeClase = paso.id; c.pilotoClase = roidle.nucleo.PilotoDeMisiones().also { it.agregar(paso.id) }; c.pruebaAccion = ""
                         Registro.anotar("[${a.quien()}] Cambio de clase: hago «${Registro.tr.texto(paso.titulo)}» para ser ${paso.destino}" +
-                            (if (a.independiente && a.sigueA == null) " (sola, como juego por mi cuenta)." else if (!a.independiente && grupoAyudaPruebas()) " (el grupo la caza conmigo)." else " (solo: el grupo no me mueve mientras tanto)."))
+                            (if (a.eligeSuMapa) " (sola, como juego por mi cuenta)." else if (!a.independiente && grupoAyudaPruebas()) " (el grupo la caza conmigo)." else " (solo: el grupo no me mueve mientras tanto)."))
                         if (c.pruebaAvisada != paso.id) { c.pruebaAvisada = paso.id; avisar(AVISO_CLASE, "${a.nombre}: prueba de clase", "Hace «${Registro.tr.texto(paso.titulo)}» para ser ${paso.destino}.") }
                     }
                     // Su piloto se quedó sin la prueba (una lista a medias la quitó): se vuelve a poner. Antes quedaba sin nada que
@@ -6014,7 +6096,7 @@ class ServicioCaza : Service() {
                     p.soloEspera -> {
                         soltarPrueba(c); c.pruebaPausadaHasta = ahora + 10 * 60_000L
                         Registro.anotar("[${a.quien()}] Cambio de clase: «${paso.titulo}» no avanza (${Registro.cambioDeClase[a.nombre.lowercase()]?.removePrefix("Prueba: ") ?: "espera"}); " +
-                            (if (a.independiente && a.sigueA == null) "sigo con lo mío" else "vuelvo con el grupo") + " 10 min y lo reintento.")
+                            (if (a.eligeSuMapa) "sigo con lo mío" else "vuelvo con el grupo") + " 10 min y lo reintento.")
                     }
                 }
             }
@@ -6027,10 +6109,10 @@ class ServicioCaza : Service() {
                 val ahora = System.currentTimeMillis()
                 if (c.esperaClaseDesde == 0L) c.esperaClaseDesde = ahora
                 else if (ahora - c.esperaClaseDesde > 180_000) { soltarPrueba(c); c.esperaClaseDesde = 0L; Registro.anotar("[${a.quien()}] Cambio de clase: ${paso.texto} " +
-                    (if (a.independiente && a.sigueA == null) "Sigo con lo mío mientras tanto." else "Vuelvo con el grupo mientras tanto.")) }
+                    (if (a.eligeSuMapa) "Sigo con lo mío mientras tanto." else "Vuelvo con el grupo mientras tanto.")) }
             }
             // Terminó o ya no toca: vuelve con el grupo.
-            else -> if (c.pruebaDeClase != null) { soltarPrueba(c); Registro.anotar("[${a.quien()}] Cambio de clase: " + (if (a.independiente && a.sigueA == null) "sigo con lo mío." else "vuelvo con el grupo.")) }
+            else -> if (c.pruebaDeClase != null) { soltarPrueba(c); Registro.anotar("[${a.quien()}] Cambio de clase: " + (if (a.eligeSuMapa) "sigo con lo mío." else "vuelvo con el grupo.")) }
         }
         if (c.pilotoClase != null) pilotearPruebaAcompanante(c)
     }
@@ -7041,7 +7123,7 @@ class ServicioCaza : Service() {
         }
         // Con un grupo que lleva otra de tus acompañantes (v1.292): cuenta como una muerte del grupo en el mapa de su líder (el que lo elige).
         if (conSuLider(c)) { suLider(c)?.let { l -> muertePorSuCuenta(l, roidle.nucleo.Lugar.base(mapa), c) }; return }
-        if (c.a.independiente && c.a.sigueA == null) { muertePorSuCuenta(c, roidle.nucleo.Lugar.base(mapa)); return }
+        if (c.a.eligeSuMapa) { muertePorSuCuenta(c, roidle.nucleo.Lugar.base(mapa)); return }
         if (!c.atrasado && c.mapaCerrado == null) return
         val ahora = System.currentTimeMillis()
         val l = c.muertesAparte.getOrPut(mapa) { ArrayList() }
@@ -7371,7 +7453,7 @@ class ServicioCaza : Service() {
          * él. «Ir a cazar aquí» y «Cazar este objeto» no lo sacan de ahí: el grupo lo vuelve a llevar con el líder.
          */
         fun liderQueLoMueve(ranura: Int): String? = instancia?.companeros?.firstOrNull { it.a.ranura == ranura }
-            ?.takeIf { c -> !c.a.independiente || c.a.sigueA != null }?.sesion?.configDeGrupo?.takeIf { it.activo && it.lider.isNotBlank() }?.lider
+            ?.takeIf { c -> !c.a.eligeSuMapa }?.sesion?.configDeGrupo?.takeIf { it.activo && it.lider.isNotBlank() }?.lider
 
         /** Desde la pantalla: una orden a un acompañante (en el hilo de las sesiones). Devuelve false si no está. */
         fun ordenAcompanante(ranura: Int, accion: (Sesion) -> Unit): Boolean {
@@ -7465,7 +7547,7 @@ class ServicioCaza : Service() {
          */
         fun viajeManualAcompanante(ranura: Int, mapa: String): Boolean = hayAcompanante(ranura) && enServicio { i ->
             val c = i.companeros.firstOrNull { it.a.ranura == ranura } ?: return@enServicio
-            if (!c.a.independiente || c.a.sigueA != null) return@enServicio
+            if (!c.a.eligeSuMapa) return@enServicio
             c.cambioPropioEn = System.currentTimeMillis(); c.destinoPropio = mapa
             c.a.mapaPropuesto = null; c.moverA = null; c.propuestaAvisada = ""
             c.a.mapaPropioTexto = "Caza en ${Registro.datos.mapas[mapa]?.nombre ?: mapa}: lo mandaste tú (la app no lo cambia antes de media hora)."

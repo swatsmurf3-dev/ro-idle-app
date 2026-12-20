@@ -889,7 +889,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val texto = roidle.nucleo.TusGrupos.queHace(r, x.lugar, cuentas, ::nombreDelLugar)
         val a = (x as? PersonajeAcompanante)?.a ?: return texto
         val p = roidle.nucleo.TusGrupos.papel(r, x.lugar, cuentas)
-        if (p is roidle.nucleo.TusGrupos.Papel.Sigue && p.lider != 0 && a.paso == Paso.CAZANDO && a.independiente && a.sigueA == null && !a.lideraGrupo)
+        // A su líder la juegas a mano (v1.306): la sigue igual, sin salir del grupo del juego.
+        if (p is roidle.nucleo.TusGrupos.Papel.Sigue && a.liderAMano != null) return "$texto, que juegas a mano"
+        if (p is roidle.nucleo.TusGrupos.Papel.Sigue && p.lider != 0 && a.paso == Paso.CAZANDO && a.independiente && a.sigueA == null && !a.lideraGrupo && a.liderAMano == null)
             return "$texto · por ahora sola: ${nombreDelLugar(p.lider)} no está cazando"
         return texto
     }

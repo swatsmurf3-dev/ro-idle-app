@@ -780,6 +780,43 @@ class AppRealTest {
         }
     }
 
+    /**
+     * v1.306 (Angel: «Si entro a una cuenta manualmente del grupo 2, se disuelve el grupo»): la que sigue a la líder del grupo 2 que juegas a mano
+     * sigue en su grupo, y su ficha lo dice («Grupo 2 · sigue a Alondra, que juegas a mano»), no «por ahora sola». Sin la líder en la app por otra
+     * cosa, como antes.
+     */
+    @Test
+    fun laQueSigueALaLiderAManoSigueEnSuGrupo() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        limpiarCuentas()
+        simularPrincipal()
+        listOf("Cardo", "Duna", "Alondra", "Brisa").forEachIndexed { lugar, n -> Credenciales.guardarCuenta(ctx, lugar, roidle.nucleo.Cuenta(n.lowercase(), "secreta", n)) }
+        // Cardo y Duna en el Grupo 1; Alondra (la líder, a mano) y Brisa en el Grupo 2.
+        Preferencias.guardarReparto(ctx, roidle.nucleo.TusGrupos.Reparto(listOf(1, 1, 2, 2, 0, 0)))
+        val brisa = Acompanante(2).apply {
+            nombre = "Brisa"; mapa = "pay_fild01"; paso = Paso.CAZANDO; independiente = true; numeroDeGrupo = 2; liderAMano = "Alondra"
+        }
+        Acompanantes.lista.add(brisa)
+        try {
+            val (act, _) = abrir()
+            val ctl = act.controlador
+            ctl.refrescarYa(); esperar()
+            fun papel() = ctl.vista.personajes.first { it.nombre == "Brisa" }.papel
+            assertEquals("Grupo 2 · sigue a Alondra, que juegas a mano", papel())
+            assertFalse(brisa.eligeSuMapa)
+            assertTrue(brisa.enOtroGrupo)
+            // Alondra no está en la app por otra cosa (no la juegas a mano): juega sola hasta que vuelva, como antes.
+            brisa.liderAMano = null
+            ctl.refrescarYa(); esperar()
+            assertEquals("Grupo 2 · sigue a Alondra · por ahora sola: Alondra no está cazando", papel())
+            assertTrue(brisa.eligeSuMapa)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Acompanantes.lista.clear()
+            limpiarCuentas()
+        }
+    }
+
     @Test
     fun principalSimuladaRecorreTodo() {
         simularPrincipal()

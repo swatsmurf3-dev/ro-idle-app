@@ -454,6 +454,23 @@ data class ConfigDeGrupo(
             for (l in listas) for (n in l) { val t = n.trim(); if (t.isNotEmpty() && t.toIntOrNull() == null) m.putIfAbsent(t.lowercase(), t) }
             return LinkedHashSet(m.values)
         }
+
+        /**
+         * La config de la que sigue a [lider], la líder de otro de tus grupos, cuando la juegas a mano (v1.306; Angel: «si entro a una cuenta
+         * manualmente del grupo 2, se disuelve el grupo»). La sigue como a la principal en el navegador ([liderExterno]: va a su mapa y su canal,
+         * le devuelve la corona y entra a su grupo por la lista de grupos o su invitación) con el nombre ([nombre]) y las reglas de ese grupo, y
+         * no sale de él. [estos]: las de ese grupo, la líder incluida; tus demás personajes, aparte y en otro grupo ([enOtros], [delPrimero]: el
+         * de la cuenta del lugar 0). Antes jugaba sola ([independiente]) y salía del grupo del juego por estar con otra de tus cuentas: el grupo se
+         * deshacía.
+         */
+        fun conLiderAMano(lider: String, mios: Set<String>, expRepartida: Boolean, botinComun: Boolean, nombre: String, estos: Set<String>,
+                          aMano: Set<String>, delPrimero: Set<String>, enOtros: Set<String>, porSuCuenta: Set<String>, diferenciaEntrada: Int? = null): ConfigDeGrupo {
+            fun dentro(n: String) = estos.any { it.trim().equals(n.trim(), ignoreCase = true) } || n.trim().equals(lider.trim(), ignoreCase = true)
+            val suNombre = lider.trim()
+            return ConfigDeGrupo(suNombre.isNotBlank(), suNombre, mios, expRepartida, botinComun, liderExterno = true, diferenciaEntrada = diferenciaEntrada,
+                aMano = aMano.filter { !it.trim().equals(suNombre, ignoreCase = true) }.toSet(), aparte = mios.filter { !dentro(it) }.toSet(), nombre = nombre,
+                porSuCuenta = porSuCuenta, enOtroGrupo = (delPrimero + enOtros).filter { !dentro(it) }.toSet())
+        }
     }
 }
 

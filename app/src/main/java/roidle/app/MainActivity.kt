@@ -342,6 +342,10 @@ class MainActivity : ComponentActivity() {
         catch (e: Exception) { aviso("No encontré un navegador para abrir $URL_JUEGO.") }
     }
 
+    /** Si la cuenta de [ranura] lleva uno de tus grupos con alguna otra cuenta (v1.306): al jugarla a mano, las de su grupo la siguen. */
+    private fun lideraUnGrupo(ranura: Int): Boolean =
+        roidle.nucleo.TusGrupos.papel(Preferencias.reparto(this), ranura + 1, Credenciales.lugaresGuardados(this)) is roidle.nucleo.TusGrupos.Papel.Lider
+
     /**
      * Confirma y suelta a [nombre] ([ranura] null = la del lugar 0, la que lleva el autopiloto) para jugarlo a mano: en la pantalla del juego de la app
      * entra directo a ese personaje con su misma sesión; en el navegador del teléfono hay que entrar con la cuenta.
@@ -351,7 +355,8 @@ class MainActivity : ComponentActivity() {
         val demas = if (ranura == null) {
             if (Acompanantes.conectados().isNotEmpty()) "Tus otras cuentas siguen con la app: las de su grupo te siguen como líder (las verás a tu lado, apoyando y cazando) y las demás siguen con lo suyo."
             else "No hay otras cuentas conectadas: la app se detiene hasta que vuelvas."
-        } else "Tus otras cuentas siguen con la app."
+        } else if (lideraUnGrupo(ranura)) "Tus otras cuentas siguen con la app: las de su grupo te siguen como líder sin salir del grupo del juego (las verás a tu lado, apoyando y cazando) y las demás siguen con lo suyo."
+        else "Tus otras cuentas siguen con la app."
         android.app.AlertDialog.Builder(this).setTitle("Jugar a mano: $nombre")
             .setMessage("Una cuenta solo puede estar conectada en un lugar: la app suelta a $nombre y no lo reconecta hasta que toques «Volver al automático».\n\n" +
                 "Su bot del servidor sigue cazando con lo que le dejó la app (si iba a la tienda o al refinador, queda apagado en la ciudad). Puedes pausarlo, moverte, aceptar misiones o cambiar lo que quieras. $demas\n\n" +
@@ -980,7 +985,7 @@ class MainActivity : ComponentActivity() {
         val r = Preferencias.reparto(this)
         k.poner(p, k.rotulo(a.quien().uppercase() + " · " + roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(a.ranura + 1)).uppercase()))
         k.poner(p, k.texto(a.resumen(), if (a.paso == roidle.nucleo.Paso.CAZANDO) Hud.CIAN else Hud.TENUE, 13f))
-        val sola = a.independiente && !a.lideraGrupo && a.sigueA == null
+        val sola = a.independiente && !a.lideraGrupo && a.sigueA == null && a.liderAMano == null
         val estadoGrupo = when {
             a.avisoEntrada.isNotBlank() -> a.avisoEntrada
             sola -> "Juega sola: su mapa, sus misiones"

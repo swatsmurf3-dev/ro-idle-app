@@ -478,6 +478,14 @@ Con el próximo diagnóstico confirmar:
       en quien tiene la Trifecta, se vuelve a medir.
     - *Comprobar:* `BotParadoEnLaCiudadV305Test`, `ParadaEnLaCiudadV305Test`; en Actividad, «abre en el nivel 60 y tengo 59» o «El viaje a
       … no llegó 3 veces seguidas» en vez del bot apagado en la ciudad. Detalle en `ESPECIFICACION.md`, sección v1.305.
+46. ✓ v1.306 · **El grupo 2 se deshacía al jugar a mano a su líder.** Angel: «Si entro a una cuenta manualmente del grupo 2, se disuelve el
+    grupo».
+    - *Causa:* la líder a mano salía de la app y las que la seguían jugaban solas hasta que volviera (v1.292); jugando sola, cada una salía
+      del grupo del juego por estar con otra de tus cuentas (v1.269), y el apoyo atacaba.
+    - *Cómo:* la siguen como al líder en el navegador (`ConfigDeGrupo.conLiderAMano`): siguen en el grupo, van a su mapa y su canal, le
+      devuelven la corona y el apoyo sigue de apoyo; no eligen mapa ni hacen sus misiones. El cambio va al soltarla, sin esperar un segundo.
+    - *Comprobar:* `GrupoConLiderAManoV306Test`, `AppRealTest.laQueSigueALaLiderAManoSigueEnSuGrupo`; en la ficha, «Grupo 2 · sigue a …, que
+      juegas a mano» y el grupo entero en el juego. Detalle en `ESPECIFICACION.md`, sección v1.306.
 
 ---
 

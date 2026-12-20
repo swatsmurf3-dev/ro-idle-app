@@ -12599,3 +12599,61 @@ solo».
   - una ciudad que la app no conoce la dice el juego, pero solo la del mapa del bot.
 - **En esta sesión**, el núcleo entero: 249 archivos de prueba, 1.511 pruebas, todas bien.
 - **En «Pruebas»**: el núcleo, la app (con las 4 nuevas), las capturas y el APK final, todo bien a la primera.
+
+## El grupo 2 se deshacía al jugar a mano a su líder (v1.306, 20-dic-2026)
+
+**Pedido** (Angel): «Si entro a una cuenta manualmente del grupo 2, se disuelve el grupo».
+
+### Por qué se deshacía
+
+1. Al entrar con una cuenta desde el navegador (o con «Jugar a mano»), la app la suelta: queda a mano hasta «Volver al automático».
+2. Si esa cuenta es la líder del grupo 2 (o del 3), las que la siguen se quedaban sin su líder en la app. Desde la v1.292, la que sigue a una
+   líder que no está conectada en la app juega sola hasta que vuelva.
+3. Jugando sola, su coordinador de grupo sale del grupo del juego si está con otra de tus cuentas (v1.269: «juego por mi cuenta y estoy en un
+   grupo con …»). Con la líder adentro, salía cada una: el grupo se deshacía.
+4. Además, su config era la de quien caza sola: el apoyo atacaba en vez de curar y dar sus buffs.
+
+Con la cuenta que lleva el grupo 1 no pasaba: las de su grupo siguen al líder en el navegador. Tampoco al jugar a mano a una que sigue: la
+líder la deja en el grupo (es tuya y está a mano).
+
+### Lo que cambia
+
+- **Las que siguen a una líder que juegas a mano** (`Acompanante.liderAMano`) la siguen como al líder en el navegador
+  (`ConfigDeGrupo.conLiderAMano`, con `liderExterno`):
+  - siguen en el grupo del juego: ya no salen por estar con otra de tus cuentas;
+  - van a su mapa y su canal (con el teletransporte del grupo o viajando) y, mientras entras con su cuenta, la esperan en el grupo;
+  - si la corona quedó en una de ellas, se la devuelven a la líder;
+  - fuera del grupo, entran al suyo con la contraseña que dejó la líder, por la lista de grupos o con su invitación (la del grupo 1, no);
+  - con el nombre y las reglas de ese grupo (las de Cuentas y grupos).
+- **Sus papeles** se reparten entre las de ese grupo que lleva la app, como con el líder en el navegador: el apoyo sigue de apoyo (con el
+  espacio de las builds de puntos de apoyo) y, sin tanque, Kyrie Eleison y Assumptio van a la líder.
+- **No eligen mapa ni hacen sus misiones**: el mapa lo eliges tú con la líder. Su piloto espera («Su piloto espera: a su grupo lo lleva …,
+  que juegas a mano; para que haga lo suyo, ponla a jugar sola.»). Van solas a la tienda y hacen lo del Eden y lo que se hace solo.
+- **No limitan los mapas del grupo 1**, como las que siguen a otra de tus acompañantes.
+- **Al soltar la cuenta o al volver al automático**, el cambio va en el momento (antes, en el segundo siguiente). Si el juego la saca porque
+  entraste con ella desde otro lugar, también: desde que el juego lo dice, la app la cuenta a mano.
+- **En pantalla**:
+  - su ficha dice «Grupo 2 · sigue a …, que juegas a mano» (antes, «por ahora sola: … no está cazando»);
+  - en la Actividad, «Voy en Grupo 2: sigo a …, que juegas a mano (sin salir del grupo del juego)»;
+  - el aviso de «Jugar a mano» de una líder dice que las de su grupo la siguen sin salir del grupo del juego;
+  - «Ir a cazar aquí» con una de ellas no la mueve: el mapa lo decide su líder.
+- **Al volver la líder al automático**, la siguen en la app como antes (v1.292).
+
+### Lo que queda (para Angel)
+
+- Si llevas a la líder a una ciudad, las de su grupo van con ella y la esperan ahí, como con el líder en el navegador. Para que cacen
+  mientras tanto, ponlas a jugar solas en Cuentas y grupos.
+- Una líder que no está en la app por otra cosa (la contraseña, la cuenta bloqueada) sigue como antes: las suyas juegan solas hasta que
+  vuelva.
+
+### Comprobado
+
+- `GrupoConLiderAManoV306Test` (núcleo, 5 pruebas):
+  - la config de la que sigue a la líder a mano: su líder, su nombre de grupo, y las del grupo 1 aparte y en otro grupo;
+  - en el grupo del juego con su líder no sale, ni crea otro, ni invita; con la config de antes salía («juego por mi cuenta…»);
+  - va con su líder a su mapa y, con la líder desconectada un momento (mientras entras con ella), espera en el grupo;
+  - si la corona quedó en ella, se la devuelve a la líder;
+  - acepta la invitación de su grupo y no la del grupo 1.
+- `AppRealTest.laQueSigueALaLiderAManoSigueEnSuGrupo` (app, Robolectric): su ficha dice «Grupo 2 · sigue a Alondra, que juegas a mano» y no
+  elige su mapa; sin la líder en la app por otra cosa, «por ahora sola», como antes.
+- **En esta sesión**, el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
