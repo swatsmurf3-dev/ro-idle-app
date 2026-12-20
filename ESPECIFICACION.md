@@ -12509,4 +12509,7 @@ Lo único mal era la calibración del golpe básico, corregida arriba.
 - `HabilidadesDelAcompananteV304Test` y `HabilidadesSinObjetoV304Test` (app, Robolectric): los nombres de las habilidades de un
   acompañante, y lo que le falta a cada habilidad según la mochila.
 - **En esta sesión**, el núcleo entero: 248 archivos de prueba, 1.499 pruebas, todas bien. `TiersDeBuildsV298Test` también: la medida de
-  las builds no cambia (lo nuevo de la pelea solo cuenta la munición), así que los tiers siguen al día. La app, en «Pruebas».
+  las builds no cambia (lo nuevo de la pelea solo cuenta la munición), así que los tiers siguen al día.
+- **En «Pruebas»**: el núcleo, la app (125 pruebas, todas bien), las capturas y el APK final. La primera vez falló la prueba del
+  acompañante: corre en el hilo de la pantalla, donde la traducción del juego no espera a estar leída, y salía «Ráfaga de Flechas». En el
+  teléfono lo que manda el servidor llega fuera de ese hilo y sí espera; la prueba ahora la lee antes.
