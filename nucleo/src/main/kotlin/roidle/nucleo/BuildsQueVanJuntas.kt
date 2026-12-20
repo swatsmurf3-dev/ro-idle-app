@@ -1,6 +1,7 @@
 package roidle.nucleo
 
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -11,15 +12,21 @@ import kotlin.math.roundToInt
  *
  * Un grupo de builds se mide como lo jugaría la app: cada build armada a cada nivel como la deja seguirla (sus atributos, sus habilidades, el
  * equipo de su fase con un refino de su nivel y sus buffs al grupo, [armar]), cazando junta con el reparto de EXP del juego ([CazaEnGrupo]).
- * No en el mejor mapa de cada nivel, sino en TODOS los de su nivel ([mapasDelNivel]: monstruos de [ABAJO] niveles menos a [ARRIBA] más,
- * abiertos): el promedio de la EXP por hora del que menos saca, con lo arriesgado a la mitad y lo que lo puede matar en cero. Así gana el grupo
- * que rinde bien en cualquier parte (uno pega fuerte, el otro lo mantiene vivo o le cubre lo que no mata), no el que brilla en una mazmorra.
+ * No en el mejor mapa de cada nivel, sino en muchos de los de su nivel ([mapasDelNivel]: monstruos de [ABAJO] niveles menos a [ARRIBA] más,
+ * abiertos; cuentan los de la mitad donde mejor le va): el promedio de la EXP por hora del que menos saca, con lo arriesgado a la mitad y lo
+ * que lo puede matar en cero. Así gana el grupo que rinde bien en muchas partes (uno pega fuerte, el otro lo mantiene vivo o le cubre lo que
+ * no mata), no el que brilla en una mazmorra.
  * [general] da las horas hasta el 99 cazando así, la parte de los mapas que aguanta (seguro o con pociones) y en cuántos tramos no aguanta
  * ninguno. [sugerir] elige la build de cada uno de un grupo entre las de su clase (cambia una a la vez mientras mejora el grupo).
  *
  * v1.296 (Angel: «si selecciono la build de uno, en el otro personaje me aparezcan las mejores para hacer su combinación»): las que elegiste
  * tú quedan fijas en [sugerir] ([Miembro.fija]) y [conLasDemas] ordena las builds de uno por cómo van con las que siguen los demás, cada
  * una con su tier ([tier], los mismos cortes de la guía).
+ *
+ * v1.300 (Angel: «Haz todas las correcciones»): en cada nivel cuentan los mapas donde mejor le va al grupo, la mitad de los de su nivel
+ * ([Supuestos.parteDeMapas]), no todos (en muchos no cazaría nadie); y quien usa arco, armas de fuego o lanzagranadas lleva en cada mapa la
+ * munición que le pondría la app ([municionPara]: la que más hiere de la tienda de munición). Antes iba sin munición (ATK 0 y neutra).
+ * [Supuestos] también da las variantes con que [TiersDeBuilds] mira si un tier depende de lo que se supone (el riesgo, el refino, los mapas).
  */
 object BuildsQueVanJuntas {
     /** Los niveles que se miran: cada uno cuenta por los de su tramo (del 10 al 99). */
@@ -30,13 +37,36 @@ object BuildsQueVanJuntas {
     /** Cuántas vueltas como mucho da [sugerir] (cada una prueba todas las builds de cada uno). */
     const val VUELTAS = 3
 
+    /**
+     * Lo que se supone al medir (v1.300). [BASE] es la medida de la app; [VARIANTES], otras razonables, para ver qué tiers dependen de ellas.
+     * - [parteDeMapas]: la parte de los mapas de cada nivel que cuenta, los que mejor le van al grupo (0,5 = la mitad; con 3 de cada 4 sale
+     *   casi lo mismo).
+     * - [riesgo]: pasos de riesgo de menos (−1: lo que te puede matar pasa a arriesgado y lo arriesgado a pociones), por si el cálculo del
+     *   riesgo exagera. Un paso de más no es razonable: casi todo es ya arriesgado y nadie tendría mapas.
+     * - [pesoArriesgado]: cuánto cuenta la EXP de un mapa arriesgado (la mitad; la cuarta parte, si se caza con más cuidado).
+     * - [refinoMaximo]: el refino más alto del equipo (null = el de su nivel, [refino]).
+     */
+    data class Supuestos(val nombre: String, val parteDeMapas: Double = 0.5, val riesgo: Int = 0, val pesoArriesgado: Double = 0.5,
+                         val refinoMaximo: Int? = null) {
+        val clave: String get() = "|m$parteDeMapas|r$riesgo|a$pesoArriesgado|f${refinoMaximo ?: "-"}"
+
+        companion object {
+            val BASE = Supuestos("como la mide la app")
+            val VARIANTES = listOf(
+                Supuestos("si el riesgo es un paso menor", riesgo = -1),
+                Supuestos("si lo arriesgado cuenta la cuarta parte", pesoArriesgado = 0.25),
+                Supuestos("con el equipo hasta +4", refinoMaximo = 4),
+            )
+        }
+    }
+
     /** Una build armada a un nivel: su clase de ese momento, su luchador con buffs propios, lo que da al grupo, sus habilidades y su SP. */
     class Armado(val build: Build, val nivel: Int, val clase: String, val yo: Luchador, val da: Map<Int, Buffs.Dado>, val niveles: Map<Int, Int>,
-                 val habilidades: List<HabilidadOfensiva>, val sp: Int, val rol: Rol)
+                 val habilidades: List<HabilidadOfensiva>, val sp: Int, val rol: Rol, val refinoMaximo: Int? = null)
 
     /**
-     * Cómo rinde un grupo en general: [horas] hasta el 99 cazando en cualquier mapa de su nivel (sin contar los tramos de [sinMapa]),
-     * [aguanta] la parte de esos mapas en que caza seguro o con pociones (0 a 1) y [sinMapa] los tramos en que no aguanta ninguno.
+     * Cómo rinde un grupo en general: [horas] hasta el 99 cazando en los mapas de su nivel donde mejor le va (sin contar los tramos de
+     * [sinMapa]), [aguanta] la parte de esos mapas en que caza seguro o con pociones (0 a 1) y [sinMapa] los tramos en que no aguanta ninguno.
      */
     data class General(val horas: Double, val aguanta: Double, val sinMapa: Int) : Comparable<General> {
         override fun compareTo(other: General): Int = compareValuesBy(this, other, { it.sinMapa }, { it.horas })
@@ -83,7 +113,7 @@ object BuildsQueVanJuntas {
         if (datosDeLaCache === d) return
         synchronized(this) {
             if (datosDeLaCache === d) return
-            armados.clear(); generales.clear(); medios.clear(); datosDeLaCache = d
+            armados.clear(); generales.clear(); medios.clear(); municiones.clear(); tiendasDeMunicion.clear(); datosDeLaCache = d
         }
     }
 
@@ -104,13 +134,16 @@ object BuildsQueVanJuntas {
     /** El refino que suele llevar el equipo a [nivel]. */
     fun refino(nivel: Int) = when { nivel <= 30 -> 4; nivel <= 50 -> 6; nivel <= 70 -> 7; nivel <= 85 -> 8; else -> 9 }
 
-    /** [b] a [nivel] como la deja seguirla: atributos de sus fases, habilidades en su orden con los puntos de su nivel de clase y el equipo de su fase. */
-    fun armar(b: Build, nivel: Int, d: DatosDelJuego): Armado {
+    /**
+     * [b] a [nivel] como la deja seguirla: atributos de sus fases, habilidades en su orden con los puntos de su nivel de clase y el equipo de
+     * su fase. [municion]: la que lleva puesta (v1.300; null, ninguna); [refinoMaximo]: el refino más alto del equipo (null, el de su nivel).
+     */
+    fun armar(b: Build, nivel: Int, d: DatosDelJuego, municion: Int? = null, refinoMaximo: Int? = null): Armado {
         cacheDe(d)
-        return armados.getOrPut("${b.id}@$nivel") { armarSinGuardar(b, nivel, d) }
+        return armados.getOrPut("${b.id}@$nivel#${municion ?: 0}|${refinoMaximo ?: -1}") { armarSinGuardar(b, nivel, d, municion, refinoMaximo) }
     }
 
-    private fun armarSinGuardar(b: Build, nivel: Int, d: DatosDelJuego): Armado {
+    private fun armarSinGuardar(b: Build, nivel: Int, d: DatosDelJuego, municion: Int?, refinoMaximo: Int?): Armado {
         val (clase, job) = claseEn(b, nivel)
         val puntos = when {
             clase == "Novice" -> 0
@@ -149,8 +182,11 @@ object BuildsQueVanJuntas {
             if (p.ranura == RanuraDeBuild.ACCESORIO && accesorios > 2) return@forEach
             if (eq.any { it.puesto.toInt() and mascara != 0 }) return@forEach
             val cartas = fase.cartas.filter { it.ranura == p.ranura }.map { it.item }.take(max(0, e.huecos))
-            eq += EnMochila(eq.size + 1, o.id, 5, 1, mascara.toLong(), if (e.refinable) refino(nivel) else 0, cartas)
+            val r = refino(nivel).let { x -> refinoMaximo?.let { min(x, it) } ?: x }
+            eq += EnMochila(eq.size + 1, o.id, 5, 1, mascara.toLong(), if (e.refinable) r else 0, cartas)
         }
+        // La munición no sale de la fase: la que le pone la app en cada mapa ([municionPara]).
+        if (municion != null) eq += EnMochila(eq.size + 1, municion, 10, 1000, Municion.RANURA.toLong(), 0)
         val hp = HpDeClase.estimar(clase, nivel, atr.vit).toInt()
         var l = Luchador.armar(nivel, atr, hp, emptyMap(), eq, d, clase, sumarEquipo = true)
         l = Maestrias.aplicar(l, nv, nv.keys)
@@ -164,7 +200,47 @@ object BuildsQueVanJuntas {
         val sp = SpDeClase.estimar(clase, nivel, atr.int).toInt()
         val idClase = SeguirBuild.CLASES.entries.filter { it.value == clase }.minOfOrNull { it.key }
         val rol = DecisorDeRoles.rolNatural(PerfilDeCombate(b.id, idClase, nivel, base, l.hpMax, arma, nv, buildId = b.id)).first
-        return Armado(b, nivel, clase, l, da, nv, habilidades, sp, rol)
+        return Armado(b, nivel, clase, l, da, nv, habilidades, sp, rol, refinoMaximo)
+    }
+
+    private val municiones = ConcurrentHashMap<String, Int>()
+    private val tiendasDeMunicion = ConcurrentHashMap<String, Tienda>()
+
+    /** Cuántas municiones de la tienda se prueban en cada mapa ([municionPara]): las que más hieren, y la neutra que más hiere. */
+    const val MUNICIONES_PROBADAS = 3
+
+    /**
+     * La munición que lleva [a] en [mapa] (v1.300). Con arco, armas de fuego o lanzagranadas, de las que vende la tienda de munición de la app
+     * ([Municion.tienda]; las baratas, como [Municion.elegir]): las [MUNICIONES_PROBADAS] que más hieren a sus monstruos y la neutra que más
+     * hiere, y de ellas la que mejor caza ahí (cazando sola). No solo la que más hiere en promedio: si a un monstruo del mapa no le hace nada
+     * (fuego contra fuego), el cálculo de la caza se para con él. Sin tienda, la primera de su familia. Null si su arma no usa munición.
+     */
+    fun municionPara(a: Armado, mapa: String, d: DatosDelJuego): Int? {
+        val tipo = a.yo.armaTipo
+        if (tipo !in Luchador.CON_MUNICION) return null
+        cacheDe(d)
+        val clave = "${a.build.id}@${a.nivel}|${a.refinoMaximo ?: -1}|$mapa"
+        municiones[clave]?.let { return it }
+        val fam = Municion.familia(tipo) ?: return null
+        val tienda = tiendasDeMunicion[tipo] ?: Municion.tienda(tipo, d)?.also { tiendasDeMunicion[tipo] = it }
+        val venta = fam.values.mapNotNull { t -> tienda?.items?.get(t.id)?.takeIf { it > 0 }?.let { p -> Triple(t, p, Municion.puntaje(t, mapa, a.yo, d)) } }
+            .filter { it.third > 0.0 }
+        val baratas = venta.filter { it.second <= 8 }.ifEmpty { venta }.sortedByDescending { it.third }
+        val probar = (baratas.take(MUNICIONES_PROBADAS) + listOfNotNull(baratas.firstOrNull { it.first.elemento == 0 })).map { it.first.id }.distinct()
+        val id = when (probar.size) {
+            0 -> fam.keys.first()
+            1 -> probar.single()
+            else -> MotorDeCaza.aparte {
+                probar.maxByOrNull { m ->
+                    val x = armar(a.build, a.nivel, d, m, a.refinoMaximo)
+                    val r = CazaEnGrupo.rendimiento(mapa, listOf(CazaEnGrupo.Miembro("x", x.yo, false, true, x.habilidades, x.sp)), d, null, true)
+                    val e = r?.expHora?.values?.firstOrNull() ?: 0.0
+                    when { r == null -> 0.0; r.riesgo.orden <= Riesgo.POCIONES.orden -> e; r.riesgo == Riesgo.ARRIESGADO -> e / 2; else -> 0.0 }
+                } ?: probar.first()
+            }
+        }
+        municiones[clave] = id
+        return id
     }
 
     /** Los mapas de [nivel]: abiertos a ese nivel y con monstruos (sin jefes) de nivel medio entre nivel − [ABAJO] y nivel + [ARRIBA]. */
@@ -197,40 +273,56 @@ object BuildsQueVanJuntas {
     }
 
     /**
-     * Cómo rinde en general el grupo de [builds] (una o más, se pueden repetir) desde [desde] hasta el 99: en cada nivel, el promedio en
-     * todos los mapas de su nivel de la EXP por hora del que menos saca (arriesgado, la mitad; lo que puede matar, cero). Null sin builds.
+     * Cómo rinde en general el grupo de [builds] (una o más, se pueden repetir) desde [desde] hasta el 99: en cada nivel, el promedio de la
+     * EXP por hora del que menos saca (arriesgado, la mitad; lo que puede matar, cero) en los mapas de su nivel donde mejor le va al grupo
+     * (la parte [Supuestos.parteDeMapas] de [s]; v1.300, antes todos). Con su munición en cada mapa ([municionPara]). Null sin builds.
      */
-    fun general(builds: List<Build>, d: DatosDelJuego, desde: Int = 10): General? {
+    fun general(builds: List<Build>, d: DatosDelJuego, desde: Int = 10, s: Supuestos = Supuestos.BASE): General? {
         if (builds.isEmpty()) return null
         cacheDe(d)
-        val clave = builds.map { it.id }.sorted().joinToString("+") + "@" + desde.coerceIn(10, 98)
+        val clave = builds.map { it.id }.sorted().joinToString("+") + "@" + desde.coerceIn(10, 98) + s.clave
         generales[clave]?.let { return it }
         val curva = d.curvaDe(false)
-        var horas = 0.0; var aguanta = 0; var mapas = 0; var sinMapa = 0
+        var horas = 0.0; var aguanta = 0; var cuentan = 0; var sinMapa = 0
         MotorDeCaza.aparte {
             for (i in NIVELES.indices) {
                 val t = tramo(i)
                 if (t.last < desde) continue
                 val exp = (max(t.first, desde)..t.last).sumOf { curva.getOrNull(it) ?: 0L }.toDouble()
                 val nivel = NIVELES[i]
-                val ms = miembros(builds.map { armar(it, nivel, d) })
+                val armados = builds.map { armar(it, nivel, d, refinoMaximo = s.refinoMaximo) }
                 val lista = mapasDelNivel(nivel, d)
-                var suma = 0.0
-                if (ms.any { it.ataca }) for (m in lista) {
-                    val r = CazaEnGrupo.rendimiento(m, ms, d, null, true) ?: continue
+                // Los miembros con la munición de cada mapa (sin munición, los mismos en todos).
+                val usan = armados.map { it.yo.armaTipo in Luchador.CON_MUNICION }
+                val sinMunicion = if (usan.none { it }) miembros(armados) else null
+                val porMunicion = HashMap<List<Int?>, List<CazaEnGrupo.Miembro>>()
+                // Lo que vale cada mapa (la EXP por hora del que menos saca, según su riesgo) y si ahí aguanta (seguro o con pociones).
+                val valores = ArrayList<Pair<Double, Boolean>>(lista.size)
+                for (m in lista) {
+                    val ms = sinMunicion ?: run {
+                        val mun = armados.mapIndexed { k, a -> if (usan[k]) municionPara(a, m, d) else null }
+                        porMunicion.getOrPut(mun) { miembros(armados.mapIndexed { k, a -> mun[k]?.let { id -> armar(a.build, nivel, d, id, s.refinoMaximo) } ?: a }) }
+                    }
+                    val r = if (ms.any { it.ataca }) CazaEnGrupo.rendimiento(m, ms, d, null, true) else null
+                    if (r == null) { valores += 0.0 to false; continue }
                     val e = r.expHora.values.minOrNull() ?: 0.0
-                    suma += when {
-                        r.riesgo.orden <= Riesgo.POCIONES.orden -> { aguanta++; e }
-                        r.riesgo == Riesgo.ARRIESGADO -> e / 2
-                        else -> 0.0
+                    val riesgo = (r.riesgo.orden + s.riesgo).coerceIn(Riesgo.SEGURO.orden, Riesgo.MORTAL.orden)
+                    valores += when {
+                        riesgo <= Riesgo.POCIONES.orden -> e to true
+                        riesgo == Riesgo.ARRIESGADO.orden -> e * s.pesoArriesgado to false
+                        else -> 0.0 to false
                     }
                 }
-                mapas += lista.size
-                val media = if (lista.isEmpty()) 0.0 else suma / lista.size
+                // Cuentan los mapas donde mejor le va: la parte de [s] de los de su nivel (al menos uno).
+                val n = if (valores.isEmpty()) 0 else ceil(valores.size * s.parteDeMapas - 1e-9).toInt().coerceIn(1, valores.size)
+                val mejores = valores.sortedWith(compareByDescending<Pair<Double, Boolean>> { it.first }.thenByDescending { it.second }).take(n)
+                cuentan += n
+                aguanta += mejores.count { it.second }
+                val media = if (n == 0) 0.0 else mejores.sumOf { it.first } / n
                 if (media > 0) horas += exp / media else sinMapa++
             }
         }
-        return General(horas, if (mapas == 0) 0.0 else aguanta.toDouble() / mapas, sinMapa).also { generales[clave] = it }
+        return General(horas, if (cuentan == 0) 0.0 else aguanta.toDouble() / cuentan, sinMapa).also { generales[clave] = it }
     }
 
     /**

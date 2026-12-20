@@ -46,6 +46,16 @@ object Municion {
         else -> null
     }
 
+    /**
+     * La tienda donde la app compra la munición de [armaTipo]: la de la plaza de Prontera (al aire libre) si la vende; si no, otra al aire
+     * libre y, por último, una de adentro; entre ellas, la que vende más de su familia. Null si ninguna la vende.
+     */
+    fun tienda(armaTipo: String, datos: DatosDelJuego): Tienda? {
+        val ids = familia(armaTipo)?.keys ?: return null
+        return datos.tiendas.filter { t -> t.items.keys.any { it in ids } }
+            .minByOrNull { (if (it.mapa == "prontera") 0 else if (!it.mapa.contains("_in")) 1 else 2) * 100 - it.items.keys.count { k -> k in ids } }
+    }
+
     fun nombreFamilia(armaTipo: String) = when (armaTipo) { "Bow", "Musical", "Whip" -> "flechas"; "Grenade" -> "esferas"; else -> "balas" }
 
     /** Cuánta munición de [ids] lleva (puesta y en la mochila). */

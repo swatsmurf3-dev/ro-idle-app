@@ -1167,6 +1167,8 @@ class AppRealTest {
             opciones.forEach { o ->
                 val x = t[o.id]!!
                 assertEquals(o.id, listOf(x.sola.tier, x.pareja.tier, x.grupo.tier), o.tiers!!.let { listOf(it.sola, it.enPareja, it.enGrupo) })
+                // v1.300: «≈» en los que cambian más de un tier con otros supuestos.
+                assertEquals(o.id, (0..2).map { x.firme(it) }, o.tiers!!.firmes)
             }
             // La ficha: la build que sigue, con sus tiers y con quién va mejor en pareja.
             val id = opciones.first().id!!
@@ -1190,7 +1192,8 @@ class AppRealTest {
             fun primera(l: List<String>) = nombres.getValue(l.first { it in nombres })
             var col = act.crearPanel(Avanzado.BUILDS).second
             var l = textos(col)
-            assertTrue(l.contains("Sola") && l.contains("En pareja") && l.contains("En grupo"))
+            assertTrue(l.contains("Sola") && l.contains("En pareja") && l.contains("En grupo") && l.contains("Combos"))
+            assertEquals("el «≈» de cada build que depende de los supuestos", t.builds.values.sumOf { b -> (0..2).count { !b.firme(it) } }, l.count { it == "≈" })
             assertEquals("el primer tier, SSS", "SSS", l.first { it in setOf("SSS", "SS", "S", "A", "B", "C", "D", "F") })
             assertEquals("la primera, la más rápida sola", t.builds.values.maxBy { it.sola.puntos }.id, primera(l))
             assertEquals("cada build una vez", Registro.datos.builds.size, l.count { it in nombres })
@@ -1212,13 +1215,40 @@ class AppRealTest {
             buscar(col) { v -> v.isClickable && v is android.view.ViewGroup && textos(v).firstOrNull() == nombre }!!.performClick(); esperar()
             col = act.crearPanel(Avanzado.BUILDS).second
             l = textos(col)
-            assertTrue(l.contains("TIERS · EN TODOS LOS MAPAS DE SU NIVEL, DEL 10 AL 99"))
+            assertTrue(l.contains("TIERS · DEL 10 AL 99, EN LA MITAD DE LOS MAPAS DE SU NIVEL DONDE MEJOR LE VA"))
+            // v1.300: con otros supuestos, si es firme o depende, y el tier con cada variante.
+            val x = t.builds.getValue(primera(l))
+            assertTrue(l.contains("CON OTROS SUPUESTOS"))
+            listOf("Sola", "En pareja", "En grupo").forEachIndexed { i, que ->
+                val linea = l.single { it.startsWith("$que: firme") || it.startsWith("$que: ≈ depende") }
+                assertEquals(linea, x.firme(i), linea.startsWith("$que: firme"))
+                t.variantes.forEach { v -> assertTrue("$linea: $v", linea.contains(v, ignoreCase = true)) }
+            }
             assertTrue(l.any { it.startsWith("Sola: ") && it.contains(" h hasta el 99") })
             assertTrue(l.any { it.startsWith("En pareja: mejor con ") })
             assertTrue(l.any { it.startsWith("En grupo: los mejores grupos de 3, 4 y 5") && it.contains("más rápido") })
             assertTrue(l.any { it.startsWith("Mejor grupo de 5 con ella: ") && it.contains("esta") })
             nav.avanzado = Avanzado.BUILDS; esperar()
             capturar(act, "23-real-guia-tiers-detalle")
+            nav.avanzado = null; esperar(300)
+            // Las mejores combinaciones (v1.300; Angel: «entrégame las mejores combinaciones»): parejas y grupos de 3, 4 y 5.
+            buscar(col) { v -> v is android.widget.TextView && v.text.toString() == "‹ Todas las builds" }?.performClick()
+                ?: buscar(col) { v -> v.isClickable && v is android.view.ViewGroup && textos(v).firstOrNull() == "‹ Todas las builds" }!!.performClick()
+            esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            buscar(col) { it.contentDescription == "Combos" }!!.performClick(); esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            l = textos(col)
+            assertTrue(l.contains("PAREJAS") && l.contains("GRUPOS DE 3") && l.contains("GRUPOS DE 4") && l.contains("GRUPOS DE 5"))
+            assertTrue("sin la lista de builds", l.none { it in nombres })
+            val corto = { id: String -> Registro.datos.builds.first { it.id == id }.nombre.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "").trim() }
+            val mejorPareja = t.parejas.first()
+            assertTrue(l.contains(mejorPareja.grupo.builds.joinToString(" + ") { corto(it) }))
+            assertEquals(10 + 3 * 5, l.count { it.contains(" H HASTA EL 99 · ") })
+            assertEquals(t.parejas.take(10).count { !it.firme } + t.grupos.values.sumOf { g -> g.take(5).count { !it.firme } },
+                l.count { it.contains("≈ DEPENDE DE LOS SUPUESTOS") })
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-combinaciones")
             nav.avanzado = null; esperar(300)
             assertEquals(emptyList<String>(), erroresDePantalla())
         } finally {

@@ -852,6 +852,7 @@ private fun ContenidoBuild(p: VistaPersonaje, nav: EstadoNav) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FilaDeTiers(t)
                 t.pareja?.let { Texto("Mejor pareja: $it", letra(12.5f, 500, c.tinta2)) }
+                if (!t.todosFirmes) Texto("≈: con otros supuestos (el riesgo, el refino) cambia más de un tier", letra(11.5f, 500, c.tinta3))
             }
         }
         if (b != null) {

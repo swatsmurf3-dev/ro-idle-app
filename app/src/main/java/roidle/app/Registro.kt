@@ -997,12 +997,8 @@ object Registro {
         )
     }
 
-    /** La tienda de munición para [armaTipo]: la de la plaza de Prontera (al aire libre) si la vende. */
-    fun tiendaDeMunicion(armaTipo: String): roidle.nucleo.Tienda? {
-        val ids = roidle.nucleo.Municion.familia(armaTipo)?.keys ?: return null
-        return datos.tiendas.filter { t -> t.items.keys.any { it in ids } }
-            .minByOrNull { (if (it.mapa == "prontera") 0 else if (!it.mapa.contains("_in")) 1 else 2) * 100 - it.items.keys.count { k -> k in ids } }
-    }
+    /** La tienda de munición para [armaTipo]: la de la plaza de Prontera (al aire libre) si la vende ([roidle.nucleo.Municion.tienda]). */
+    fun tiendaDeMunicion(armaTipo: String): roidle.nucleo.Tienda? = roidle.nucleo.Municion.tienda(armaTipo, datos)
 
     /** La tienda del mandado: la de la plaza de Prontera, que vende pociones de HP y SP. */
     fun tiendaDelMandado(): roidle.nucleo.Tienda? = tiendaDePociones(501) ?: datos.tiendas.firstOrNull { t -> t.items.keys.any { it in roidle.nucleo.Pociones.CURA } }

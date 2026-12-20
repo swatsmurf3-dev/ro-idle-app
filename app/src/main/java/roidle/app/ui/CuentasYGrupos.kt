@@ -108,7 +108,7 @@ private fun BuildsQueVanJuntas(numero: Int, v: VistaBuildsJuntas, control: Contr
         }
         when {
             v.vacio != null -> Texto(v.vacio, letra(12.5f, 500, c.tinta3, alto = 1.4f))
-            v.filas.isEmpty() -> Texto("Pruebo las builds de cada clase juntas en todos los mapas de su nivel, no solo en el mejor.",
+            v.filas.isEmpty() -> Texto("Pruebo las builds de cada clase juntas en muchos mapas de su nivel (la mitad donde mejor les va), no solo en el mejor.",
                 letra(12.5f, 500, c.tinta3, alto = 1.4f))
         }
         v.filas.forEach { f ->

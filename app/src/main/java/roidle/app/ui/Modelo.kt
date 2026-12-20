@@ -91,7 +91,14 @@ enum class EstadoFila { OK, MEJORA, VACIO }
  * Los tiers de una build (v1.298, [roidle.nucleo.TiersDeBuilds], los de la guía): sola, en pareja y en grupo, de SSS a F. [pareja]: con
  * qué build va mejor en pareja.
  */
-@Immutable data class TiersVista(val sola: String, val enPareja: String, val enGrupo: String, val pareja: String? = null)
+/**
+ * Los tiers de una build (v1.298): sola, en pareja y en grupo, y con quién va mejor en pareja. [firmes] (v1.300): por columna, si el tier
+ * no cambia más de uno con otros supuestos (el riesgo, el refino); si no, la app le pone «≈».
+ */
+@Immutable data class TiersVista(val sola: String, val enPareja: String, val enGrupo: String, val pareja: String? = null,
+                                 val firmes: List<Boolean> = listOf(true, true, true)) {
+    val todosFirmes: Boolean get() = firmes.all { it }
+}
 
 /**
  * Su plan a largo plazo (v1.272, en su ficha desde la v1.274; [roidle.nucleo.PlanALargoPlazo.ficha]): lo que vale su zeny en EXP, lo que tarda

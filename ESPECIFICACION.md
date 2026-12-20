@@ -11962,3 +11962,136 @@ lee, más espera el que escribe. Aquí tardaba de 14 a 58 s según cómo se repa
 
 - Sin el candado de `Botin` (quitado a mano un momento) la prueba sigue fallando, 3 de 3 veces: sigue sirviendo para lo que se escribió.
 - La prueba sola, de 0,1 a 1,2 s (antes, de 14 a 58 s). El núcleo entero con 2 CPU, como en GitHub: 93 s, todo bien (antes, hasta 155 s).
+
+## Los tiers, corregidos, y las mejores combinaciones (v1.300, 20-dic-2026)
+
+**Pedido** (Angel): «¿Estás completamente seguro que esas serían las mejores builds y combinaciones?». La respuesta fue que no del todo:
+
+- es una simulación;
+- los arcos y las armas de fuego iban sin munición;
+- cada build contaba en todos los mapas de su nivel, también en los que nadie elegiría para ella;
+- el riesgo que calcula el motor pesa mucho y puede quedarse largo;
+- el equipo es el de la guía con su refino.
+
+Después: «Haz todas las correcciones y entrégame las mejores combinaciones».
+
+### Lo que estaba mal y cómo quedó (`BuildsQueVanJuntas`, núcleo)
+
+- **La munición.** Los arcos y las armas de fuego (Arco, Revólver, Rifle, Ametralladora, Escopeta y Lanzagranadas) cazaban con ATK de
+  munición 0 y neutra. Ahora llevan la de la tienda de munición de la app (`Municion.tienda`, la de la plaza de Prontera; antes estaba en
+  `Registro` de la app). En cada mapa se queda con la que mejor caza sola (`municionPara`), probando:
+  - las 3 que más hieren en promedio, de las baratas (hasta 8 z);
+  - la mejor neutra.
+
+  No vale elegir solo por el promedio (`Municion.elegir`, lo que compra la app al cazar): en un mapa con monstruos inmunes a ese elemento
+  da 0 monstruos por hora (en lhz_dun02, la de fuego). Los instrumentos y los látigos no la usan para el daño.
+- **La mitad de los mapas.** De los mapas de su nivel (monstruos de 15 niveles menos a 10 más), cuentan la mitad donde mejor le va, por
+  la EXP por hora que cuenta (la del que menos saca; lo arriesgado, la mitad; lo mortal, nada). Es como elegiría el jugador o el
+  autopiloto. Antes contaban todos, también los que nadie elegiría para esa build. «Aguanta» es la parte de esos mapas donde caza segura
+  o con pociones.
+- **Otros supuestos** (`Supuestos`). La medida de la app (`BASE`) y tres variantes (`VARIANTES`):
+  - «si el riesgo es un paso menor»: cada mapa, un paso más seguro;
+  - «si lo arriesgado cuenta la cuarta parte»;
+  - «con el equipo hasta +4».
+
+  Se probaron y se dejaron:
+  - el riesgo un paso mayor: casi todas quedan F y no distingue nada;
+  - los 3/4 de los mapas: da casi lo mismo que la mitad.
+- **Firme o «≈».** Un tier es firme si en las tres variantes queda a un tier o menos del de la app (SSS y SS, sí; SSS y S, no). Si no,
+  lleva «≈» y de qué tier a qué tier va.
+
+### Los tiers y las combinaciones (`TiersDeBuilds`, `tiers-de-builds.json`)
+
+- **Los tiers con cada variante:**
+  - sola y en pareja, todas otra vez;
+  - en grupo, el aporte a los mejores grupos: los de 2, por el orden de la variante; los de 3 y 4, los de la medida de la app.
+- **Las mejores combinaciones:** las 15 mejores parejas y los 10 mejores grupos de 3, 4 y 5. Cada una con sus puntos en cada variante,
+  frente al mejor de ese tamaño en esa variante.
+- **El JSON** lleva `variantes` (los nombres), los tiers de cada build en cada variante, `parejas` y `grupos`.
+- **El cálculo:** `gradle -p nucleo tiersDeBuilds` tarda 615 s con 4 núcleos. Mide:
+  - con la medida de la app: las 54 solas, las 1.485 parejas, los 27.720 tríos, 25.089 grupos de 4 y 18.836 de 5;
+  - con cada variante: unos 14.000 grupos más.
+
+### En la app
+
+- **Guía de builds:** «Sola · En pareja · En grupo · Combos».
+  - Un tier que depende de los supuestos lleva «≈», con la leyenda abajo.
+  - **Combos:** las 10 mejores parejas y los 5 mejores grupos de 3, de 4 y de 5. Cada uno con su tier, sus puntos, sus horas hasta el 99 y
+    «firme» o «≈ depende de los supuestos: de SSS a S». Llevan borde los que tienen la build que sigues.
+- **La ficha de una build en la guía:**
+  - el título dice «en la mitad de los mapas de su nivel donde mejor le va»;
+  - nuevo, «Con otros supuestos»: sola, en pareja y en grupo, si es firme o depende, y su tier en cada variante.
+- **Elegir build y la ficha del personaje:** «≈» en los tiers que dependen, con la leyenda.
+
+### Lo que salió
+
+| | Tiers (firmes) | Las mejores |
+|---|---|---|
+| Sola | SSS 1 · A 3 · B 5 · C 15 · D 17 · F 13 (39 de 54) | Monje — Combo, 709 h hasta el 99 |
+| En pareja | SSS 9 · SS 7 · S 13 · A 12 · B 12 · C 1 (48 de 54) | Monje — Combo, los cuatro Bardos que pegan, Superprincipiante — Mago, Sacerdote — Batalla crítica y Batalla con maza, Cazador — Trampero ≈ |
+| En grupo | SSS 1 · SS 6 · S 5 · A 3 · B 3 · C 3 · D 6 · F 27 (33 de 54) | Bardo — Percepción Mental ≈; SS: Bardo — AGI/DES, Tambor Ensordecedor y Apoyo con instrumento, Superprincipiante — Mago ≈, Cruzado — Gran Cruz ≈, Bailarina — Percepción Mental ≈ |
+
+**Las mejores combinaciones:**
+
+- **Pareja:** Bardo — Tambor Ensordecedor + Monje — Combo, 393 h, firme. Los cuatro Bardos que pegan con el Monje, de 393 a 398 h. Sin
+  Monje: Sacerdote — Batalla crítica + Superprincipiante — Mago, 408 h, firme.
+- **De a 3:** Bardo — Tambor Ensordecedor + Sacerdote — Batalla con maza + Hechicero — Trueno de Jupitel, 266 h. Los diez mejores son «≈»:
+  - con el riesgo un paso menor gana el dúo Percepción Mental (Bardo y Bailarina) con Superprincipiante — Mago, 137 h;
+  - con la medida de la app, ese trío tarda unas 277 h y aguanta el 23 % de sus mapas;
+  - el más seguro es Sacerdote — Batalla crítica + Cruzado — Gran Cruz + Superprincipiante — Mago: de unas 271 a 319 h con todos
+    los supuestos, aguanta el 83 %.
+- **De a 4:** el dúo Percepción Mental + Sacerdote — Batalla con maza + Hechicero — Trueno de Jupitel, 164 h, firme.
+- **De a 5:** el dúo Percepción Mental + Sacerdote — Batalla crítica + Cruzado — Gran Cruz + Superprincipiante — Mago, 124 h, aguanta el
+  85 %, firme. Con cualquier otro Sacerdote, de 125 a 128 h.
+
+**Frente a la v1.298:**
+
+- Con su munición, el Cazador — Trampero pasa en pareja de S a SSS ≈ y en grupo de C a A. Los otros dos Cazadores suben (en pareja de A a
+  S, en grupo de C a B).
+- Bajan en grupo:
+  - Monje — Combo, de A a B ≈;
+  - Superprincipiante — Mago, de SSS a SS ≈;
+  - Sacerdote — Batalla crítica, de SS a S ≈.
+- Los Sacerdotes que casi no pegan quedan F en grupo: Apoyo de grupo ≈, Exorcista y Apoyo de lanzamiento rápido. En la mitad de los
+  mapas que mejor van, su apoyo acelera menos de lo que la EXP se reparte. Aun así, cualquier Sacerdote entra en los mejores grupos de 5:
+  el tier de grupo es lo que suma en promedio a los buenos grupos, no si cabe en el mejor.
+
+### Lo que queda (para Angel)
+
+- **El riesgo es lo que más mueve.** Con el riesgo un paso menor:
+  - el Monje — Combo solo tarda unas 367 h en vez de 709 y caza seguro en el 89 % de sus mapas, en vez del 12 %;
+  - el trío del dúo Percepción Mental con Superprincipiante — Mago, 137 h en vez de unas 277.
+
+  Si en el juego tus personajes aguantan más de lo que dice el motor, valen más el Monje y el dúo Percepción Mental. Lo siguiente sería
+  comparar el riesgo del motor con lo que pasa de verdad (muertes y pociones por hora de tus personajes).
+- **La munición al cazar de verdad.** La app compra la que más hiere en promedio en el mapa (`Municion.elegir`). Donde algún monstruo es
+  inmune a ese elemento, otra caza mucho mejor. Propuesta: elegirla como aquí, cazando con cada una de las mejores. No lo cambié: es lo
+  que hace la app al cazar.
+
+### Comprobado
+
+- `TiersDeBuildsV300Test` (núcleo, 4 pruebas):
+  - **La munición de cada mapa:**
+    - sin arco ni arma de fuego, sin munición;
+    - la tienda, la de Prontera;
+    - en los Cazadores a 45 y 76, en cada mapa, una flecha barata de la tienda con ATK de munición, nunca peor que la que elige la app,
+      y en algún mapa mucho mejor;
+    - balas para el Justiciero.
+  - **La mitad de los mapas:** no es más lenta que con 3/4 ni que con todos.
+  - **Las variantes:** cada una mueve las horas hacia donde debe; los nombres y los tiers de cada variante son los del cálculo; firme y
+    rango coherentes.
+  - **Las mejores combinaciones:**
+    - ordenadas y la primera con 100;
+    - las horas de la primera, las del cálculo;
+    - la mejor pareja, la de las builds;
+    - el mejor grupo, el de las mejores de cada build;
+    - leer y escribir el JSON da lo mismo.
+- `TiersDeBuildsV298Test.loQueDiceLaGuia`: el Sacerdote — Apoyo de grupo, mejor en grupo si lo arriesgado cuenta menos.
+- `AppRealTest.losTiersDeLasBuilds` (Robolectric, con los datos de verdad):
+  - «≈» donde la tabla dice que depende;
+  - en la ficha, «Con otros supuestos»;
+  - en «Combos», las secciones, la mejor pareja, 25 filas y los «≈»;
+  - captura «23-real-guia-combinaciones».
+- **Todo en esta sesión,** con el SDK de Android bajado aquí:
+  - el núcleo entero: 245 archivos de prueba, 1.468 pruebas, en 100 s;
+  - la app: `AppRealTest` 23/23, `CapturasTest` 74/74 y las demás, 117 en total.

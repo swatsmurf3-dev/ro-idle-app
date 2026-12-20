@@ -282,12 +282,15 @@ fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
             val texto = when {
                 g.con.isBlank() -> "Cuando las demás de su grupo sigan una build, aquí salen ordenadas por cómo van con ellas."
                 g.calculando -> "Calculando cómo va cada una con ${g.con}…"
-                else -> "Ordenadas por cómo van con ${g.con}, en todos los mapas de su nivel."
+                else -> "Ordenadas por cómo van con ${g.con}, en la mitad de los mapas de su nivel donde mejor les va."
             }
             Texto(texto, letra(13f, 500, c.tinta2, alto = 1.4f))
             if (g.sinContar.isNotEmpty()) Texto("Sin contar a ${g.sinContar.joinToString(", ")}: no sigue build o no está conectada.",
                 letra(12f, 500, c.ambar, alto = 1.35f))
         }
+        // v1.300: el «≈» de los tiers que cambian con otros supuestos.
+        if (opciones.any { o -> o.tiers?.todosFirmes == false }) Texto("≈: con otros supuestos (el riesgo, el refino) el tier cambia más de uno.",
+            letra(12f, 500, c.tinta3, alto = 1.35f))
         if (opciones.isEmpty()) Vacio("No conozco builds de su clase todavía.")
         TarjetaLista {
             opciones.forEach { o ->

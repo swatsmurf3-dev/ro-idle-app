@@ -381,13 +381,18 @@ class MainActivity : ComponentActivity() {
             val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
             val tuyas = roidle.nucleo.SeguirBuild.buildsPara(todas, clase)
             val sigues = Preferencias.build(this, Registro.nombrePersonaje)
-            // Los tiers (v1.298; Angel: «Lleva los tiers a la pestaña de builds de la app»): los de la guía, por columna, de SSS a F.
-            k.poner(col, k.segmentos(listOf("Sola", "En pareja", "En grupo"), tierDeLaGuia) { tierDeLaGuia = it; repintar() })
+            // Los tiers (v1.298; Angel: «Lleva los tiers a la pestaña de builds de la app»): los de la guía, por columna, de SSS a F. Y las
+            // mejores combinaciones (v1.300; Angel: «entrégame las mejores combinaciones»).
+            k.poner(col, k.segmentos(listOf("Sola", "En pareja", "En grupo", "Combos"), tierDeLaGuia) { tierDeLaGuia = it; repintar() })
             k.poner(col, k.texto(when (tierDeLaGuia) {
-                0 -> "Cazando sola en todos los mapas de su nivel, del 10 al 99: las horas hasta el 99 frente a la más rápida."
-                1 -> "Con la pareja que mejor le va, frente a la mejor pareja de todas, en todos los mapas de su nivel."
-                else -> "Cuánto más rápido suben los mejores grupos de 3, 4 y 5 al sumarla (sin otra de su clase). F: los hace más lentos."
+                0 -> "Cazando sola del 10 al 99, en la mitad de los mapas de su nivel donde mejor le va: las horas hasta el 99 frente a la más rápida."
+                1 -> "Con la pareja que mejor le va, frente a la mejor pareja de todas, en la mitad de los mapas de su nivel donde mejor les va."
+                2 -> "Cuánto más rápido suben los mejores grupos de 3, 4 y 5 al sumarla (sin otra de su clase). F: los hace más lentos."
+                else -> "Las mejores parejas y grupos de 3, 4 y 5 entre las builds que arma la app: las horas hasta el 99 cazando juntas, en la mitad de " +
+                    "los mapas de su nivel donde mejor les va."
             }, Hud.TENUE, 12.5f))
+            if (tierDeLaGuia == 3) { armarCombinaciones(col, tabla, sigues); return }
+            k.poner(col, k.rotulo("≈: con otros supuestos (el riesgo, el refino) cambia más de un tier", Hud.APAGADO, 9.5f))
             if (clase != null && tuyas.size < todas.size) k.poner(col, k.rotulo("En blanco, las de tu camino (${Registro.claseNombre() ?: clase}): ${tuyas.size} de ${todas.size}", Hud.APAGADO, 9.5f))
             fun tierDe(b: roidle.nucleo.Build) = tabla?.get(b.id)?.let { when (tierDeLaGuia) { 0 -> it.sola; 1 -> it.pareja; else -> it.grupo } }
             val porTier = todas.groupBy { tierDe(it)?.tier }
@@ -508,12 +513,16 @@ class MainActivity : ComponentActivity() {
         k.poner(col, k.rotulo("ELIGE EN «BOT» LA BUILD QUE REPARTE TUS PUNTOS. LAS GUÍAS NO REINICIAN ATRIBUTOS NI HABILIDADES.", Hud.APAGADO, 9.5f))
     }
 
-    /** Los tres tiers de una build en una fila (v1.298): «SOLA S · PAREJA SS · GRUPO SSS»; los puntos, del que ordena la guía ([marcado]). */
+    /**
+     * Los tres tiers de una build en una fila (v1.298): «SOLA S · PAREJA SS · GRUPO SSS»; los puntos, del que ordena la guía ([marcado]). Con
+     * «≈» los que cambian más de un tier con otros supuestos (v1.300).
+     */
     private fun filaDeTiers(x: roidle.nucleo.TiersDeBuilds.DeBuild, marcado: Int): View {
         val f = k.fila(6)
         listOf("Sola" to x.sola, "Pareja" to x.pareja, "Grupo" to x.grupo).forEachIndexed { i, (que, t) ->
             k.poner(f, k.rotulo(que, if (i == marcado) Hud.TINTA else Hud.APAGADO, 9.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(f, k.insignia(t.tier, Hud.colorDeTier(t.tier)), ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (!x.firme(i)) k.poner(f, k.texto("≈", Hud.TENUE, 12f), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         val marcadoTier = listOf(x.sola, x.pareja, x.grupo)[marcado]
         k.poner(f, k.rotulo(if (marcadoTier.tier == "F") "" else "${marcadoTier.puntos} pts", Hud.APAGADO, 9.5f).apply { gravity = android.view.Gravity.END }, peso = 1f)
@@ -524,10 +533,37 @@ class MainActivity : ComponentActivity() {
     private fun nombreEnGrupo(id: String, propia: String): String = if (id == propia) "esta"
         else Registro.datos.builds.firstOrNull { it.id == id }?.nombre?.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "")?.trim() ?: id
 
+    /**
+     * Las mejores combinaciones (v1.300; Angel: «entrégame las mejores combinaciones»): las mejores parejas y los mejores grupos de 3, 4 y 5,
+     * con su tier, sus horas hasta el 99 y si es firme (con otros supuestos no cambia más de un tier). Con borde, las que tienen la build que
+     * sigues ([sigues]).
+     */
+    private fun armarCombinaciones(col: LinearLayout, tabla: roidle.nucleo.TiersDeBuilds.Tabla?, sigues: String?) {
+        if (tabla == null || tabla.parejas.isEmpty()) { k.poner(col, k.texto("Las combinaciones no están calculadas.", Hud.TENUE, 12.5f)); return }
+        fun seccion(titulo: String, cs: List<roidle.nucleo.TiersDeBuilds.Combinacion>) {
+            k.poner(col, k.rotulo(titulo, Hud.AMBAR, 11f))
+            cs.forEach { c ->
+                val p = k.panel(if (sigues != null && sigues in c.grupo.builds) Hud.CIAN else Hud.LINEA, gap = 6)
+                val f = k.fila(8)
+                k.poner(f, k.insignia(c.tier, Hud.colorDeTier(c.tier), 12f), ViewGroup.LayoutParams.WRAP_CONTENT)
+                k.poner(f, k.texto(c.grupo.builds.joinToString(" + ") { nombreEnGrupo(it, "") }, Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
+                k.poner(p, f)
+                val (mejor, peor) = c.rango()
+                k.poner(p, k.rotulo("${c.grupo.puntos} pts · ${ControladorUi.miles(c.grupo.horas.toLong())} h hasta el 99 · " +
+                    (if (c.firme) "firme" else "≈ depende de los supuestos: de $mejor a $peor"), if (c.firme) Hud.TENUE else Hud.AMBAR, 9.5f))
+                k.poner(col, p)
+            }
+        }
+        seccion("Parejas", tabla.parejas.take(10))
+        tabla.grupos.toSortedMap().forEach { (n, cs) -> seccion("Grupos de $n", cs.take(5)) }
+        k.poner(col, k.rotulo("Firme: con otros supuestos (${tabla.variantes.joinToString("; ")}) no cambia más de un tier. Se repiten builds: dos " +
+            "personajes con la misma también cuentan.", Hud.APAGADO, 9.5f))
+    }
+
     /** Sus tiers en la guía de una build (v1.298): por qué está donde está, sola (y por etapas), en pareja y en grupo. */
     private fun panelDeTiers(x: roidle.nucleo.TiersDeBuilds.DeBuild): View {
         val p = k.panel(gap = 8)
-        k.poner(p, k.rotulo("TIERS · EN TODOS LOS MAPAS DE SU NIVEL, DEL 10 AL 99", Hud.AMBAR, 11f))
+        k.poner(p, k.rotulo("TIERS · DEL 10 AL 99, EN LA MITAD DE LOS MAPAS DE SU NIVEL DONDE MEJOR LE VA", Hud.AMBAR, 11f))
         k.poner(p, k.texto(nombreEnGrupo(x.id, ""), Hud.TINTA, 16f, Hud.titulo()))
         fun linea(t: roidle.nucleo.TiersDeBuilds.Tier, texto: String) {
             val f = k.fila(10)
@@ -536,7 +572,7 @@ class MainActivity : ComponentActivity() {
             k.poner(p, f)
         }
         linea(x.sola, "Sola: ${ControladorUi.miles(x.horas.toLong())} h hasta el 99" + (if (x.sinMapa > 0) "; en ${x.sinMapa} tramo${if (x.sinMapa == 1) "" else "s"} de niveles no le queda ningún mapa"
-            else "") + "; aguanta el ${(x.aguanta * 100).roundToInt()} % de los mapas de su nivel.")
+            else "") + "; en el ${(x.aguanta * 100).roundToInt()} % de esos mapas caza segura o con pociones.")
         val etapas = k.fila(6)
         roidle.nucleo.TiersDeBuilds.ETAPAS.zip(x.etapas).forEach { (e, t) ->
             k.poner(etapas, k.rotulo("${e.first}–${e.second}", Hud.APAGADO, 9.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -550,6 +586,17 @@ class MainActivity : ComponentActivity() {
         linea(x.grupo, "En grupo: los mejores grupos de 3, 4 y 5 sin otra de su clase suben un $pct % más " + (if (media >= 0) "rápido" else "lento") + " al sumarla.")
         x.mejores.toSortedMap().forEach { (n, g) ->
             k.poner(p, k.texto("Mejor grupo de $n con ella: " + g.builds.joinToString(" + ") { nombreEnGrupo(it, x.id) } + " · ${ControladorUi.miles(g.horas.toLong())} h", Hud.TENUE, 12f))
+        }
+        // Con otros supuestos (v1.300): si el tier es firme o depende de lo que se supone, y cuánto sale con cada variante.
+        val variantes = roidle.nucleo.TiersDeBuilds.tabla?.variantes.orEmpty()
+        if (x.variantes.isNotEmpty() && variantes.size == x.variantes.size) {
+            k.poner(p, k.rotulo("Con otros supuestos", Hud.AMBAR, 11f))
+            listOf("Sola", "En pareja", "En grupo").forEachIndexed { i, que ->
+                val (mejor, peor) = x.rango(i)
+                val cada = variantes.zip(x.conVariantes(i)).joinToString("; ") { (n, t) -> "$n, ${t.tier}" }.replaceFirstChar { it.uppercase() }
+                k.poner(p, k.texto("$que: " + (if (x.firme(i)) "firme" else "≈ depende") + (if (mejor == peor) "" else " (de $mejor a $peor)") + ". $cada.",
+                    if (x.firme(i)) Hud.TENUE else Hud.TINTA, 12f))
+            }
         }
         k.poner(p, k.rotulo("SSS desde 90 puntos (100 = la mejor) · SS 75 · S 60 · A 45 · B 30 · C 15 · D, menos · F: en algún tramo no le queda ningún mapa (en grupo, los hace más lentos)", Hud.APAGADO, 9.5f))
         return p

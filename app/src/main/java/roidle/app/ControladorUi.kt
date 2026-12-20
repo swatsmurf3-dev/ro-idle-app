@@ -603,7 +603,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val t = roidle.nucleo.TiersDeBuilds.tabla ?: return null
         val x = t[b.id] ?: Registro.datos.builds.firstOrNull { it.trascendida?.id == b.id }?.let { t[it.id] } ?: return null
         val par = x.mejorPareja.builds.firstOrNull { it != x.id } ?: x.id
-        return TiersVista(x.sola.tier, x.pareja.tier, x.grupo.tier, Registro.datos.builds.firstOrNull { it.id == par }?.let { nombreCorto(it) })
+        return TiersVista(x.sola.tier, x.pareja.tier, x.grupo.tier, Registro.datos.builds.firstOrNull { it.id == par }?.let { nombreCorto(it) },
+            (0..2).map { x.firme(it) })
     }
 
     /** El nombre de una build sin lo de entre paréntesis del final: «Bardo — AGI/DES». */
