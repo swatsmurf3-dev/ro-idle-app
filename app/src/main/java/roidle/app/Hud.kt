@@ -43,6 +43,17 @@ object Hud {
     val ROJO_SUAVE = Color.parseColor("#F4A19B")
     val ROJO_FONDO = Color.parseColor("#35191B")
     val AZUL = Color.parseColor("#6FA8FF")
+    /** Los de los tiers (v1.298), como en Compose (RoColores): verde SSS a S, ámbar A y B, naranja C y D, rojo F. */
+    val VERDE = Color.parseColor("#5AD58C")
+    val NARANJA = Color.parseColor("#F59A5B")
+
+    fun colorDeTier(tier: String?): Int = when (tier) {
+        "SSS", "SS", "S" -> VERDE
+        "A", "B" -> AMBAR
+        "C", "D" -> NARANJA
+        "F" -> ROJO
+        else -> APAGADO
+    }
 
     private var titulos: Typeface? = null
     private var titulosMedio: Typeface? = null
@@ -176,6 +187,13 @@ class Piezas(private val c: Context) {
         background = Recorte(Color.TRANSPARENT, borde, 0f, false, false, dpf(1f))
         isClickable = true; isFocusable = true; contentDescription = t
         setOnClickListener { alTocar() }
+    }
+
+    /** Una insignia de tier (v1.298): «SSS» en su color, sobre su color tenue. */
+    fun insignia(t: String, color: Int, tam: Float = 11f) = texto(t, color, tam, Hud.mono()).apply {
+        gravity = Gravity.CENTER; maxLines = 1; minWidth = dp(30)
+        setPadding(dp(7), dp(3), dp(7), dp(3))
+        background = Recorte(Color.argb(0x1F, Color.red(color), Color.green(color), Color.blue(color)), null, 0f, false, false, radio = 10f)
     }
 
     /** Control segmentado (EXP / ZENY / OBJETO). */

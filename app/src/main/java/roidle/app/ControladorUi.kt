@@ -42,6 +42,7 @@ import roidle.app.ui.AvisoPj
 import roidle.app.ui.BotAppVista
 import roidle.app.ui.BotJuegoVista
 import roidle.app.ui.BuildVista
+import roidle.app.ui.TiersVista
 import roidle.app.ui.CambioBot
 import roidle.app.ui.ControlUi
 import roidle.app.ui.CuentaVista
@@ -590,8 +591,23 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val atributos = if (f != null) nombres.mapIndexed { i, n -> AtributoVista(n, atr?.lista()?.getOrNull(i) ?: 0, f.objetivo.lista()[i]) } else emptyList()
         val niveles = x.skills.associate { it.id to it.nivel }
         val sigue = roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { "${it.nombre.ifBlank { "Habilidad ${it.id}" }} Nv ${it.nivel} · tiene ${niveles[it.id] ?: 0}" }
-        return BuildVista(b.nombre, x.buildPorTi(act), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo)
+        return BuildVista(b.nombre, x.buildPorTi(act), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo, tiersDe(b))
     }
+
+    /**
+     * Los tiers de [b] (v1.298, [roidle.nucleo.TiersDeBuilds], los de la guía): la parte trascendida, con los de su build. Null si no tiene
+     * (las que la app no arma a cada nivel).
+     */
+    private fun tiersDe(b: roidle.nucleo.Build?): TiersVista? {
+        if (b == null) return null
+        val t = roidle.nucleo.TiersDeBuilds.tabla ?: return null
+        val x = t[b.id] ?: Registro.datos.builds.firstOrNull { it.trascendida?.id == b.id }?.let { t[it.id] } ?: return null
+        val par = x.mejorPareja.builds.firstOrNull { it != x.id } ?: x.id
+        return TiersVista(x.sola.tier, x.pareja.tier, x.grupo.tier, Registro.datos.builds.firstOrNull { it.id == par }?.let { nombreCorto(it) })
+    }
+
+    /** El nombre de una build sin lo de entre paréntesis del final: «Bardo — AGI/DES». */
+    private fun nombreCorto(b: roidle.nucleo.Build): String = b.nombre.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "").trim()
 
     private fun habilidadesDe(x: Personaje): List<HabilidadVista> {
         val cfg = x.config
@@ -2285,7 +2301,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             // Ya renacido, con el nombre y las fases de la parte trascendida si la build la trae (v1.239).
             val v = b.paraClase(x.claseId)
             OpcionBuild(b.id, v.nombre, listOfNotNull(v.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
-                b.id == actual?.id)
+                b.id == actual?.id, tiersDe(b))
         } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act))
     }
 

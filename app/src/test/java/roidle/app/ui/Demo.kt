@@ -83,7 +83,7 @@ object Demo {
             ).mapIndexed { j, x -> fila("p", j, x, arkanMats) },
             BuildVista("Mandoble · FUE y AGI", true, "hasta Nv 70",
                 atr(Triple("FUE", 62, 70), Triple("AGI", 48, 60), Triple("VIT", 30, 30), Triple("INT", 1, 1), Triple("DES", 25, 30), Triple("SUE", 1, 1)),
-                "Aguante Nv 5 · tiene 2", 0),
+                "Aguante Nv 5 · tiene 2", 0, TiersVista("A", "S", "SS", "Sacerdote — Batalla con maza")),
             arkanHab,
             listOf(moch("Carta de Poring", 1, "—", EtiquetaObjeto.CARTA), moch("Elunium", 2, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su equipo"),
                 moch("Oridecon", 1, "guardar", EtiquetaObjeto.REFINO, "lo pide el refino de su arma"), moch("Jellopy", 212, "2.120 z"), moch("Pluma", 86, "1.720 z"), moch("Garra de lobo", 40, "1.200 z")),
@@ -481,7 +481,8 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun buscarObjetos(texto: String) = Demo.buscar(texto)
     override fun faltantes() = Demo.faltantes()
     override fun objeto(id: Int, clave: String?) = Demo.objeto(id, nombre(clave))
-    override fun builds(clave: String) = listOf(OpcionBuild("a", "Mandoble · FUE y AGI", "hasta Nv 70", true), OpcionBuild("b", "Espada y escudo · VIT", "hasta Nv 60", false),
+    override fun builds(clave: String) = listOf(OpcionBuild("a", "Mandoble · FUE y AGI", "hasta Nv 70", true, TiersVista("A", "S", "SS")),
+        OpcionBuild("b", "Espada y escudo · VIT", "hasta Nv 60", false, TiersVista("C", "SS", "SSS")),
         OpcionBuild(null, "No seguir build", "Repartes tú los puntos", false))
     override fun datosDeConexion() = DatosDeConexion("arkan@gremio", "secreto", "", true)
 

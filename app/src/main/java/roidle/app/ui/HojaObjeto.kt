@@ -296,6 +296,8 @@ fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Texto(o.nombre, letra(15f, 600, if (o.elegida) c.acento else c.tinta))
                         if (o.detalle.isNotBlank()) Texto(o.detalle, letra(12f, 500, c.tinta3))
+                        // Sus tiers de la guía (v1.298): sola, en pareja y en grupo.
+                        o.tiers?.let { FilaDeTiers(it, Modifier.padding(top = 3.dp)) }
                         o.id?.let { enOrden[it] }?.let { g ->
                             Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PildoraTexto(g.tier, colorDeTier(g.tier, c))

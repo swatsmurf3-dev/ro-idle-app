@@ -11875,3 +11875,73 @@ Con eso, unos 1.500 minutos al mes y casi nada de almacenamiento.
   solo cambia un `.md`) y no prueba otra vez; el de la v1.296 (c596204), que «Pruebas» no llegó a probar en GitHub, sí prueba.
 - Las pruebas con la importación de la wiki puesta, como las corre ahora «Pruebas»: el núcleo (1.459) y la app (116), todo bien.
 - Los dos flujos son YAML válido. En GitHub no se pudieron correr todavía (por lo mismo).
+
+## Los tiers en la app (v1.298, 20-dic-2026)
+
+**Pedido** (Angel): «Lleva los tiers a la pestaña de builds de la app». Los de la guía «Qué build escoger»: SSS, SS, S, A, B, C, D y F, sola,
+en pareja y en grupo.
+
+### Cómo se calculan (`TiersDeBuilds`, núcleo)
+
+Los mismos de la guía, con la medida de la v1.295 (`BuildsQueVanJuntas.general`: cada build armada a 14 niveles, cazando en todos los
+mapas de su nivel, del 10 al 99):
+
+- **Sola:** las horas hasta el 99 cazando sola; 100 puntos = la más rápida (Monje — Combo, 1.352 h). Y por etapas: del 10 al 48, del 49
+  al 79 y del 80 al 99.
+- **En pareja:** la mejor pareja que la tiene, frente a la mejor pareja de todas.
+- **En grupo:** cuánto más rápido suben los 100 mejores grupos de 2, 3 y 4 sin ninguna de su clase al sumarla (para grupos de 3, 4 y 5),
+  con 100 = la que más suma. Las que los hacen más lentos, F.
+- **Cortes:** SSS desde 90 puntos, SS 75, S 60, A 45, B 30, C 15, D lo demás; F, en algún tramo de niveles no le queda ningún mapa.
+
+Hay que medir las 54 solas, las 1.485 parejas, los 27.720 tríos y los grupos de 4 y 5 que salen de los mejores (25.162 y 18.349): unos 7
+minutos con 4 núcleos. Por eso la app los lleva hechos en `tiers-de-builds.json`:
+
+- `gradle -p nucleo tiersDeBuilds` los calcula otra vez (`GenerarTiersDeBuilds`, en las pruebas del núcleo); con
+  `--args=--si-cambiaron`, solo si ya no están al día (mira cada build sola con los datos de ahora: 2 segundos).
+- `herramientas/adaptar.py --aplicar` lo corre así: cuando la sesión automática pasa datos nuevos del juego, los tiers se rehacen solos si
+  cambió cómo caza alguna build.
+- `TiersDeBuildsV298Test` falla si quedaron de otros datos y dice cómo rehacerlos (`CLAUDE.md` lo dice también).
+
+### En la app
+
+- **Ajustes › Más ajustes › Guía de builds:** arriba, «Sola · En pareja · En grupo». Las builds salen agrupadas de SSS a F por el tier de
+  esa columna (de más puntos a menos), cada una con sus tres tiers («SOLA A · PAREJA SSS · GRUPO SS») y los puntos de la columna elegida.
+  Las de tu camino, en blanco; las demás, en gris, como antes.
+- **La ficha de una build en la guía**, lo primero: sus tiers y por qué. Sola, las horas hasta el 99 y la parte de los mapas de su nivel
+  que aguanta, y el tier de cada etapa. En pareja, con quién va mejor y en cuántas horas. En grupo, cuánto más rápido suben los mejores
+  grupos con ella, y su mejor grupo de 3, de 4 y de 5 con las horas de cada uno.
+- **Elegir build** (ficha del personaje › Build › Cambiar): cada build con «Sola · En pareja · En grupo» y su tier (además del de «con su
+  grupo» de la v1.296).
+- **Ficha del personaje › Build:** los tres tiers de la que sigue y «Mejor pareja: Sacerdote — Batalla con maza».
+
+### Lo que salió
+
+| Columna | SSS | Lo que dice |
+|---|---|---|
+| Sola | Monje — Combo | Las que apoyan casi no suben solas (Bardos y Bailarinas, D). |
+| En pareja | Monje — Combo, Bardo — AGI/DES, Bardo — Tambor Ensordecedor y otras 5 | Un Bardo que pega con el Monje. |
+| En grupo | Bardo — Percepción Mental, Superprincipiante — Mago | Con su Bailarina, el +50 % de EXP a todo el grupo. |
+
+Contra la guía: los mismos tiers en las tres columnas y en las tres etapas, las 54 builds. Tres builds tienen un punto de diferencia en el
+grupo (redondeo), sin cambiar su tier.
+
+### Lo que queda (para Angel)
+
+- **Son de la build, no del personaje:** con el equipo de su fase y el refino típico de su nivel, como «Builds que van juntas». Lo que
+  tiene cada una en la mochila no cuenta.
+- **«En grupo» es en general:** para un grupo concreto, «Builds que van juntas» y el orden de «Elegir build» (v1.295 y v1.296).
+
+### Comprobado
+
+- `TiersDeBuildsV298Test` (núcleo, 5 pruebas): al día con los datos de ahora; todas las builds que la app arma; los puntos y los tiers
+  como en la guía (la mejor de cada columna con 100 y SSS, sola = 100 × las horas de la más rápida, más puntos nunca peor tier); las horas
+  guardadas de una pareja y de un grupo de 5 son las del cálculo; lo que dice la guía (las que apoyan, mejor en pareja y en grupo que
+  solas; Monje — Combo SSS sola; Bardo — Percepción Mental SSS en grupo).
+- `adaptar.py`: con los datos de ahora, «Los tiers de las builds siguen al día.» en 2 s.
+- `AppRealTest.losTiersDeLasBuilds` (Robolectric, con los datos de verdad): Elegir build con los tiers de la tabla; la ficha con los de su
+  build y su mejor pareja sin paréntesis; la guía con SSS primero, cada build una vez, la más rápida sola arriba y, en «En grupo», la que
+  más suma; la ficha de una build con sus tiers, su pareja y su mejor grupo de 5. Capturas «23-real-guia-tiers», «…-grupo»,
+  «…-detalle» y «23-real-ficha-build-tiers»; en `CapturasTest`, «06-build» y «17-elegir-build» con los tiers.
+- Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (244 archivos de prueba, 1.464 pruebas), la app (`AppRealTest`
+  23/23, `CapturasTest` 74/74 y las demás, 117 en total) y el APK final, todo bien. «Pruebas» de GitHub sigue sin arrancar hasta que se
+  renueve lo gratis del mes (v1.297).

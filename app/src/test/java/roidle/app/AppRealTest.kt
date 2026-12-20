@@ -1147,6 +1147,86 @@ class AppRealTest {
     }
 
     /**
+     * v1.298 (Angel: «Lleva los tiers a la pestaña de builds de la app»): los tiers de la guía en la app de verdad. Elegir build y la ficha
+     * del personaje llevan los de cada build; la Guía de builds las agrupa de SSS a F por la columna elegida (Sola, En pareja, En grupo),
+     * cada una con sus tres tiers, y en la ficha de una build dice por qué está ahí.
+     */
+    @Test
+    fun losTiersDeLasBuilds() {
+        limpiarCuentas()
+        simularPrincipal()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val t = roidle.nucleo.TiersDeBuilds.tabla!!
+        Preferencias.guardarBuild(ctx, "Prueba", null); Autopiloto.build = null
+        try {
+            val (act, nav) = abrir()
+            val c = act.controlador
+            // Elegir build: cada una de su clase con los tiers de la guía.
+            val opciones = c.builds("p").filter { it.id != null }
+            assertTrue(opciones.isNotEmpty())
+            opciones.forEach { o ->
+                val x = t[o.id]!!
+                assertEquals(o.id, listOf(x.sola.tier, x.pareja.tier, x.grupo.tier), o.tiers!!.let { listOf(it.sola, it.enPareja, it.enGrupo) })
+            }
+            // La ficha: la build que sigue, con sus tiers y con quién va mejor en pareja.
+            val id = opciones.first().id!!
+            c.elegirBuild("p", id); c.refrescarYa(); esperar()
+            val b = c.vista.personajes.first { it.clave == "p" }.build!!
+            assertEquals(t[id]!!.grupo.tier, b.tiers!!.enGrupo)
+            assertNotNull(b.tiers!!.pareja)
+            assertFalse("sin lo de entre paréntesis", b.tiers!!.pareja!!.endsWith(")"))
+            nav.ir(Pestana.PERSONAJE); nav.seccion = Seccion.BUILD; esperar()
+            capturar(act, "23-real-ficha-build-tiers")
+
+            // La Guía de builds: de SSS a F por la columna elegida, cada una con sus tres tiers.
+            fun textos(v: android.view.View): List<String> = when (v) {
+                is android.widget.TextView -> listOf(v.text.toString())
+                is android.view.ViewGroup -> (0 until v.childCount).flatMap { textos(v.getChildAt(it)) }
+                else -> emptyList()
+            }
+            fun buscar(v: android.view.View, que: (android.view.View) -> Boolean): android.view.View? = if (que(v)) v
+                else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), que) } }
+            val nombres = Registro.datos.builds.associate { it.nombre to it.id }
+            fun primera(l: List<String>) = nombres.getValue(l.first { it in nombres })
+            var col = act.crearPanel(Avanzado.BUILDS).second
+            var l = textos(col)
+            assertTrue(l.contains("Sola") && l.contains("En pareja") && l.contains("En grupo"))
+            assertEquals("el primer tier, SSS", "SSS", l.first { it in setOf("SSS", "SS", "S", "A", "B", "C", "D", "F") })
+            assertEquals("la primera, la más rápida sola", t.builds.values.maxBy { it.sola.puntos }.id, primera(l))
+            assertEquals("cada build una vez", Registro.datos.builds.size, l.count { it in nombres })
+            assertTrue(l.contains("SOLA") && l.contains("PAREJA") && l.contains("GRUPO"))
+            assertEquals("las que no arma a cada nivel, sin tier", Registro.datos.builds.any { t[it.id] == null }, l.any { it.startsWith("SIN TIER") })
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-tiers")
+            nav.avanzado = null; esperar(300)
+            // En grupo: primero la que más suma a los grupos.
+            buscar(col) { it.contentDescription == "En grupo" }!!.performClick(); esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            l = textos(col)
+            assertEquals(t.builds.values.maxBy { it.grupo.puntos }.id, primera(l))
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-tiers-grupo")
+            nav.avanzado = null; esperar(300)
+            // La ficha de una build: sus tiers y por qué.
+            val nombre = Registro.datos.builds.first { it.id == primera(l) }.nombre
+            buscar(col) { v -> v.isClickable && v is android.view.ViewGroup && textos(v).firstOrNull() == nombre }!!.performClick(); esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            l = textos(col)
+            assertTrue(l.contains("TIERS · EN TODOS LOS MAPAS DE SU NIVEL, DEL 10 AL 99"))
+            assertTrue(l.any { it.startsWith("Sola: ") && it.contains(" h hasta el 99") })
+            assertTrue(l.any { it.startsWith("En pareja: mejor con ") })
+            assertTrue(l.any { it.startsWith("En grupo: los mejores grupos de 3, 4 y 5") && it.contains("más rápido") })
+            assertTrue(l.any { it.startsWith("Mejor grupo de 5 con ella: ") && it.contains("esta") })
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-tiers-detalle")
+            nav.avanzado = null; esperar(300)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Preferencias.guardarBuild(ctx, "Prueba", null); Autopiloto.build = null
+        }
+    }
+
+    /**
      * v1.295: «Builds que van juntas» con la app de verdad (Angel: «que se complementen para todo»). La principal (Espadachín) y Lumen
      * (Acólita) en el Grupo 1, y Vesper sin conectar: primero «calculando», después una build de su clase para cada una, sin contar a
      * Vesper; «Usar estas builds» pone la de la principal. v1.296 (Angel: «si selecciono la build de uno, en el otro personaje me aparezcan

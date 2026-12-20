@@ -847,6 +847,13 @@ private fun ContenidoBuild(p: VistaPersonaje, nav: EstadoNav) {
             }
             BotonSecundario("Cambiar", alto = 40f) { nav.elegirBuild = true }
         }
+        // Sus tiers (v1.298): los de la guía de builds, y con qué build va mejor en pareja.
+        b?.tiers?.let { t ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilaDeTiers(t)
+                t.pareja?.let { Texto("Mejor pareja: $it", letra(12.5f, 500, c.tinta2)) }
+            }
+        }
         if (b != null) {
             b.atributos.chunked(3).forEach { fila ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

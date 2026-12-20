@@ -83,7 +83,15 @@ enum class EstadoFila { OK, MEJORA, VACIO }
     val atributos: List<AtributoVista>,
     val sigue: String?,
     val libres: Int,
+    /** Sus tiers (v1.298). */
+    val tiers: TiersVista? = null,
 )
+
+/**
+ * Los tiers de una build (v1.298, [roidle.nucleo.TiersDeBuilds], los de la guía): sola, en pareja y en grupo, de SSS a F. [pareja]: con
+ * qué build va mejor en pareja.
+ */
+@Immutable data class TiersVista(val sola: String, val enPareja: String, val enGrupo: String, val pareja: String? = null)
 
 /**
  * Su plan a largo plazo (v1.272, en su ficha desde la v1.274; [roidle.nucleo.PlanALargoPlazo.ficha]): lo que vale su zeny en EXP, lo que tarda
@@ -666,7 +674,7 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 )
 
 /** Una build para elegir en la lista «Elegir build». */
-@Immutable data class OpcionBuild(val id: String?, val nombre: String, val detalle: String, val elegida: Boolean)
+@Immutable data class OpcionBuild(val id: String?, val nombre: String, val detalle: String, val elegida: Boolean, val tiers: TiersVista? = null)
 
 /**
  * «Builds que van juntas» de un grupo (v1.295, [roidle.nucleo.BuildsQueVanJuntas]): la build que le conviene a cada cuenta del grupo para

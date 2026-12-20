@@ -890,6 +890,10 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   las mejores para hacer su combinación»): Elegir build ordena las de su clase por cómo van con las que siguen las demás de su grupo, con
   su tier (SSS a F), y «Builds que van juntas» deja las que elegiste tú y elige las demás alrededor. Detalle en `ESPECIFICACION.md`,
   sección v1.296.
+- ✓ v1.298 · **10.17 Los tiers en la app** (Angel: «Lleva los tiers a la pestaña de builds de la app»): la Guía de builds las agrupa de SSS
+  a F por Sola, En pareja o En grupo, cada una con sus tres tiers y, en su ficha, por qué (horas, etapas, mejor pareja y mejores grupos);
+  Elegir build y la ficha del personaje también los llevan. Los mismos de la guía, hechos con `gradle -p nucleo tiersDeBuilds`
+  (`TiersDeBuilds`). Detalle en `ESPECIFICACION.md`, sección v1.298.
 
 ---
 
