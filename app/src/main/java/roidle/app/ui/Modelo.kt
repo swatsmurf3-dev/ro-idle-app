@@ -668,6 +668,25 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 /** Una build para elegir en la lista «Elegir build». */
 @Immutable data class OpcionBuild(val id: String?, val nombre: String, val detalle: String, val elegida: Boolean)
 
+/**
+ * «Builds que van juntas» de un grupo (v1.295, [roidle.nucleo.BuildsQueVanJuntas]): la build que le conviene a cada cuenta del grupo para
+ * que se complementen en todos los mapas de su nivel. [filas], una por cuenta; [resumen], cómo rinden así (y con las de ahora); [cambian],
+ * cuántas cuentas tendrían que cambiar de build; [faltan], las cuentas que no cuentan porque no se sabe su clase (sin conectar);
+ * [calculando] mientras se calcula; [vacio], por qué no hay sugerencia.
+ */
+@Immutable data class VistaBuildsJuntas(
+    val filas: List<FilaBuildJunta> = emptyList(),
+    val resumen: String = "",
+    val cambian: Int = 0,
+    val faltan: List<String> = emptyList(),
+    val calculando: Boolean = false,
+    val vacio: String? = null,
+)
+
+/** Una cuenta en «Builds que van juntas»: [sugerida] (su nombre) y [ahora] (la que sigue; null sin build); [cambia] si no son la misma. */
+@Immutable data class FilaBuildJunta(val clave: String, val nombre: String, val clase: String, val sugerida: String, val sugeridaId: String,
+                                     val ahora: String?, val cambia: Boolean)
+
 /** Lo que dejó un intento de refino manual. */
 @Immutable data class ResultadoRefino(val logrado: Boolean, val nuevo: Int, val texto: String)
 

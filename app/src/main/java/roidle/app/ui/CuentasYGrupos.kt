@@ -70,6 +70,7 @@ private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, t:
             if (g.armado) PildoraTexto("Armado", c.verde) else PildoraTexto("Sin armar", c.ambar)
         }
         cuentas.forEach { cu -> Separador(); FilaDeCuenta(cu, t, control, nav) }
+        if (cuentas.size >= 2) control.buildsQueVanJuntas(g.numero)?.let { v -> Separador(); BuildsQueVanJuntas(g.numero, v, control, nav) }
         Separador()
         NombreDelGrupoEnElJuego(g, control, nav)
         Separador()
@@ -86,6 +87,43 @@ private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, t:
                 Icono("triangle-alert", c.ambar, 15f, Modifier.padding(top = 2.dp))
                 Texto(nota, letra(12.5f, 500, c.ambar, alto = 1.35f), Modifier.weight(1f))
             }
+        }
+    }
+}
+
+/**
+ * «Builds que van juntas» (v1.295; Angel: «busco combos que se complementen… en general en todo»): la build que le conviene a cada cuenta
+ * del grupo para que rindan bien juntas en todos los mapas de su nivel, cuál sigue ahora, cuánto ganan y «Usar estas builds».
+ */
+@Composable
+private fun BuildsQueVanJuntas(numero: Int, v: VistaBuildsJuntas, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icono("sparkles", c.acento, 16f)
+            Texto("Builds que van juntas", letra(14.5f, 700, c.tinta), Modifier.weight(1f), lineas = 1)
+            if (v.calculando) Texto("calculando…", letra(12f, 500, c.tinta3), lineas = 1)
+        }
+        when {
+            v.vacio != null -> Texto(v.vacio, letra(12.5f, 500, c.tinta3, alto = 1.4f))
+            v.filas.isEmpty() -> Texto("Pruebo las builds de cada clase juntas en todos los mapas de su nivel, no solo en el mejor.",
+                letra(12.5f, 500, c.tinta3, alto = 1.4f))
+        }
+        v.filas.forEach { f ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Texto(listOf(f.nombre, f.clase).filter { it.isNotBlank() }.joinToString(" · "), letra(12f, 600, c.tinta3), lineas = 1)
+                    Texto(f.sugerida, letra(14f, 600, if (f.cambia) c.acento else c.tinta), lineas = 2)
+                    if (f.cambia) Texto(f.ahora?.let { "Ahora: $it" } ?: "Ahora no sigue build", letra(12f, 500, c.tinta3), lineas = 2)
+                }
+                if (!f.cambia) Icono("check", c.verde, 16f, descripcion = "Ya la sigue")
+            }
+        }
+        if (v.resumen.isNotBlank()) Texto(v.resumen, letra(12.5f, 500, c.tinta2, alto = 1.4f))
+        if (v.faltan.isNotEmpty()) Texto("Sin contar a ${v.faltan.joinToString(", ")}: conéctala para saber su clase.",
+            letra(12f, 500, c.ambar, alto = 1.35f))
+        if (v.cambian > 0 && !v.calculando) BotonSuave(if (v.cambian == 1) "Usar esta build" else "Usar estas builds", Modifier.fillMaxWidth()) {
+            nav.aviso.mostrar(control.usarBuildsQueVanJuntas(numero))
         }
     }
 }

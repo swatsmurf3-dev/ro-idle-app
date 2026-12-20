@@ -265,6 +265,8 @@ private fun BotonIntentar(texto: String, refinando: Boolean, alTocar: () -> Unit
 fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val opciones = remember(p.clave, p.build?.nombre) { control.builds(p.clave) }
+    // La que mejor va con su grupo (v1.295, «Builds que van juntas»), si ya está calculada.
+    val conSuGrupo = control.buildQueVaConSuGrupo(p.clave)
     CuerpoDeHoja {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -282,6 +284,7 @@ fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Texto(o.nombre, letra(15f, 600, if (o.elegida) c.acento else c.tinta))
                         if (o.detalle.isNotBlank()) Texto(o.detalle, letra(12f, 500, c.tinta3))
+                        if (o.id != null && o.id == conSuGrupo) PildoraTexto("La que mejor va con su grupo", c.verde, Modifier.padding(top = 3.dp))
                     }
                     if (o.elegida) Icono("check", c.acento, 18f) else Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
                 }

@@ -883,6 +883,9 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,
   ignoran lo mismo y, buscando las piezas, las que pegan usan su Goma de Mascar. Ajustes ya no dice que no hay Torre sin Fin cuando el
   grupo de 4 es otro que el primero. Detalle en `ESPECIFICACION.md`, sección v1.294.
+- ✓ v1.295 · **10.15 Las builds que van juntas** (Angel: «es en general en todo, que se complementen para todo»): en cada grupo, la build
+  de cada cuenta que mejor deja al grupo en todos los mapas de su nivel, no en el mejor (`BuildsQueVanJuntas`), con «Usar estas builds» y
+  «La que mejor va con su grupo» en Elegir build. Detalle en `ESPECIFICACION.md`, sección v1.295.
 
 ---
 

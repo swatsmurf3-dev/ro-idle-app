@@ -11676,3 +11676,82 @@ Los de Payon tiene 2 y Grupo 3 tiene 2: …».
   `CapturasTest` 70/70.
 - «Pruebas» en la rama, la corrida 50457904660 (con la v1.293 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
+
+## Las builds que van juntas (v1.295, 20-dic-2026)
+
+**Pedido** (Angel): «Necesito que las builds de la app las organices para saber cuales son las mejores, las mejores en duo y las mejores
+en grupo etc para saber cuál escoger con cual». Sobre la primera guía, que decía dónde cazaba cada grupo al final: «no quiero un duo para
+una mazmorra, es en general en todo, que se complementen para todo». Y sí a llevarlo a la app, para que al armar un grupo diga qué build
+va con cuál.
+
+### Cómo se mide un grupo (`BuildsQueVanJuntas`, núcleo)
+
+- **Cada build, como la deja seguirla la app**, a 14 niveles (15, 25, 35, 45, 52, 58, 64, 70, 76, 82, 87, 91, 94 y 97): los atributos de
+  sus fases, sus habilidades en su orden con los puntos de su nivel de clase, el equipo de su fase con el refino de ese nivel (+4 a +9)
+  y sus buffs al grupo. Primera clase hasta el 55; después, la segunda.
+- **En todos los mapas de su nivel, no en el mejor.** Los que abren a ese nivel y tienen monstruos (sin contar jefes) de nivel medio entre
+  15 menos y 10 más: de 8 a 50 mapas por nivel. En cada uno cazan juntas con el motor de grupo de la app (`CazaEnGrupo`): el reparto de
+  EXP del juego (+25 % por cada una más que pega), los papeles y los buffs que se dan.
+- **Cuenta la que menos saca.** De cada mapa, la EXP por hora de la que menos saca. Lo arriesgado vale la mitad y lo que las puede matar,
+  cero. El promedio de todos los mapas de ese nivel.
+- **Horas hasta el 99:** la EXP de cada tramo de niveles entre ese promedio. **Aguanta:** la parte de esos mapas en que cazan seguras o con
+  pociones. Gana el grupo con menos tramos sin ningún mapa que aguante y, después, con menos horas.
+
+Así gana el grupo que rinde en cualquier parte: una pega fuerte y la otra la mantiene viva o mata lo que a la primera le cuesta. No el que
+brilla en una mazmorra. Una que solo apoya y no pega baja a todas: sin ella no hay +25 %.
+
+**Lo que salió** con las 54 builds: todas solas, las 1.485 parejas, los 27.720 tríos y, de 4 a 6, los mejores tríos más una:
+
+| Cuántas | Las que mejor van juntas | Horas al 99 | Más rápido que el Monje solo |
+|---|---|---|---|
+| 1 | Monje — Combo | 1.352 | — |
+| 2 | Bardo (cualquiera que pegue) + Monje — Combo | 674 | ×2,0 |
+| 3 | Bardo + Monje — Combo + Superprincipiante — Mago | 413 | ×3,3 |
+| 4 | Bardo y Bailarina de Percepción Mental + Hechicero — Trueno de Jupitel + Sacerdote — Batalla con maza | 261 | ×5,2 |
+| 5 | Bardo y Bailarina de Percepción Mental + Sacerdote — Exorcizar + Superprincipiante — Mago + Cruzado — Gran Cruz | 180 | ×7,5 |
+| 6 | Las de 5 y una más que pegue | 163 | ×8,3 |
+
+El dúo de Percepción Mental (+50 % de EXP a todo el grupo) solo suena con el Bardo y la Bailarina juntos: por eso aparece desde 4.
+
+### En la app
+
+- **Ajustes › Cuentas y grupos**, en la tarjeta de cada grupo de 2 o más: **«Builds que van juntas»**. Con la clase de cada cuenta del
+  grupo, la build de cada una que mejor deja al grupo, desde el nivel de la que va más atrás hasta el 99. Por cuenta: «Arkan ·
+  Espadachín», la build que le conviene (en color si cambia) y «Ahora: …» o «Ahora no sigue build»; si ya la sigue, ✓. Abajo, cuánto
+  ganan: «Con estas suben un 38 % más rápido que con las de ahora y aguantan el 61 % de los mapas de su nivel (ahora, el 44 %).». Si ya
+  siguen las mejores: «Ya siguen las que mejor van juntas: …». Si en algún tramo no aguantan ningún mapa, lo dice: «les falta quien
+  aguante o cure».
+- **«Usar estas builds»** («Usar esta build» si cambia una): cada cuenta que tiene que cambiar sigue la sugerida, como al elegirla a mano.
+- **Elegir build** marca la sugerida con «La que mejor va con su grupo».
+- **Cómo elige** (`BuildsQueVanJuntas.sugerir`): empieza por la build de ahora de cada una (sin ninguna, la que mejor rinde sola de su
+  clase) y prueba, una a la vez, cada build de su clase con las de las demás fijas. Como el dúo no suena con una sola, el Bardo y la
+  Bailarina que saben el mismo dúo se prueban de a dos. Da otra vuelta mientras algo mejore (hasta 3). Un grupo de 5 tarda unos 3 s; se
+  calcula aparte, sin frenar Mapas, y mientras tanto dice «calculando…». Se vuelve a calcular si cambian sus clases, sus builds o el nivel
+  de la que va más atrás.
+- **Las cuentas sin conectar** no cuentan (no se sabe su clase): «Sin contar a Cuenta 3: conéctala para saber su clase.». Con menos de 2
+  con clase: «Conecta las cuentas del grupo: …».
+
+### Lo que queda (para Angel)
+
+- **No cambia la build sola.** La sugiere y la cambia «Usar estas builds». Si quieres, la app la puede usar sola al armar un grupo, o
+  avisar en Actividad cuando haya una mejor.
+- **Es para la clase de ahora.** Una cuenta que todavía es Acólito puede ir a Monje o a Sacerdote: elige entre las builds de las dos y se
+  queda con la que mejor va, sin preguntarte cuál prefieres.
+- **El equipo es el de su fase**, con el refino típico de su nivel: no mira lo que tiene cada una en la mochila ni sus cartas.
+
+### Comprobar en vivo
+
+- Con dos cuentas conectadas en el Grupo 1, en Ajustes › Cuentas y grupos: «Builds que van juntas» dice «calculando…» unos segundos y
+  después muestra la build de cada una. Toca «Usar estas builds» y mira en la ficha de cada una que sigue la sugerida.
+- En la ficha › Build › Elegir build, la sugerida lleva «La que mejor va con su grupo».
+- Saca una del grupo o cámbiale la build: se vuelve a calcular.
+
+### Comprobado
+
+- `BuildsQueVanJuntasV295Test` (núcleo, 4 pruebas):
+  - los mapas de cada nivel: 5 o más, abiertos y con monstruos de su nivel;
+  - el Monje con un Bardo que pega sube más rápido que solo y que con un Sacerdote que solo cura;
+  - con Bardo, Bailarina, Sacerdote, Superprincipiante y Cruzado, el Bardo y la Bailarina salen con la Percepción Mental, y ninguna otra
+    build de ninguna deja mejor al grupo;
+  - el orden, la que no tiene build, la comparación con las de ahora y cortar a mitad.
+- Las cifras del núcleo son las mismas del cálculo de la guía (Monje solo 1.351,67 h; Bardo y Monje 674,16 h; los cinco de arriba 180,39 h).

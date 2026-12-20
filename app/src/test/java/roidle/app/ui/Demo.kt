@@ -298,6 +298,18 @@ object Demo {
     }
 
     /**
+     * «Builds que van juntas» del grupo de Arkan, Bruma y Lumen (v1.295): Arkan y Lumen cambiarían; Bruma ya sigue la suya. Con [calculando],
+     * mientras se calcula la primera vez.
+     */
+    fun buildsJuntas(calculando: Boolean = false): VistaBuildsJuntas = if (calculando) VistaBuildsJuntas(calculando = true) else VistaBuildsJuntas(
+        listOf(
+            FilaBuildJunta("p", "Arkan", "Espadachín", "Espada y escudo · VIT", "b", "Mandoble · FUE y AGI", true),
+            FilaBuildJunta("a0", "Bruma", "Espadachín", "Mandoble · FUE y AGI", "a", "Mandoble · FUE y AGI", false),
+            FilaBuildJunta("a2", "Lumen", "Sacerdote", "Sacerdote · Batalla con maza", "s2", "Sacerdote · Apoyo de grupo", true),
+        ),
+        "Con estas suben un 38 % más rápido que con las de ahora y aguantan el 61 % de los mapas de su nivel (ahora, el 44 %).", 2)
+
+    /**
      * Tus cuentas y tus grupos (v1.292): Arkan lleva «Los de Payon» con Bruma y Lumen (que solo apoya) y Vesper juega sola. Con [dosGrupos], Lumen
      * lleva el Grupo 2 con Vesper, y el Grupo 2 espera a Vesper, que fue a la ciudad.
      */
@@ -476,6 +488,11 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa) = "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
     override fun entregarMision(clave: String, mision: MisionVista) = "${nombre(clave)} entrega «${mision.nombre}»."
     override fun elegirBuild(clave: String, id: String?) = "Build elegida."
+    /** «Builds que van juntas» de ejemplo por grupo (v1.295; vacío = ninguna). */
+    var juntas: Map<Int, VistaBuildsJuntas> by mutableStateOf(emptyMap())
+    override fun buildsQueVanJuntas(grupo: Int) = juntas[grupo]
+    override fun buildQueVaConSuGrupo(clave: String) = juntas.values.flatMap { it.filas }.firstOrNull { it.clave == clave }?.sugeridaId
+    override fun usarBuildsQueVanJuntas(grupo: Int) = "Arkan sigue «Espada y escudo · VIT». Lumen sigue «Sacerdote · Batalla con maza»."
     override fun todoAutomatico(encender: Boolean) = if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
     override fun parteAutomatica(clave: String, encender: Boolean): String? = null
     override fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? {
