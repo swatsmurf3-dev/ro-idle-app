@@ -116,3 +116,24 @@ sesión nueva en cada corrida no sirve: la que abre la tarea no trae el reposito
    y el resultado de «Pruebas». Si «Pruebas» falla y no lo puede arreglar, lo deja como borrador diciendo qué falla.
 7. Nunca: push a `main` ni a `version-1`, merge, aprobar, cerrar PRs o issues de otros, tocar los workflows ni la clave de GitHub de
    la app, pedir más permisos. Cuando Angel mergea, la sesión siguiente que entregue sube `main` a `version-1`.
+
+## La revisión de errores
+
+Desde la v1.307 otra tarea programada («RO Idle · buscar y corregir errores», cada 6 h, a las :26 de 0, 6, 12 y 18 UTC; Angel, el
+20-dic: «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación») despierta la sesión de Claude Code
+«Corrección de errores aplicación», que tiene este repositorio. Como la de la adaptación, es siempre la misma sesión: no archivarla ni
+borrarla. Hasta dónde llegó, la rotación de áreas y las sospechas sin corregir: `REVISION_DE_ERRORES.md`. Lo que hace cada corrida:
+
+1. Su rama es `claude/beautiful-pasteur-95vbz7`, con un PR abierto a la vez. Con el PR abierto sigue en ella con `main` adentro (`git
+   merge origin/main`; si su versión ya la usó `main`, la pasa a la siguiente). Mergeado, la rama vuelve a salir de `main` con los commits
+   que no entraron encima.
+2. Busca, en este orden: lo que pidió Angel (en la sesión, en su PR, en issues); «Pruebas» o «Compilar APK» en rojo; los commits de
+   `main` desde el último revisado; el área que toca de la rotación. Corre `gradle -p nucleo test`.
+3. Corrige solo errores seguros: se cae, se traba, hace o calcula distinto de lo que dice su propio código o el cliente, el motor y la
+   wiki del juego, una carrera entre hilos, algo que se pierde. Cada uno con una prueba que falla antes y pasa después, y los nombres como en «Los nombres
+   del juego». Lo dudoso, o lo que cambiaría cómo juega, va a `REVISION_DE_ERRORES.md` como sospecha, sin tocar el código.
+4. Con algo corregido: la sección en `ESPECIFICACION.md` (la versión siguiente a la mayor de `main` y de los PR abiertos), commit `v1.NNN:
+   …`, un solo push de código por corrida, «Pruebas» (núcleo y app) y el PR a `main` con qué estaba mal, cómo queda y cómo se probó. Sin
+   nada corregido: solo `REVISION_DE_ERRORES.md` al día (un commit de `.md` no gasta minutos de GitHub).
+5. Nunca: push a `main` ni a `version-1`, merge, aprobar, cerrar PRs o issues, tocar los workflows, la clave de GitHub de la app ni las
+   tareas programadas.

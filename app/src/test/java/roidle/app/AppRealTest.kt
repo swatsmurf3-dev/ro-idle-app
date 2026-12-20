@@ -1319,6 +1319,109 @@ class AppRealTest {
     }
 
     /**
+     * La hoja de un grupo sigue a sus cuentas aunque la app las cambie de lugar con la hoja abierta (v1.307): al reconectar, la que lleva el
+     * primero de tus grupos pasa al lugar 0. Antes la hoja guardaba con los lugares de antes: aquí metía a Arkan en el grupo, como su líder, y
+     * Lumen se iba a jugar sola.
+     */
+    @Test
+    fun laHojaDelGrupoSigueASusCuentasAunqueCambienDeLugar() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        try {
+            listOf("Arkan", "Bruma", "Vesper", "Lumen").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val (act, nav) = abrir()
+            val c = act.controlador
+            fun reparto() = Preferencias.reparto(ctx)
+            val cuatro = listOf(0, 1, 2, 3)
+            // Los de Geffen: Vesper y Lumen, y lo lleva Lumen.
+            c.guardarGrupo(null, roidle.app.ui.GrupoEditado("Los de Geffen", setOf(2, 3), 3))
+            nav.cuentas = true; c.refrescarYa(); esperar()
+            tocar(act) { descripcion(it) == "Editar Los de Geffen" }
+            assertEquals(2, nav.grupoAbierto)
+            // Con la hoja abierta, Lumen pasa al lugar 0 y Arkan al 3, como al reconectar (ServicioCaza.ponerConductoraEnSuLugar).
+            Credenciales.intercambiar(ctx, 0, 3)
+            Preferencias.guardarReparto(ctx, roidle.nucleo.TusGrupos.intercambiar(reparto(), 0, 3))
+            c.refrescarYa(); esperar()
+            assertEquals("Lumen", Credenciales.cuenta(ctx, 0).personaje)
+            assertEquals(listOf(0, 2), reparto().miembros(2, cuatro))
+            // Otro nombre y «Guardar»: siguen Lumen (ahora en el lugar 0, su líder) y Vesper; Arkan, en el Grupo 1.
+            escribir(act, "Nombre del grupo", "Los Magos")
+            tocar(act) { descripcion(it) == "Guardar el grupo" }
+            assertNull(nav.grupoAbierto)
+            assertEquals("Los Magos", reparto().grupo(2).nombre)
+            assertEquals(listOf(0, 2), reparto().miembros(2, cuatro))
+            assertEquals(0, reparto().lider(2, cuatro))
+            assertEquals(1, reparto().lugar(3))
+            assertEquals(listOf(1, 3), reparto().miembros(1, cuatro))
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * «Que lo lleve» solo en la hoja de una cuenta que no lleva ya su grupo (v1.307): sola en el Grupo 2 lo lleva aunque no esté armado, y el
+     * botón salía y no hacía nada.
+     */
+    @Test
+    fun queLoLleveSoloSiNoLoLlevaYa() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        try {
+            listOf("Arkan", "Bruma", "Vesper").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val (act, nav) = abrir()
+            val c = act.controlador
+            // Vesper, sola en el Grupo 2: ya lo lleva.
+            c.grupoDeCuenta(2, 2)
+            nav.cuentas = true; c.refrescarYa(); esperar()
+            nav.cuentaAbierta = "l2"; esperar(700)
+            assertTrue(nodos(act).any { descripcion(it) == "Editar Grupo 2" })
+            assertTrue(nodos(act).none { descripcion(it) == "Que lleve Grupo 2" })
+            // Bruma, en el Grupo 1 que lleva Arkan: sí sale.
+            nav.cuentaAbierta = "l1"; esperar(700)
+            assertTrue(nodos(act).any { descripcion(it) == "Que lleve Grupo 1" })
+            nav.cuentaAbierta = null; esperar(700)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * Quitar una cuenta y agregar otra (v1.307): la nueva cae en el lugar libre y entra a tu primer grupo, pero no lo lleva. Antes el lugar libre
+     * seguía en su grupo y de líder elegido: la nueva llevaba el grupo (y la app, con el autopiloto completo) sin que la eligieras.
+     */
+    @Test
+    fun laCuentaQueAgregasDondeQuitasteOtraNoLlevaElGrupo() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        try {
+            listOf("Arkan", "Bruma", "Vesper").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val tres = listOf(0, 1, 2)
+            // Vesper lleva el Grupo 1 (elegida). La quitas: su lugar queda libre, fuera del grupo y sin líder elegido.
+            Preferencias.guardarReparto(ctx, Preferencias.reparto(ctx).conLider(2))
+            assertEquals(2, Preferencias.reparto(ctx).lider(1, tres))
+            TusCuentas.quitar(ctx, 2)
+            assertEquals(listOf(0, 1), Credenciales.lugaresGuardados(ctx))
+            assertEquals(roidle.nucleo.TusGrupos.SOLA, Preferencias.reparto(ctx).lugar(2))
+            assertEquals(-1, Preferencias.reparto(ctx).grupo(1).lider)
+            // Agregas a Lumen: cae en el lugar 2, juega con las tuyas y el grupo lo sigue llevando Arkan.
+            assertEquals(2 to true, TusCuentas.guardarOAgregar(ctx, Cuenta("lumen_pay", "x3", "Lumen")))
+            assertEquals(tres, Preferencias.reparto(ctx).miembros(1, tres))
+            assertEquals(0, Preferencias.reparto(ctx).lider(1, tres))
+            assertEquals(0, roidle.nucleo.TusGrupos.conductora(Preferencias.reparto(ctx), tres))
+            // Lo que quedó guardado así de antes (la cuenta borrada sin tocar los grupos): al agregar otra, el lugar libre tampoco trae el líder.
+            Preferencias.guardarReparto(ctx, Preferencias.reparto(ctx).conLider(2))
+            Credenciales.borrarCuenta(ctx, 2)
+            assertEquals(2 to true, TusCuentas.guardarOAgregar(ctx, Cuenta("selene_pay", "x4", "Selene")))
+            assertEquals(tres, Preferencias.reparto(ctx).miembros(1, tres))
+            assertEquals(0, Preferencias.reparto(ctx).lider(1, tres))
+        } finally {
+            limpiarCuentas()
+        }
+    }
+
+    /**
      * La Torre sin Fin la sube cualquiera de tus grupos que tenga 4 (v1.294): el aviso de debajo del interruptor mira todos los grupos. Hasta
      * la v1.294 solo miraba el primero, y un Grupo 2 de 4, que sí sube, salía como «Grupo 1 tiene 2». Con tres grupos los nombra a todos.
      */

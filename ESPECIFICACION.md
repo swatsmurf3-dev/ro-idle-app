@@ -12660,3 +12660,70 @@ líder la deja en el grupo (es tuya y está a mano).
   elige su mapa; sin la líder en la app por otra cosa, «por ahora sola», como antes.
 - **En esta sesión**, el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
 - **En «Pruebas»**: el núcleo, la app (con la nueva), las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el mantenimiento, las cuentas quitadas y la hoja del grupo (v1.307, 20-dic-2026)
+
+**Pedido** (Angel): «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
+
+### La revisión cada 6 horas
+
+- Una tarea programada nueva, «RO Idle · buscar y corregir errores» (a las 00:26, 06:26, 12:26 y 18:26 UTC), despierta la sesión de Claude
+  Code «Corrección de errores aplicación», la que tiene este repositorio. Cómo trabaja: `CLAUDE.md` («La revisión de errores»).
+- En cada corrida mira, en este orden, lo que pediste (en la sesión, en su PR o en issues), «Pruebas» o «Compilar APK» en rojo, los commits
+  nuevos de `main` y un área de la app (una rotación de 18). Corrige solo errores seguros, cada uno con su prueba, y los deja en un PR a `main`
+  desde la rama `claude/beautiful-pasteur-95vbz7`. Lo dudoso, o lo que cambiaría cómo juega, lo anota sin tocarlo.
+- Hasta dónde llegó, qué área sigue y las sospechas: `REVISION_DE_ERRORES.md`.
+
+Esta primera corrida revisó los cambios de la v1.300 a la v1.306 y el área 1 (la conexión: `Sesion.kt` hasta la línea 2200).
+
+### Lo que estaba mal y cómo queda
+
+1. **El mantenimiento del juego apagaba la app** (`Sesion`, `AlertasDeCuenta`). Con el servidor en mantenimiento, el juego rechaza la entrada
+   con el código 6. Su cliente lo dice así desde la 1.1.14 (`textoNossoDaRecusa`: «O servidor está em manutenção. Sua conta, seus
+   personagens e o seu progresso estão salvos. Tente entrar de novo em alguns minutos»; la nota de parche: «Com o servidor em manutenção, o
+   login agora avisa que é manutenção»). La app lo tomaba por el 6 del RO de siempre, una suspensión (la tabla de la v1.267):
+   - avisaba en el teléfono y en Ajustes › Seguridad «El juego suspendió la cuenta de …»;
+   - no volvía a intentar: la que lleva el grupo se detenía y, con ella, todas tus cuentas, hasta que tocaras «Conectar». Un mantenimiento de
+     minutos dejaba la app parada hasta que te dieras cuenta.
+
+   Ahora la línea dice «El servidor rechazó la cuenta: el servidor está en mantenimiento (código 6).» y la app vuelve a intentar como con el
+   servidor lleno (a los 5 s, 15 s, 30 s, 1 min y después cada 2 min) hasta que entra, sin aviso. En Ajustes › Seguridad, «Nada raro» ya no
+   dice «o la suspende». Las alertas de suspensión que quedaron guardadas se siguen viendo hasta «Borrar la lista».
+2. **La cuenta que agregabas en el lugar de una que quitaste llevaba el grupo** (`TusGrupos.Reparto.sinCuenta`, `TusCuentas`). Al quitar una
+   cuenta, su lugar seguía en su grupo y, si era la líder elegida, de líder:
+   - la próxima cuenta que agregabas caía en ese lugar libre, entraba a tu primer grupo y lo llevaba sin que la eligieras (si era el primero
+     de tus grupos, también la app con el autopiloto completo);
+   - quitando la del lugar 0 pasaba igual: al conectar, la app pone ahí a la que lleva el grupo, y el líder elegido pasaba al lugar libre;
+   - un grupo de antes de la v1.301 que se había quedado sin cuentas volvía a aparecer, vacío.
+
+   Ahora, al quitarla, su lugar queda fuera de los grupos y sin líder elegido. Al agregar otra, el lugar libre se limpia igual (por lo que quedó
+   guardado así de antes). La nueva entra a tu primer grupo y lo sigue llevando la que lo llevaba.
+3. **La hoja de un grupo, abierta mientras la app reconectaba, guardaba otras cuentas** (Cuentas y grupos › Editar el grupo o Crear grupo). Al
+   reconectar, la app pone en el lugar 0 a la que lleva el primero de tus grupos y cambia de lugar a dos cuentas. La hoja guardaba las cuentas
+   marcadas y la líder por su lugar de antes: al tocar «Guardar el grupo» metía en el grupo a otra cuenta, como su líder, y la que estaba se
+   iba a jugar sola. Ahora la hoja sigue a cada cuenta por quién es (su usuario y su personaje), como la hoja de una cuenta.
+4. **«Que lo lleve» salía en la cuenta que ya lo lleva** (la hoja de una cuenta). Sola en su grupo, sin armar, ya lo lleva y el botón no hacía
+   nada. Ahora no sale.
+
+### Lo que queda (para Angel)
+
+- Si en Ajustes › Seguridad tienes «El juego suspendió la cuenta de …», seguramente era un mantenimiento: puedes «Borrar la lista».
+- En mantenimiento, cada cuenta vuelve a probar cada 2 min, como con el servidor lleno. Si prefieres que espere más, se cambia.
+- Lo que se vio sin corregir, en `REVISION_DE_ERRORES.md` («Sospechas»): las letras de los tiers (con los puntos sin redondear o redondeados),
+  dos textos (el aviso de «Jugar a mano» con el «líder en navegador» y el del nombre nuevo de un grupo) y otros dos rechazos de la entrada que
+  escucha el cliente y la app no.
+
+### Comprobado
+
+- `MantenimientoV307Test` (núcleo, 3 pruebas):
+  - con el código 6 espera y vuelve a entrar (a los 5 s y a los 15 s), sin aviso y sin detenerse; con el código de antes, falla;
+  - con fecha también es el mantenimiento, como en el cliente;
+  - la contraseña que ya no sirve sigue siendo una alerta y se detiene.
+- `CuentaQuitadaV307Test` (núcleo, 6 pruebas): la cuenta nueva en el lugar de la que quitaste no lleva el grupo, también quitando la del lugar
+  0 (con el cambio de lugar al conectar); los otros grupos siguen igual; el grupo que creaste sigue; uno de antes de la v1.301 no vuelve.
+- `SeguridadV267Test`: el 6 ya no es una alerta.
+- `AppRealTest` (app, Robolectric):
+  - `laCuentaQueAgregasDondeQuitasteOtraNoLlevaElGrupo`: con `TusCuentas` de verdad, también con lo guardado de antes;
+  - `laHojaDelGrupoSigueASusCuentasAunqueCambienDeLugar`: con la hoja abierta, Lumen y Arkan cambian de lugar; al guardar siguen las mismas;
+  - `queLoLleveSoloSiNoLoLlevaYa`.
+- **En esta sesión**, el núcleo entero: 252 archivos de prueba, 1.525 pruebas, todas bien.

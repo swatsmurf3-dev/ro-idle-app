@@ -355,7 +355,8 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
             val titulo = t.titulo(cu.grupo)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                if (!cu.lider) BotonSecundario("Que lo lleve", Modifier.weight(1f).semantics { contentDescription = "Que lleve $titulo" }, alto = 44f,
+                // Si ya lo lleva, no (v1.307): sola en su grupo lo lleva aunque no esté armado, y el botón no hacía nada.
+                if (!cu.lider && t.grupo(cu.grupo)?.lugarLider != cu.lugar) BotonSecundario("Que lo lleve", Modifier.weight(1f).semantics { contentDescription = "Que lleve $titulo" }, alto = 44f,
                     relleno = relleno, icono = "crown") { nav.aviso.mostrar(control.liderDeGrupo(cu.lugar)) }
                 BotonSecundario("Editar el grupo", Modifier.weight(1f).semantics { contentDescription = "Editar $titulo" }, alto = 44f, relleno = relleno,
                     icono = "pencil") { nav.cuentaAbierta = null; nav.nuevoCon = null; nav.grupoAbierto = cu.grupo }
@@ -427,20 +428,25 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
     val g = if (nuevo) null else t.grupo(numero)
     // El número que lleva (el del grupo nuevo, el primero libre): para «Grupo 2» cuando va sin nombre.
     val n = if (nuevo) t.nuevo ?: 0 else numero
-    val conCuenta = if (nuevo) nav.nuevoCon?.takeIf { l -> t.cuentas.any { it.lugar == l } } else null
+    // Las cuentas marcadas y la que lo lleva, por quién es cada una ([claveEnLaHoja], v1.307), no por su lugar: con la hoja abierta la app puede
+    // cambiar de lugar a dos cuentas al reconectar, y la hoja guardaba con los lugares de antes (otras cuentas, otro líder).
+    val conCuenta = if (nuevo) nav.nuevoCon?.let { l -> t.cuentas.firstOrNull { it.lugar == l } }?.let { t.claveEnLaHoja(it) } else null
     var nombre by remember { mutableStateOf(g?.nombre.orEmpty()) }
-    var cuentas by remember { mutableStateOf(if (g != null) t.deGrupo(numero).map { it.lugar }.toSet() else setOfNotNull(conCuenta)) }
-    var lider by remember { mutableStateOf(g?.lugarLider ?: conCuenta) }
+    var cuentas by remember { mutableStateOf(if (g != null) t.deGrupo(numero).map { t.claveEnLaHoja(it) }.toSet() else setOfNotNull(conCuenta)) }
+    var lider by remember { mutableStateOf(g?.lugarLider?.let { l -> t.cuentas.firstOrNull { it.lugar == l } }?.let { t.claveEnLaHoja(it) } ?: conCuenta) }
     var exp by remember { mutableStateOf(g?.expRepartida ?: true) }
     var botin by remember { mutableStateOf(g?.botinComun ?: true) }
     var quitando by remember { mutableStateOf(false) }
     val foco = LocalFocusManager.current
+    // Las marcadas, con su lugar de ahora (el que se guarda).
+    val marcadas = t.cuentas.filter { t.claveEnLaHoja(it) in cuentas }
+    val lugares = marcadas.map { it.lugar }.toSet()
     // Sin elegir (o si quitaste a la elegida), lo lleva la primera, como en el núcleo.
-    val quienLleva = lider?.takeIf { it in cuentas } ?: cuentas.minOrNull()
+    val quienLleva = marcadas.firstOrNull { t.claveEnLaHoja(it) == lider }?.lugar ?: lugares.minOrNull()
     val limpio = NombreDelGrupo.limpio(nombre)
     val guardar = {
         foco.clearFocus()
-        nav.aviso.mostrar(control.guardarGrupo(if (nuevo) null else numero, GrupoEditado(limpio, cuentas, quienLleva, exp, botin)))
+        nav.aviso.mostrar(control.guardarGrupo(if (nuevo) null else numero, GrupoEditado(limpio, lugares, quienLleva, exp, botin)))
         nav.grupoAbierto = null; nav.nuevoCon = null
     }
     CuerpoDeHoja {
@@ -483,28 +489,29 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Texto("SUS CUENTAS", rotulo(), Modifier.weight(1f), lineas = 1)
-                Texto("${cuentas.size} de ${t.cuentas.size}", letra(12f, 600, c.tinta3, cifras = true), lineas = 1)
+                Texto("${marcadas.size} de ${t.cuentas.size}", letra(12f, 600, c.tinta3, cifras = true), lineas = 1)
             }
             TarjetaLista {
                 t.cuentas.forEachIndexed { i, cu ->
                     if (i > 0) Separador()
-                    CasillaDeCuenta(cu, cu.lugar in cuentas, dondeEsta(cu, t, if (nuevo) null else numero)) { si ->
-                        cuentas = if (si) cuentas + cu.lugar else cuentas - cu.lugar
+                    val clave = t.claveEnLaHoja(cu)
+                    CasillaDeCuenta(cu, clave in cuentas, dondeEsta(cu, t, if (nuevo) null else numero)) { si ->
+                        cuentas = if (si) cuentas + clave else cuentas - clave
                     }
                 }
             }
-            Texto(when (cuentas.size) {
+            Texto(when (marcadas.size) {
                 0 -> "Marca 2 cuentas o más para armarlo en el juego."
                 1 -> "Con una sola cuenta no se arma: juega sola hasta que marques otra."
-                else -> "Se arma en el juego con estas ${cuentas.size}. Las que vienen de otro grupo salen de él; las que desmarcas juegan solas."
-            }, letra(12f, 500, if (cuentas.size < 2) c.ambar else c.tinta3, alto = 1.4f))
+                else -> "Se arma en el juego con estas ${marcadas.size}. Las que vienen de otro grupo salen de él; las que desmarcas juegan solas."
+            }, letra(12f, 500, if (marcadas.size < 2) c.ambar else c.tinta3, alto = 1.4f))
         }
-        if (cuentas.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (marcadas.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Texto("QUIÉN LO LLEVA", rotulo(), lineas = 1)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                t.cuentas.filter { it.lugar in cuentas }.forEach { cu ->
+                marcadas.forEach { cu ->
                     Chip(cu.nombre, cu.lugar == quienLleva, Modifier.semantics { contentDescription = "Que lo lleve ${cu.nombre}" },
-                        relleno = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) { lider = cu.lugar }
+                        relleno = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) { lider = t.claveEnLaHoja(cu) }
                 }
             }
             Texto("Elige el mapa, arma el grupo en el juego y las demás lo siguen.", letra(12f, 500, c.tinta3, alto = 1.4f))
@@ -538,6 +545,15 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
         }
     }
 }
+
+/**
+ * Cómo sigue la hoja de un grupo a [cu] (v1.307): por quién es ([CuentaEnGruposVista.id], su usuario y su personaje), como la hoja de una
+ * cuenta. Al reconectar, la app pone en el lugar 0 a la cuenta que lleva el primero de tus grupos (cambia de lugar a dos cuentas) y la hoja
+ * abierta guardaba con los lugares de antes: metía en el grupo a otra cuenta y le cambiaba el líder. Sin id, o con dos cuentas iguales, por su
+ * lugar.
+ */
+private fun TusGruposVista.claveEnLaHoja(cu: CuentaEnGruposVista): String =
+    if (cu.id.isNotEmpty() && cuentas.count { it.id == cu.id } == 1) "u:" + cu.id else "l" + cu.lugar
 
 /** Dónde está [cu] ahora, para la casilla de la hoja de un grupo ([este]: el número del grupo que se edita; null, uno nuevo). */
 private fun dondeEsta(cu: CuentaEnGruposVista, t: TusGruposVista, este: Int?): String {

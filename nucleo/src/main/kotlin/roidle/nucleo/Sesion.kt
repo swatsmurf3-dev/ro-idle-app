@@ -2252,9 +2252,12 @@ class Sesion(
                 val extra = if (codigo == 5) " Mandé la versión ${config.version}; vuelvo a leer la del juego." else ""
                 if (codigo == 5) alRechazarVersion?.invoke()
                 AlertasDeCuenta.deRechazo(codigo)?.let { alEvento(Evento.AlertaDeCuenta(it, codigo, Leer.fechaDeBloqueo(p))) }
+                // El 6 es el mantenimiento del juego (v1.307, como su cliente desde la 1.1.14: «O servidor está em manutenção… Tente entrar de
+                // novo em alguns minutos»): se vuelve a intentar, como con el servidor lleno. Antes la app lo tomaba por una suspensión: lo
+                // avisaba como tal y se detenía con todas tus cuentas hasta que tocaras «Conectar».
                 falla(
                     "El servidor rechazó la cuenta: ${Textos.loginRechazado(codigo)} (código $codigo).$extra",
-                    reintentar = codigo == 3 || codigo == 5 || codigo == 7,
+                    reintentar = codigo == 3 || codigo == 5 || codigo == 6 || codigo == 7,
                 )
             }
             Id.AC_RAGIDLE_FILA_DE_ENTRADA -> {
@@ -4254,7 +4257,7 @@ object Textos {
         3 -> "el servidor no aceptó la conexión"
         4 -> "la cuenta está bloqueada"
         5 -> "la versión del cliente no coincide"
-        6 -> "la cuenta está suspendida por un tiempo"
+        6 -> "el servidor está en mantenimiento"
         7 -> "el servidor está lleno"
         8 -> "la cuenta llegó a su límite de conexiones"
         9 -> "la cuenta fue bloqueada por la administración"

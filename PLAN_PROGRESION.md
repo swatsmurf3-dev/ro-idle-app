@@ -486,6 +486,14 @@ Con el próximo diagnóstico confirmar:
       devuelven la corona y el apoyo sigue de apoyo; no eligen mapa ni hacen sus misiones. El cambio va al soltarla, sin esperar un segundo.
     - *Comprobar:* `GrupoConLiderAManoV306Test`, `AppRealTest.laQueSigueALaLiderAManoSigueEnSuGrupo`; en la ficha, «Grupo 2 · sigue a …, que
       juegas a mano» y el grupo entero en el juego. Detalle en `ESPECIFICACION.md`, sección v1.306.
+47. ✓ v1.307 · **La revisión de errores cada 6 h.** Angel: «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
+    - *Cómo:* una tarea programada despierta la sesión «Corrección de errores aplicación» a las :26 de 0, 6, 12 y 18 UTC; corrige lo seguro
+      con su prueba en un PR a `main` y anota lo dudoso (`REVISION_DE_ERRORES.md`, `CLAUDE.md` «La revisión de errores»).
+    - *Lo de la primera:* el código 6 al entrar es el mantenimiento del juego (vuelve a intentar, sin el aviso de cuenta suspendida; antes se
+      detenía con todas las cuentas); la cuenta que agregas donde quitaste otra ya no lleva el grupo; la hoja de un grupo sigue a sus cuentas
+      si la app las cambia de lugar al reconectar; «Que lo lleve» no sale en la que ya lo lleva.
+    - *Comprobar:* `MantenimientoV307Test`, `CuentaQuitadaV307Test`; en Actividad, tras un mantenimiento, «el servidor está en mantenimiento
+      (código 6)» y «Reintento en …» en vez de la app detenida. Detalle en `ESPECIFICACION.md`, sección v1.307.
 
 ---
 

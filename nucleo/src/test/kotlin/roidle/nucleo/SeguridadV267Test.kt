@@ -90,9 +90,9 @@ class SeguridadV267Test {
     fun `qué rechazos y expulsiones son alertas`() {
         assertEquals(TipoDeAlerta.CONTRASENA, AlertasDeCuenta.deRechazo(1))
         assertEquals(TipoDeAlerta.BLOQUEADA, AlertasDeCuenta.deRechazo(4))
-        assertEquals(TipoDeAlerta.SUSPENDIDA, AlertasDeCuenta.deRechazo(6))
         assertEquals(TipoDeAlerta.BLOQUEADA, AlertasDeCuenta.deRechazo(9))
-        for (c in listOf(0, 2, 3, 5, 7, 8, 99)) assertNull(AlertasDeCuenta.deRechazo(c), "rechazo $c")
+        // El 6 tampoco (v1.307): en este juego es el mantenimiento, no una suspensión (MantenimientoV307Test).
+        for (c in listOf(0, 2, 3, 5, 6, 7, 8, 99)) assertNull(AlertasDeCuenta.deRechazo(c), "rechazo $c")
         assertEquals(TipoDeAlerta.OTRO_LUGAR, AlertasDeCuenta.deExpulsion(2))
         assertEquals(TipoDeAlerta.ADMINISTRADOR, AlertasDeCuenta.deExpulsion(15))
         for (c in listOf(0, 1, 3, 4, 8)) assertNull(AlertasDeCuenta.deExpulsion(c), "expulsión $c")
