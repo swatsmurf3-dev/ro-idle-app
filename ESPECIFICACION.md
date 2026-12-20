@@ -12631,7 +12631,9 @@ líder la deja en el grupo (es tuya y está a mano).
   que juegas a mano; para que haga lo suyo, ponla a jugar sola.»). Van solas a la tienda y hacen lo del Eden y lo que se hace solo.
 - **No limitan los mapas del grupo 1**, como las que siguen a otra de tus acompañantes.
 - **Al soltar la cuenta o al volver al automático**, el cambio va en el momento (antes, en el segundo siguiente). Si el juego la saca porque
-  entraste con ella desde otro lugar, también: desde que el juego lo dice, la app la cuenta a mano.
+  entraste con ella desde otro lugar, también: desde que el juego lo dice, la app la cuenta a mano. Siguen a la líder por el nombre que dio
+  el juego o, si ya no está en la app, el de cuando la soltaste; soltada sin estar conectada, el de su ranura (antes quedaba el de la última
+  vez, aunque hubieras cambiado de personaje).
 - **En pantalla**:
   - su ficha dice «Grupo 2 · sigue a …, que juegas a mano» (antes, «por ahora sola: … no está cazando»);
   - en la Actividad, «Voy en Grupo 2: sigo a …, que juegas a mano (sin salir del grupo del juego)»;
@@ -12657,3 +12659,4 @@ líder la deja en el grupo (es tuya y está a mano).
 - `AppRealTest.laQueSigueALaLiderAManoSigueEnSuGrupo` (app, Robolectric): su ficha dice «Grupo 2 · sigue a Alondra, que juegas a mano» y no
   elige su mapa; sin la líder en la app por otra cosa, «por ahora sola», como antes.
 - **En esta sesión**, el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
+- **En «Pruebas»**: el núcleo, la app (con la nueva), las capturas y el APK final, todo bien a la primera.
