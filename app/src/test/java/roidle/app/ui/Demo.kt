@@ -298,16 +298,23 @@ object Demo {
     }
 
     /**
-     * «Builds que van juntas» del grupo de Arkan, Bruma y Lumen (v1.295): Arkan y Lumen cambiarían; Bruma ya sigue la suya. Con [calculando],
-     * mientras se calcula la primera vez.
+     * «Builds que van juntas» del grupo de Arkan, Bruma y Lumen (v1.295): Arkan y Lumen cambiarían; Bruma ya sigue la suya, que elegiste tú
+     * (v1.296: queda fija; el grupo es SS y cambiándola subirían un 12 % más rápido). Con [calculando], mientras se calcula la primera vez.
      */
     fun buildsJuntas(calculando: Boolean = false): VistaBuildsJuntas = if (calculando) VistaBuildsJuntas(calculando = true) else VistaBuildsJuntas(
         listOf(
             FilaBuildJunta("p", "Arkan", "Espadachín", "Espada y escudo · VIT", "b", "Mandoble · FUE y AGI", true),
-            FilaBuildJunta("a0", "Bruma", "Espadachín", "Mandoble · FUE y AGI", "a", "Mandoble · FUE y AGI", false),
+            FilaBuildJunta("a0", "Bruma", "Espadachín", "Mandoble · FUE y AGI", "a", "Mandoble · FUE y AGI", false, fija = true),
             FilaBuildJunta("a2", "Lumen", "Sacerdote", "Sacerdote · Batalla con maza", "s2", "Sacerdote · Apoyo de grupo", true),
         ),
-        "Con estas suben un 38 % más rápido que con las de ahora y aguantan el 61 % de los mapas de su nivel (ahora, el 44 %).", 2)
+        "Con estas suben un 38 % más rápido que con las de ahora y aguantan el 61 % de los mapas de su nivel (ahora, el 44 %).", 2,
+        tier = "SS", sinFijar = "Cambiando también la de Bruma (a Espada y escudo · VIT), suben un 12 % más rápido.")
+
+    /** «Elegir build» de Arkan con su grupo (v1.296): ordenadas por cómo van con Bruma y Lumen; con [calculando], todavía sin orden. */
+    fun conSuGrupo(calculando: Boolean = false): VistaConSuGrupo = VistaConSuGrupo("Bruma (Mandoble · FUE y AGI) y Lumen (Sacerdote · Batalla con maza)",
+        if (calculando) emptyMap() else mapOf("b" to OpcionConSuGrupo(0, "SSS", "La que mejor va con su grupo"),
+            "a" to OpcionConSuGrupo(1, "A", "Suben un 64 % más lento")),
+        sinContar = listOf("Vesper"), calculando = calculando)
 
     /**
      * Tus cuentas y tus grupos (v1.292): Arkan lleva «Los de Payon» con Bruma y Lumen (que solo apoya) y Vesper juega sola. Con [dosGrupos], Lumen
@@ -491,7 +498,9 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     /** «Builds que van juntas» de ejemplo por grupo (v1.295; vacío = ninguna). */
     var juntas: Map<Int, VistaBuildsJuntas> by mutableStateOf(emptyMap())
     override fun buildsQueVanJuntas(grupo: Int) = juntas[grupo]
-    override fun buildQueVaConSuGrupo(clave: String) = juntas.values.flatMap { it.filas }.firstOrNull { it.clave == clave }?.sugeridaId
+    /** «Elegir build» con su grupo de ejemplo por personaje (v1.296; vacío = juega sola). */
+    var conSuGrupo: Map<String, VistaConSuGrupo> by mutableStateOf(emptyMap())
+    override fun buildsConSuGrupo(clave: String) = conSuGrupo[clave]
     override fun usarBuildsQueVanJuntas(grupo: Int) = "Arkan sigue «Espada y escudo · VIT». Lumen sigue «Sacerdote · Batalla con maza»."
     override fun todoAutomatico(encender: Boolean) = if (encender) "Todo automático encendido." else "Ahora te pregunto antes de cada cambio."
     override fun parteAutomatica(clave: String, encender: Boolean): String? = null

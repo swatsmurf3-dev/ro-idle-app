@@ -3,6 +3,7 @@ package roidle.nucleo
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Las builds que van juntas en todo (v1.295; Angel: «busco combos que puedan hacer sinergia o se completen… no quiero un dúo para una
@@ -15,6 +16,10 @@ import kotlin.math.min
  * que rinde bien en cualquier parte (uno pega fuerte, el otro lo mantiene vivo o le cubre lo que no mata), no el que brilla en una mazmorra.
  * [general] da las horas hasta el 99 cazando así, la parte de los mapas que aguanta (seguro o con pociones) y en cuántos tramos no aguanta
  * ninguno. [sugerir] elige la build de cada uno de un grupo entre las de su clase (cambia una a la vez mientras mejora el grupo).
+ *
+ * v1.296 (Angel: «si selecciono la build de uno, en el otro personaje me aparezcan las mejores para hacer su combinación»): las que elegiste
+ * tú quedan fijas en [sugerir] ([Miembro.fija]) y [conLasDemas] ordena las builds de uno por cómo van con las que siguen los demás, cada
+ * una con su tier ([tier], los mismos cortes de la guía).
  */
 object BuildsQueVanJuntas {
     /** Los niveles que se miran: cada uno cuenta por los de su tramo (del 10 al 99). */
@@ -37,11 +42,37 @@ object BuildsQueVanJuntas {
         override fun compareTo(other: General): Int = compareValuesBy(this, other, { it.sinMapa }, { it.horas })
     }
 
-    /** Uno del grupo: sus builds posibles (las de su clase) y la que sigue ahora (null = ninguna). */
-    data class Miembro(val nombre: String, val opciones: List<Build>, val actual: Build?)
+    /**
+     * Uno del grupo: sus builds posibles (las de su clase) y la que sigue ahora (null = ninguna). [fija]: la elegiste tú; [sugerir] no la
+     * cambia (v1.296).
+     */
+    data class Miembro(val nombre: String, val opciones: List<Build>, val actual: Build?, val fija: Boolean = false)
 
-    /** Lo que [sugerir] propone: una build por miembro (en su orden; null si no tiene ninguna posible), cómo rinde así y cómo rinde con las de ahora. */
-    data class Sugerencia(val builds: List<Build?>, val general: General, val ahora: General?)
+    /**
+     * Lo que [sugerir] propone: una build por miembro (en su orden; null si no tiene ninguna posible), cómo rinde así y cómo rinde con las
+     * de ahora. [sinFijar]: con alguna fija, lo que propondría cambiando también las fijas (null si no hay fijas).
+     */
+    data class Sugerencia(val builds: List<Build?>, val general: General, val ahora: General?, val sinFijar: Sugerencia? = null)
+
+    /** Una build posible de uno del grupo y cómo queda el grupo con ella ([conLasDemas]). */
+    data class Opcion(val build: Build, val general: General)
+
+    /** Los cortes de las tiers (como en la guía): SSS desde 90 puntos, SS 75, S 60, A 45, B 30, C 15, D lo demás; F, sin mapa en más tramos. */
+    val TIERS = listOf(90 to "SSS", 75 to "SS", 60 to "S", 45 to "A", 30 to "B", 15 to "C")
+
+    /** Los puntos de [g] frente a [mejor] (100 = igual de rápido; 0 si en más tramos no aguanta ningún mapa). */
+    fun puntos(g: General, mejor: General): Int = when {
+        g.sinMapa > mejor.sinMapa -> 0
+        g.horas <= 0.0 || mejor.horas <= 0.0 -> 100
+        else -> (100 * mejor.horas / g.horas).roundToInt().coerceIn(0, 100)
+    }
+
+    /** La tier de [g] frente a [mejor]: «SSS» a «D», o «F» si en más tramos de niveles no aguanta ningún mapa. */
+    fun tier(g: General, mejor: General): String {
+        if (g.sinMapa > mejor.sinMapa) return "F"
+        val p = puntos(g, mejor)
+        return TIERS.firstOrNull { p >= it.first }?.second ?: "D"
+    }
 
     private val armados = ConcurrentHashMap<String, Armado>()
     private val generales = ConcurrentHashMap<String, General>()
@@ -205,13 +236,16 @@ object BuildsQueVanJuntas {
     /**
      * La build de cada uno de [grupo] que mejor va con las de los demás: empieza por la de ahora (sin ninguna, la que mejor rinde sola de las
      * suyas) y prueba, uno a la vez, cada build posible de cada uno con las de los demás fijas; se queda con la que mejor deja al grupo y
-     * da otra vuelta mientras algo cambie (hasta [VUELTAS]). Los que no tienen ninguna build posible no cuentan. [parar]: para cortar
-     * a mitad (devuelve null). Null si nadie tiene builds.
+     * da otra vuelta mientras algo cambie (hasta [VUELTAS]). Los que no tienen ninguna build posible no cuentan. Las [Miembro.fija] no se
+     * cambian (v1.296); con alguna, [Sugerencia.sinFijar] dice lo que daría cambiándolas también. [parar]: para cortar a mitad (devuelve
+     * null). Null si nadie tiene builds.
      */
     fun sugerir(grupo: List<Miembro>, d: DatosDelJuego, desde: Int = 10, parar: () -> Boolean = { false }): Sugerencia? {
         val cuentan = grupo.indices.filter { grupo[it].opciones.isNotEmpty() || grupo[it].actual != null }
         if (cuentan.isEmpty()) return null
-        val opciones = grupo.map { m -> (listOfNotNull(m.actual) + m.opciones).distinctBy { it.id } }
+        // Con alguna fija, también lo que daría cambiándolas (para decir cuánto se pierde por dejarlas).
+        val sinFijar = if (grupo.any { it.fija && it.actual != null }) (sugerir(grupo.map { it.copy(fija = false) }, d, desde, parar) ?: return null) else null
+        val opciones = grupo.map { m -> if (m.fija && m.actual != null) listOf(m.actual) else (listOfNotNull(m.actual) + m.opciones).distinctBy { it.id } }
         val elegidas: MutableList<Build?> = grupo.map { m ->
             m.actual ?: m.opciones.minByOrNull { b -> general(listOf(b), d, desde) ?: General(Double.MAX_VALUE, 0.0, Int.MAX_VALUE) }
         }.toMutableList()
@@ -241,9 +275,26 @@ object BuildsQueVanJuntas {
                     if (g < mejor) { mejor = g; elegidas[i] = oi; elegidas[j] = oj; cambio = true }
                 }
             }
-            if (!cambio) return Sugerencia(elegidas, mejor, ahora)
+            if (!cambio) return Sugerencia(elegidas, mejor, ahora, sinFijar)
         }
-        return Sugerencia(elegidas, mejor, ahora)
+        return Sugerencia(elegidas, mejor, ahora, sinFijar)
+    }
+
+    /**
+     * Las builds de [cual] del [grupo] ordenadas por cómo dejan al grupo con las que siguen ahora los demás (v1.296): la primera es la que
+     * mejor va. Los que no siguen ninguna no cuentan. Null si ningún otro sigue build, si [cual] no tiene builds o con [parar].
+     */
+    fun conLasDemas(grupo: List<Miembro>, cual: Int, d: DatosDelJuego, desde: Int = 10, parar: () -> Boolean = { false }): List<Opcion>? {
+        val demas = grupo.indices.filter { it != cual }.mapNotNull { grupo[it].actual }
+        if (demas.isEmpty()) return null
+        val propias = (grupo[cual].opciones + listOfNotNull(grupo[cual].actual)).distinctBy { it.id }
+        if (propias.isEmpty()) return null
+        val r = ArrayList<Opcion>()
+        for (o in propias) {
+            if (parar()) return null
+            r += Opcion(o, general(demas + o, d, desde) ?: continue)
+        }
+        return r.sortedWith(compareBy { it.general })
     }
 
     /** Si [b] aprende el dúo [duo]. */

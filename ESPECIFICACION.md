@@ -11763,3 +11763,71 @@ El dúo de Percepción Mental (+50 % de EXP a todo el grupo) solo suena con el B
   22/22, `CapturasTest` 73/73 y las demás, 115 en total) y el APK final, todo bien. «Pruebas» de GitHub no arrancó en la rama: GitHub
   no inicia los trabajos por un problema de pago de la cuenta («recent account payments have failed or your spending limit needs to be
   increased»). Mientras siga así, el merge a `main` tampoco compila ni publica el APK.
+
+## La build que va con las de su grupo (v1.296, 20-dic-2026)
+
+**Pedido** (Angel): «Puedes hacerlo más inteligente, es decir si seleccióno la builds de uno, en el otro personaje me aparezcan las mejores
+para hacer su combinación?». Y, de la guía, separarlas en tiers: «SSS S A B C etc.».
+
+### Elegir build, ordenada por su grupo
+
+- **En la ficha › Build › Elegir build**, las builds de su clase salen de la que mejor va con las que siguen ahora las demás de su grupo a
+  la que peor. Se miden como en la v1.295: en todos los mapas de su nivel, desde el nivel de la que va más atrás hasta el 99, contando la
+  que menos saca (`BuildsQueVanJuntas.conLasDemas`). Arriba dice con quién: «Ordenadas por cómo van con Bruma (Mandoble · FUE y AGI) y
+  Lumen (Sacerdote · Batalla con maza), en todos los mapas de su nivel.».
+- **Cada una con su tier**, como en la guía: SSS (90 puntos o más), SS (75), S (60), A (45), B (30), C (15), D y F. Los puntos: 100 × las
+  horas de la mejor entre las suyas. F: en algún tramo de niveles no les queda ningún mapa que aguanten y con la mejor sí. Al lado: «La que
+  mejor va con su grupo», «Casi igual que la mejor» (menos de 2 % más lenta), «Suben un 64 % más lento» o «Aguantan menos: en algún tramo
+  de niveles no les queda ningún mapa».
+- **Así, eliges la de una y en la otra salen primero las que mejor combinan con esa.** Con un Bardo que pega (Ataque rápido), en la
+  Acólita salen Monje — Combo (674 h al 99, SSS) y Sacerdote — Batalla con maza (743 h, SSS) arriba; Sacerdote — Apoyo de grupo, que solo
+  cura, abajo (D). Con una Bailarina de Percepción Mental, un Superprincipiante y un Sacerdote, el primer Bardo es el que sabe la misma
+  Percepción Mental (265 h, SSS); el de Ataque rápido, 375 h (S).
+- **Las que no cuentan:** las de su grupo que no siguen build o no están conectadas, con «Sin contar a Vesper: no sigue build o no está
+  conectada.». Si ninguna de las demás sigue build: «Cuando las demás de su grupo sigan una build, aquí salen ordenadas por cómo van con
+  ellas.», y la lista como antes.
+- Se calcula aparte (unos segundos con 6 o 7 builds de su clase); mientras tanto, «Calculando cómo va cada una con …» y la lista en el
+  orden de siempre. Se vuelve a calcular si cambian las builds de las demás, su clase o el nivel de la que va más atrás.
+
+### «Builds que van juntas» respeta las que eliges tú
+
+- **Las que elegiste tú quedan.** En la tarjeta del grupo (Ajustes › Cuentas y grupos), una cuenta cuya build elegiste a mano en Elegir
+  build no cambia: «La elegiste tú: queda así», y las demás se eligen alrededor de esa (`BuildsQueVanJuntas.Miembro.fija`). Las que la app
+  eligió sola (al entrar, por su clase) sí se pueden cambiar. «Usar estas builds» solo cambia esas.
+- **El tier del grupo** al lado del título: el de las sugeridas contra lo mejor que podrían ser cambiando todas.
+- **Si cambiar una de las tuyas ayudaría**, lo dice (desde un 5 % más rápido, o si así aguantan un tramo de niveles más): «Cambiando
+  también la de Bruma (a Espada y escudo · VIT), suben un 12 % más rápido. Elige otra en su ficha si quieres: «Elegir build» las ordena por
+  cómo van con su grupo.» (`Sugerencia.sinFijar`).
+- Las que pones con «Usar estas builds» quedan como elegidas por ti (es lo que hace Elegir build): si más adelante, con otros niveles,
+  conviene otra, la tarjeta lo dice con «Cambiando también…».
+- «La que mejor va con su grupo» en Elegir build ya no es la sugerida de la tarjeta: es la primera con las builds que siguen ahora las
+  demás. Con las de la tarjeta puestas, es la misma.
+
+### Lo que queda (para Angel)
+
+- **Una cuenta que es Acólito** se ordena entre las builds de Monje y de Sacerdote juntas, porque las dos empiezan igual: la primera puede
+  ser de cualquiera de los dos caminos.
+- **No hay botón para soltar una elegida por ti** en la tarjeta: se cambia en su ficha. Si quieres, «Usar estas builds» puede ofrecer
+  también cambiar las tuyas cuando «Cambiando también…» gane mucho.
+
+### Comprobar en vivo
+
+- Con dos cuentas conectadas en el Grupo 1: elige a mano la build de una. En la ficha de la otra › Build › Elegir build, unos segundos con
+  «Calculando…» y después sus builds ordenadas, cada una con su tier; la primera, «La que mejor va con su grupo».
+- En Ajustes › Cuentas y grupos, la que elegiste dice «La elegiste tú: queda así» y la otra trae la sugerida. «Usar estas builds» no
+  toca la tuya.
+
+### Comprobado
+
+- `BuildsQueVanJuntasV296Test` (núcleo, 5 pruebas): los cortes de los tiers; con la Bailarina de Percepción Mental, el Superprincipiante y
+  el Sacerdote, el primer Bardo sabe la Percepción Mental y la lista va en orden; con otra Bailarina, ya no; sin builds en las demás, nada;
+  la Acólita con el Bardo de Ataque rápido (Monje — Combo primero, Apoyo de grupo en D); una fija queda y `sinFijar` la cambia y es más
+  rápido, y la sugerida del Bardo es la primera de `conLasDemas`. `BuildsQueVanJuntasV295Test` sigue igual.
+- `AppRealTest.buildsQueVanJuntasDelGrupo` (Robolectric, con el cálculo de verdad): sin builds en las demás, Elegir build dice a quién no
+  cuenta; con la de la principal, la Acólita ordena todas las builds de su clase y la primera es SSS; al elegir a mano otra build para la
+  principal, la tarjeta la deja fija y la primera de la Acólita es la sugerida de la tarjeta.
+- `CapturasTest`: «11f-ajustes-builds-que-van-juntas» (con una fija, el tier y «Cambiando también…»), «17b-elegir-build-con-su-grupo» y
+  «17c-elegir-build-con-su-grupo-calculando».
+- Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (243 archivos de prueba, 1.459 pruebas), la app (`AppRealTest`
+  22/22, `CapturasTest` 74/74 y las demás, 116 en total) y el APK final, todo bien. «Pruebas» de GitHub sigue sin arrancar por el pago
+  de la cuenta (como en la v1.295).

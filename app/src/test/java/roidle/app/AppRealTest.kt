@@ -1149,7 +1149,9 @@ class AppRealTest {
     /**
      * v1.295: «Builds que van juntas» con la app de verdad (Angel: «que se complementen para todo»). La principal (Espadachín) y Lumen
      * (Acólita) en el Grupo 1, y Vesper sin conectar: primero «calculando», después una build de su clase para cada una, sin contar a
-     * Vesper; Elegir build marca la de Lumen; «Usar estas builds» pone la de la principal. Sola en su grupo, no sale.
+     * Vesper; «Usar estas builds» pone la de la principal. v1.296 (Angel: «si selecciono la build de uno, en el otro personaje me aparezcan
+     * las mejores para hacer su combinación»): con la build de la principal elegida, «Elegir build» de Lumen ordena las suyas por cómo van
+     * con ella, con su tier; la tarjeta deja fija la que elegiste («La elegiste tú») aunque sea otra. Sola en su grupo, no sale.
      */
     @Test
     fun buildsQueVanJuntasDelGrupo() {
@@ -1164,11 +1166,20 @@ class AppRealTest {
             val (act, nav) = abrir()
             val c = act.controlador
             c.refrescarYa(); esperar()
+            fun <T> hasta(leer: () -> T?, listo: (T) -> Boolean): T {
+                var v = leer()!!
+                repeat(240) { if (!listo(v)) { Thread.sleep(250); esperar(50); v = leer()!! } }
+                assertTrue("no terminó de calcular", listo(v))
+                return v
+            }
+            // Nadie más de su grupo sigue build: Lumen no tiene con qué combinar.
+            val sola = c.buildsConSuGrupo("a0")!!
+            assertEquals("", sola.con)
+            assertEquals(listOf("Prueba", "Vesper"), sola.sinContar)
+
             var v = c.buildsQueVanJuntas(1)!!
             assertTrue("se calcula aparte", v.calculando)
-            assertNull(c.buildQueVaConSuGrupo("a0"))
-            repeat(240) { if (v.calculando) { Thread.sleep(250); esperar(50); v = c.buildsQueVanJuntas(1)!! } }
-            assertFalse("no terminó de calcular", v.calculando)
+            v = hasta({ c.buildsQueVanJuntas(1) }) { !it.calculando }
             assertEquals(listOf("Prueba", "Lumen"), v.filas.map { it.nombre })
             assertEquals(listOf("Vesper"), v.faltan)
             fun camino(id: String) = Registro.datos.builds.first { it.id == id }.camino
@@ -1176,8 +1187,10 @@ class AppRealTest {
             assertTrue(v.filas[1].sugeridaId, "Acolyte" in camino(v.filas[1].sugeridaId))
             assertNull("Lumen no sigue ninguna", v.filas[1].ahora)
             assertTrue(v.filas[1].cambia)
+            assertFalse(v.filas.any { it.fija })
+            assertEquals("sin fijas es lo mejor para sus clases", "SSS", v.tier)
+            assertNull(v.sinFijar)
             assertTrue(v.resumen, v.resumen.contains("de los mapas de su nivel"))
-            assertEquals(v.filas[1].sugeridaId, c.buildQueVaConSuGrupo("a0"))
 
             nav.ir(Pestana.AJUSTES); esperar()
             assertEquals(emptyList<String>(), erroresDePantalla())
@@ -1186,10 +1199,34 @@ class AppRealTest {
             assertTrue(dicho, dicho.startsWith("Prueba sigue «"))
             assertEquals(v.filas[0].sugeridaId, Preferencias.build(ctx, "Prueba"))
 
+            // Con la build de la principal elegida, las de Lumen salen ordenadas por cómo van con ella.
+            val conElla = hasta({ c.buildsConSuGrupo("a0") }) { !it.calculando }
+            assertTrue(conElla.con, conElla.con.startsWith("Prueba ("))
+            val acolito = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, "Acolyte").map { it.id }.toSet()
+            assertEquals(acolito, conElla.opciones.keys)
+            val primera = conElla.opciones.entries.first { it.value.orden == 0 }
+            assertEquals("SSS", primera.value.tier)
+            assertEquals("La que mejor va con su grupo", primera.value.texto)
+            assertEquals(conElla.opciones.size, conElla.opciones.values.map { it.orden }.toSet().size)
+            assertTrue(conElla.opciones.values.all { it.tier in setOf("SSS", "SS", "S", "A", "B", "C", "D", "F") })
+
+            // Otra build elegida a mano para la principal: la tarjeta la deja y elige la de Lumen para ir con ella.
+            val otra = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, "Swordman").first { it.id != v.filas[0].sugeridaId }
+            c.elegirBuild("p", otra.id)
+            v = hasta({ c.buildsQueVanJuntas(1) }) { !it.calculando && it.filas.firstOrNull()?.sugeridaId == otra.id }
+            assertTrue(v.filas[0].fija)
+            assertFalse(v.filas[0].cambia)
+            assertTrue(v.filas[1].sugeridaId, "Acolyte" in camino(v.filas[1].sugeridaId))
+            assertNotNull(v.tier)
+            val ordenLumen = hasta({ c.buildsConSuGrupo("a0") }) { !it.calculando && it.con.contains(otra.paraClase(1).nombre) }
+            assertEquals(v.filas[1].sugeridaId, ordenLumen.opciones.entries.first { it.value.orden == 0 }.key)
+            nav.ir(Pestana.AJUSTES); esperar()
+            assertEquals(emptyList<String>(), erroresDePantalla())
+
             // Sola en su grupo: no hay con quién juntarla.
             c.grupoDeCuenta(1, roidle.app.ui.TusGruposVista.SOLA); c.grupoDeCuenta(2, roidle.app.ui.TusGruposVista.SOLA)
             assertNull(c.buildsQueVanJuntas(1))
-            assertNull(c.buildQueVaConSuGrupo("p"))
+            assertNull(c.buildsConSuGrupo("p"))
         } finally {
             Acompanantes.lista.clear()
             limpiarCuentas()

@@ -72,6 +72,8 @@ import roidle.app.ui.ObjetoBuscable
 import roidle.app.ui.OpcionBuild
 import roidle.app.ui.VistaBuildsJuntas
 import roidle.app.ui.FilaBuildJunta
+import roidle.app.ui.VistaConSuGrupo
+import roidle.app.ui.OpcionConSuGrupo
 import roidle.app.ui.OpcionesDeParte
 import roidle.app.ui.ParteAutomatica
 import roidle.app.ui.InterruptorPropio
@@ -2565,7 +2567,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * «Builds que van juntas» del grupo [grupo] (v1.295; Angel: «busco combos que se complementen… en general en todo»): con la clase de cada
      * cuenta conectada del grupo, la build de cada una que mejor deja al grupo en todos los mapas de su nivel, desde el nivel del que va más
      * atrás hasta el 99 ([roidle.nucleo.BuildsQueVanJuntas.sugerir]). Se calcula aparte y llega después; cambia si cambian sus clases, sus
-     * builds o el nivel del que va más atrás.
+     * builds o el nivel del que va más atrás. v1.296: las que elegiste tú quedan fijas y las demás se eligen para ir con ellas.
      */
     override fun buildsQueVanJuntas(grupo: Int): VistaBuildsJuntas? {
         if (pulso < 0) return null
@@ -2578,12 +2580,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (conClase.size < 2) return VistaBuildsJuntas(faltan = faltan,
             vacio = "Conecta las cuentas del grupo: para saber qué builds les van juntas necesito la clase de cada una.")
         val d = Registro.datos
-        val miembros = conClase.map { x ->
-            roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }), x.build)
+        val fijas = conClase.map { it.build != null && it.buildPorTi(act) }
+        val miembros = conClase.mapIndexed { i, x ->
+            roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }),
+                x.build, fijas[i])
         }
         val desde = conClase.mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "juntas|$grupo"
-        val k = "$base|$desde|" + conClase.joinToString(";") { "${it.clave}:${it.claseId}:${it.build?.id}" } + "|" + System.identityHashCode(d)
+        val k = "$base|$desde|" + conClase.indices.joinToString(";") { i -> conClase[i].let { "${it.clave}:${it.claseId}:${it.build?.id}:${fijas[i]}" } } +
+            "|" + System.identityHashCode(d)
         (calculos[k] as? VistaBuildsJuntas)?.let { return it.copy(faltan = faltan) }
         val quienes = conClase.map { Triple(it.clave, it.quien, it.claseNombre.orEmpty()) }
         val clases = conClase.map { it.claseId }
@@ -2594,9 +2599,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 val b = s.builds[i] ?: return@mapNotNull null
                 val (clave, nombre, clase) = quienes[i]
                 val ahora = miembros[i].actual
-                FilaBuildJunta(clave, nombre, clase, b.paraClase(clases[i]).nombre, b.id, ahora?.paraClase(clases[i])?.nombre, ahora?.id != b.id)
+                FilaBuildJunta(clave, nombre, clase, b.paraClase(clases[i]).nombre, b.id, ahora?.paraClase(clases[i])?.nombre, ahora?.id != b.id, fijas[i])
             }
-            VistaBuildsJuntas(filas, resumenDeJuntas(s), filas.count { it.cambia })
+            val libre = s.sinFijar
+            val tier = roidle.nucleo.BuildsQueVanJuntas.tier(s.general, (libre ?: s).general)
+            VistaBuildsJuntas(filas, resumenDeJuntas(s), filas.count { it.cambia }, tier = tier,
+                sinFijar = libre?.let { textoSinFijar(s, it, quienes.map { q -> q.second }, clases) })
         }
         val viejo = (ultimos[base] as? VistaBuildsJuntas)?.takeIf { v -> v.filas.map { it.clave } == conClase.map { it.clave } }
         return viejo?.copy(calculando = true, faltan = faltan) ?: VistaBuildsJuntas(calculando = true, faltan = faltan)
@@ -2618,19 +2626,72 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
     }
 
-    /** La build que «Builds que van juntas» le sugiere a [clave] en su grupo (v1.295), si ya está calculada. */
-    override fun buildQueVaConSuGrupo(clave: String): String? {
-        val x = personaje(clave) ?: return null
-        val n = repartoAhora().first.lugar(x.lugar).takeIf { it in 1..roidle.nucleo.TusGrupos.GRUPOS } ?: return null
-        val v = buildsQueVanJuntas(n)?.takeIf { !it.calculando } ?: return null
-        return v.filas.firstOrNull { it.clave == clave }?.sugeridaId
+    /**
+     * Lo que daría cambiar también las que elegiste tú (v1.296), si es un 5 % más rápido o aguantan más tramos: «Cambiando también la de Arkan
+     * (a Monje · Combo), suben un 20 % más rápido.». Null si no vale la pena.
+     */
+    private fun textoSinFijar(s: roidle.nucleo.BuildsQueVanJuntas.Sugerencia, libre: roidle.nucleo.BuildsQueVanJuntas.Sugerencia,
+                              nombres: List<String>, clases: List<Int?>): String? {
+        val mejora = libre.general.sinMapa < s.general.sinMapa
+        val pct = if (libre.general.horas > 0) ((s.general.horas / libre.general.horas - 1) * 100).roundToInt() else 0
+        if (!mejora && pct < 5) return null
+        val cambios = nombres.indices.filter { libre.builds[it] != null && libre.builds[it]?.id != s.builds[it]?.id }
+            .map { "${nombres[it]} (a ${libre.builds[it]!!.paraClase(clases[it]).nombre})" }
+        if (cambios.isEmpty()) return null
+        val quienes = if (cambios.size == 1) "la de ${cambios[0]}" else "las de " + cambios.dropLast(1).joinToString(", ") + " y " + cambios.last()
+        return "Cambiando también $quienes, " + (if (mejora) "aguantan algún tramo de niveles más." else "suben un $pct % más rápido.")
+    }
+
+    /**
+     * «Elegir build» con su grupo (v1.296; Angel: «si selecciono la build de uno, en el otro personaje me aparezcan las mejores para hacer su
+     * combinación»): cada build de [clave] con las que siguen las demás de su grupo, de la que mejor va a la que peor, con su tier
+     * ([roidle.nucleo.BuildsQueVanJuntas.conLasDemas]). Las que no siguen build no cuentan.
+     */
+    override fun buildsConSuGrupo(clave: String): VistaConSuGrupo? {
+        if (pulso < 0) return null
+        val x = personaje(clave)?.takeIf { it.claseId != null && it.nombre.isNotBlank() } ?: return null
+        val (r, cuentas) = repartoAhora()
+        val n = r.lugar(x.lugar).takeIf { it in 1..roidle.nucleo.TusGrupos.GRUPOS } ?: return null
+        val otros = r.miembros(n, cuentas).filter { it != x.lugar }
+        if (otros.isEmpty()) return null
+        val enLaApp = personajes().associateBy { it.lugar }
+        val conBuild = otros.mapNotNull { l -> enLaApp[l]?.takeIf { it.build != null && it.nombre.isNotBlank() } }
+        val sinContar = otros.filter { l -> conBuild.none { it.lugar == l } }.map { nombreDelLugar(it) }
+        if (conBuild.isEmpty()) return VistaConSuGrupo(sinContar = sinContar)
+        val d = Registro.datos
+        val nombres = conBuild.map { "${it.quien} (${it.build!!.paraClase(it.claseId).nombre})" }
+        val con = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
+        val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien,
+            roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }), x.build)) +
+            conBuild.map { roidle.nucleo.BuildsQueVanJuntas.Miembro(it.quien, emptyList(), it.build) }
+        val desde = (listOf(x) + conBuild).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
+        val base = "conSuGrupo|$clave"
+        val k = "$base|$desde|${x.claseId}|" + conBuild.joinToString(";") { "${it.clave}:${it.build?.id}" } + "|" + System.identityHashCode(d)
+        (calculos[k] as? VistaConSuGrupo)?.let { return it.copy(sinContar = sinContar) }
+        lanzar(k, base, calculadorDeBuilds) {
+            val l = roidle.nucleo.BuildsQueVanJuntas.conLasDemas(grupo, 0, d, desde) ?: return@lanzar VistaConSuGrupo(con)
+            val mejor = l.first().general
+            VistaConSuGrupo(con, l.mapIndexed { i, o ->
+                o.build.id to OpcionConSuGrupo(i, roidle.nucleo.BuildsQueVanJuntas.tier(o.general, mejor), textoConSuGrupo(i, o.general, mejor))
+            }.toMap())
+        }
+        val viejo = ultimos[base] as? VistaConSuGrupo
+        return viejo?.copy(con = con, sinContar = sinContar, calculando = true) ?: VistaConSuGrupo(con, sinContar = sinContar, calculando = true)
+    }
+
+    /** «La que mejor va con su grupo», «Casi igual que la mejor», «Suben un 25 % más lento» o «Aguantan menos: …». */
+    private fun textoConSuGrupo(orden: Int, g: roidle.nucleo.BuildsQueVanJuntas.General, mejor: roidle.nucleo.BuildsQueVanJuntas.General): String {
+        if (orden == 0) return "La que mejor va con su grupo"
+        if (g.sinMapa > mejor.sinMapa) return "Aguantan menos: en algún tramo de niveles no les queda ningún mapa"
+        val pct = if (mejor.horas > 0) ((g.horas / mejor.horas - 1) * 100).roundToInt() else 0
+        return if (pct < 2) "Casi igual que la mejor" else "Suben un $pct % más lento"
     }
 
     /** «Usar estas builds» (v1.295): cada cuenta del grupo que tiene que cambiar sigue la que le sugiere «Builds que van juntas». */
     override fun usarBuildsQueVanJuntas(grupo: Int): String? {
         val v = buildsQueVanJuntas(grupo) ?: return "El grupo necesita 2 cuentas o más."
         if (v.calculando) return "Espera a que termine de calcular."
-        val cambian = v.filas.filter { it.cambia }
+        val cambian = v.filas.filter { it.cambia && !it.fija }
         if (cambian.isEmpty()) return "Ya siguen las builds que mejor van juntas."
         val avisos = cambian.map { f -> elegirBuild(f.clave, f.sugeridaId) }
         return avisos.filterNotNull().joinToString(" ")

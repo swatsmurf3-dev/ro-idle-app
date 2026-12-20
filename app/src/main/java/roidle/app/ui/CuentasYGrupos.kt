@@ -93,7 +93,8 @@ private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, t:
 
 /**
  * «Builds que van juntas» (v1.295; Angel: «busco combos que se complementen… en general en todo»): la build que le conviene a cada cuenta
- * del grupo para que rindan bien juntas en todos los mapas de su nivel, cuál sigue ahora, cuánto ganan y «Usar estas builds».
+ * del grupo para que rindan bien juntas en todos los mapas de su nivel, cuál sigue ahora, cuánto ganan y «Usar estas builds». v1.296: las
+ * que elegiste tú quedan («La elegiste tú: queda así»), la tier del grupo y lo que daría cambiarlas.
  */
 @Composable
 private fun BuildsQueVanJuntas(numero: Int, v: VistaBuildsJuntas, control: ControlUi, nav: EstadoNav) {
@@ -103,6 +104,7 @@ private fun BuildsQueVanJuntas(numero: Int, v: VistaBuildsJuntas, control: Contr
             Icono("sparkles", c.acento, 16f)
             Texto("Builds que van juntas", letra(14.5f, 700, c.tinta), Modifier.weight(1f), lineas = 1)
             if (v.calculando) Texto("calculando…", letra(12f, 500, c.tinta3), lineas = 1)
+            else v.tier?.let { PildoraTexto(it, colorDeTier(it, c)) }
         }
         when {
             v.vacio != null -> Texto(v.vacio, letra(12.5f, 500, c.tinta3, alto = 1.4f))
@@ -115,11 +117,13 @@ private fun BuildsQueVanJuntas(numero: Int, v: VistaBuildsJuntas, control: Contr
                     Texto(listOf(f.nombre, f.clase).filter { it.isNotBlank() }.joinToString(" · "), letra(12f, 600, c.tinta3), lineas = 1)
                     Texto(f.sugerida, letra(14f, 600, if (f.cambia) c.acento else c.tinta), lineas = 2)
                     if (f.cambia) Texto(f.ahora?.let { "Ahora: $it" } ?: "Ahora no sigue build", letra(12f, 500, c.tinta3), lineas = 2)
+                    else if (f.fija) Texto("La elegiste tú: queda así", letra(12f, 500, c.tinta3), lineas = 1)
                 }
                 if (!f.cambia) Icono("check", c.verde, 16f, descripcion = "Ya la sigue")
             }
         }
         if (v.resumen.isNotBlank()) Texto(v.resumen, letra(12.5f, 500, c.tinta2, alto = 1.4f))
+        v.sinFijar?.let { Texto("$it Elige otra en su ficha si quieres: «Elegir build» las ordena por cómo van con su grupo.", letra(12.5f, 500, c.ambar, alto = 1.4f)) }
         if (v.faltan.isNotEmpty()) Texto("Sin contar a ${v.faltan.joinToString(", ")}: conéctala para saber su clase.",
             letra(12f, 500, c.ambar, alto = 1.35f))
         if (v.cambian > 0 && !v.calculando) BotonSuave(if (v.cambian == 1) "Usar esta build" else "Usar estas builds", Modifier.fillMaxWidth()) {

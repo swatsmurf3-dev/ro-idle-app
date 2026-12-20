@@ -263,15 +263,20 @@ class CapturasTest {
         it.copiadas = listOf(CredencialVista("mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion"), CredencialVista("diego_sil883", "Pn4xKf8Vt2Ms"),
             CredencialVista("lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn"))
     }
-    // v1.295: «Builds que van juntas» en la tarjeta del grupo (calculando y lista) y la marca en «Elegir build».
+    // v1.295: «Builds que van juntas» en la tarjeta del grupo (calculando y lista; v1.296: con una fija, su tier y lo que daría cambiarla).
+    // v1.296: «Elegir build» ordenada por cómo va cada una con su grupo, con su tier (y mientras se calcula).
     @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun ajustesBuildsQueVanJuntas() =
         capturar("11f-ajustes-builds-que-van-juntas", ControlDemo().apply { juntas = mapOf(1 to Demo.buildsJuntas()) }) { it.pestana = Pestana.AJUSTES }
     @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun ajustesBuildsQueVanJuntasCalculando() =
         capturar("11g-ajustes-builds-que-van-juntas-calculando", ControlDemo().apply { juntas = mapOf(1 to Demo.buildsJuntas(calculando = true)) }) {
             it.pestana = Pestana.AJUSTES
         }
-    @Test fun buildsConSuGrupo() = capturar("17b-elegir-build-con-su-grupo", ControlDemo().apply { juntas = mapOf(1 to Demo.buildsJuntas()) },
+    @Test fun buildsConSuGrupo() = capturar("17b-elegir-build-con-su-grupo", ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo()) },
         despues = { it.elegirBuild = true }) {
+        it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
+    }
+    @Test fun buildsConSuGrupoCalculando() = capturar("17c-elegir-build-con-su-grupo-calculando",
+        ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo(calculando = true)) }, despues = { it.elegirBuild = true }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
     @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) {

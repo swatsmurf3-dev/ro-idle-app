@@ -151,3 +151,11 @@ fun vaivenInfinito(desde: Float, hasta: Float, spec: InfiniteRepeatableSpec<Floa
     val v by t.animateFloat(desde, hasta, spec, label = etiqueta)
     return v
 }
+
+/** El color de una tier (v1.296, SSS a F): verde las de arriba (SSS, SS, S), ámbar A y B, naranja C y D, rojo F. */
+fun colorDeTier(tier: String, c: EsquemaRo): Color = when (tier) {
+    "SSS", "SS", "S" -> c.verde
+    "A", "B" -> c.ambar
+    "C", "D" -> c.naranja
+    else -> c.rojo
+}

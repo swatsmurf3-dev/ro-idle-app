@@ -886,6 +886,10 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 - ✓ v1.295 · **10.15 Las builds que van juntas** (Angel: «es en general en todo, que se complementen para todo»): en cada grupo, la build
   de cada cuenta que mejor deja al grupo en todos los mapas de su nivel, no en el mejor (`BuildsQueVanJuntas`), con «Usar estas builds» y
   «La que mejor va con su grupo» en Elegir build. Detalle en `ESPECIFICACION.md`, sección v1.295.
+- ✓ v1.296 · **10.16 La build que va con las de su grupo** (Angel: «si seleccióno la builds de uno, en el otro personaje me aparezcan
+  las mejores para hacer su combinación»): Elegir build ordena las de su clase por cómo van con las que siguen las demás de su grupo, con
+  su tier (SSS a F), y «Builds que van juntas» deja las que elegiste tú y elige las demás alrededor. Detalle en `ESPECIFICACION.md`,
+  sección v1.296.
 
 ---
 

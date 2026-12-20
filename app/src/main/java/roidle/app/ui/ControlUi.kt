@@ -22,8 +22,11 @@ interface ControlUi {
      * volver «calculando» y llegar después. Null si el grupo no tiene 2 cuentas o más.
      */
     fun buildsQueVanJuntas(grupo: Int): VistaBuildsJuntas? = null
-    /** La build que mejor va con el grupo de [clave] (su id), si ya está calculada (v1.295); null si no. */
-    fun buildQueVaConSuGrupo(clave: String): String? = null
+    /**
+     * Cómo va cada build de [clave] con las que siguen las demás de su grupo (v1.296), para ordenar «Elegir build». Puede volver
+     * «calculando» y llegar después. Null si juega sola o no se sabe su clase.
+     */
+    fun buildsConSuGrupo(clave: String): VistaConSuGrupo? = null
     fun datosDeConexion(): DatosDeConexion
 
     // ── Órdenes ───────────────────────────────────────────────────────────────────────────────
