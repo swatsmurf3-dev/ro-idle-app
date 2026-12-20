@@ -11831,3 +11831,47 @@ para hacer su combinación?». Y, de la guía, separarlas en tiers: «SSS S A B 
 - Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (243 archivos de prueba, 1.459 pruebas), la app (`AppRealTest`
   22/22, `CapturasTest` 74/74 y las demás, 116 en total) y el APK final, todo bien. «Pruebas» de GitHub sigue sin arrancar por el pago
   de la cuenta (como en la v1.295).
+
+## GitHub gratis otra vez (v1.297, 20-dic-2026)
+
+**Pedido** (Angel): «Mmmm, pensé que era gratis». Y sí a dejar de gastar y a borrar lo guardado.
+
+### Por qué se paró
+
+El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes, y sin tarjeta, al acabarse uno, deja de
+arrancar los trabajos («recent account payments have failed or your spending limit needs to be increased»). No cobra nada. Desde el 19 de
+diciembre a las 21:31 UTC no corría nada: ni «Pruebas», ni «Compilar APK», ni la copia del cliente del juego.
+
+- **Minutos de diciembre:** unos 1.670 (Pruebas 865, Compilar APK 669, la copia del cliente 11). A ese ritmo, unos 2.600 al mes.
+- **Almacenamiento:** 1,36 GB de artefactos guardados 7 días: 73 copias del APK (775 MB), que ya estaban en Releases, y 40 paquetes de
+  capturas (583 MB).
+
+### Lo que cambió
+
+- **Borrados los 118 artefactos** (1,36 GB).
+- **«Compilar APK» ya no guarda el APK como artefacto:** está en Releases, que no cuenta en los 500 MB.
+- **Las capturas de «Pruebas» se guardan un día** (antes, 7): unos 15 MB cada vez.
+- **«Compilar APK» no repite las pruebas si «Pruebas» ya pasó con el mismo código:** busca, entre las últimas 30 corridas buenas de
+  «Pruebas», un commit que esté dentro del de `main` y del que solo cambien archivos `.md` después (los que «Pruebas» no mira). Si lo
+  encuentra, compila y publica sin probar otra vez (unos 7 minutos menos por entrega). Con un merge de squash no lo hay y prueba como antes.
+- **«Pruebas» importa la metadata de habilidades de la wiki archivada** antes de probar, como «Compilar APK»: así prueba el mismo código
+  que se publica (`conocimiento.json`, que usa `AsesorDeBuild`).
+- **Una entrega a la vez en «Compilar APK»:** si llegan varias seguidas, la que espera se reemplaza por la última. La que está corriendo
+  no se corta (podría quedar a medio publicar). «Pruebas» ya cancelaba la vieja de la misma rama.
+- `CLAUDE.md` (Entrega) lo dice para las sesiones que vengan.
+
+Con eso, unos 1.500 minutos al mes y casi nada de almacenamiento.
+
+### Lo que queda (para Angel)
+
+- **Puede seguir frenado hasta el 1 de enero:** el almacenamiento se cuenta por horas a lo largo del mes, y lo de diciembre ya se gastó.
+  En Settings › Billing and plans › Usage se ve qué se acabó. Cuando vuelva a arrancar, la v1.295 a la v1.297 se publican con la primera
+  corrida de «Compilar APK» en `main` (o relanzando la última desde Actions).
+- **La copia del cliente del juego tampoco corre** hasta entonces: la sesión automática no se entera si el juego cambia.
+
+### Comprobado
+
+- La búsqueda de «Pruebas» con los commits de verdad: el de la v1.294 en `main` (a562686) encuentra el que pasó «Pruebas» (f4f3d7a, después
+  solo cambia un `.md`) y no prueba otra vez; el de la v1.296 (c596204), que «Pruebas» no llegó a probar en GitHub, sí prueba.
+- Las pruebas con la importación de la wiki puesta, como las corre ahora «Pruebas»: el núcleo (1.459) y la app (116), todo bien.
+- Los dos flujos son YAML válido. En GitHub no se pudieron correr todavía (por lo mismo).

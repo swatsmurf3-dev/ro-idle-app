@@ -78,7 +78,11 @@ terminar un punto, marcarlo ahí con su versión.
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`
   compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo y las de
-  la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK.
+  la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
+  el mismo código (después solo cambian `.md`), `main` no las repite (v1.297).
+- El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes. Al acabarse, no arranca ningún trabajo
+  («recent account payments have failed or your spending limit needs to be increased») hasta el mes siguiente. Nada grande como
+  artefacto: el APK va solo en Releases y las capturas se guardan un día.
 - La app no se prueba en esta sesión (no hay SDK de Android): el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo
   y app, sin publicar nada). Mirarlo antes de pasar a `main`: los teléfonos se actualizan solos desde Releases.
 
