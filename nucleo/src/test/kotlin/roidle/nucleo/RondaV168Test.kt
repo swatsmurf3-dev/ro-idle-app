@@ -288,12 +288,16 @@ class RondaV168Test {
     @Test fun `el botin se puede leer mientras otro hilo lo llena`() {
         val b = Botin()
         // Cada objeto nuevo cambia la estructura del mapa (recogió algo que no tenía): ahí se rompía la lectura de la pantalla.
-        val escritor = Thread { repeat(200_000) { b.agregar(it, 1) } }
+        // 20.000 y no 200.000 (v1.299): cada lectura recorre todo lo recogido, y con 200.000 la prueba tardaba de 15 s a varios
+        // minutos según cómo se repartieran los hilos (en GitHub, la mayor parte de las pruebas del núcleo).
+        val empezo = java.util.concurrent.CountDownLatch(1)
+        val escritor = Thread { empezo.await(); repeat(20_000) { b.agregar(it, 1) } }
         escritor.start()
         var leidas = 0
+        empezo.countDown()
         while (escritor.isAlive) { b.lineas(datos); b.objetos; leidas++ }
         escritor.join()
-        assertEquals(200_000L, b.objetos)
+        assertEquals(20_000L, b.objetos)
         assertTrue(leidas > 0)
     }
 

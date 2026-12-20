@@ -11945,3 +11945,20 @@ grupo (redondeo), sin cambiar su tier.
 - Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (244 archivos de prueba, 1.464 pruebas), la app (`AppRealTest`
   23/23, `CapturasTest` 74/74 y las demás, 117 en total) y el APK final, todo bien. «Pruebas» de GitHub sigue sin arrancar hasta que se
   renueve lo gratis del mes (v1.297).
+
+## Las pruebas del núcleo, rápidas otra vez (v1.299, 20-dic-2026)
+
+**Por qué:** con la v1.298, «Pruebas del núcleo» tardó en GitHub 9 minutos (antes, de 2 y medio a 4) y en «Compilar APK» pasó de 19
+minutos antes de cortarla (se volvió a lanzar y publicó la v287 sin repetir las pruebas, gracias a la v1.297). No eran los tiers: era una
+prueba de la v1.260, `RondaV168Test` («el botín se puede leer mientras otro hilo lo llena»). Un hilo recogía 200.000 objetos distintos y
+el otro leía el botín entero sin parar mientras tanto; cada lectura recorre todo lo recogido con el candado puesto, así que cuanto más
+lee, más espera el que escribe. Aquí tardaba de 14 a 58 s según cómo se repartieran los hilos; en GitHub, con CPU más lentas, minutos.
+
+### Lo que cambió
+
+- La prueba recoge 20.000 objetos (antes, 200.000) y el que escribe empieza cuando el que lee ya está leyendo (así siempre se cruzan).
+
+### Comprobado
+
+- Sin el candado de `Botin` (quitado a mano un momento) la prueba sigue fallando, 3 de 3 veces: sigue sirviendo para lo que se escribió.
+- La prueba sola, de 0,1 a 1,2 s (antes, de 14 a 58 s). El núcleo entero con 2 CPU, como en GitHub: 93 s, todo bien (antes, hasta 155 s).
