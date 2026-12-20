@@ -1,10 +1,12 @@
 package roidle.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import roidle.nucleo.CatalogoOficial
 import roidle.nucleo.EstadoBot
 import roidle.nucleo.Evento
 
@@ -21,6 +23,9 @@ class HabilidadesDelAcompananteV304Test {
             {"skillId":46,"chave":"AC_DOUBLE","nome":"Rajada de Flechas","aprendido":10,"aceita":true},
             {"skillId":121,"chave":"HT_FREEZINGTRAP","nome":"Armadilha Congelante","aprendido":1,"aceita":true},
             {"skillId":12,"chave":"MG_SAFETYWALL","nome":"Escudo Mágico","aprendido":1,"aceita":false,"suporte":"buff"}]}""")!!
+        // En el teléfono lo que manda el servidor llega fuera del hilo de la pantalla y espera a la traducción del juego
+        // ([Registro.tr]); la prueba corre en ese hilo, donde no espera: se lee antes.
+        assertNotNull(CatalogoOficial.compartido)
         val a = Acompanante(0)
         a.aplicar(Evento.Bot(estado))
         assertEquals(listOf("Disparo Doble", "Trampa Congelante", "Barrera de Protección"), a.skills.map { it.nombre })
