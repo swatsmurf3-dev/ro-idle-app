@@ -130,7 +130,7 @@ class GrupoSeArmaV285Test {
         repeat(3) {
             pedidos += crear(c, t)!!.nombre
             val linea = c.alCrear(t + 500, false, true, false, "ya existe un grupo con ese nombre").second
-            if (it == 2) assertTrue("ninguno" in linea && "Tu grupo" in linea, linea)
+            if (it == 2) assertTrue("ninguno" in linea && "Cuentas y grupos" in linea, linea)
             t += 6_000
         }
         assertEquals(listOf("Redingo", "Redingo 2", "Redingo 3"), pedidos)

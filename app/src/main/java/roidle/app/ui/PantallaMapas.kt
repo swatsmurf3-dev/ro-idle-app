@@ -453,9 +453,13 @@ private fun CampoDeBusqueda(texto: String, alCambiar: (String) -> Unit) {
 /** Un campo de texto sin adornos: el texto con [estilo] y, vacío, la [pista] en #8A8CA3. */
 @Composable
 fun CampoDeTexto(texto: String, pista: String, modifier: Modifier = Modifier, estilo: androidx.compose.ui.text.TextStyle = letra(15f, 500, ro.tinta),
-                 secreto: Boolean = false, teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), alCambiar: (String) -> Unit) {
+                 secreto: Boolean = false, teclado: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), alListo: (() -> Unit)? = null,
+                 alCambiar: (String) -> Unit) {
     val c = ro
+    // [alListo] (v1.301): lo que hace la tecla «Listo» del teclado (el nombre de un grupo se guarda con ella); sin él, solo cierra el teclado.
+    val acciones = if (alListo != null) androidx.compose.foundation.text.KeyboardActions(onDone = { alListo() }) else androidx.compose.foundation.text.KeyboardActions.Default
     BasicTextField(texto, alCambiar, modifier, textStyle = estilo, singleLine = true, cursorBrush = SolidColor(c.acento), keyboardOptions = teclado,
+        keyboardActions = acciones,
         visualTransformation = if (secreto) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         decorationBox = { campo ->
             Box(contentAlignment = Alignment.CenterStart) {

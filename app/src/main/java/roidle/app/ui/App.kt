@@ -126,8 +126,15 @@ class EstadoNav {
     var crearCuenta by mutableStateOf(false)
     /** La cuenta creada abierta en «Cuentas creadas con la app» (su id; 0 = ninguna). */
     var cuentaCreadaAbierta by mutableLongStateOf(0L)
-    /** La cuenta abierta en Ajustes › Cuentas, con su usuario y su contraseña para copiar (su clave: «p», «a0»…; v1.261). */
+    /**
+     * La cuenta abierta en su hoja (v1.301; antes se desplegaba dentro de la lista de Cuentas y grupos): «l3», la del lugar 3. Dónde juega,
+     * si lleva su grupo, «Solo apoyo», sus datos para copiar, su ficha, cambiar sus datos y quitarla.
+     */
     var cuentaAbierta by mutableStateOf<String?>(null)
+    /** El grupo abierto en su hoja (v1.301): su número (1 a 3) o [GRUPO_NUEVO] para crear uno; null = ninguna. */
+    var grupoAbierto by mutableStateOf<Int?>(null)
+    /** La cuenta (su lugar) que viene marcada en el grupo nuevo, cuando se crea desde su hoja («Grupo nuevo» en «¿Dónde juega?»). */
+    var nuevoCon by mutableStateOf<Int?>(null)
     /** Las cuentas de lo copiado, para elegir cuál va a los campos de la pantalla de inicio (v1.261; vacía = no se elige). */
     var copiadas by mutableStateOf<List<CredencialVista>>(emptyList())
     var avanzado by mutableStateOf<Avanzado?>(null)
@@ -145,6 +152,11 @@ class EstadoNav {
     }
     /** Mapas › Buscar con [o] ya elegido (desde «Buscar dónde cae…»). */
     fun buscarObjeto(o: ObjetoBuscable) { detalle = null; meta = MetaMapa.OBJETO; objeto = o; busqueda = ""; objetoAbierto = 0; pestana = Pestana.MAPAS }
+
+    companion object {
+        /** [grupoAbierto] para crear un grupo (v1.301). */
+        const val GRUPO_NUEVO = 0
+    }
 }
 
 /** La app entera: la pestaña, la barra de abajo, las hojas y el aviso. */
@@ -153,11 +165,19 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val v = control.vista
     val c = ro
     if (!v.activa && v.personajes.isEmpty()) {
-        BackHandler(enabled = nav.cuentas || nav.avanzado != null) { if (nav.avanzado != null) nav.avanzado = null else nav.cuentas = false }
+        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null) {
+            when {
+                nav.cuentaAbierta != null -> nav.cuentaAbierta = null
+                nav.grupoAbierto != null -> nav.grupoAbierto = null
+                nav.avanzado != null -> nav.avanzado = null
+                else -> nav.cuentas = false
+            }
+        }
         Box(Modifier.fillMaxSize().background(c.fondo)) {
             PantallaConectar(control, nav)
             HojaCompleta(nav.cuentas) { PantallaCuentas(v, control, nav) }
             HojaCompleta(nav.avanzado != null) { nav.avanzado?.let { HojaAvanzada(it, control, nav) } }
+            HojasDeCuentasYGrupos(v, control, nav)
             CapaAviso(nav.aviso)
         }
         return
@@ -165,8 +185,11 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val elegido = v.personajes.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull()
     val scroll = nav.scroll
     LaunchedEffect(nav.pestana) { scroll.scrollTo(0) }
-    BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.pestana != Pestana.GRUPO) {
+    BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.cuentaAbierta != null ||
+        nav.grupoAbierto != null || nav.pestana != Pestana.GRUPO) {
         when {
+            nav.cuentaAbierta != null -> nav.cuentaAbierta = null
+            nav.grupoAbierto != null -> nav.grupoAbierto = null
             nav.avanzado != null -> nav.avanzado = null
             nav.detalle != null -> nav.detalle = null
             nav.elegirBuild -> nav.elegirBuild = false
@@ -211,6 +234,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
         }
         HojaCompleta(nav.cuentas) { PantallaCuentas(v, control, nav) }
         HojaCompleta(nav.avanzado != null) { nav.avanzado?.let { HojaAvanzada(it, control, nav) } }
+        HojasDeCuentasYGrupos(v, control, nav)
         CapaAviso(nav.aviso)
     }
 }

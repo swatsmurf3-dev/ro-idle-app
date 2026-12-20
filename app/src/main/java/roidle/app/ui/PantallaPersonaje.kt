@@ -267,8 +267,8 @@ fun dondeJuega(v: VistaApp, p: VistaPersonaje): String? = when {
 }
 
 /**
- * Su grupo (v1.292; antes «Juega»: con el grupo o por su cuenta): en cuál va y si lo lleva, o si juega sola; debajo, lo que hace. Un toque la abre
- * en Ajustes › Cuentas y grupos, donde se cambia de grupo, se deja sola o se hace líder.
+ * Su grupo (v1.292; antes «Juega»: con el grupo o por su cuenta): en cuál va y si lo lleva, o si juega sola; debajo, lo que hace. Un toque abre
+ * su hoja de Cuentas y grupos (v1.301), donde se cambia de grupo, se deja sola o lleva su grupo.
  */
 private fun mandoDeGrupo(v: VistaApp, p: VistaPersonaje, nav: EstadoNav, c: EsquemaRo): Mando? {
     val t = v.grupos ?: return null
@@ -279,9 +279,9 @@ private fun mandoDeGrupo(v: VistaApp, p: VistaPersonaje, nav: EstadoNav, c: Esqu
         else -> "user" to "Sola"
     }
     return Mando(icono, if (p.lider && !t.porLider) "Lleva" else "Juega", valor, if (p.lider && !t.porLider) c.oro else c.acento, false,
-        p.papel.ifBlank { "Se cambia en Ajustes › Cuentas y grupos" }) {
+        p.papel.ifBlank { "Se cambia en Cuentas y grupos" }) {
+        // Su hoja de Cuentas y grupos, aquí mismo (v1.301; antes llevaba a Ajustes y la abría dentro de la lista).
         nav.cuentaAbierta = "l${p.lugar}"
-        nav.ir(Pestana.AJUSTES)
     }
 }
 

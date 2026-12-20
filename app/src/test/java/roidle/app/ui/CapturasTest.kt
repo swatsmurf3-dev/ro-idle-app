@@ -147,7 +147,14 @@ class CapturasTest {
     // v1.292: dos grupos en Inicio (cada uno con su título, su mapa y su EXP) y en Ajustes › Cuentas y grupos, con una cuenta abierta.
     @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoDosGrupos() = capturar("00j-grupo-dos-grupos", dosGrupos())
     @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun ajustesCuentasYGrupos() =
-        capturar("11e-ajustes-cuentas-y-grupos", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.cuentaAbierta = "l3" }
+        capturar("11e-ajustes-cuentas-y-grupos", dosGrupos()) { it.pestana = Pestana.AJUSTES }
+    // v1.301: la hoja de una cuenta (dónde juega, que lo lleve, editar su grupo, sus datos), la de un grupo (su nombre arriba, sus cuentas, quién lo
+    // lleva y sus reglas) y «Grupo nuevo» desde la hoja de una cuenta (con ella marcada).
+    @Test fun cuentaAbierta() = capturar("11h-cuenta-abierta", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.cuentaAbierta = "l3" }
+    @Test fun editarGrupo() = capturar("11i-editar-grupo", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.grupoAbierto = 2 }
+    @Test fun grupoNuevo() = capturar("11j-grupo-nuevo", dosGrupos()) {
+        it.pestana = Pestana.AJUSTES; it.nuevoCon = 2; it.grupoAbierto = EstadoNav.GRUPO_NUEVO
+    }
     @Test fun personajeDeOtroGrupo() = capturar("01g-personaje-de-otro-grupo", dosGrupos()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
     @Test fun personajeSextoDeSeis() = capturar("01f-personaje-sexto-de-seis", seis()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a4" }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =
@@ -221,7 +228,7 @@ class CapturasTest {
     @Test fun actividadAvisos() = capturar("13c-actividad-avisos") { it.pestana = Pestana.ACTIVIDAD; it.tipoActividad = 1 }
     @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
     // v1.261: una cuenta abierta (su usuario, su contraseña y su personaje se copian con un toque) y «Guardar tus cuentas».
-    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCopiar() = capturar("14b-cuentas-copiar") { it.cuentas = true; it.cuentaAbierta = "p" }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCopiar() = capturar("14b-cuentas-copiar") { it.cuentas = true; it.cuentaAbierta = "l0" }
     @Test fun pausa() = capturar("15-pausa", ControlDemo(pausados = true))
     @Test fun pausaPersonaje() = capturar("15b-pausa-personaje", ControlDemo(pausados = true)) { it.pestana = Pestana.PERSONAJE }
     @Test fun pausaActividad() = capturar("15c-pausa-actividad", ControlDemo(pausados = true)) { it.pestana = Pestana.ACTIVIDAD }

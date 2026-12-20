@@ -201,8 +201,9 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 /**
  * Tus cuentas y tus grupos (v1.292, Ajustes › Cuentas y grupos; Angel: «No trates a la primer cuenta como cuenta principal. Se deberá poder
  * hacer más de un grupo […] y poder seleccionar a qué grupo pertenece cada uno»). [cuentas]: todas las guardadas, en el orden en que se muestran
- * (las de cada grupo, con su líder primero; después las solas y las apagadas); [grupos]: los grupos que tienen alguna cuenta, del 1 al 3;
- * [resumen]: «2 grupos · 1 sola»; [porLider]: conectaste con «líder en navegador» (van con él mientras tanto).
+ * (las de cada grupo, con su líder primero; después las solas y las apagadas); [grupos]: tus grupos, del 1 al 3 (v1.301: también los que
+ * creaste y todavía no tienen cuentas); [resumen]: «2 grupos · 1 sola»; [porLider]: conectaste con «líder en navegador» (van con él mientras
+ * tanto); [nuevo] (v1.301): el número del próximo grupo que crees (null: ya tienes los 3).
  */
 @Immutable data class TusGruposVista(
     val cuentas: List<CuentaEnGruposVista>,
@@ -211,8 +212,22 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val porLider: Boolean = false,
     /** Cómo se llama cada grupo (1 a 3), tenga cuentas o no: para elegir a cuál va una cuenta. */
     val titulos: List<String> = (1..GRUPOS).map { "Grupo $it" },
+    val nuevo: Int? = null,
 ) {
     fun titulo(n: Int) = titulos.getOrNull(n - 1) ?: "Grupo $n"
+
+    /** El grupo [n], si está entre los tuyos. */
+    fun grupo(n: Int) = grupos.firstOrNull { it.numero == n }
+
+    /**
+     * La cuenta de la clave de [EstadoNav.cuentaAbierta]: «l3», la del lugar 3, o «u:…», la de ese [CuentaEnGruposVista.id] (la hoja abierta
+     * sigue a su cuenta aunque la app la cambie de lugar al reconectar).
+     */
+    fun cuenta(clave: String?): CuentaEnGruposVista? = when {
+        clave == null -> null
+        clave.startsWith("u:") -> clave.removePrefix("u:").takeIf { it.isNotEmpty() }?.let { id -> cuentas.firstOrNull { it.id == id } }
+        else -> clave.removePrefix("l").toIntOrNull()?.let { l -> cuentas.firstOrNull { it.lugar == l } }
+    }
 
     /** Las cuentas del grupo [n] (su líder primero). */
     fun deGrupo(n: Int) = cuentas.filter { it.grupo == n }
@@ -248,6 +263,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val puedeApoyar: Boolean = false,
     /** La juegas a mano en el navegador (v1.292: se dice en su fila). */
     val aMano: Boolean = false,
+    /** Quién es (v1.301: su usuario y su personaje), para que su hoja la siga aunque cambie de lugar; vacío = por su lugar. */
+    val id: String = "",
 )
 
 /**
@@ -268,6 +285,23 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val estado: String? = null,
     val mapa: String? = null,
     val expHora: String? = null,
+    /** El lugar de su líder (v1.301; null sin cuentas): el que viene elegido en su hoja. */
+    val lugarLider: Int? = null,
+) {
+    /** Cómo se llama en el juego (v1.301): el nombre que elegiste o, vacío, el de su líder (como «Criar grupo» del juego). */
+    val nombreEnElJuego: String get() = nombre.ifBlank { lider }
+}
+
+/**
+ * Lo que dejaste en la hoja de un grupo (v1.301, «Crear grupo» o «Editar»): su [nombre] (vacío = «Grupo N» en la app y el de su líder en el
+ * juego), sus [cuentas] (por lugar; las que salen juegan solas), su [lider] (un lugar de [cuentas]; null = la primera) y sus reglas.
+ */
+@Immutable data class GrupoEditado(
+    val nombre: String,
+    val cuentas: Set<Int>,
+    val lider: Int?,
+    val expRepartida: Boolean = true,
+    val botinComun: Boolean = true,
 )
 
 /**
