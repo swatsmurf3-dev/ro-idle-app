@@ -56,6 +56,13 @@ interface ControlUi {
     fun nombreDeGrupo(numero: Int, nombre: String): String? = null
     /** Las reglas del grupo [numero]: 0 EXP en partes iguales · 1 botín en bolsa común. */
     fun reglaDeGrupo(numero: Int, regla: Int, si: Boolean): String? = null
+    /**
+     * Crea un grupo ([numero] null: el próximo libre) o cambia el [numero] con lo que dejaste en su hoja (v1.301): nombre, cuentas, líder y
+     * reglas, todo de una vez.
+     */
+    fun guardarGrupo(numero: Int?, g: GrupoEditado): String? = null
+    /** Quita el grupo [numero] (v1.301): sus cuentas juegan solas. */
+    fun quitarGrupo(numero: Int): String? = null
     /** «Solo apoyo» de la cuenta del lugar [lugar] (la que sigue al líder): usa habilidades de apoyo y se queda atrás. */
     fun soloApoyo(lugar: Int, si: Boolean): String? = null
     /** Cambia el usuario, la contraseña o el personaje de la cuenta del lugar [lugar] (un diálogo). */

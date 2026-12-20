@@ -1338,15 +1338,16 @@ class Sesion(
     }
 
     /**
-     * Para el diagnóstico y Tu grupo (v1.285): si este personaje es el líder elegido y todavía no tiene grupo, por qué (con qué nombre lo pide y
-     * qué contestó el juego, [CoordinadorDeGrupo.sinGrupo]); vacío si tiene grupo; null si no es el líder.
+     * Para el diagnóstico y Cuentas y grupos (v1.285): si este personaje es el líder elegido y todavía no tiene grupo, por qué (con qué nombre lo
+     * pide y qué contestó el juego, [CoordinadorDeGrupo.sinGrupo]); con grupo, si no se llama como lo pediste, qué pasa con el nombre (v1.301,
+     * [CoordinadorDeGrupo.nombrePendiente]); vacío si está todo bien; null si no es el líder.
      */
     fun porQueNoHayGrupo(): String? {
         if (!configDeGrupo.activo) return null
         val c = configEfectiva()
         if (!c.soyLider(miNombre)) return null
         grupo.config = c
-        return grupo.sinGrupo(ahora, miNombre, estadoGrupo).orEmpty()
+        return grupo.sinGrupo(ahora, miNombre, estadoGrupo) ?: grupo.nombrePendiente(ahora, miNombre, estadoGrupo).orEmpty()
     }
 
     /**

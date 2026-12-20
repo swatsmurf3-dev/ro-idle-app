@@ -12096,10 +12096,99 @@ Después: «Haz todas las correcciones y entrégame las mejores combinaciones».
   - el núcleo entero: 245 archivos de prueba, 1.468 pruebas, en 100 s;
   - la app: `AppRealTest` 23/23, `CapturasTest` 74/74 y las demás, 117 en total.
 
-## La 1.2.2: el Catalizador otra vez (v1.301, 20-dic-2026)
+## Cuentas y grupos, más claro (v1.301, 20-dic-2026)
 
-Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `main` usó ese número y los siguientes, hasta la v1.300,
-para las builds y sus tiers, así que pasa a la v1.301 con `main` adentro. Son dos copias del cliente del 19-dic-2026:
+**Pedido** (Angel): «Es muy confunso ahora el entrar a una cuenta o seleccionar la cuenta y grupo, si quiero más grupos ni siquiera puedo
+cambiarles el nombre del grupo, el principal quedó con el mismo nombre, todo es demasiado confuso». Y después: «No, el grupo 2 y 3 no puede
+renombrarse....».
+
+### Lo que pasaba
+
+- El Grupo 2 y el Grupo 3 no estaban en la lista hasta mover una cuenta a ellos: no se podían crear ni ponerles nombre antes.
+- El nombre iba al final de la tarjeta del grupo, debajo de todo, con un «Guardar» chico que salía solo al cambiarlo. «Listo» en el
+  teclado no guardaba: el nombre se perdía al salir.
+- La hoja de una cuenta mostraba «Grupo 1 · Grupo 2 · Grupo 3 · Sola · Apagada» como botones, sin decir quién iba en cada grupo. En la
+  pantalla de conectar no se podía tocar nada.
+- Con el nombre borrado (vacío: el de su líder), el grupo ya armado en el juego seguía con el nombre de antes. La app solo lo volvía a
+  crear cuando elegías otro nombre.
+- Si el juego rechazaba el nombre (otro grupo ya se llama así), el líder lo creaba con el suyo y la app no decía nada.
+
+### Qué cambia
+
+**Cada grupo se edita en su hoja.** Cada tarjeta tiene «Editar» (también se abre al tocar su cabecera). La hoja trae, de arriba abajo:
+
+- **Nombre del grupo**, arriba, con las letras que lleva (hasta 23, como en el juego). Vacío: «Grupo 2» en la app y, en el juego, el
+  nombre de su líder. Dice cómo se llama ahora en el juego y, si ya está armado, que su líder lo vuelve a crear con el nombre nuevo.
+- **Sus cuentas**: todas las tuyas, para marcar, cada una con dónde está ahora («Ahora en Los de Payon · lo lleva», «Ahora juega sola»,
+  «Ahora no se conecta»). Las que vienen de otro grupo salen de él; las que desmarcas juegan solas.
+- **Quién lo lleva**, entre las marcadas.
+- **Sus reglas**: «EXP en partes iguales» y «Botín en bolsa común».
+- **Guardar** (o «Listo» en el teclado): todo de una vez, y la app se acomoda (o reconecta) una sola vez. Dice qué hizo, por ejemplo
+  «Guardé Los Magos. En el juego se va a llamar «Los Magos» al conectar.».
+- **Quitar grupo**, con «¿Quitar Los Magos? Vesper y Lumen juegan solas.».
+
+**Crear grupo.** Mientras haya menos de 3, «Crear grupo» abre la misma hoja vacía. Se puede crear con nombre y sin cuentas: queda en la
+lista hasta que lo quites (`TusGrupos.Grupo.creado`). Un grupo que se queda sin cuentas también sigue, con su nombre, «Sin cuentas
+todavía» y «Elegir sus cuentas». Una cuenta nueva entra al primer grupo con cuentas (o al primero de la lista).
+
+**La hoja de una cuenta.** Se abre al tocar una cuenta en Cuentas y grupos, y también desde su ficha («Grupo»), ahí mismo:
+
+- **¿Dónde juega?**, una lista: cada grupo con quién va («Con Arkan (líder), Bruma»), «Grupo nuevo» (abre la hoja del grupo nuevo con
+  ella marcada), «Sola» y «No se conecta».
+- Si está en un grupo, «Que lo lleve» y «Editar el grupo».
+- «Solo apoyo», sus datos para copiar, «Ver su ficha», «Cambiar datos» y «Quitar de la app», como antes.
+- La hoja sigue a la cuenta aunque cambie de lugar al conectar (la que lleva el autopiloto pasa al lugar 1).
+
+**La pantalla de conectar.** Cada fila de «Tus cuentas» se toca: la de un grupo abre su hoja; las solas y las apagadas, Cuentas y grupos.
+
+**El nombre en el juego** (`CoordinadorDeGrupo`, núcleo):
+
+- La tarjeta dice cómo se llama el grupo en el juego: «En el juego: «Los de Payon»».
+- Con el nombre vacío, el grupo pasa a llamarse como su líder aunque ya estuviera armado con otro: su líder lo vuelve a crear, como con un
+  nombre nuevo (`NombreDelGrupo.sirve`). Antes quedaba con el de antes.
+- Si todavía no se llama como le pusiste, la tarjeta dice por qué (`nombrePendiente`, el mismo aviso de «por qué no hay grupo»):
+  - «el juego no deja cambiarle el nombre a un grupo armado, así que su líder lo vuelve a crear (las demás entran solas)»;
+  - «el juego no dejó crearlo con ese nombre (puede que ya haya otro grupo que se llama así); lo vuelve a probar en 29 min»;
+  - «ya lo volvió a crear 2 veces y el juego lo deja con otro nombre; prueba con otro».
+- Los grupos 2 y 3 (los que lleva otra cuenta) se crean en el juego con su nombre, como el 1 (ya lo hacían; ahora con su prueba).
+- La nota al crear un grupo con otro nombre dice «Puedes ponerle otro en Cuentas y grupos.» (antes, «Ajustes › Tu grupo», que ya no está).
+
+**Los perfiles.** Un grupo sin cuentas en la lista no cambia el equipo: el perfil sigue «En uso» (`Perfiles.igual`).
+
+### Lo que queda (para Angel)
+
+- El juego no deja cambiarle el nombre a un grupo armado. Para ponerle otro, su líder lo deja y lo vuelve a crear; las demás entran
+  solas en unos segundos. Lo hace hasta 2 veces por nombre, con 5 minutos entre una y otra.
+- Si el nombre ya lo usa otro grupo del juego, el líder lo crea con el suyo y prueba otra vez a la media hora; después de 2 veces, la
+  tarjeta pide otro nombre.
+- Un grupo sin cuentas o con una sola no se arma en el juego: queda en la lista con su nombre hasta que tenga 2.
+
+### Comprobar en vivo
+
+1. Ajustes › Cuentas y grupos › «Crear grupo»: ponerle nombre, marcar 2 cuentas y «Crear grupo». Al conectar, en el juego se llama así.
+2. «Editar» en el Grupo 2: cambiarle el nombre y tocar «Listo» en el teclado. Dice «Guardé …»; con la app conectada, su líder lo vuelve a
+   crear con el nombre nuevo.
+3. Borrar el nombre del grupo que se quedó con el de antes y «Guardar»: en el juego pasa a llamarse como su líder.
+4. Tocar «Grupo» en la ficha de un personaje: se abre la hoja de su cuenta; «Grupo nuevo» abre el grupo nuevo con ella marcada.
+
+### Comprobado
+
+- `CuentasYGruposV301Test` (núcleo, 11 pruebas): qué grupos están y cuál se crea; un grupo vaciado sigue hasta quitarlo; la edición de
+  una vez; quitar un grupo; el JSON (y el de antes) y los perfiles; el nombre vacío lo vuelve a crear con el de su líder; los nombres que
+  sirven; un nombre elegido sigue igual; `nombrePendiente` de punta a punta (lo vuelve a crear, el juego lo rechaza, a los 30 minutos, 2
+  veces); un Grupo 2 que lleva otra cuenta se crea con su nombre. `PerfilesTest`: un lugar libre en un grupo no cambia el perfil.
+- `AppRealTest` (Robolectric): `crearYRenombrarGrupos` (crea «Los de Geffen» con Vesper y Lumen; le cambia el nombre al Grupo 2 con
+  «Listo» del teclado y al 1 con «Guardar»; crea uno sin cuentas, le cambia el nombre y lo quita; cambia una cuenta de grupo desde su
+  hoja) y `guardarYQuitarGrupos` (lo que dice cada cosa).
+- Capturas: «11e-ajustes-cuentas-y-grupos» (la lista), «11h-cuenta-abierta», «11i-editar-grupo», «11j-grupo-nuevo», «14b-cuentas-copiar»
+  y «16-conectar».
+- Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (246 archivos de prueba, 1.479 pruebas), la app (`AppRealTest`
+  25/25, `CapturasTest` 77/77 y las demás, 122 en total) y el APK final, todo bien, ya sobre la v1.299 y la v1.300.
+
+## La 1.2.2: el Catalizador otra vez (v1.302, 20-dic-2026)
+
+Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `main` usó ese número y los siguientes, hasta la v1.301
+(las builds y sus tiers, y Cuentas y grupos), así que pasa a la v1.302 con `main` adentro. Son dos copias del cliente del 19-dic-2026:
 
 - la de las 05:29 UTC (cliente 2.0.0-20261219011734): la misma versión que la v1.288 ya adaptó con la copia bajada en la sesión a las
   02:52. Su historial anota como «Paquetes del cliente (CZ) nuevos» `RAGIDLE_CONFIRMAR` (4050), `RAGIDLE_GRUPO_ACAO` (4043) y
@@ -12129,8 +12218,8 @@ para las builds y sus tiers, así que pasa a la v1.301 con `main` adentro. Son d
 ### Comprobado
 
 - El núcleo entero en la sesión: 241 clases de prueba, 1.450 pruebas, todas bien.
-- Con `main` adentro (20-dic), aquí:
-  - el núcleo entero: 245 archivos de prueba, 1.468 pruebas;
-  - la app: `AppRealTest` 23/23, `CapturasTest` 74/74 y las demás, 117 en total.
+- Con `main` adentro (20-dic, con la v1.301), aquí:
+  - el núcleo entero: 246 clases de prueba, 1.479 pruebas (con las 11 de `CuentasYGruposV301Test`);
+  - la app: 122 pruebas (las de las pantallas, `AppRealTest` y las 77 capturas).
 
   Todo bien. `adaptar.py --bajar`: «Nada que adaptar» (la copia de las 12:35 del 19-dic sigue siendo la última).

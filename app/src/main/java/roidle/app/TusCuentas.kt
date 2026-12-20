@@ -20,9 +20,12 @@ object TusCuentas {
         return (0 until TusGrupos.CUENTAS).firstOrNull { Credenciales.cuenta(c, it).usuario.trim().equals(u, ignoreCase = true) }
     }
 
-    /** El grupo para una cuenta nueva: el primero que ya tiene cuentas (así juega con las tuyas); sin grupos, el 1. */
+    /**
+     * El grupo para una cuenta nueva: el primero que ya tiene cuentas (así juega con las tuyas); si no, el primero que creaste (v1.301: puede
+     * estar vacío, con su nombre); sin grupos, el 1.
+     */
     fun grupoParaNueva(r: TusGrupos.Reparto, cuentas: Collection<Int>): Int =
-        (1..TusGrupos.GRUPOS).firstOrNull { r.miembros(it, cuentas).isNotEmpty() } ?: 1
+        (1..TusGrupos.GRUPOS).firstOrNull { r.miembros(it, cuentas).isNotEmpty() } ?: r.existentes(cuentas).firstOrNull() ?: 1
 
     /**
      * Guarda [cuenta]: si ya está guardada, en su lugar (con la contraseña y el personaje nuevos); si no, en el primer lugar libre y en tu primer

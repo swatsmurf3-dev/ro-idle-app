@@ -22,6 +22,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
+import androidx.compose.ui.semantics.getOrNull
 import roidle.app.ui.Avanzado
 import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.NuevoPersonajeVista
@@ -121,6 +122,53 @@ class AppRealTest {
 
     /** Lo que la pantalla anotó como error al armarse (no debería haber nada). */
     private fun erroresDePantalla() = Registro.bitacora(400).lines().filter { "Pantalla:" in it }
+
+    /**
+     * Los nodos de la pantalla (v1.301), como los ve el lector de pantalla: para tocar, escribir y pulsar «Listo» como el jugador, sin la
+     * biblioteca de pruebas de Compose. Las hojas van después de la pantalla de abajo: [ultimo] da el de la hoja abierta.
+     */
+    private fun nodos(act: MainActivity): List<androidx.compose.ui.semantics.SemanticsNode> {
+        fun raiz(v: android.view.View): androidx.compose.ui.platform.ViewRootForTest? = when (v) {
+            is androidx.compose.ui.platform.ViewRootForTest -> v
+            is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { raiz(v.getChildAt(it)) }
+            else -> null
+        }
+        val todos = ArrayList<androidx.compose.ui.semantics.SemanticsNode>()
+        fun recorrer(n: androidx.compose.ui.semantics.SemanticsNode) { todos += n; n.children.forEach { recorrer(it) } }
+        raiz(act.window.decorView)?.let { recorrer(it.semanticsOwner.rootSemanticsNode) }
+        return todos
+    }
+
+    private fun descripcion(n: androidx.compose.ui.semantics.SemanticsNode) =
+        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
+
+    private fun textos(n: androidx.compose.ui.semantics.SemanticsNode) =
+        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+
+    /** El último nodo (el de la hoja abierta, si hay una) que cumple [que]. */
+    private fun ultimo(act: MainActivity, que: (androidx.compose.ui.semantics.SemanticsNode) -> Boolean) =
+        nodos(act).lastOrNull(que) ?: error("No está en la pantalla: " + nodos(act).map { descripcion(it) + "|" + textos(it) }.filter { it != "|" })
+
+    /** Toca el último nodo tocable que cumple [que]. */
+    private fun tocar(act: MainActivity, que: (androidx.compose.ui.semantics.SemanticsNode) -> Boolean) {
+        val n = ultimo(act) { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) && que(it) }
+        n.config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!.invoke()
+        esperar(700)
+    }
+
+    /** Escribe [texto] en el campo descrito como [campo] (lo reemplaza). */
+    private fun escribir(act: MainActivity, campo: String, texto: String) {
+        val n = ultimo(act) { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.SetText) && descripcion(it) == campo }
+        n.config[androidx.compose.ui.semantics.SemanticsActions.SetText].action!!.invoke(androidx.compose.ui.text.AnnotatedString(texto))
+        esperar(300)
+    }
+
+    /** «Listo» en el teclado, en el campo descrito como [campo]. */
+    private fun listo(act: MainActivity, campo: String) {
+        val n = ultimo(act) { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnImeAction) && descripcion(it) == campo }
+        n.config[androidx.compose.ui.semantics.SemanticsActions.OnImeAction].action!!.invoke()
+        esperar(700)
+    }
 
     /** Una principal recién entrada: nombre, clase, vida, zeny, peso, niveles y una mochila chica con algo puesto. */
     private fun simularPrincipal() {
@@ -1106,6 +1154,128 @@ class AppRealTest {
             nav.cuentas = true; esperar(600)
             nav.cuentas = false; nav.cuentaAbierta = null; esperar()
             assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * Crear y renombrar grupos como el jugador (v1.301; Angel: «si quiero más grupos ni siquiera puedo cambiarles el nombre del grupo», «el grupo 2
+     * y 3 no puede renombrarse»): en Ajustes › Cuentas y grupos, «Crear grupo» con su nombre y sus cuentas, «Editar» para cambiarle el nombre
+     * (con «Guardar» o con «Listo» en el teclado), el Grupo 3 creado vacío y con nombre, «Quitar grupo», y la hoja de una cuenta (sigue a su
+     * cuenta; «¿Dónde juega?» vale con un toque).
+     */
+    @Test
+    fun crearYRenombrarGrupos() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        try {
+            listOf("Arkan", "Bruma", "Vesper", "Lumen").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val (act, nav) = abrir()
+            val c = act.controlador
+            fun reparto() = Preferencias.reparto(ctx)
+            val cuatro = listOf(0, 1, 2, 3)
+            // Sin conectar, Cuentas y grupos está en la hoja de cuentas de la pantalla de conectar (conectada, en Ajustes: la misma lista).
+            nav.cuentas = true; c.refrescarYa(); esperar()
+            assertEquals(2, c.vista.grupos!!.nuevo)
+
+            // «Crear grupo»: el nombre arriba, Vesper y Lumen, y que lo lleve Lumen.
+            tocar(act) { textos(it) == "Crear grupo" }
+            assertEquals(roidle.app.ui.EstadoNav.GRUPO_NUEVO, nav.grupoAbierto)
+            escribir(act, "Nombre del grupo", "  Los   de Geffen ")
+            tocar(act) { descripcion(it).startsWith("Vesper:") }
+            tocar(act) { descripcion(it).startsWith("Lumen:") }
+            tocar(act) { descripcion(it) == "Que lo lleve Lumen" }
+            tocar(act) { descripcion(it) == "Crear el grupo" }
+            assertNull(nav.grupoAbierto)
+            assertEquals("Los de Geffen", reparto().grupo(2).nombre)
+            assertEquals(listOf(2, 3), reparto().miembros(2, cuatro))
+            assertEquals(3, reparto().lider(2, cuatro))
+            assertEquals(listOf(0, 1), reparto().miembros(1, cuatro))
+            c.refrescarYa(); esperar()
+            assertEquals(listOf("Grupo 1", "Los de Geffen"), c.vista.grupos!!.grupos.map { it.titulo })
+
+            // Cambiarle el nombre al Grupo 2: «Editar», escribir y «Listo» en el teclado.
+            tocar(act) { descripcion(it) == "Editar Los de Geffen" }
+            assertEquals(2, nav.grupoAbierto)
+            escribir(act, "Nombre del grupo", "Los Magos")
+            listo(act, "Nombre del grupo")
+            assertNull(nav.grupoAbierto)
+            assertEquals("Los Magos", reparto().grupo(2).nombre)
+            assertEquals(listOf(2, 3), reparto().miembros(2, cuatro))
+            // Y al Grupo 1 (el que lleva Arkan), con «Guardar».
+            c.refrescarYa(); esperar()
+            tocar(act) { descripcion(it) == "Editar Grupo 1" }
+            escribir(act, "Nombre del grupo", "Los de Payon")
+            tocar(act) { descripcion(it) == "Guardar el grupo" }
+            assertEquals("Los de Payon", reparto().grupo(1).nombre)
+
+            // El Grupo 3, vacío y con nombre; después se renombra y se quita.
+            c.refrescarYa(); esperar()
+            tocar(act) { textos(it) == "Crear grupo" }
+            escribir(act, "Nombre del grupo", "Tercero")
+            tocar(act) { descripcion(it) == "Crear el grupo" }
+            assertEquals("Tercero", reparto().grupo(3).nombre)
+            assertEquals(listOf(1, 2, 3), reparto().existentes(cuatro))
+            assertTrue(reparto().miembros(3, cuatro).isEmpty())
+            c.refrescarYa(); esperar()
+            assertNull(c.vista.grupos!!.nuevo)
+            assertTrue(nodos(act).none { textos(it) == "Crear grupo" })
+            tocar(act) { descripcion(it) == "Editar Tercero" }
+            escribir(act, "Nombre del grupo", "Los Terceros")
+            tocar(act) { descripcion(it) == "Guardar el grupo" }
+            assertEquals("Los Terceros", reparto().grupo(3).nombre)
+            c.refrescarYa(); esperar()
+            tocar(act) { descripcion(it) == "Editar Los Terceros" }
+            tocar(act) { textos(it) == "Quitar grupo" }
+            tocar(act) { textos(it) == "Sí, quitarlo" }
+            assertEquals(listOf(1, 2), reparto().existentes(cuatro))
+            assertEquals("", reparto().grupo(3).nombre)
+
+            // La hoja de una cuenta: sigue a su cuenta («l1» → «u:…») y «¿Dónde juega?» vale con un toque.
+            c.refrescarYa(); esperar()
+            nav.cuentaAbierta = "l1"; esperar(700)
+            assertEquals("u:bruma_pay|bruma", nav.cuentaAbierta)
+            tocar(act) { descripcion(it).startsWith("Sola:") }
+            assertEquals(roidle.nucleo.TusGrupos.SOLA, reparto().lugar(1))
+            tocar(act) { descripcion(it).startsWith("Los Magos:") }
+            assertEquals(2, reparto().lugar(1))
+            nav.cuentaAbierta = null; esperar(700)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            limpiarCuentas()
+        }
+    }
+
+    /** Lo que dice la app al crear, editar y quitar un grupo (v1.301), con el controlador de verdad. */
+    @Test
+    fun guardarYQuitarGrupos() {
+        limpiarCuentas()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        try {
+            listOf("Arkan", "Bruma", "Vesper", "Lumen").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+            val (act, _) = abrir()
+            val c = act.controlador
+            val cuatro = listOf(0, 1, 2, 3)
+            assertEquals("Creé Los de Geffen con Vesper y Lumen. Lo lleva Lumen: elige el mapa y las demás la siguen.",
+                c.guardarGrupo(null, roidle.app.ui.GrupoEditado("Los de Geffen", setOf(2, 3), 3)))
+            assertEquals("Sin cambios en Los de Geffen.", c.guardarGrupo(2, roidle.app.ui.GrupoEditado("Los de Geffen", setOf(2, 3), 3)))
+            assertEquals("Guardé Los Magos. En el juego se va a llamar «Los Magos» al conectar.",
+                c.guardarGrupo(2, roidle.app.ui.GrupoEditado("Los Magos", setOf(2, 3), 3)))
+            assertEquals("Guardé Grupo 2. En el juego se va a llamar como su líder al conectar.",
+                c.guardarGrupo(2, roidle.app.ui.GrupoEditado("", setOf(2, 3), 3)))
+            // Vesper sale (juega sola) y entra Bruma, que deja el Grupo 1: ahí queda Arkan sola.
+            assertEquals("Guardé Grupo 2. Lo lleva Lumen: elige el mapa y las demás la siguen. Vesper juega sola.",
+                c.guardarGrupo(2, roidle.app.ui.GrupoEditado("", setOf(1, 3), 3)))
+            assertEquals(roidle.nucleo.TusGrupos.SOLA, Preferencias.reparto(ctx).lugar(2))
+            assertEquals(listOf(0), Preferencias.reparto(ctx).miembros(1, cuatro))
+            assertEquals("Creé Grupo 3. Elige 2 cuentas o más para armarlo en el juego.", c.guardarGrupo(null, roidle.app.ui.GrupoEditado("", emptySet(), null)))
+            assertEquals("Ya tienes 3 grupos: quita uno para crear otro, o cambia las cuentas de los que tienes.",
+                c.guardarGrupo(null, roidle.app.ui.GrupoEditado("Otro", emptySet(), null)))
+            assertEquals("Quité Grupo 3.", c.quitarGrupo(3))
+            assertNull(c.quitarGrupo(3))
+            assertEquals("Quité Grupo 2. Bruma y Lumen juegan solas.", c.quitarGrupo(2))
+            assertEquals(listOf(1), Preferencias.reparto(ctx).existentes(cuatro))
         } finally {
             limpiarCuentas()
         }

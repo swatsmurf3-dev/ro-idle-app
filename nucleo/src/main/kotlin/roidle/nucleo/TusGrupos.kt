@@ -30,9 +30,12 @@ object TusGrupos {
     /**
      * Un grupo: [numero] del 1 al [GRUPOS]; [nombre], el que ven los demás jugadores en la lista de grupos del juego (vacío = el de su líder,
      * como la ventana «Criar grupo»; [NombreDelGrupo]); [lider], el lugar de la cuenta que lo lleva (−1 o una que no está en el grupo = la
-     * primera de sus cuentas); [expRepartida] y [botinComun], las reglas que el líder le pide al juego.
+     * primera de sus cuentas); [expRepartida] y [botinComun], las reglas que el líder le pide al juego. [creado] (v1.301): lo creaste o tuvo
+     * cuentas; sigue en Cuentas y grupos aunque se quede sin ninguna, hasta que lo quites ([Reparto.sinGrupo]). Antes un grupo solo existía
+     * mientras tenía cuentas: no se podía crear ni ponerle nombre antes de mover una ahí.
      */
-    data class Grupo(val numero: Int, val nombre: String = "", val lider: Int = -1, val expRepartida: Boolean = true, val botinComun: Boolean = true)
+    data class Grupo(val numero: Int, val nombre: String = "", val lider: Int = -1, val expRepartida: Boolean = true, val botinComun: Boolean = true,
+                     val creado: Boolean = false)
 
     /**
      * Dónde juega cada cuenta: [lugares] por lugar de cuenta (del 0 al 5): [APAGADA], [SOLA] o el número de su grupo. [grupos], uno por número.
@@ -63,14 +66,57 @@ object TusGrupos {
         /** Las cuentas que se conectan: las guardadas que no están apagadas. */
         fun conectan(cuentas: Collection<Int>): List<Int> = cuentas.distinct().sorted().filter { lugar(it) != APAGADA }
 
-        /** Con [cuenta] en [lugar]. Si era el líder elegido de su grupo y se va, el grupo vuelve a su primera cuenta. */
+        /**
+         * Con [cuenta] en [lugar]. Si era el líder elegido de su grupo y se va, el grupo vuelve a su primera cuenta. El grupo de donde sale y el
+         * de adonde va quedan [Grupo.creado] (v1.301): siguen en Cuentas y grupos aunque se queden sin cuentas.
+         */
         fun conLugar(cuenta: Int, lugar: Int): Reparto {
             if (cuenta !in 0 until CUENTAS) return this
             val nuevo = if (lugar == APAGADA || lugar == SOLA || lugar in 1..GRUPOS) lugar else SOLA
             val antes = lugar(cuenta)
             val l = completos().toMutableList().also { it[cuenta] = nuevo }
-            val gs = todos().map { g -> if (g.numero == antes && g.lider == cuenta && nuevo != antes) g.copy(lider = -1) else g }
+            val gs = todos().map { g ->
+                val sinLider = if (g.numero == antes && g.lider == cuenta && nuevo != antes) g.copy(lider = -1) else g
+                if (g.numero == antes || g.numero == nuevo) sinLider.copy(creado = true) else sinLider
+            }
             return Reparto(l, gs)
+        }
+
+        /** Si el grupo [n] está en Cuentas y grupos (v1.301): lo creaste, tuvo cuentas o tiene alguna de [cuentas]. */
+        fun existe(n: Int, cuentas: Collection<Int>): Boolean = n in 1..GRUPOS && (grupo(n).creado || miembros(n, cuentas).isNotEmpty())
+
+        /** Los grupos que están en Cuentas y grupos, en orden (v1.301). */
+        fun existentes(cuentas: Collection<Int>): List<Int> = (1..GRUPOS).filter { existe(it, cuentas) }
+
+        /** El número que lleva el próximo grupo que crees (v1.301): el primero libre; null si ya están los [GRUPOS]. */
+        fun paraCrear(cuentas: Collection<Int>): Int? = (1..GRUPOS).firstOrNull { !existe(it, cuentas) }
+
+        /**
+         * El grupo [n] como quedó en su hoja (v1.301, Cuentas y grupos › Crear grupo o Editar): su [nombre], sus cuentas ([miembros], de las
+         * guardadas [cuentas]; las que estaban y ya no, juegan solas; las que vienen de otro grupo salen de él), su [lider] (si no es una de
+         * ellas, la primera) y sus reglas. Todo de una vez: la app se acomoda (o reconecta) una sola vez.
+         */
+        fun conEdicion(n: Int, nombre: String, miembros: Collection<Int>, lider: Int?, expRepartida: Boolean, botinComun: Boolean,
+                       cuentas: Collection<Int>): Reparto {
+            if (n !in 1..GRUPOS) return this
+            val guardadas = cuentas.filter { it in 0 until CUENTAS }.toSet()
+            val dentro = miembros.filter { it in guardadas }.toSet()
+            var r = this
+            // Las que salen juegan solas; las que entran vienen de donde estén (y dejan de ser el líder elegido de su grupo de antes).
+            for (c in guardadas.sorted()) {
+                val esta = r.lugar(c) == n
+                if (esta && c !in dentro) r = r.conLugar(c, SOLA)
+                if (!esta && c in dentro) r = r.conLugar(c, n)
+            }
+            val g = Grupo(n, NombreDelGrupo.limpio(nombre), lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true)
+            return r.copy(lugares = r.completos(), grupos = r.todos().map { if (it.numero == n) g else it })
+        }
+
+        /** Sin el grupo [n] (v1.301, «Quitar grupo»): sus cuentas juegan solas y el número queda libre, sin nombre ni reglas. */
+        fun sinGrupo(n: Int): Reparto {
+            if (n !in 1..GRUPOS) return this
+            val l = completos().map { if (it == n) SOLA else it }
+            return Reparto(l, todos().map { if (it.numero == n) Grupo(n) else it })
         }
 
         /** Con [cuenta] de líder de su grupo (si está en uno). */
@@ -215,7 +261,8 @@ object TusGrupos {
         .put("lugares", JSONArray().apply { r.completos().forEach { put(it) } })
         .put("grupos", JSONArray().apply {
             r.todos().forEach { g ->
-                put(JSONObject().put("n", g.numero).put("nombre", g.nombre).put("lider", g.lider).put("exp", g.expRepartida).put("botin", g.botinComun))
+                put(JSONObject().put("n", g.numero).put("nombre", g.nombre).put("lider", g.lider).put("exp", g.expRepartida).put("botin", g.botinComun)
+                    .put("creado", g.creado))
             }
         })
 
@@ -229,7 +276,8 @@ object TusGrupos {
         val ga = o.optJSONArray("grupos") ?: JSONArray()
         val grupos = (1..GRUPOS).map { n ->
             val g = (0 until ga.length()).mapNotNull { ga.optJSONObject(it) }.firstOrNull { it.optInt("n") == n }
-            if (g == null) Grupo(n) else Grupo(n, NombreDelGrupo.limpio(g.optString("nombre")), g.optInt("lider", -1), g.optBoolean("exp", true), g.optBoolean("botin", true))
+            if (g == null) Grupo(n) else Grupo(n, NombreDelGrupo.limpio(g.optString("nombre")), g.optInt("lider", -1), g.optBoolean("exp", true), g.optBoolean("botin", true),
+                g.optBoolean("creado", false))
         }
         return Reparto(lugares, grupos).let { it.copy(lugares = it.completos()) }
     }

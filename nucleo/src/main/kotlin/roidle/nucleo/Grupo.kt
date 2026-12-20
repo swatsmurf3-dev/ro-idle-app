@@ -372,6 +372,23 @@ object NombreDelGrupo {
 
     /** El nombre con que se crea: el [elegido] o, vacío, el del [lider]. */
     fun para(elegido: String, lider: String): String = limpio(elegido).ifEmpty { limpio(lider) }
+
+    /**
+     * ¿El grupo que en el juego se llama [tiene] ya está como lo pediste? (v1.301) Con un nombre [elegido], si se llama así. Sin él (el del
+     * líder, como la ventana «Criar grupo»), si se llama como alguno de tus [personajes] (al cambiar de líder el grupo no se rehace solo por
+     * eso), con « 2» o « 3» (los que usa la app cuando ese está en uso: [CoordinadorDeGrupo.nombresParaCrear]) o como los de antes de la v1.268
+     * («RO Idle …»). Otro nombre (el que borraste en la app, o uno puesto en el juego) no sirve: el líder lo rehace con el suyo.
+     */
+    fun sirve(tiene: String, elegido: String, personajes: Collection<String>): Boolean {
+        val t = tiene.trim()
+        if (t.isEmpty()) return true
+        val e = limpio(elegido)
+        if (e.isNotEmpty()) return t == e
+        return personajes.map { limpio(it) }.filter { it.isNotEmpty() }.any { p ->
+            val numerados = (2..3).map { n -> " $n".let { suf -> limpio(p.take(MAX - suf.length)) + suf } }
+            (listOf(p, "RO Idle $p".take(MAX)) + numerados).any { it.trim().equals(t, ignoreCase = true) }
+        }
+    }
 }
 
 /** Grupo entre tus cuentas: quién es el líder (nombre de su personaje) y quiénes son los tuyos. */
@@ -403,7 +420,7 @@ data class ConfigDeGrupo(
      */
     val independiente: Boolean = false,
     /**
-     * El nombre del grupo que elegiste en la app (v1.282, Ajustes › Tu grupo); vacío = el del líder, como la ventana «Criar grupo» del juego
+     * El nombre del grupo que elegiste en la app (v1.282; desde la v1.292, Cuentas y grupos); vacío = el del líder, como la ventana «Criar grupo» del juego
      * («Vazio usa o nome do seu personagem»). Ver [NombreDelGrupo].
      */
     val nombre: String = "",
@@ -752,7 +769,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             // Con otro nombre, el siguiente pedido va en unos segundos (no en los 30 s de entre pedidos).
             if (otro != null) ultimoCrear = minOf(ultimoCrear, ahora - 25_000)
             return emptyList<Accion>() to "Grupo: el juego no dejó crear el grupo con «$con» ($dijo); " +
-                (if (otro != null) "lo creo con «$otro»." else "no dejó ninguno de los nombres que pruebo; los vuelvo a probar en 30 s. Puedes elegir otro en Ajustes › Tu grupo.")
+                (if (otro != null) "lo creo con «$otro»." else "no dejó ninguno de los nombres que pruebo; los vuelvo a probar en 30 s. Puedes ponerle otro en Cuentas y grupos.")
         }
         return emptyList<Accion>() to "Grupo: el juego no creó el grupo" + (if (con.isNotEmpty()) " «$con»" else "") + " ($dijo). Lo vuelvo a pedir en 30 s."
     }
@@ -780,18 +797,52 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
      * El grupo armado se llama distinto del nombre que elegiste ([ConfigDeGrupo.nombre]; v1.282): el juego no deja cambiárselo, así que el líder
      * sale (los tuyos salen solos de un grupo sin él), lo crea con ese nombre y los vuelve a invitar. Dos veces como mucho por nombre y cada
      * 5 min (si el juego lo guarda de otra manera, no queda saliendo y entrando); no en medio de un mandado ni con el grupo trabado (yendo a la
-     * Torre sin Fin o adentro: [tic] con `trabado`). Sin nombre elegido, nada: el de siempre (el del líder o el de antes de la v1.268) sirve igual.
+     * Torre sin Fin o adentro: [tic] con `trabado`).
+     *
+     * Sin nombre elegido (v1.301), el del líder, como la ventana «Criar grupo»: si el grupo se llama de otra manera (el nombre que borraste en
+     * la app), lo rehace con el suyo. Hasta la v1.298 no hacía nada y el grupo se quedaba con el nombre de antes. Sirven igual el nombre de
+     * cualquiera de tus personajes (al cambiar de líder, el grupo no se rehace solo por eso), con « 2» o « 3» (los que usa cuando ese está
+     * en uso) y el de antes de la v1.268 («RO Idle …»).
      */
-    private fun rehacerPorElNombre(ahora: Long, estado: EstadoDeGrupo, ocupado: Boolean): Accion? {
-        val quiero = NombreDelGrupo.limpio(config.nombre)
+    private fun rehacerPorElNombre(ahora: Long, estado: EstadoDeGrupo, ocupado: Boolean, miNombre: String): Accion? {
+        val elegido = NombreDelGrupo.limpio(config.nombre)
         val tiene = estado.nombre.trim()
-        if (quiero.isEmpty() || tiene.isEmpty() || tiene == quiero || ocupado || !estado.soyLider) return null
+        if (tiene.isEmpty() || ocupado || !estado.soyLider) return null
+        if (NombreDelGrupo.sirve(tiene, elegido, config.misPersonajes + config.lider + miNombre)) return null
+        val quiero = elegido.ifEmpty { nombreDe(miNombre) }
+        if (quiero.isEmpty() || tiene == quiero) return null
         // El juego no dejó crearlo con ese nombre hace poco (v1.285): salir sería quedarse sin grupo para volver a crearlo con otro.
         if (rechazado(quiero, ahora)) return null
         if (rehacerCon != quiero) { rehacerCon = quiero; rehechos = 0 }
         if (rehechos >= 2 || ahora - ultimoRehacer < 300_000) return null
         rehechos++; ultimoRehacer = ahora; ultimaSalida = ahora; ultimoCrear = 0
-        return Accion.SalirDelGrupo("el grupo se llama «$tiene» y elegiste «$quiero»; el juego no deja cambiarle el nombre, así que lo vuelvo a crear", alDelLider = false)
+        val porque = if (elegido.isEmpty()) "el grupo se llama «$tiene» y en la app va sin nombre (el de su líder, «$quiero»)"
+            else "el grupo se llama «$tiene» y elegiste «$quiero»"
+        return Accion.SalirDelGrupo("$porque; el juego no deja cambiarle el nombre, así que lo vuelvo a crear", alDelLider = false)
+    }
+
+    /**
+     * Para Cuentas y grupos y el diagnóstico (v1.301; Angel: «el principal quedó con el mismo nombre»): si el líder tiene grupo y no se llama como
+     * lo pediste ([NombreDelGrupo.sirve]), qué pasa con el nombre: que lo vuelve a crear, que el juego no dejó crearlo con ese nombre hace poco
+     * (ya hay otro grupo que se llama así: uno viejo dura hasta 24 h aunque no quede nadie, o es de otro jugador) y cuándo lo vuelve a probar,
+     * o que ya lo volvió a crear dos veces y el juego lo deja con otro. Antes no se decía nada y el grupo seguía con el nombre de antes. Null si
+     * no es el líder, si no tiene grupo o si el nombre ya sirve.
+     */
+    fun nombrePendiente(ahora: Long, miNombre: String, estado: EstadoDeGrupo?): String? {
+        val c = config
+        if (!c.activo || miNombre.isBlank() || !c.soyLider(miNombre) || estado?.enGrupo != true || !estado.soyLider) return null
+        val tiene = estado.nombre.trim()
+        val elegido = NombreDelGrupo.limpio(c.nombre)
+        if (NombreDelGrupo.sirve(tiene, elegido, c.misPersonajes + c.lider + miNombre)) return null
+        val quiero = elegido.ifEmpty { nombreDe(miNombre) }
+        if (quiero.isEmpty() || tiene == quiero) return null
+        val desde = "en el juego se llama «$tiene» y " + (if (elegido.isEmpty()) "en la app va sin nombre (el de su líder, «$quiero»)" else "le pusiste «$quiero»")
+        nombresRechazados[quiero.lowercase()]?.takeIf { ahora - it < 30 * 60_000L }?.let { en ->
+            val min = ((30 * 60_000L - (ahora - en) + 59_999L) / 60_000L).coerceAtLeast(1)
+            return "$desde: el juego no dejó crearlo con ese nombre (puede que ya haya otro grupo que se llama así); lo vuelve a probar en $min min"
+        }
+        if (rehacerCon == quiero && rehechos >= 2) return "$desde: ya lo volvió a crear 2 veces y el juego lo deja con otro nombre; prueba con otro"
+        return "$desde: el juego no deja cambiarle el nombre a un grupo armado, así que su líder lo vuelve a crear (las demás entran solas)"
     }
 
     /** Cómo se llamaba el grupo de la app hasta la v1.267, cortado como lo corta el juego: el que ya está armado sigue sirviendo. */
@@ -910,7 +961,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 return out
             }
             // Se llama distinto del nombre que elegiste (v1.282): rehacerlo con ese nombre.
-            rehacerPorElNombre(ahora, estado, ocupado || trabado)?.let { out += it; return out }
+            rehacerPorElNombre(ahora, estado, ocupado || trabado, miNombre)?.let { out += it; return out }
             // Una solicitud por cambio: no insistir si el servidor rechaza o no confirma el rango.
             val rango = c.diferenciaEntrada
             if (estado.soyLider && rango != diferenciaSolicitada) {

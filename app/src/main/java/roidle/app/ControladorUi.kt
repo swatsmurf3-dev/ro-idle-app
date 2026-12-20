@@ -66,6 +66,7 @@ import roidle.app.ui.MisionVista
 import roidle.app.ui.TusGruposVista
 import roidle.app.ui.CuentaEnGruposVista
 import roidle.app.ui.GrupoVista
+import roidle.app.ui.GrupoEditado
 import roidle.app.ui.PilotoVista
 import roidle.app.ui.PorSuCuentaVista
 import roidle.app.ui.MonstruoEvitable
@@ -921,9 +922,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 soloApoyo = Credenciales.soloApoyoDelLugar(act, l),
                 puedeApoyar = p is roidle.nucleo.TusGrupos.Papel.Sigue,
                 aMano = if (l == 0) m.principal.isNotBlank() else (l - 1) in m.acompanantes,
+                id = Credenciales.cuenta(act, l).let { c -> c.usuario.trim().lowercase() + "|" + c.personaje.trim().lowercase() },
             )
         }
-        val grupos = (1..roidle.nucleo.TusGrupos.GRUPOS).filter { r.miembros(it, cuentas).isNotEmpty() }.map { n ->
+        // Los grupos que creaste o que tienen cuentas (v1.301: también los que todavía no tienen ninguna).
+        val grupos = r.existentes(cuentas).map { n ->
             val g = r.grupo(n)
             val lider = r.lider(n, cuentas)
             val armado = r.armado(n, cuentas)
@@ -935,10 +938,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 nombreAhora = enJuego?.takeIf { it.enGrupo }?.nombre?.trim()?.ifBlank { null },
                 estado = estado,
                 mapa = lider?.let { enPantalla[it] }?.takeIf { it.conectado && armado }?.resumen?.mapa,
-                expHora = exp?.let { (if (delGrupo.any { it.expCalculada }) "≈" else "") + compacto(it) })
+                expHora = exp?.let { (if (delGrupo.any { it.expCalculada }) "≈" else "") + compacto(it) },
+                lugarLider = lider)
         }
         return TusGruposVista(filas, grupos, roidle.nucleo.TusGrupos.resumen(r, cuentas), porLider = liderDelNavegador() != null,
-            titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) })
+            titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas))
     }
 
     /**
@@ -1031,6 +1035,79 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 "El grupo se va a llamar $como. El juego no deja cambiarle el nombre a un grupo armado: su líder lo vuelve a crear (las demás entran solas en un minuto)."
             else -> "El grupo se va a llamar $como."
         }
+    }
+
+    /**
+     * La hoja de un grupo (v1.301, Cuentas y grupos › «Crear grupo» o «Editar»): su nombre, sus cuentas, quién lo lleva y sus reglas, de una vez
+     * (la app se acomoda o reconecta una sola vez). [numero] null: uno nuevo, con el primer número libre. Lo que cambió, en palabras.
+     */
+    override fun guardarGrupo(numero: Int?, g: GrupoEditado): String? {
+        val (r, cuentas) = repartoAhora()
+        val n = numero ?: r.paraCrear(cuentas)
+            ?: return "Ya tienes ${roidle.nucleo.TusGrupos.GRUPOS} grupos: quita uno para crear otro, o cambia las cuentas de los que tienes."
+        if (n !in 1..roidle.nucleo.TusGrupos.GRUPOS) return null
+        val miembros = g.cuentas.filter { it in cuentas }.toSet()
+        val nuevo = r.conEdicion(n, g.nombre, miembros, g.lider, g.expRepartida, g.botinComun, cuentas)
+        val creado = numero == null || !r.existe(n, cuentas)
+        val antes = r.grupo(n)
+        val titulo = roidle.nucleo.TusGrupos.nombre(nuevo, n)
+        val liderAntes = r.lider(n, cuentas)
+        val liderAhora = nuevo.lider(n, cuentas)
+        val nombreCambia = antes.nombre != nuevo.grupo(n).nombre
+        val cuentasCambian = r.miembros(n, cuentas) != nuevo.miembros(n, cuentas)
+        val reglasCambian = antes.expRepartida != g.expRepartida || antes.botinComun != g.botinComun
+        if (!creado && !nombreCambia && !cuentasCambian && !reglasCambian && liderAntes == liderAhora) return "Sin cambios en $titulo."
+        Preferencias.guardarReparto(act, nuevo)
+        // El líder caza: «Solo apoyo» es para las que lo siguen.
+        val eraApoyo = liderAhora?.takeIf { it != liderAntes && Credenciales.soloApoyoDelLugar(act, it) }
+        if (eraApoyo != null) { Credenciales.guardarSoloApoyoDelLugar(act, eraApoyo, false); if (eraApoyo > 0) ServicioCaza.actualizarRol(eraApoyo - 1, false) }
+        val extra = siReconecta(nuevo, cuentas)
+        alCambiarTusGrupos()
+        if (creado) Registro.anotar("Grupo $n: lo creaste" + (if (nuevo.grupo(n).nombre.isNotEmpty()) " como «${nuevo.grupo(n).nombre}»" else "") + ".")
+        else if (nombreCambia) Registro.anotar("Grupo $n: " + (if (nuevo.grupo(n).nombre.isEmpty()) "vuelve a llamarse como su líder." else "se va a llamar «${nuevo.grupo(n).nombre}»."))
+        val suyas = nuevo.miembros(n, cuentas)
+        val quienes = suyas.map { nombreDelLugar(it) }
+        val partes = ArrayList<String>()
+        partes += if (creado) "Creé $titulo" + (if (quienes.isEmpty()) "" else " con " + unir(quienes)) + "."
+            else "Guardé $titulo."
+        when {
+            suyas.isEmpty() -> partes += "Elige 2 cuentas o más para armarlo en el juego."
+            suyas.size == 1 -> partes += "Con una sola cuenta no se arma: ${quienes[0]} juega sola hasta que le agregues otra."
+            liderAhora != null && (creado || liderAhora != liderAntes || cuentasCambian) -> partes += "Lo lleva ${nombreDelLugar(liderAhora)}: elige el mapa y las demás la siguen."
+        }
+        // Las que salieron del grupo, solas; las que vinieron de otro, fuera de aquel.
+        val salieron = r.miembros(n, cuentas).filter { it !in suyas }.map { nombreDelLugar(it) }
+        if (salieron.isNotEmpty()) partes += unir(salieron) + (if (salieron.size == 1) " juega sola." else " juegan solas.")
+        if (nombreCambia && !creado && suyas.size >= 2) {
+            val como = nuevo.grupo(n).nombre.ifEmpty { null }?.let { "«$it»" } ?: "como su líder"
+            val armadoAhora = liderAntes?.let { estadoDelGrupo(it).first }?.takeIf { it.enGrupo }?.nombre?.trim().orEmpty()
+            // Como lo mira su líder: vacío, le sirve el nombre de cualquiera de tus personajes (CoordinadorDeGrupo.rehacerPorElNombre).
+            val leSirve = roidle.nucleo.NombreDelGrupo.sirve(armadoAhora, nuevo.grupo(n).nombre, cuentas.map { Credenciales.cuenta(act, it).personaje })
+            partes += when {
+                !Registro.activo -> "En el juego se va a llamar $como al conectar."
+                !leSirve ->
+                    "En el juego se va a llamar $como: el juego no deja cambiarle el nombre a un grupo armado, así que su líder lo vuelve a crear (las demás entran solas)."
+                else -> "En el juego se va a llamar $como."
+            }
+        }
+        if (eraApoyo != null) partes += "${nombreDelLugar(eraApoyo)} ya no va solo de apoyo: el líder caza."
+        val navegador = if (liderDelNavegador() != null) " Ahora van con el líder del navegador: vale cuando conectes en la app." else ""
+        return partes.joinToString(" ") + extra + navegador
+    }
+
+    /** «Quitar grupo» (v1.301, en su hoja): sus cuentas juegan solas y su número queda libre, sin nombre ni reglas. */
+    override fun quitarGrupo(numero: Int): String? {
+        val (r, cuentas) = repartoAhora()
+        if (numero !in 1..roidle.nucleo.TusGrupos.GRUPOS || !r.existe(numero, cuentas)) return null
+        val titulo = roidle.nucleo.TusGrupos.nombre(r, numero)
+        val suyas = r.miembros(numero, cuentas).map { nombreDelLugar(it) }
+        val nuevo = r.sinGrupo(numero)
+        Preferencias.guardarReparto(act, nuevo)
+        val extra = siReconecta(nuevo, cuentas)
+        alCambiarTusGrupos()
+        val solas = if (suyas.isEmpty()) "" else unir(suyas) + (if (suyas.size == 1) " juega sola." else " juegan solas.")
+        Registro.anotar("Grupo $numero: lo quitaste." + (if (solas.isEmpty()) "" else " $solas"))
+        return "Quité $titulo." + (if (solas.isEmpty()) "" else " $solas") + extra
     }
 
     override fun reglaDeGrupo(numero: Int, regla: Int, si: Boolean): String? {

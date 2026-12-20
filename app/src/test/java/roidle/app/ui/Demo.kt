@@ -335,12 +335,13 @@ object Demo {
             cuenta(2, "a1", "Vesper", "Pistolero · Nv 61", "crosshair", 2, false, "Grupo 2 · sigue a Lumen"),
         )
         val grupos = listOfNotNull(
-            GrupoVista(1, "Los de Payon", "Los de Payon", "Arkan", true, nombreAhora = "Arkan", mapa = "Bosque de Payon",
-                expHora = if (dosGrupos) "1,9 M" else "2,9 M"),
-            if (dosGrupos) GrupoVista(2, "", "Grupo 2", "Lumen", true, mapa = "Cueva de Payon 1", expHora = "≈1,6 M",
-                estado = "Falta Vesper: viajando o cambiando de mapa: la invito al llegar.") else null,
+            GrupoVista(1, "Los de Payon", "Los de Payon", "Arkan", true, nombreAhora = "Los de Payon", mapa = "Bosque de Payon",
+                expHora = if (dosGrupos) "1,9 M" else "2,9 M", lugarLider = 0),
+            if (dosGrupos) GrupoVista(2, "", "Grupo 2", "Lumen", true, nombreAhora = "Lumen", mapa = "Cueva de Payon 1", expHora = "≈1,6 M",
+                estado = "Falta Vesper: viajando o cambiando de mapa: la invito al llegar.", lugarLider = 3) else null,
         )
-        return TusGruposVista(cuentas, grupos, if (dosGrupos) "2 grupos" else "1 grupo de 3 · 1 sola", titulos = listOf("Los de Payon", "Grupo 2", "Grupo 3"))
+        return TusGruposVista(cuentas, grupos, if (dosGrupos) "2 grupos" else "1 grupo de 3 · 1 sola", titulos = listOf("Los de Payon", "Grupo 2", "Grupo 3"),
+            nuevo = if (dosGrupos) 3 else 2)
     }
 
     /**
@@ -557,8 +558,10 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun leerCuentas(texto: String) = roidle.nucleo.ListaDeCuentas.leer(texto).map { CredencialVista(it.usuario, it.contrasena, it.personaje) }
     /** Las cuentas de ejemplo: el usuario de la pantalla de inicio para la principal y uno inventado para cada acompañante. */
     override fun credencialesDe(clave: String): CredencialVista? {
-        val p = vista.personajes.firstOrNull { it.clave == clave } ?: return null
-        return if (clave == "p") CredencialVista("arkan@gremio", "Rk4mWq8Tz2Lp", p.nombre)
+        // «l3»: la cuenta del lugar 3 (la hoja de la cuenta en Cuentas y grupos, v1.301).
+        val k = if (clave.startsWith("l")) clave.drop(1).toIntOrNull()?.let { l -> vista.grupos?.cuentas?.firstOrNull { it.lugar == l }?.clave } ?: clave else clave
+        val p = vista.personajes.firstOrNull { it.clave == k } ?: return null
+        return if (k == "p") CredencialVista("arkan@gremio", "Rk4mWq8Tz2Lp", p.nombre)
         else CredencialVista("${p.nombre.lowercase()}_${4100 + 37 * p.nombre.length}", "Demo${p.nombre.take(3)}7Xq2", p.nombre)
     }
     override fun conectarConLiderEnNavegador(): String? = null

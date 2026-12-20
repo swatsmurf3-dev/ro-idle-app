@@ -30,6 +30,9 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -189,22 +192,26 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
 
 /**
  * Tus cuentas guardadas (v1.292): cada grupo con las suyas (su líder primero), las que juegan solas y las apagadas; «Conectar» (todas las que no
- * apagaste), «Cuentas y grupos» (donde se cambia todo eso) y el líder en el navegador.
+ * apagaste), «Cuentas y grupos» (donde se cambia todo eso) y el líder en el navegador. v1.301: cada grupo se toca para editarlo (su hoja: nombre,
+ * cuentas, quién lo lleva y reglas) y las solas o apagadas abren Cuentas y grupos.
  */
 @Composable
 private fun TarjetaDeTusCuentas(t: TusGruposVista, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val conectan = t.cuentas.count { it.grupo != TusGruposVista.APAGADA }
-    Tarjeta(radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 12f) {
+    Tarjeta(radio = 20f, degradado = true, borde = c.acento.al(0.35f), relleno = PaddingValues(16.dp), espacio = 8f) {
         Texto("Tus cuentas", letra(15f, 600, c.tinta), lineas = 1)
         t.grupos.forEach { g ->
             val suyas = t.deGrupo(g.numero)
-            FilaDeTusCuentas(if (g.armado) "users" else "user", g.titulo,
-                suyas.joinToString(", ") { it.nombre + if (it.lider && g.armado) " (líder)" else "" } + if (!g.armado) " · sola hasta que pongas otra" else "")
+            FilaDeTusCuentas(if (g.armado) "users" else "user", g.titulo, when {
+                suyas.isEmpty() -> "Sin cuentas todavía"
+                g.armado -> suyas.joinToString(", ") { it.nombre + if (it.lider) " (líder)" else "" }
+                else -> suyas.joinToString(", ") { it.nombre } + " · sola hasta que le agregues otra"
+            }, descripcion = "Editar ${g.titulo}") { nav.nuevoCon = null; nav.grupoAbierto = g.numero }
         }
-        if (t.solas.isNotEmpty()) FilaDeTusCuentas("user", if (t.solas.size == 1) "Sola" else "Solas", t.solas.joinToString(", ") { it.nombre })
+        if (t.solas.isNotEmpty()) FilaDeTusCuentas("user", if (t.solas.size == 1) "Sola" else "Solas", t.solas.joinToString(", ") { it.nombre }) { nav.cuentas = true }
         if (t.apagadas.isNotEmpty()) FilaDeTusCuentas("power", if (t.apagadas.size == 1) "Apagada" else "Apagadas",
-            t.apagadas.joinToString(", ") { it.nombre } + " · no se conecta" + if (t.apagadas.size == 1) "" else "n", apagada = true)
+            t.apagadas.joinToString(", ") { it.nombre } + " · no se conecta" + (if (t.apagadas.size == 1) "" else "n"), apagada = true) { nav.cuentas = true }
         BotonPrincipal(if (conectan <= 1) "Conectar" else "Conectar las $conectan", Modifier.fillMaxWidth().padding(top = 2.dp)) {
             nav.aviso.mostrar(control.conectar("", "", ""))
         }
@@ -218,16 +225,19 @@ private fun TarjetaDeTusCuentas(t: TusGruposVista, control: ControlUi, nav: Esta
     }
 }
 
-/** Una línea de Tus cuentas: el icono, el grupo (o «Solas») y sus cuentas. */
+/** Una línea de Tus cuentas: el icono, el grupo (o «Solas») y sus cuentas; se toca (v1.301) para editar el grupo o abrir Cuentas y grupos. */
 @Composable
-private fun FilaDeTusCuentas(icono: String, titulo: String, cuentas: String, apagada: Boolean = false) {
+private fun FilaDeTusCuentas(icono: String, titulo: String, cuentas: String, apagada: Boolean = false, descripcion: String? = null, alTocar: () -> Unit) {
     val c = ro
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().clip(redondo(10f)).filaTocable(alTocar = alTocar).padding(vertical = 6.dp)
+        .then(if (descripcion != null) Modifier.semantics { contentDescription = descripcion } else Modifier),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icono(icono, if (apagada) c.apagado else c.acento, 16f, Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Texto(titulo, letra(13.5f, 600, if (apagada) c.tinta2 else c.tinta), lineas = 1)
             Texto(cuentas, letra(13f, 500, if (apagada) c.tinta3 else c.tinta2, alto = 1.35f))
         }
+        Icono("chevron-right", c.tinta3, 16f, Modifier.padding(top = 2.dp))
     }
 }
 

@@ -85,11 +85,13 @@ object Perfiles {
      */
     fun igual(a: Perfil, b: Perfil): Boolean {
         if (a.principal != b.principal) return false
-        // Desde la v1.292, dónde juega cada cuenta y los grupos (sin mirar los lugares libres); antes, el grupo de antes.
+        // Desde la v1.292, dónde juega cada cuenta y los grupos (sin mirar los lugares libres); antes, el grupo de antes. Si un grupo está
+        // en la lista de Cuentas y grupos sin cuentas (v1.301, `creado`) no cambia el equipo.
         if (a.reparto != null || b.reparto != null) {
             val ra = a.repartoOAntes(); val rb = b.repartoOAntes()
             val l = (a.lugares + b.lugares).toSet()
-            if (l.any { ra.lugar(it) != rb.lugar(it) } || ra.todos() != rb.todos()) return false
+            fun grupos(r: TusGrupos.Reparto) = r.todos().map { it.copy(creado = false) }
+            if (l.any { ra.lugar(it) != rb.lugar(it) } || grupos(ra) != grupos(rb)) return false
             if (a.grupo?.diferenciaEntrada != b.grupo?.diferenciaEntrada) return false
         } else if (a.grupo != b.grupo) return false
         val n = maxOf(a.acompanantes.size, b.acompanantes.size)
