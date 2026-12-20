@@ -12727,3 +12727,5 @@ Esta primera corrida revisó los cambios de la v1.300 a la v1.306 y el área 1 (
   - `laHojaDelGrupoSigueASusCuentasAunqueCambienDeLugar`: con la hoja abierta, Lumen y Arkan cambian de lugar; al guardar siguen las mismas;
   - `queLoLleveSoloSiNoLoLlevaYa`.
 - **En esta sesión**, el núcleo entero: 252 archivos de prueba, 1.525 pruebas, todas bien.
+- **En «Pruebas»** ([50692098560](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50692098560), sobre `dd1a112`): el núcleo, la app (con
+  las tres nuevas), las capturas y el APK final, todo bien a la primera.
