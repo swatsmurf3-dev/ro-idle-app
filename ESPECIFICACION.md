@@ -12185,7 +12185,7 @@ todavía» y «Elegir sus cuentas». Una cuenta nueva entra al primer grupo con 
 - Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (246 archivos de prueba, 1.479 pruebas), la app (`AppRealTest`
   25/25, `CapturasTest` 77/77 y las demás, 122 en total) y el APK final, todo bien, ya sobre la v1.299 y la v1.300.
 
-## La 1.2.2: el Catalizador otra vez (v1.302, 20-dic-2026)
+## La 1.2.2 y el motor 283 (v1.302, 20-dic-2026)
 
 Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `main` usó ese número y los siguientes, hasta la v1.301
 (las builds y sus tiers, y Cuentas y grupos), así que pasa a la v1.302 con `main` adentro. Son dos copias del cliente del 19-dic-2026:
@@ -12194,7 +12194,9 @@ Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `
   02:52. Su historial anota como «Paquetes del cliente (CZ) nuevos» `RAGIDLE_CONFIRMAR` (4050), `RAGIDLE_GRUPO_ACAO` (4043) y
   `RAGIDLE_PEDIR_GRUPO` (4045): no son nuevos en el juego (desde la v1.286 `cliente-del-juego.py` también lee los CZ con nombre), y la
   app los usa con esos mismos números;
-- la de las 12:35 UTC (cliente 2.0.0-20261219115506, wiki 8406224ead, motor 281 sin cambios, nota de parche 1.2.2).
+- la de las 12:35 UTC (cliente 2.0.0-20261219115506, wiki 8406224ead, motor 281 sin cambios, nota de parche 1.2.2);
+- y la del 20-dic a las 12:40 UTC (cliente 2.0.0-20261220115505, wiki ea90a089b5, motor contenido 283, código b79f4389fa; sin nota de
+  parche nueva).
 
 ### Qué cambió en el juego (1.2.2)
 
@@ -12209,15 +12211,27 @@ Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `
   paga nunca: no los usa.
 - La traducción del juego: 20 textos y 11 modelos nuevos.
 
+### Qué cambió en el juego (20-dic)
+
+- **Motor 283**: unos 40 visuales nuevos (alas, sombreros, coronas, pelucas y orejas). En los datos de la app no cambia ningún número:
+  solo la versión del motor; los tiers de las builds siguen al día.
+- **La Guía de Sombreros** (RAGIDLE_GUIA_CHAPEUS, CZ 4140 / ZC 4141, y RAGIDLE_CHAPELEIROS, ZC 4154; la acción `ir-costureira`): para
+  cada visual, cómo se consigue. Los tipos nuevos (`costureira` con `fios` y `retalhos`, `natal`, `evento`, `temporada`, `pacote`) son
+  de esa guía, no de los mensajes de la Navidad: el protocolo de la Navidad que usa la app (`estado`, `resgatar`, `trocar`, `bloco`)
+  sigue igual. Es solo informativa: la app no la usa.
+- La traducción del juego: 178 textos y 4 modelos nuevos.
+
 ### Qué cambia en la app
 
-- `catalogo-es.json` con la traducción de la copia de las 12:35 y los casos de `CatalogoOficialV242Test` rehechos; `juego.json` sin
-  cambios.
+- `juego.json` con el motor 283, `catalogo-es.json` con la traducción de la copia del 20-dic y los casos de `CatalogoOficialV242Test`
+  rehechos.
+- `BalanceV206Test` y `AdaptacionV273Test`: el motor 283.
 - `herramientas/adaptacion/estado.json`, marcado con esta copia.
 
 ### Comprobado
 
-- El núcleo entero en la sesión: 241 clases de prueba, 1.450 pruebas, todas bien.
+- El núcleo entero en la sesión, con el motor 283: 246 clases de prueba, 1.479 pruebas; fallaban solo las tres que fijan el motor,
+  corregidas.
 - Con `main` adentro (20-dic, con la v1.301), aquí:
   - el núcleo entero: 246 clases de prueba, 1.479 pruebas (con las 11 de `CuentasYGruposV301Test`);
   - la app: 122 pruebas (las de las pantallas, `AppRealTest` y las 77 capturas).
