@@ -1384,8 +1384,10 @@ class ServicioCaza : Service() {
     private fun liderAManoDe(ranura: Int): String? {
         val suya = companeros.firstOrNull { it.a.ranura == ranura }
         if (ranura !in aMano.acompanantes && suya?.sesion?.expulsadaDesdeOtroLugar != true) return null
-        return listOf(Preferencias.nombreAMano(this, ranura), suya?.a?.nombre.orEmpty(), Credenciales.leerAcompanante(this, ranura).personaje)
-            .map { it.trim() }.firstOrNull { it.isNotBlank() && it.toIntOrNull() == null }
+        // El que dio el juego; si ya no está en la app, el de cuando la soltaste; y si no, el de su ranura (solo entonces: se pregunta cada
+        // segundo y descifrar la cuenta es lento).
+        fun real(n: String?) = n?.trim()?.takeIf { it.isNotBlank() && it.toIntOrNull() == null }
+        return real(suya?.a?.nombre) ?: real(Preferencias.nombreAMano(this, ranura)) ?: real(Credenciales.leerAcompanante(this, ranura).personaje)
     }
 
     /**
@@ -3407,9 +3409,11 @@ class ServicioCaza : Service() {
     private fun soltarAcompanante(ranura: Int) {
         if (ensayoManual?.ranura == ranura) terminarManualPase("se soltó esa cuenta para jugarla a mano")
         if (pruebaCanal?.ranura == ranura) sesion?.let { terminarPruebaCanal(it, "se soltó esa cuenta para jugarla a mano") }
-        // Su nombre de ahora, antes de soltarlo: sigue siendo tuyo en el grupo aunque la ranura esté guardada con número o vacía.
-        companeros.firstOrNull { it.a.ranura == ranura }?.a?.nombre?.trim()?.takeIf { it.isNotBlank() && it.toIntOrNull() == null }
-            ?.let { Preferencias.guardarNombreAMano(this, ranura, it) }
+        // Su nombre de ahora, antes de soltarlo: sigue siendo tuyo en el grupo aunque la ranura esté guardada con número o vacía. Sin ella
+        // conectada, el de su ranura (v1.306: si no, quedaba el de la última vez, aunque hayas cambiado de personaje, y las de su grupo
+        // habrían seguido a ese).
+        listOf(companeros.firstOrNull { it.a.ranura == ranura }?.a?.nombre.orEmpty(), Credenciales.leerAcompanante(this, ranura).personaje)
+            .map { it.trim() }.firstOrNull { it.isNotBlank() && it.toIntOrNull() == null }?.let { Preferencias.guardarNombreAMano(this, ranura, it) }
         aMano = aMano.copy(acompanantes = aMano.acompanantes + ranura)
         guardarAMano()
         companeros.firstOrNull { it.a.ranura == ranura }?.let { c ->
