@@ -83,7 +83,22 @@ enum class EstadoFila { OK, MEJORA, VACIO }
     val atributos: List<AtributoVista>,
     val sigue: String?,
     val libres: Int,
+    /** Sus tiers (v1.298). */
+    val tiers: TiersVista? = null,
 )
+
+/**
+ * Los tiers de una build (v1.298, [roidle.nucleo.TiersDeBuilds], los de la guía): sola, en pareja y en grupo, de SSS a F. [pareja]: con
+ * qué build va mejor en pareja.
+ */
+/**
+ * Los tiers de una build (v1.298): sola, en pareja y en grupo, y con quién va mejor en pareja. [firmes] (v1.300): por columna, si el tier
+ * no cambia más de uno con otros supuestos (el riesgo, el refino); si no, la app le pone «≈».
+ */
+@Immutable data class TiersVista(val sola: String, val enPareja: String, val enGrupo: String, val pareja: String? = null,
+                                 val firmes: List<Boolean> = listOf(true, true, true)) {
+    val todosFirmes: Boolean get() = firmes.all { it }
+}
 
 /**
  * Su plan a largo plazo (v1.272, en su ficha desde la v1.274; [roidle.nucleo.PlanALargoPlazo.ficha]): lo que vale su zeny en EXP, lo que tarda
@@ -666,7 +681,43 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 )
 
 /** Una build para elegir en la lista «Elegir build». */
-@Immutable data class OpcionBuild(val id: String?, val nombre: String, val detalle: String, val elegida: Boolean)
+@Immutable data class OpcionBuild(val id: String?, val nombre: String, val detalle: String, val elegida: Boolean, val tiers: TiersVista? = null)
+
+/**
+ * «Builds que van juntas» de un grupo (v1.295, [roidle.nucleo.BuildsQueVanJuntas]): la build que le conviene a cada cuenta del grupo para
+ * que se complementen en todos los mapas de su nivel. [filas], una por cuenta; [resumen], cómo rinden así (y con las de ahora); [cambian],
+ * cuántas cuentas tendrían que cambiar de build; [faltan], las cuentas que no cuentan porque no se sabe su clase (sin conectar);
+ * [calculando] mientras se calcula; [vacio], por qué no hay sugerencia. v1.296: las que elegiste tú quedan fijas; [tier], cómo queda el
+ * grupo frente a lo mejor para sus clases; [sinFijar], lo que daría cambiar también las que elegiste (null si nada).
+ */
+@Immutable data class VistaBuildsJuntas(
+    val filas: List<FilaBuildJunta> = emptyList(),
+    val resumen: String = "",
+    val cambian: Int = 0,
+    val faltan: List<String> = emptyList(),
+    val calculando: Boolean = false,
+    val vacio: String? = null,
+    val tier: String? = null,
+    val sinFijar: String? = null,
+)
+
+/**
+ * Una cuenta en «Builds que van juntas»: [sugerida] (su nombre) y [ahora] (la que sigue; null sin build); [cambia] si no son la misma;
+ * [fija], la elegiste tú y no se cambia (v1.296).
+ */
+@Immutable data class FilaBuildJunta(val clave: String, val nombre: String, val clase: String, val sugerida: String, val sugeridaId: String,
+                                     val ahora: String?, val cambia: Boolean, val fija: Boolean = false)
+
+/**
+ * «Elegir build» con su grupo (v1.296; Angel: «si selecciono la build de uno, en el otro personaje me aparezcan las mejores para hacer su
+ * combinación»): cómo va cada build suya con las que siguen las demás de su grupo ([con]: «Bruma (Bardo AGI/DES) y Lumen (…)»), por id de
+ * build. [sinContar]: las de su grupo que no cuentan (sin build o sin conectar). [calculando] mientras se calcula.
+ */
+@Immutable data class VistaConSuGrupo(val con: String = "", val opciones: Map<String, OpcionConSuGrupo> = emptyMap(),
+                                      val sinContar: List<String> = emptyList(), val calculando: Boolean = false)
+
+/** Una build en «Elegir build» con su grupo: [orden] (0 = la que mejor va), su [tier] (SSS a F) y [texto] («Suben un 25 % más lento»). */
+@Immutable data class OpcionConSuGrupo(val orden: Int, val tier: String, val texto: String)
 
 /** Lo que dejó un intento de refino manual. */
 @Immutable data class ResultadoRefino(val logrado: Boolean, val nuevo: Int, val texto: String)

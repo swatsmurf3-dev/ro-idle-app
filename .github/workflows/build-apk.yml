@@ -13,6 +13,13 @@ on:
 
 permissions:
   contents: write
+  actions: read
+
+# Una a la vez; si llegan varias seguidas, la que espera se reemplaza por la última (v1.297: ahorra minutos). La que está corriendo
+# no se corta: podría quedar a medio publicar.
+concurrency:
+  group: compilar-apk
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -20,6 +27,26 @@ jobs:
     steps:
       - name: Bajar el código
         uses: actions/checkout@v4
+
+      # v1.297: el repositorio es privado y GitHub da gratis 2.000 minutos al mes. Si «Pruebas» ya pasó en la rama con este mismo código, no
+      # se repiten aquí: un commit que pasó «Pruebas» y que está dentro de este, y entre los dos solo cambian archivos .md (los que «Pruebas»
+      # no mira; los flujos y la importación de la wiki van incluidos). Con un merge de squash no hay ninguno así y se prueba aquí.
+      - name: ¿«Pruebas» ya pasó con este mismo código?
+        id: ya
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for sha in $(gh api "repos/$REPO/actions/workflows/pruebas.yml/runs?status=success&per_page=30" --jq '.workflow_runs[].head_sha' 2>/dev/null | awk '!v[$0]++'); do
+            r=$(gh api "repos/$REPO/compare/$sha...$GITHUB_SHA" --jq '[.status, ([.files[]?.filename | select(endswith(".md") | not)] | length), (.files | length)] | @tsv' 2>/dev/null) || continue
+            read -r estado codigo archivos <<< "$r"
+            if { [ "$estado" = identical ] || [ "$estado" = ahead ]; } && [ "$codigo" = 0 ] && [ "$archivos" -lt 300 ]; then
+              echo "::notice::«Pruebas» ya pasó con este mismo código (commit $sha; después solo cambian archivos .md: $archivos): no se repiten las pruebas."
+              echo "pasaron=si" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "pasaron=no" >> "$GITHUB_OUTPUT"
 
       - name: Java 17
         uses: actions/setup-java@v4
@@ -43,6 +70,7 @@ jobs:
       # El Android de las pruebas de la app: Robolectric lo baja de Maven Central (unos 150 MB) la primera vez. Guardado entre
       # corridas, un corte de Maven Central ya no tumba las pruebas (v1.208).
       - name: El Android de Robolectric
+        if: steps.ya.outputs.pasaron != 'si'
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric
@@ -50,11 +78,13 @@ jobs:
           restore-keys: robolectric-
 
       - name: Pruebas del núcleo (protocolo y sesión)
+        if: steps.ya.outputs.pasaron != 'si'
         run: gradle -p nucleo test --console=plain
 
       # Las pantallas y lo que hace la app (Robolectric): si fallan, no se publica un APK que se instala solo en los teléfonos
       # (desde la v1.204 la app se actualiza sola desde Releases). v1.206.
       - name: Pruebas de la app (pantallas y lo que hace)
+        if: steps.ya.outputs.pasaron != 'si'
         run: |
           gradle :app:testDebugUnitTest --console=plain && exit 0
           # Si falló porque Robolectric no pudo bajar su Android (un corte de red), una vez más (v1.208).
@@ -92,11 +122,4 @@ jobs:
           name: RO Idle v${{ github.run_number }}
           body: "Compilado del commit ${{ github.sha }}."
           files: ro-idle-v${{ github.run_number }}.apk
-
-      - name: Guardar como artefacto
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: ro-idle-v${{ github.run_number }}
-          path: ro-idle-v${{ github.run_number }}.apk
-          retention-days: 7
+      # v1.297: ya no se guarda además como artefacto: está en Releases (que no gasta el almacenamiento gratis de 500 MB).

@@ -1146,6 +1146,203 @@ class AppRealTest {
         }
     }
 
+    /**
+     * v1.298 (Angel: «Lleva los tiers a la pestaña de builds de la app»): los tiers de la guía en la app de verdad. Elegir build y la ficha
+     * del personaje llevan los de cada build; la Guía de builds las agrupa de SSS a F por la columna elegida (Sola, En pareja, En grupo),
+     * cada una con sus tres tiers, y en la ficha de una build dice por qué está ahí.
+     */
+    @Test
+    fun losTiersDeLasBuilds() {
+        limpiarCuentas()
+        simularPrincipal()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val t = roidle.nucleo.TiersDeBuilds.tabla!!
+        Preferencias.guardarBuild(ctx, "Prueba", null); Autopiloto.build = null
+        try {
+            val (act, nav) = abrir()
+            val c = act.controlador
+            // Elegir build: cada una de su clase con los tiers de la guía.
+            val opciones = c.builds("p").filter { it.id != null }
+            assertTrue(opciones.isNotEmpty())
+            opciones.forEach { o ->
+                val x = t[o.id]!!
+                assertEquals(o.id, listOf(x.sola.tier, x.pareja.tier, x.grupo.tier), o.tiers!!.let { listOf(it.sola, it.enPareja, it.enGrupo) })
+                // v1.300: «≈» en los que cambian más de un tier con otros supuestos.
+                assertEquals(o.id, (0..2).map { x.firme(it) }, o.tiers!!.firmes)
+            }
+            // La ficha: la build que sigue, con sus tiers y con quién va mejor en pareja.
+            val id = opciones.first().id!!
+            c.elegirBuild("p", id); c.refrescarYa(); esperar()
+            val b = c.vista.personajes.first { it.clave == "p" }.build!!
+            assertEquals(t[id]!!.grupo.tier, b.tiers!!.enGrupo)
+            assertNotNull(b.tiers!!.pareja)
+            assertFalse("sin lo de entre paréntesis", b.tiers!!.pareja!!.endsWith(")"))
+            nav.ir(Pestana.PERSONAJE); nav.seccion = Seccion.BUILD; esperar()
+            capturar(act, "23-real-ficha-build-tiers")
+
+            // La Guía de builds: de SSS a F por la columna elegida, cada una con sus tres tiers.
+            fun textos(v: android.view.View): List<String> = when (v) {
+                is android.widget.TextView -> listOf(v.text.toString())
+                is android.view.ViewGroup -> (0 until v.childCount).flatMap { textos(v.getChildAt(it)) }
+                else -> emptyList()
+            }
+            fun buscar(v: android.view.View, que: (android.view.View) -> Boolean): android.view.View? = if (que(v)) v
+                else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), que) } }
+            val nombres = Registro.datos.builds.associate { it.nombre to it.id }
+            fun primera(l: List<String>) = nombres.getValue(l.first { it in nombres })
+            var col = act.crearPanel(Avanzado.BUILDS).second
+            var l = textos(col)
+            assertTrue(l.contains("Sola") && l.contains("En pareja") && l.contains("En grupo") && l.contains("Combos"))
+            assertEquals("el «≈» de cada build que depende de los supuestos", t.builds.values.sumOf { b -> (0..2).count { !b.firme(it) } }, l.count { it == "≈" })
+            assertEquals("el primer tier, SSS", "SSS", l.first { it in setOf("SSS", "SS", "S", "A", "B", "C", "D", "F") })
+            assertEquals("la primera, la más rápida sola", t.builds.values.maxBy { it.sola.puntos }.id, primera(l))
+            assertEquals("cada build una vez", Registro.datos.builds.size, l.count { it in nombres })
+            assertTrue(l.contains("SOLA") && l.contains("PAREJA") && l.contains("GRUPO"))
+            assertEquals("las que no arma a cada nivel, sin tier", Registro.datos.builds.any { t[it.id] == null }, l.any { it.startsWith("SIN TIER") })
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-tiers")
+            nav.avanzado = null; esperar(300)
+            // En grupo: primero la que más suma a los grupos.
+            buscar(col) { it.contentDescription == "En grupo" }!!.performClick(); esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            l = textos(col)
+            assertEquals(t.builds.values.maxBy { it.grupo.puntos }.id, primera(l))
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-tiers-grupo")
+            nav.avanzado = null; esperar(300)
+            // La ficha de una build: sus tiers y por qué.
+            val nombre = Registro.datos.builds.first { it.id == primera(l) }.nombre
+            buscar(col) { v -> v.isClickable && v is android.view.ViewGroup && textos(v).firstOrNull() == nombre }!!.performClick(); esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            l = textos(col)
+            assertTrue(l.contains("TIERS · DEL 10 AL 99, EN LA MITAD DE LOS MAPAS DE SU NIVEL DONDE MEJOR LE VA"))
+            // v1.300: con otros supuestos, si es firme o depende, y el tier con cada variante.
+            val x = t.builds.getValue(primera(l))
+            assertTrue(l.contains("CON OTROS SUPUESTOS"))
+            listOf("Sola", "En pareja", "En grupo").forEachIndexed { i, que ->
+                val linea = l.single { it.startsWith("$que: firme") || it.startsWith("$que: ≈ depende") }
+                assertEquals(linea, x.firme(i), linea.startsWith("$que: firme"))
+                t.variantes.forEach { v -> assertTrue("$linea: $v", linea.contains(v, ignoreCase = true)) }
+            }
+            assertTrue(l.any { it.startsWith("Sola: ") && it.contains(" h hasta el 99") })
+            assertTrue(l.any { it.startsWith("En pareja: mejor con ") })
+            assertTrue(l.any { it.startsWith("En grupo: los mejores grupos de 3, 4 y 5") && it.contains("más rápido") })
+            assertTrue(l.any { it.startsWith("Mejor grupo de 5 con ella: ") && it.contains("esta") })
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-tiers-detalle")
+            nav.avanzado = null; esperar(300)
+            // Las mejores combinaciones (v1.300; Angel: «entrégame las mejores combinaciones»): parejas y grupos de 3, 4 y 5.
+            buscar(col) { v -> v is android.widget.TextView && v.text.toString() == "‹ Todas las builds" }?.performClick()
+                ?: buscar(col) { v -> v.isClickable && v is android.view.ViewGroup && textos(v).firstOrNull() == "‹ Todas las builds" }!!.performClick()
+            esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            buscar(col) { it.contentDescription == "Combos" }!!.performClick(); esperar()
+            col = act.crearPanel(Avanzado.BUILDS).second
+            l = textos(col)
+            assertTrue(l.contains("PAREJAS") && l.contains("GRUPOS DE 3") && l.contains("GRUPOS DE 4") && l.contains("GRUPOS DE 5"))
+            assertTrue("sin la lista de builds", l.none { it in nombres })
+            val corto = { id: String -> Registro.datos.builds.first { it.id == id }.nombre.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "").trim() }
+            val mejorPareja = t.parejas.first()
+            assertTrue(l.contains(mejorPareja.grupo.builds.joinToString(" + ") { corto(it) }))
+            assertEquals(10 + 3 * 5, l.count { it.contains(" H HASTA EL 99 · ") })
+            assertEquals(t.parejas.take(10).count { !it.firme } + t.grupos.values.sumOf { g -> g.take(5).count { !it.firme } },
+                l.count { it.contains("≈ DEPENDE DE LOS SUPUESTOS") })
+            nav.avanzado = Avanzado.BUILDS; esperar()
+            capturar(act, "23-real-guia-combinaciones")
+            nav.avanzado = null; esperar(300)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Preferencias.guardarBuild(ctx, "Prueba", null); Autopiloto.build = null
+        }
+    }
+
+    /**
+     * v1.295: «Builds que van juntas» con la app de verdad (Angel: «que se complementen para todo»). La principal (Espadachín) y Lumen
+     * (Acólita) en el Grupo 1, y Vesper sin conectar: primero «calculando», después una build de su clase para cada una, sin contar a
+     * Vesper; «Usar estas builds» pone la de la principal. v1.296 (Angel: «si selecciono la build de uno, en el otro personaje me aparezcan
+     * las mejores para hacer su combinación»): con la build de la principal elegida, «Elegir build» de Lumen ordena las suyas por cómo van
+     * con ella, con su tier; la tarjeta deja fija la que elegiste («La elegiste tú») aunque sea otra. Sola en su grupo, no sale.
+     */
+    @Test
+    fun buildsQueVanJuntasDelGrupo() {
+        limpiarCuentas()
+        simularPrincipal()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        listOf("Prueba", "Lumen", "Vesper").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+        Acompanantes.lista.add(Acompanante(0).apply { nombre = "Lumen"; claseId = 4; mapa = "pay_fild01"; paso = Paso.CAZANDO })
+        // La principal sin build (Autopiloto.build queda de otras pruebas).
+        Preferencias.guardarBuild(ctx, "Prueba", null); Autopiloto.build = null
+        try {
+            val (act, nav) = abrir()
+            val c = act.controlador
+            c.refrescarYa(); esperar()
+            fun <T> hasta(leer: () -> T?, listo: (T) -> Boolean): T {
+                var v = leer()!!
+                repeat(240) { if (!listo(v)) { Thread.sleep(250); esperar(50); v = leer()!! } }
+                assertTrue("no terminó de calcular", listo(v))
+                return v
+            }
+            // Nadie más de su grupo sigue build: Lumen no tiene con qué combinar.
+            val sola = c.buildsConSuGrupo("a0")!!
+            assertEquals("", sola.con)
+            assertEquals(listOf("Prueba", "Vesper"), sola.sinContar)
+
+            var v = c.buildsQueVanJuntas(1)!!
+            assertTrue("se calcula aparte", v.calculando)
+            v = hasta({ c.buildsQueVanJuntas(1) }) { !it.calculando }
+            assertEquals(listOf("Prueba", "Lumen"), v.filas.map { it.nombre })
+            assertEquals(listOf("Vesper"), v.faltan)
+            fun camino(id: String) = Registro.datos.builds.first { it.id == id }.camino
+            assertTrue(v.filas[0].sugeridaId, "Swordman" in camino(v.filas[0].sugeridaId))
+            assertTrue(v.filas[1].sugeridaId, "Acolyte" in camino(v.filas[1].sugeridaId))
+            assertNull("Lumen no sigue ninguna", v.filas[1].ahora)
+            assertTrue(v.filas[1].cambia)
+            assertFalse(v.filas.any { it.fija })
+            assertEquals("sin fijas es lo mejor para sus clases", "SSS", v.tier)
+            assertNull(v.sinFijar)
+            assertTrue(v.resumen, v.resumen.contains("de los mapas de su nivel"))
+
+            nav.ir(Pestana.AJUSTES); esperar()
+            assertEquals(emptyList<String>(), erroresDePantalla())
+
+            val dicho = c.usarBuildsQueVanJuntas(1).orEmpty()
+            assertTrue(dicho, dicho.startsWith("Prueba sigue «"))
+            assertEquals(v.filas[0].sugeridaId, Preferencias.build(ctx, "Prueba"))
+
+            // Con la build de la principal elegida, las de Lumen salen ordenadas por cómo van con ella.
+            val conElla = hasta({ c.buildsConSuGrupo("a0") }) { !it.calculando }
+            assertTrue(conElla.con, conElla.con.startsWith("Prueba ("))
+            val acolito = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, "Acolyte").map { it.id }.toSet()
+            assertEquals(acolito, conElla.opciones.keys)
+            val primera = conElla.opciones.entries.first { it.value.orden == 0 }
+            assertEquals("SSS", primera.value.tier)
+            assertEquals("La que mejor va con su grupo", primera.value.texto)
+            assertEquals(conElla.opciones.size, conElla.opciones.values.map { it.orden }.toSet().size)
+            assertTrue(conElla.opciones.values.all { it.tier in setOf("SSS", "SS", "S", "A", "B", "C", "D", "F") })
+
+            // Otra build elegida a mano para la principal: la tarjeta la deja y elige la de Lumen para ir con ella.
+            val otra = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, "Swordman").first { it.id != v.filas[0].sugeridaId }
+            c.elegirBuild("p", otra.id)
+            v = hasta({ c.buildsQueVanJuntas(1) }) { !it.calculando && it.filas.firstOrNull()?.sugeridaId == otra.id }
+            assertTrue(v.filas[0].fija)
+            assertFalse(v.filas[0].cambia)
+            assertTrue(v.filas[1].sugeridaId, "Acolyte" in camino(v.filas[1].sugeridaId))
+            assertNotNull(v.tier)
+            val ordenLumen = hasta({ c.buildsConSuGrupo("a0") }) { !it.calculando && it.con.contains(otra.paraClase(1).nombre) }
+            assertEquals(v.filas[1].sugeridaId, ordenLumen.opciones.entries.first { it.value.orden == 0 }.key)
+            nav.ir(Pestana.AJUSTES); esperar()
+            assertEquals(emptyList<String>(), erroresDePantalla())
+
+            // Sola en su grupo: no hay con quién juntarla.
+            c.grupoDeCuenta(1, roidle.app.ui.TusGruposVista.SOLA); c.grupoDeCuenta(2, roidle.app.ui.TusGruposVista.SOLA)
+            assertNull(c.buildsQueVanJuntas(1))
+            assertNull(c.buildsConSuGrupo("p"))
+        } finally {
+            Acompanantes.lista.clear()
+            limpiarCuentas()
+        }
+    }
+
     @Test
     fun copiarYPegarLasCuentas() {
         limpiarCuentas()

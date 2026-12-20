@@ -43,6 +43,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   `python3 -I herramientas/casos-del-catalogo.py`). Si cambian los drops citados en las guías calculadas, corregir el % en
   `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
   `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.
+- Los tiers de las builds (`nucleo/src/main/resources/roidle/nucleo/tiers-de-builds.json`, v1.298: Sola, En pareja y En grupo, los
+  de la Guía de builds; v1.300: con sus variantes y las mejores combinaciones) salen de cazar con cada build en la mitad de los mapas de
+  su nivel donde mejor le va: si cambian los datos o cómo caza la app, `TiersDeBuildsV298Test` falla y se rehacen con
+  `gradle -p nucleo tiersDeBuilds` (unos 15 minutos; `--args=--si-cambiaron`, solo si hace falta, como lo corre `adaptar.py --aplicar`).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos
@@ -78,7 +82,11 @@ terminar un punto, marcarlo ahí con su versión.
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`
   compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo y las de
-  la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK.
+  la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
+  el mismo código (después solo cambian `.md`), `main` no las repite (v1.297).
+- El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes. Al acabarse, no arranca ningún trabajo
+  («recent account payments have failed or your spending limit needs to be increased») hasta el mes siguiente. Nada grande como
+  artefacto: el APK va solo en Releases y las capturas se guardan un día.
 - La app no se prueba en esta sesión (no hay SDK de Android): el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo
   y app, sin publicar nada). Mirarlo antes de pasar a `main`: los teléfonos se actualizan solos desde Releases.
 

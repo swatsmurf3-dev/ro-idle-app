@@ -11677,9 +11677,429 @@ Los de Payon tiene 2 y Grupo 3 tiene 2: …».
 - «Pruebas» en la rama, la corrida 50457904660 (con la v1.293 de `main` adentro): núcleo, app (pantallas y Robolectric), capturas y el
   APK, todo bien.
 
-## La 1.2.2: el Catalizador otra vez (v1.295, 19-dic-2026)
+## Las builds que van juntas (v1.295, 20-dic-2026)
 
-Adaptación de la sesión automática a dos copias del cliente del 19-dic-2026:
+**Pedido** (Angel): «Necesito que las builds de la app las organices para saber cuales son las mejores, las mejores en duo y las mejores
+en grupo etc para saber cuál escoger con cual». Sobre la primera guía, que decía dónde cazaba cada grupo al final: «no quiero un duo para
+una mazmorra, es en general en todo, que se complementen para todo». Y sí a llevarlo a la app, para que al armar un grupo diga qué build
+va con cuál.
+
+### Cómo se mide un grupo (`BuildsQueVanJuntas`, núcleo)
+
+- **Cada build, como la deja seguirla la app**, a 14 niveles (15, 25, 35, 45, 52, 58, 64, 70, 76, 82, 87, 91, 94 y 97): los atributos de
+  sus fases, sus habilidades en su orden con los puntos de su nivel de clase, el equipo de su fase con el refino de ese nivel (+4 a +9)
+  y sus buffs al grupo. Primera clase hasta el 55; después, la segunda.
+- **En todos los mapas de su nivel, no en el mejor.** Los que abren a ese nivel y tienen monstruos (sin contar jefes) de nivel medio entre
+  15 menos y 10 más: de 8 a 50 mapas por nivel. En cada uno cazan juntas con el motor de grupo de la app (`CazaEnGrupo`): el reparto de
+  EXP del juego (+25 % por cada una más que pega), los papeles y los buffs que se dan.
+- **Cuenta la que menos saca.** De cada mapa, la EXP por hora de la que menos saca. Lo arriesgado vale la mitad y lo que las puede matar,
+  cero. El promedio de todos los mapas de ese nivel.
+- **Horas hasta el 99:** la EXP de cada tramo de niveles entre ese promedio. **Aguanta:** la parte de esos mapas en que cazan seguras o con
+  pociones. Gana el grupo con menos tramos sin ningún mapa que aguante y, después, con menos horas.
+
+Así gana el grupo que rinde en cualquier parte: una pega fuerte y la otra la mantiene viva o mata lo que a la primera le cuesta. No el que
+brilla en una mazmorra. Una que solo apoya y no pega baja a todas: sin ella no hay +25 %.
+
+**Lo que salió** con las 54 builds: todas solas, las 1.485 parejas, los 27.720 tríos y, de 4 a 6, los mejores tríos más una:
+
+| Cuántas | Las que mejor van juntas | Horas al 99 | Más rápido que el Monje solo |
+|---|---|---|---|
+| 1 | Monje — Combo | 1.352 | — |
+| 2 | Bardo (cualquiera que pegue) + Monje — Combo | 674 | ×2,0 |
+| 3 | Bardo + Monje — Combo + Superprincipiante — Mago | 413 | ×3,3 |
+| 4 | Bardo y Bailarina de Percepción Mental + Hechicero — Trueno de Jupitel + Sacerdote — Batalla con maza | 261 | ×5,2 |
+| 5 | Bardo y Bailarina de Percepción Mental + Sacerdote — Exorcizar + Superprincipiante — Mago + Cruzado — Gran Cruz | 180 | ×7,5 |
+| 6 | Las de 5 y una más que pegue | 163 | ×8,3 |
+
+El dúo de Percepción Mental (+50 % de EXP a todo el grupo) solo suena con el Bardo y la Bailarina juntos: por eso aparece desde 4.
+
+### En la app
+
+- **Ajustes › Cuentas y grupos**, en la tarjeta de cada grupo de 2 o más: **«Builds que van juntas»**. Con la clase de cada cuenta del
+  grupo, la build de cada una que mejor deja al grupo, desde el nivel de la que va más atrás hasta el 99. Por cuenta: «Arkan ·
+  Espadachín», la build que le conviene (en color si cambia) y «Ahora: …» o «Ahora no sigue build»; si ya la sigue, ✓. Abajo, cuánto
+  ganan: «Con estas suben un 38 % más rápido que con las de ahora y aguantan el 61 % de los mapas de su nivel (ahora, el 44 %).». Si ya
+  siguen las mejores: «Ya siguen las que mejor van juntas: …». Si en algún tramo no aguantan ningún mapa, lo dice: «les falta quien
+  aguante o cure».
+- **«Usar estas builds»** («Usar esta build» si cambia una): cada cuenta que tiene que cambiar sigue la sugerida, como al elegirla a mano.
+- **Elegir build** marca la sugerida con «La que mejor va con su grupo».
+- **Cómo elige** (`BuildsQueVanJuntas.sugerir`): empieza por la build de ahora de cada una (sin ninguna, la que mejor rinde sola de su
+  clase) y prueba, una a la vez, cada build de su clase con las de las demás fijas. Como el dúo no suena con una sola, el Bardo y la
+  Bailarina que saben el mismo dúo se prueban de a dos. Da otra vuelta mientras algo mejore (hasta 3). Un grupo de 5 tarda unos 3 s; se
+  calcula aparte, sin frenar Mapas, y mientras tanto dice «calculando…». Se vuelve a calcular si cambian sus clases, sus builds o el nivel
+  de la que va más atrás.
+- **Las cuentas sin conectar** no cuentan (no se sabe su clase): «Sin contar a Cuenta 3: conéctala para saber su clase.». Con menos de 2
+  con clase: «Conecta las cuentas del grupo: …».
+
+### Lo que queda (para Angel)
+
+- **No cambia la build sola.** La sugiere y la cambia «Usar estas builds». Si quieres, la app la puede usar sola al armar un grupo, o
+  avisar en Actividad cuando haya una mejor.
+- **Es para la clase de ahora.** Una cuenta que todavía es Acólito puede ir a Monje o a Sacerdote: elige entre las builds de las dos y se
+  queda con la que mejor va, sin preguntarte cuál prefieres.
+- **El equipo es el de su fase**, con el refino típico de su nivel: no mira lo que tiene cada una en la mochila ni sus cartas.
+
+### Comprobar en vivo
+
+- Con dos cuentas conectadas en el Grupo 1, en Ajustes › Cuentas y grupos: «Builds que van juntas» dice «calculando…» unos segundos y
+  después muestra la build de cada una. Toca «Usar estas builds» y mira en la ficha de cada una que sigue la sugerida.
+- En la ficha › Build › Elegir build, la sugerida lleva «La que mejor va con su grupo».
+- Saca una del grupo o cámbiale la build: se vuelve a calcular.
+
+### Comprobado
+
+- `BuildsQueVanJuntasV295Test` (núcleo, 4 pruebas):
+  - los mapas de cada nivel: 5 o más, abiertos y con monstruos de su nivel;
+  - el Monje con un Bardo que pega sube más rápido que solo y que con un Sacerdote que solo cura;
+  - con Bardo, Bailarina, Sacerdote, Superprincipiante y Cruzado, el Bardo y la Bailarina salen con la Percepción Mental, y ninguna otra
+    build de ninguna deja mejor al grupo;
+  - el orden, la que no tiene build, la comparación con las de ahora y cortar a mitad.
+- Las cifras del núcleo son las mismas del cálculo de la guía (Monje solo 1.351,67 h; Bardo y Monje 674,16 h; los cinco de arriba 180,39 h).
+- `AppRealTest.buildsQueVanJuntasDelGrupo` (app, Robolectric, con el cálculo de verdad): la principal (Espadachín) y una Acólita en el
+  Grupo 1 y una tercera sin conectar. Primero «calculando»; después una build de su clase para cada una, sin contar a la que falta, y
+  Elegir build marca la sugerida. «Usar estas builds» la pone. Sola en su grupo, no sale.
+- `CapturasTest`: «11f-ajustes-builds-que-van-juntas», «11g-…-calculando» y «17b-elegir-build-con-su-grupo».
+- Todo en esta sesión, con un SDK de Android bajado aquí: el núcleo entero (242 archivos de prueba, 1.454 pruebas), la app (`AppRealTest`
+  22/22, `CapturasTest` 73/73 y las demás, 115 en total) y el APK final, todo bien. «Pruebas» de GitHub no arrancó en la rama: GitHub
+  no inicia los trabajos por un problema de pago de la cuenta («recent account payments have failed or your spending limit needs to be
+  increased»). Mientras siga así, el merge a `main` tampoco compila ni publica el APK.
+
+## La build que va con las de su grupo (v1.296, 20-dic-2026)
+
+**Pedido** (Angel): «Puedes hacerlo más inteligente, es decir si seleccióno la builds de uno, en el otro personaje me aparezcan las mejores
+para hacer su combinación?». Y, de la guía, separarlas en tiers: «SSS S A B C etc.».
+
+### Elegir build, ordenada por su grupo
+
+- **En la ficha › Build › Elegir build**, las builds de su clase salen de la que mejor va con las que siguen ahora las demás de su grupo a
+  la que peor. Se miden como en la v1.295: en todos los mapas de su nivel, desde el nivel de la que va más atrás hasta el 99, contando la
+  que menos saca (`BuildsQueVanJuntas.conLasDemas`). Arriba dice con quién: «Ordenadas por cómo van con Bruma (Mandoble · FUE y AGI) y
+  Lumen (Sacerdote · Batalla con maza), en todos los mapas de su nivel.».
+- **Cada una con su tier**, como en la guía: SSS (90 puntos o más), SS (75), S (60), A (45), B (30), C (15), D y F. Los puntos: 100 × las
+  horas de la mejor entre las suyas. F: en algún tramo de niveles no les queda ningún mapa que aguanten y con la mejor sí. Al lado: «La que
+  mejor va con su grupo», «Casi igual que la mejor» (menos de 2 % más lenta), «Suben un 64 % más lento» o «Aguantan menos: en algún tramo
+  de niveles no les queda ningún mapa».
+- **Así, eliges la de una y en la otra salen primero las que mejor combinan con esa.** Con un Bardo que pega (Ataque rápido), en la
+  Acólita salen Monje — Combo (674 h al 99, SSS) y Sacerdote — Batalla con maza (743 h, SSS) arriba; Sacerdote — Apoyo de grupo, que solo
+  cura, abajo (D). Con una Bailarina de Percepción Mental, un Superprincipiante y un Sacerdote, el primer Bardo es el que sabe la misma
+  Percepción Mental (265 h, SSS); el de Ataque rápido, 375 h (S).
+- **Las que no cuentan:** las de su grupo que no siguen build o no están conectadas, con «Sin contar a Vesper: no sigue build o no está
+  conectada.». Si ninguna de las demás sigue build: «Cuando las demás de su grupo sigan una build, aquí salen ordenadas por cómo van con
+  ellas.», y la lista como antes.
+- Se calcula aparte (unos segundos con 6 o 7 builds de su clase); mientras tanto, «Calculando cómo va cada una con …» y la lista en el
+  orden de siempre. Se vuelve a calcular si cambian las builds de las demás, su clase o el nivel de la que va más atrás.
+
+### «Builds que van juntas» respeta las que eliges tú
+
+- **Las que elegiste tú quedan.** En la tarjeta del grupo (Ajustes › Cuentas y grupos), una cuenta cuya build elegiste a mano en Elegir
+  build no cambia: «La elegiste tú: queda así», y las demás se eligen alrededor de esa (`BuildsQueVanJuntas.Miembro.fija`). Las que la app
+  eligió sola (al entrar, por su clase) sí se pueden cambiar. «Usar estas builds» solo cambia esas.
+- **El tier del grupo** al lado del título: el de las sugeridas contra lo mejor que podrían ser cambiando todas.
+- **Si cambiar una de las tuyas ayudaría**, lo dice (desde un 5 % más rápido, o si así aguantan un tramo de niveles más): «Cambiando
+  también la de Bruma (a Espada y escudo · VIT), suben un 12 % más rápido. Elige otra en su ficha si quieres: «Elegir build» las ordena por
+  cómo van con su grupo.» (`Sugerencia.sinFijar`).
+- Las que pones con «Usar estas builds» quedan como elegidas por ti (es lo que hace Elegir build): si más adelante, con otros niveles,
+  conviene otra, la tarjeta lo dice con «Cambiando también…».
+- «La que mejor va con su grupo» en Elegir build ya no es la sugerida de la tarjeta: es la primera con las builds que siguen ahora las
+  demás. Con las de la tarjeta puestas, es la misma.
+
+### Lo que queda (para Angel)
+
+- **Una cuenta que es Acólito** se ordena entre las builds de Monje y de Sacerdote juntas, porque las dos empiezan igual: la primera puede
+  ser de cualquiera de los dos caminos.
+- **No hay botón para soltar una elegida por ti** en la tarjeta: se cambia en su ficha. Si quieres, «Usar estas builds» puede ofrecer
+  también cambiar las tuyas cuando «Cambiando también…» gane mucho.
+
+### Comprobar en vivo
+
+- Con dos cuentas conectadas en el Grupo 1: elige a mano la build de una. En la ficha de la otra › Build › Elegir build, unos segundos con
+  «Calculando…» y después sus builds ordenadas, cada una con su tier; la primera, «La que mejor va con su grupo».
+- En Ajustes › Cuentas y grupos, la que elegiste dice «La elegiste tú: queda así» y la otra trae la sugerida. «Usar estas builds» no
+  toca la tuya.
+
+### Comprobado
+
+- `BuildsQueVanJuntasV296Test` (núcleo, 5 pruebas): los cortes de los tiers; con la Bailarina de Percepción Mental, el Superprincipiante y
+  el Sacerdote, el primer Bardo sabe la Percepción Mental y la lista va en orden; con otra Bailarina, ya no; sin builds en las demás, nada;
+  la Acólita con el Bardo de Ataque rápido (Monje — Combo primero, Apoyo de grupo en D); una fija queda y `sinFijar` la cambia y es más
+  rápido, y la sugerida del Bardo es la primera de `conLasDemas`. `BuildsQueVanJuntasV295Test` sigue igual.
+- `AppRealTest.buildsQueVanJuntasDelGrupo` (Robolectric, con el cálculo de verdad): sin builds en las demás, Elegir build dice a quién no
+  cuenta; con la de la principal, la Acólita ordena todas las builds de su clase y la primera es SSS; al elegir a mano otra build para la
+  principal, la tarjeta la deja fija y la primera de la Acólita es la sugerida de la tarjeta.
+- `CapturasTest`: «11f-ajustes-builds-que-van-juntas» (con una fija, el tier y «Cambiando también…»), «17b-elegir-build-con-su-grupo» y
+  «17c-elegir-build-con-su-grupo-calculando».
+- Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (243 archivos de prueba, 1.459 pruebas), la app (`AppRealTest`
+  22/22, `CapturasTest` 74/74 y las demás, 116 en total) y el APK final, todo bien. «Pruebas» de GitHub sigue sin arrancar por el pago
+  de la cuenta (como en la v1.295).
+
+## GitHub gratis otra vez (v1.297, 20-dic-2026)
+
+**Pedido** (Angel): «Mmmm, pensé que era gratis». Y sí a dejar de gastar y a borrar lo guardado.
+
+### Por qué se paró
+
+El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes, y sin tarjeta, al acabarse uno, deja de
+arrancar los trabajos («recent account payments have failed or your spending limit needs to be increased»). No cobra nada. Desde el 19 de
+diciembre a las 21:31 UTC no corría nada: ni «Pruebas», ni «Compilar APK», ni la copia del cliente del juego.
+
+- **Minutos de diciembre:** unos 1.670 (Pruebas 865, Compilar APK 669, la copia del cliente 11). A ese ritmo, unos 2.600 al mes.
+- **Almacenamiento:** 1,36 GB de artefactos guardados 7 días: 73 copias del APK (775 MB), que ya estaban en Releases, y 40 paquetes de
+  capturas (583 MB).
+
+### Lo que cambió
+
+- **Borrados los 118 artefactos** (1,36 GB).
+- **«Compilar APK» ya no guarda el APK como artefacto:** está en Releases, que no cuenta en los 500 MB.
+- **Las capturas de «Pruebas» se guardan un día** (antes, 7): unos 15 MB cada vez.
+- **«Compilar APK» no repite las pruebas si «Pruebas» ya pasó con el mismo código:** busca, entre las últimas 30 corridas buenas de
+  «Pruebas», un commit que esté dentro del de `main` y del que solo cambien archivos `.md` después (los que «Pruebas» no mira). Si lo
+  encuentra, compila y publica sin probar otra vez (unos 7 minutos menos por entrega). Con un merge de squash no lo hay y prueba como antes.
+- **«Pruebas» importa la metadata de habilidades de la wiki archivada** antes de probar, como «Compilar APK»: así prueba el mismo código
+  que se publica (`conocimiento.json`, que usa `AsesorDeBuild`).
+- **Una entrega a la vez en «Compilar APK»:** si llegan varias seguidas, la que espera se reemplaza por la última. La que está corriendo
+  no se corta (podría quedar a medio publicar). «Pruebas» ya cancelaba la vieja de la misma rama.
+- `CLAUDE.md` (Entrega) lo dice para las sesiones que vengan.
+
+Con eso, unos 1.500 minutos al mes y casi nada de almacenamiento.
+
+### Lo que queda (para Angel)
+
+- **Puede seguir frenado hasta el 1 de enero:** el almacenamiento se cuenta por horas a lo largo del mes, y lo de diciembre ya se gastó.
+  En Settings › Billing and plans › Usage se ve qué se acabó. Cuando vuelva a arrancar, la v1.295 a la v1.297 se publican con la primera
+  corrida de «Compilar APK» en `main` (o relanzando la última desde Actions).
+- **La copia del cliente del juego tampoco corre** hasta entonces: la sesión automática no se entera si el juego cambia.
+
+### Comprobado
+
+- La búsqueda de «Pruebas» con los commits de verdad: el de la v1.294 en `main` (a562686) encuentra el que pasó «Pruebas» (f4f3d7a, después
+  solo cambia un `.md`) y no prueba otra vez; el de la v1.296 (c596204), que «Pruebas» no llegó a probar en GitHub, sí prueba.
+- Las pruebas con la importación de la wiki puesta, como las corre ahora «Pruebas»: el núcleo (1.459) y la app (116), todo bien.
+- Los dos flujos son YAML válido. En GitHub no se pudieron correr todavía (por lo mismo).
+
+## Los tiers en la app (v1.298, 20-dic-2026)
+
+**Pedido** (Angel): «Lleva los tiers a la pestaña de builds de la app». Los de la guía «Qué build escoger»: SSS, SS, S, A, B, C, D y F, sola,
+en pareja y en grupo.
+
+### Cómo se calculan (`TiersDeBuilds`, núcleo)
+
+Los mismos de la guía, con la medida de la v1.295 (`BuildsQueVanJuntas.general`: cada build armada a 14 niveles, cazando en todos los
+mapas de su nivel, del 10 al 99):
+
+- **Sola:** las horas hasta el 99 cazando sola; 100 puntos = la más rápida (Monje — Combo, 1.352 h). Y por etapas: del 10 al 48, del 49
+  al 79 y del 80 al 99.
+- **En pareja:** la mejor pareja que la tiene, frente a la mejor pareja de todas.
+- **En grupo:** cuánto más rápido suben los 100 mejores grupos de 2, 3 y 4 sin ninguna de su clase al sumarla (para grupos de 3, 4 y 5),
+  con 100 = la que más suma. Las que los hacen más lentos, F.
+- **Cortes:** SSS desde 90 puntos, SS 75, S 60, A 45, B 30, C 15, D lo demás; F, en algún tramo de niveles no le queda ningún mapa.
+
+Hay que medir las 54 solas, las 1.485 parejas, los 27.720 tríos y los grupos de 4 y 5 que salen de los mejores (25.162 y 18.349): unos 7
+minutos con 4 núcleos. Por eso la app los lleva hechos en `tiers-de-builds.json`:
+
+- `gradle -p nucleo tiersDeBuilds` los calcula otra vez (`GenerarTiersDeBuilds`, en las pruebas del núcleo); con
+  `--args=--si-cambiaron`, solo si ya no están al día (mira cada build sola con los datos de ahora: 2 segundos).
+- `herramientas/adaptar.py --aplicar` lo corre así: cuando la sesión automática pasa datos nuevos del juego, los tiers se rehacen solos si
+  cambió cómo caza alguna build.
+- `TiersDeBuildsV298Test` falla si quedaron de otros datos y dice cómo rehacerlos (`CLAUDE.md` lo dice también).
+
+### En la app
+
+- **Ajustes › Más ajustes › Guía de builds:** arriba, «Sola · En pareja · En grupo». Las builds salen agrupadas de SSS a F por el tier de
+  esa columna (de más puntos a menos), cada una con sus tres tiers («SOLA A · PAREJA SSS · GRUPO SS») y los puntos de la columna elegida.
+  Las de tu camino, en blanco; las demás, en gris, como antes.
+- **La ficha de una build en la guía**, lo primero: sus tiers y por qué. Sola, las horas hasta el 99 y la parte de los mapas de su nivel
+  que aguanta, y el tier de cada etapa. En pareja, con quién va mejor y en cuántas horas. En grupo, cuánto más rápido suben los mejores
+  grupos con ella, y su mejor grupo de 3, de 4 y de 5 con las horas de cada uno.
+- **Elegir build** (ficha del personaje › Build › Cambiar): cada build con «Sola · En pareja · En grupo» y su tier (además del de «con su
+  grupo» de la v1.296).
+- **Ficha del personaje › Build:** los tres tiers de la que sigue y «Mejor pareja: Sacerdote — Batalla con maza».
+
+### Lo que salió
+
+| Columna | SSS | Lo que dice |
+|---|---|---|
+| Sola | Monje — Combo | Las que apoyan casi no suben solas (Bardos y Bailarinas, D). |
+| En pareja | Monje — Combo, Bardo — AGI/DES, Bardo — Tambor Ensordecedor y otras 5 | Un Bardo que pega con el Monje. |
+| En grupo | Bardo — Percepción Mental, Superprincipiante — Mago | Con su Bailarina, el +50 % de EXP a todo el grupo. |
+
+Contra la guía: los mismos tiers en las tres columnas y en las tres etapas, las 54 builds. Tres builds tienen un punto de diferencia en el
+grupo (redondeo), sin cambiar su tier.
+
+### Lo que queda (para Angel)
+
+- **Son de la build, no del personaje:** con el equipo de su fase y el refino típico de su nivel, como «Builds que van juntas». Lo que
+  tiene cada una en la mochila no cuenta.
+- **«En grupo» es en general:** para un grupo concreto, «Builds que van juntas» y el orden de «Elegir build» (v1.295 y v1.296).
+
+### Comprobado
+
+- `TiersDeBuildsV298Test` (núcleo, 5 pruebas): al día con los datos de ahora; todas las builds que la app arma; los puntos y los tiers
+  como en la guía (la mejor de cada columna con 100 y SSS, sola = 100 × las horas de la más rápida, más puntos nunca peor tier); las horas
+  guardadas de una pareja y de un grupo de 5 son las del cálculo; lo que dice la guía (las que apoyan, mejor en pareja y en grupo que
+  solas; Monje — Combo SSS sola; Bardo — Percepción Mental SSS en grupo).
+- `adaptar.py`: con los datos de ahora, «Los tiers de las builds siguen al día.» en 2 s.
+- `AppRealTest.losTiersDeLasBuilds` (Robolectric, con los datos de verdad): Elegir build con los tiers de la tabla; la ficha con los de su
+  build y su mejor pareja sin paréntesis; la guía con SSS primero, cada build una vez, la más rápida sola arriba y, en «En grupo», la que
+  más suma; la ficha de una build con sus tiers, su pareja y su mejor grupo de 5. Capturas «23-real-guia-tiers», «…-grupo»,
+  «…-detalle» y «23-real-ficha-build-tiers»; en `CapturasTest`, «06-build» y «17-elegir-build» con los tiers.
+- Todo en esta sesión, con el SDK de Android bajado aquí: el núcleo entero (244 archivos de prueba, 1.464 pruebas), la app (`AppRealTest`
+  23/23, `CapturasTest` 74/74 y las demás, 117 en total) y el APK final, todo bien. «Pruebas» de GitHub sigue sin arrancar hasta que se
+  renueve lo gratis del mes (v1.297).
+
+## Las pruebas del núcleo, rápidas otra vez (v1.299, 20-dic-2026)
+
+**Por qué:** con la v1.298, «Pruebas del núcleo» tardó en GitHub 9 minutos (antes, de 2 y medio a 4) y en «Compilar APK» pasó de 19
+minutos antes de cortarla (se volvió a lanzar y publicó la v287 sin repetir las pruebas, gracias a la v1.297). No eran los tiers: era una
+prueba de la v1.260, `RondaV168Test` («el botín se puede leer mientras otro hilo lo llena»). Un hilo recogía 200.000 objetos distintos y
+el otro leía el botín entero sin parar mientras tanto; cada lectura recorre todo lo recogido con el candado puesto, así que cuanto más
+lee, más espera el que escribe. Aquí tardaba de 14 a 58 s según cómo se repartieran los hilos; en GitHub, con CPU más lentas, minutos.
+
+### Lo que cambió
+
+- La prueba recoge 20.000 objetos (antes, 200.000) y el que escribe empieza cuando el que lee ya está leyendo (así siempre se cruzan).
+
+### Comprobado
+
+- Sin el candado de `Botin` (quitado a mano un momento) la prueba sigue fallando, 3 de 3 veces: sigue sirviendo para lo que se escribió.
+- La prueba sola, de 0,1 a 1,2 s (antes, de 14 a 58 s). El núcleo entero con 2 CPU, como en GitHub: 93 s, todo bien (antes, hasta 155 s).
+
+## Los tiers, corregidos, y las mejores combinaciones (v1.300, 20-dic-2026)
+
+**Pedido** (Angel): «¿Estás completamente seguro que esas serían las mejores builds y combinaciones?». La respuesta fue que no del todo:
+
+- es una simulación;
+- los arcos y las armas de fuego iban sin munición;
+- cada build contaba en todos los mapas de su nivel, también en los que nadie elegiría para ella;
+- el riesgo que calcula el motor pesa mucho y puede quedarse largo;
+- el equipo es el de la guía con su refino.
+
+Después: «Haz todas las correcciones y entrégame las mejores combinaciones».
+
+### Lo que estaba mal y cómo quedó (`BuildsQueVanJuntas`, núcleo)
+
+- **La munición.** Los arcos y las armas de fuego (Arco, Revólver, Rifle, Ametralladora, Escopeta y Lanzagranadas) cazaban con ATK de
+  munición 0 y neutra. Ahora llevan la de la tienda de munición de la app (`Municion.tienda`, la de la plaza de Prontera; antes estaba en
+  `Registro` de la app). En cada mapa se queda con la que mejor caza sola (`municionPara`), probando:
+  - las 3 que más hieren en promedio, de las baratas (hasta 8 z);
+  - la mejor neutra.
+
+  No vale elegir solo por el promedio (`Municion.elegir`, lo que compra la app al cazar): en un mapa con monstruos inmunes a ese elemento
+  da 0 monstruos por hora (en lhz_dun02, la de fuego). Los instrumentos y los látigos no la usan para el daño.
+- **La mitad de los mapas.** De los mapas de su nivel (monstruos de 15 niveles menos a 10 más), cuentan la mitad donde mejor le va, por
+  la EXP por hora que cuenta (la del que menos saca; lo arriesgado, la mitad; lo mortal, nada). Es como elegiría el jugador o el
+  autopiloto. Antes contaban todos, también los que nadie elegiría para esa build. «Aguanta» es la parte de esos mapas donde caza segura
+  o con pociones.
+- **Otros supuestos** (`Supuestos`). La medida de la app (`BASE`) y tres variantes (`VARIANTES`):
+  - «si el riesgo es un paso menor»: cada mapa, un paso más seguro;
+  - «si lo arriesgado cuenta la cuarta parte»;
+  - «con el equipo hasta +4».
+
+  Se probaron y se dejaron:
+  - el riesgo un paso mayor: casi todas quedan F y no distingue nada;
+  - los 3/4 de los mapas: da casi lo mismo que la mitad.
+- **Firme o «≈».** Un tier es firme si en las tres variantes queda a un tier o menos del de la app (SSS y SS, sí; SSS y S, no). Si no,
+  lleva «≈» y de qué tier a qué tier va.
+
+### Los tiers y las combinaciones (`TiersDeBuilds`, `tiers-de-builds.json`)
+
+- **Los tiers con cada variante:**
+  - sola y en pareja, todas otra vez;
+  - en grupo, el aporte a los mejores grupos: los de 2, por el orden de la variante; los de 3 y 4, los de la medida de la app.
+- **Las mejores combinaciones:** las 15 mejores parejas y los 10 mejores grupos de 3, 4 y 5. Cada una con sus puntos en cada variante,
+  frente al mejor de ese tamaño en esa variante.
+- **El JSON** lleva `variantes` (los nombres), los tiers de cada build en cada variante, `parejas` y `grupos`.
+- **El cálculo:** `gradle -p nucleo tiersDeBuilds` tarda 615 s con 4 núcleos. Mide:
+  - con la medida de la app: las 54 solas, las 1.485 parejas, los 27.720 tríos, 25.089 grupos de 4 y 18.836 de 5;
+  - con cada variante: unos 14.000 grupos más.
+
+### En la app
+
+- **Guía de builds:** «Sola · En pareja · En grupo · Combos».
+  - Un tier que depende de los supuestos lleva «≈», con la leyenda abajo.
+  - **Combos:** las 10 mejores parejas y los 5 mejores grupos de 3, de 4 y de 5. Cada uno con su tier, sus puntos, sus horas hasta el 99 y
+    «firme» o «≈ depende de los supuestos: de SSS a S». Llevan borde los que tienen la build que sigues.
+- **La ficha de una build en la guía:**
+  - el título dice «en la mitad de los mapas de su nivel donde mejor le va»;
+  - nuevo, «Con otros supuestos»: sola, en pareja y en grupo, si es firme o depende, y su tier en cada variante.
+- **Elegir build y la ficha del personaje:** «≈» en los tiers que dependen, con la leyenda.
+
+### Lo que salió
+
+| | Tiers (firmes) | Las mejores |
+|---|---|---|
+| Sola | SSS 1 · A 3 · B 5 · C 15 · D 17 · F 13 (39 de 54) | Monje — Combo, 709 h hasta el 99 |
+| En pareja | SSS 9 · SS 7 · S 13 · A 12 · B 12 · C 1 (48 de 54) | Monje — Combo, los cuatro Bardos que pegan, Superprincipiante — Mago, Sacerdote — Batalla crítica y Batalla con maza, Cazador — Trampero ≈ |
+| En grupo | SSS 1 · SS 6 · S 5 · A 3 · B 3 · C 3 · D 6 · F 27 (33 de 54) | Bardo — Percepción Mental ≈; SS: Bardo — AGI/DES, Tambor Ensordecedor y Apoyo con instrumento, Superprincipiante — Mago ≈, Cruzado — Gran Cruz ≈, Bailarina — Percepción Mental ≈ |
+
+**Las mejores combinaciones:**
+
+- **Pareja:** Bardo — Tambor Ensordecedor + Monje — Combo, 393 h, firme. Los cuatro Bardos que pegan con el Monje, de 393 a 398 h. Sin
+  Monje: Sacerdote — Batalla crítica + Superprincipiante — Mago, 408 h, firme.
+- **De a 3:** Bardo — Tambor Ensordecedor + Sacerdote — Batalla con maza + Hechicero — Trueno de Jupitel, 266 h. Los diez mejores son «≈»:
+  - con el riesgo un paso menor gana el dúo Percepción Mental (Bardo y Bailarina) con Superprincipiante — Mago, 137 h;
+  - con la medida de la app, ese trío tarda unas 277 h y aguanta el 23 % de sus mapas;
+  - el más seguro es Sacerdote — Batalla crítica + Cruzado — Gran Cruz + Superprincipiante — Mago: de unas 271 a 319 h con todos
+    los supuestos, aguanta el 83 %.
+- **De a 4:** el dúo Percepción Mental + Sacerdote — Batalla con maza + Hechicero — Trueno de Jupitel, 164 h, firme.
+- **De a 5:** el dúo Percepción Mental + Sacerdote — Batalla crítica + Cruzado — Gran Cruz + Superprincipiante — Mago, 124 h, aguanta el
+  85 %, firme. Con cualquier otro Sacerdote, de 125 a 128 h.
+
+**Frente a la v1.298:**
+
+- Con su munición, el Cazador — Trampero pasa en pareja de S a SSS ≈ y en grupo de C a A. Los otros dos Cazadores suben (en pareja de A a
+  S, en grupo de C a B).
+- Bajan en grupo:
+  - Monje — Combo, de A a B ≈;
+  - Superprincipiante — Mago, de SSS a SS ≈;
+  - Sacerdote — Batalla crítica, de SS a S ≈.
+- Los Sacerdotes que casi no pegan quedan F en grupo: Apoyo de grupo ≈, Exorcista y Apoyo de lanzamiento rápido. En la mitad de los
+  mapas que mejor van, su apoyo acelera menos de lo que la EXP se reparte. Aun así, cualquier Sacerdote entra en los mejores grupos de 5:
+  el tier de grupo es lo que suma en promedio a los buenos grupos, no si cabe en el mejor.
+
+### Lo que queda (para Angel)
+
+- **El riesgo es lo que más mueve.** Con el riesgo un paso menor:
+  - el Monje — Combo solo tarda unas 367 h en vez de 709 y caza seguro en el 89 % de sus mapas, en vez del 12 %;
+  - el trío del dúo Percepción Mental con Superprincipiante — Mago, 137 h en vez de unas 277.
+
+  Si en el juego tus personajes aguantan más de lo que dice el motor, valen más el Monje y el dúo Percepción Mental. Lo siguiente sería
+  comparar el riesgo del motor con lo que pasa de verdad (muertes y pociones por hora de tus personajes).
+- **La munición al cazar de verdad.** La app compra la que más hiere en promedio en el mapa (`Municion.elegir`). Donde algún monstruo es
+  inmune a ese elemento, otra caza mucho mejor. Propuesta: elegirla como aquí, cazando con cada una de las mejores. No lo cambié: es lo
+  que hace la app al cazar.
+
+### Comprobado
+
+- `TiersDeBuildsV300Test` (núcleo, 4 pruebas):
+  - **La munición de cada mapa:**
+    - sin arco ni arma de fuego, sin munición;
+    - la tienda, la de Prontera;
+    - en los Cazadores a 45 y 76, en cada mapa, una flecha barata de la tienda con ATK de munición, nunca peor que la que elige la app,
+      y en algún mapa mucho mejor;
+    - balas para el Justiciero.
+  - **La mitad de los mapas:** no es más lenta que con 3/4 ni que con todos.
+  - **Las variantes:** cada una mueve las horas hacia donde debe; los nombres y los tiers de cada variante son los del cálculo; firme y
+    rango coherentes.
+  - **Las mejores combinaciones:**
+    - ordenadas y la primera con 100;
+    - las horas de la primera, las del cálculo;
+    - la mejor pareja, la de las builds;
+    - el mejor grupo, el de las mejores de cada build;
+    - leer y escribir el JSON da lo mismo.
+- `TiersDeBuildsV298Test.loQueDiceLaGuia`: el Sacerdote — Apoyo de grupo, mejor en grupo si lo arriesgado cuenta menos.
+- `AppRealTest.losTiersDeLasBuilds` (Robolectric, con los datos de verdad):
+  - «≈» donde la tabla dice que depende;
+  - en la ficha, «Con otros supuestos»;
+  - en «Combos», las secciones, la mejor pareja, 25 filas y los «≈»;
+  - captura «23-real-guia-combinaciones».
+- **Todo en esta sesión,** con el SDK de Android bajado aquí:
+  - el núcleo entero: 245 archivos de prueba, 1.468 pruebas, en 100 s;
+  - la app: `AppRealTest` 23/23, `CapturasTest` 74/74 y las demás, 117 en total.
+
+## La 1.2.2: el Catalizador otra vez (v1.301, 20-dic-2026)
+
+Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `main` usó ese número y los siguientes, hasta la v1.300,
+para las builds y sus tiers, así que pasa a la v1.301 con `main` adentro. Son dos copias del cliente del 19-dic-2026:
 
 - la de las 05:29 UTC (cliente 2.0.0-20261219011734): la misma versión que la v1.288 ya adaptó con la copia bajada en la sesión a las
   02:52. Su historial anota como «Paquetes del cliente (CZ) nuevos» `RAGIDLE_CONFIRMAR` (4050), `RAGIDLE_GRUPO_ACAO` (4043) y
@@ -11709,3 +12129,8 @@ Adaptación de la sesión automática a dos copias del cliente del 19-dic-2026:
 ### Comprobado
 
 - El núcleo entero en la sesión: 241 clases de prueba, 1.450 pruebas, todas bien.
+- Con `main` adentro (20-dic), aquí:
+  - el núcleo entero: 245 archivos de prueba, 1.468 pruebas;
+  - la app: `AppRealTest` 23/23, `CapturasTest` 74/74 y las demás, 117 en total.
+
+  Todo bien. `adaptar.py --bajar`: «Nada que adaptar» (la copia de las 12:35 del 19-dic sigue siendo la última).

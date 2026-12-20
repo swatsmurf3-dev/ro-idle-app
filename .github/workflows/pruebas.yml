@@ -36,6 +36,15 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Lo mismo que hace «Compilar APK» antes de sus pruebas (v1.297): así se prueba el mismo código que se publica y main no las repite.
+      - name: Importar metadata de habilidades de la wiki archivada
+        run: |
+          if curl --fail --location --silent --show-error --max-time 60 --retry 2 'https://raw.githubusercontent.com/Luscaswolf/Ragnarokwiki/1717e603ac8c58ef2776cee52883e1097fb0fb10/app/db.js' -o /tmp/ro-wiki-db.js; then
+            python3 herramientas/importar-habilidades.py /tmp/ro-wiki-db.js nucleo/src/main/resources/roidle/nucleo/conocimiento.json || echo "::warning::Metadata de wiki no importada; se usa el catálogo local"
+          else
+            echo "::warning::Wiki no disponible; se usa el catálogo local"
+          fi
+
       # El Android de las pruebas de la app: Robolectric lo baja de Maven Central (unos 150 MB) la primera vez. Guardado entre
       # corridas, un corte de Maven Central ya no tumba las pruebas (v1.208).
       - name: El Android de Robolectric
@@ -61,7 +70,7 @@ jobs:
           fi
 
       # Las capturas de las pantallas (CapturasTest y las de AppRealTest), para mirarlas sin compilar la app (v1.270). Siempre, también si
-      # algo falló después.
+      # algo falló después. Un día (v1.297): unos 15 MB cada vez, y el repositorio privado tiene 500 MB gratis.
       - name: Capturas de las pantallas
         if: always()
         continue-on-error: true
@@ -70,7 +79,7 @@ jobs:
           name: capturas
           path: app/build/capturas
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
 
       # La compilación que publica main (v1.267: la final, que no se puede depurar), sin publicarla.
       - name: Compilar el APK final (sin publicarlo)

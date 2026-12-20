@@ -883,6 +883,22 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,
   ignoran lo mismo y, buscando las piezas, las que pegan usan su Goma de Mascar. Ajustes ya no dice que no hay Torre sin Fin cuando el
   grupo de 4 es otro que el primero. Detalle en `ESPECIFICACION.md`, sección v1.294.
+- ✓ v1.295 · **10.15 Las builds que van juntas** (Angel: «es en general en todo, que se complementen para todo»): en cada grupo, la build
+  de cada cuenta que mejor deja al grupo en todos los mapas de su nivel, no en el mejor (`BuildsQueVanJuntas`), con «Usar estas builds» y
+  «La que mejor va con su grupo» en Elegir build. Detalle en `ESPECIFICACION.md`, sección v1.295.
+- ✓ v1.296 · **10.16 La build que va con las de su grupo** (Angel: «si seleccióno la builds de uno, en el otro personaje me aparezcan
+  las mejores para hacer su combinación»): Elegir build ordena las de su clase por cómo van con las que siguen las demás de su grupo, con
+  su tier (SSS a F), y «Builds que van juntas» deja las que elegiste tú y elige las demás alrededor. Detalle en `ESPECIFICACION.md`,
+  sección v1.296.
+- ✓ v1.298 · **10.17 Los tiers en la app** (Angel: «Lleva los tiers a la pestaña de builds de la app»): la Guía de builds las agrupa de SSS
+  a F por Sola, En pareja o En grupo, cada una con sus tres tiers y, en su ficha, por qué (horas, etapas, mejor pareja y mejores grupos);
+  Elegir build y la ficha del personaje también los llevan. Los mismos de la guía, hechos con `gradle -p nucleo tiersDeBuilds`
+  (`TiersDeBuilds`). Detalle en `ESPECIFICACION.md`, sección v1.298.
+- ✓ v1.300 · **10.18 Los tiers, corregidos, y las mejores combinaciones** (Angel: «Haz todas las correcciones y entrégame las mejores
+  combinaciones»): la medida cuenta la mitad de los mapas de cada nivel donde mejor le va (no todos) y la munición de cada mapa (antes los
+  arcos y las armas de fuego iban sin); cada tier se mira con otros supuestos (el riesgo un paso menor, lo arriesgado a la cuarta parte, el
+  equipo hasta +4) y lleva «≈» si cambia más de uno; la Guía de builds tiene «Combos»: las mejores parejas y grupos de 3, 4 y 5. Detalle en
+  `ESPECIFICACION.md`, sección v1.300.
 
 ---
 

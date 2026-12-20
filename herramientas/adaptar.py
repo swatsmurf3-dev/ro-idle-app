@@ -17,7 +17,8 @@ app se adaptó por última vez (herramientas/adaptacion/estado.json) y con lo qu
 
   --bajar            baja la copia de la rama cliente-del-juego a CARPETA (la vacía antes).
   --aplicar          pasa los datos de la copia a la app con las herramientas de siempre (wiki-oficial.py, datos-del-motor.py,
-                     pesos-del-motor.py; y casos-del-catalogo.py si cambió la traducción) y resume lo que cambió en juego.json.
+                     pesos-del-motor.py; y casos-del-catalogo.py si cambió la traducción), resume lo que cambió en juego.json y, si
+                     los datos nuevos cambian cómo caza alguna build, calcula otra vez los tiers de las builds (v1.298, unos minutos).
   --pruebas          corre las pruebas del núcleo (gradle -p nucleo test) y resume las que fallan.
   --informe ARCHIVO  todo en Markdown: el cuerpo del PR de la sesión automática (CLAUDE.md, «La sesión automática»).
   --marcar           deja estado.json con esta copia y motor-textos.json con los textos de su motor: la app queda adaptada a ella
@@ -317,6 +318,16 @@ def correr(argumentos, nombre):
     return salida
 
 
+def tiers_de_builds():
+    """Los tiers de las builds (v1.298, TiersDeBuilds): los calcula otra vez solo si ya no están al día (unos minutos; si no, segundos)."""
+    r = subprocess.run(["gradle", "-p", "nucleo", "tiersDeBuilds", "--args=--si-cambiaron", "--console=plain", "-q"], cwd=RAIZ,
+                       capture_output=True, text=True, timeout=3000)
+    salida = "\n".join(l for l in (r.stdout + r.stderr).splitlines() if not l.startswith("Picked up")).strip()
+    if r.returncode != 0:
+        raise RuntimeError(f"los tiers de las builds fallaron:\n{salida[-3000:]}")
+    return salida
+
+
 def nombre_de(clave, k, v, juego):
     """Cómo se llama una entrada de juego.json, para el resumen."""
     try:
@@ -404,6 +415,7 @@ def aplicar(copia):
     if cat_despues != cat_antes:
         salidas.append(("casos-del-catalogo.py", correr(["herramientas/casos-del-catalogo.py"], "casos-del-catalogo.py")))
         catalogo = resumen_del_catalogo(cat_antes, cat_despues)
+    salidas.append(("tiers de las builds", tiers_de_builds()))
     return salidas, resumen_de_datos(juego_antes, json.loads(JUEGO.read_text(encoding="utf-8"))), catalogo
 
 

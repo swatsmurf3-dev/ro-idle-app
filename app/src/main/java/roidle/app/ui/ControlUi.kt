@@ -17,6 +17,16 @@ interface ControlUi {
     fun faltantes(): List<Faltante>
     fun objeto(id: Int, clave: String?): VistaObjeto
     fun builds(clave: String): List<OpcionBuild>
+    /**
+     * «Builds que van juntas» del grupo [grupo] (1 a 3; v1.295): la build de cada cuenta para que se complementen en todos los mapas. Puede
+     * volver «calculando» y llegar después. Null si el grupo no tiene 2 cuentas o más.
+     */
+    fun buildsQueVanJuntas(grupo: Int): VistaBuildsJuntas? = null
+    /**
+     * Cómo va cada build de [clave] con las que siguen las demás de su grupo (v1.296), para ordenar «Elegir build». Puede volver
+     * «calculando» y llegar después. Null si juega sola o no se sabe su clase.
+     */
+    fun buildsConSuGrupo(clave: String): VistaConSuGrupo? = null
     fun datosDeConexion(): DatosDeConexion
 
     // ── Órdenes ───────────────────────────────────────────────────────────────────────────────
@@ -60,6 +70,8 @@ interface ControlUi {
     /** Pone ([hacer]) o quita [mision] del piloto de misiones de [clave] («historia»: su Historia). */
     fun misionEnPiloto(clave: String, mision: MisionVista, hacer: Boolean): String? = null
     fun elegirBuild(clave: String, id: String?): String?
+    /** «Usar estas builds» (v1.295): cada cuenta del grupo [grupo] sigue la que le sugiere «Builds que van juntas». */
+    fun usarBuildsQueVanJuntas(grupo: Int): String? = null
 
     fun todoAutomatico(encender: Boolean): String?
     fun parteAutomatica(clave: String, encender: Boolean): String?

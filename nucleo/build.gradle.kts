@@ -33,3 +33,14 @@ tasks.test {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
+
+// Los tiers de las builds (v1.298): `gradle -p nucleo tiersDeBuilds` los calcula otra vez (unos minutos) y los deja en
+// src/main/resources/roidle/nucleo/tiers-de-builds.json; con `--args=--si-cambiaron`, solo si ya no están al día.
+tasks.register<JavaExec>("tiersDeBuilds") {
+    group = "roidle"
+    description = "Calcula los tiers de las builds (TiersDeBuilds) y los guarda en los recursos del núcleo."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("roidle.nucleo.GenerarTiersDeBuildsKt")
+    workingDir = projectDir
+    maxHeapSize = "3g"
+}

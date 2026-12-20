@@ -333,3 +333,19 @@ fun BotonIcono(icono: String, modifier: Modifier = Modifier, borde: Color = ro.b
 fun Centrado(modifier: Modifier = Modifier, contenido: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center, content = contenido)
 }
+
+/** Los tiers de una build (v1.298): «Sola S · En pareja SS · En grupo SSS», cada tier en su color (los de la guía). */
+@Composable
+fun FilaDeTiers(t: TiersVista, modifier: Modifier = Modifier) {
+    val c = ro
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf("Sola" to t.sola, "En pareja" to t.enPareja, "En grupo" to t.enGrupo).forEachIndexed { i, (que, tier) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Texto(que, letra(11.5f, 500, c.tinta3), lineas = 1)
+                PildoraTexto(tier, colorDeTier(tier, c), tam = 11f, relleno = PaddingValues(horizontal = 7.dp, vertical = 2.dp))
+                // v1.300: con otros supuestos (el riesgo, el refino) cambia más de un tier.
+                if (t.firmes.getOrElse(i) { true } == false) Texto("≈", letra(12f, 700, c.tinta3), lineas = 1)
+            }
+        }
+    }
+}
