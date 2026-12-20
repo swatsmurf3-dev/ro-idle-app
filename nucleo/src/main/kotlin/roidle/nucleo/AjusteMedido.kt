@@ -64,11 +64,17 @@ object AjusteMedido {
         if (spawn.isEmpty()) return emptyList()
         val total = spawn.sumOf { it.second }.toDouble()
         val peleas = spawn.map { (m, n) -> MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 } to n / total }
+        // El golpe básico medido son solo los golpes normales: la Golpe Trifecta Furiosa llega aparte, como habilidad #263. Desde la
+        // v1.303 el golpe calculado la incluye (sale en lugar del golpe normal: el 70 % de los golpes del Monje), así que lo medido se
+        // compara con el golpe normal sin ella (v1.304). Antes Draus medía 284 contra 898 y el factor bajaba hacia 0,5: la app creía
+        // que pegaba un 3 a 5 % menos.
+        val normal = if (yo.tripleAtaque != null && yo.probTriple > 0) yo.copy(tripleAtaque = null, probTriple = 0.0) else yo
+        val peleasNormales by lazy { if (normal === yo) peleas else spawn.map { (m, n) -> MotorDeCaza.pelea(normal, m, t, 1.0, 100) { 0 } to n / total } }
         return medido.mapNotNull { (clave, suma) ->
             val dano = suma.dano; val impactos = suma.impactos
             if (impactos < MIN_IMPACTOS || dano <= 0 || clave == 77) return@mapNotNull null
             val calculado = when (clave) {
-                BASICO -> peleas.sumOf { (p, w) -> p.danoPorGolpe * w }
+                BASICO -> peleasNormales.sumOf { (p, w) -> p.danoPorGolpe * w }
                 // Los que pegan (por golpe que te tiran, fallos incluidos).
                 RECIBIDO -> peleas.filter { it.first.monstruo.ataca }.let { l -> val s = l.sumOf { it.second }
                     if (s <= 0) 0.0 else l.sumOf { (p, w) -> MotorDeCaza.teAcierta(yo, p.monstruo) * MotorDeCaza.golpeSuyo(yo, p.monstruo) * w } / s }

@@ -104,7 +104,8 @@ object Autopiloto {
         Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre }, buildId = build?.id, ataquesDelJuego = Registro.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
         soloGrupo = Registro.skills.filter { it.soloGrupo }.map { it.id }.toSet(),
         eligeDestinatario = Registro.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), delJuego = Registro.skills.associateBy { it.id },
-        costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(Registro.config))
+        costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(Registro.config),
+        sinObjeto = Registro.sinObjetoPara(Registro.skills.associate { it.id to it.nivel }, Registro.mochila))
 
     /** El grupo como lo ve el bot de un personaje, con el papel de cada miembro (por nombre), para dirigir sus buffs. */
     private fun grupoDeApoyo(miembros: List<roidle.nucleo.MiembroDelBot>, asign: Map<String, roidle.nucleo.DecisorDeRoles.Asignacion>, liderExterno: Boolean = false): roidle.nucleo.GrupoDeApoyo? =
@@ -122,7 +123,8 @@ object Autopiloto {
             a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
             a.skills.filter { it.soloGrupo }.map { it.id }.toSet(),
             a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id },
-            costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(a.config)) to l
+            costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(a.config),
+            sinObjeto = Registro.sinObjetoPara(a.skills.associate { it.id to it.nivel }, a.mochila)) to l
     }
 
     /**

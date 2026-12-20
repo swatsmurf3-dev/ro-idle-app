@@ -158,11 +158,46 @@ object Municion {
         fun porHora(): Double? = if (ms < 5 * 60_000.0) null else gastadas * 3_600_000.0 / ms
     }
 
-    /** Tiros por hora en [r] (golpes por abate × abates por hora). */
-    fun tirosHora(r: Rendimiento?): Double {
+    /**
+     * La munición que gasta cada uso de una habilidad (motor del juego: `requisitos.quantidadeMunicao`): 1 flecha el Disparo Doble, la
+     * Lluvia de Flechas y el Ataque Musical, 5 balas la Secuencia Frenética, 10 el Desperado; la Explosión Total, según el nivel. 0 las
+     * que no gastan munición (las trampas gastan Trampa, no flechas).
+     */
+    fun porUso(h: HabilidadOfensiva): Int = when (h.clave.ifBlank { CLAVE_POR_ID[h.id].orEmpty() }) {
+        "AC_DOUBLE", "AC_SHOWER", "AC_CHARGEARROW", "BA_MUSICALSTRIKE", "DC_THROWARROW", "SN_SHARPSHOOTING", "CG_ARROWVULCAN",
+        "GS_TRIPLEACTION", "GS_BULLSEYE", "GS_CRACKER", "GS_TRACKING", "GS_DISARM", "GS_PIERCINGSHOT", "GS_DUST", "GS_GROUNDDRIFT",
+        "NJ_SYURIKEN", "NJ_KUNAI", "AS_VENOMKNIFE" -> 1
+        "GS_RAPIDSHOWER", "GS_SPREADATTACK" -> 5
+        "GS_DESPERADO" -> 10
+        "GS_FULLBUSTER" -> listOf(2, 2, 4, 4, 6, 6, 8, 8, 10, 10).getOrElse(h.nivel.coerceAtLeast(1) - 1) { 10 }
+        else -> 0
+    }
+
+    private val CLAVE_POR_ID = mapOf(
+        46 to "AC_DOUBLE", 47 to "AC_SHOWER", 148 to "AC_CHARGEARROW", 316 to "BA_MUSICALSTRIKE", 324 to "DC_THROWARROW",
+        382 to "SN_SHARPSHOOTING", 394 to "CG_ARROWVULCAN", 502 to "GS_TRIPLEACTION", 503 to "GS_BULLSEYE", 512 to "GS_TRACKING",
+        513 to "GS_DISARM", 514 to "GS_PIERCINGSHOT", 515 to "GS_RAPIDSHOWER", 516 to "GS_DESPERADO", 518 to "GS_DUST",
+        519 to "GS_FULLBUSTER", 520 to "GS_SPREADATTACK", 521 to "GS_GROUNDDRIFT", 523 to "NJ_SYURIKEN", 524 to "NJ_KUNAI",
+        1004 to "AS_VENOMKNIFE",
+    )
+
+    /** Con instrumento o látigo el golpe normal no gasta flecha: solo las habilidades que la piden. */
+    private val SIN_GASTO_BASICO = setOf("Musical", "Whip")
+
+    /**
+     * Tiros por hora en [r] con [armaTipo] (v1.304): por cada pelea, un tiro por golpe normal ([Pelea.basicos]; con instrumento o
+     * látigo, ninguno) y lo que pide cada uso de la habilidad ([Pelea.usos] × [porUso]); por las peleas por hora (una de área mata a
+     * varios: [Rendimiento.abatesPorPelea]). Antes eran los golpes normales que pedía cada monstruo SIN la habilidad por los monstruos
+     * por hora CON ella: el Cazador mata con 1 o 2 Disparos Dobles lo que a golpe normal pedía 7, y la app contaba 6.325 flechas por hora
+     * contra unas 1.000; el Bardo, 5.205 contra unos 1.100 Ataques Musicales.
+     */
+    fun tirosHora(r: Rendimiento?, armaTipo: String = "Bow"): Double {
         r ?: return 0.0
-        val total = r.peleas.size.coerceAtLeast(1)
-        val golpes = r.peleas.sumOf { it.golpes } / total
-        return r.abatesHora * max(1.0, golpes)
+        if (r.peleas.isEmpty()) return 0.0
+        val h = r.estrategia?.takeIf { it.usarHabilidades }?.habilidad
+        val porUsoH = h?.let { porUso(it) } ?: 0
+        val gastaBasico = armaTipo !in SIN_GASTO_BASICO
+        val porPelea = r.peleas.sumOf { (if (gastaBasico) it.basicos else 0.0) + it.usos * porUsoH } / r.peleas.size
+        return r.abatesHora / r.abatesPorPelea.coerceAtLeast(1.0) * (if (gastaBasico) max(1.0, porPelea) else porPelea)
     }
 }

@@ -12415,3 +12415,98 @@ Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `
 - **Con la v1.302 al día** (el motor 283, que la sesión automática agregó a su PR después): el núcleo entero otra vez, 1.492 pruebas,
   todas bien. En `juego.json` solo cambia la versión del motor, así que los tiers siguen al día; `tiers-de-builds.json` dice ahora
   motor 283.
+
+## Lo que mostró el informe de Glast Heim (v1.304, 20-dic-2026)
+
+**Pedido** (Angel, con el informe de sus cuatro personajes cazando en Glast Heim): «¿Está funcionando bien?», «Sí, corrígelos y súbelo a
+main» y «Verifica que el monje esté usando sus armas y habilidades correctamente».
+
+En general, sí: el teléfono tenía la última (la v290 de Releases es la v1.303), los cuatro cazaban y seguían su build. El informe mostró
+cuatro cosas mal, que esta versión corrige.
+
+### Lo que estaba mal y cómo queda
+
+- **El golpe básico del Monje** (`AjusteMedido`). Draus salía con «Golpe básico ×0,64 (medido 284 contra 898)».
+  - Desde la v1.303 el golpe calculado incluye la Golpe Trifecta Furiosa, que sale en lugar del golpe normal el 70 % de las veces.
+  - Lo medido son solo los golpes normales: la Trifecta llega aparte, como habilidad #263.
+  - El factor bajaba hacia 0,5 y la app creía que Draus pegaba menos de lo que pega.
+
+  Ahora lo medido se compara con el golpe normal, sin la Trifecta. Con los números de Draus el factor queda cerca de 1 (≈1,03 a 1,05:
+  las esferas espirituales suman +3 de ATQ cada una al golpe normal, y la app no las cuenta).
+- **Las flechas por hora** (`Municion.tirosHora` y `Municion.porUso`; `EstrategiaDeHabilidades.peleaCon`, `Pelea.basicos` y
+  `Pelea.usos`). El cálculo multiplicaba los monstruos por hora con la habilidad por los golpes normales que pide cada uno sin ella:
+  - GrinSluner (Disparo Doble) salía con 6.325 flechas por hora y gasta unas 1.000. «Alcanza para 1 h 11 min» eran unas 7 h, y llevaba
+    56.913 flechas, cerca del 20 % de su peso.
+  - SandSliner (Ataque Musical con instrumento), 5.205 por hora contra unas 1.100.
+
+  Ahora cuenta, en cada pelea, los golpes normales que de verdad hace y lo que gasta cada uso de la habilidad, por las peleas por hora:
+  - con instrumento o látigo el golpe normal no gasta flecha;
+  - cada uso gasta lo que dice el motor del juego: 1 flecha el Disparo Doble, la Lluvia de Flechas y el Ataque Musical; 5 balas la
+    Secuencia Frenética y el Ataque Generalizado, 10 el Desperado; la Explosión Total, según el nivel;
+  - las trampas gastan Trampa, no flechas.
+
+  Lo medido sigue mandando si es más.
+- **Los nombres de las habilidades de las cuentas acompañantes** (`Acompanante`). Guardaba las que manda su bot sin traducir, y el informe
+  decía «Rajada de Flechas», «Armadilha Congelante» o «Escudo Mágico» (y lo mismo sus avisos, su daño medido y su pantalla). Ahora van
+  con el nombre del juego en español, como las de la principal: Disparo Doble, Trampa Congelante, Barrera de Protección.
+- **Las habilidades que gastan un objeto que no lleva** (`Registro.sinObjetoPara`, `PerfilDeCombate.sinObjeto`). GrinSluner tenía la Trampa
+  Congelante en su lista de ataques sin ninguna Trampa: la app la ponía de respaldo de otro elemento, y el servidor no la deja salir.
+  Ahora la app mira la mochila de cada uno:
+  - lo que gasta una habilidad que no lleva no va ni de ataque (`HabilidadesPorMonstruo.permitida`) ni de apoyo (`ConfigDeRol.apoyos`):
+    las trampas sin Trampa, la Barrera de Protección sin Gema Azul, el Pilar de Fuego desde el nivel 6 sin Gema Azul, Aspersio sin Agua
+    Bendita;
+  - Arrojar Shuriken y Arrojar Kunai, con un shuriken o un kunai cualquiera;
+  - el registro dice por qué: «gasta Trampa y no lleva»;
+  - al conseguir lo que falta, vuelve en la revisión siguiente de la config (cada 3 min);
+  - con la mochila sin llegar todavía, no se sabe y no se quita nada.
+
+### El Monje (Draus)
+
+- **El arma.** Lleva la Maza del Edén II +5 (ATQ 163), la de las misiones del Edén. En gl_step los tres monstruos son medianos: la maza
+  les pega al 100 % y el puño al 75 %. Con el motor, sin los buffs del grupo, en gl_step:
+
+  | Arma | Monstruos por hora |
+  |---|---|
+  | Maza del Edén II +5 (la que lleva) | 437 |
+  | Puño +0 | 439 |
+  | Puño +5 | 446 |
+  | Nudillera de Púas | 394 |
+
+  Su build pide el Puño desde el nivel 46, pero vale 106.000 z y Draus tiene 10.032 z; ahí la maza rinde lo mismo. En el nivel 60 tiene
+  la Maza del Edén III (ATQ 172) y el Puño de Acero del Edén I.
+- **Las habilidades** siguen el orden de su build: Habilidad Básica 9, Protección Divina 10, Bendición 10, Aumentar AGI 10, Flagelo del
+  Demonio 10, Curar 9, Puños de Hierro 5, Invocar Esfera Espiritual 5, Maestría en Esquivar 5 y Golpe Trifecta Furiosa 4. Los 77 puntos
+  están puestos. Lo siguiente: la Trifecta a 10, Puños de Hierro a 10, Golpe Furioso Cuádruple 5 y Remate Furioso 5.
+  - Puños de Hierro solo suma con puño, pero es requisito de las esferas y de Maestría en Esquivar: está bien puesto.
+  - La Trifecta salió en el 72 % de sus golpes (el motor dice 70 %), con 1.194 de daño medio (el cálculo, unos 1.166).
+  - Bendición y Aumentar AGI se renuevan (4 veces cada una en 17,5 min, duran 240 s), las esferas se mantienen y Curar está al 50 %.
+  - Sin habilidades de ataque y «solo golpe básico»: con lo que sabe, es lo que más mata.
+  - Flagelo del Demonio y Protección Divina sirven: el Fantasma de Viento y el Arquero Raydric son demonios.
+- **Los atributos**: FUE 60, AGI 41, VIT 10, INT 1, DES 31, SUE 1, contra 61/42/10/1/31/1 de la fase. Guarda 2 puntos para el siguiente
+  de FUE.
+
+Lo único mal era la calibración del golpe básico, corregida arriba.
+
+### Lo que queda (para Angel)
+
+- **La Barrera de Protección de MordeSlime**, sin Gema Azul. Si la puso la app, ya no la pone. Si la pusiste tú en su bot, la app no la
+  toca: compra Gemas Azules (600 z, Maestro de Materiales de la plaza de Prontera) o quítala.
+- **Las trampas de GrinSluner.** Para que use la Trampa Congelante, cómprale Trampas (150 z, Pociones y Utilidades de Prontera o el Maestro
+  de Materiales de la plaza). La app no las compra.
+- **Las esferas espirituales** (+3 de ATQ cada una al golpe normal) no están en la medida de las builds: el Monje sería algo mejor de lo
+  que dice. La calibración las recoge en vivo.
+
+### Comprobado
+
+- `ArreglosDelInformeV304Test` (núcleo, 7 pruebas):
+  - el golpe básico del Monje con la Trifecta, comparado con el golpe normal (factor 1 midiendo lo mismo);
+  - las flechas del Cazador con Disparo Doble: los golpes normales más los usos, menos que antes, y sin habilidad como siempre;
+  - donde la habilidad no hiere (el Whisper, un fantasma, en gl_sew01), solo los golpes normales, y un número en todos los mapas;
+  - el Bardo con instrumento: solo los Ataques Musicales;
+  - lo que gasta cada uso;
+  - la Trampa Congelante: con Trampa, en la lista general de respaldo (lo que se vio en GrinSluner); sin Trampa, fuera, con su porqué;
+  - la Barrera de Protección sin Gema Azul, fuera del apoyo.
+- `HabilidadesDelAcompananteV304Test` y `HabilidadesSinObjetoV304Test` (app, Robolectric): los nombres de las habilidades de un
+  acompañante, y lo que le falta a cada habilidad según la mochila.
+- **En esta sesión**, el núcleo entero: 248 archivos de prueba, 1.499 pruebas, todas bien. `TiersDeBuildsV298Test` también: la medida de
+  las builds no cambia (lo nuevo de la pelea solo cuenta la munición), así que los tiers siguen al día. La app, en «Pruebas».

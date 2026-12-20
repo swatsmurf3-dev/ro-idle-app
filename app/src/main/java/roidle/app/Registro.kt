@@ -499,6 +499,26 @@ object Registro {
     private fun gastanLas(ids: Collection<Int>, nivelDe: (Int) -> Int?): Set<Int> =
         ids.flatMap { h -> if (h == 80 && (nivelDe(h) ?: 10) < 6) emptySet() else GASTAN[h].orEmpty() }.toSet()
 
+    /** Las que piden uno cualquiera de su lista, no todos: Arrojar Shuriken y Arrojar Kunai (cualquier shuriken, cualquier kunai). */
+    private val PIDEN_UNO = setOf(523, 524)
+
+    /**
+     * Las habilidades de [habilidades] (id → nivel) que gastan un objeto que no está en [mochila], con el nombre de lo que les falta
+     * (v1.304, [roidle.nucleo.PerfilDeCombate.sinObjeto]): no van a la config del bot, porque el servidor no las deja salir. Antes
+     * GrinSluner llevaba la Trampa Congelante en su lista de ataques sin ninguna Trampa. Con la mochila sin llegar (vacía), ninguna: no
+     * se sabe. Al conseguir lo que falta, vuelven en la revisión siguiente de la config.
+     */
+    fun sinObjetoPara(habilidades: Map<Int, Int>, mochila: List<roidle.nucleo.EnMochila>): Map<Int, String> {
+        if (mochila.isEmpty()) return emptyMap()
+        val lleva = mochila.filter { it.cantidad > 0 }.map { it.itemId }.toSet()
+        return habilidades.mapNotNull { (id, nivel) ->
+            if (nivel <= 0) return@mapNotNull null
+            val pide = gastanLas(listOf(id)) { nivel }
+            val faltan = if (id in PIDEN_UNO) pide.takeIf { p -> p.none { it in lleva } }?.take(1).orEmpty() else pide.filter { it !in lleva }
+            if (faltan.isEmpty()) null else id to faltan.joinToString(" y ") { datos.objeto(it)?.nombre ?: "objeto $it" }
+        }.toMap()
+    }
+
     /** Toda la munición (flechas, balas, esferas, shurikens, kunais y el Cuchillo Envenenado): se guarda solo la que usa (v1.203). */
     private val MUNICIONES: Set<Int> by lazy {
         roidle.nucleo.Municion.FLECHAS.keys + roidle.nucleo.Municion.BALAS.keys + roidle.nucleo.Municion.ESFERAS.keys + (13250..13259) + 1771

@@ -457,6 +457,16 @@ Con el próximo diagnóstico confirmar:
       Medianos), y su Lord Caballero también (+1 a +3 %). El Cruzado de lanza (Angel: «Si»), sin Flagelo del Demonio y con Protección
       Divina 2 (Fe 10 se queda): mata lo mismo de media (+7 % contra el Necromante, −6,5 % contra el Duque Coruja) y carga 1.000 más.
     - *Comprobar:* en Actividad, «Peco Peco: me subo (…)». Detalle en `ESPECIFICACION.md`, sección v1.279.
+44. ✓ v1.304 · **Lo que mostró el informe de Glast Heim.** Angel: «¿Está funcionando bien?» y «Verifica que el monje esté usando sus
+    armas y habilidades correctamente».
+    - *Evidencia:* Draus con «Golpe básico ×0,64 (medido 284 contra 898)»; GrinSluner con 6.325 flechas por hora calculadas contra unas
+      1.000 (y 56.913 encima) y la Trampa Congelante en su lista de ataques sin Trampas; las habilidades de los acompañantes en portugués.
+    - *Cómo:* el golpe básico medido se compara con el golpe normal, sin la Golpe Trifecta Furiosa; las flechas, con los golpes normales
+      que de verdad hace y lo que gasta cada uso de la habilidad (con instrumento o látigo, solo la habilidad); lo que gasta un objeto que
+      no lleva no va ni de ataque ni de apoyo; los acompañantes guardan sus habilidades traducidas. El Monje usa bien su arma (la maza rinde
+      como el Puño en gl_step) y sus habilidades.
+    - *Comprobar:* `ArreglosDelInformeV304Test`; en el informe, el factor del golpe básico de Draus cerca de 1 y las flechas de GrinSluner
+      cerca de lo que gasta. Detalle en `ESPECIFICACION.md`, sección v1.304.
 
 ---
 

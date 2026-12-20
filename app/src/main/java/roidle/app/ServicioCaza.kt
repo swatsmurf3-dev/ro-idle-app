@@ -2953,11 +2953,12 @@ class ServicioCaza : Service() {
         val zenyVenta = vendible.sumOf { (d.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
         val pesoVenta = vendible.sumOf { (d.objeto(it.itemId)?.peso ?: 0).toLong() * minOf(it.cantidad, cuanto(it)) }
         val medido = st.consumo.porHora()
-        // Con instrumento o látigo solo gastan las habilidades (el cálculo cuenta cada golpe): se usa lo medido o 120/h.
-        // Con instrumento o látigo solo se llega aquí si una habilidad con flecha está configurada (la Flecha Melódica del
-        // bardo, que el plan usa contra casi todo): el cálculo de golpes por hora vale. Antes se suponían 120/h hasta medir, y
-        // STRILE gasta ~4.500/h: la primera compra trajo 240 flechas (3 min).
-        val estimado = roidle.nucleo.Municion.tirosHora(rend()).takeIf { it.isFinite() && it > 0 }
+        // Con instrumento o látigo solo se llega aquí si una habilidad con flecha está configurada (el Ataque Musical del bardo, que
+        // el plan usa contra casi todo). Antes se suponían 120/h hasta medir, y STRILE gasta ~4.500/h: la primera compra trajo 240
+        // flechas (3 min). Desde la v1.304 el cálculo cuenta los usos de la habilidad y los golpes normales que de verdad hace (con
+        // instrumento o látigo esos no gastan): antes contaba los golpes que pedía cada monstruo sin la habilidad y daba 5 o 6 veces
+        // más (6.325/h el Cazador que gastaba ~1.000).
+        val estimado = roidle.nucleo.Municion.tirosHora(rend(), l.armaTipo).takeIf { it.isFinite() && it > 0 }
         // Lo que gasta de verdad manda si es más (el simulador se quedaba corto varias veces con el arco).
         val tiros = maxOf(medido ?: 0.0, estimado ?: 0.0).takeIf { it > 0 } ?: 600.0
         st.ritmo = tiros

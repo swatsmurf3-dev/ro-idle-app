@@ -47,6 +47,12 @@ data class PerfilDeCombate(
      * suya apagada no sale, ni de golpe ni de apoyo (v1.303).
      */
     val costosEncendidos: Set<String> = HabilidadesDeCosto.DE_FABRICA,
+    /**
+     * Las habilidades que gastan un objeto que no lleva en la mochila, con el nombre de lo que les falta (v1.304): las trampas del
+     * Cazador sin Trampa, la Barrera de Protección sin Gema Azul… El servidor no las deja salir, así que no van ni de ataque ni de apoyo
+     * (GrinSluner tenía la Trampa Congelante en su lista de ataques sin llevar ninguna Trampa). Vacío = lleva todo, o no se sabe.
+     */
+    val sinObjeto: Map<Int, String> = emptyMap(),
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -343,6 +349,8 @@ object HabilidadesPorMonstruo {
      */
     fun permitida(h: HabilidadOfensiva, arma: String, perfil: PerfilDeCombate?, apagadas: Set<Int> = emptySet()): Boolean {
         if (h.id in apagadas) return false
+        // La que gasta un objeto que no lleva (la Trampa Congelante sin Trampa) no sale: el servidor no la deja (v1.304).
+        if (perfil != null && h.id in perfil.sinObjeto) return false
         if (h.id in ReglasHabilidades.gastanMoneda && perfil != null && (perfil.habilidades[500] ?: 0) < 4) return false
         // Las de costo (Intimidación, Tarot del Destino, Despojo Total…) solo salen con su opción encendida en el bot (v1.303).
         if (perfil != null && HabilidadesDeCosto.apagada(h.id, perfil.delJuego[h.id], perfil.costosEncendidos)) return false
@@ -448,6 +456,7 @@ object HabilidadesPorMonstruo {
         val sk = perfil?.delJuego?.get(h.id)
         return when {
             h.id in apagadas -> "la apagaste en el bot"
+            perfil != null && h.id in perfil.sinObjeto -> "gasta ${perfil.sinObjeto[h.id]} y no lleva"
             h.id in ReglasHabilidades.gastanMoneda && perfil != null && (perfil.habilidades[500] ?: 0) < 4 -> "gasta monedas y Cara o Cruz está bajo el nivel 4"
             sk != null && sk.armaNoSirve -> "no sale con el arma equipada"
             perfil != null && HabilidadesDeCosto.apagada(h.id, sk, perfil.costosEncendidos) -> HabilidadesDeCosto.AVISO
@@ -519,7 +528,8 @@ object ConfigDeRol {
             val opcion = HabilidadesDeCosto.opcionDe(id, delJuego)
             if (opcion != null && opcion !in p.costosEncendidos) continue
             if (id in ReglasHabilidades.duos || id in ReglasHabilidades.control) continue
-            if ((id in CatalogoDeApoyo.NO_AUTOMATICOS && opcion == null) || id in p.sinEncantar) continue
+            // Tampoco la que gasta un objeto que no lleva (v1.304): el servidor no la deja salir.
+            if ((id in CatalogoDeApoyo.NO_AUTOMATICOS && opcion == null) || id in p.sinEncantar || id in p.sinObjeto) continue
             // El servidor rechazó suporte.lista del pistolero en v109. Monedas y precisión
             // pertenecen a la gestión especial nativa, no a la lista genérica de buffs.
             if (id in ReglasHabilidades.monedasNativas) continue

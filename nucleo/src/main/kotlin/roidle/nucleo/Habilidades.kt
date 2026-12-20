@@ -368,19 +368,27 @@ object EstrategiaDeHabilidades {
      */
     fun regenSpHabilidad(nivel: Int, spMax: Int): Double = if (nivel <= 0) 0.0 else nivel * (6 + spMax * 0.004) / 10.0
 
-    /** Segundos que tarda una pelea si cada golpe es [h] (mientras alcance el SP). */
-    fun pelea(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Pair<Double, Double> {
+    /** Segundos que tarda una pelea si cada golpe es [h] (mientras alcance el SP), y el SP que gasta. */
+    fun pelea(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Pair<Double, Double> = peleaCon(yo, p, h, t).let { it.segundos to it.sp }
+
+    /**
+     * Una pelea con [h] (v1.304): sus segundos y su SP, y además cuántas veces se usa la habilidad y cuántos golpes normales mete el bot
+     * entre un uso y el siguiente, para contar la munición ([Municion.tirosHora]). Sin poder usarla, todo infinito y ningún golpe.
+     */
+    data class ConHabilidad(val segundos: Double, val sp: Double, val usos: Double, val basicos: Double)
+
+    fun peleaCon(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): ConHabilidad {
         val m = p.monstruo
-        if (!compatible(yo, h) || !ReglasHabilidades.ataqueSimulable(h.id) || !ReglasHabilidades.objetivoValido(h.id, m))
-            return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
+        val nunca = ConHabilidad(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, 0.0)
+        if (!compatible(yo, h) || !ReglasHabilidades.ataqueSimulable(h.id) || !ReglasHabilidades.objetivoValido(h.id, m)) return nunca
         val ritmo = ritmo(yo, h)
         val sp = spDe(yo, h)
         if (h.id == 77) {
             val usos = ReglasHabilidades.usosEsconjurar(yo, m, h.nivel, t)
-            return usos * ritmo.ciclo to usos * sp
+            return ConHabilidad(usos * ritmo.ciclo, usos * sp, usos, 0.0)
         }
         val porUso = danoPorUso(yo, p, h, t)
-        if (porUso <= 0.0) return Double.POSITIVE_INFINITY to Double.POSITIVE_INFINITY
+        if (porUso <= 0.0) return nunca
         // En cada ciclo entran además los golpes normales que el bot mete mientras la habilidad espera.
         val porCiclo = porUso + ritmo.basicos * p.danoPorGolpe
         val usos = ceil(m.hp / porCiclo)
@@ -389,7 +397,7 @@ object EstrategiaDeHabilidades {
         val oleadas = Oleadas.por(h, m)
         val faltan = if (oleadas > 1) ceil((m.hp - (usos - 1) * porCiclo).coerceAtLeast(1.0) / (porUso / oleadas)).coerceIn(1.0, ceil(oleadas)) else 1.0
         val ultimo = min(ritmo.ciclo, max(ritmo.lanzamiento + (faltan - 1) * Oleadas.cada(h), yo.intervaloSeg))
-        return (usos - 1) * ritmo.ciclo + ultimo to usos * sp
+        return ConHabilidad((usos - 1) * ritmo.ciclo + ultimo, usos * sp, usos, (usos - 1) * ritmo.basicos)
     }
 
     /** El daño promedio de un uso de [h] contra el monstruo de [p], ya con la probabilidad de acertar y el balance de tu clase. */

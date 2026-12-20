@@ -650,6 +650,13 @@ data class Pelea(
      * quitan mientras tanto los agresivos ignorados que tienes encima ([Rendimiento.ignoradosEncima]).
      */
     val extraAgresivos: Double = 0.0,
+    /**
+     * Los golpes normales de cada pelea y los usos de la habilidad (v1.304), para contar la munición ([Municion.tirosHora]). Sin
+     * habilidad, [golpes]. Con ella, [MotorDeCaza.rendimiento] pone lo que de verdad hace: el Cazador mata con 1 o 2 Disparos Dobles
+     * lo que a golpe normal pedía 7, y la app contaba 7 flechas por monstruo (6.325 por hora contra unas 1.000).
+     */
+    val basicos: Double = golpes,
+    val usos: Double = 0.0,
 )
 
 /**
@@ -1174,13 +1181,18 @@ object MotorDeCaza {
         if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
             val h = estrategia.habilidad
             peleas = peleas.map { p ->
-                val (seg, sp) = EstrategiaDeHabilidades.pelea(yo, p, h, t)
+                val con = EstrategiaDeHabilidades.peleaCon(yo, p, h, t)
+                val seg = con.segundos; val sp = con.sp
                 // La misma regla que al elegirla: una de área se usa aunque con uno tarde más que el golpe normal (mata a varios); antes
                 // aquí se tomaba el tiempo del golpe normal y, dividido entre los que caen, la pelea salía más corta de lo que es.
                 val sirve = seg.isFinite() && sp.isFinite() && (seg < p.segundos || (estrategia.enArea > 1.0 && seg < p.segundos * estrategia.enArea))
                 val conHabilidad = if (sirve) seg else p.segundos
                 val nuevo = estrategia.uso * conHabilidad + (1 - estrategia.uso) * p.segundos
-                p.copy(segundos = nuevo, danoRecibido = p.danoRecibido * (nuevo / max(0.01, p.segundos)))
+                // Los golpes normales y los usos de la habilidad (v1.304): para la munición. Donde no sirve (un fantasma que el Disparo
+                // Doble no hiere), solo golpes normales: sus usos son infinitos y 0 × ∞ daba NaN.
+                p.copy(segundos = nuevo, danoRecibido = p.danoRecibido * (nuevo / max(0.01, p.segundos)),
+                    basicos = if (sirve) estrategia.uso * con.basicos + (1 - estrategia.uso) * p.golpes else p.golpes,
+                    usos = if (sirve) estrategia.uso * con.usos else 0.0)
             }
         }
         // Los Elite (1 de cada 100, con el triple de vida, de EXP y de botín; wiki «Monstro Elite»): en promedio cada abate tarda, recibe,
