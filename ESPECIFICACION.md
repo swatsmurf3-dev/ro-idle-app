@@ -12598,3 +12598,4 @@ solo».
   - con el bot encendido, en un mapa de caza, pausado por ti o con un mapa que fijaste, no;
   - una ciudad que la app no conoce la dice el juego, pero solo la del mapa del bot.
 - **En esta sesión**, el núcleo entero: 249 archivos de prueba, 1.511 pruebas, todas bien.
+- **En «Pruebas»**: el núcleo, la app (con las 4 nuevas), las capturas y el APK final, todo bien a la primera.
