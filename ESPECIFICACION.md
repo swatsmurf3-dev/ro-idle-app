@@ -12412,3 +12412,6 @@ Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `
 - **En esta sesión:**
   - el núcleo entero: 247 archivos de prueba, 1.492 pruebas, todas bien, con los tiers rehechos;
   - la app: 122 pruebas (`AppRealTest` 25, `CapturasTest` 77 y las demás), todas bien.
+- **Con la v1.302 al día** (el motor 283, que la sesión automática agregó a su PR después): el núcleo entero otra vez, 1.492 pruebas,
+  todas bien. En `juego.json` solo cambia la versión del motor, así que los tiers siguen al día; `tiers-de-builds.json` dice ahora
+  motor 283.

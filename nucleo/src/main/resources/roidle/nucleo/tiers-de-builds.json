@@ -1,5 +1,5 @@
 {
-"motor":"{\"contenido\":281,\"rev\":\"3393632709\"}",
+"motor":"{\"contenido\":283,\"rev\":\"99d9b7d5f7\"}",
 "variantes":["si el riesgo es un paso menor","si lo arriesgado cuenta la cuarta parte","con el equipo hasta +4"],
 "parejas":[
 {"horas":408.66,"aguanta":0.3791,"builds":["sacerdote-critico","superaprendiz-mago"],"variantes":[77,84,88],"puntos":100},
