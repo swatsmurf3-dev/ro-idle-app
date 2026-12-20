@@ -11755,3 +11755,11 @@ El dúo de Percepción Mental (+50 % de EXP a todo el grupo) solo suena con el B
     build de ninguna deja mejor al grupo;
   - el orden, la que no tiene build, la comparación con las de ahora y cortar a mitad.
 - Las cifras del núcleo son las mismas del cálculo de la guía (Monje solo 1.351,67 h; Bardo y Monje 674,16 h; los cinco de arriba 180,39 h).
+- `AppRealTest.buildsQueVanJuntasDelGrupo` (app, Robolectric, con el cálculo de verdad): la principal (Espadachín) y una Acólita en el
+  Grupo 1 y una tercera sin conectar. Primero «calculando»; después una build de su clase para cada una, sin contar a la que falta, y
+  Elegir build marca la sugerida. «Usar estas builds» la pone. Sola en su grupo, no sale.
+- `CapturasTest`: «11f-ajustes-builds-que-van-juntas», «11g-…-calculando» y «17b-elegir-build-con-su-grupo».
+- Todo en esta sesión, con un SDK de Android bajado aquí: el núcleo entero (242 archivos de prueba, 1.454 pruebas), la app (`AppRealTest`
+  22/22, `CapturasTest` 73/73 y las demás, 115 en total) y el APK final, todo bien. «Pruebas» de GitHub no arrancó en la rama: GitHub
+  no inicia los trabajos por un problema de pago de la cuenta («recent account payments have failed or your spending limit needs to be
+  increased»). Mientras siga así, el merge a `main` tampoco compila ni publica el APK.

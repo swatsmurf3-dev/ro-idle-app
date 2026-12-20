@@ -1146,6 +1146,56 @@ class AppRealTest {
         }
     }
 
+    /**
+     * v1.295: «Builds que van juntas» con la app de verdad (Angel: «que se complementen para todo»). La principal (Espadachín) y Lumen
+     * (Acólita) en el Grupo 1, y Vesper sin conectar: primero «calculando», después una build de su clase para cada una, sin contar a
+     * Vesper; Elegir build marca la de Lumen; «Usar estas builds» pone la de la principal. Sola en su grupo, no sale.
+     */
+    @Test
+    fun buildsQueVanJuntasDelGrupo() {
+        limpiarCuentas()
+        simularPrincipal()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        listOf("Prueba", "Lumen", "Vesper").forEachIndexed { l, n -> Credenciales.guardarCuenta(ctx, l, Cuenta("${n.lowercase()}_pay", "x$l", n)) }
+        Acompanantes.lista.add(Acompanante(0).apply { nombre = "Lumen"; claseId = 4; mapa = "pay_fild01"; paso = Paso.CAZANDO })
+        // La principal sin build (Autopiloto.build queda de otras pruebas).
+        Preferencias.guardarBuild(ctx, "Prueba", null); Autopiloto.build = null
+        try {
+            val (act, nav) = abrir()
+            val c = act.controlador
+            c.refrescarYa(); esperar()
+            var v = c.buildsQueVanJuntas(1)!!
+            assertTrue("se calcula aparte", v.calculando)
+            assertNull(c.buildQueVaConSuGrupo("a0"))
+            repeat(240) { if (v.calculando) { Thread.sleep(250); esperar(50); v = c.buildsQueVanJuntas(1)!! } }
+            assertFalse("no terminó de calcular", v.calculando)
+            assertEquals(listOf("Prueba", "Lumen"), v.filas.map { it.nombre })
+            assertEquals(listOf("Vesper"), v.faltan)
+            fun camino(id: String) = Registro.datos.builds.first { it.id == id }.camino
+            assertTrue(v.filas[0].sugeridaId, "Swordman" in camino(v.filas[0].sugeridaId))
+            assertTrue(v.filas[1].sugeridaId, "Acolyte" in camino(v.filas[1].sugeridaId))
+            assertNull("Lumen no sigue ninguna", v.filas[1].ahora)
+            assertTrue(v.filas[1].cambia)
+            assertTrue(v.resumen, v.resumen.contains("de los mapas de su nivel"))
+            assertEquals(v.filas[1].sugeridaId, c.buildQueVaConSuGrupo("a0"))
+
+            nav.ir(Pestana.AJUSTES); esperar()
+            assertEquals(emptyList<String>(), erroresDePantalla())
+
+            val dicho = c.usarBuildsQueVanJuntas(1).orEmpty()
+            assertTrue(dicho, dicho.startsWith("Prueba sigue «"))
+            assertEquals(v.filas[0].sugeridaId, Preferencias.build(ctx, "Prueba"))
+
+            // Sola en su grupo: no hay con quién juntarla.
+            c.grupoDeCuenta(1, roidle.app.ui.TusGruposVista.SOLA); c.grupoDeCuenta(2, roidle.app.ui.TusGruposVista.SOLA)
+            assertNull(c.buildsQueVanJuntas(1))
+            assertNull(c.buildQueVaConSuGrupo("p"))
+        } finally {
+            Acompanantes.lista.clear()
+            limpiarCuentas()
+        }
+    }
+
     @Test
     fun copiarYPegarLasCuentas() {
         limpiarCuentas()
