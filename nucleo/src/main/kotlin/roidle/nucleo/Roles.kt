@@ -42,6 +42,11 @@ data class PerfilDeCombate(
     val delJuego: Map<Int, SkillDelBot> = emptyMap(),
     /** Encantos de arma que en el mapa donde va a cazar NO convienen ([Encantos.queNoConvienen]): no se mantienen. */
     val sinEncantar: Set<Int> = emptySet(),
+    /**
+     * Las opciones de «Habilidades con costo» encendidas en su bot ([HabilidadesDeCosto.encendidas]): la habilidad de costo con la
+     * suya apagada no sale, ni de golpe ni de apoyo (v1.303).
+     */
+    val costosEncendidos: Set<String> = HabilidadesDeCosto.DE_FABRICA,
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
@@ -339,6 +344,8 @@ object HabilidadesPorMonstruo {
     fun permitida(h: HabilidadOfensiva, arma: String, perfil: PerfilDeCombate?, apagadas: Set<Int> = emptySet()): Boolean {
         if (h.id in apagadas) return false
         if (h.id in ReglasHabilidades.gastanMoneda && perfil != null && (perfil.habilidades[500] ?: 0) < 4) return false
+        // Las de costo (Intimidación, Tarot del Destino, Despojo Total…) solo salen con su opción encendida en el bot (v1.303).
+        if (perfil != null && HabilidadesDeCosto.apagada(h.id, perfil.delJuego[h.id], perfil.costosEncendidos)) return false
         val sk = perfil?.delJuego?.get(h.id) ?: return true
         if (!sk.saleConArmaConocida(arma) || sk.opcional.isNotBlank() || sk.pideEstado.isNotBlank()) return false
         // Combos: solo los que nacen del golpe básico (los demás piden la habilidad anterior en la lista).
@@ -442,10 +449,13 @@ object HabilidadesPorMonstruo {
         return when {
             h.id in apagadas -> "la apagaste en el bot"
             h.id in ReglasHabilidades.gastanMoneda && perfil != null && (perfil.habilidades[500] ?: 0) < 4 -> "gasta monedas y Cara o Cruz está bajo el nivel 4"
+            sk != null && sk.armaNoSirve -> "no sale con el arma equipada"
+            perfil != null && HabilidadesDeCosto.apagada(h.id, sk, perfil.costosEncendidos) -> HabilidadesDeCosto.AVISO
             sk != null && !sk.saleConArmaConocida(arma) -> "pide ${sk.armas.joinToString(" o ")} y lleva $arma"
             sk != null && sk.opcional.isNotBlank() -> "tiene costo: se enciende a mano en el bot"
             sk != null && sk.pideEstado.isNotBlank() -> "pide el estado ${sk.pideEstado} activo"
-            sk != null && sk.comboPide.isNotEmpty() -> "es un combo que sale después de ${sk.comboPide.joinToString(" o ")}"
+            sk != null && sk.comboPide.isNotEmpty() -> "es un combo que sale después de ${sk.comboPide.joinToString(" o ") { c ->
+                perfil.delJuego.values.firstOrNull { it.clave == c }?.nombre?.let(Recogidas::comoEnElJuego) ?: c }}"
             else -> "sin motivo conocido"
         }
     }
@@ -466,7 +476,27 @@ object ConfigDeRol {
             else -> "grupo"
         }
         n + " → " + quien + (if (!o.optBoolean("ativa", true)) " [en pausa por SP]" else "") + when (o.optString("gatilho")) {
-            "hp" -> " al ${o.optInt("limiar")}% de HP"; "status" -> " (estados)"; "morto" -> " (caídos)"; else -> " (mantener)"
+            "hp" -> " al ${o.optInt("limiar")}% de HP"; "status" -> " (estados)"; "morto" -> " (caídos)"
+            "sp" -> " (intercambio de SP: el aliado bajo el ${o.optInt("limiar")}% y tu SP sobre el ${o.optInt("meuSpAcima", 80)}%)"
+            "contra-mvp" -> " (contra MVP)"; "parado-lutando" -> " (quieto luchando hace 5 s)"; "entre-alvos" -> " (solo entre objetivos)"
+            else -> if (o.optBoolean("semprePedir")) " (siempre que falte)" else " (mantener)"
+        }
+    }
+
+    /** Los tipos de apoyo del juego (`eU` de su menú): buff, cura, limpieza, resurrección y SP (v1.303). */
+    val TIPOS = setOf("buff", "cura", "limpeza", "ressurreicao", "sp")
+
+    /**
+     * El gatillo con que el menú del juego pone un apoyo (`adicionarSuporte`, v1.303): curar al bajar el HP, estados, caídos, SP del
+     * aliado; los buffs se mantienen, salvo los campos del Sabio (Volcán, Diluvio, Vendaval y Área de Protección: «contra MVP», no
+     * gastar gemas en cada vuelta) y los de sigilo («solo entre objetivos»: al ir al siguiente; el primer golpe lo quita).
+     */
+    fun gatilloDelJuego(tipo: String, sk: SkillDelBot?): String = when (tipo) {
+        "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; "sp" -> "sp"
+        else -> when {
+            sk?.campoDelSabio == "elemental" || sk?.campoDelSabio == "terreno" -> "contra-mvp"
+            sk?.sigilo == true -> "entre-alvos"
+            else -> "manter"
         }
     }
 
@@ -483,8 +513,13 @@ object ConfigDeRol {
             // Lo que el servidor dice que no sale con esta arma, o que tiene costo (se enciende a mano), tampoco.
             val delJuego = p.delJuego[id]
             if (delJuego != null && (!delJuego.saleConArmaConocida(p.armaTipo) || delJuego.opcional.isNotBlank())) continue
+            // Las «Habilidades con costo» (v1.303): con su opción apagada el bot del juego no las usa y su menú no las ofrece; con ella
+            // encendida (la enciendes tú: vienen apagadas, salvo los espíritus y Kaizel) van como las pondría el menú, aunque la app no
+            // las ponga sola (Berserk, Sacrificio del Mártir, Sigilo).
+            val opcion = HabilidadesDeCosto.opcionDe(id, delJuego)
+            if (opcion != null && opcion !in p.costosEncendidos) continue
             if (id in ReglasHabilidades.duos || id in ReglasHabilidades.control) continue
-            if (id in CatalogoDeApoyo.NO_AUTOMATICOS || id in p.sinEncantar) continue
+            if ((id in CatalogoDeApoyo.NO_AUTOMATICOS && opcion == null) || id in p.sinEncantar) continue
             // El servidor rechazó suporte.lista del pistolero en v109. Monedas y precisión
             // pertenecen a la gestión especial nativa, no a la lista genérica de buffs.
             if (id in ReglasHabilidades.monedasNativas) continue
@@ -492,7 +527,7 @@ object ConfigDeRol {
             if (id in ReglasHabilidades.canciones && (!enGrupo || p.apoyosDelJuego[id]?.first != "buff")) continue
             // Lo que dice el juego de la habilidad manda; la tabla propia completa lo que no diga (p. ej. si es para el tanque).
             val propia = CatalogoDeApoyo.TABLA[id]
-            val juego = p.apoyosDelJuego[id]?.takeIf { it.first in setOf("buff", "cura", "limpeza", "ressurreicao") }
+            val juego = p.apoyosDelJuego[id]?.takeIf { it.first in TIPOS }
             // A quién se puede dar la decide el juego, como el cliente (`destinosDaSkill`): «grupo» solo si la anuncia
             // para el grupo. Antes la tabla propia podía forzar «grupo» y el servidor rechazaba la config entera.
             val h = when {
@@ -505,11 +540,15 @@ object ConfigDeRol {
             // Las de tanque solo en el tanque (o en el apoyo, si hay tanque a quien dárselas: Kyrie, Devoción).
             if (h.paraTanque && rol != Rol.TANQUE && !(h.alGrupo && enGrupo && hayTanque && rol in setOf(Rol.APOYO, Rol.APOYO_ATAQUE))) continue
             if (h.tipo == "ressurreicao" && !enGrupo) continue
-            val destino = if (soloGrupo || (h.alGrupo && enGrupo)) "grupo" else "eu"
-            val gatillo = when (h.tipo) { "cura" -> "hp"; "limpeza" -> "status"; "ressurreicao" -> "morto"; else -> "manter" }
+            // «Intercambio de SP» (Exhalación del Alma, nota 1.1.3): solo en el grupo, con el aliado que gana con el cambio.
+            if (h.tipo == "sp" && !enGrupo) continue
+            val destino = if (soloGrupo || h.tipo == "sp" || (h.alGrupo && enGrupo)) "grupo" else "eu"
+            val gatillo = gatilloDelJuego(h.tipo, delJuego)
             val o = JSONObject().put("skillId", id).put("nivel", "aprendido").put("destino", destino).put("gatilho", gatillo)
-                // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido.
-                .put("limiar", if (h.tipo == "cura") limiarDeCura(rol, enGrupo && hayTanque) else 0)
+                // Con tanque en el grupo se cura antes: el tanque recibe los golpes de todos y baja rápido. El de SP, como el juego: el
+                // aliado bajo el 30 % y tu SP sobre el 80 %.
+                .put("limiar", when (h.tipo) { "cura" -> limiarDeCura(rol, enGrupo && hayTanque); "sp" -> 30; else -> 0 })
+            if (h.tipo == "sp") o.put("meuSpAcima", 80)
             // «Todo el grupo» lo da el destino «grupo»; con «destinatarios» el juego deja elegir líder, ambos o por nombre
             // (solo en los buffs que él marca): así no se gasta SP ni tiempo en quien no lo aprovecha.
             if (destino == "grupo" && h.tipo == "buff" && id in p.eligeDestinatario) {
@@ -533,6 +572,30 @@ object ConfigDeRol {
         if (out.any { it.second.optInt("skillId") == CatalogoDeApoyo.ASSUMPTIO }) out.removeAll { it.second.optInt("skillId") == CatalogoDeApoyo.KYRIE }
         // En el orden en que el bot debe usarlas (sortedBy es estable: a igual prioridad, el orden del servidor).
         return out.sortedBy { it.first }.map { it.second }
+    }
+
+    /** Los gatillos que el menú del juego deja cambiar en los campos del Sabio («contra MVP» o «quieto luchando hace 5 s»). */
+    private val GATILLOS_DE_CAMPO = setOf("contra-mvp", "parado-lutando")
+
+    /**
+     * Lo que elegiste en el menú del juego para [o] y la app no decide (v1.303): cuándo va un campo del Sabio (y «solo con el elemento
+     * correcto»), cuándo el sigilo («solo entre objetivos» o «siempre que falte») y los % del intercambio de SP. La app los pone como el
+     * menú al agregarlos y después no los toca.
+     */
+    private fun conservarEleccion(o: JSONObject, antes: JSONObject) {
+        val g = o.optString("gatilho")
+        val gAntes = antes.optString("gatilho")
+        when {
+            g in GATILLOS_DE_CAMPO && gAntes in GATILLOS_DE_CAMPO -> {
+                o.put("gatilho", gAntes)
+                if (antes.has("elementoCerto")) o.put("elementoCerto", antes.opt("elementoCerto"))
+            }
+            g == "entre-alvos" && gAntes == "manter" && antes.optBoolean("semprePedir") -> o.put("gatilho", "manter").put("semprePedir", true)
+            g == "sp" && gAntes == "sp" -> {
+                o.put("limiar", antes.optInt("limiar", o.optInt("limiar")))
+                if (antes.has("meuSpAcima")) o.put("meuSpAcima", antes.optInt("meuSpAcima", 80))
+            }
+        }
     }
 
     /**
@@ -678,10 +741,54 @@ object ConfigDeRol {
         return pausa
     }
 
-    /** Ataque con monedas: delegar su disponibilidad y reserva al bot nativo, no al simulador de DPS. */
+    /**
+     * Ataque con monedas: delegar su disponibilidad y reserva al bot nativo, no al simulador de DPS. No con la Secuencia Frenética
+     * aprendida (v1.303; nota 1.1.10 del juego: «O Ataque Triplo sai do kit, porque rende menos que a Rajada Certeira», y su menú avisa
+     * «hace menos daño que la Secuencia Frenética y le quita el turno»).
+     */
     fun tripleNativo(p: PerfilDeCombate, rol: Rol): Boolean =
         rol != Rol.APOYO && (p.habilidades[500] ?: 0) >= 4 && p.tiene(502) && 502 in p.ataquesDelJuego &&
-            ReglasHabilidades.compatibleArma(502, p.armaTipo)
+            ReglasHabilidades.compatibleArma(502, p.armaTipo) && !p.tiene(SECUENCIA_FRENETICA)
+
+    /** Secuencia Frenética (GS_RAPIDSHOWER). */
+    const val SECUENCIA_FRENETICA = 515
+    /** Puño Supremo de Asura (MO_EXTREMITYFIST): gasta todo el SP; la app nunca lo pone sola. */
+    const val ASURA = 271
+    /**
+     * Qué eslabón va después de cada uno cuando hay más de uno (el kit del Maestro del juego, nota 1.0.12: Golpe Furioso Cuádruple →
+     * Remate Furioso → Combo Demoledor «en un solo lugar»; el Puño Glaciar solo sin el Combo Demoledor).
+     */
+    private val ORDEN_DE_COMBOS = listOf("MO_COMBOFINISH", "CH_CHAINCRUSH", "CH_TIGERFIST")
+
+    /**
+     * El combo que el bot de [p] puede encadenar después de [clave] (null = ninguno; v1.303): aprendido, que el servidor admite en su
+     * bot, no apagado, con el arma que lleva, sin estado que pedir y con su opción de costo, si la tiene. Nunca el Puño Supremo de Asura.
+     */
+    fun siguienteCombo(clave: String, p: PerfilDeCombate, apagadas: Set<Int> = emptySet()): SkillDelBot? =
+        p.delJuego.values.filter { sk ->
+            clave in sk.comboPide && sk.id != ASURA && p.tiene(sk.id) && sk.id in p.ataquesDelJuego && sk.id !in apagadas &&
+                sk.pideEstado.isBlank() && sk.opcional.isBlank() && sk.saleConArmaConocida(p.armaTipo) &&
+                !HabilidadesDeCosto.apagada(sk.id, sk, p.costosEncendidos)
+        }.minWithOrNull(compareBy<SkillDelBot>({ ORDEN_DE_COMBOS.indexOf(it.clave).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.id }))
+
+    /**
+     * [lista] con los combos que siguen a lo que ya tiene, hasta [tope] (v1.303). El bot del juego usa un combo solo justo después del
+     * eslabón anterior, y solo si también está en la lista («Só sai depois da habilidade anterior do combo: ponha ela na lista»): antes la
+     * app ponía el Golpe Furioso Cuádruple del Monje y nunca el Remate Furioso, que pega más por cada punto de SP.
+     */
+    fun conCombos(lista: JSONArray, p: PerfilDeCombate, apagadas: Set<Int>, tope: Int): JSONArray {
+        val ids = (0 until lista.length()).mapNotNull { lista.optJSONObject(it)?.optInt("skillId")?.takeIf { id -> id > 0 } }.toMutableList()
+        var i = 0
+        while (i < ids.size && lista.length() < tope) {
+            val sigue = p.delJuego[ids[i]]?.clave?.let { siguienteCombo(it, p, apagadas) }
+            if (sigue != null && sigue.id !in ids) {
+                ids += sigue.id
+                lista.put(JSONObject().put("skillId", sigue.id).put("nivel", "aprendido"))
+            }
+            i++
+        }
+        return lista
+    }
 
     private fun agregarTriple(lista: JSONArray): JSONArray {
         if ((0 until lista.length()).any { lista.optJSONObject(it)?.optInt("skillId") == 502 } || lista.length() >= 5) return lista
@@ -703,6 +810,8 @@ object ConfigDeRol {
         // Apoyo: lo nuestro reemplaza lo de las mismas habilidades; lo demás que pusiste se queda (al final: lo nuestro
         // va en orden de prioridad y el bot recorre la lista de arriba abajo).
         val nuevos = apoyos(p, rol, enGrupo, hayTanque, grupo, duo)
+        val antes = c.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+        nuevos.forEach { o -> antes.firstOrNull { it.optInt("skillId") == o.optInt("skillId") && it.optString("destino") == o.optString("destino") }?.let { conservarEleccion(o, it) } }
         val ids = nuevos.map { it.getInt("skillId") }.toSet()
         val lista = JSONArray()
         nuevos.forEach { lista.put(it) }
@@ -749,6 +858,10 @@ object ConfigDeRol {
             }
             c.put("skills", skills)
             c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null }) "skills-e-basico" else "apenas-basico")
+            // Los combos que siguen a lo elegido (v1.303), en la general y en cada lista propia.
+            val apagadas = EditarConfig.skillsApagadas(base)
+            skills.put("geral", conCombos(skills.optJSONArray("geral") ?: JSONArray(), p, apagadas, topeGeneral.coerceIn(1, 5)))
+            por.keys().forEach { k -> por.optJSONObject(k)?.let { o -> o.put("lista", conCombos(o.optJSONArray("lista") ?: JSONArray(), p, apagadas, 5)) } }
         }
         // Online.js: Cara ou Coroa automático desde nivel 4, máximo 12/min; configuración nativa
         // separada de suporte.lista. No activar posturas que compitan por monedas durante Ataque Triple.

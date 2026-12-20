@@ -44,6 +44,7 @@ object Maestrias {
     const val MAESTRIA_CABALLERIA = 64   // montado, el golpe tarda un 50 % más menos un 10 % por nivel (v1.243; motor del juego, `bc`)
     const val CORRER = 411               // Velocidad del Taekwon (Corrida): +10 ATK por nivel sin arma
     const val ACCION_EN_CADENA = 511      // del Pistolero: golpe doble con revólver (estimado)
+    const val TRIPLE = 263               // Golpe Trifecta Furiosa (Combo Triplo): pasiva del Monje, en lugar del golpe normal (v1.303)
 
     /**
      * Cómo se llama en el juego en español cada habilidad de las notas (v1.242: antes «Maestría en Espada», «Grito de Guerra», «Puño
@@ -58,8 +59,11 @@ object Maestrias {
         PUNO_DE_HIERRO to "Puños de Hierro", FLAGELO to "Flagelo del Demonio", ODIO_FERAS to "Azote Bestial", MAESTRIA_HACHA to "Maestría de Hacha",
         ESTUDIO_LIBROS to "Estudio", LECCIONES_MUSICA to "Lecciones de Música", LECCIONES_DANZA to "Lecciones de Baile",
         BRANDIR_LANZA to "Blandir Lanza", MONTARIA to "Montar Peco Peco", CORRER to "Velocidad", ACCION_EN_CADENA to "Acción en Cadena",
-        MAESTRIA_CABALLERIA to "Maestría de Caballería",
+        MAESTRIA_CABALLERIA to "Maestría de Caballería", TRIPLE to "Golpe Trifecta Furiosa",
     )
+
+    /** La probabilidad del Golpe Trifecta Furiosa en cada golpe normal (motor del juego: `qL` Monk 70 y Champion 80; `FL` 30 los demás). */
+    fun probTriple(clase: String): Double = when (AjustesDelJuego.clave(clase)) { "monk" -> 0.70; "champion" -> 0.80; else -> 0.30 }
     fun nombre(id: Int): String = NOMBRES[id] ?: "habilidad $id"
 
     /** El ícono de estado «Riding» (EFST 27 de la tabla del cliente): montado en el Peco Peco. */
@@ -165,9 +169,10 @@ object Maestrias {
     }
 
     /**
-     * [niveles]: id → nivel aprendido. [usaElBot]: ids que el bot lanza (los buffs solo cuentan si están).
+     * [niveles]: id → nivel aprendido. [usaElBot]: ids que el bot lanza (los buffs solo cuentan si están). [datos]: para el Golpe
+     * Trifecta Furiosa, con los números de su nivel (v1.303; sin datos no se cuenta).
      */
-    fun aplicar(yo: Luchador, niveles: Map<Int, Int>, usaElBot: Set<Int>): Luchador {
+    fun aplicar(yo: Luchador, niveles: Map<Int, Int>, usaElBot: Set<Int>, datos: DatosDelJuego? = null): Luchador {
         fun nv(id: Int) = niveles[id] ?: 0
         val arma = yo.armaTipo
         var atk = 0
@@ -233,6 +238,9 @@ object Maestrias {
         if (yo.montado == false && nv(BRANDIR_LANZA) > 0 && BRANDIR_LANZA in usaElBot) notas += "${nombre(BRANDIR_LANZA)}: solo sale montado en el Peco Peco"
         val grito = if (nv(GRITO_DE_GUERRA) > 0 && GRITO_DE_GUERRA in usaElBot) 4 else 0
         if (grito > 0) notas += "${nombre(GRITO_DE_GUERRA)} +4 FUE"
+        val triple = if (nv(TRIPLE) > 0) datos?.habilidad(TRIPLE, nv(TRIPLE), nombre(TRIPLE)) else null
+        val pTriple = if (triple != null) probTriple(yo.clase) else yo.probTriple
+        if (triple != null) notas += "${nombre(TRIPLE)} Nv ${nv(TRIPLE)} en el ${Math.round(pTriple * 100)}% de los golpes normales"
 
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,
@@ -246,6 +254,7 @@ object Maestrias {
             katarExtra = max(yo.katarExtra, katar), nivelRecuperarSp = max(yo.nivelRecuperarSp, nv(RECUPERAR_SP)),
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
             curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura,
+            tripleAtaque = triple ?: yo.tripleAtaque, probTriple = pTriple,
         )
     }
 

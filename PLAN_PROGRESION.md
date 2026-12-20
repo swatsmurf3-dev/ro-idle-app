@@ -899,6 +899,16 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   arcos y las armas de fuego iban sin); cada tier se mira con otros supuestos (el riesgo un paso menor, lo arriesgado a la cuarta parte, el
   equipo hasta +4) y lleva «≈» si cambia más de uno; la Guía de builds tiene «Combos»: las mejores parejas y grupos de 3, 4 y 5. Detalle en
   `ESPECIFICACION.md`, sección v1.300.
+- ✓ v1.303 · **10.19 Las habilidades como las usa el bot del juego** (Angel: «revisa que el bot y la aplicación detecten y usen todas las
+  habilidades correctamente»):
+  - las de costo solo con su opción encendida en el bot (como el juego);
+  - el arma que el servidor dice que no sirve;
+  - los combos del Monje y del Maestro encadenados como el kit del juego;
+  - la Acción Triple fuera con la Secuencia Frenética;
+  - el apoyo con los gatillos del menú del juego (campos del Sabio contra MVP, intercambio de SP en grupo);
+  - en la medida, el Golpe Trifecta Furiosa pasivo y sin lanzar lo que no es golpe (tiers rehechos).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.303.
 
 ---
 
@@ -965,3 +975,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
     subida más con los cuatro) y los de la Plaza de EXP, si compras alguno con Campanas? Recomiendo que sí.
 16. **Desconectar** (`ESTUDIO_DEL_JUEGO.md`, 2.1). ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de
     sacar al personaje? Y cuando Android cierra la app, que no lo saque. Recomiendo que sí, con una opción para salir del todo.
+17. **El Colmillo Sombrío y el Asalto** (v1.303). La app no los elige sola: el Colmillo Sombrío desde que el Asesino pasó 185 s escondido
+    dando Colmillos de nivel 2, y el Asalto desde la v1.303. El bot del juego se esconde para ellos: desde la 1.1.18 elige para el Asalto el sitio donde el área pega a más monstruos, y su menú
+    tiene «Colmillo Sombrío hasta el X % de SP». ¿Los pruebo en vivo con el Pícaro y el Asesino y, si rinden, que la app los ponga?
+    Recomiendo que sí.

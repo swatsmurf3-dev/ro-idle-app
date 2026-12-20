@@ -11,7 +11,7 @@ import org.json.JSONObject
  */
 data class SkillDelBot(
     val id: Int, val clave: String, val nombre: String, val nivel: Int, val sirveParaAtacar: Boolean,
-    /** Si es de apoyo, qué tipo según el juego: «buff», «cura», «limpeza», «ressurreicao» (vacío = no es de apoyo). */
+    /** Si es de apoyo, qué tipo según el juego: «buff», «cura», «limpeza», «ressurreicao» o «sp» (vacío = no es de apoyo). */
     val suporte: String = "",
     /** Si el apoyo llega al grupo (el juego deja elegir «grupo»: `alcancaGrupo` o `soGrupo`). */
     val alGrupo: Boolean = false,
@@ -31,11 +31,28 @@ data class SkillDelBot(
     val cancion: Boolean = false,
     /** El juego deja elegir a quién del grupo se le da (`escolheDestinatario`): líder, ambos o miembros por nombre. */
     val eligeDestinatario: Boolean = false,
+    /**
+     * No sale con el arma que tiene puesta (`armaNaoServe`, nota 1.1.10: el menú avisa «Não sai com a arma vestida»). Lo calcula el
+     * servidor con lo que lleva de verdad (v1.303).
+     */
+    val armaNoSirve: Boolean = false,
+    /**
+     * La opción de «Habilidades com custo» que la deja salir (`opcaoDasTransclasses`: «frenesi», «rapto», «taro»…; vacío = ninguna): la
+     * habilidad solo sale con esa opción encendida en la pestaña Apoyo del bot ([HabilidadesDeCosto]; v1.303).
+     */
+    val opcionDeCosto: String = "",
+    /** Campo del Sabio (`campoDoSabio`: «elemental» o «terreno»): en el apoyo va «contra MVP», no «mantener» (v1.303). */
+    val campoDelSabio: String = "",
+    /** Sigilo (`furtividade`): en el apoyo va «solo entre objetivos», no «mantener» (v1.303). */
+    val sigilo: Boolean = false,
 ) {
     /** ¿Sale con [arma]? (sin lista del servidor, sí). */
     fun saleCon(arma: String): Boolean = armas.isEmpty() || arma in armas
-    /** Igual, pero si la app no sabe qué arma lleva («Unknown» o vacío) no la descarta. */
-    fun saleConArmaConocida(arma: String): Boolean = arma.isBlank() || arma == "Unknown" || saleCon(arma)
+    /**
+     * Igual, pero si la app no sabe qué arma lleva («Unknown» o vacío) no la descarta. Si el servidor dice que no sale con la que lleva
+     * puesta ([armaNoSirve]), no sale (v1.303).
+     */
+    fun saleConArmaConocida(arma: String): Boolean = !armaNoSirve && (arma.isBlank() || arma == "Unknown" || saleCon(arma))
 }
 /** Un miembro del grupo como lo ve el bot (`grupo.membros`): su id de personaje sirve para darle buffs por nombre. */
 data class MiembroDelBot(val personajeId: Long, val nombre: String, val yo: Boolean, val lider: Boolean)
@@ -145,7 +162,8 @@ data class EstadoBot(
                         SkillDelBot(it.optInt("skillId"), it.optString("chave"), it.optString("nome"), it.optInt("aprendido"), it.optBoolean("aceita"),
                             it.optString("suporte").takeIf { s -> s != "null" } ?: "", it.optBoolean("alcancaGrupo") || it.optBoolean("soGrupo"), it.optBoolean("soGrupo"),
                             textos(it, "armas"), texto(it, "soContra"), texto(it, "opcional"), textos(it, "comboPede"), texto(it, "pedeStatus"),
-                            it.optBoolean("apresentacao"), it.optBoolean("escolheDestinatario"))
+                            it.optBoolean("apresentacao"), it.optBoolean("escolheDestinatario"), it.optBoolean("armaNaoServe"),
+                            texto(it, "opcaoDasTransclasses"), texto(it, "campoDoSabio"), it.optBoolean("furtividade"))
                     }
                 },
                 pociones = j.optJSONArray("pocoes")?.let { a ->

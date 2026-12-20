@@ -48,15 +48,25 @@ object ReglasHabilidades {
     }
 
     /**
-     * Ataques que solo salen estando escondido (Tocaia): el bot se esconde para usarlos y un personaje escondido no
-     * camina ni sigue al grupo. En vivo el Asesino dio 40 Tocaias de nivel 2 (cien de daño) en vez de pegar o usar
-     * Hojas Destructoras, y pasó 185 s escondido. No se eligen solos; se pueden poner a mano en el bot.
+     * Ataques que solo salen estando escondido (Colmillo Sombrío; Asalto desde la v1.303, que la medida usaba sin esconderse): el bot
+     * se esconde para usarlos y un personaje escondido no camina ni sigue al grupo. En vivo el Asesino dio 40 Colmillos Sombríos de
+     * nivel 2 (cien de daño) en vez de pegar o usar Hojas Destructoras, y pasó 185 s escondido. No se eligen solos; se pueden poner a
+     * mano en el bot.
      */
-    val pidenEsconderse = setOf(137)
+    val pidenEsconderse = setOf(137, 214)
+
+    /**
+     * Lo que no se lanza como un golpe más (v1.303): el Golpe Trifecta Furiosa es pasivo (sale en lugar del golpe normal: [Luchador.tripleAtaque]);
+     * Revelación solo hiere a los escondidos; el Puño Supremo de Asura gasta todo el SP y pide esferas y Furia; el Remate
+     * Furioso, el Puño Glaciar y el Combo Demoledor solo salen detrás del eslabón anterior del combo (la app los pone detrás:
+     * [ConfigDeRol.conCombos]). Antes la medida de las builds lanzaba el Golpe Trifecta Furiosa y Revelación como ataques.
+     */
+    val noSonGolpes = setOf(263, 24, 271, 273, 371, 372)
 
     /** No inventar daño para habilidades de control, dúos, monedas o minas sin datos de ejecución. */
     fun ataqueSimulable(id: Int): Boolean =
-        id !in control && id !in canciones && id !in duos && id !in pidenEsconderse && id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)
+        id !in control && id !in canciones && id !in duos && id !in pidenEsconderse && id !in noSonGolpes &&
+            id !in setOf(502, 503, 504, 505, 506, 508, 513, 517, 521, 78)
 
     /**
      * Esconjurar solo sirve contra no muertos que no son jefes. Magnus pega a todos (v1.217: motor del juego, `magnusNaoFerePuro` en

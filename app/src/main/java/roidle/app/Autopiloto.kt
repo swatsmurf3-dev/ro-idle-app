@@ -103,7 +103,8 @@ object Autopiloto {
     private fun perfilPrincipal(yo: roidle.nucleo.Luchador) = roidle.nucleo.PerfilDeCombate(nombrePrincipal().ifBlank { "principal" }, Registro.clase, yo.nivel, yo.atributos, yo.hpMax, yo.armaTipo,
         Registro.skills.associate { it.id to it.nivel }, apoyosDe(Registro.skills), Registro.skills.associate { it.id to it.nombre }, buildId = build?.id, ataquesDelJuego = Registro.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
         soloGrupo = Registro.skills.filter { it.soloGrupo }.map { it.id }.toSet(),
-        eligeDestinatario = Registro.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), delJuego = Registro.skills.associateBy { it.id })
+        eligeDestinatario = Registro.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), delJuego = Registro.skills.associateBy { it.id },
+        costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(Registro.config))
 
     /** El grupo como lo ve el bot de un personaje, con el papel de cada miembro (por nombre), para dirigir sus buffs. */
     private fun grupoDeApoyo(miembros: List<roidle.nucleo.MiembroDelBot>, asign: Map<String, roidle.nucleo.DecisorDeRoles.Asignacion>, liderExterno: Boolean = false): roidle.nucleo.GrupoDeApoyo? =
@@ -120,7 +121,8 @@ object Autopiloto {
         return roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
             a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
             a.skills.filter { it.soloGrupo }.map { it.id }.toSet(),
-            a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id }) to l
+            a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id },
+            costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(a.config)) to l
     }
 
     /**
@@ -176,7 +178,8 @@ object Autopiloto {
             val l = a.luchador(d) ?: return@mapNotNull null
             Triple(a, roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo, a.skills.associate { it.id to it.nivel },
                 apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
-                a.skills.filter { it.soloGrupo }.map { it.id }.toSet(), a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id }), l)
+                a.skills.filter { it.soloGrupo }.map { it.id }.toSet(), a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id },
+                costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(a.config)), l)
         }
         if (comps.size < 2) return null
         val asign = roidle.nucleo.DecisorDeRoles.asignar(comps.map { it.second })

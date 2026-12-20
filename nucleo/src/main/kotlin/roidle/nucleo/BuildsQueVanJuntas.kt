@@ -189,7 +189,7 @@ object BuildsQueVanJuntas {
         if (municion != null) eq += EnMochila(eq.size + 1, municion, 10, 1000, Municion.RANURA.toLong(), 0)
         val hp = HpDeClase.estimar(clase, nivel, atr.vit).toInt()
         var l = Luchador.armar(nivel, atr, hp, emptyMap(), eq, d, clase, sumarEquipo = true)
-        l = Maestrias.aplicar(l, nv, nv.keys)
+        l = Maestrias.aplicar(l, nv, nv.keys, d)
         val da = nv.filter { (id, n) -> n > 0 && CatalogoDeApoyo.TABLA.containsKey(id) }.mapValues { (id, n) -> Buffs.Dado(n, CatalogoDeApoyo.TABLA.getValue(id).alGrupo) }
         l = Buffs.propios(l, da, emptyMap(), true)
         val arma = l.armaTipo

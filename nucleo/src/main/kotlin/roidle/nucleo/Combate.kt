@@ -293,6 +293,13 @@ data class Luchador(
     val aceleraPct: Int = 0,
     /** Con katar, el golpe de la otra mano: 1 % + 2 % por nivel de Ataque Doble del daño de cada golpe básico (v1.186; wiki de la habilidad). */
     val katarExtra: Double = 0.0,
+    /**
+     * Golpe Trifecta Furiosa (MO_TRIPLEATTACK) a su nivel (v1.303): es pasiva, sale en lugar del golpe normal con [probTriple] y no da
+     * crítico (motor del juego). Antes la medida la usaba como una habilidad que se lanza una y otra vez. Null = no la tiene.
+     */
+    val tripleAtaque: HabilidadOfensiva? = null,
+    /** La probabilidad de [tripleAtaque] en cada golpe normal: 70 % el Monje, 80 % el Maestro y 30 % los demás (motor del juego, `qL`). */
+    val probTriple: Double = 0.0,
     /** Nivel de Aumentar Recuperación de SP: +6 SP y +0,4 % del SP máximo por nivel cada 10 s quieto (v1.186). */
     val nivelRecuperarSp: Int = 0,
     /**
@@ -994,10 +1001,17 @@ object MotorDeCaza {
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %. La esquiva del monstruo es
         // la del motor del juego ([MonstruoInfo.flee]: ×0,8 en casi la mitad; v1.217).
         val pAcierto = clamp(80.0 + yo.hit - m.flee, 5.0, 100.0) / 100.0
-        val porGolpe = pCrit * critico + (1 - pCrit) * pAcierto * normal
+        // Golpe Trifecta Furiosa (v1.303; motor del juego): con su probabilidad sale en lugar del golpe normal (sin crítico, un solo daño
+        // en tres números) y no tarda más que el golpe normal.
+        val triple = yo.tripleAtaque?.takeIf { yo.probTriple > 0 }
+        val pTriple = if (triple != null) yo.probTriple.coerceIn(0.0, 1.0) else 0.0
+        val golpeTriple = triple?.let { h ->
+            golpe(yo, m, t, h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel) * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase)
+        } ?: 0.0
+        val porGolpe = (1 - pTriple) * (pCrit * critico + (1 - pCrit) * pAcierto * normal) + pTriple * pAcierto * golpeTriple
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
-        val pEntra = pCrit + (1 - pCrit) * pAcierto
-        val danoQueEntra = (pCrit * critico + (1 - pCrit) * pAcierto * normal) / max(0.0001, pEntra)
+        val pEntra = (1 - pTriple) * (pCrit + (1 - pCrit) * pAcierto) + pTriple * pAcierto
+        val danoQueEntra = porGolpe / max(0.0001, pEntra)
         val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
         val segundos = golpes * yo.intervaloSeg
         // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).

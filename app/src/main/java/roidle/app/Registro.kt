@@ -248,7 +248,7 @@ object Registro {
         val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
             .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados)
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
-        return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config))
+        return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos)
             .conAlbum(albumPrincipal)
     }
 

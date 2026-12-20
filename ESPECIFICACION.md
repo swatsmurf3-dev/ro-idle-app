@@ -12223,3 +12223,178 @@ Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `
   - la app: 122 pruebas (las de las pantallas, `AppRealTest` y las 77 capturas).
 
   Todo bien. `adaptar.py --bajar`: «Nada que adaptar» (la copia de las 12:35 del 19-dic sigue siendo la última).
+
+## Las habilidades como las usa el bot del juego (v1.303, 20-dic-2026)
+
+**Pedido** (Angel): «Sí, ponlo al día tú, revisa que el bot y la aplicación detecten y usen todas las habilidades correctamente».
+
+- Lo primero fue el PR #19 de la sesión automática: con `main` adentro es la v1.302 (la sección anterior), con «Pruebas» bien.
+- Lo segundo es esta versión. Se comparó cómo usa cada habilidad el bot del juego con lo que la app le pone y con cómo la cuenta al medir
+  las builds. Del juego se miró su menú del bot (cliente 2.0.0-20261219115506), su motor y sus notas de parche.
+
+### Cómo las usa el bot del juego
+
+- **Habilidades con costo** (pestaña Apoyo del bot). Son estas:
+  - Berserk, Sacrificio del Mártir, Preservar, Sigilo y Canto de Batalla;
+  - Campo Gravitatorio, Intimidación, Tarot del Destino y Despojo Total;
+  - Kaizel, Eske, Calor Solar, Calor Lunar y Calor Estelar, y los espíritus del Espiritualista.
+
+  Cada una sale solo con su opción encendida, aunque esté en la lista. De fábrica solo están encendidos los espíritus y Kaizel. Con la
+  opción apagada, el menú no la ofrece para el apoyo. En la lista de ataques avisa «Activa la opción de esta habilidad en la pestaña
+  Apoyo».
+- **El arma.** El servidor dice de cada habilidad si sale con el arma que lleva puesta. Si no sale, el menú avisa «No sale con el arma
+  equipada» (nota 1.1.10).
+- **Los combos.** Un combo sale solo justo después del eslabón anterior, y solo si ese eslabón también está en la lista.
+  - El primero del Monje, el Golpe Furioso Cuádruple, nace del Golpe Trifecta Furiosa, que sale del golpe normal: en «Solo habilidades»
+    no sale.
+  - El kit del Maestro encadena Golpe Furioso Cuádruple → Remate Furioso → Combo Demoledor (nota 1.0.12).
+- **El Golpe Trifecta Furiosa es pasivo.** Sale en lugar del golpe normal en el 30 % de los golpes (Monje, 70 %; Maestro, 80 %; motor
+  del juego). No hace crítico (nota 1.0.11) y no tarda más que el golpe normal.
+- **La Acción Triple del Pistolero** sale del kit (nota 1.1.10): rinde menos que la Secuencia Frenética. Con esa aprendida, el menú avisa
+  «Hace menos daño que la Secuencia Frenética y le quita el turno: usa solo la Secuencia Frenética».
+- **El apoyo.** Cada tipo va con su gatillo:
+  - curar al bajar el HP (60 %), los estados y los caídos;
+  - desde la nota 1.1.3, el SP: la Exhalación del Alma como «Intercambio de SP», solo en grupo, al aliado bajo el 30 % con tu SP sobre
+    el 80 %.
+
+  Los buffs se mantienen, salvo estos:
+  - **Los campos del Sabio** (Volcán, Diluvio, Vendaval y Área de Protección) gastan gemas y van «Contra MVP». En los tres de elemento,
+    el menú también deja «Quieto luchando hace 5 s» y que salgan solo con el elemento correcto.
+  - **El Ocultamiento** va «Solo entre objetivos», para llegar al siguiente sin que lo ataquen. La otra opción es «Siempre que falte».
+
+### Lo que hacía mal la app y cómo queda
+
+- **Las habilidades con costo** (`HabilidadesDeCosto`, nuevo). La app no miraba las opciones, y pasaba esto:
+  - ponía Intimidación, Tarot del Destino, Despojo Total, Calor, Eske o Campo Gravitatorio en las listas de ataque, y no salían;
+  - dejaba fuera de su apoyo Berserk, Sacrificio del Mártir y Sigilo aunque los encendieras.
+
+  Ahora lee las opciones de la config (`transclasses`, como el juego: lo de fábrica y encima lo de la config):
+  - con la opción apagada, no la pone ni de ataque (`HabilidadesPorMonstruo.permitida`) ni de apoyo (`ConfigDeRol.apoyos`);
+  - con la opción encendida, la pone como la pondría el menú;
+  - si la config tiene una con la opción apagada, la app avisa «activa la opción de esta habilidad en la pestaña Apoyo (Habilidades con
+    costo)».
+
+  Las opciones no las enciende la app: las de costo gastan HP, gemas o zeny, y las enciendes tú.
+- **El arma** (`SkillDelBot.armaNoSirve`). La app comparaba el tipo de arma con la lista de la habilidad, y con el arma «Unknown» la daba
+  por buena. Ahora también lee lo que calcula el servidor con el arma de verdad. Si no sale, la habilidad no va a las listas y el aviso
+  dice «no sale con el arma equipada».
+- **Los combos** (`ConfigDeRol.conCombos`). Antes la app ponía el Golpe Furioso Cuádruple del Monje y nunca lo que sigue. Ahora, detrás
+  de cada eslabón que queda en una lista (la general y las de cada monstruo), pone el combo siguiente, si cabe en la lista (`siguienteCombo`).
+  - Solo va un combo que cumple todo esto: aprendido, que el servidor lo admite en su bot, no apagado en el bot, con el arma que lleva,
+    sin estado que pedir y con su opción de costo encendida, si tiene.
+  - El orden es el del kit del Maestro: Remate Furioso, Combo Demoledor y, sin este, Puño Glaciar.
+  - Nunca va el Puño Supremo de Asura, que gasta todo el SP.
+
+  Así queda el kit del juego: Golpe Furioso Cuádruple → Remate Furioso → Combo Demoledor.
+
+  Los avisos miran el combo en cada lista donde está, con la general si esa lista la hereda. Antes miraban solo la general.
+- **La Acción Triple** (`ConfigDeRol.tripleNativo`). Con la Secuencia Frenética aprendida, la app ya no la pone en las listas. Si está en
+  la config, avisa con el texto del menú del juego (`AvisosDelBot.rindeMenos`).
+- **El apoyo como lo pone el menú del juego** (`ConfigDeRol.apoyos` y `gatilloDelJuego`):
+  - el tipo `sp` (Exhalación del Alma): solo en grupo, al grupo, con el aliado bajo el 30 % y tu SP sobre el 80 %;
+  - los campos del Sabio, «Contra MVP». Antes iban a «mantener» y gastaban gemas en cada vuelta;
+  - el Ocultamiento, «Solo entre objetivos».
+
+  Lo que elegiste en el menú del juego y la app no decide se queda (`conservarEleccion`):
+  - el gatillo de los campos del Sabio y «solo con el elemento correcto»;
+  - «Siempre que falte» en el Ocultamiento;
+  - los % del intercambio de SP.
+
+  El resumen del apoyo los dice así: «contra MVP», «solo entre objetivos», «intercambio de SP: el aliado bajo el 30 % y tu SP sobre el
+  80 %».
+- **Los nombres en los avisos.** «No va a salir» nombraba la habilidad, el combo y el estado como los manda el servidor, en portugués.
+  Ahora van con el nombre del juego en español (`Recogidas.comoEnElJuego`).
+
+### La medida de las builds
+
+- **El Golpe Trifecta Furiosa** (`Luchador.tripleAtaque`, `Maestrias.aplicar`, `MotorDeCaza.pelea`). Antes se lanzaba como una habilidad
+  más. Ahora es pasivo, como en el motor:
+  - sale en lugar del golpe normal en el 30, 70 u 80 % de los golpes;
+  - lleva su multiplicador del nivel aprendido, con el ajuste de Monje y Maestro;
+  - no hace crítico;
+  - no cuesta SP ni tiempo.
+
+  Así el Monje gana más con la velocidad de ataque.
+- **Lo que no es un golpe** no se lanza en la medida (`ReglasHabilidades.noSonGolpes`):
+  - Revelación: la medida la usaba como golpe de magia contra todos, y en el juego solo hiere a los escondidos;
+  - el Puño Supremo de Asura;
+  - el Remate Furioso, el Puño Glaciar y el Combo Demoledor, que solo salen detrás del eslabón anterior.
+- **El Asalto** pide esconderse, como el Colmillo Sombrío (`ReglasHabilidades.pidenEsconderse`). La medida lo usaba sin esconderse.
+  Ahora la medida y las listas que la app pone en el bot lo tratan como al Colmillo Sombrío: no lo eligen solas.
+- `tiers-de-builds.json`, rehecho con `gradle -p nucleo tiersDeBuilds` (609 s).
+
+### Lo que salió
+
+| | Tiers (firmes) antes | Ahora |
+|---|---|---|
+| Sola | SSS 1 · A 3 · B 5 · C 15 · D 17 · F 13 (39 de 54) | SSS 1 · A 3 · B 4 · C 15 · D 18 · F 13 (38 de 54) |
+| En pareja | SSS 9 · SS 7 · S 13 · A 12 · B 12 · C 1 (48 de 54) | SSS 9 · SS 10 · S 10 · A 13 · B 11 · C 1 (48 de 54) |
+| En grupo | SSS 1 · SS 6 · S 5 · A 3 · B 3 · C 3 · D 6 · F 27 (33 de 54) | SSS 3 · SS 6 · S 5 · A 2 · B 3 · C 2 · D 6 · F 27 (28 de 54) |
+
+**Lo que cambió:**
+
+- **Monje — Combo.** Sigue SSS sola: 694 h hasta el 99 (antes 709 h). Con el Golpe Trifecta Furiosa en cada golpe normal, le conviene
+  más un Bardo que le dé velocidad de ataque:
+  - el mejor Bardo con él es Bardo — AGI/DES, 410 h, que antes era Tambor Ensordecedor con 394 h;
+  - Bardo — Tambor Ensordecedor y Bardo — Percepción Mental bajan en pareja de SSS a SS;
+  - Bardo — Full Bragi baja de SS a S;
+  - Bardo — Full Support defensivo baja de S a A.
+- **Los Sacerdotes.** Sin Revelación, cazan mejor al empezar:
+  - Exorcizar: en pareja de B a SS ≈ y en grupo de C a B;
+  - Apoyo de grupo: en grupo de F a D;
+  - Apoyo de lanzamiento rápido: de 978.198 h a 8.213 h, sigue F sola;
+  - Exorcista: de 8.590 h a 7.754 h.
+- **El Pícaro — Farmeo**, sin el Asalto: de 1.874 h a 1.759 h.
+- **Suben a SSS:**
+  - en grupo: Cruzado — Gran Cruz ≈ y Bardo — AGI/DES ≈, con Bardo — Percepción Mental ≈;
+  - en pareja: Hechicero — Trueno de Jupitel y Superprincipiante — AGI/FUE ≈.
+- **Suben en grupo:** Hechicero — Trueno de Jupitel (de S a SS ≈) y Sacerdote — Batalla crítica (de S a SS ≈).
+
+**Las mejores combinaciones** (lo de la v1.300, rehecho):
+
+- **Pareja:**
+  - Sacerdote — Batalla crítica + Superprincipiante — Mago, 409 h, firme;
+  - Bardo — AGI/DES + Monje — Combo, 410 h, firme;
+  - Bardo — Apoyo con instrumento + Monje — Combo, 415 h, firme;
+  - Sacerdote — Batalla con maza + Cazador — Trampero, 419 h ≈, y aguanta más (53 % de sus mapas, frente al 38 % de la primera).
+- **De a 3:**
+  - Bardo — AGI/DES + Monje — Combo + Superprincipiante — Mago, 262 h ≈;
+  - con Bardo — Apoyo con instrumento, 263 h;
+  - el mejor de antes, Bardo — Tambor Ensordecedor + Sacerdote — Batalla con maza + Hechicero — Trueno de Jupitel, sigue en 267 h y
+    aguanta más: 69 % de sus mapas, frente al 46 % del primero.
+- **De a 4 y de a 5:** como antes, firmes. De a 4, el dúo Percepción Mental + Sacerdote — Batalla con maza + Hechicero — Trueno de
+  Jupitel, 164 h. De a 5, el dúo Percepción Mental + Sacerdote — Batalla crítica + Cruzado — Gran Cruz + Superprincipiante — Mago, 125 h.
+
+### Lo que queda (para Angel)
+
+- **Las opciones de costo, en tus personajes.** La app ya no pone las de costo con la opción apagada, porque así no salen. Ministril —
+  Apoyo con instrumento y Gitana — Híbrida aprenden Tarot del Destino. Para que lo usen, enciende «Tarot» en el bot del juego (Apoyo ›
+  Habilidades con costo), y lo mismo con cualquier otra que quieras que salga.
+- **El Colmillo Sombrío y el Asalto.** El bot del juego se esconde para ellos. Desde la 1.1.18, para el Asalto elige el sitio donde el
+  área pega a más monstruos. Su menú tiene «Colmillo Sombrío hasta el X % de SP» para el Asesino. La app no los elige sola: el Colmillo
+  Sombrío desde que el Asesino pasó 185 s escondido dando Colmillos de nivel 2, y el Asalto desde esta versión. Propuesta: probarlos en
+  vivo con el Pícaro y el Asesino, y que la app los ponga si rinden.
+- **Lo que el menú del juego tiene y la app no usa:**
+  - las condiciones por habilidad (cuántos enemigos, el HP del objetivo);
+  - el apoyo al homúnculo;
+  - la Embestida de Carreta Veloz, que pide el Potenciador de Carreta en el apoyo (ninguna build la usa).
+- **Sin comprobar:** cómo encadena el bot del juego las patadas del Taekwon.
+- **La medida y el Remate Furioso.** La medida cuenta el Golpe Furioso Cuádruple, pero no el Remate Furioso que la app ahora pone detrás.
+  El Monje sería algo mejor de lo que dice.
+
+### Comprobado
+
+- `HabilidadesDelBotV303Test` (núcleo, 13 pruebas):
+  - lo que se lee del servidor;
+  - las opciones de costo, de fábrica y de la config; la de costo apagada no va de ataque;
+  - el arma que no sirve;
+  - los avisos: la opción, la Acción Triple con su nombre en español y los combos lista por lista;
+  - la cadena del Monje y del Maestro, con el tope de la lista y lo apagado;
+  - la Acción Triple con la Secuencia Frenética;
+  - el apoyo de costo, los campos del Sabio, el intercambio de SP solo en grupo y lo que elegiste en el menú;
+  - el Golpe Trifecta Furiosa pasivo contra Bafomé Jr.: el daño por golpe con la fórmula, más de 3 veces el daño y menos de la mitad
+    del tiempo;
+  - lo que no es golpe, fuera de la medida.
+- **En esta sesión:**
+  - el núcleo entero: 247 archivos de prueba, 1.492 pruebas, todas bien, con los tiers rehechos;
+  - la app: 122 pruebas (`AppRealTest` 25, `CapturasTest` 77 y las demás), todas bien.
