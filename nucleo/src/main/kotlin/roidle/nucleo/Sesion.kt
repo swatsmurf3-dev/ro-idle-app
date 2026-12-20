@@ -204,6 +204,23 @@ class Sesion(
     private var regresoPendiente: Pair<String, org.json.JSONObject?>? = null
     private var regresoIntentoEn = 0L
     private var regresoIntentos = 0
+    /** Hay una vuelta a cazar pendiente ([regresoPendiente]): la sesión la reintenta sola (v1.305, para que el autopiloto no la pise). */
+    val vueltaPendiente: Boolean get() = regresoPendiente != null
+
+    /**
+     * Los viajes que no llegaron en 60 s (v1.305), por mapa: cuántos seguidos y el último. Llegar al mapa lo borra. Antes nada lo contaba: el
+     * piloto pedía cada 90 s el viaje a un mapa que no abría para su nivel y la principal se quedaba en la ciudad con el bot apagado.
+     */
+    private val viajesSinLlegar = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+
+    /**
+     * Los mapas a los que el viaje no llegó [VIAJES_SIN_LLEGAR_MAX] veces seguidas, la última hace menos de [SIN_VIAJE_MS] (v1.305): el
+     * piloto de misiones no los pide mientras tanto ([PilotoDeMisiones.mapasSinViaje]). Pasado ese rato se vuelven a probar una vez.
+     */
+    fun mapasSinViaje(): Set<String> {
+        val t = ahora
+        return viajesSinLlegar.filterValues { (n, ultimo) -> n >= VIAJES_SIN_LLEGAR_MAX && t - ultimo < SIN_VIAJE_MS }.keys.toSet()
+    }
     private var encenderTrasGuardar = false
     private var ultimoPedidoDeEstado = 0L
     private val pedidos = HashMap<Int, String>()
@@ -2186,8 +2203,15 @@ class Sesion(
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
                 cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
                     linea("No llegué a $d en 60 s; dejo de esperar ese viaje.")
+                    // Los que no llegan seguidos al mismo mapa (v1.305): al [VIAJES_SIN_LLEGAR_MAX] se deja de pedir un rato. Antes el piloto
+                    // lo pedía cada 90 s para siempre (un mapa que no abría para su nivel) y el bot quedaba apagado en la ciudad.
+                    val n = (viajesSinLlegar[d]?.first ?: 0) + 1
+                    viajesSinLlegar[d] = n to ahora
+                    val sinViaje = n >= VIAJES_SIN_LLEGAR_MAX
+                    if (n == VIAJES_SIN_LLEGAR_MAX)
+                        linea("El viaje a $d no llegó $n veces seguidas: no lo pido más por ${SIN_VIAJE_MS / 60_000} min (el piloto sigue con otra cosa o el autopiloto elige el mapa).")
                     // Si era volver a cazar tras un mandado, se reintenta más tarde (si no, se quedaba en la ciudad).
-                    if (regresoPendiente == null && esMapaDeCaza?.invoke(d) != false && d != mapaSinExtension()) {
+                    if (!sinViaje && regresoPendiente == null && esMapaDeCaza?.invoke(d) != false && d != mapaSinExtension()) {
                         regresoPendiente = d to configAlLlegar; regresoIntentoEn = ahora; regresoIntentos = 0
                     }
                     cazarAlLlegar = null; configAlLlegar = null
@@ -3898,6 +3922,11 @@ class Sesion(
             linea("No pude volver a $base tras $REGRESOS_MAX intentos; me quedo aquí (el autopiloto o tú eligen el mapa).")
             regresoPendiente = null; regresoIntentos = 0; return
         }
+        // Un mapa al que el viaje ya no llegó varias veces seguidas (v1.305): no se insiste (lo dijo la línea de ese viaje).
+        if (base in mapasSinViaje()) {
+            linea("No vuelvo a $base: el viaje no llegó las últimas ${VIAJES_SIN_LLEGAR_MAX} veces; me quedo aquí (el autopiloto o tú eligen el mapa).")
+            regresoPendiente = null; regresoIntentos = 0; return
+        }
         regresoIntentos++; regresoIntentoEn = ahora
         linea("Vuelvo a cazar a $base: el mandado o el viaje quedó a medias (intento $regresoIntentos).")
         // viajarYCazar suelta la vuelta pendiente (un viaje nuevo manda); esta ES la vuelta: se conserva con su cuenta.
@@ -3910,6 +3939,8 @@ class Sesion(
 
     /** Al entrar o cambiar de mapa: si veníamos a cazar aquí, enciende el bot. */
     private fun llegue() {
+        // Aquí sí se llega (v1.305): los viajes que no llegaron a este mapa se olvidan.
+        viajesSinLlegar.remove(mapaSinExtension())
         val destino = cazarAlLlegar ?: return
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
@@ -4201,6 +4232,13 @@ class Sesion(
 
         /** Intentos de volver a cazar tras un mandado o viaje que quedó a medias. */
         const val REGRESOS_MAX = 5
+
+        /**
+         * Viajes seguidos al mismo mapa que no llegan (v1.305) antes de dejar de pedirlo [SIN_VIAJE_MS]: el piloto de misiones espera lo
+         * de ese mapa ([mapasSinViaje]) y la vuelta pendiente no lo reintenta. Llegar ahí lo borra.
+         */
+        const val VIAJES_SIN_LLEGAR_MAX = 3
+        const val SIN_VIAJE_MS = 30 * 60_000L
 
         /** Lo que el catálogo dice cuando no se puede entrar gratis (con el turno de la fila tampoco: sería con ticket). */
         val SIN_TIEMPO_DE_PRACA = setOf("sem-saldo", "pedir-bilhete", "nivel", "ja-dentro-com-outro", "teto")

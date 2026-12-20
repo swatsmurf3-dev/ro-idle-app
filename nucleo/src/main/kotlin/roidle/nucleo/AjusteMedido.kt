@@ -127,11 +127,42 @@ class MedidorDeCombate {
         return true
     }
 
-    fun aTexto(): String = JSONObject().apply { factores.forEach { (k, v) -> put(k.toString(), v) } }.put("_texto", texto).toString()
+    fun aTexto(): String = JSONObject().apply { factores.forEach { (k, v) -> put(k.toString(), v) } }.put("_texto", texto)
+        .put("_v", VERSION).toString()
+
+    /**
+     * Lo guardado antes de la v1.305 (sin «_v»): el golpe básico de un Monje se pudo medir contra el golpe con la Golpe Trifecta Furiosa
+     * adentro (v1.303), unas 4 veces el golpe normal, y quedó en ×0,50 aunque pegue lo calculado. [revisarBasico] lo suelta.
+     */
+    private var basicoSinRevisar = false
 
     fun desdeTexto(t: String?) {
         val o = t?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
         factores = o.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to o.optDouble(k, 1.0).coerceIn(AjusteMedido.MINIMO, AjusteMedido.MAXIMO) } }.toMap()
         texto = o.optString("_texto")
+        basicoSinRevisar = o.optInt("_v", 0) < VERSION && AjusteMedido.BASICO in factores
+    }
+
+    /**
+     * El golpe básico guardado antes de la v1.305 ([basicoSinRevisar]) en quien tiene la Golpe Trifecta Furiosa ([yo] sin ajuste): se suelta y
+     * se vuelve a medir con la ventana siguiente (v1.305). Draus quedó en «×0,50 (medido 183 contra 820 calculado)»: 820 es el golpe con
+     * la Trifecta adentro; el normal da unos 180. Con ese ×0,50 la app creía que pegaba la mitad y le proponía mapas de nivel 30. true si
+     * cambió (hay que guardarlo).
+     */
+    fun revisarBasico(yo: Luchador): Boolean {
+        if (!basicoSinRevisar) return false
+        basicoSinRevisar = false
+        if (yo.tripleAtaque == null || yo.probTriple <= 0) return false
+        factores = factores - AjusteMedido.BASICO
+        texto = texto.split(" · ").filterNot { it.startsWith("Golpe básico ") }.joinToString(" · ")
+        return true
+    }
+
+    companion object {
+        /**
+         * La versión de lo guardado ([aTexto]), desde la v1.305. Lo de antes (sin «_v») pudo medirse con la v1.303, cuando el golpe básico
+         * calculado traía la Trifecta adentro (desde la v1.304 se compara con el normal).
+         */
+        const val VERSION = 305
     }
 }

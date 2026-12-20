@@ -226,6 +226,23 @@ class PilotoDeMisiones {
     @Volatile var nivelPersonaje = 0
 
     /**
+     * El nivel de quien hace el viaje (v1.305; lo pone el servicio): la principal en su piloto, el acompañante en el suyo. Con el grupo,
+     * [nivelPersonaje] es el del menor y lo que elegiste tú va igual al mapa de la misión aunque no abra para él (el líder entra y el otro
+     * caza donde puede); pero si no abre para quien viaja, el juego no deja ir y el viaje se pedía cada 90 s para siempre, con el bot
+     * apagado en la ciudad (Draus, nivel 59, a Ruande, la cueva del norte (F2), que abre en el 60). Ahí ahora espera, sin el turno. 0 = no se sabe
+     * (como antes).
+     */
+    @Volatile var nivelPropio = 0
+
+    /**
+     * Los mapas a los que el viaje no llega (v1.305; lo pone el servicio con lo que dice la sesión: [Sesion.mapasSinViaje]), por la razón
+     * que sea (nivel, una entrada que el juego no deja, un mapa que ya no existe): lo que se cazaba ahí espera sin el turno mientras la
+     * sesión no lo vuelva a probar ([Sesion.SIN_VIAJE_MS]) y le toca a lo demás (y, si no hay, el autopiloto elige el mapa). Antes el viaje
+     * se pedía cada 90 s sin fin.
+     */
+    @Volatile var mapasSinViaje: Set<String> = emptySet()
+
+    /**
      * Con el grupo, quién tiene [nivelPersonaje] si no es el propio personaje (v1.289; lo pone el servicio): para decir por quién espera un
      * mapa («abre en el nivel 40 y X tiene 39»). Null = el propio, o no se sabe.
      */
@@ -695,7 +712,7 @@ class PilotoDeMisiones {
         if (id == HISTORIA) {
             val r = decidirHistoria(historia, escena, lista, catalogo, mapaActual, ahora)
             if (r == null) { cola.remove(id); esperaDesde -= id; solas -= id; relleno -= id }
-            return protegido(r)
+            return protegido(conViaje(r, "Historia: «${historia?.actual?.titulo ?: (r as? PasoPiloto.Cazar)?.objetivo?.texto ?: ""}»", catalogo, mapaActual))
         }
         val m = lista.misiones.firstOrNull { it.id == id }
         if (m == null) {
@@ -726,7 +743,7 @@ class PilotoDeMisiones {
         // contaba: lo jugabas a mano o estaba desconectado) sale de la cola con las demás de ese mapa: [PlanDeMisiones] elige uno que abre
         // para todos. Antes esperaba 2 min por misión con el turno y el líder seguía ahí, sin el apoyo, que no entraba.
         if (r is PasoPiloto.Esperar && r.sinTurno && id in relleno && m.origen == "jornada") { dejarLaJornada(m, lista, catalogo); return null }
-        return protegido(r)
+        return protegido(conViaje(r, "«${m.nombre}»", catalogo, mapaActual))
     }
 
     /**
@@ -753,6 +770,25 @@ class PilotoDeMisiones {
     /** En qué nivel abre [mapa] si no abre para [nivelPersonaje] (v1.289); null si abre o no se sabe. */
     private fun abreDespues(mapa: String, catalogo: Catalogo?): Int? =
         catalogo?.mapa(mapa.substringBefore('@'))?.nivelQueAbre?.takeIf { nivelPersonaje in 1 until it }
+
+    /**
+     * En qué nivel abre [mapa] si no abre para quien hace el viaje ([nivelPropio], v1.305): ahí el juego no deja ir, lo haya elegido quien
+     * lo haya elegido. Null si abre o si no se sabe (su nivel o el del mapa).
+     */
+    private fun noAbreParaQuienViaja(mapa: String, catalogo: Catalogo?): Int? =
+        catalogo?.mapa(mapa.substringBefore('@'))?.nivelQueAbre?.takeIf { nivelPropio in 1 until it }
+
+    /**
+     * Cazar en un mapa al que el viaje no llega ([mapasSinViaje], v1.305), sin estar ya ahí: espera sin el turno, y le toca a lo demás (si no
+     * hay, el autopiloto elige el mapa). [que] es lo que se caza («Misión» o «Historia: «Paso»»). Lo demás, tal cual.
+     */
+    private fun conViaje(r: PasoPiloto?, que: String, catalogo: Catalogo?, mapaActual: String?): PasoPiloto? {
+        if (r !is PasoPiloto.Cazar) return r
+        val mapa = r.mapa.substringBefore('@')
+        if (mapa !in mapasSinViaje || mapaActual?.substringBefore('@') == mapa) return r
+        val donde = r.objetivo.mapaNombre ?: catalogo?.mapa(mapa)?.nombre ?: mapa
+        return PasoPiloto.Esperar("$que: el viaje a $donde no llegó las últimas veces; sigo con lo demás y lo vuelvo a probar en un rato.", sinTurno = true)
+    }
 
     /**
      * El mapa (su nombre) y su nivel de un objetivo de matar de [m] que no abre para [nivelPersonaje] y cuyo monstruo no vive en otro mapa que
@@ -823,6 +859,12 @@ class PilotoDeMisiones {
             if (!tuya) abreDespues(p.mapa, catalogo)?.let { abre ->
                 return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${p.mapaNombre ?: catalogo?.mapa(p.mapa.substringBefore('@'))?.nombre ?: p.mapa} abre en el nivel $abre" +
                     porQuien() + "; sigo cuando abra para todos.", sinTurno = true)
+            }
+            // Ni la que pusiste tú va a un mapa que no abre para quien viaja (v1.305): el juego no deja ir y el viaje se pedía cada 90 s,
+            // con el bot apagado en la ciudad. Espera sin el turno.
+            noAbreParaQuienViaja(p.mapa, catalogo)?.let { abre ->
+                return PasoPiloto.Esperar("Historia: «${p.titulo}»: ${p.mapaNombre ?: catalogo?.mapa(p.mapa.substringBefore('@'))?.nombre ?: p.mapa} abre en el nivel $abre" +
+                    " y tengo $nivelPropio; sigo cuando llegue (antes el juego no deja viajar ahí).", sinTurno = true)
             }
             // Con partes (cazar a varios monstruos), a quién atacar sale de las que faltan (v1.214): sus nombres, no el título del paso.
             val faltan = p.partes.filter { !it.completa && it.rotulo.isNotBlank() }
@@ -941,6 +983,13 @@ class PilotoDeMisiones {
             if (sola && !delGrupo(m)) abreDespues(mapa, catalogo)?.let { abre ->
                 return PasoPiloto.Esperar("«${m.nombre}»: ${obj.mapaNombre ?: catalogo?.mapa(mapa)?.nombre ?: mapa} abre en el nivel $abre" + porQuien() +
                     "; la sigo cuando abra para todos.", sinTurno = true)
+            }
+            // Ni lo que elegiste tú, ni lo del grupo, va a un mapa que no abre para quien viaja (v1.305): el juego no deja ir, el viaje se
+            // pedía cada 90 s para siempre y el bot quedaba apagado en la ciudad. Espera sin el turno: le toca a lo demás y, si no hay, el
+            // autopiloto elige dónde cazar mientras tanto.
+            noAbreParaQuienViaja(mapa, catalogo)?.let { abre ->
+                return PasoPiloto.Esperar("«${m.nombre}»: ${obj.mapaNombre ?: catalogo?.mapa(mapa)?.nombre ?: mapa} abre en el nivel $abre y tengo $nivelPropio; " +
+                    "la sigo cuando llegue (antes el juego no deja viajar ahí).", sinTurno = true)
             }
             val (atacar, ignorar) = LectorDeMisiones.aQuienAtacar(obj, catalogo)
             // Sin el mapa en el catálogo no se sabe quién hay: null = no se toca lo que ignoras.

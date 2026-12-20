@@ -1187,9 +1187,12 @@ object Autopiloto {
         // Con el piloto del pase de batalla, el mapa lo decide él.
         // Si alguien del grupo no puede entrar al mapa donde estás (abre por encima de su nivel), no se espera a terminar de explorarlo.
         val cerradoParaAlguien = mapa.isNotBlank() && !roidle.nucleo.AccesoDelGrupo.entran(mapa, acceso, d, cat)
-        if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
+        // En una ciudad (v1.305) no se caza: lo que se esté midiendo no cuenta ([paradaEnCiudad] decide si va ya).
+        val enCiudad = esCiudad(mapa)
+        if (dm != null && dm.mapa != mapa && !enPiloto && (!explorandoTodavia || cerradoParaAlguien || enCiudad) && !Registro.grupoMiembro && Registro.paseObjetivo == null)
             nuevas += Accion.Mapa(dm.mapa, dm.explorar, "Mapa: ${d.mapas[dm.mapa]?.nombre ?: dm.mapa} — " +
-                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · " else "") + dm.razon + notaExp +
+                (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · "
+                else if (enCiudad) "aquí no se caza (es una ciudad) · " else "") + dm.razon + notaExp +
                 (jornadaPrincipal[dm.mapa]?.let { " · ${roidle.nucleo.Jornada.texto(it)}" } ?: "") +
                 // El farmeo de la build solo entra en la cuenta cazando solo (v1.200: en grupo salía en el texto sin haber contado).
                 (rends.takeIf { miembrosGrupo == null }?.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
@@ -1326,13 +1329,16 @@ object Autopiloto {
         Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
         if (conPrincipal) Registro.luchadorSinAjuste()?.let { yo ->
             val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
+            // El golpe básico de un Monje guardado antes de la v1.305 se vuelve a medir (pudo medirse contra el golpe con la Trifecta).
+            val revisado = Registro.medidor.revisarBasico(yo)
+            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre) || revisado)
                 alGuardarMedidor?.invoke(Registro.nombrePersonaje, Registro.medidor)
         }
         for (a in Acompanantes.cazando()) {
             val yo = a.luchadorSinAjuste(d) ?: continue
             val evitar = a.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) })
+            val revisado = a.medidor.revisarBasico(yo)
+            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) } || revisado)
                 alGuardarMedidor?.invoke(a.nombre, a.medidor)
         }
     }
@@ -1536,10 +1542,11 @@ object Autopiloto {
         if (modo != Modo.AUTO || s.pausadoPorTi || s.enMandado || s.muerto || s.viajando || s.configuracionPendiente ||
             s.pruebaCanalPase || s.turnoDePraca != null || Registro.paseObjetivo != null || !decisionVigente()) return false
         val ahora = System.currentTimeMillis()
+        val enCiudad = paradaEnCiudad(s)
         val a = (if (soloMapa) null else acciones.firstOrNull { it is Accion.Rol && rolSePuedeRepetir(it) }
             ?: acciones.firstOrNull { it is Accion.Pociones && pocionesSePuedenRepetir(it) })
             ?: acciones.firstOrNull { !soloCombate && it is Accion.Mapa && !Registro.grupoMiembro &&
-                !Registro.piloto.activo && (it.urgente || (mapaFijado == null && ahora - ultimoCambioDeMapa > 30 * 60_000)) }
+                !Registro.piloto.activo && (it.urgente || enCiudad || (mapaFijado == null && ahora - ultimoCambioDeMapa > 30 * 60_000)) }
             ?: return false
         // Un cambio urgente (el mapa fijado ya no sirve: muere, no rinde) suelta el mapa que elegiste (lo hace [hacer] al viajar: si
         // ahora no puede, sigue fijado).
@@ -1547,8 +1554,28 @@ object Autopiloto {
     }
 
     /** ¿Hay un cambio de mapa que el modo automático haría ahora? (para que vaya antes que otra vuelta de config). */
-    fun mapaPendiente(): Boolean = modo == Modo.AUTO && !Registro.grupoMiembro && !Registro.piloto.activo && Registro.paseObjetivo == null &&
-        acciones.any { it is Accion.Mapa && (it.urgente || (mapaFijado == null && System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000)) }
+    fun mapaPendiente(s: roidle.nucleo.Sesion? = null): Boolean = modo == Modo.AUTO && !Registro.grupoMiembro && !Registro.piloto.activo && Registro.paseObjetivo == null &&
+        acciones.any { it is Accion.Mapa && (it.urgente || (s != null && paradaEnCiudad(s)) ||
+            (mapaFijado == null && System.currentTimeMillis() - ultimoCambioDeMapa > 30 * 60_000)) }
+
+    /**
+     * La principal está parada en una ciudad (v1.305): el bot apagado sin que lo apagaras tú, sin una vuelta pendiente (la sesión la
+     * reintenta sola) y sin un mapa que fijaste. Ahí no se caza: el cambio de mapa del autopiloto va ya, sin los 30 min entre cambios. Antes un
+     * viaje que el juego no dejaba (el piloto la mandaba a un mapa que no abría para su nivel) la dejaba en Kunlun con el bot apagado.
+     */
+    fun paradaEnCiudad(s: roidle.nucleo.Sesion): Boolean =
+        esCiudad(Registro.mapaActual) && Registro.bot?.ligado == false && !s.pausadoPorTi && !s.vueltaPendiente && mapaFijado == null
+
+    /**
+     * [mapa] es una ciudad: lo dice el juego del mapa donde está el bot (`contexto.ehCidade`, lo que el juego usa para no cazar ahí), es una
+     * de las del juego ([roidle.nucleo.Praca.CIUDADES]) o el catálogo del servidor no lo tiene para cazar.
+     */
+    private fun esCiudad(mapa: String): Boolean {
+        if (mapa.isBlank()) return false
+        val base = roidle.nucleo.Lugar.base(mapa)
+        if (Registro.bot?.takeIf { b -> b.mapa?.let { roidle.nucleo.Lugar.base(it) } == base }?.esCiudad == true) return true
+        return base in roidle.nucleo.Praca.CIUDADES || Registro.esMapaDeCaza(mapa) == false
+    }
 
     // Las pociones de la principal que se mandaron y cuántas veces seguidas (las mismas).
     @Volatile private var firmaPociones = ""

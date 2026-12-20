@@ -75,11 +75,18 @@ data class Praca(
         /** El Baú Secreto do Rei Poring: «Use para abrir e ganhar zeny» (la app lo abre; el NPC paga 0). */
         const val BAUL = 9003003
 
-        /** Los mapas de ciudad del juego (mapas.json del cliente, tipo «cidade»): una ciudad nunca es una praça. */
-        val CIUDADES = setOf("alberta", "alberta_in", "aldebaran", "aldeba_in", "alde_alche", "cmd_in01", "comodo", "einbech", "einbroch",
-            "ein_in01", "geffen", "geffen_in", "gef_tower", "hugel", "hu_in01", "in_moc_16", "in_rogue", "izlude", "izlude_in", "job_duncer",
-            "lhz_in02", "lhz_in03", "lighthalzen", "moc_prydb1", "monk_in", "morocc", "morocc_in", "payon", "payon_in01", "payon_in02",
-            "prontera", "prt_cas", "prt_church", "prt_in", "que_ng", "yuno", "yuno_in02")
+        /**
+         * Los mapas de ciudad del juego (mapas.json del cliente, tipo «cidade»): una ciudad nunca es una praça. v1.305: con las 8 ciudades
+         * que el juego abrió el 26-nov (nota 1.0.7: Rachel, Veins, Umbala, Brasilis, Amatsu, Louyang, Ayothaya y Kunlun, con los servicios de
+         * Prontera; el renacimiento puede caer en ellas), Moscovia, Lutie y sus interiores: faltaban 18 y una llegada a Kunlun durante la
+         * visita a la praça contaba como haber entrado.
+         */
+        val CIUDADES = setOf("alberta", "alberta_in", "aldebaran", "aldeba_in", "alde_alche", "amatsu", "ayo_in01", "ayothaya", "brasilis",
+            "cmd_in01", "comodo", "einbech", "einbroch", "ein_in01", "geffen", "geffen_in", "gef_tower", "gonryun", "hugel", "hu_in01",
+            "in_moc_16", "in_orcs01", "in_rogue", "izlude", "izlude_in", "job_duncer", "lhz_in02", "lhz_in03", "lighthalzen", "louyang",
+            "moc_prydb1", "moc_ruins", "monk_in", "morocc", "morocc_in", "moscovia", "mosk_in", "payon", "payon_in01", "payon_in02", "payon_in03",
+            "prontera", "prt_cas", "prt_church", "prt_in", "que_ng", "rachel", "um_in", "umbala", "veins", "xmas", "xmas_in", "yuno",
+            "yuno_in02", "yuno_in03")
 
         /** Lo que el NPC daría por las monedas de la praça que lleva en [mochila]. */
         fun valorMonedas(mochila: List<EnMochila>, datos: DatosDelJuego): Long =

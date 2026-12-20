@@ -12513,3 +12513,88 @@ Lo único mal era la calibración del golpe básico, corregida arriba.
 - **En «Pruebas»**: el núcleo, la app (125 pruebas, todas bien), las capturas y el APK final. La primera vez falló la prueba del
   acompañante: corre en el hilo de la pantalla, donde la traducción del juego no espera a estar leída, y salía «Ráfaga de Flechas». En el
   teléfono lo que manda el servidor llega fuera de ese hilo y sí espera; la prueba ahora la lee antes.
+
+## El bot del Monje, parado en Kunlun (v1.305, 20-dic-2026)
+
+**Pedido** (Angel, con el informe de la v291 de Releases, que es la v1.304): «Revisa a fondo por qué el bot del monje se ha estado parando
+solo».
+
+### Lo que mostró el informe
+
+- Draus: «Viajando · gonryun», «Conectado en el mapa · Bot apagado · mapa gonryun» y «11 min conectada · 0 monstruos».
+- «Mapa: convendría Campo de Amatsu (01), pero el piloto de misiones decide el mapa mientras está activo».
+- «Ignorados · Draus: Ruande, la cueva del norte (F2): el bot también mata a Kaho y Sea Otter»: lo que cazaba el piloto estaba en Ruande (F2).
+- «Daño medido: … Golpe básico ×0,50 (medido 183 contra 820 calculado)».
+
+### Por qué se paraba
+
+1. El piloto de misiones mandaba a Draus (nivel 59) a Ruande, la cueva del norte (F2), que abre en el nivel 60 (ahí solo viven el Stalactic
+   Golem, Kaho y Sea Otter). Era una misión que elegiste tú, la Historia que pusiste o una del grupo. Desde la v1.289, lo que eliges va al
+   mapa de la misión aunque no abra para el de menor nivel del grupo, para que el líder entre; pero ahí no abría ni para quien viajaba.
+2. El juego no deja viajar a un mapa que no abre para tu nivel (el cliente lo marca «Abre no Nv. 60»). La sesión esperaba 60 s, escribía
+   «No llegué a beach_dun2 en 60 s» y dejaba la vuelta pendiente.
+3. Cada 90 s el piloto volvía a pedir el viaje, sin fin.
+4. Con el piloto «activo», el autopiloto no cambia de mapa, y en una ciudad el bot no se enciende. Draus se quedaba en Kunlun con el bot
+   apagado.
+
+### Lo que cambia
+
+- **El piloto de misiones** (`PilotoDeMisiones.nivelPropio`), con el nivel de quien viaja: la principal en su piloto y cada acompañante en
+  el suyo.
+  - Lo que no abre para quien viaja espera sin el turno, aunque lo hayas elegido tú, sea la Historia que pusiste o sea del grupo:
+    “«Misión»: Ruande, la cueva del norte (F2) abre en el nivel 60 y tengo 59; la sigo cuando llegue (antes el juego no deja viajar ahí).”
+  - Le toca a lo siguiente de la cola. Si no hay nada más, el piloto deja de estar activo y el autopiloto elige el mapa.
+  - Sigue en la cola: al llegar al nivel, va.
+  - Con el grupo, lo que elegiste tú sigue yendo al mapa de la misión si el líder entra aunque otro no (como desde la v1.289).
+- **Los viajes que no llegan** (`Sesion.mapasSinViaje`). Cubre lo que la app no sabe: una entrada que el juego no deja, un mapa que ya no
+  existe.
+  - Si el viaje al mismo mapa no llega en 60 s tres veces seguidas, ese mapa no se pide más por 30 min: «El viaje a X no llegó 3 veces
+    seguidas: no lo pido más por 30 min (…)».
+  - Mientras tanto, el piloto deja esperando lo de ese mapa, sin el turno: «el viaje a X no llegó las últimas veces; sigo con lo demás y lo
+    vuelvo a probar en un rato». La vuelta pendiente tampoco lo reintenta.
+  - Llegar a ese mapa borra la cuenta. Pasados los 30 min se prueba otra vez.
+- **Parada en una ciudad** (`Autopiloto.paradaEnCiudad`).
+  - Es la principal en una ciudad con el bot apagado, sin que lo apagaras tú, sin una vuelta pendiente y sin un mapa que fijaste.
+  - Ahí el cambio de mapa del autopiloto va ya: no espera los 30 min entre cambios ni termina de explorar. Dice «Mapa: X — aquí no se caza
+    (es una ciudad) · …».
+  - Cuenta como ciudad lo que dice el juego del mapa del bot (`contexto.ehCidade`, lo mismo que usa el juego para no cazar), una de las
+    ciudades del juego o un mapa que el catálogo del servidor no tiene para cazar.
+- **Las ciudades** (`Praca.CIUDADES`): ahora las 55 de la wiki del juego.
+  - Faltaban 18, entre ellas las 8 que abrió la nota 1.0.7 (Rachel, Veins, Umbala, Brasilis, Amatsu, Louyang, Ayothaya y Kunlun) y
+    Moscovia.
+  - Una llegada a Kunlun durante la visita a la Plaza de EXP contaba como haber entrado.
+- **El golpe básico guardado** (`MedidorDeCombate.revisarBasico`).
+  - El «×0,50 (medido 183 contra 820 calculado)» es de antes de la v1.304, y lo guardado no se rehacía.
+  - Los 820 son el golpe con la Golpe Trifecta Furiosa adentro, lo que calculaba la v1.303 (con el motor, unos 800 en la Mazmorra de
+    Gonryun).
+  - El golpe normal de Draus da unos 150 a 200 según el mapa: los 183 medidos son eso.
+  - Con ×0,50 la app creía que Draus pegaba la mitad y le convenía un campo más fácil (el Campo de Amatsu (01)).
+  - Ahora lo guardado lleva su versión. El golpe básico guardado antes, en quien tiene la Trifecta, se suelta una vez y se vuelve a medir.
+    Lo demás medido (el daño recibido, las habilidades) se queda.
+
+### Lo que queda (para Angel)
+
+- **Qué misión era.** En la Actividad de Draus, las líneas «No llegué a beach_dun2 en 60 s», «Misión …» o «Viajo a …» lo dicen. Si es una
+  misión que elegiste tú para Ruande (F2), sigue en la lista y va sola cuando Draus llegue al nivel 60.
+- **Por qué estaba en Kunlun** no se ve en el informe (0 muertes hoy). Puede ser el NPC de una misión, la salida de la Plaza de EXP o
+  el renacimiento: desde la nota 1.0.7 puede caer en las ciudades nuevas. Si se repite, el autopiloto lo saca de ahí en la vuelta
+  siguiente (cada 3 min).
+
+### Comprobado
+
+- `BotParadoEnLaCiudadV305Test` (núcleo, 12 pruebas):
+  - lo que elegiste tú, a un mapa que no abre para quien viaja, espera sin el turno y sin frenar al autopiloto, y va al llegar al nivel;
+    sin saber el nivel, como antes;
+  - con el grupo, el líder de nivel 61 va aunque otro tenga 59;
+  - el turno pasa a la misión que sí se puede (la Mazmorra de Gonryun (F2), que abre en el 59);
+  - tampoco va lo que el grupo caza de un acompañante, ni la Historia que pusiste;
+  - un mapa al que el viaje no llega espera, salvo estando ya ahí, y se pide otra vez al volver a probarse;
+  - en la sesión: tres viajes que no llegan dejan de pedirse 30 min, con su línea, y llegar los borra;
+  - las ciudades nuevas, y una llegada a Kunlun durante la visita a la plaza no cuenta como entrar;
+  - el golpe básico de un Monje guardado antes se suelta una vez (el daño recibido se queda) y el de un Cazador no;
+  - el golpe de Draus en la Mazmorra de Gonryun (F2): unos 800 con la Trifecta, unos 180 sin ella.
+- `ParadaEnLaCiudadV305Test` (app, Robolectric, 4 pruebas):
+  - en Kunlun con el bot apagado, el mapa va ya;
+  - con el bot encendido, en un mapa de caza, pausado por ti o con un mapa que fijaste, no;
+  - una ciudad que la app no conoce la dice el juego, pero solo la del mapa del bot.
+- **En esta sesión**, el núcleo entero: 249 archivos de prueba, 1.511 pruebas, todas bien.

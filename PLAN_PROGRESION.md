@@ -467,6 +467,17 @@ Con el próximo diagnóstico confirmar:
       como el Puño en gl_step) y sus habilidades.
     - *Comprobar:* `ArreglosDelInformeV304Test`; en el informe, el factor del golpe básico de Draus cerca de 1 y las flechas de GrinSluner
       cerca de lo que gasta. Detalle en `ESPECIFICACION.md`, sección v1.304.
+45. ✓ v1.305 · **El bot del Monje, parado en Kunlun.** Angel: «Revisa a fondo por qué el bot del monje se ha estado parando solo».
+    - *Evidencia:* Draus (nivel 59) en Kunlun con el bot apagado y 0 monstruos; el piloto de misiones «activo» con lo que cazaba en
+      Ruande, la cueva del norte (F2), que abre en el 60; «Golpe básico ×0,50 (medido 183 contra 820 calculado)».
+    - *Causa:* lo que elegiste tú iba al mapa de la misión aunque no abriera para quien viaja (v1.289); el juego no deja ir, el viaje se
+      pedía cada 90 s y, con el piloto activo, el autopiloto no movía a Draus. El ×0,50 era de antes de la v1.304 (contra el golpe con la
+      Trifecta) y no se rehacía.
+    - *Cómo:* lo que no abre para quien viaja espera sin el turno; tres viajes seguidos que no llegan al mismo mapa dejan de pedirse 30 min;
+      parada en una ciudad con el bot apagado, el autopiloto cambia de mapa ya; las 55 ciudades del juego; el golpe básico guardado antes,
+      en quien tiene la Trifecta, se vuelve a medir.
+    - *Comprobar:* `BotParadoEnLaCiudadV305Test`, `ParadaEnLaCiudadV305Test`; en Actividad, «abre en el nivel 60 y tengo 59» o «El viaje a
+      … no llegó 3 veces seguidas» en vez del bot apagado en la ciudad. Detalle en `ESPECIFICACION.md`, sección v1.305.
 
 ---
 

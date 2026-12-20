@@ -5144,7 +5144,7 @@ class ServicioCaza : Service() {
                     // La vuelta anterior aplicó config: si hay un cambio de mapa pendiente, ahora va él primero (el mapa nuevo trae su
                     // propia config). Antes, una config que cambia en cada vuelta (un apoyo que pausa y reanuda sus ataques según el
                     // SP, una poción que el servidor no conserva) se aplicaba siempre primero y el mapa no cambiaba nunca.
-                    if (vueltasConConfig > 0 && grupoLibre() && Autopiloto.mapaPendiente() && Autopiloto.automatico(s, soloMapa = true)) {
+                    if (vueltasConConfig > 0 && grupoLibre() && Autopiloto.mapaPendiente(s) && Autopiloto.automatico(s, soloMapa = true)) {
                         vueltasConConfig = 0
                         return@ejecutar
                     }
@@ -6044,6 +6044,8 @@ class ServicioCaza : Service() {
         c.pruebaUltimo = ahora
         val lista = a.misiones ?: run { s.pedirMisiones(); return }
         p.nivelPersonaje = s.nivelBaseActual
+        // Viaja ella: lo que no le abre o adonde el viaje no llega, espera (v1.305).
+        p.nivelPropio = s.nivelBaseActual; p.mapasSinViaje = s.mapasSinViaje()
         // Caza sola: los agresivos que le hacen daño y vence no se ignoran (v1.271).
         p.protegerIgnorados = { m, l -> Autopiloto.protegerIgnoradosDe(a, m, l) }
         fun una(clave: String, espera: Long, f: () -> Unit) { if (clave != c.pruebaAccion || ahora - c.pruebaAccionEn > espera) { c.pruebaAccion = clave; c.pruebaAccionEn = ahora; f() } }
@@ -6218,6 +6220,8 @@ class ServicioCaza : Service() {
         planDeMisionesConElGrupo(c, lista, nivelMin, if (lider != null) roidle.nucleo.Lugar.base(lider.sesion.mapaConCanal) else Registro.mapaActual)
         if (p.cola.isEmpty()) { a.pilotoTexto = ""; a.pilotoTextos = emptyMap(); soltarCazas(); return }
         p.nivelPersonaje = nivelMin
+        // Lo caza el grupo con su líder, pero él tiene que estar ahí para que cuente: lo que no le abre a él espera (v1.305).
+        p.nivelPropio = a.nivel?.toInt() ?: s.nivelBaseActual
         p.elDeMenorNivel = if (lider != null) null else elDeMenorNivel(p.nivelPersonaje)
         // Lo caza el grupo con la lista del piloto de la principal (que se protege con todo el grupo, v1.271): aquí no se toca.
         p.protegerIgnorados = null
@@ -6370,6 +6374,8 @@ class ServicioCaza : Service() {
         val lista = if (extra.isEmpty()) propia else propia.copy(misiones = propia.misiones + extra)
         // El mapa de lo que caza tiene que abrirle a él o, llevando un grupo con las suyas conectadas (v1.292), a la de menor nivel del grupo.
         p.nivelPersonaje = if (a.lideraGrupo && seguidoras(c).isNotEmpty()) nivelMinimoDeSuGrupo(c) else a.nivel?.toInt() ?: s.nivelBaseActual
+        // Viaja él: lo que no le abre o adonde el viaje no llega, espera (v1.305).
+        p.nivelPropio = a.nivel?.toInt() ?: s.nivelBaseActual; p.mapasSinViaje = s.mapasSinViaje()
         // Caza solo: los agresivos que le hacen daño y vence no se ignoran (v1.271).
         p.protegerIgnorados = { m, l -> Autopiloto.protegerIgnoradosDe(a, m, l) }
         prepararCompras(p, a)
@@ -6737,6 +6743,10 @@ class ServicioCaza : Service() {
         // caza en otro donde vive el mismo monstruo). Antes solo para los monstruos sin mapa, y con los que estaban cazando en ese momento.
         val conGrupo = Preferencias.grupo(this).activo && ranurasExternas == null
         p.nivelPersonaje = Registro.luchador()?.nivel?.let { yo -> if (conGrupo) Autopiloto.nivelDeAcceso(yo) else yo } ?: 0
+        // Quien viaja es ella (v1.305): un mapa que no le abre a ella, o adonde el viaje no llegó varias veces, espera sin el turno. Antes lo
+        // que elegiste tú iba igual y el viaje se pedía cada 90 s para siempre, con el bot apagado en la ciudad.
+        p.nivelPropio = Registro.luchador()?.nivel ?: 0
+        p.mapasSinViaje = s.mapasSinViaje()
         // Por quién espera un mapa que no abre para todo el grupo (v1.289).
         p.elDeMenorNivel = if (conGrupo) elDeMenorNivel(p.nivelPersonaje) else null
         // Los agresivos que hacen daño y el grupo vence no se ignoran (v1.271): el bot también los mata, para que no se junten.
