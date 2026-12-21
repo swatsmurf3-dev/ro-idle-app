@@ -55,6 +55,9 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   multiplica el acierto; la Hierba Blanca cura 95 (no 145), la Amarilla 48 y las frutas 19; el riesgo simulado toma una poción cada 0,8 s
   (antes, cada 0,5 s); la EXP de clase lleva la Percepción Mental; la observación del combate, llena, deja lugar al mapa más viejo. Los
   tiers de las builds se rehicieron.
+- **v1.314** (21-dic-2026, lo pidió Angel en la sesión): el acompañante que solo apoya ya no sale del grupo por ir a más de 30 niveles por
+  encima de quien lo lleva (el Bardo de 60 con el personaje nuevo): se queda apoyando, salvo que con él adentro los demás dejen de repartir
+  la EXP; no cuenta para el reparto de los demás y el registro ya no dice «renació».
 
 ## Sospechas (para Angel)
 

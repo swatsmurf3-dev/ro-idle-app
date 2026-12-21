@@ -13201,3 +13201,74 @@ cosas a la vez:
 - **En esta sesión**, con `main` adentro: el núcleo entero (257 archivos de prueba, 1.543 pruebas) y la caza (21 pruebas), todo bien.
 - **En «Pruebas»** ([50709909308](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50709909308), sobre `096f6dd`, con `main`
   adentro): el núcleo, la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## Lo que pidió Angel: el Bardo que solo apoya se queda con el personaje nuevo (v1.314, 21-dic-2026)
+
+**Lo que pidió Angel** (en la sesión de la revisión de errores): «Hay un error para mí a como yo lo veo, actualmente cree un personaje
+nuevo y de acompañante le puse al bardo nivel 60, son 60 de diferencia de niveles Pero el objetivo es que lo apoye (sin experiencia
+compartida, que el más nuevo mate y gane exp) hasta tener su nivel..»
+
+### Lo que estaba mal
+
+Desde la v1.200, todo acompañante a más de 30 niveles por encima de quien lleva el grupo salía del grupo y cazaba a su nivel
+(`ApoyoAtrasado.adelantado`), hasta quedar a 14 o menos. Era para la principal renacida: con los altos en el grupo, el grupo bajaba con ella
+a los mapas de nivel 1, ellos mataban todo y ella casi no subía. Pero salía también el que solo apoya, que no mata. Con el personaje nuevo en
+el nivel 1 y el Bardo en el 60, el Bardo se iba a cazar solo y el nuevo se quedaba sin sus canciones. El registro decía, además, que quien
+lleva el grupo «renació» aunque fuera nuevo.
+
+En el juego, con más de 15 niveles de diferencia el grupo no reparte la EXP. La guía «Jogar em grupo» lo dice: «Cada um fica com a EXP do
+que matar», y el cliente: «Quem abate, leva: a experiência inteira vai para quem deu o golpe final». El que solo apoya no mata, así que la
+EXP de lo que mata el nuevo es toda suya.
+
+### Cómo queda
+
+1. **El que solo apoya se queda** (`ApoyoAtrasado.arriba`). A más de 30 niveles por encima de quien lleva el grupo, el que con el grupo solo
+   apoya sigue con el grupo, apoyando, hasta que la principal quede a 14 o menos; desde ahí va con el grupo como cualquiera. El que mata sale
+   como antes.
+2. **Sale si corta el reparto de los demás** (`ApoyoAtrasado.cortaElReparto`). Con «EXP en partes iguales» encendida y dos o más de los
+   demás a 15 niveles o menos entre ellos, con él adentro el juego deja de repartirles la EXP: entonces sale igual, aunque solo apoye. Con la
+   principal sola, o con los demás a más de 15 entre ellos, no hay reparto que cortar y se queda.
+3. **Cuándo solo apoya.** Lo dice lo de la v1.290 (`apoyaConElGrupo`):
+   - «Solo apoyo» encendido en su cuenta;
+   - su papel con el grupo, «solo apoyo»: el Bardo con la build «Full Bragi» o «Full Support defensivo» (y la Bailarina con las suyas de
+     apoyo), y el Acólito y el Sacerdote sin una build de daño;
+   - o lo era al salir del grupo.
+
+   A veces no se sabe todavía: al conectarse no tiene papel; con quien lleva el grupo en su plaza, los papeles se reparten sin ella y el que
+   apoya queda como «apoyo y ataque»; en su prueba de clase caza solo. Mientras tanto, sigue como estaba. Si no, el Bardo de «Full Bragi»
+   sin «Solo apoyo» saldría del grupo cada vez que la principal entra a su plaza.
+4. **No cuenta para el reparto de los demás** (`ApoyoAtrasado.Otro.muyArriba`). Otro de los tuyos al nivel de la principal habría quedado
+   «59 niveles por debajo del más alto del grupo» y habría salido a cazar aparte. Tampoco espera para la Plaza de EXP, como el que caza a su
+   nivel (v1.278): solo entra a sus plazas cuando la principal está en la suya, como todo apoyo.
+5. **Lo que dice el registro:**
+   - al quedarse: «Voy 59 niveles por encima de …, que lleva el grupo (Nv 1), pero solo apoyo: me quedo con el grupo. No mato, y la EXP de
+     lo que mata … es toda suya.»;
+   - el que ya había salido, al volver: «Solo apoyo: vuelvo con el grupo aunque …, que lo lleva, esté 59 niveles por debajo.»;
+   - el que mata, al salir, dice por qué, y que «con «Solo apoyo» me quedo apoyando»;
+   - el que sale por el reparto de los demás: «conmigo en el grupo el juego deja de repartir la EXP entre los demás».
+
+   Ya no dice «renació». La tarjeta del que caza a su nivel dice «a su nivel: quien lleva el grupo va muy abajo».
+
+### Para que el Bardo apoye
+
+- **«Solo apoyo» encendido en el Bardo** (Ajustes › Cuentas y grupos, en la ficha de su cuenta). Sin eso, el Bardo con una build de ataque,
+  o sin build, es «apoyo y ataque»: también mata, se llevaría la EXP de lo que necesita el nuevo y sale del grupo como antes. Con la build
+  «Full Bragi» o «Full Support defensivo» ya es «solo apoyo» sin marcarlo.
+- **«EXP en partes iguales» apagada en ese grupo** (la ficha del grupo, en sus reglas), como lo quiere Angel: «sin experiencia compartida».
+  Encendida, el Bardo se queda igual (con 59 niveles el juego no reparte), pero el líder avisa en el registro cada 5 minutos que «se llevan 59
+  niveles» y propone sacar a uno del grupo. Ese aviso no cambió.
+
+### Comprobado
+
+- `ApoyoDesdeArribaV314Test` (núcleo, 6 pruebas, nueva):
+  - el Bardo de 60 se queda con el nuevo de nivel 1, con la EXP para quien mata y con la EXP repartida; el que había salido vuelve; sigue
+    apoyando hasta quedar a 14;
+  - el que mata sale como antes, y el que deja de solo apoyar también;
+  - sale si con él adentro los demás dejan de repartir la EXP;
+  - sin saber todavía su papel sigue como estaba;
+  - el que apoya desde arriba no cuenta para el reparto de los demás;
+  - la tarjeta ya no dice «renació».
+
+  Con la regla de antes fallan 5 de las 6; la que pasa es la del que mata, que no cambia.
+- `ApoyoAparteV287Test` y `RevisionV200Test`, sin cambios.
+- **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas) y la caza (21 pruebas), todo bien.

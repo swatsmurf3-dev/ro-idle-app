@@ -149,18 +149,22 @@ object ApoyoAtrasado {
     /** Más de esto por debajo del más alto, cualquiera (no solo el apoyo) sube por su cuenta. */
     const val MUY_ATRAS = 30
 
-    /** Otro de tus personajes, para [nivelesDelReparto]: su nivel y si va con el grupo. */
-    data class Otro(val nivel: Int?, val aparte: Boolean = false, val porSuCuenta: Boolean = false, val detenido: Boolean = false)
+    /**
+     * Otro de tus personajes, para [nivelesDelReparto]: su nivel y si va con el grupo. [muyArriba]: va muy por encima de quien lleva el grupo
+     * y sigue con él, apoyando ([Arriba.APOYA]) o sin saberse todavía si mata ([Arriba.ESPERA]), v1.314.
+     */
+    data class Otro(val nivel: Int?, val aparte: Boolean = false, val porSuCuenta: Boolean = false, val detenido: Boolean = false, val muyArriba: Boolean = false)
 
     /**
      * Los niveles con los que el juego mide la regla de los 15 niveles para un acompañante (v1.287): la principal ([principal]) y los otros
      * acompañantes que van con el grupo ([otros], sin él). No cuentan los que ya cazan aparte por el nivel ([Otro.aparte]), los que juegan
      * por su cuenta ([Otro.porSuCuenta]: salen del grupo del juego) ni los desconectados. Antes contaba el que juega por su cuenta: con la
      * principal en 44 y otro por su cuenta en 56, la Acólita de 38, solo apoyo, salía del grupo «18 niveles abajo» (eran 6) y cazaba sola,
-     * atacando.
+     * atacando. Tampoco el que apoya desde muy arriba ([Otro.muyArriba], v1.314): no reparte con nadie, y con él contado los demás, a más de
+     * 30 abajo, salían a cazar aparte.
      */
     fun nivelesDelReparto(principal: Int, otros: List<Otro>): List<Int> =
-        listOf(principal) + otros.filter { !it.aparte && !it.porSuCuenta && !it.detenido }.mapNotNull { it.nivel }
+        listOf(principal) + otros.filter { !it.aparte && !it.porSuCuenta && !it.detenido && !it.muyArriba }.mapNotNull { it.nivel }
 
     /**
      * Por qué caza aparte un acompañante que juega con el grupo (v1.287), para su tarjeta: [estado], lo que hace (seguido del mapa), y
@@ -170,8 +174,8 @@ object ApoyoAtrasado {
     enum class Aparte(val estado: String, val mapa: String) {
         /** Fuera del reparto por el nivel: sube hasta quedar a [VUELVE_A] o menos del más alto. */
         ATRASADO("Sube aparte", "sube aparte por el nivel"),
-        /** Muy por encima de quien lleva el grupo, que renació ([adelantado]). */
-        ADELANTADO("Caza a su nivel", "a su nivel: quien lleva el grupo renació"),
+        /** Muy por encima de quien lleva el grupo, que renació o es nuevo ([adelantado]). */
+        ADELANTADO("Caza a su nivel", "a su nivel: quien lleva el grupo va muy abajo"),
         /** El mapa del grupo no le abre (su nivel no alcanza). */
         MAPA_CERRADO("Caza aparte", "el del grupo no le abre"),
     }
@@ -187,12 +191,59 @@ object ApoyoAtrasado {
     /**
      * Si [nivel] (un acompañante) quedó muy por encima de la principal ([principal]): la principal renació (v1.200). Con ella a más de
      * [MUY_ATRAS] niveles abajo, el grupo bajaba con ella a los mapas de nivel 1 y nadie ganaba nada (sin reparto, los altos matan todo y
-     * ella casi no sube). Caza por su cuenta en su nivel hasta que ella quede a [VUELVE_A] o menos ([estaba]: ya cazaba aparte).
+     * ella casi no sube). Caza por su cuenta en su nivel hasta que ella quede a [VUELVE_A] o menos ([estaba]: ya cazaba aparte). Desde la
+     * v1.314, el que solo apoya se queda ([arriba]): no mata, y la principal se lleva la EXP entera de lo que mata.
      */
     fun adelantado(estaba: Boolean, nivel: Int, principal: Int): Boolean {
         if (nivel <= 0 || principal <= 0) return estaba
         val dif = nivel - principal
         return if (estaba) dif > VUELVE_A else dif > MUY_ATRAS
+    }
+
+    /**
+     * Quien va muy por encima de quien lleva el grupo ([adelantado]) y qué hace (v1.314, [arriba]). Angel: «cree un personaje nuevo y de
+     * acompañante le puse al bardo nivel 60 … el objetivo es que lo apoye (sin experiencia compartida, que el más nuevo mate y gane exp)
+     * hasta tener su nivel». Antes todos salían a cazar a su nivel ([SALE]), también el que solo apoya. El que solo apoya no mata, y sin
+     * reparto la EXP entera va para quien da el golpe final («Quem abate, leva», dice el juego): se queda apoyando ([APOYA]).
+     */
+    enum class Arriba {
+        /** No va tan arriba: va con el grupo como cualquiera. */
+        NO,
+        /**
+         * Todavía no se sabe si con el grupo solo apoya: sin su papel (al conectarse) o con el de quien caza sola (quien lleva el grupo está en
+         * su plaza, o él en su prueba de clase). Sigue con el grupo, como [APOYA], hasta saberlo.
+         */
+        ESPERA,
+        /** Solo apoya: sigue con el grupo. No cuenta para el reparto de los demás ([Otro.muyArriba]). */
+        APOYA,
+        /** Sale del grupo y caza a su nivel hasta quedar a [VUELVE_A] o menos ([adelantado]). */
+        SALE,
+    }
+
+    /**
+     * Qué hace [nivel] (un acompañante) con quien lleva el grupo en [principal] (v1.314, [Arriba]). A más de [MUY_ATRAS] por encima (o, si ya
+     * estaba arriba, [estaba], hasta quedar a [VUELVE_A] o menos): el que con el grupo solo apoya ([soloApoya]; null = todavía no se sabe)
+     * se queda, y el que mata sale. Sale también el que apoya si con él adentro los demás ([delGrupo], sin él) dejan de repartir la EXP
+     * ([cortaElReparto]).
+     */
+    fun arriba(estaba: Arriba, soloApoya: Boolean?, expRepartida: Boolean, nivel: Int, principal: Int, delGrupo: List<Int>): Arriba {
+        if (!adelantado(estaba != Arriba.NO, nivel, principal)) return Arriba.NO
+        if (cortaElReparto(expRepartida, delGrupo)) return Arriba.SALE
+        return when (soloApoya) {
+            true -> Arriba.APOYA
+            false -> Arriba.SALE
+            null -> if (estaba == Arriba.NO) Arriba.ESPERA else estaba
+        }
+    }
+
+    /**
+     * Si con uno más, muy por encima, los de [delGrupo] dejan de repartir la EXP (v1.314): con la EXP repartida ([expRepartida]), dos o más a
+     * [CoordinadorDeGrupo.DIFERENCIA_MAX] niveles o menos entre ellos. Uno solo, o a más de 15 entre ellos, no la reparten igual.
+     */
+    fun cortaElReparto(expRepartida: Boolean, delGrupo: List<Int>): Boolean {
+        if (!expRepartida) return false
+        val n = delGrupo.filter { it > 0 }
+        return n.size >= 2 && n.max() - n.min() <= CoordinadorDeGrupo.DIFERENCIA_MAX
     }
 
     /** Qué parte de los monstruos de [mapa] (sin jefes, por cuántos hay) son no muertos: 0..1. Curar como ataque los hiere. */

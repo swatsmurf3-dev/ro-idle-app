@@ -18,7 +18,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Área | Qué hace solo | Desde |
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
-| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos (cada grupo se crea y se edita en su hoja: nombre, cuentas, líder y reglas; la tarjeta dice cómo se llama en el juego y por qué no se llama como le pusiste; vacío, el de su líder); la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; la líder de cada grupo, lo mismo para todas las de su grupo; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo» | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292, v1.294, v1.301 |
+| Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos (cada grupo se crea y se edita en su hoja: nombre, cuentas, líder y reglas; la tarjeta dice cómo se llama en el juego y por qué no se llama como le pusiste; vacío, el de su líder); la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; la líder de cada grupo, lo mismo para todas las de su grupo; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo»; el que solo apoya se queda con el grupo aunque vaya muy por encima de quien lo lleva | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292, v1.294, v1.301, v1.314 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza), purificación con Dietrich, con su propio reloj | v1.172–181, v1.201 |
@@ -959,6 +959,12 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   - en la medida, el Golpe Trifecta Furiosa pasivo y sin lanzar lo que no es golpe (tiers rehechos).
 
   Detalle en `ESPECIFICACION.md`, sección v1.303.
+- ✓ v1.314 · **10.20 El que solo apoya se queda con el personaje nuevo** (Angel: «de acompañante le puse al bardo nivel 60 […] el objetivo es
+  que lo apoye (sin experiencia compartida, que el más nuevo mate y gane exp) hasta tener su nivel»): a más de 30 niveles por encima de quien
+  lleva el grupo ya no sale el que solo apoya, porque no mata y la EXP de lo que mata el nuevo es toda suya; sale solo si con él adentro los
+  demás dejan de repartir la EXP. No cuenta para el reparto de los demás y el registro ya no dice «renació» (`ApoyoAtrasado.arriba`).
+  *Comprobar:* `ApoyoDesdeArribaV314Test`; en Actividad, «… pero solo apoyo: me quedo con el grupo». Detalle en `ESPECIFICACION.md`,
+  sección v1.314.
 
 ## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
 
