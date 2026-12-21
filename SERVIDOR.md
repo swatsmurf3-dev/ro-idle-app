@@ -38,7 +38,7 @@ Lo gratis para siempre de Oracle («Always Free»), en tu región de inicio:
 
 ## 1. La cuenta
 
-En **oracle.com/cloud/free**, «Comenzar gratis» (*Start for free*). Llena lo que pide:
+En **oracle.com/cloud/free**, el botón para empezar gratis (*Start for free*). Llena lo que pide:
 - país, nombre y correo (llega un enlace para seguir);
 - contraseña;
 - el nombre de la cuenta en la nube;
@@ -62,8 +62,8 @@ formulario puede ir por pasos («Siguiente»).
 - **Nombre:** `roidle`.
 - **Imagen:** «Cambiar imagen» › **Ubuntu** › **Canonical Ubuntu 24.04**, o una más nueva (la 22.04 trae un Java viejo) › «Seleccionar
   imagen».
-- **Unidad** (*shape*): «Cambiar unidad» › **Ampere** › **VM.Standard.A1.Flex** › «Seleccionar unidad».
-  - **1 OCPU** y **1 GB** de memoria.
+- **Unidad** (*shape*): «Cambiar unidad» › **Ampere** › **VM.Standard.A1.Flex**.
+  - Ahí mismo, **1 OCPU** y **1 GB** de memoria, y «Seleccionar unidad».
   - Tiene que llevar la etiqueta *Always Free*.
   - Si dice que la imagen no va con esa unidad, vuelve a «Cambiar imagen» y elige la de Ubuntu 24.04 para ARM (*aarch64*).
 - **Claves SSH:** «Generar un par de claves para mí» › **Guardar clave privada** (*Save Private Key*). Baja un archivo como
