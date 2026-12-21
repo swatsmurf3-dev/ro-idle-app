@@ -1338,7 +1338,7 @@ class AppRealTest {
             nav.cuentas = true; c.refrescarYa(); esperar()
             tocar(act) { descripcion(it) == "Editar Los de Geffen" }
             assertEquals(2, nav.grupoAbierto)
-            // Con la hoja abierta, Lumen pasa al lugar 0 y Arkan al 3, como al reconectar (ServicioCaza.ponerConductoraEnSuLugar).
+            // Con la hoja abierta, Lumen pasa al lugar 0 y Arkan al 3, como al reconectar (Caza.ponerConductoraEnSuLugar).
             Credenciales.intercambiar(ctx, 0, 3)
             Preferencias.guardarReparto(ctx, roidle.nucleo.TusGrupos.intercambiar(reparto(), 0, 3))
             c.refrescarYa(); esperar()

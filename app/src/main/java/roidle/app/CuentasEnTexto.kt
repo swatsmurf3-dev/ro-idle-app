@@ -41,7 +41,7 @@ object CuentasEnTexto {
      * número de espacio); si no, lo que dice el campo (un nombre, un número de espacio o nada).
      */
     private fun nombre(lugar: Int, guardado: String): String {
-        val enJuego = (if (lugar == 0) Registro.nombrePersonaje.takeIf { Registro.activo && ServicioCaza.ranurasIndividuales == null }
+        val enJuego = (if (lugar == 0) Registro.nombrePersonaje.takeIf { Registro.activo && Caza.ranurasIndividuales == null }
             else Acompanantes.de(lugar - 1)?.nombre)?.trim().orEmpty()
         val sirve = enJuego.isNotEmpty() && (guardado.isEmpty() || guardado.toIntOrNull() != null || enJuego.equals(guardado, ignoreCase = true))
         return if (sirve) enJuego else guardado

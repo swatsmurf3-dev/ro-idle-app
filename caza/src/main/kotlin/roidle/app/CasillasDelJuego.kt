@@ -1,6 +1,7 @@
 package roidle.app
 
-import android.content.Context
+import roidle.caza.Almacenes
+import roidle.caza.RedOkHttp
 import roidle.nucleo.FuenteDeCasillas
 import roidle.nucleo.MapaDeCasillas
 import java.io.File
@@ -12,10 +13,10 @@ import java.util.concurrent.Executors
  * lugar que el cliente del navegador (assets.roclassicidle.com.br/data/<mapa>.gat, unos 2 MB) y se
  * guardan compactos en el teléfono (unos 15 KB). La descarga va en su propio hilo.
  */
-class CasillasDelJuego(context: Context, private val red: RedOkHttp) : FuenteDeCasillas {
+class CasillasDelJuego(almacenes: Almacenes, private val red: RedOkHttp) : FuenteDeCasillas {
     companion object { const val RAIZ = "https://assets.roclassicidle.com.br/data/" }
 
-    private val carpeta = File(context.filesDir, "casillas").apply { mkdirs() }
+    private val carpeta = File(almacenes.carpeta, "casillas").apply { mkdirs() }
     private val listos = ConcurrentHashMap<String, MapaDeCasillas>()
     /**
      * Los que no se pudieron bajar: cuándo y cuántas veces seguidas. Se vuelve a probar a los 10 min, 20, 40… (hasta 2 h); el que no existe

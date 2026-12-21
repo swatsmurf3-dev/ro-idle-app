@@ -46,7 +46,8 @@ class EstiloSoloObjetosV312Test {
 
     @Test fun `ningún texto de la app dice «Só itens»`() {
         // Lo que manda el servidor (en portugués) se compara aparte (`PilotoDeMisiones.porElEstilo`); aquí, lo que escribe la app.
-        val raices = listOf(java.io.File("src/main/kotlin"), java.io.File("../app/src/main/java"))
+        // La caza vive en caza/ desde la v1.310 (lo que era ServicioCaza).
+        val raices = listOf(java.io.File("src/main/kotlin"), java.io.File("../app/src/main/java"), java.io.File("../caza/src/main/kotlin"))
         raices.forEach { assertTrue(it.isDirectory, "no encuentro ${it.absolutePath}") }
         val malos = raices.flatMap { r -> r.walkTopDown().filter { it.extension == "kt" }.toList() }.flatMap { f ->
             f.readLines().mapIndexedNotNull { i, l ->

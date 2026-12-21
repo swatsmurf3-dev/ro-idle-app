@@ -1,0 +1,109 @@
+package roidle.caza
+
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.ByteString
+import org.junit.After
+import org.junit.Test
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/**
+ * La conexión con el juego, fuera de Android (v1.307): lo mismo que en el celular contra un servidor de mentira. Lo que llega pasa por el
+ * hilo de la sesión, y el juego ve el Origin y el User-Agent de siempre.
+ */
+class RedOkHttpTest {
+    private val servidor = MockWebServer()
+    private val hilo = Executors.newSingleThreadExecutor { r -> Thread(r, "sesion") }
+    private val avisos = LinkedBlockingQueue<String>()
+
+    @After fun cerrar() {
+        hilo.shutdownNow()
+        servidor.shutdown()
+    }
+
+    private fun aviso(): String = avisos.poll(5, TimeUnit.SECONDS) ?: error("no llegó nada")
+
+    // Los puentes de mentira van aparte: una clase dentro de una prueba con tildes en el nombre no se puede guardar en todos los discos.
+
+    /** El puente del juego de mentira: devuelve lo que le llega y cierra cuando se le pide. */
+    private fun eco() = object : WebSocketListener() {
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            webSocket.send(bytes)
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(code, null)
+        }
+    }
+
+    /** Uno que manda algo apenas se abre. */
+    private fun saluda() = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            webSocket.send(ByteString.of(1))
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(code, null)
+        }
+    }
+
+    private fun red() = RedOkHttp(
+        hilo = hilo,
+        alAbrir = { id -> avisos.add("abrió $id en ${Thread.currentThread().name}") },
+        alRecibir = { id, datos -> avisos.add("recibió $id: ${datos.toList()} en ${Thread.currentThread().name}") },
+        alCerrar = { id, codigo, _ -> avisos.add("cerró $id con $codigo") },
+    )
+
+    @Test fun `abre, manda, recibe y cierra - y todo llega en el hilo de la sesión`() {
+        servidor.enqueue(MockResponse().withWebSocketUpgrade(eco()))
+        val r = red()
+        val id = r.abrir(servidor.url("/").toString().replaceFirst("http", "ws"))
+        assertEquals("abrió $id en sesion", aviso())
+        r.enviar(id, byteArrayOf(0x7d, 0x00, 1))
+        assertEquals("recibió $id: [125, 0, 1] en sesion", aviso())
+        r.cerrar(id)
+        // Una conexión cerrada no manda nada.
+        r.enviar(id, byteArrayOf(1))
+        val pedido = servidor.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("https://play.roclassicidle.com.br", pedido.getHeader("Origin"))
+        assertEquals(BuildConfigLite.agente, pedido.getHeader("User-Agent"))
+        assertTrue(BuildConfigLite.agente.startsWith("RoIdleApp/") && BuildConfigLite.agente.endsWith(" (Android)"))
+    }
+
+    @Test fun `una conexión que no abre avisa el cierre con -1`() {
+        servidor.enqueue(MockResponse().setResponseCode(503))
+        val r = red()
+        val id = r.abrir(servidor.url("/").toString().replaceFirst("http", "ws"))
+        assertEquals("cerró $id con -1", aviso())
+    }
+
+    @Test fun `lee los archivos del juego como texto o binario, y un error es un error`() {
+        servidor.enqueue(MockResponse().setBody("{\"versao\":\"1.2.2\"}"))
+        servidor.enqueue(MockResponse().setBody(okio.Buffer().write(byteArrayOf(1, 2, 3))))
+        servidor.enqueue(MockResponse().setResponseCode(404))
+        val r = red()
+        assertEquals("{\"versao\":\"1.2.2\"}", r.texto(servidor.url("/versao.json").toString()))
+        assertEquals(listOf<Byte>(1, 2, 3), r.bytes(servidor.url("/mapa.gat").toString()).toList())
+        assertFailsWith<IllegalStateException> { r.texto(servidor.url("/no-esta").toString()) }
+        assertEquals(BuildConfigLite.agente, servidor.takeRequest().getHeader("User-Agent"))
+    }
+
+    @Test fun `con el hilo de la sesión apagado, lo que llega se descarta sin error`() {
+        servidor.enqueue(MockResponse().withWebSocketUpgrade(saluda()))
+        val apagado = Executors.newSingleThreadExecutor().also { it.shutdown() }
+        val r = RedOkHttp(apagado, alAbrir = { avisos.add("abrió") }, alRecibir = { _, _ -> avisos.add("recibió") }, alCerrar = { _, _, _ -> })
+        val id = r.abrir(servidor.url("/").toString().replaceFirst("http", "ws"))
+        servidor.takeRequest(5, TimeUnit.SECONDS)
+        Thread.sleep(300)
+        r.cerrar(id)
+        assertTrue(avisos.isEmpty())
+    }
+}

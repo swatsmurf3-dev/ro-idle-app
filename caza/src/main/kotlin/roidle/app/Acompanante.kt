@@ -380,7 +380,7 @@ class Acompanante(val ranura: Int) {
             else -> Unit
         }
         val clave = if (paso == Paso.CAZANDO && botLigado == true && mapa.isNotBlank()) roidle.nucleo.TelemetriaCombate.clave(quien(), mapa, nivel, build?.id, config, skills, mochila) else null
-        telemetria.observar(clave, android.os.SystemClock.elapsedRealtime(), hp, parametros["SP"], estados.keys, e)
+        telemetria.observar(clave, roidle.caza.Plataforma.ahora(), hp, parametros["SP"], estados.keys, e)
         Registro.avisarPantalla()
     }
 

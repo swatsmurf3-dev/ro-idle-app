@@ -12661,6 +12661,290 @@ líder la deja en el grupo (es tuya y está a mano).
 - **En esta sesión**, el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
 - **En «Pruebas»**: el núcleo, la app (con la nueva), las capturas y el APK final, todo bien a la primera.
 
+## La caza sin Android, primer paso: el módulo, la conexión y lo guardado (v1.307, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1», la primera parte del servidor opcional (`PLAN_PROGRESION.md`, fase 11). Antes: «Sigo
+queriendo la opción de poder usar un servidor opcionalmente y verlo en el celular» y «Hazlo con Google cloud».
+
+### Lo que pasaba
+
+- La caza solo compilaba dentro de la app de Android, y el servidor necesita la misma caza, no una copia.
+- No se puede mudar de a un archivo: el servicio, el registro, el autopiloto y lo guardado se usan en círculo. El registro y el autopiloto
+  le preguntan al servicio (`ServicioCaza.sesionDe`, `principalEnPraca`…), y lo guardado (`Preferencias`) lee y escribe el autopiloto.
+- Lo guardado pedía el `Context` de Android en cada una de sus 99 funciones.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app. Es el primer paso para que la caza corra también en el servidor (fase 11.2).
+
+**1. El módulo `caza/`.** Kotlin puro, como `nucleo/`: se compila y se prueba solo (`gradle -p caza test`), y la app lo usa como al núcleo.
+«Pruebas» y «Compilar APK» corren sus pruebas.
+
+**2. La conexión con el juego, en la caza.** `RedOkHttp` (el WebSocket y los archivos del juego) ya no usaba Android: pasa tal cual.
+`BuildConfigLite` también, con la plataforma aparte. En el celular, el juego sigue viendo «RoIdleApp/1.307 (Android)».
+
+**3. Lo guardado, sin Android** (`Guardado` y `Almacenes`, en la caza):
+- `Preferencias` guarda con `Almacenes` en vez del `Context`: 92 de sus 99 funciones. Sus métodos se llaman como los de Android y hacen
+  lo mismo, así que lo que guarda no cambió.
+- **En el celular** (`AlmacenesAndroid`): las mismas SharedPreferences, las mismas claves y la misma carpeta. Al actualizar no se pierde
+  ni se mueve nada.
+- **En el servidor** (`AlmacenesEnArchivos`): un archivo JSON por nombre, con el tipo de cada valor. Se escribe en un archivo aparte y
+  después se pone en su lugar: un corte a mitad de camino deja el de antes. Un archivo que no se puede leer se aparta como `.roto`.
+- La pantalla y el servicio siguen llamando con el `Context`: `PreferenciasConContext.kt` tiene las mismas 87 funciones públicas con el
+  `Context` (las arma un script desde las de `Preferencias`).
+- Siguen con el `Context` las 6 que leen tus cuentas o los interruptores de Ajustes: el reparto de tus grupos, el grupo y «lo que hace solo».
+  Pasan cuando tus cuentas tengan su pieza.
+
+### Lo que sigue (fase 11.1)
+
+1. Tus cuentas (`Credenciales`, cifradas por Android) y el reloj, con sus piezas. El registro, el autopiloto y los acompañantes, sin Android.
+2. El servicio partido en dos: la caza, sin Android, y lo de Android (la notificación, mantenerse despierto, arrancar y parar).
+3. La mudanza de todo eso a `caza/`.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `AlmacenesEnArchivosTest` (caza, 7 pruebas):
+  - lee lo que se escribió, con su tipo, y sin nada da el valor por omisión;
+  - queda en el archivo: abierto otra vez, lo lee igual, y cada nombre tiene el suyo;
+  - como en Android: `remove`, un put de null, `clear` (borra lo que ya estaba, no lo del mismo editor) y el último cambio de cada clave;
+  - leer con otro tipo es un error, como en Android;
+  - un archivo roto se aparta y se empieza de cero, y un nombre con barras no sale de su carpeta.
+- `RedOkHttpTest` (caza, 4 pruebas), contra un puente del juego de mentira:
+  - abre, manda, recibe y cierra, y todo llega en el hilo de la sesión;
+  - el juego ve el Origin y el User-Agent de siempre;
+  - una conexión que no abre avisa el cierre con −1;
+  - lee los archivos del juego como texto o binario, y un error es un error;
+  - con el hilo de la sesión apagado, lo que llega se descarta sin error.
+- `LoGuardadoV307Test` (app, Robolectric, 4 pruebas):
+  - lo que guarda la app queda en las SharedPreferences de antes, con la misma clave, y lo de antes se lee igual;
+  - los archivos sueltos van en la carpeta de la app;
+  - lo que sigue con el `Context` (el reparto de tus grupos) guarda igual;
+  - el servidor guarda igual que el celular: la misma serie de cambios deja lo mismo en los dos.
+- **En esta sesión**, con el SDK de Android bajado aquí por primera vez (`CLAUDE.md`, «Entrega»):
+  - la app compila;
+  - sus 134 pruebas pasan: las 130 de antes, sin tocarlas, y las 4 nuevas;
+  - el APK final se arma;
+  - la caza pasa sus 11 pruebas;
+  - el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
+- **En «Pruebas»**: el núcleo, la caza (su paso nuevo), la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, segundo paso: el reloj, la pantalla y tus cuentas (v1.308, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.307.
+
+### Lo que pasaba
+
+- El registro, el autopiloto y los acompañantes todavía usaban Android en tres cosas:
+  - el reloj (`SystemClock`);
+  - el hilo principal, para avisarle a la pantalla y para no esperar ahí la traducción del juego;
+  - la prioridad de fondo del hilo del autopiloto.
+- Tus cuentas (`Credenciales`) se leían con el `Context`, cifradas por Android. De ellas dependían las 6 funciones de `Preferencias` que
+  seguían con el `Context` (el reparto de tus grupos, el grupo y «lo que hace solo»), los interruptores de Ajustes y los personajes.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app.
+
+**1. El reloj, la pantalla y la prioridad de fondo** (`Plataforma`, en la caza):
+- **En el celular** las pone la app al arrancar, con lo mismo de antes: `SystemClock.elapsedRealtime()`, el hilo principal de Android y la
+  prioridad de fondo de Android. Lo hace `AppRoIdle`, la clase de la app (nueva en el manifiesto), antes que la pantalla y el servicio.
+- **En el servidor**: el reloj de la JVM. No hay pantalla: lo que se le avisa corre en un hilo aparte, de a uno; ahí se podrá publicar el
+  estado en Firebase (fase 11.3). El hilo del autopiloto queda con la prioridad de siempre.
+- El servicio también mide con este reloj (sus 11 usos).
+
+**2. Tus cuentas** (`Almacenes.secreto`):
+- `Credenciales` guarda con `Almacenes`. Sus reglas son las mismas en el celular y en el servidor: los 6 lugares, cambiar de lugar dos
+  cuentas con lo suyo, los perfiles de equipo y las cuentas hechas desde la app.
+- **En el celular**, en las preferencias cifradas de siempre. Lo de Android pasó tal cual a `CuentasCifradas`: abrirlas una vez, guardar sin
+  cifrar mientras el almacén de llaves falla y pasarlo a lo cifrado cuando vuelve a andar. Al actualizar no se mueve nada.
+- **En el servidor**, en `secreto/cuentas.json`, aparte de lo demás. Las carpetas y los archivos de `AlmacenesEnArchivos` solo los lee el
+  usuario que corre el programa, como lo privado de Android.
+
+**3. Lo demás, sin Android**: las 99 funciones de `Preferencias`, los interruptores de Ajustes › Lo que hace solo (`LoQueHaceLaApp`), los
+personajes (`Personajes.kt`) y las casillas de los mapas (`CasillasDelJuego`). Con eso, el registro, el autopiloto, los acompañantes y el
+farmeo de equipo ya no usan nada de Android. Solo queda el servicio (`ServicioCaza`), que es lo siguiente.
+
+**4. Las funciones con el `Context`**, para la pantalla, las escribe una herramienta nueva: `herramientas/con-context.py`. Quedan 95 en
+`PreferenciasConContext.kt` y 36 en `CredencialesConContext.kt`. Al agregar una función que guarda, se vuelve a correr.
+
+### Lo que sigue (fase 11.1)
+
+1. El servicio partido en dos: la caza, sin Android, y lo de Android (la notificación, mantenerse despierto, arrancar y parar, la
+   actualización de la app).
+2. La mudanza de todo eso a `caza/`.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `PlataformaTest` (caza, 4 pruebas):
+  - el reloj avanza y no vuelve atrás;
+  - sin pantalla, lo avisado corre después, de a uno, en orden y en su hilo;
+  - ahí se puede esperar lo lento.
+- `AlmacenesEnArchivosTest` (caza, 2 pruebas nuevas): tus cuentas van aparte y quedan al volver a abrir; lo guardado solo lo lee su usuario.
+- `PiezasV308Test` (app, Robolectric, 6 pruebas):
+  - la app de Android le da a la caza el reloj de siempre y su hilo principal al arrancar;
+  - lo que se le manda a la pantalla corre en el hilo principal cuando le toca;
+  - el registro le avisa a la pantalla como antes: una vez, a los 400 ms;
+  - tus cuentas por su pieza son las mismas que con el `Context`, en el mismo lugar de antes;
+  - el servidor guarda tus cuentas con las mismas reglas: guardar, fijar un mapa, «solo apoyo» y cambiar de lugar dejan lo mismo que en el
+    celular;
+  - tus grupos en el servidor: el reparto, el grupo y los interruptores, con sus cuentas.
+- **En esta sesión**:
+  - la app compila;
+  - sus 140 pruebas pasan: las 134 de antes, sin tocarlas, y las 6 nuevas;
+  - el APK final se arma;
+  - la caza pasa sus 17 pruebas.
+- **En «Pruebas»**: el núcleo, la caza, la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, tercer paso: el servicio partido en dos (v1.309, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.308.
+
+### Lo que pasaba
+
+- El servicio (`ServicioCaza`, 7.800 líneas) era dos cosas a la vez:
+  - la caza: conecta tus cuentas y lleva el autopiloto, las misiones, la tienda y el refino;
+  - el servicio de Android: la notificación fija, los avisos, el wake lock, arrancar y parar con lo que pide la pantalla, las versiones
+    nuevas de la app y las alertas de Ajustes › Seguridad.
+- Desde la v1.308 era lo único con Android que quedaba entre lo que se muda a `caza/`.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app.
+
+**1. La caza** (`Caza`, todavía en la app): es lo que era `ServicioCaza`, sin lo de Android y con lo que hace igual (el mismo archivo,
+renombrado).
+- Guarda con sus almacenes, como el resto desde la v1.308: sus 11 `getSharedPreferences` son ahora `guardado(…)`.
+- Quien la corre la maneja con 4 órdenes:
+  - `arrancarSiNoAnda`: conecta tus cuentas, con el líder en el navegador si lo hay;
+  - `detenerPorTi`: la detiene, y una versión nueva que se instale después no vuelve a conectar sola (v1.211);
+  - `reacomodar`: cambiaste tus grupos (v1.292);
+  - `alCerrar`: Android o el programa la cierran.
+- La pantalla le habla como siempre: `Caza.irDeCompras()`, `Caza.pilotear()`… (antes, `ServicioCaza.…`).
+
+**2. Su lado** (`LadoDeLaCaza`, en la caza): las 6 cosas que la caza le pide a quien la corre.
+- La notificación fija con el estado (false si Android no deja ponerla en primer plano, v1.211).
+- Los avisos (la muerte, el peso, las misiones, Seguridad…); el registro de cada uno lo anota la caza.
+- Mantenerse despierta.
+- Terminar.
+- Cada minuto, las versiones nuevas de la app (con «Actualizar sola», en un momento tranquilo, v1.204).
+- Las alertas de una cuenta (Ajustes › Seguridad, v1.267).
+
+Dónde corre:
+- **En el celular** lo da el servicio de Android (`ServicioCaza`, ahora de 193 líneas): lo mismo que antes, con los mismos textos,
+  canales y números de aviso.
+- **En el servidor** lo dará su programa (fase 11.2): sin notificación ni wake lock; los avisos irán a Firebase (fase 11.3).
+
+**3. El servicio de Android** recibe lo de siempre:
+- «Conectar», con el líder en el navegador si lo pediste o si Android lo reinició;
+- «Detener», desde la notificación;
+- el cambio de tus grupos;
+- el cierre de Android.
+
+Lo que hace la pantalla para arrancarlo (`ServicioCaza.volverAlAutomatico` y `ServicioCaza.reacomodar`) se queda con él.
+
+### Lo que sigue (fase 11.1)
+
+- La mudanza a `caza/`. Se mudan juntos, porque se usan entre ellos: la caza, el registro, el autopiloto, los acompañantes, el farmeo de
+  equipo, los personajes, lo que hace solo, lo guardado y tus cuentas.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `ServicioPartidoV309Test` (app, Robolectric, 4 pruebas):
+  - la caza se detiene sin Android, con los almacenes del servidor (archivos) y un lado de mentira:
+    - «Detener» guarda que no vuelva a conectar sola;
+    - le pide a su lado dormir y terminar;
+    - deja el registro detenido «por ti»;
+    - cerrarla ya parada no pide nada más;
+  - «Detener» de la notificación detiene la caza y cierra el servicio, como antes;
+  - lo que la caza le pide a Android:
+    - la notificación fija con su texto y «Detener»;
+    - un aviso con su número;
+    - el wake lock que se toma y se suelta;
+    - terminar;
+  - sin la caza andando, cambiar tus grupos no despierta al servicio.
+- **En esta sesión**:
+  - la app compila;
+  - sus 144 pruebas pasan: las 140 de antes, sin tocarlas, y las 4 nuevas;
+  - el APK final se arma;
+  - la caza pasa sus 17 pruebas.
+- **En «Pruebas»**: el núcleo, la caza, la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, cuarto paso: la mudanza a `caza/` (v1.310, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.309 y termina la 11.1.
+
+### Lo que pasaba
+
+- Desde la v1.309, la caza y lo que usa ya no usaban Android, pero seguían dentro de la app. Solo se compilaban con el SDK de Android, y el
+  servidor (fase 11.2) no las podía usar.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app.
+
+**1. La mudanza.** 10 archivos pasan de la app a `caza/` tal cual (`git mv`):
+- la caza (`Caza`), el registro, el autopiloto, los acompañantes y el farmeo de equipo;
+- los personajes, lo que hace solo y las casillas de los mapas;
+- lo guardado (`Preferencias`) y tus cuentas (`Credenciales`).
+
+Con lo de las versiones anteriores (la conexión, lo guardado en archivos, el reloj y la pantalla, el lado de la caza), `caza/` tiene todo
+lo que conecta y juega tus cuentas.
+- Siguen en su paquete (`roidle.app`): la pantalla los usa igual y las pruebas de la app no cambian.
+- Dos funciones del registro que usan las pruebas (`olvidarUltimas` y `automatismoDe`) dejan de ser `internal`, porque desde otro módulo no
+  se verían.
+- En la app quedan la pantalla, el servicio de Android (`ServicioCaza`, el lado de la caza en el celular), el cifrado de tus cuentas
+  (`CuentasCifradas`), lo guardado de Android (`AlmacenesAndroid`) y las funciones con el `Context` (`PreferenciasConContext` y
+  `CredencialesConContext`).
+
+**2. La caza se compila y se prueba sin Android**, también en las sesiones de Claude sin el SDK: `gradle -p caza test`.
+- En la JVM, org.json viene de Maven. En el celular sigue el de Android: el APK no trae otro.
+
+**3. Las herramientas**:
+- `herramientas/adaptar.py` también busca en `caza/` dónde la app usa cada acción, tipo y paquete del protocolo; si no, no vería la caza.
+  Además, `--pruebas` corre las de la caza con las del núcleo.
+- `herramientas/con-context.py` lee lo guardado y tus cuentas desde `caza/`.
+- `CLAUDE.md` dice que la caza se prueba sin el SDK, y la sesión automática la prueba con `--pruebas`.
+
+### Lo que sigue (fase 11.2)
+
+- El programa del servidor (`servidor/`): un `.jar` sin pantalla que corre la caza con `AlmacenesEnArchivos` y su propio lado
+  (`LadoDeLaCaza`), sin notificación ni wake lock y con su registro en un archivo. Con la red de mentira se miden las 4 cuentas juntas y la
+  memoria que usan.
+- Una diferencia que ya se conoce: el org.json de Maven no guarda el orden de las claves, y el de Android sí. En la caza solo se nota en el
+  texto del almacén, donde dos objetos con la misma cantidad pueden salir en otro orden.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `LaCazaEnLaJvmTest` (caza, en la JVM y sin Android, 4 pruebas):
+  - aquí no hay Android: la caza usa sus piezas de la JVM (el reloj y la pantalla);
+  - la caza se detiene en la JVM: lo guarda en sus archivos y le pide a su lado dormir y terminar;
+  - el registro le avisa a quien lo mira en el hilo de la pantalla: una vez, a los 400 ms;
+  - tus cuentas y tus grupos en archivos quedan al volver a abrir el programa: el lugar de cada cuenta, el mapa fijado, el reparto, el
+    grupo y los interruptores.
+- `adaptar.py --pruebas`: 254 archivos de prueba y 1.537 pruebas (las del núcleo y las de la caza), todas bien, en 99 s.
+- **En esta sesión**:
+  - la caza compila sola, sin el SDK de Android, y pasa sus 21 pruebas: las 17 de antes y las 4 nuevas;
+  - la app compila con la caza mudada y sus 144 pruebas pasan, sin tocarlas;
+  - el APK final se arma, con la caza adentro y sin otro org.json.
+- **En «Pruebas»**: el núcleo, la caza (con la caza entera y sus pruebas nuevas), la app, las capturas y el APK final, todo bien a la
+  primera.
+
 ## La revisión de errores: el mantenimiento, las cuentas quitadas y la hoja del grupo (v1.311, 20-dic-2026)
 
 **Pedido** (Angel): «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
@@ -12806,8 +13090,10 @@ los mandados) y 3 (el protocolo), comparando con el cliente del juego (la copia 
 
 **Corrida programada** (la de las 00:26 UTC del 21-dic; «RO Idle · buscar y corregir errores»). Le tocaba el área 4 de la rotación, el
 combate: `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion` y
-`Buffs`. Se comparó con el motor del juego de la copia del 20-dic (`wiki/motor.js.gz` y `wiki/motor-dados.json.gz`). `main` no tenía commits
-nuevos, y «Pruebas» y «Compilar APK» estaban en verde.
+`Buffs`. Se comparó con el motor del juego de la copia del 20-dic (`wiki/motor.js.gz` y `wiki/motor-dados.json.gz`). Al empezar, «Pruebas» y
+«Compilar APK» estaban en verde y `main` no traía código nuevo. Mientras corría, `main` subió de la v1.307 a la v1.310 (la caza sin Android):
+entró en la rama, y la v1.307 y la v1.308 de esta rama pasaron a ser la v1.311 y la v1.312, con sus pruebas. Los textos de «Solo objetos»
+de la v1.312 se pasaron a `caza/` (`Caza.kt`), adonde se mudó `ServicioCaza`, y `EstiloSoloObjetosV312Test` mira también esa carpeta.
 
 ### Lo que estaba mal y cómo queda
 

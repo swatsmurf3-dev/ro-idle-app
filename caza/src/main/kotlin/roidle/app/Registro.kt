@@ -1,7 +1,6 @@
 package roidle.app
 
-import android.os.Handler
-import android.os.Looper
+import roidle.caza.BuildConfigLite
 import org.json.JSONObject
 import roidle.nucleo.Catalogo
 import roidle.nucleo.DatosDelJuego
@@ -168,7 +167,7 @@ object Registro {
     // fuera de ella (lo que llega del servidor), la espera.
     val tr: roidle.nucleo.TraducirServidor by lazy {
         roidle.nucleo.TraducirServidor(datos) {
-            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) roidle.nucleo.CatalogoOficial.siEstaListo() else roidle.nucleo.CatalogoOficial.compartido
+            if (roidle.caza.Plataforma.pantalla.enSuHilo()) roidle.nucleo.CatalogoOficial.siEstaListo() else roidle.nucleo.CatalogoOficial.compartido
         }
     }
 
@@ -699,7 +698,7 @@ object Registro {
      * «Próximas mejoras» (v1.234; [roidle.nucleo.EquipoDeBuild.proximasMejoras]): las 5 que más rinden por zeny, con lo que la forja y el
      * viaje a la tienda ven (su zeny, la reserva, el turno del refino y el límite de cada pieza); lo que cae, al final. null si no hay.
      */
-    private fun proximasMejoras(x: Personaje, r: roidle.nucleo.EquipoDeBuild.Revision, nivel: Int, clase: String?, c: android.content.Context?): String? {
+    private fun proximasMejoras(x: Personaje, r: roidle.nucleo.EquipoDeBuild.Revision, nivel: Int, clase: String?, c: roidle.caza.Almacenes?): String? {
         val z = x.parametro("Zeny")
         val res = z?.let { roidle.nucleo.DirectorDeEquipo.reservaReal(it, Autopiloto.reserva) } ?: 0L
         val apoyo = x.esApoyoPuro()
@@ -723,7 +722,7 @@ object Registro {
      * El panel «Progresión» de un personaje (v1.185): lo siguiente de cada parte de su progreso y qué lo frena, con lo que la app ya
      * calcula (la revisión de la build, la forja, las runas, el Codex, el álbum, la Jornada, el peso). [x]: el principal o un acompañante.
      */
-    fun progresion(x: Personaje, c: android.content.Context? = null): List<Pair<String, String>> {
+    fun progresion(x: Personaje, c: roidle.caza.Almacenes? = null): List<Pair<String, String>> {
         // Lo mismo durante 5 s (la pantalla se repinta seguido; revisar la build y lo que pesa no es gratis).
         val clave = "${x.nombre}|${System.identityHashCode(x.mochila)}|${x.nivel}|${x.claseId}"
         progresionCache[x.nombre]?.let { (cuando, k, l) -> if (k == clave && System.currentTimeMillis() - cuando < 5_000) return l }
@@ -731,7 +730,7 @@ object Registro {
         val nombre = x.nombre
         val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
         val nivel = x.nivel?.toInt() ?: 0
-        val s = ServicioCaza.sesionDe(nombre)
+        val s = Caza.sesionDe(nombre)
         // La clase: lo que dice el cambio de clase; con la 2ª clase, cuándo renace.
         val cambio = cambioDeClase[nombre.lowercase()].orEmpty()
         val real = x.claseId?.let { roidle.nucleo.Trascendidas.nombre(it) }
@@ -790,13 +789,13 @@ object Registro {
 
     /** Lo que dice el medidor del grupo del juego de [nombre] en la sesión de caza de ahora (v1.208); null si no llegó nada. */
     fun medidaDe(nombre: String): String? {
-        val s = ServicioCaza.sesionDe(nombre) ?: return null
+        val s = Caza.sesionDe(nombre) ?: return null
         val m = s.miMedida() ?: return null
         return s.medidor.texto(m, System.currentTimeMillis())
     }
 
     /** Lo que comió y cocinó [nombre] en esta sesión (v1.209); null si todavía nada. */
-    fun cocinaDe(nombre: String): String? = ServicioCaza.sesionDe(nombre)?.cocina?.texto(System.currentTimeMillis(), ::nombreDeCocina)
+    fun cocinaDe(nombre: String): String? = Caza.sesionDe(nombre)?.cocina?.texto(System.currentTimeMillis(), ::nombreDeCocina)
 
     /** El nombre de un objeto de la Culinária (v1.209): el Portátil y el Caseiro no vienen en la lista de objetos de la wiki. */
     fun nombreDeCocina(id: Int): String = datos.objeto(id)?.nombre ?: roidle.nucleo.Culinaria.NOMBRES[id] ?: "objeto $id"
@@ -957,7 +956,7 @@ object Registro {
 
     /**
      * Los atributos cuyas comidas de la Culinária come y cocina (v1.209): los de la última fase de su build que llegan a la mitad del
-     * más alto; sin build, null (todos). Lo mismo para la sesión ([ServicioCaza]) y para las reglas de venta.
+     * más alto; sin build, null (todos). Lo mismo para la sesión ([Caza]) y para las reglas de venta.
      */
     fun comeDeLaCulinaria(build: roidle.nucleo.Build?): Set<String>? = roidle.nucleo.Culinaria.queUsa(build?.fases?.lastOrNull()?.objetivo)
 
@@ -1240,7 +1239,6 @@ object Registro {
 
     private val lineas = ArrayDeque<String>()
     private val hora = SimpleDateFormat("HH:mm:ss", Locale.US)
-    private val principal = Handler(Looper.getMainLooper())
     private var oyente: (() -> Unit)? = null
     /** Se pone desde el hilo del servicio y se suelta en el principal (v1.202: visible entre los dos). */
     @Volatile private var avisoPendiente = false
@@ -1264,14 +1262,14 @@ object Registro {
      */
     private val ultimas = java.util.concurrent.ConcurrentHashMap<String, Ultima>()
     fun ultimaDe(clave: String): Ultima? = ultimas[clave]
-    internal fun olvidarUltimas() = ultimas.clear()
+    fun olvidarUltimas() = ultimas.clear()
 
     /**
      * De qué interruptor es una línea del registro (v1.258) y de quién: «[Bruma] Culinária: como …» es de Bruma (la línea de un
      * acompañante lleva su nombre delante), «Compra [Bruma]: …» también (lo lleva detrás del prefijo); sin nombre, de la principal
      * (null). Devuelve la clave, quién y el texto sin el prefijo; null si no es de ninguno.
      */
-    internal fun automatismoDe(linea: String): Triple<String, String?, String>? {
+    fun automatismoDe(linea: String): Triple<String, String?, String>? {
         var quien: String? = null
         var t = linea
         if (t.startsWith("[")) {
@@ -1348,7 +1346,7 @@ object Registro {
             }
             is Evento.Json -> { anotar("${e.tipo}: ${e.texto.length} caracteres"); return }
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
-            // Lo que el juego dijo de la cuenta (v1.267): lo anota y lo avisa ServicioCaza ([Seguridad]), con quién es.
+            // Lo que el juego dijo de la cuenta (v1.267): lo anota y lo avisa la caza (`Caza`; en el celular, en Ajustes › Seguridad), con quién es.
             is Evento.AlertaDeCuenta -> return
             is Evento.Album -> { if (albumTexto != e.resumen) { albumTexto = e.resumen; anotar(e.resumen) }; return }
             is Evento.MapaActual -> {
@@ -1363,7 +1361,7 @@ object Registro {
             }
             is Evento.Grupo -> grupo = e.estado
             is Evento.Estados -> estados = e.activos
-            is Evento.Codex -> return // lo procesa ServicioCaza (lo usa en los cálculos y lo guarda)
+            is Evento.Codex -> return // lo procesa la caza (`Caza`: lo usa en los cálculos y lo guarda)
             is Evento.Pase -> pase = e.estado
             is Evento.Cupon -> cupones[ficha.substringBefore(" · ").ifBlank { "Tu cuenta" }] = (if (e.ok) "✓ " else "✕ ") + e.texto
             is Evento.CatalogoListo -> catalogo = tr.catalogo(e.catalogo)
@@ -1409,7 +1407,7 @@ object Registro {
             }
         }
         val clave = if (paso == Paso.CAZANDO && bot?.ligado == true && mapaActual.isNotBlank()) roidle.nucleo.TelemetriaCombate.clave(nombrePersonaje, mapaActual, parametros["Nivel base"], Autopiloto.build?.id, config, skills, mochila) else null
-        telemetria.observar(clave, android.os.SystemClock.elapsedRealtime(), parametros["HP"], parametros["SP"], estados.keys, e)
+        telemetria.observar(clave, roidle.caza.Plataforma.ahora(), parametros["HP"], parametros["SP"], estados.keys, e)
         avisar()
     }
 
@@ -1477,7 +1475,7 @@ object Registro {
         appendLine("${paso.texto} · ${bot?.frase() ?: "bot sin datos"} · mapa $mapaActual")
         appendLine(resumenSesion())
         appendLine("Build: ${Autopiloto.build?.nombre ?: "sin build"}")
-        ServicioCaza.sesionDe(nombrePersonaje)?.textoDeEspacios?.let { appendLine(it) }
+        Caza.sesionDe(nombrePersonaje)?.textoDeEspacios?.let { appendLine(it) }
         appendLine("Autopiloto: ${Autopiloto.modo.texto} · progresión de equipo ${if (Autopiloto.progresionEquipo) "activa" else "desactivada"}")
         appendLine(Autopiloto.textoMapa())
         // La Jornada de Midgard (v1.185): lo que falta aquí y los mapas con más EXP pendiente.
@@ -1516,13 +1514,13 @@ object Registro {
             armazemTexto[n]?.let { appendLine("Almacén · $n: $it") }
         }
         // La Culinária de cada conectado (v1.209): lo que comió y cocinó.
-        ServicioCaza.estadoCulinaria().forEach { (n, t) -> appendLine("Cocina · $n: $t") }
-        ServicioCaza.estadoPracas().forEach { (n, t) -> appendLine("Plazas · $n: $t") }
-        ServicioCaza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
-        ServicioCaza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
-        ServicioCaza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
-        ServicioCaza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
-        ServicioCaza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
+        Caza.estadoCulinaria().forEach { (n, t) -> appendLine("Cocina · $n: $t") }
+        Caza.estadoPracas().forEach { (n, t) -> appendLine("Plazas · $n: $t") }
+        Caza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
+        Caza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
+        Caza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
+        Caza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
+        Caza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
         // Lo que se decidió con los agresivos ignorados (v1.271): a quién mata además el bot y de quién cuidarse.
         Autopiloto.ignoradosDecididos.forEach { (clave, t) -> appendLine("Ignorados · ${clave.substringBefore('|')}: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }
@@ -1579,7 +1577,7 @@ object Registro {
                 loQueMasPesa(a.mochila, pesoMaxA) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Peso: lo que más pesa sin venderse: $it") }
             appendLine("Build: ${a.build?.nombre ?: "sin build"}")
             // El espacio de las builds de puntos que usa y el que pide la app (v1.290): el apoyo, el de pelea cuando caza sola.
-            ServicioCaza.sesionDe(a.nombre)?.textoDeEspacios?.let { appendLine(it) }
+            Caza.sesionDe(a.nombre)?.textoDeEspacios?.let { appendLine(it) }
             if (a.medidor.texto.isNotBlank()) appendLine("Daño medido: ${a.medidor.texto}")
             textoRunas(a.mochila) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
             a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
@@ -1638,11 +1636,6 @@ object Registro {
     private fun avisar() {
         if (avisoPendiente) return
         avisoPendiente = true
-        principal.postDelayed({ avisoPendiente = false; oyente?.invoke() }, 400)
+        roidle.caza.Plataforma.pantalla.despues(400) { avisoPendiente = false; oyente?.invoke() }
     }
-}
-
-/** La versión que se muestra, sin depender de BuildConfig (que AGP 8 ya no genera solo). */
-object BuildConfigLite {
-    var version: String = "?"
 }

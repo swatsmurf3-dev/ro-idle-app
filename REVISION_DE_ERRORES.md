@@ -6,7 +6,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `f3e1ed2` (v1.306, 20-dic-2026): los cambios de la v1.300 a la v1.306. El 21-dic no tenía commits nuevos.
+- **`main` revisado hasta:** `f3e1ed2` (v1.306, 20-dic-2026): los cambios de la v1.300 a la v1.306. Durante la corrida de las 00:26 del
+  21-dic, `main` subió de la v1.307 a la v1.310 (la caza sin Android, hasta `1af678b`): entró en la rama sin revisar; la revisa la corrida
+  siguiente.
 - **Próxima área de la rotación:** 5.
 - **Última corrida:** 21-dic-2026, la de las 00:26 UTC (v1.313), con el área 4 (el combate).
 
@@ -27,12 +29,12 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | — |
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | — |
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | — |
-| 12 | El servicio (1) | `ServicioCaza.kt` (hasta la línea 2600) | — |
-| 13 | El servicio (2) | `ServicioCaza.kt` (de la 2600 a la 5200) | — |
-| 14 | El servicio (3) | `ServicioCaza.kt` (desde la 5200) | — |
-| 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp` | — |
-| 16 | El registro y la pantalla | `Registro`, `ControladorUi`, `ui/Modelo` | — |
-| 17 | La app por fuera | `MainActivity`, `Preferencias`, `Credenciales`, `Seguridad`, `Actualizador`, `RedOkHttp`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Personajes`, `Hud` | — |
+| 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | — |
+| 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | — |
+| 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | — |
+| 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | — |
+| 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | — |
+| 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | — |
 | 18 | Las pantallas | `ui/*` | — |
 
 ## Lo corregido
@@ -62,7 +64,7 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   redondear y la de las combinaciones y las etapas, de los redondeados. Con 89,6 puntos una build dice «SS · 90 pts» y una combinación,
   «SSS · 90 pts». Igualarlas cambia letras de la Guía de builds (hay que rehacer `tiers-de-builds.json` y `TiersDeBuildsV298Test`).
 - **El aviso de «Jugar a mano»** (`MainActivity.lideraUnGrupo`, v1.311): con el «líder en navegador», el texto del diálogo cuenta a la cuenta
-  como líder de su grupo aunque el grupo lo lleve el del navegador (`ServicioCaza.liderPedido`). Solo el texto.
+  como líder de su grupo aunque el grupo lo lleve el del navegador (`Caza.liderPedido`, antes en `ServicioCaza`). Solo el texto.
 - **El aviso al cambiarle el nombre a un grupo** (`ControladorUi.guardarGrupo`, v1.311): para decir si el líder lo rehace, compara con los
   personajes escritos en cada cuenta (pueden estar vacíos o ser un número de ranura), no con los nombres que dio el juego. Solo el texto.
 - **Otros rechazos de la entrada** (`Sesion.procesar`, v1.311): el cliente también escucha 0x083e y 0x0b02 (el código en 4 bytes); la app,
@@ -72,7 +74,7 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   peso de cada aparición; `Roles` tiene el 5 fijo como tope.
 - **El límite de 4 cuentas por persona** (v1.312, propuesta): el juego acepta 4 cuentas por persona (misma red o mismo dispositivo, contando
   las que duermen) y cierra las demás con el código 106; la app deja configurar 6. La quinta y la sexta se detienen. Si le tocara a la que
-  lleva el autopiloto, se detendrían todas (`ServicioCaza`: la principal detenida llama a `detenerTodo`). Avisar al pasar de 4, o no
+  lleva el autopiloto, se detendrían todas (`Caza`: la principal detenida llama a `detenerTodo`). Avisar al pasar de 4, o no
   detenerlas todas por un 106, cambia cómo juega: queda para Angel.
 - **El canal en que está la cuenta** (`Sesion.recibirCanales`, `Canales.leer`, v1.312): al entrar a un mapa el juego manda
   `{canaisDe, aqui, de}` (en qué canal estás y de cuántos); su cliente lo muestra en el minimapa («Canal N»). La app solo lee la lista de

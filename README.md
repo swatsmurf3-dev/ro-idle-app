@@ -21,8 +21,10 @@ el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dón
 | Carpeta | Qué |
 |---|---|
 | `nucleo/` | Protocolo y sesión en Kotlin puro, con pruebas: `gradle -p nucleo test` |
-| `app/` | La app Android: pantalla, servicio en primer plano, WebSocket |
+| `caza/` | Lo que conecta y juega las cuentas, sin Android (para el celular y el servidor): la conexión, la caza, el autopiloto, el registro, lo guardado y tus cuentas (v1.310). `gradle -p caza test` |
+| `app/` | La app Android: la pantalla y el servicio en primer plano, que corre la caza en el celular |
 | `herramientas/generar-tamanos.py` | Regenera la tabla de tamaños de paquetes desde el cliente del juego |
+| `herramientas/con-context.py` | Escribe las funciones de lo guardado con el `Context` de Android, para la pantalla (v1.308) |
 | `.github/workflows/build-apk.yml` | Pruebas + APK + Release con cada push a `main` |
 
 Compilar aquí: Java 17 y el SDK de Android (`sdk.dir` en `local.properties`), luego

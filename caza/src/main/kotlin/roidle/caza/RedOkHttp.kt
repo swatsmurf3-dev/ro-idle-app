@@ -1,4 +1,4 @@
-package roidle.app
+package roidle.caza
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * El WebSocket hacia el puente del juego. Todo lo que llega se pasa al hilo de la sesión ([hilo]),
- * para que la sesión nunca se llame desde dos hilos a la vez.
+ * para que la sesión nunca se llame desde dos hilos a la vez. Sin Android desde siempre: en la caza desde la v1.307, para el celular y
+ * el servidor.
  */
 class RedOkHttp(
     private val hilo: Executor,
@@ -59,7 +60,7 @@ class RedOkHttp(
             .url(url)
             // El puente atiende al juego que vive en esta página.
             .header("Origin", "https://play.roclassicidle.com.br")
-            .header("User-Agent", "RoIdleApp/${BuildConfigLite.version} (Android)")
+            .header("User-Agent", BuildConfigLite.agente)
             .build()
         val ws = cliente.newWebSocket(pedido, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -104,7 +105,7 @@ class RedOkHttp(
     }
 
     fun texto(url: String): String {
-        val pedido = Request.Builder().url(url).header("User-Agent", "RoIdleApp/${BuildConfigLite.version} (Android)").build()
+        val pedido = Request.Builder().url(url).header("User-Agent", BuildConfigLite.agente).build()
         clienteArchivos.newCall(pedido).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
             return r.body?.string() ?: ""
@@ -113,7 +114,7 @@ class RedOkHttp(
 
     /** Un archivo binario (los mapas de casillas del juego). */
     fun bytes(url: String): ByteArray {
-        val pedido = Request.Builder().url(url).header("User-Agent", "RoIdleApp/${BuildConfigLite.version} (Android)").build()
+        val pedido = Request.Builder().url(url).header("User-Agent", BuildConfigLite.agente).build()
         clienteBinario.newCall(pedido).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
             return r.body?.bytes() ?: ByteArray(0)
