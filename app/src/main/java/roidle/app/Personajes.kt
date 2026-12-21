@@ -194,7 +194,7 @@ abstract class Personaje {
      */
     private fun paraQue(): String {
         // Sin la principal cazando en la app (desconectada, a mano o líder en el navegador) el piloto no lleva a nadie.
-        if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return ""
+        if (Registro.paso != Paso.CAZANDO || Caza.ranurasIndividuales != null) return ""
         val actual = Registro.pilotoMision ?: return ""
         return when {
             actual.startsWith("grupo:") -> delGrupoEnElPiloto(actual)?.takeIf { it.first == ranura }?.let { " · ${it.second.suyo}" } ?: ""

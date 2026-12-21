@@ -182,8 +182,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** La principal (si va con la app) y los acompañantes conectados o a mano, en el orden de sus ranuras. */
     private fun personajes(): List<Personaje> {
         if (!Registro.activo) return emptyList()
-        val sel = ServicioCaza.ranurasIndividuales
-        val m = ServicioCaza.aMano(act)
+        val sel = Caza.ranurasIndividuales
+        val m = Caza.aMano(act.almacenes)
         val l = ArrayList<Personaje>()
         if (sel == null) l += PersonajePrincipal(act.almacenes)
         val ranuras = (sel ?: Acompanantes.lista.filter { it.paso != Paso.DETENIDO }.map { it.ranura }.toSet()) + m.acompanantes
@@ -199,7 +199,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     private fun armar(): VistaApp {
         val lista = personajes()
-        val m = ServicioCaza.aMano(act)
+        val m = Caza.aMano(act.almacenes)
         compras.clear()
         // Por grupos (v1.292): los de cada grupo, con su líder primero; después las solas (el mismo orden que Ajustes › Cuentas y grupos).
         val orden = parte("el orden de tus grupos", emptyList()) { ordenDeLugares() }
@@ -216,7 +216,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             aMano = parte("lo que juegas a mano", emptyList()) { aManoVista(m) },
             version = BuildConfigLite.version,
             motivoParada = Registro.motivoDeParada,
-            liderEnNavegador = if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
+            liderEnNavegador = if (Caza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
             actualizacion = parte("las actualizaciones", ActualizacionVista()) { Actualizador.vista(act) },
             ahora = parte("lo que hace el grupo", null) { ahora(lista) },
             seguridad = parte("la seguridad", SeguridadVista()) { Seguridad.vista(act) },
@@ -235,7 +235,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val de = " de ${x.quien}"
         val sinMunicion = parte("la munición$de", null) { sinMunicion(x, l) }
         // Sin munición, la compra sola (v1.270): solo si no puede (sin zeny, sin tienda que venda una que sirva) te pide algo.
-        val municionBloqueada = if (sinMunicion != null) ServicioCaza.municionBloqueada(x.ranura) else null
+        val municionBloqueada = if (sinMunicion != null) Caza.municionBloqueada(x.ranura) else null
         val (est, frase) = parte("lo que hace$de", (if (x.paso == Paso.CAZANDO) EstadoPj.CAZANDO else EstadoPj.PAUSA) to x.paso.texto) {
             estadoDe(x, aMano, sinMunicion, municionBloqueada)
         }
@@ -743,7 +743,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /** La cola del piloto de misiones (vacía si la principal no va con la app: sin ella el piloto no lleva a nadie). */
     private fun colaDelPiloto(): List<String> =
-        if (ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) Registro.piloto.cola.toList() else emptyList()
+        if (Caza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) Registro.piloto.cola.toList() else emptyList()
 
     // ── Cada uno por su cuenta (v1.269) ──────────────────────────────────────────────────────────
 
@@ -854,14 +854,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private fun nombreDelLugar(lugar: Int): String {
         val c = Credenciales.cuenta(act, lugar)
         val guardado = c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null }
-        val enJuego = (if (lugar == 0) Registro.nombrePersonaje.takeIf { Registro.activo && ServicioCaza.ranurasIndividuales == null }
+        val enJuego = (if (lugar == 0) Registro.nombrePersonaje.takeIf { Registro.activo && Caza.ranurasIndividuales == null }
             else Acompanantes.de(lugar - 1)?.nombre)?.trim()?.ifBlank { null }?.takeIf { guardado == null || it.equals(guardado, ignoreCase = true) }
         return enJuego ?: guardado ?: c.usuario.trim().ifBlank { "Cuenta ${lugar + 1}" }
     }
 
     /** El líder que juegas en el navegador, si conectaste así (null = no). */
     private fun liderDelNavegador(): String? =
-        if (ServicioCaza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first?.ifBlank { null } ?: "tu líder" else null
+        if (Caza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first?.ifBlank { null } ?: "tu líder" else null
 
     private fun papelDe(x: Personaje): roidle.nucleo.TusGrupos.Papel {
         val (r, cuentas) = repartoAhora()
@@ -973,7 +973,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** « Para eso vuelvo a conectar todas (unos segundos).» si con [r] cambia la cuenta que lleva el autopiloto (y la app está conectada). */
     private fun siReconecta(r: roidle.nucleo.TusGrupos.Reparto, cuentas: List<Int>): String {
         val x = roidle.nucleo.TusGrupos.conductora(r, cuentas)
-        return if (Registro.activo && liderDelNavegador() == null && ServicioCaza.aMano(act).nadie && x != null && x != 0)
+        return if (Registro.activo && liderDelNavegador() == null && Caza.aMano(act.almacenes).nadie && x != null && x != 0)
             " Para eso vuelvo a conectar todas (unos segundos)." else ""
     }
 
@@ -1013,7 +1013,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Preferencias.guardarReparto(act, nuevo)
         // El líder caza: «Solo apoyo» es para las que lo siguen.
         val eraApoyo = Credenciales.soloApoyoDelLugar(act, lugar)
-        if (eraApoyo) { Credenciales.guardarSoloApoyoDelLugar(act, lugar, false); if (lugar > 0) ServicioCaza.actualizarRol(lugar - 1, false) }
+        if (eraApoyo) { Credenciales.guardarSoloApoyoDelLugar(act, lugar, false); if (lugar > 0) Caza.actualizarRol(lugar - 1, false) }
         val extra = siReconecta(nuevo, cuentas)
         alCambiarTusGrupos()
         return "${nombreDelLugar(lugar)} lleva ${roidle.nucleo.TusGrupos.nombre(nuevo, n)}: elige el mapa y arma el grupo; las demás la siguen." +
@@ -1063,7 +1063,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Preferencias.guardarReparto(act, nuevo)
         // El líder caza: «Solo apoyo» es para las que lo siguen.
         val eraApoyo = liderAhora?.takeIf { it != liderAntes && Credenciales.soloApoyoDelLugar(act, it) }
-        if (eraApoyo != null) { Credenciales.guardarSoloApoyoDelLugar(act, eraApoyo, false); if (eraApoyo > 0) ServicioCaza.actualizarRol(eraApoyo - 1, false) }
+        if (eraApoyo != null) { Credenciales.guardarSoloApoyoDelLugar(act, eraApoyo, false); if (eraApoyo > 0) Caza.actualizarRol(eraApoyo - 1, false) }
         val extra = siReconecta(nuevo, cuentas)
         alCambiarTusGrupos()
         if (creado) Registro.anotar("Grupo $n: lo creaste" + (if (nuevo.grupo(n).nombre.isNotEmpty()) " como «${nuevo.grupo(n).nombre}»" else "") + ".")
@@ -1133,7 +1133,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (si && roidle.nucleo.TusGrupos.papel(r, lugar, cuentas) !is roidle.nucleo.TusGrupos.Papel.Sigue) return "«Solo apoyo» es para las que siguen al líder de su grupo."
         if (Credenciales.soloApoyoDelLugar(act, lugar) == si) return null
         Credenciales.guardarSoloApoyoDelLugar(act, lugar, si)
-        if (lugar > 0) ServicioCaza.actualizarRol(lugar - 1, si)
+        if (lugar > 0) Caza.actualizarRol(lugar - 1, si)
         pulso++
         Registro.avisarPantalla()
         refrescarYa()
@@ -1156,7 +1156,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun irAlMapaPropuesto(clave: String): String? {
         val x = personaje(clave) as? PersonajeAcompanante ?: return null
         val m = x.a.mapaPropuesto ?: return "Ya no propone otro mapa."
-        if (!ServicioCaza.irAlMapaPropuesto(x.a.ranura)) return "No está conectado."
+        if (!Caza.irAlMapaPropuesto(x.a.ranura)) return "No está conectado."
         return "${x.quien} va a ${nombreMapa(m) ?: m}."
     }
 
@@ -1165,11 +1165,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val a = (x as? PersonajeAcompanante)?.a
         if (a == null) {
             Registro.piloto.pausado = pausar
-            if (!ServicioCaza.pilotear()) return "Conéctate primero: el piloto trabaja mientras la app está conectada."
+            if (!Caza.pilotear()) return "Conéctate primero: el piloto trabaja mientras la app está conectada."
             Registro.avisarPantalla()
             return if (pausar) "Piloto de misiones en pausa." else "El piloto de misiones sigue."
         }
-        if (!ServicioCaza.pausarPilotoAcompanante(a.ranura, pausar)) return "No está conectado."
+        if (!Caza.pausarPilotoAcompanante(a.ranura, pausar)) return "No está conectado."
         return if (pausar) "El piloto de ${x.quien}, en pausa." else "El piloto de ${x.quien} sigue."
     }
 
@@ -1182,11 +1182,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (a == null) {
             // v1.275: lo que quitas no lo vuelve a tomar solo; lo que pides pasa a ser tuyo (avisa al terminar, y con «Só itens» cambia el estilo).
             if (hacer) { Registro.piloto.agregarPorTi(id); Registro.piloto.pausado = false } else Registro.piloto.quitarPorTi(id)
-            if (!ServicioCaza.pilotear()) return "Conéctate primero: el piloto trabaja mientras la app está conectada."
+            if (!Caza.pilotear()) return "Conéctate primero: el piloto trabaja mientras la app está conectada."
             Registro.avisarPantalla()
             return if (hacer) "El piloto hace $nombre." else "Quitaste $nombre del piloto."
         }
-        if (!ServicioCaza.misionAcompanante(a.ranura, id, hacer)) return "No está conectado."
+        if (!Caza.misionAcompanante(a.ranura, id, hacer)) return "No está conectado."
         return if (hacer) "${x.quien}: su piloto hace $nombre." else "${x.quien}: quitaste $nombre de su piloto."
     }
 
@@ -1344,7 +1344,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // El monstruo que ataca viene con el nombre del servidor («Lobo»): con el del juego en español («Wolf»).
         val frase = bot?.takeIf { x.paso == Paso.CAZANDO && it.ligado != false }
             ?.let { b -> b.copy(objetivo = b.objetivo?.let { o -> Registro.tr.texto(o).ifBlank { o } }).frase() }?.ifBlank { null }
-        val s = if (x.nombre.isNotBlank()) ServicioCaza.sesionDe(x.nombre) else null
+        val s = if (x.nombre.isNotBlank()) Caza.sesionDe(x.nombre) else null
         val l = s?.miMedida()
         if (s != null && l != null) {
             val seg = s.medidor.segundos(l, ahora)
@@ -1369,7 +1369,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * uno va por su cuenta).
      */
     private fun ahora(lista: List<Personaje>): AhoraVista? {
-        if (!Registro.activo || ServicioCaza.ranurasIndividuales != null || Registro.paso != Paso.CAZANDO) return null
+        if (!Registro.activo || Caza.ranurasIndividuales != null || Registro.paso != Paso.CAZANDO) return null
         val principal = lista.firstOrNull { it.ranura == null } ?: return null
         val riesgo = riesgoUi(principal.rendimiento()?.riesgo)
         val mapa = nombreMapa(Registro.mapaActual)
@@ -1544,7 +1544,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun volverAConfigOriginal(clave: String): String? {
         val o = Registro.configOriginal ?: return "No hay una config de antes."
-        if (Registro.paso != Paso.CAZANDO || !ServicioCaza.orden { it.guardarConfig(o) }) return "Primero conéctate y espera a entrar al mapa."
+        if (Registro.paso != Paso.CAZANDO || !Caza.orden { it.guardarConfig(o) }) return "Primero conéctate y espera a entrar al mapa."
         borradores.remove("p")
         return "Vuelvo a la primera config que vio la app."
     }
@@ -1667,7 +1667,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * antes «Cazan en…» parecía de todas).
      */
     private fun estadoMapaBot(): String? {
-        if (ServicioCaza.ranurasIndividuales != null) return null
+        if (Caza.ranurasIndividuales != null) return null
         val l = personajes()
         val x = l.firstOrNull { it.ranura == null } ?: return null
         val aqui = roidle.nucleo.Lugar.base(x.mapa)
@@ -1684,7 +1684,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun hacerPropuesta(clave: String): String? {
         val a = Autopiloto.acciones.firstOrNull { it.clave == clave } ?: run { refrescarYa(); return "Ya no hace falta: el autopiloto lo volvió a calcular." }
-        if (!ServicioCaza.hacer(a)) return "Conéctate primero."
+        if (!Caza.hacer(a)) return "Conéctate primero."
         Autopiloto.pospuestas.remove(clave)
         refrescarYa()
         return when (a) {
@@ -1714,7 +1714,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val antes = FarmeoDeEquipo.vistaPreviaEn
             FarmeoDeEquipo.vistaPreviaEn = ahora
             // Sin el servicio (desconectado) no hay vista previa: la de antes ya no vale.
-            if (!ServicioCaza.vistaPreviaEquipoYa()) { FarmeoDeEquipo.vistaPreviaEn = antes; FarmeoDeEquipo.vistaPrevia = "" }
+            if (!Caza.vistaPreviaEquipoYa()) { FarmeoDeEquipo.vistaPreviaEn = antes; FarmeoDeEquipo.vistaPrevia = "" }
         }
         val hoy = if (encendido) FarmeoDeEquipo.texto.takeIf { it.isNotBlank() }?.let { "Ahora: $it" } else FarmeoDeEquipo.vistaPrevia.takeIf { it.isNotBlank() }
         return listOfNotNull(hoy, FarmeoDeEquipo.ultimoInforme.takeIf { it.isNotBlank() }?.let { "Última salida: $it" }).joinToString("\n")
@@ -1733,7 +1733,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val nombre = x.nombre.trim()
         if (nombre.isEmpty()) return "Todavía no sé su nombre: espera a que entre."
         Preferencias.guardarDeCadaUno(act, nombre, parte, hacer)
-        ServicioCaza.aplicarDeCadaUno(nombre, parte, hacer)
+        Caza.aplicarDeCadaUno(nombre, parte, hacer)
         refrescarYa()
         val texto = roidle.nucleo.LoQueHaceCadaUno.texto(parte)
         return when {
@@ -1797,7 +1797,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             0 -> Preferencias.guardarFarmeoSolo(act, opcion == 1)
             1 -> FarmeoDeEquipo.MINUTOS.getOrNull(opcion)?.let { Preferencias.guardarFarmeoMinutos(act, it) }
         }
-        ServicioCaza.aplicarEquipoYa()
+        Caza.aplicarEquipoYa()
         refrescarYa()
         return when (fila) {
             0 -> if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmar por " +
@@ -1954,9 +1954,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val (r, cuentas) = repartoAhora()
         return ordenDeLugares().filter { it in cuentas }.map { l ->
             val a = if (l == 0) null else Acompanantes.de(l - 1)
-            val claseId = if (l == 0) Registro.clase.takeIf { Registro.activo && ServicioCaza.ranurasIndividuales == null } else a?.claseId
+            val claseId = if (l == 0) Registro.clase.takeIf { Registro.activo && Caza.ranurasIndividuales == null } else a?.claseId
             val clase = claseId?.let { Registro.claseNombre(it) }
-            val conectada = if (l == 0) Registro.activo && ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO else a?.paso == Paso.CAZANDO
+            val conectada = if (l == 0) Registro.activo && Caza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO else a?.paso == Paso.CAZANDO
             CuentaVista(if (l == 0) "p" else "a${l - 1}", nombreDelLugar(l), roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(l)) + (clase?.let { " · $it" } ?: ""),
                 iconoDeClase(claseId), conectada)
         }
@@ -2003,7 +2003,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val r = (x as PersonajeAcompanante).a.sigueA ?: return x
             return l.firstOrNull { (it as? PersonajeAcompanante)?.a?.ranura == r } ?: x
         }
-        if (ServicioCaza.ranurasIndividuales == null) return l.firstOrNull { it.ranura == null }
+        if (Caza.ranurasIndividuales == null) return l.firstOrNull { it.ranura == null }
         return l.firstOrNull { it.clave == clave && it.ranura != null } ?: l.firstOrNull { it.ranura != null }
     }
 
@@ -2215,7 +2215,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // Sin los que juegan por su cuenta (v1.269): aunque estén en el mismo mapa, no cazan con ella.
         val suya = (x as? PersonajeAcompanante)?.a
         val lista = when {
-            principal && ServicioCaza.ranurasIndividuales == null ->
+            principal && Caza.ranurasIndividuales == null ->
                 personajes().filter { it.cazando && roidle.nucleo.Lugar.base(it.mapa) == aqui && (it as? PersonajeAcompanante)?.a?.independiente != true }
             // Llevando otro grupo (v1.292): ella y las que la siguen, en este mapa (antes, solo ella: la EXP del grupo salía de una).
             suya?.lideraGrupo == true -> personajes().filter { it.cazando && roidle.nucleo.Lugar.base(it.mapa) == aqui &&
@@ -2246,7 +2246,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         // La que sigue a la líder de otro grupo (v1.294): lo de su grupo, si lo caza aquí.
         suya?.let { loDelGrupoDe(it, aqui) }?.let { l -> return AhoraMapa(aqui, nombre, "AHORA · " + porLoSuyo(l).uppercase(), riesgo, cifras, medido) }
-        if (!principal || ServicioCaza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
+        if (!principal || Caza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
         val fijado = Autopiloto.mapaFijado == aqui
         return AhoraMapa(aqui, nombre, "AHORA · " + porQueAqui(), riesgo, cifras, medido, siguienteMapa(aqui), fijado)
     }
@@ -2397,11 +2397,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** Una orden a la sesión de [x] (la principal o su acompañante); false si no está conectado. */
     private fun conSesion(x: Personaje, accion: (roidle.nucleo.Sesion) -> Unit): Boolean {
         val r = x.ranura
-        return if (r == null) Registro.paso == Paso.CAZANDO && ServicioCaza.orden(accion) else ServicioCaza.ordenAcompanante(r, accion)
+        return if (r == null) Registro.paso == Paso.CAZANDO && Caza.orden(accion) else Caza.ordenAcompanante(r, accion)
     }
 
     override fun pausarTodo(pausar: Boolean): String? {
-        val m = ServicioCaza.aMano(act)
+        val m = Caza.aMano(act.almacenes)
         val lista = personajes().filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
         if (lista.isEmpty()) return "No hay nadie cazando."
         // Los que sí recibieron la orden: con uno solo se nombra a ese (antes, al primero de la lista aunque no la hubiera recibido).
@@ -2417,9 +2417,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun resolverAviso(clave: String, accion: AccionAviso): String? {
         val x = personaje(clave) ?: return "No lo encuentro."
         return when (accion) {
-            AccionAviso.COMPRAR_MUNICION -> if (ServicioCaza.comprarMunicionYa(x.ranura)) "Miro ya la munición de ${x.quien}: si puede comprarla, va a la tienda." else "No está conectado."
+            AccionAviso.COMPRAR_MUNICION -> if (Caza.comprarMunicionYa(x.ranura)) "Miro ya la munición de ${x.quien}: si puede comprarla, va a la tienda." else "No está conectado."
             AccionAviso.IR_A_LA_TIENDA -> {
-                val ok = x.ranura?.let { ServicioCaza.tiendaAcompananteYa(it) } ?: (Registro.paso == Paso.CAZANDO && ServicioCaza.irDeCompras())
+                val ok = x.ranura?.let { Caza.tiendaAcompananteYa(it) } ?: (Registro.paso == Paso.CAZANDO && Caza.irDeCompras())
                 if (ok) "${x.quien} va a la tienda y vuelve a cazar." else "No está conectado."
             }
             AccionAviso.ENCENDER_BOT -> {
@@ -2461,7 +2461,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         val pedido = PedidoRefino(x.clave, x.nombre, indice, itemId, fila.refino, System.currentTimeMillis(), listo)
         refinos[k] = pedido
-        val ok = ServicioCaza.refinarAMano(x.ranura, indice) { porQueNo ->
+        val ok = Caza.refinarAMano(x.ranura, indice) { porQueNo ->
             manejador.post {
                 if (porQueNo == null) { pedido.salio = true; return@post }
                 if (refinos.remove(k) != null) listo(ResultadoRefino(false, fila.refino, "No pude: $porQueNo."))
@@ -2485,7 +2485,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val ahora = System.currentTimeMillis()
         val nombre: (Int) -> String = { Registro.datos.objeto(it)?.nombre ?: "la pieza" }
         for ((k, p) in refinos.entries.toList()) {
-            val s = ServicioCaza.sesionDe(p.nombre)
+            val s = Caza.sesionDe(p.nombre)
             val intento = s?.historialForja?.todos()?.lastOrNull { it.en >= p.desde && it.itemId == p.itemId }
             if (intento != null) {
                 refinos.remove(k)
@@ -2522,13 +2522,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val c = compras[fila.clave] ?: return "Esa compra ya no está en el plan (se recalcula)."
         val nombre = Registro.datos.objeto(c.objeto)?.nombre ?: "la pieza"
         if (x.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
-        if (!ServicioCaza.comprarPiezaYa(x.ranura, c.objeto, c.ponerEn, c.tienda, c.precio)) return "No está conectado."
+        if (!Caza.comprarPiezaYa(x.ranura, c.objeto, c.ponerEn, c.tienda, c.precio)) return "No está conectado."
         return "${x.quien} va a comprar $nombre y se la pone. Lo ves en el Registro."
     }
 
     override fun comprar(clave: String, fila: FilaEquipo): String? {
         val x = personaje(clave) ?: return "No lo encuentro."
-        return if (ServicioCaza.comprarMunicionYa(x.ranura)) "${x.quien} revisa su munición y va a comprar si le falta." else "No está conectado."
+        return if (Caza.comprarMunicionYa(x.ranura)) "${x.quien} revisa su munición y va a comprar si le falta." else "No está conectado."
     }
 
     override fun irACazar(clave: String?, mapa: FilaMapa): String? {
@@ -2541,7 +2541,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val cfg = Registro.configPara(base, if (quitar) emptyList() else null, s?.rendimiento?.estrategia)
             Registro.objetoBuscado = null
             Autopiloto.mapaFijado = null
-            if (!ServicioCaza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) return "No está conectada."
+            if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) return "No está conectada."
             return if (conElGrupoAhora()) "El grupo viaja a ${mapa.nombre}." else "${x.quien} viaja a ${mapa.nombre}."
         }
         val a = (x as PersonajeAcompanante).a
@@ -2549,8 +2549,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val cfg = a.config?.let { b -> if (EditarConfig.evitadosDe(b).isNotEmpty()) EditarConfig.evitar(b, emptyList()) else b }
         // La que juega sola (v1.269) o lleva otro grupo (v1.292): su elección de mapa no la saca de ahí antes de media hora (como un viaje a mano
         // de la cuenta del lugar 0); su grupo va con ella.
-        if (a.eligeSuMapa) ServicioCaza.viajeManualAcompanante(a.ranura, mapa.id)
-        if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.id, cfg) }) return "No está conectado."
+        if (a.eligeSuMapa) Caza.viajeManualAcompanante(a.ranura, mapa.id)
+        if (!Caza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.id, cfg) }) return "No está conectado."
         val quien = if (a.lideraGrupo && Acompanantes.conectados().any { it.sigueA == a.ranura }) "${x.quien} lleva su grupo a" else "${x.quien} viaja a"
         return "$quien ${mapa.nombre}." + (if (a.eligeSuMapa) " La app no le cambia el mapa antes de media hora." else "")
     }
@@ -2559,7 +2559,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val x = quienCalcula(clave) ?: return "Primero conéctate."
         // La que juega sola (v1.269) o lleva otro grupo (v1.292): va y se queda ahí hasta que lo sueltes (su elección de mapa no la mueve).
         (x as? PersonajeAcompanante)?.a?.takeIf { it.eligeSuMapa }?.let { a ->
-            if (!ServicioCaza.fijarMapaAcompanante(a.ranura, mapa.id)) return "No está conectado."
+            if (!Caza.fijarMapaAcompanante(a.ranura, mapa.id)) return "No está conectado."
             // Sigue fijado al volver a abrir la app (v1.274).
             Credenciales.guardarMapaFijado(act, a.ranura, mapa.id)
             pulso++
@@ -2578,12 +2578,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Autopiloto.mapaFijado = mapa.id
         pulso++
         if (aqui) {
-            if (quitar) ServicioCaza.orden { s2 -> Registro.configPara(Registro.config, emptyList(), null)?.let { s2.guardarConfig(it) } }
+            if (quitar) Caza.orden { s2 -> Registro.configPara(Registro.config, emptyList(), null)?.let { s2.guardarConfig(it) } }
             Registro.avisarPantalla()
             return "Fijado: se quedan en ${mapa.nombre} hasta que lo sueltes."
         }
         val cfg = Registro.configPara(base, if (quitar) emptyList() else null, s?.rendimiento?.estrategia)
-        if (!ServicioCaza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) { Autopiloto.mapaFijado = null; return "No está conectada." }
+        if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) { Autopiloto.mapaFijado = null; return "No está conectada." }
         return (if (conElGrupoAhora()) "El grupo viaja a ${mapa.nombre}" else "${x.quien} viaja a ${mapa.nombre}") +
             " y se queda ahí hasta que lo sueltes."
     }
@@ -2594,9 +2594,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun soltarMapa(clave: String?): String? {
         // La que juega sola (v1.269) o lleva otro grupo (v1.292): su mapa fijado; si no, el de la cuenta del lugar 0 y su grupo.
         val a = (quienCalcula(clave) as? PersonajeAcompanante)?.a?.takeIf { it.eligeSuMapa } ?: return soltarMapa()
-        val f = a.mapaFijado ?: ServicioCaza.mapaFijadoDe(a.ranura) ?: return null
+        val f = a.mapaFijado ?: Caza.mapaFijadoDe(a.ranura) ?: return null
         Credenciales.guardarMapaFijado(act, a.ranura, null)
-        if (!ServicioCaza.fijarMapaAcompanante(a.ranura, null)) return "No está conectado."
+        if (!Caza.fijarMapaAcompanante(a.ranura, null)) return "No está conectado."
         pulso++
         Registro.avisarPantalla()
         return "Soltado ${nombreMapa(f) ?: f}: la app vuelve a elegir el mapa de ${a.quien()}."
@@ -2608,7 +2608,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Autopiloto.mapaFijado = null
         Registro.objetoBuscado = null
         // Los monstruos que se ignoraban para buscar el objeto vuelven a contar.
-        if (conObjeto) ServicioCaza.orden { s -> Registro.configPara(Registro.config, emptyList(), null)?.let { s.guardarConfig(it) } }
+        if (conObjeto) Caza.orden { s -> Registro.configPara(Registro.config, emptyList(), null)?.let { s.guardarConfig(it) } }
         pulso++
         Registro.avisarPantalla()
         val nombre = nombreMapa(f) ?: f
@@ -2631,15 +2631,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             Registro.objetoBuscado = objeto.id
             // El grupo se queda ahí hasta que elijas otro mapa (el autopiloto no lo mueve).
             Autopiloto.mapaFijado = mapa.mapa
-            if (!ServicioCaza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectada."
+            if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectada."
             return "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
         }
         val a = (x as PersonajeAcompanante).a
         noLoMueves(a)?.let { return it }
         val cfg = a.config?.let { EditarConfig.evitar(it, Autopiloto.protegerIgnoradosDe(a, mapa.mapa, ignorar)) }
         // Como «Ir a cazar aquí» (v1.278): su elección de mapa no lo saca de ahí antes de media hora (antes lo movía enseguida).
-        if (a.eligeSuMapa) ServicioCaza.viajeManualAcompanante(a.ranura, mapa.mapa)
-        if (!ServicioCaza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectado."
+        if (a.eligeSuMapa) Caza.viajeManualAcompanante(a.ranura, mapa.mapa)
+        if (!Caza.ordenAcompanante(a.ranura) { it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectado."
         return "${x.quien} caza ${objeto.nombre} en ${mapa.nombre}." + (if (a.eligeSuMapa) " La app no le cambia el mapa antes de media hora." else "")
     }
 
@@ -2647,7 +2647,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * Por qué no se puede mandar a [a] a otro mapa desde aquí (v1.278; null = se puede): si sigue al líder de su grupo, el grupo lo vuelve a
      * llevar con él (antes decía «viaja a…» y al rato volvía).
      */
-    private fun noLoMueves(a: Acompanante): String? = ServicioCaza.liderQueLoMueve(a.ranura)?.let { lider ->
+    private fun noLoMueves(a: Acompanante): String? = Caza.liderQueLoMueve(a.ranura)?.let { lider ->
         "${a.quien()} va con el grupo de $lider: la sigue a su mapa. Para mandarla sola a otro mapa, ponla «Sola» en Ajustes › Cuentas y grupos."
     }
 
@@ -2801,11 +2801,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         when (x) {
             is PersonajeAcompanante -> {
                 Preferencias.guardarBuild(act, x.a.nombre, b?.id)
-                if (!ServicioCaza.elegirBuildAcompanante(x.a.ranura, b)) return "Conéctate primero."
+                if (!Caza.elegirBuildAcompanante(x.a.ranura, b)) return "Conéctate primero."
             }
             else -> {
                 Preferencias.guardarBuild(act, Registro.nombrePersonaje, b?.id)
-                ServicioCaza.orden { it.seguirBuild(b) }
+                Caza.orden { it.seguirBuild(b) }
                 Autopiloto.build = b?.paraClase(Registro.clase)
             }
         }
@@ -2829,7 +2829,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (r.conectan(cuentas).isEmpty()) return "Todas tus cuentas están apagadas: enciende una en Cuentas y grupos."
         act.pedirPermisos()
         // Conectar = la app retoma a todos (también a los que estaban a mano en el navegador).
-        ServicioCaza.olvidarAMano(act)
+        Caza.olvidarAMano(act.almacenes)
         Preferencias.guardarModoExterno(act, "", emptySet())
         act.startForegroundService(Intent(act, ServicioCaza::class.java))
         Registro.activo = true
@@ -2953,7 +2953,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun volverAlAutomatico(ranura: Int?): String? {
         act.pedirPermisos()
         ServicioCaza.volverAlAutomatico(act, ranura)
-        val nombre = aManoVista(ServicioCaza.aMano(act)).firstOrNull { it.ranura == ranura }?.nombre ?: nombreDelLugar(ranura?.plus(1) ?: 0)
+        val nombre = aManoVista(Caza.aMano(act.almacenes)).firstOrNull { it.ranura == ranura }?.nombre ?: nombreDelLugar(ranura?.plus(1) ?: 0)
         manejador.postDelayed({ refrescarYa() }, 500)
         return "La app retoma a $nombre; si sigue abierto en el navegador, el juego lo desconecta allí."
     }
@@ -2974,8 +2974,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun canjearCupon(codigo: String): String? {
         val c = codigo.filter { !it.isWhitespace() && it != '-' }
         if (c.length !in 4..32) return "El código debe tener de 4 a 32 letras o números."
-        val cuantas = (if (ServicioCaza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) 1 else 0) + Acompanantes.cazando().size
-        if (cuantas == 0 || !ServicioCaza.canjearCuponEnTodas(c)) return "Conéctate primero."
+        val cuantas = (if (Caza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO) 1 else 0) + Acompanantes.cazando().size
+        if (cuantas == 0 || !Caza.canjearCuponEnTodas(c)) return "Conéctate primero."
         return "Canjeando en ${if (cuantas == 1) "la cuenta" else "las $cuantas cuentas"}; el resultado sale en el Registro."
     }
 

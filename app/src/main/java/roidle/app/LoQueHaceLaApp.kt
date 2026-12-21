@@ -76,18 +76,18 @@ object LoQueHaceLaApp {
 
     private fun aplicar(clave: String, encender: Boolean) {
         when (clave) {
-            "album" -> ServicioCaza.aplicarAlbum(encender)
-            "codex" -> ServicioCaza.aplicarCodex(encender)
-            "pase" -> ServicioCaza.aplicarPaseYa()
-            "cartas" -> ServicioCaza.aplicarCartasYa()
-            "farmeo" -> ServicioCaza.aplicarEquipoYa()
+            "album" -> Caza.aplicarAlbum(encender)
+            "codex" -> Caza.aplicarCodex(encender)
+            "pase" -> Caza.aplicarPaseYa()
+            "cartas" -> Caza.aplicarCartasYa()
+            "farmeo" -> Caza.aplicarEquipoYa()
             // Apagada, quien va de camino a la Torre vuelve a cazar ya; quien está adentro termina la subida.
-            "torre" -> ServicioCaza.aplicarTorre(encender)
+            "torre" -> Caza.aplicarTorre(encender)
             // Apagado, lo que el piloto tomó solo sale de su cola (lo que elegiste tú sigue); encendido, vuelve a tomar en la próxima vuelta.
-            "misiones" -> ServicioCaza.aplicarMisionesSolas(encender)
+            "misiones" -> Caza.aplicarMisionesSolas(encender)
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
-            "culinaria" -> { Registro.culinariaActiva = encender; ServicioCaza.aplicarCulinariaYa() }
+            "culinaria" -> { Registro.culinariaActiva = encender; Caza.aplicarCulinariaYa() }
             // El equipo, el armazém, las praças y el Peco Peco se leen en vivo en cada revisión.
         }
     }

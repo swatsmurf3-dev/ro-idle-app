@@ -593,7 +593,7 @@ object CompraDePociones {
 
     /**
      * Con menos de estas pociones el personaje vuelve a la tienda: las de 20 min de caza, 8 como mínimo (lo mismo que miran
-     * ServicioCaza y Acompanante para ir a reponer).
+     * la caza (`Caza`) y Acompanante para ir a reponer).
      */
     fun umbralDeViaje(porHora: Double): Int = maxOf(8, (porHora / 3).toInt())
 

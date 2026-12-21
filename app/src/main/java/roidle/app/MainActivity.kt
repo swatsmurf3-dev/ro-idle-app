@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
         val lineas = ArrayList<Triple<String, String, Int>>()
         // Lo que caza ahora el piloto de la principal (que lleva al grupo) y para quién: lo de un acompañante es «grupo:ranura:misión»
         // (su curso del Eden, su prueba de clase y, desde v1.264, su Historia y sus misiones).
-        val actual = Registro.pilotoMision?.takeIf { Registro.paso == Paso.CAZANDO && ServicioCaza.ranurasIndividuales == null }
+        val actual = Registro.pilotoMision?.takeIf { Registro.paso == Paso.CAZANDO && Caza.ranurasIndividuales == null }
         val delGrupo = delGrupoEnElPiloto(actual)
         val deRanura = delGrupo?.first
         val que = delGrupo?.second ?: DelGrupo.EDEN
@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
             lineas += Triple("PASE DE BATALLA", "Nivel ${e.nivel} de ${e.niveles}" + (if (pendientes > 0) " · $pendientes misiones por hacer" else " · sin misiones pendientes") +
                 (if (e.premiosListos > 0) " · ${e.premiosListos} premio${if (e.premiosListos == 1) "" else "s"} liberado${if (e.premiosListos == 1) "" else "s"}: los recojo" else ""), if (e.premiosListos > 0) Hud.AMBAR else Hud.TINTA)
         }
-        ServicioCaza.estadoPracas().firstOrNull { it.first.equals(x.quien, true) }?.let { lineas += Triple("PLAZAS", it.second, Hud.TINTA) }
+        Caza.estadoPracas().firstOrNull { it.first.equals(x.quien, true) }?.let { lineas += Triple("PLAZAS", it.second, Hud.TINTA) }
         x.albumTexto.takeIf { it.isNotBlank() }?.let { lineas += Triple("ÁLBUM DE CARTAS", it, Hud.TINTA) }
         if (lineas.isEmpty()) return
         val p = k.panel(gap = 8)
@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
 
     /** Lo técnico del combate (impactos, golpes, SP) de cada personaje: vive en el Registro, con «Ver técnico». */
     private fun armarObservados(col: LinearLayout) {
-        if (Registro.activo && ServicioCaza.ranurasIndividuales == null)
+        if (Registro.activo && Caza.ranurasIndividuales == null)
             panelObservado(col, Registro.resumenObservado(), Registro.telemetria.ultimo(), Autopiloto.build, Registro.luchador()?.armaTipo, false, Registro.parametro("SP"), Registro.parametro("SP máximo"), Registro.nombrePersonaje)
         Acompanantes.conectados().forEach { a ->
             panelObservado(col, a.resumenObservado(), a.telemetria.ultimo(), a.build, a.luchador(Registro.datos)?.armaTipo, a.esApoyoPuro(), a.parametro("SP"), a.parametro("SP máximo"), a.quien())
@@ -326,7 +326,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 dialogo.dismiss()
                 pedirPermisos()
-                ServicioCaza.olvidarAMano(this)
+                Caza.olvidarAMano(almacenes)
                 Preferencias.guardarModoExterno(this, lider, ranuras.toSet())
                 startForegroundService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_ACOMPANANTE)
                     .putExtra("ranuras", ranuras.toIntArray()).putExtra("lider", lider))
@@ -364,16 +364,16 @@ class MainActivity : ComponentActivity() {
                 "«Entrar al juego» abre el juego aquí, entra solo con la cuenta de $nombre, lo elige y te lo muestra ya en el mapa. «En el navegador» abre tu navegador; ahí entras tú con la cuenta ${usuario.ifBlank { "de $nombre" }}.")
             .setNegativeButton("Cancelar", null)
             .setNeutralButton("En el navegador") { _, _ ->
-                val ok = if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
+                val ok = if (ranura == null) Caza.soltarPrincipal() else Caza.soltarAcompanante(ranura)
                 if (!ok) aviso("La app no está conectada; abro el juego igual.")
                 abrirJuego()
                 repintar()
             }
             .setPositiveButton("Entrar al juego") { _, _ ->
                 // La app lo suelta (avisando al servidor) y la pantalla del juego entra sola con su cuenta y lo elige.
-                val m = ServicioCaza.aMano(this)
+                val m = Caza.aMano(almacenes)
                 val loTeniaLaApp = Registro.activo && (if (ranura == null) m.principal.isBlank() else ranura !in m.acompanantes)
-                if (ranura == null) ServicioCaza.soltarPrincipal() else ServicioCaza.soltarAcompanante(ranura)
+                if (ranura == null) Caza.soltarPrincipal() else Caza.soltarAcompanante(ranura)
                 JuegoActivity.abrir(this, nombre, ranura, recargar = loTeniaLaApp)
                 repintar()
             }.show()
@@ -753,7 +753,7 @@ class MainActivity : ComponentActivity() {
             k.poner(pa, k.boton(when (a) { is Autopiloto.Accion.Comprar -> "Hazlo: ir a comprar"; is Autopiloto.Accion.Mapa -> "Hazlo: cambiar de mapa"
                 is Autopiloto.Accion.Pociones -> "Hazlo: ajustar pociones"; is Autopiloto.Accion.Farmear -> "Hazlo: ir a farmearla"
                 is Autopiloto.Accion.Rol -> "Hazlo: aplicar roles y habilidades" }, alto = 44) {
-                if (!ServicioCaza.hacer(a)) toast("Conéctate primero.") else repintar()
+                if (!Caza.hacer(a)) toast("Conéctate primero.") else repintar()
             })
         }
         k.poner(col, pa)
@@ -780,7 +780,7 @@ class MainActivity : ComponentActivity() {
         k.poner(pm, lim)
         porQue(pm, "limites", "La reserva de zeny no se toca al comprar ni al refinar: por cuenta vale la mayor entre ésta y el 25 % de su saldo. Una compra de equipo que no es de la build se hace sola si se paga en menos de esas horas de caza y mejora al menos ese %.")
         k.poner(pm, k.botonLinea(if (Autopiloto.calculando) "Calculando…" else "Recalcular ahora", alto = 44) {
-            if (!ServicioCaza.recalcularAutopiloto()) Autopiloto.calcular()
+            if (!Caza.recalcularAutopiloto()) Autopiloto.calcular()
             repintar()
         })
         k.poner(col, pm)
@@ -960,7 +960,7 @@ class MainActivity : ComponentActivity() {
             val rango = textoDiferencia.toIntOrNull()?.takeIf { it in 1..99 }
             if (textoDiferencia.isNotEmpty() && rango == null) { toast("Escribe una diferencia de 1 a 99 o déjala vacía."); return@boton }
             Preferencias.guardarDeTodosLosGrupos(this, otros.text.toString().trim(), rango)
-            if (!ServicioCaza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
+            if (!Caza.aplicarGrupoYa()) toast("Guardado. Se aplica al conectar.") else toast("Guardado y aplicado.")
             repintar()
         })
         k.poner(col, p)
@@ -1004,7 +1004,7 @@ class MainActivity : ComponentActivity() {
             k.poner(p, k.envolver(opciones.map { b ->
                 val si = b?.id == a.build?.id
                 k.ficha(b?.nombre ?: "Sin build", if (si) Hud.CIAN else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
-                    if (!ServicioCaza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else repintar()
+                    if (!Caza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else repintar()
                 }
             }))
             Registro.cambioDeClase[a.nombre.lowercase()]?.takeIf { it.isNotBlank() }?.let { t ->
@@ -1097,7 +1097,7 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Cargar") { _, _ ->
                 if (Registro.activo) startService(Intent(this, ServicioCaza::class.java).setAction(ServicioCaza.ACCION_DETENER))
                 // Lo que estaba «a mano» en el navegador era del equipo de antes.
-                ServicioCaza.olvidarAMano(this)
+                Caza.olvidarAMano(almacenes)
                 Preferencias.guardarModoExterno(this, "", emptySet())
                 Credenciales.cargarPerfil(this, perfil)
                 toast("Equipo «${perfil.nombre}» cargado." + if (conectada) " Toca «Conectar» cuando la app termine de desconectarse." else " Toca «Conectar».")
@@ -1212,13 +1212,13 @@ class MainActivity : ComponentActivity() {
         if (siguen.isNotEmpty()) k.poner(p, k.rotulo("SIGUEN: " + siguen.joinToString(" · "), Hud.TENUE, 10f))
         val acc = k.fila(6)
         k.poner(acc, k.botonLinea(if (piloto.pausado) "Reanudar" else "Pausar", Hud.CIAN, Hud.CIAN, 44) {
-            piloto.pausado = !piloto.pausado; ServicioCaza.pilotear(); repintar()
+            piloto.pausado = !piloto.pausado; Caza.pilotear(); repintar()
         }, peso = 1f)
         k.poner(acc, k.botonLinea("Detener", Color.parseColor("#5A2A2A"), Hud.ROJO_SUAVE, 44) {
             piloto.limpiar(); Registro.pilotoTexto = ""
             // También el de cada acompañante (v1.264): si no, lo que ya aceptó igual que la principal volvía a la cola de ella.
             Acompanantes.lista.forEach { a -> a.piloto.limpiar(); a.cazasDelGrupo = emptyList(); a.pilotoTexto = ""; a.pilotoTextos = emptyMap() }
-            ServicioCaza.pilotear(); repintar()
+            Caza.pilotear(); repintar()
         }, peso = 1f)
         k.poner(p, acc)
         k.poner(col, p)
@@ -1228,7 +1228,7 @@ class MainActivity : ComponentActivity() {
         // Lo pides tú (v1.275): si lo había tomado solo, ahora es tuyo; si lo habías quitado, vuelve.
         Registro.piloto.agregarPorTi(id)
         Registro.piloto.pausado = false
-        if (!ServicioCaza.pilotear()) aviso("Conéctate primero: el piloto trabaja mientras la app está conectada.")
+        if (!Caza.pilotear()) aviso("Conéctate primero: el piloto trabaja mientras la app está conectada.")
         repintar()
     }
 
@@ -1271,7 +1271,7 @@ class MainActivity : ComponentActivity() {
         if (enCola >= 0) {
             val l = k.fila(6)
             k.poner(l, k.rotulo(if (enCola == 0) "EL PILOTO LA ESTÁ HACIENDO" else "EN LA COLA DEL PILOTO · #${enCola + 1}", Hud.CIAN, 10.5f), peso = 1f)
-            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitarPorTi(m.id); ServicioCaza.pilotear(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
+            k.poner(l, k.botonLinea("Quitar", Hud.LINEA2, Hud.TENUE, 40) { Registro.piloto.quitarPorTi(m.id); Caza.pilotear(); repintar() }, ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(p, l)
         } else if (sePuedeHacer) {
             k.poner(p, k.boton("Hacer: aceptar, cazar y entregar sola", alto = 46) { hacer(m.id) })
@@ -1332,7 +1332,7 @@ class MainActivity : ComponentActivity() {
 
     /** Qué persigue cada personaje (cambio de clase, cursos del Eden, pase, praças, álbum) y qué frena su progresión. */
     private fun armarProgresion(col: LinearLayout) {
-        val lista = (if (Registro.activo && ServicioCaza.ranurasIndividuales == null) listOf<Personaje>(PersonajePrincipal(almacenes)) else emptyList()) +
+        val lista = (if (Registro.activo && Caza.ranurasIndividuales == null) listOf<Personaje>(PersonajePrincipal(almacenes)) else emptyList()) +
             Acompanantes.conectados().map { PersonajeAcompanante(it) }
         if (lista.isEmpty()) { vacio(col, "Conéctate para ver qué persigue cada personaje."); return }
         lista.forEach { x ->
@@ -1361,7 +1361,7 @@ class MainActivity : ComponentActivity() {
         k.poner(tp, k.rotulo("✓ = LO GUARDA. SIEMPRE GUARDA LO DE SU BUILD ELEGIDA (EQUIPO Y CARTAS) Y LO QUE USA SU BOT: LAS POCIONES Y CONSUMIBLES DE SU CONFIG, LA MUNICIÓN DE SU ARMA, LAS GEMAS Y CATALIZADORES QUE GASTAN SUS HABILIDADES Y LA COMIDA DEL HOMÚNCULO. TAMBIÉN LAS CARTAS QUE LE FALTAN AL ÁLBUM, LO PUESTO, REFINADO O CON CARTAS, Y LO QUE PIDEN SUS MISIONES ACEPTADAS HASTA ENTREGARLAS. LO DEMÁS SE VENDE", Hud.APAGADO, 9.5f))
         k.poner(tp, k.texto("Va a la tienda solo al 70 % de peso o con pocas pociones, sin pasar del 68 % de peso ni de la mitad de su zeny (contando lo que vende en el viaje).", Hud.TENUE, 12f))
         k.poner(col, tp)
-        if (Registro.paso != Paso.CAZANDO || ServicioCaza.ranurasIndividuales != null) return
+        if (Registro.paso != Paso.CAZANDO || Caza.ranurasIndividuales != null) return
         val (pocion, quedan) = Registro.pocionesQuedan()
         val vendibles = Registro.mochila.filter { Registro.sePuedeVender(it) }
         val valor = vendibles.sumOf { (Registro.datos.objeto(it.itemId)?.ventaNpc ?: 0).toLong() * it.cantidad }
@@ -1376,7 +1376,7 @@ class MainActivity : ComponentActivity() {
             Registro.comprasDePociones(t).forEach { cp -> k.poner(p, k.texto("Comprará hasta ${cp.cantidad} · ${cp.razon}", Hud.TENUE, 12f)) }
         }
         if (!Registro.tiendaEnCurso) k.poner(p, k.botonLinea("Vender y comprar pociones ahora", Hud.AMBAR, Hud.AMBAR, 46) {
-            if (!ServicioCaza.irDeCompras()) aviso("Conéctate primero.") else { aviso("Voy a la tienda; lo ves en el Registro."); repintar() }
+            if (!Caza.irDeCompras()) aviso("Conéctate primero.") else { aviso("Voy a la tienda; lo ves en el Registro."); repintar() }
         })
         k.poner(col, p)
     }
@@ -1537,7 +1537,7 @@ class MainActivity : ComponentActivity() {
     // ── Órdenes ─────────────────────────────────────────────────────────────────────────────────
 
     private fun orden(que: String, accion: (roidle.nucleo.Sesion) -> Unit) {
-        if (Registro.paso != Paso.CAZANDO || !ServicioCaza.orden(accion)) aviso("$que: primero conéctate y espera a entrar al mapa.")
+        if (Registro.paso != Paso.CAZANDO || !Caza.orden(accion)) aviso("$que: primero conéctate y espera a entrar al mapa.")
     }
 
     @SuppressLint("BatteryLife")

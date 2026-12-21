@@ -12802,3 +12802,80 @@ farmeo de equipo ya no usan nada de Android. Solo queda el servicio (`ServicioCa
   - el APK final se arma;
   - la caza pasa sus 17 pruebas.
 - **En «Pruebas»**: el núcleo, la caza, la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, tercer paso: el servicio partido en dos (v1.309, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.308.
+
+### Lo que pasaba
+
+- El servicio (`ServicioCaza`, 7.800 líneas) era dos cosas a la vez:
+  - la caza: conecta tus cuentas y lleva el autopiloto, las misiones, la tienda y el refino;
+  - el servicio de Android: la notificación fija, los avisos, el wake lock, arrancar y parar con lo que pide la pantalla, las versiones
+    nuevas de la app y las alertas de Ajustes › Seguridad.
+- Desde la v1.308 era lo único con Android que quedaba entre lo que se muda a `caza/`.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app.
+
+**1. La caza** (`Caza`, todavía en la app): es lo que era `ServicioCaza`, sin lo de Android y con lo que hace igual (el mismo archivo,
+renombrado).
+- Guarda con sus almacenes, como el resto desde la v1.308: sus 11 `getSharedPreferences` son ahora `guardado(…)`.
+- Quien la corre la maneja con 4 órdenes:
+  - `arrancarSiNoAnda`: conecta tus cuentas, con el líder en el navegador si lo hay;
+  - `detenerPorTi`: la detiene, y una versión nueva que se instale después no vuelve a conectar sola (v1.211);
+  - `reacomodar`: cambiaste tus grupos (v1.292);
+  - `alCerrar`: Android o el programa la cierran.
+- La pantalla le habla como siempre: `Caza.irDeCompras()`, `Caza.pilotear()`… (antes, `ServicioCaza.…`).
+
+**2. Su lado** (`LadoDeLaCaza`, en la caza): las 6 cosas que la caza le pide a quien la corre.
+- La notificación fija con el estado (false si Android no deja ponerla en primer plano, v1.211).
+- Los avisos (la muerte, el peso, las misiones, Seguridad…); el registro de cada uno lo anota la caza.
+- Mantenerse despierta.
+- Terminar.
+- Cada minuto, las versiones nuevas de la app (con «Actualizar sola», en un momento tranquilo, v1.204).
+- Las alertas de una cuenta (Ajustes › Seguridad, v1.267).
+
+Dónde corre:
+- **En el celular** lo da el servicio de Android (`ServicioCaza`, ahora de 193 líneas): lo mismo que antes, con los mismos textos,
+  canales y números de aviso.
+- **En el servidor** lo dará su programa (fase 11.2): sin notificación ni wake lock; los avisos irán a Firebase (fase 11.3).
+
+**3. El servicio de Android** recibe lo de siempre:
+- «Conectar», con el líder en el navegador si lo pediste o si Android lo reinició;
+- «Detener», desde la notificación;
+- el cambio de tus grupos;
+- el cierre de Android.
+
+Lo que hace la pantalla para arrancarlo (`ServicioCaza.volverAlAutomatico` y `ServicioCaza.reacomodar`) se queda con él.
+
+### Lo que sigue (fase 11.1)
+
+- La mudanza a `caza/`. Se mudan juntos, porque se usan entre ellos: la caza, el registro, el autopiloto, los acompañantes, el farmeo de
+  equipo, los personajes, lo que hace solo, lo guardado y tus cuentas.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `ServicioPartidoV309Test` (app, Robolectric, 4 pruebas):
+  - la caza se detiene sin Android, con los almacenes del servidor (archivos) y un lado de mentira:
+    - «Detener» guarda que no vuelva a conectar sola;
+    - le pide a su lado dormir y terminar;
+    - deja el registro detenido «por ti»;
+    - cerrarla ya parada no pide nada más;
+  - «Detener» de la notificación detiene la caza y cierra el servicio, como antes;
+  - lo que la caza le pide a Android:
+    - la notificación fija con su texto y «Detener»;
+    - un aviso con su número;
+    - el wake lock que se toma y se suelta;
+    - terminar;
+  - sin la caza andando, cambiar tus grupos no despierta al servicio.
+- **En esta sesión**:
+  - la app compila;
+  - sus 144 pruebas pasan: las 140 de antes, sin tocarlas, y las 4 nuevas;
+  - el APK final se arma;
+  - la caza pasa sus 17 pruebas.

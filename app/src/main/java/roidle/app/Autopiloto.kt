@@ -133,7 +133,7 @@ object Autopiloto {
      * con el tanque en su praça, Kyrie y Assumptio iban solo a él. [aparte]: el que se está configurando, que cuenta igual.
      */
     private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego, confirmados: Boolean = true, aparte: Acompanante? = null): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
-        Acompanantes.cazando().filter { a -> (!confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true) && (a === aparte || !ServicioCaza.acompananteFuera(a.ranura)) }
+        Acompanantes.cazando().filter { a -> (!confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true) && (a === aparte || !Caza.acompananteFuera(a.ranura)) }
             .mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
     /** Un miembro para los cálculos de grupo: el tanque marcado, y el que solo apoya no suma daño. */
@@ -272,7 +272,7 @@ object Autopiloto {
 
     /**
      * El equipo según el mapa (v1.236; [roidle.nucleo.EquipoDelMapa]): lo que cada uno se pondría ahora en su mapa, por nombre. Lo calcula la
-     * vuelta del autopiloto y lo pone el servicio ([ServicioCaza]) si sigue en ese mapa y con esa pieza en la mochila.
+     * vuelta del autopiloto y lo pone la caza ([Caza]) si sigue en ese mapa y con esa pieza en la mochila.
      */
     val equipoDelMapa = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.EquipoDelMapa.Eleccion>()
 
@@ -367,7 +367,7 @@ object Autopiloto {
         // Un acompañante solo existe para ir en grupo: cuenta como grupo aunque el estado del juego aún no haya llegado.
         // Con la principal en su praça (30–60 min), los papeles se reparten entre los que quedan afuera: si no, un apoyo se
         // quedaba esa media hora apoyando a quien no está.
-        val yo = if (conSuGrupo != null || liderExterno || enPrueba || ServicioCaza.principalEnPraca()) null else Registro.luchador()
+        val yo = if (conSuGrupo != null || liderExterno || enPrueba || Caza.principalEnPraca()) null else Registro.luchador()
         val perfiles = if (enPrueba) listOf(pa)
             else if (conSuGrupo != null) (listOf(pa) + conSuGrupo.filter { it !== acomp }.mapNotNull { perfilAcompanante(it, d)?.first })
             else listOfNotNull(yo?.let { perfilPrincipal(it) }) + perfilesAcompanantes(d, confirmados = false, aparte = acomp).map { it.second }.ifEmpty { listOf(pa) }
@@ -385,7 +385,7 @@ object Autopiloto {
         // Lo que ignoras en BOT (la config de tu personaje principal) vale para todo el grupo.
         // Con la principal en su praça, sus ignorados son los de antes de entrar (la config de adentro va sin ellos y los
         // acompañantes de afuera atacaban lo que ignorabas). En su prueba, los de la prueba.
-        val cfgPrincipal = ServicioCaza.configDeAntesDePraca() ?: Registro.config
+        val cfgPrincipal = Caza.configDeAntesDePraca() ?: Registro.config
         val vetados = (if (enPrueba) ignorarPrueba ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null) ?: filtroPase
             ?: (if (conSuGrupo != null) ignorarDelLider ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null)
             ?: cfgPrincipal?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
@@ -611,7 +611,7 @@ object Autopiloto {
 
     /**
      * Lo que rinde aquí cada grupo que lleva otra de tus cuentas (v1.292), por la ranura de su líder y con cuándo se calculó: lo deja su
-     * elección de mapa ([ServicioCaza]) con el mapa donde está. Para [expEnGrupo].
+     * elección de mapa ([Caza]) con el mapa donde está. Para [expEnGrupo].
      */
     val otrosGruposAqui = java.util.concurrent.ConcurrentHashMap<Int, Pair<roidle.nucleo.CazaEnGrupo.Resultado, Long>>()
 
@@ -1028,7 +1028,7 @@ object Autopiloto {
                 // volver a mandar 2 veces en toda la sesión, aunque luego algo la cambiara).
                 else { firmaRolPrincipal = ""; vecesRolPrincipal = 0 }
             }
-            // El acompañante se configura aparte (ServicioCaza.configurarAcompanante), cada minuto.
+            // El acompañante se configura aparte (Caza.configurarAcompanante), cada minuto.
             val cfgA: org.json.JSONObject? = null
             val rolA: roidle.nucleo.Rol? = null
             if (cfgP != null || cfgA != null) {
