@@ -1262,14 +1262,14 @@ object Registro {
      */
     private val ultimas = java.util.concurrent.ConcurrentHashMap<String, Ultima>()
     fun ultimaDe(clave: String): Ultima? = ultimas[clave]
-    internal fun olvidarUltimas() = ultimas.clear()
+    fun olvidarUltimas() = ultimas.clear()
 
     /**
      * De qué interruptor es una línea del registro (v1.258) y de quién: «[Bruma] Culinária: como …» es de Bruma (la línea de un
      * acompañante lleva su nombre delante), «Compra [Bruma]: …» también (lo lleva detrás del prefijo); sin nombre, de la principal
      * (null). Devuelve la clave, quién y el texto sin el prefijo; null si no es de ninguno.
      */
-    internal fun automatismoDe(linea: String): Triple<String, String?, String>? {
+    fun automatismoDe(linea: String): Triple<String, String?, String>? {
         var quien: String? = null
         var t = linea
         if (t.startsWith("[")) {

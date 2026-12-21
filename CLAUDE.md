@@ -50,8 +50,9 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos
-  del catálogo, con el resumen de `juego.json`), `--pruebas` (el núcleo) e `--informe ARCHIVO`. Al terminar una adaptación,
-  `--marcar` (deja la copia en `herramientas/adaptacion/`; `AdaptacionV273Test` falla si los datos son de otra copia).
+  del catálogo, con el resumen de `juego.json`), `--pruebas` (el núcleo y, desde la v1.310, la caza) e `--informe ARCHIVO`. Al
+  terminar una adaptación, `--marcar` (deja la copia en `herramientas/adaptacion/`; `AdaptacionV273Test` falla si los datos son de otra
+  copia).
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.
@@ -82,11 +83,14 @@ terminar un punto, marcarlo ahí con su versión.
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`
   compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo, las de la caza
-  (`caza/`, v1.307: lo que el celular y el servidor comparten, sin Android) y las de la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
+  (`caza/`, v1.307; desde la v1.310, la caza entera: lo que el celular y el servidor comparten, sin Android) y las de la app (pantallas,
+  Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
   el mismo código (después solo cambian `.md`), `main` no las repite (v1.297).
 - El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes. Al acabarse, no arranca ningún trabajo
   («recent account payments have failed or your spending limit needs to be increased») hasta el mes siguiente. Nada grande como
   artefacto: el APK va solo en Releases y las capturas se guardan un día.
+- La caza (`caza/`, v1.310: la conexión, el autopiloto, el registro, lo guardado y tus cuentas) se compila y se prueba sin el SDK de
+  Android: `gradle -p caza test`.
 - La sesión no trae el SDK de Android, pero se puede bajar (v1.307, unos 2 minutos) y así compilar y probar la app aquí:
   ```
   SDK=<scratchpad>/android-sdk; mkdir -p $SDK && cd $SDK
@@ -121,7 +125,7 @@ sesión nueva en cada corrida no sirve: la que abre la tarea no trae el reposito
    PR como propuesta. Cada cambio con su prueba, los nombres como en «Los nombres del juego».
 5. `python3 -I herramientas/adaptar.py --marcar`, la sección en `ESPECIFICACION.md` (la versión que dice la herramienta; qué cambió
    en el juego, qué cambió en la app, lo que queda para Angel), `PLAN_PROGRESION.md` si toca, commit `v1.NNN: …`, push a su rama y
-   esperar «Pruebas» (núcleo y app).
+   esperar «Pruebas» (núcleo, caza y app).
 6. El PR a `main`: título `v1.NNN: …`, cuerpo con lo que cambió en el juego y en la app, lo que propone, el informe de la herramienta
    y el resultado de «Pruebas». Si «Pruebas» falla y no lo puede arreglar, lo deja como borrador diciendo qué falla.
 7. Nunca: push a `main` ni a `version-1`, merge, aprobar, cerrar PRs o issues de otros, tocar los workflows ni la clave de GitHub de

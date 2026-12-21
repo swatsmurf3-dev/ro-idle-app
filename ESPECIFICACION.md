@@ -12880,3 +12880,65 @@ Lo que hace la pantalla para arrancarlo (`ServicioCaza.volverAlAutomatico` y `Se
   - el APK final se arma;
   - la caza pasa sus 17 pruebas.
 - **En «Pruebas»**: el núcleo, la caza, la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, cuarto paso: la mudanza a `caza/` (v1.310, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.309 y termina la 11.1.
+
+### Lo que pasaba
+
+- Desde la v1.309, la caza y lo que usa ya no usaban Android, pero seguían dentro de la app. Solo se compilaban con el SDK de Android, y el
+  servidor (fase 11.2) no las podía usar.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app.
+
+**1. La mudanza.** 10 archivos pasan de la app a `caza/` tal cual (`git mv`):
+- la caza (`Caza`), el registro, el autopiloto, los acompañantes y el farmeo de equipo;
+- los personajes, lo que hace solo y las casillas de los mapas;
+- lo guardado (`Preferencias`) y tus cuentas (`Credenciales`).
+
+Con lo de las versiones anteriores (la conexión, lo guardado en archivos, el reloj y la pantalla, el lado de la caza), `caza/` tiene todo
+lo que conecta y juega tus cuentas.
+- Siguen en su paquete (`roidle.app`): la pantalla los usa igual y las pruebas de la app no cambian.
+- Dos funciones del registro que usan las pruebas (`olvidarUltimas` y `automatismoDe`) dejan de ser `internal`, porque desde otro módulo no
+  se verían.
+- En la app quedan la pantalla, el servicio de Android (`ServicioCaza`, el lado de la caza en el celular), el cifrado de tus cuentas
+  (`CuentasCifradas`), lo guardado de Android (`AlmacenesAndroid`) y las funciones con el `Context` (`PreferenciasConContext` y
+  `CredencialesConContext`).
+
+**2. La caza se compila y se prueba sin Android**, también en las sesiones de Claude sin el SDK: `gradle -p caza test`.
+- En la JVM, org.json viene de Maven. En el celular sigue el de Android: el APK no trae otro.
+
+**3. Las herramientas**:
+- `herramientas/adaptar.py` también busca en `caza/` dónde la app usa cada acción, tipo y paquete del protocolo; si no, no vería la caza.
+  Además, `--pruebas` corre las de la caza con las del núcleo.
+- `herramientas/con-context.py` lee lo guardado y tus cuentas desde `caza/`.
+- `CLAUDE.md` dice que la caza se prueba sin el SDK, y la sesión automática la prueba con `--pruebas`.
+
+### Lo que sigue (fase 11.2)
+
+- El programa del servidor (`servidor/`): un `.jar` sin pantalla que corre la caza con `AlmacenesEnArchivos` y su propio lado
+  (`LadoDeLaCaza`), sin notificación ni wake lock y con su registro en un archivo. Con la red de mentira se miden las 4 cuentas juntas y la
+  memoria que usan.
+- Una diferencia que ya se conoce: el org.json de Maven no guarda el orden de las claves, y el de Android sí. En la caza solo se nota en el
+  texto del almacén, donde dos objetos con la misma cantidad pueden salir en otro orden.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `LaCazaEnLaJvmTest` (caza, en la JVM y sin Android, 4 pruebas):
+  - aquí no hay Android: la caza usa sus piezas de la JVM (el reloj y la pantalla);
+  - la caza se detiene en la JVM: lo guarda en sus archivos y le pide a su lado dormir y terminar;
+  - el registro le avisa a quien lo mira en el hilo de la pantalla: una vez, a los 400 ms;
+  - tus cuentas y tus grupos en archivos quedan al volver a abrir el programa: el lugar de cada cuenta, el mapa fijado, el reparto, el
+    grupo y los interruptores.
+- `adaptar.py --pruebas`: 254 archivos de prueba y 1.537 pruebas (las del núcleo y las de la caza), todas bien, en 99 s.
+- **En esta sesión**:
+  - la caza compila sola, sin el SDK de Android, y pasa sus 21 pruebas: las 17 de antes y las 4 nuevas;
+  - la app compila con la caza mudada y sus 144 pruebas pasan, sin tocarlas;
+  - el APK final se arma, con la caza adentro y sin otro org.json.

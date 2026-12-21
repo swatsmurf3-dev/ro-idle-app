@@ -970,14 +970,14 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
 - **La memoria** (medida el 21-dic): los datos del juego (`juego.json`) ocupan 6 MB cargados y la traducción oficial 11 MB, unos 20 MB en
   total. Falta lo de Java y lo de las 4 conexiones: se mide en la 11.2.
 
-### 11.1 La caza sin Android · en curso: v1.307, el módulo `caza/`, la conexión y lo guardado; v1.308, el reloj, la pantalla y tus cuentas; v1.309, el servicio partido en dos
+### 11.1 La caza sin Android · ✓ v1.307 a v1.310: el módulo `caza/`, la conexión y lo guardado; el reloj, la pantalla y tus cuentas; el servicio partido en dos; la mudanza
 
 - *Qué:* pasar la caza a un módulo nuevo, `caza/`, de Kotlin puro como `nucleo/` (con `includeBuild`). Se mueven la caza (`Caza`, que
-  hasta la v1.308 era `ServicioCaza`), `Autopiloto`, `Acompanante`, `Registro`, `Preferencias`, `Credenciales` y `RedOkHttp`. En la app
-  quedan la pantalla, el cifrado de tus cuentas (`CuentasCifradas`, v1.308) y el servicio de Android (`ServicioCaza`, v1.309), reducido a
-  lo que arranca la caza.
+  hasta la v1.308 era `ServicioCaza`), `Registro`, `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, los personajes, lo que hace solo
+  (`LoQueHaceLaApp`), las casillas de los mapas, `Preferencias`, `Credenciales` y `RedOkHttp`. En la app quedan la pantalla, el cifrado de
+  tus cuentas (`CuentasCifradas`, v1.308) y el servicio de Android (`ServicioCaza`, v1.309), reducido a lo que arranca la caza.
 - *Por qué:* el servidor tiene que cazar igual que el celular, no con una copia que se separe. Además, así la caza se compila y se prueba en
-  las sesiones de Claude; hoy solo en «Pruebas».
+  las sesiones de Claude sin el SDK de Android (antes, solo en «Pruebas»).
 - *Cómo:*
   - lo de Android pasa por piezas que la caza pide y cada lado da a su manera: `Guardado` y `Almacenes` (lo de `Preferencias` y tus
     cuentas), `Plataforma` (el reloj, el hilo de la pantalla y la prioridad de fondo) y `LadoDeLaCaza` (la notificación fija y los avisos,
@@ -994,7 +994,9 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
     - ✓ v1.309: el servicio partido en dos: la caza (`Caza`, sin Android: se arranca, se detiene y se cierra con lo que pide su lado) y
       lo de Android (`ServicioCaza`, que es su lado en el celular: la notificación fija, los avisos, el wake lock, arrancar y parar con lo
       que pide la pantalla);
-    - la mudanza a `caza/`;
+    - ✓ v1.310: la mudanza a `caza/` de lo demás (10 archivos), con su mismo paquete (`roidle.app`): la pantalla y las pruebas de la app no
+      cambian. Sus pruebas también corren en la JVM, sin Android (`LaCazaEnLaJvmTest`), y `adaptar.py --pruebas` las corre con las del
+      núcleo;
   - cada versión deja la app igual que antes, porque los teléfonos se actualizan solos desde Releases.
 - *Cómo se comprueba:* las pruebas de la app («Pruebas», con Robolectric) siguen en verde sin tocarlas. Las de la caza corren aquí con una
   red de mentira: desde las pruebas no se conecta ninguna cuenta. Desde la v1.307, también la app se compila y se prueba en las sesiones de

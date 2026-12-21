@@ -19,7 +19,8 @@ app se adaptó por última vez (herramientas/adaptacion/estado.json) y con lo qu
   --aplicar          pasa los datos de la copia a la app con las herramientas de siempre (wiki-oficial.py, datos-del-motor.py,
                      pesos-del-motor.py; y casos-del-catalogo.py si cambió la traducción), resume lo que cambió en juego.json y, si
                      los datos nuevos cambian cómo caza alguna build, calcula otra vez los tiers de las builds (v1.298, unos minutos).
-  --pruebas          corre las pruebas del núcleo (gradle -p nucleo test) y resume las que fallan.
+  --pruebas          corre las pruebas del núcleo y las de la caza (gradle -p nucleo test y gradle -p caza test; v1.310) y resume las
+                     que fallan.
   --informe ARCHIVO  todo en Markdown: el cuerpo del PR de la sesión automática (CLAUDE.md, «La sesión automática»).
   --marcar           deja estado.json con esta copia y motor-textos.json con los textos de su motor: la app queda adaptada a ella
                      (van en el mismo commit que la adaptación).
@@ -47,7 +48,8 @@ PAQUETES = RAIZ / "nucleo/src/main/kotlin/roidle/nucleo/Paquetes.kt"
 ESTADO = RAIZ / "herramientas/adaptacion/estado.json"
 TEXTOS_DEL_MOTOR = RAIZ / "herramientas/adaptacion/motor-textos.json"
 ESPECIFICACION = RAIZ / "ESPECIFICACION.md"
-CODIGO = [RAIZ / "nucleo/src/main/kotlin", RAIZ / "app/src/main/java"]
+# Donde está el código de la app: el núcleo, la caza (desde la v1.310, lo que se conecta y juega) y la pantalla.
+CODIGO = [RAIZ / "nucleo/src/main/kotlin", RAIZ / "caza/src/main/kotlin", RAIZ / "app/src/main/java"]
 RAMA_COPIA = "cliente-del-juego"
 SIN_CAMBIOS = "- Sin cambios en lo que se compara"
 # Lo que la app usa de los archivos que el cliente baja aparte (lo demás, si cambia, no pide adaptar nada).
@@ -422,22 +424,27 @@ def aplicar(copia):
 # ── Pruebas ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def pruebas():
-    """Las pruebas del núcleo: (archivos, pruebas, [(prueba, mensaje)] de las que fallan, salida de gradle si no hubo resultados)."""
-    resultados = RAIZ / "nucleo/build/test-results/test"
-    if resultados.exists():
-        shutil.rmtree(resultados)
-    r = subprocess.run(["gradle", "-p", "nucleo", "test", "--console=plain", "-q"], cwd=RAIZ, capture_output=True, text=True,
-                       timeout=3000)
-    archivos = sorted(glob.glob(str(resultados / "*.xml")))
-    total, fallas = 0, []
-    for a in archivos:
-        raiz = ET.parse(a).getroot()
-        total += int(raiz.get("tests", 0))
-        for caso in raiz.iter("testcase"):
-            for f in list(caso.iter("failure")) + list(caso.iter("error")):
-                mensaje = (f.get("message") or f.text or "").strip().splitlines()
-                fallas.append((f"{caso.get('classname', '').rsplit('.', 1)[-1]}.{caso.get('name')}", (mensaje[0] if mensaje else "")[:300]))
-    sin_resultados = None if archivos and (r.returncode == 0 or fallas) else (r.stdout + r.stderr)[-3000:]
+    """Las pruebas del núcleo y, desde la v1.310, las de la caza (lo que se conecta y juega, que también se compila sin Android):
+    (archivos, pruebas, [(prueba, mensaje)] de las que fallan, salida de gradle si alguna de las dos no dio resultados)."""
+    archivos, total, fallas, sin_resultados = [], 0, [], None
+    for modulo in ("nucleo", "caza"):
+        resultados = RAIZ / modulo / "build/test-results/test"
+        if resultados.exists():
+            shutil.rmtree(resultados)
+        r = subprocess.run(["gradle", "-p", modulo, "test", "--console=plain", "-q"], cwd=RAIZ, capture_output=True, text=True,
+                           timeout=3000)
+        estos = sorted(glob.glob(str(resultados / "*.xml")))
+        antes = len(fallas)
+        for a in estos:
+            raiz = ET.parse(a).getroot()
+            total += int(raiz.get("tests", 0))
+            for caso in raiz.iter("testcase"):
+                for f in list(caso.iter("failure")) + list(caso.iter("error")):
+                    mensaje = (f.get("message") or f.text or "").strip().splitlines()
+                    fallas.append((f"{caso.get('classname', '').rsplit('.', 1)[-1]}.{caso.get('name')}", (mensaje[0] if mensaje else "")[:300]))
+        archivos += estos
+        if not (estos and (r.returncode == 0 or len(fallas) > antes)) and sin_resultados is None:
+            sin_resultados = f"({modulo}) " + (r.stdout + r.stderr)[-3000:]
     return len(archivos), total, fallas, sin_resultados
 
 
@@ -601,7 +608,7 @@ def main():
         if args.pruebas:
             archivos, total, fallas, sin = pruebas()
             decir()
-            decir("## Pruebas del núcleo")
+            decir("## Pruebas del núcleo y de la caza")
             decir()
             if sin is not None:
                 salida = max(salida, ERROR)

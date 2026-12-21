@@ -14,6 +14,8 @@ import sys
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 APP = RAIZ / "app/src/main/java/roidle/app"
+# Lo guardado y tus cuentas están en la caza (v1.310); las funciones con el Context, en la app.
+CAZA = RAIZ / "caza/src/main/kotlin/roidle/app"
 
 # El archivo que se escribe, su comentario y, por cada object, su archivo y cómo se llamaba el parámetro con el Context.
 SALIDAS = [
@@ -22,13 +24,13 @@ SALIDAS = [
 // [roidle.caza.Almacenes], que en el celular son las SharedPreferences de siempre ([AlmacenesAndroid]). Estas son las mismas funciones
 // con el Context, para que la pantalla y el servicio las sigan llamando igual que antes. Las escribe herramientas/con-context.py: una
 // por cada una, con los mismos nombres.""",
-     [(APP / "Preferencias.kt", "c"), (APP / "LoQueHaceLaApp.kt", "c")]),
+     [(CAZA / "Preferencias.kt", "c"), (CAZA / "LoQueHaceLaApp.kt", "c")]),
     (APP / "CredencialesConContext.kt",
      """// Tus cuentas con el Context de Android (v1.308, fase 11.1 del plan): [Credenciales] usa [roidle.caza.Almacenes.secreto], que en el
 // celular son las preferencias cifradas de siempre ([CuentasCifradas]). Estas son las mismas funciones con el Context, para que la
 // pantalla y el servicio las sigan llamando igual que antes. Las escribe herramientas/con-context.py: una por cada una, con los mismos
 // nombres.""",
-     [(APP / "Credenciales.kt", "contexto")]),
+     [(CAZA / "Credenciales.kt", "contexto")]),
 ]
 
 
