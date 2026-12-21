@@ -6,10 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * v1.308, como el cliente del juego: el lugar vencido en la fila de entrada (el lugar 0) vuelve a entrar, y el límite de 4 cuentas por
+ * v1.312, como el cliente del juego: el lugar vencido en la fila de entrada (el lugar 0) vuelve a entrar, y el límite de 4 cuentas por
  * persona (código 106) se dice y no se reintenta. Y el diagnóstico cuenta solo los guardados de la config de la última hora.
  */
-class ReconexionV308Test {
+class ReconexionV312Test {
     private val red = RedFalsa()
     private val eventos = ArrayList<Evento>()
     private val sesion = Sesion(red, TablaDeTamanos.delRecurso()) { eventos += it }

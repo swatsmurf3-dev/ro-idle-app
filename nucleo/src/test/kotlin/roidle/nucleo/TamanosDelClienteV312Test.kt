@@ -4,11 +4,11 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * v1.308: la tabla de tamaños con los paquetes nuevos del cliente (los del Taller de Sombreros, la «Oficina de Chapéus» de su código).
+ * v1.312: la tabla de tamaños con los paquetes nuevos del cliente (los del Taller de Sombreros, la «Oficina de Chapéus» de su código).
  * La herramienta que la rehace (`herramientas/generar-tamanos.py`) ya no encontraba la función del cliente y la tabla se quedó 9
  * paquetes atrás.
  */
-class TamanosDelClienteV308Test {
+class TamanosDelClienteV312Test {
     private val tabla = TablaDeTamanos.delRecurso()
 
     @Test fun `la tabla trae los paquetes nuevos del cliente`() {

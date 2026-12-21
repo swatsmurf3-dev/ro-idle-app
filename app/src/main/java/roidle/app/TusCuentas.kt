@@ -34,7 +34,7 @@ object TusCuentas {
     fun guardarOAgregar(c: Context, cuenta: Cuenta): Pair<Int, Boolean>? {
         lugarDe(c, cuenta.usuario)?.let { l -> Credenciales.guardarCuenta(c, l, cuenta); return l to false }
         val l = lugarLibre(c) ?: return null
-        // El lugar libre, sin lo de la cuenta que estuvo ahí (v1.307): si no, la nueva quedaba de líder elegido de su grupo.
+        // El lugar libre, sin lo de la cuenta que estuvo ahí (v1.311): si no, la nueva quedaba de líder elegido de su grupo.
         val r = Preferencias.reparto(c).sinCuenta(l)
         val antes = Credenciales.lugaresGuardados(c)
         Credenciales.guardarCuenta(c, l, cuenta)
@@ -44,7 +44,7 @@ object TusCuentas {
 
     /**
      * Quita la cuenta del lugar [lugar] (sus datos y lo suyo); su lugar queda libre para otra, fuera de los grupos y sin ser el líder elegido de
-     * ninguno (v1.307, [TusGrupos.Reparto.sinCuenta]).
+     * ninguno (v1.311, [TusGrupos.Reparto.sinCuenta]).
      */
     fun quitar(c: Context, lugar: Int) {
         if (lugar !in 0 until TusGrupos.CUENTAS) return

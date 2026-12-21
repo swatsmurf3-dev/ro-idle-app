@@ -1319,7 +1319,7 @@ class AppRealTest {
     }
 
     /**
-     * La hoja de un grupo sigue a sus cuentas aunque la app las cambie de lugar con la hoja abierta (v1.307): al reconectar, la que lleva el
+     * La hoja de un grupo sigue a sus cuentas aunque la app las cambie de lugar con la hoja abierta (v1.311): al reconectar, la que lleva el
      * primero de tus grupos pasa al lugar 0. Antes la hoja guardaba con los lugares de antes: aquí metía a Arkan en el grupo, como su líder, y
      * Lumen se iba a jugar sola.
      */
@@ -1360,7 +1360,7 @@ class AppRealTest {
     }
 
     /**
-     * «Que lo lleve» solo en la hoja de una cuenta que no lleva ya su grupo (v1.307): sola en el Grupo 2 lo lleva aunque no esté armado, y el
+     * «Que lo lleve» solo en la hoja de una cuenta que no lleva ya su grupo (v1.311): sola en el Grupo 2 lo lleva aunque no esté armado, y el
      * botón salía y no hacía nada.
      */
     @Test
@@ -1388,7 +1388,7 @@ class AppRealTest {
     }
 
     /**
-     * Quitar una cuenta y agregar otra (v1.307): la nueva cae en el lugar libre y entra a tu primer grupo, pero no lo lleva. Antes el lugar libre
+     * Quitar una cuenta y agregar otra (v1.311): la nueva cae en el lugar libre y entra a tu primer grupo, pero no lo lleva. Antes el lugar libre
      * seguía en su grupo y de líder elegido: la nueva llevaba el grupo (y la app, con el autopiloto completo) sin que la eligieras.
      */
     @Test

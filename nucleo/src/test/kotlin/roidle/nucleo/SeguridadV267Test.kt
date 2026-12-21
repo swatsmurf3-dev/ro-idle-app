@@ -91,7 +91,7 @@ class SeguridadV267Test {
         assertEquals(TipoDeAlerta.CONTRASENA, AlertasDeCuenta.deRechazo(1))
         assertEquals(TipoDeAlerta.BLOQUEADA, AlertasDeCuenta.deRechazo(4))
         assertEquals(TipoDeAlerta.BLOQUEADA, AlertasDeCuenta.deRechazo(9))
-        // El 6 tampoco (v1.307): en este juego es el mantenimiento, no una suspensión (MantenimientoV307Test).
+        // El 6 tampoco (v1.311): en este juego es el mantenimiento, no una suspensión (MantenimientoV311Test).
         for (c in listOf(0, 2, 3, 5, 6, 7, 8, 99)) assertNull(AlertasDeCuenta.deRechazo(c), "rechazo $c")
         assertEquals(TipoDeAlerta.OTRO_LUGAR, AlertasDeCuenta.deExpulsion(2))
         assertEquals(TipoDeAlerta.ADMINISTRADOR, AlertasDeCuenta.deExpulsion(15))

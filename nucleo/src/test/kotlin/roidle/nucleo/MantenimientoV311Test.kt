@@ -5,13 +5,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * v1.307 (revisión de errores): con el servidor en mantenimiento (el Server Save de cada día y las actualizaciones), el juego rechaza la entrada
+ * v1.311 (revisión de errores): con el servidor en mantenimiento (el Server Save de cada día y las actualizaciones), el juego rechaza la entrada
  * con el código 6. Su cliente lo dice así desde la 1.1.14 («O servidor está em manutenção. Sua conta, seus personagens e o seu progresso estão
  * salvos. Tente entrar de novo em alguns minutos»: `textoNossoDaRecusa`). La app lo tomaba por el 6 del RO de siempre, una suspensión: avisaba
  * «El juego suspendió la cuenta» y se detenía con todas tus cuentas hasta que tocaras «Conectar». Ahora espera y vuelve a entrar, como con el
  * servidor lleno.
  */
-class MantenimientoV307Test {
+class MantenimientoV311Test {
     private val tabla = TablaDeTamanos.delRecurso()
     private val red = RedFalsa()
     private val eventos = ArrayList<Evento>()

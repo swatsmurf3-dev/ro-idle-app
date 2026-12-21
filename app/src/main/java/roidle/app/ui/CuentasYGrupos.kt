@@ -355,7 +355,7 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
             val titulo = t.titulo(cu.grupo)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                // Si ya lo lleva, no (v1.307): sola en su grupo lo lleva aunque no esté armado, y el botón no hacía nada.
+                // Si ya lo lleva, no (v1.311): sola en su grupo lo lleva aunque no esté armado, y el botón no hacía nada.
                 if (!cu.lider && t.grupo(cu.grupo)?.lugarLider != cu.lugar) BotonSecundario("Que lo lleve", Modifier.weight(1f).semantics { contentDescription = "Que lleve $titulo" }, alto = 44f,
                     relleno = relleno, icono = "crown") { nav.aviso.mostrar(control.liderDeGrupo(cu.lugar)) }
                 BotonSecundario("Editar el grupo", Modifier.weight(1f).semantics { contentDescription = "Editar $titulo" }, alto = 44f, relleno = relleno,
@@ -428,7 +428,7 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
     val g = if (nuevo) null else t.grupo(numero)
     // El número que lleva (el del grupo nuevo, el primero libre): para «Grupo 2» cuando va sin nombre.
     val n = if (nuevo) t.nuevo ?: 0 else numero
-    // Las cuentas marcadas y la que lo lleva, por quién es cada una ([claveEnLaHoja], v1.307), no por su lugar: con la hoja abierta la app puede
+    // Las cuentas marcadas y la que lo lleva, por quién es cada una ([claveEnLaHoja], v1.311), no por su lugar: con la hoja abierta la app puede
     // cambiar de lugar a dos cuentas al reconectar, y la hoja guardaba con los lugares de antes (otras cuentas, otro líder).
     val conCuenta = if (nuevo) nav.nuevoCon?.let { l -> t.cuentas.firstOrNull { it.lugar == l } }?.let { t.claveEnLaHoja(it) } else null
     var nombre by remember { mutableStateOf(g?.nombre.orEmpty()) }
@@ -547,7 +547,7 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
 }
 
 /**
- * Cómo sigue la hoja de un grupo a [cu] (v1.307): por quién es ([CuentaEnGruposVista.id], su usuario y su personaje), como la hoja de una
+ * Cómo sigue la hoja de un grupo a [cu] (v1.311): por quién es ([CuentaEnGruposVista.id], su usuario y su personaje), como la hoja de una
  * cuenta. Al reconectar, la app pone en el lugar 0 a la cuenta que lleva el primero de tus grupos (cambia de lugar a dos cuentas) y la hoja
  * abierta guardaba con los lugares de antes: metía en el grupo a otra cuenta y le cambiaba el líder. Sin id, o con dos cuentas iguales, por su
  * lugar.

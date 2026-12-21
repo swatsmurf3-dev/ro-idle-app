@@ -486,21 +486,21 @@ Con el próximo diagnóstico confirmar:
       devuelven la corona y el apoyo sigue de apoyo; no eligen mapa ni hacen sus misiones. El cambio va al soltarla, sin esperar un segundo.
     - *Comprobar:* `GrupoConLiderAManoV306Test`, `AppRealTest.laQueSigueALaLiderAManoSigueEnSuGrupo`; en la ficha, «Grupo 2 · sigue a …, que
       juegas a mano» y el grupo entero en el juego. Detalle en `ESPECIFICACION.md`, sección v1.306.
-47. ✓ v1.307 · **La revisión de errores cada 6 h.** Angel: «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
+47. ✓ v1.311 · **La revisión de errores cada 6 h.** Angel: «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
     - *Cómo:* una tarea programada despierta la sesión «Corrección de errores aplicación» a las :26 de 0, 6, 12 y 18 UTC; corrige lo seguro
       con su prueba en un PR a `main` y anota lo dudoso (`REVISION_DE_ERRORES.md`, `CLAUDE.md` «La revisión de errores»).
     - *Lo de la primera:* el código 6 al entrar es el mantenimiento del juego (vuelve a intentar, sin el aviso de cuenta suspendida; antes se
       detenía con todas las cuentas); la cuenta que agregas donde quitaste otra ya no lleva el grupo; la hoja de un grupo sigue a sus cuentas
       si la app las cambia de lugar al reconectar; «Que lo lleve» no sale en la que ya lo lleva.
-    - *Comprobar:* `MantenimientoV307Test`, `CuentaQuitadaV307Test`; en Actividad, tras un mantenimiento, «el servidor está en mantenimiento
-      (código 6)» y «Reintento en …» en vez de la app detenida. Detalle en `ESPECIFICACION.md`, sección v1.307.
-    - ✓ v1.308 · *Lo de la segunda* (Angel: «Da una pasada más»): el botín del Codex se pide en cada conexión; el lugar vencido en la fila de
+    - *Comprobar:* `MantenimientoV311Test`, `CuentaQuitadaV311Test`; en Actividad, tras un mantenimiento, «el servidor está en mantenimiento
+      (código 6)» y «Reintento en …» en vez de la app detenida. Detalle en `ESPECIFICACION.md`, sección v1.311.
+    - ✓ v1.312 · *Lo de la segunda* (Angel: «Da una pasada más»): el botín del Codex se pide en cada conexión; el lugar vencido en la fila de
       entrada vuelve a entrar; el código 106 dice que se alcanzó el límite de 4 cuentas por persona; la tabla de tamaños trae los paquetes
       nuevos del cliente; el diagnóstico cuenta solo los guardados de la última hora; «Solo objetos» en vez de «Só itens». *Pendiente de
       Angel:* la app deja configurar 6 cuentas y el juego acepta 4 por persona (avisar, o no detenerlas todas por un 106).
-      *Comprobar:* `CodexPorConexionV308Test`, `ReconexionV308Test`, `TamanosDelClienteV308Test`, `EstiloSoloObjetosV308Test`; en
+      *Comprobar:* `CodexPorConexionV312Test`, `ReconexionV312Test`, `TamanosDelClienteV312Test`, `EstiloSoloObjetosV312Test`; en
       Actividad, «Pido al Codex del servidor el botín de cada monstruo.» también después de cada reconexión. Detalle en `ESPECIFICACION.md`,
-      sección v1.308.
+      sección v1.312.
     - ✓ v1.313 · *El combate contra el motor* (la corrida de las 00:26 del 21-dic): las 5 balas de elemento; la Gran Cruz no hiere a los
       sagrados 2 a 4; el Terror Ácido sin el % de las cartas y con el sobre-refino; el Doble Ataque antes que el crítico; la Investigación
       de Armamento sin el HIT dos veces y con su acierto; lo que curan las hierbas y las frutas; una poción cada 0,8 s en el riesgo; la EXP

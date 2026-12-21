@@ -120,7 +120,7 @@ object TusGrupos {
         }
 
         /**
-         * Sin la cuenta del lugar [cuenta] (v1.307: la quitaste de la app, o su lugar está libre para otra): el lugar queda [SOLA] y ningún grupo la
+         * Sin la cuenta del lugar [cuenta] (v1.311: la quitaste de la app, o su lugar está libre para otra): el lugar queda [SOLA] y ningún grupo la
          * tiene de líder elegido. Antes su lugar seguía en su grupo y de líder: la próxima cuenta que agregabas caía ahí y llevaba el grupo (y la
          * app) sin que la eligieras, y un grupo de antes de la v1.301 que se había quedado sin cuentas volvía a aparecer al agregarla.
          */

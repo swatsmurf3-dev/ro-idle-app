@@ -7,11 +7,11 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * v1.308: la principal pide el botín del Codex una vez por conexión, como dice [Sesion.quiereCodex]. La sesión sigue de una conexión
+ * v1.312: la principal pide el botín del Codex una vez por conexión, como dice [Sesion.quiereCodex]. La sesión sigue de una conexión
  * a otra, y antes lo pedía una sola vez en toda su vida: tras una reconexión (el Server Save de cada día, por ejemplo) se quedaba con
  * las probabilidades de antes, y tres pedidos sin respuesta la dejaban sin pedirlo nunca más.
  */
-class CodexPorConexionV308Test {
+class CodexPorConexionV312Test {
     private val red = RedFalsa()
     private val eventos = ArrayList<Evento>()
     private val sesion = Sesion(red, TablaDeTamanos.delRecurso()) { eventos += it }

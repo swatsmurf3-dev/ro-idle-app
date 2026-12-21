@@ -6,11 +6,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * v1.308: el estilo de misiones «Só itens» del juego se llama «Solo objetos» en español (el catálogo oficial: «Aventura completa trae
+ * v1.312: el estilo de misiones «Só itens» del juego se llama «Solo objetos» en español (el catálogo oficial: «Aventura completa trae
  * la historia junto con el equipamiento, y Solo objetos se queda solo con el equipo y las habilidades»). El aviso del rechazo ya lo
  * decía así; los del piloto, la Historia parada, la Actividad y «Lo que hace la app» seguían con el nombre en portugués.
  */
-class EstiloSoloObjetosV308Test {
+class EstiloSoloObjetosV312Test {
     private val cat = ArmadorDeCatalogo.armar(listOf(JSONObject("""{"mapas":[
         {"mapa":"pay_fild04","rotulo":"Payon 04","nivelQueAbre":1,"nivelMedio":20,"monstros":[{"mobId":1002,"nome":"Poring","drops":[909]}]}]}""")))
     private val vacia = ListaDeMisiones(emptyList(), null, 0)

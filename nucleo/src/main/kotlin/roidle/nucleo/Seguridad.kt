@@ -43,7 +43,7 @@ enum class TipoDeAlerta(val grave: Boolean) {
     /** El juego bloqueó la cuenta (códigos 4 y 9). */
     BLOQUEADA(true),
     /**
-     * El juego la suspendió por un tiempo (el código 6 del RO de siempre). En este juego el 6 es el mantenimiento (v1.307): ya no se avisa; queda
+     * El juego la suspendió por un tiempo (el código 6 del RO de siempre). En este juego el 6 es el mantenimiento (v1.311): ya no se avisa; queda
      * para las alertas que se guardaron antes.
      */
     SUSPENDIDA(true),
@@ -53,7 +53,7 @@ enum class TipoDeAlerta(val grave: Boolean) {
 
 object AlertasDeCuenta {
     /**
-     * El rechazo de la entrada que es una alerta (null: los demás, como el servidor lleno, en mantenimiento o la versión vieja). El 6 no (v1.307):
+     * El rechazo de la entrada que es una alerta (null: los demás, como el servidor lleno, en mantenimiento o la versión vieja). El 6 no (v1.311):
      * en este juego es el mantenimiento, y su cliente lo dice así («O servidor está em manutenção»), no como una suspensión.
      */
     fun deRechazo(codigo: Int): TipoDeAlerta? = when (codigo) {

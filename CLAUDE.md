@@ -119,7 +119,7 @@ sesión nueva en cada corrida no sirve: la que abre la tarea no trae el reposito
 
 ## La revisión de errores
 
-Desde la v1.307 otra tarea programada («RO Idle · buscar y corregir errores», cada 6 h, a las :26 de 0, 6, 12 y 18 UTC; Angel, el
+Desde la v1.311 otra tarea programada («RO Idle · buscar y corregir errores», cada 6 h, a las :26 de 0, 6, 12 y 18 UTC; Angel, el
 20-dic: «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación») despierta la sesión de Claude Code
 «Corrección de errores aplicación», que tiene este repositorio. Como la de la adaptación, es siempre la misma sesión: no archivarla ni
 borrarla. Hasta dónde llegó, la rotación de áreas y las sospechas sin corregir: `REVISION_DE_ERRORES.md`. Lo que hace cada corrida:

@@ -23,7 +23,7 @@ fuente = pathlib.Path(cliente).read_text(encoding="utf-8")
 
 # El nombre del arreglo y el del parámetro cambian con cada compilación del cliente (el arreglo, `j` hasta noviembre y `M` o `N` en
 # diciembre de 2026; el parámetro, `e` o `i`): se leen de «function init$15(i){return N[100]=…» y la función termina en «,N}var ».
-# v1.308: antes se buscaba solo `init$15(e)` y, con el cliente que usa `i`, no la encontraba.
+# v1.312: antes se buscaba solo `init$15(e)` y, con el cliente que usa `i`, no la encontraba.
 import re
 nombre = re.search(r"function init\$15\([A-Za-z_$][\w$]*\)\{return ([A-Za-z_$][\w$]*)\[", fuente)
 inicio = nombre.start() if nombre else -1

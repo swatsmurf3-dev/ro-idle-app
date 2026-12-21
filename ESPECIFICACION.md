@@ -12661,7 +12661,7 @@ líder la deja en el grupo (es tuya y está a mano).
 - **En esta sesión**, el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
 - **En «Pruebas»**: el núcleo, la app (con la nueva), las capturas y el APK final, todo bien a la primera.
 
-## La revisión de errores: el mantenimiento, las cuentas quitadas y la hoja del grupo (v1.307, 20-dic-2026)
+## La revisión de errores: el mantenimiento, las cuentas quitadas y la hoja del grupo (v1.311, 20-dic-2026)
 
 **Pedido** (Angel): «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
 
@@ -12715,11 +12715,11 @@ Esta primera corrida revisó los cambios de la v1.300 a la v1.306 y el área 1 (
 
 ### Comprobado
 
-- `MantenimientoV307Test` (núcleo, 3 pruebas):
+- `MantenimientoV311Test` (núcleo, 3 pruebas):
   - con el código 6 espera y vuelve a entrar (a los 5 s y a los 15 s), sin aviso y sin detenerse; con el código de antes, falla;
   - con fecha también es el mantenimiento, como en el cliente;
   - la contraseña que ya no sirve sigue siendo una alerta y se detiene.
-- `CuentaQuitadaV307Test` (núcleo, 6 pruebas): la cuenta nueva en el lugar de la que quitaste no lleva el grupo, también quitando la del lugar
+- `CuentaQuitadaV311Test` (núcleo, 6 pruebas): la cuenta nueva en el lugar de la que quitaste no lleva el grupo, también quitando la del lugar
   0 (con el cambio de lugar al conectar); los otros grupos siguen igual; el grupo que creaste sigue; uno de antes de la v1.301 no vuelve.
 - `SeguridadV267Test`: el 6 ya no es una alerta.
 - `AppRealTest` (app, Robolectric):
@@ -12730,7 +12730,7 @@ Esta primera corrida revisó los cambios de la v1.300 a la v1.306 y el área 1 (
 - **En «Pruebas»** ([50692098560](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50692098560), sobre `dd1a112`): el núcleo, la app (con
   las tres nuevas), las capturas y el APK final, todo bien a la primera.
 
-## La revisión de errores: el Codex al reconectar, la fila vencida, el límite de 4 cuentas y «Solo objetos» (v1.308, 21-dic-2026)
+## La revisión de errores: el Codex al reconectar, la fila vencida, el límite de 4 cuentas y «Solo objetos» (v1.312, 21-dic-2026)
 
 **Pedido** (Angel): «Da una pasada más». Esta segunda corrida revisó las áreas 2 (`Sesion.kt` desde la línea 2200: el vigía, la config y
 los mandados) y 3 (el protocolo), comparando con el cliente del juego (la copia del 20-dic, 12:40 UTC). `main` no tenía commits nuevos.
@@ -12785,17 +12785,17 @@ los mandados) y 3 (el protocolo), comparando con el cliente del juego (la copia 
 
 ### Comprobado
 
-- `CodexPorConexionV308Test` (núcleo, 2 pruebas):
+- `CodexPorConexionV312Test` (núcleo, 2 pruebas):
   - tras reconectar vuelve a pedir el botín, y llega una vez;
   - tres pedidos sin respuesta no lo dejan sin pedir en la conexión siguiente.
 - `CodexTest.juntaLasPaginasEnCualquierOrden`: la misma versión otra vez se junta de cero.
-- `ReconexionV308Test` (núcleo, 3 pruebas):
+- `ReconexionV312Test` (núcleo, 3 pruebas):
   - el lugar 0 en la fila cierra y vuelve a entrar;
   - el 106 se dice como en el juego y no se reintenta;
   - el diagnóstico cuenta solo los guardados de la config de la última hora.
-- `TamanosDelClienteV308Test` (núcleo, 2 pruebas): la tabla trae los paquetes nuevos, y el resultado del Taller no se traga el latido que
+- `TamanosDelClienteV312Test` (núcleo, 2 pruebas): la tabla trae los paquetes nuevos, y el resultado del Taller no se traga el latido que
   viene detrás. `ProtocoloTest`: 1.730 paquetes.
-- `EstiloSoloObjetosV308Test` (núcleo, 2 pruebas): la Historia parada y los avisos del piloto dicen «Solo objetos» (y se siguen
+- `EstiloSoloObjetosV312Test` (núcleo, 2 pruebas): la Historia parada y los avisos del piloto dicen «Solo objetos» (y se siguen
   reconociendo como del estilo), y ningún texto del núcleo ni de la app dice «Só itens» (antes, diez).
 - Con el código de antes fallan las diez (las nueve nuevas y la de `CodexTest`).
 - **En esta sesión**, el núcleo entero: 256 archivos de prueba, 1.534 pruebas, todas bien.

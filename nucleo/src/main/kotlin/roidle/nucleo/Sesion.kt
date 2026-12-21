@@ -2252,7 +2252,7 @@ class Sesion(
                 val extra = if (codigo == 5) " Mandé la versión ${config.version}; vuelvo a leer la del juego." else ""
                 if (codigo == 5) alRechazarVersion?.invoke()
                 AlertasDeCuenta.deRechazo(codigo)?.let { alEvento(Evento.AlertaDeCuenta(it, codigo, Leer.fechaDeBloqueo(p))) }
-                // El 6 es el mantenimiento del juego (v1.307, como su cliente desde la 1.1.14: «O servidor está em manutenção… Tente entrar de
+                // El 6 es el mantenimiento del juego (v1.311, como su cliente desde la 1.1.14: «O servidor está em manutenção… Tente entrar de
                 // novo em alguns minutos»): se vuelve a intentar, como con el servidor lleno. Antes la app lo tomaba por una suspensión: lo
                 // avisaba como tal y se detenía con todas tus cuentas hasta que tocaras «Conectar».
                 falla(
@@ -2262,7 +2262,7 @@ class Sesion(
             }
             Id.AC_RAGIDLE_FILA_DE_ENTRADA -> {
                 val f = Leer.fila(p)
-                // El lugar 0 es que venció el lugar en la fila (v1.308, como el cliente: «Tu lugar en la fila venció. Entra de nuevo para
+                // El lugar 0 es que venció el lugar en la fila (v1.312, como el cliente: «Tu lugar en la fila venció. Entra de nuevo para
                 // volver a la fila»): se vuelve a entrar. Antes se quedaba en «lugar 0» con la conexión abierta, y en la fila ya conectada
                 // no hay vigía que la saque.
                 if (f.posicion == 0L) falla("Tu lugar en la fila de entrada venció; vuelvo a entrar para volver a la fila.", reintentar = true)
@@ -2370,7 +2370,7 @@ class Sesion(
                 AlertasDeCuenta.deExpulsion(c)?.let { alEvento(Evento.AlertaDeCuenta(it, c)) }
                 // 0 (sin motivo) y 3 (problema de tiempo o mucho retraso) también son pasajeros: se reintenta con las esperas normales
                 // (v1.200: antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras).
-                // 106 (v1.308) es el límite de 4 cuentas por persona, contando las que duermen: como el cliente, no se reintenta.
+                // 106 (v1.312) es el límite de 4 cuentas por persona, contando las que duermen: como el cliente, no se reintenta.
                 falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 0 || c == 1 || c == 3 || c == 4 || c == 8)
             }
             Id.ZC_NPCACK_MAPMOVE -> {
@@ -3134,7 +3134,7 @@ class Sesion(
      * cada vuelta (dos lógicas que se la pelean) dejaba sin turno al equipo y al mapa (la noche sin refino de KnightSkuner).
      */
     val resumenGuardadosDeConfig: String get() {
-        // Solo los de la última hora (v1.308): la cola se recorta al guardar otra, así que horas después del último guardado el
+        // Solo los de la última hora (v1.312): la cola se recorta al guardar otra, así que horas después del último guardado el
         // diagnóstico seguía contando aquellos como de «la última hora».
         val t = ahora
         val l = synchronized(guardadosDeConfig) { guardadosDeConfig.filter { t - it.first <= 3_600_000L } }
@@ -4172,7 +4172,7 @@ class Sesion(
         armazemActivo?.cortar(); armazem.cerrar()
         // El medidor se pide otra vez en la conexión nueva (manda todo de nuevo).
         medidor.olvidar(); medidorPedidoEn = 0L
-        // El botín del Codex también (v1.308): la principal lo pide una vez por conexión, como dice [quiereCodex]. La sesión sigue de una
+        // El botín del Codex también (v1.312): la principal lo pide una vez por conexión, como dice [quiereCodex]. La sesión sigue de una
         // conexión a otra, y antes lo pedía una sola vez en toda su vida: tras una reconexión (el Server Save de cada día, por ejemplo) se
         // quedaba con las probabilidades de antes aunque cambiaran los eventos, y tres pedidos sin respuesta la dejaban sin pedirlo más.
         codexRecibido = false; codexIntentos = 0; codexPedidoEn = 0L
@@ -4285,7 +4285,7 @@ object Textos {
         4 -> "el servidor está saturado"
         8 -> "la cuenta ya estaba conectada"
         15 -> "un administrador te desconectó"
-        // v1.308, como el cliente del juego («Se alcanzó el límite de 4 cuentas por persona…»): antes, «motivo sin descripción».
+        // v1.312, como el cliente del juego («Se alcanzó el límite de 4 cuentas por persona…»): antes, «motivo sin descripción».
         106 -> "se alcanzó el límite de 4 cuentas por persona, en la misma red o el mismo dispositivo y contando las que duermen"
         else -> "motivo sin descripción"
     }

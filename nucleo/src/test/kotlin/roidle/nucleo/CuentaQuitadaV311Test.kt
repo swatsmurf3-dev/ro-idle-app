@@ -6,12 +6,12 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * v1.307 (revisión de errores): al quitar una cuenta de la app, su lugar quedaba en su grupo y de líder elegido. La próxima cuenta que agregabas
+ * v1.311 (revisión de errores): al quitar una cuenta de la app, su lugar quedaba en su grupo y de líder elegido. La próxima cuenta que agregabas
  * caía en ese lugar libre y llevaba el grupo (y, si era el primero, la app con el autopiloto completo) sin que la eligieras. Ahora el lugar
  * queda fuera de los grupos y sin líder ([TusGrupos.Reparto.sinCuenta]); la app lo hace al quitarla y al agregar otra en su lugar
  * ([roidle.app.TusCuentas]).
  */
-class CuentaQuitadaV307Test {
+class CuentaQuitadaV311Test {
     private val S = TusGrupos.SOLA
     private val A = TusGrupos.APAGADA
 
