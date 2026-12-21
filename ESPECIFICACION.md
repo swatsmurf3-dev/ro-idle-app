@@ -12879,3 +12879,4 @@ Lo que hace la pantalla para arrancarlo (`ServicioCaza.volverAlAutomatico` y `Se
   - sus 144 pruebas pasan: las 140 de antes, sin tocarlas, y las 4 nuevas;
   - el APK final se arma;
   - la caza pasa sus 17 pruebas.
+- **En «Pruebas»**: el núcleo, la caza, la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
