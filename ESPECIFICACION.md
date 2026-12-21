@@ -13071,3 +13071,4 @@ existe, así que ninguna llega al juego de verdad.
   - la app pasa sus 144 pruebas, sin tocarlas, y el APK final se arma.
 - **No probado todavía:** la caza entera corriendo en el programa. Sin el juego de mentira, arrancarla conectaría con el juego de verdad:
   va con la v1.312.
+- **En «Pruebas»:** el núcleo, la caza, el servidor (el paso nuevo), la app, las capturas y el APK final, todo bien a la primera.
