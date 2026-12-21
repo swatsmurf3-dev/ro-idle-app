@@ -13510,3 +13510,5 @@ El Pase de Batalla, el Álbum, la Jornada y las misiones que el piloto toma solo
 - **Antes de las correcciones** fallan todas las que las miran: las tres del Tablón, la primera de la Historia y las dos de la cola con el
   otro hilo en el medio (`Index: 2, Size: 1`).
 - **En esta sesión:** el núcleo entero (263 archivos de prueba, 1.564 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([50806787615](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50806787615), sobre `0dbab45`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
