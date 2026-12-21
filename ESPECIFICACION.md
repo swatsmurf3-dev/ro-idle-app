@@ -13272,3 +13272,5 @@ EXP de lo que mata el nuevo es toda suya.
   Con la regla de antes fallan 5 de las 6; la que pasa es la del que mata, que no cambia.
 - `ApoyoAparteV287Test` y `RevisionV200Test`, sin cambios.
 - **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas) y la caza (21 pruebas), todo bien.
+- **En «Pruebas»** ([50730323717](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50730323717), sobre `108db5d`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
