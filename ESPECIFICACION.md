@@ -12799,3 +12799,5 @@ los mandados) y 3 (el protocolo), comparando con el cliente del juego (la copia 
   reconociendo como del estilo), y ningún texto del núcleo ni de la app dice «Só itens» (antes, diez).
 - Con el código de antes fallan las diez (las nueve nuevas y la de `CodexTest`).
 - **En esta sesión**, el núcleo entero: 256 archivos de prueba, 1.534 pruebas, todas bien.
+- **En «Pruebas»** ([50700228683](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50700228683), sobre `8587b9b`): el núcleo, la
+  app, las capturas y el APK final, todo bien a la primera.
