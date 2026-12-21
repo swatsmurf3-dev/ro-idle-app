@@ -939,6 +939,119 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 
   Detalle en `ESPECIFICACION.md`, sección v1.303.
 
+## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
+
+Angel: «Sigo queriendo la opción de poder usar un servidor opcionalmente y verlo en el celular» y «Hazlo con Google cloud». Antes había
+contado que su otro celular «se alenta demasiado con la aplicación».
+
+**La idea.** Cada cuenta corre en el celular o en el servidor:
+- **en el servidor**, un programa sin pantalla, en una máquina de Google Cloud, juega con esas cuentas: se conecta al juego y hace los
+  cálculos (el autopiloto, el mapa, el combate, las builds, las misiones, la tienda). Sigue jugando con el celular apagado;
+- **en el celular**, la app las muestra en un apartado «En el servidor» y les manda órdenes;
+- **Firebase** hace de puente entre los dos.
+
+**El límite del juego.** El cliente lo dice así: «Limite de 4 contas por pessoa atingido (mesma rede ou mesmo aparelho, contando as que
+dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, contando las que duermen. La app no deja poner una quinta.
+
+**Lo que hay hoy en el código** (v1.306):
+
+| Archivo | Líneas | Con Android | Qué es |
+|---|---|---|---|
+| `ServicioCaza.kt` | 7.813 | 61 | El servicio: conecta las cuentas y lleva el autopiloto, las misiones, la tienda y el refino |
+| `Registro.kt` | 1.648 | 7 | El estado de cada cuenta, lo que ve la pantalla |
+| `Autopiloto.kt` | 1.642 | 1 | El mapa y las decisiones de cada grupo |
+| `Acompanante.kt` | 393 | 1 | Las cuentas que no llevan el autopiloto |
+| `RedOkHttp.kt` | 122 | 0 | La conexión con el juego |
+| `Preferencias.kt` | 595 | 107 | Lo guardado (SharedPreferences) |
+| `Credenciales.kt` | 324 | 50 | Las cuentas guardadas, cifradas por Android |
+
+- **Lo de Android es poco y siempre lo mismo:** guardar, el reloj (`SystemClock`), los avisos, el wake lock y el hilo de la pantalla. El
+  resto es Kotlin que correría en cualquier lado, pero hoy solo compila con el SDK de Android, que no está en las sesiones de Claude.
+- **La memoria** (medida el 21-dic): los datos del juego (`juego.json`) ocupan 6 MB cargados y la traducción oficial 11 MB, unos 20 MB en
+  total. Falta lo de Java y lo de las 4 conexiones: se mide en la 11.2.
+
+### 11.1 La caza sin Android
+
+- *Qué:* pasar la caza a un módulo nuevo, `caza/`, de Kotlin puro como `nucleo/` (con `includeBuild`). Se mueven `ServicioCaza`,
+  `Autopiloto`, `Acompanante`, `Registro` y `RedOkHttp`. En la app quedan la pantalla, lo guardado y el servicio de Android, reducido a lo
+  que arranca la caza.
+- *Por qué:* el servidor tiene que cazar igual que el celular, no con una copia que se separe. Además, así la caza se compila y se prueba en
+  las sesiones de Claude; hoy solo en «Pruebas».
+- *Cómo:*
+  - lo de Android pasa por cuatro piezas que la caza pide y cada lado da a su manera: `Guardado` (lo de `Preferencias`), `Reloj`, `Avisos` y
+    `Despierto` (el wake lock en el celular; nada en el servidor);
+  - por partes, una versión por bloque: la conexión y las sesiones; el autopiloto; las misiones y el pase; la tienda, el refino y el armazém;
+    la Torre;
+  - cada versión deja la app igual que antes, porque los teléfonos se actualizan solos desde Releases.
+- *Cómo se comprueba:* las pruebas de la app («Pruebas», con Robolectric) siguen en verde sin tocarlas. Las de la caza corren aquí con una
+  red de mentira: desde las pruebas no se conecta ninguna cuenta.
+- Es la parte grande: varias versiones.
+
+### 11.2 El programa del servidor
+
+- *Qué:* `servidor/`, un programa de Java sin pantalla que usa `caza/`:
+  - lee las cuentas y los grupos de un archivo, los mismos de «Cuentas y grupos» (`TusGrupos`);
+  - guarda en archivos lo que el celular guarda en `Preferencias`;
+  - escribe su registro en un archivo.
+- *Cómo:*
+  - sale como un solo archivo, `roidle-servidor.jar`. En la máquina corre como servicio del sistema (`systemd`): arranca al prenderla y
+    vuelve solo si se cae;
+  - con Java 17 y la memoria acotada, para que entre en el GB de la e2-micro;
+  - las contraseñas del juego quedan solo en la máquina (decisión 18);
+  - se actualiza como el celular: con un Release nuevo, baja el `.jar` y se reinicia (decisión 19).
+- *Cómo se comprueba:*
+  - aquí, con la red de mentira, las 4 cuentas cazando juntas, y la memoria que usan. Si no entra en 1 GB, hace falta una máquina de pago;
+  - en vivo, Angel con una cuenta primero.
+- *Comprobar en vivo:* que el juego acepta la conexión desde Google Cloud. El juego corre detrás de Cloudflare (`ConfigDelJuego`), y desde un
+  centro de datos puede no ser igual que desde una casa.
+
+### 11.3 El puente con Firebase
+
+- *Qué:* Firebase Realtime Database entre el servidor y el celular.
+- *Cómo:*
+  - el servidor escribe el estado de sus cuentas, lo que hoy muestra la ficha: nivel, mapa, EXP/h, HP, peso, zeny y lo último del registro.
+    Solo lo que cambió, como mucho cada 5 s por cuenta, y un latido cada minuto;
+  - el celular escribe las órdenes: conectar, apagar, el mapa fijado, la config, jugar a mano. El servidor las lee al momento;
+  - los dos entran con un usuario de Firebase de Angel (correo y contraseña de Firebase, no del juego). Las reglas de la base solo dejan leer
+    y escribir a ese usuario;
+  - por la API web de Firebase, con OkHttp (el que ya usa la app) y sin el SDK de Firebase: el APK no crece y la compilación no necesita el
+    plugin de Google;
+  - las contraseñas del juego no pasan por Firebase.
+- *Cuánto cuesta:* el plan gratis de Firebase (Spark). Sus límites de la Realtime Database se revisan con lo que se escriba de verdad.
+- *Cómo se comprueba:* con una base de mentira en las pruebas: lo que escribe el servidor llega igual al celular, y cada orden llega una vez.
+
+### 11.4 El apartado en la app
+
+- **«Dónde corre».** En «Cuentas y grupos», al tocar una cuenta, además de «Dónde juega»: Celular o Servidor. Sin servidor configurado no
+  aparece.
+- **«En el servidor»,** en Inicio:
+  - las cuentas del servidor, cada una con su tarjeta como las del celular;
+  - «Servidor: sin noticias hace 7 min» si falta el latido;
+  - lo que tocas en sus fichas va como orden al servidor.
+- **Las 4.** La app no deja poner una quinta, sumando el celular y el servidor, conectadas o durmiendo.
+- **Los grupos.** Un grupo va entero en un lado. Mezclar un grupo entre el celular y el servidor queda para después.
+- **Jugar a mano** una cuenta del servidor: el servidor la suelta (como hoy con «a mano») y la retoma al terminar.
+- **La notificación:** «2 cuentas en la app · 2 en el servidor».
+- *Cómo se comprueba:* «Pruebas» (pantallas, Robolectric).
+
+### 11.5 Lo que hace Angel
+
+1. **Google Cloud:** crear la cuenta. Pide una tarjeta aunque lo gratis no se cobre: conviene poner una alerta de presupuesto en 1 USD.
+2. **La máquina** (Compute Engine › Crear instancia):
+   - tipo **e2-micro**;
+   - región **us-east1** (Carolina del Sur): de las tres gratis, la más cercana al juego, que es de Brasil;
+   - disco **estándar** de 30 GB: el que viene marcado (equilibrado) no entra en lo gratis;
+   - Debian o Ubuntu.
+3. **Firebase,** con la misma cuenta de Google: un proyecto con Authentication (correo y contraseña, un solo usuario) y Realtime Database.
+   Las reglas salen en la 11.3.
+4. **Sin abrir puertos:** el servidor no recibe conexiones, solo las hace.
+
+Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot manda al juego es poco; se mide en la 11.2.
+
+### Orden
+
+11.1 (varias versiones) → 11.2 → 11.3 → 11.4. La 11.5 se puede hacer en cualquier momento, antes de probar la 11.2 en vivo.
+
 ---
 
 ## Orden recomendado
@@ -1008,3 +1121,10 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
     dando Colmillos de nivel 2, y el Asalto desde la v1.303. El bot del juego se esconde para ellos: desde la 1.1.18 elige para el Asalto el sitio donde el área pega a más monstruos, y su menú
     tiene «Colmillo Sombrío hasta el X % de SP». ¿Los pruebo en vivo con el Pícaro y el Asesino y, si rinden, que la app los ponga?
     Recomiendo que sí.
+18. **Cómo llegan tus cuentas al servidor** (fase 11). Dos maneras:
+    - a mano: copias tus cuentas con Cuentas › «Guardar tus cuentas» (v1.261) y las pegas en un archivo de la máquina;
+    - cifradas por Firebase, con una clave que solo tienen tu celular y el servidor.
+
+    Recomiendo la primera para empezar: las contraseñas solo están en tu celular y en tu máquina.
+19. **Que el servidor se actualice solo** (fase 11.2). Necesita una llave de GitHub en la máquina, porque el repositorio es privado, y que el
+    workflow que publica el APK publique también el `.jar`. Recomiendo que sí: si no, cada versión la subes tú a mano.
