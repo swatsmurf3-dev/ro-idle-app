@@ -13585,3 +13585,5 @@ sus estrellas; la marca del equipo del mapa antes de que el servidor confirme.
   - falla la de la segunda Siroma, que iba al otro Clip;
   - fallan cuatro de las cinco de la firma («expected:<0> but was:<10>», y el conjunto con `2560`, `19145`…).
 - **En esta sesión:** el núcleo entero (266 archivos de prueba, 1.573 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([50876736916](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50876736916), sobre `dc8027e`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
