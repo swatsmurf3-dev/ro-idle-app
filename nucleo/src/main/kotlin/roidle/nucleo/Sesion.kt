@@ -3712,9 +3712,38 @@ class Sesion(
         enviar(Armar.json(4026, o.toString()))
     }
 
+    /** La misión del pase que se pidió cambiar (v1.317) y con qué texto, hasta que conteste el servidor. */
+    private var cambioDeMision: Pair<String, String>? = null
+    private var cambioDeMisionEn = 0L
+
+    /**
+     * Cambia la misión [id] del pase por otro monstruo («Trocar missão», v1.317); [texto] dice cuál y por qué, para el registro. false si
+     * no está cazando o ya espera la respuesta de otro cambio.
+     */
+    fun cambiarMisionDelPase(id: String, texto: String): Boolean {
+        // Sin respuesta en 1 min, el pedido de antes ya no cuenta.
+        if (paso != Paso.CAZANDO || (cambioDeMision != null && ahora - cambioDeMisionEn < 60_000) || temporada.rev == null) return false
+        cambioDeMision = id to texto; cambioDeMisionEn = ahora
+        linea("Pase de Batalla: cambio $texto.")
+        enviar(temporada.trocarMision(id))
+        return true
+    }
+
     private fun recibirTemporada(t: String) {
         when (temporada.recibir(t)) {
             TemporadaDelServidor.Resultado.ACTUALIZADO -> temporada.pase()?.let {
+                // Lo que contestó al cambio de una misión (v1.317).
+                val rc = temporada.resultado()
+                cambioDeMision?.let { (id, texto) ->
+                    if (rc?.optString("acao") == "trocar-missao") {
+                        cambioDeMision = null
+                        val ok = rc.optBoolean("ok", true)
+                        val dijo = rc.optString("texto").trim()
+                        val nueva = it.misiones.firstOrNull { m -> m.id == id }?.takeIf { ok }
+                        linea("Pase de Batalla: " + (if (ok) "cambié $texto" + (nueva?.let { m -> "; ahora: ${m.texto}" } ?: "") else "no pude cambiar $texto") +
+                            if (dijo.isNotEmpty()) " ($dijo)." else ".")
+                    }
+                }
                 alEvento(Evento.Pase(it))
                 // Lo que contestó al «Coletar todos» (v1.211), una vez por pedido. Si no se pudo, se espera 1 h para volver a probar.
                 val r = temporada.resultado()
@@ -3772,6 +3801,9 @@ class Sesion(
     /** Lo último que dijo el Codex de sus puntos y atributos (para la pantalla y el diagnóstico). */
     @Volatile var puntosDelCodex: PuntosDelCodex.Estado? = null
         private set
+    /** Los escalones del Codex de cada especie (v1.317). */
+    @Volatile var hitosDelCodex: HitosDelCodex? = null
+        private set
     private var codexAbiertoEn = 0L
     private var codexRetratoEnLaVuelta = false
     private var codexRevisadoEn = Long.MIN_VALUE / 2
@@ -3814,6 +3846,10 @@ class Sesion(
             return
         }
         puntosDelCodex = nuevo
+        // Los escalones de cada especie (v1.317, [HitosDelCodex]), con lo que rinde un punto ahora: los usa la elección de mapa.
+        val hitos = if (retrato) HitosDelCodex.leer(j) else hitosDelCodex?.let { HitosDelCodex.aplicar(it, j) }
+        hitosDelCodex = hitos?.copy(rindePunto = HitosDelCodex.mejorRinde(nuevo, pesosCodex()))
+        HitosDelCodex.guardar(miNombre, hitosDelCodex)
         if (codexAbiertoEn == 0L) return
         if (retrato) codexRetratoEnLaVuelta = true
         if (!codexRetratoEnLaVuelta) return
@@ -4204,8 +4240,8 @@ class Sesion(
         // conexión a otra, y antes lo pedía una sola vez en toda su vida: tras una reconexión (el Server Save de cada día, por ejemplo) se
         // quedaba con las probabilidades de antes aunque cambiaran los eventos, y tres pedidos sin respuesta la dejaban sin pedirlo más.
         codexRecibido = false; codexIntentos = 0; codexPedidoEn = 0L
-        // La ficha del servidor también (v1.316).
-        fichaPedidaEn = 0L
+        // La ficha del servidor también (v1.316); el cambio de misión del pase sin respuesta ya no llega (v1.317).
+        fichaPedidaEn = 0L; cambioDeMision = null
         // El sobre del correo vuelve a llegar al entrar (v1.211).
         buzon.alReconectar()
         // La cocina en curso no sigue en otra conexión (su resultado se pierde; la mochila llega de nuevo al entrar).

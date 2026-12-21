@@ -246,6 +246,8 @@ object Registro {
         // Montado en el Peco Peco (v1.240): el ícono de estado «Riding» que manda el juego.
         val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
             .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados)
+            // La poción de velocidad puesta (v1.317): su ícono de estado.
+            .let { roidle.nucleo.PocionesDeVelocidad.aplicar(it, estados.keys) }
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos)
             .conAlbum(albumPrincipal)
@@ -1033,16 +1035,23 @@ object Registro {
         // Si el viaje es por SP (y de HP le quedan), primero las de SP: con poco lugar, las de HP se lo llevaban todo.
         val apoya = Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
         val spPrimero = pocionesQuedan().second >= 8 && roidle.nucleo.CompraDePociones.faltaSp(config, apoya, parametro("SP"), spMax(), mochila)
-        val compras = comprasDePociones(tienda).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
+        // La de velocidad (v1.317) va última: con lo que sobra de zeny y de peso después de las de HP y SP. No con una pieza de equipo.
+        val dondeCaza = volverA?.takeIf { it.isNotBlank() } ?: mapaActual
+        val velocidad = if (extra != null) null else compraDeVelocidad(tienda, luchador(), dondeCaza, nombrePersonaje, mochila,
+            parametro("Zeny") ?: 0) { l -> rendimientoCon(l, dondeCaza) }
+        val compras = comprasDePociones(tienda).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 } + listOfNotNull(velocidad)
         compras.forEach { anotar("Tienda: compraré hasta ${it.cantidad} — ${it.razon}.") }
         // El bot solo toma lo que tiene en su config: se agrega lo que se compra.
         var c = config
         compras.forEach { cp ->
+            if (cp.id in roidle.nucleo.PocionesDeVelocidad.IDS) return@forEach
             val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
             // Si en la tienda se cambia por otra poción, el bot también debe usarla: van todas las que vende la tienda, la elegida primero.
             val mismas = tienda.items.keys.filter { if (cual == "pocoesSp") it in roidle.nucleo.Pociones.SP else it in roidle.nucleo.Pociones.CURA }
             c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, (listOf(cp.id) + act + mismas).distinct(), um) }
         }
+        // La de velocidad, en los buffs de objeto del bot: la bebe él cuando se acaba el efecto.
+        velocidad?.let { v -> c = c?.let { roidle.nucleo.EditarConfig.conBuffDeObjeto(it, v.id) } }
         val zeny = parametro("Zeny") ?: 0
         val peso = parametro("Peso"); val pesoMax = parametro("Peso máximo")
         // Con una pieza de equipo en el mismo viaje, el 68 % de siempre; solo pociones, también una tanda mínima hasta el 75 %.
@@ -1065,6 +1074,39 @@ object Registro {
             cuantoVender = { cuantoVender(it, misiones) },
             // v1.220: si el peso aprieta, completa con Pociones Compactas sin tocar la reserva del equipo y del refino.
             reservaCompactas = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva))
+    }
+
+    /** Tu caza en [mapa] (sin el canal) con el luchador [yo], para probar otra cosa puesta (v1.317: una poción de velocidad). */
+    fun rendimientoCon(yo: roidle.nucleo.Luchador, mapa: String): roidle.nucleo.Rendimiento? {
+        val m = mapa.substringBefore('@').ifBlank { return null }
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        return roidle.nucleo.MotorDeCaza.rendimiento(m, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
+    }
+
+    /** Lo último que se decidió de las pociones de velocidad de cada uno (v1.317), para el diagnóstico. */
+    val velocidadDecidida = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * La poción de velocidad que vale la pena comprar en el viaje a la tienda (v1.317, [roidle.nucleo.PocionesDeVelocidad]) para [nombre],
+     * que caza en [mapa] con [yo]: la que más EXP deja por lo que cuesta, para 4 horas. Solo en modo Automático (el mapa, las pociones y las
+     * habilidades) y en un mapa de caza. [rendir] da su caza en ese mapa con otro luchador.
+     */
+    fun compraDeVelocidad(tienda: roidle.nucleo.Tienda, yo: roidle.nucleo.Luchador?, mapa: String?, nombre: String,
+                          mochilaDe: List<roidle.nucleo.EnMochila>, zeny: Long,
+                          rendir: (roidle.nucleo.Luchador) -> roidle.nucleo.Rendimiento?): roidle.nucleo.CompraDePociones.Compra? {
+        if (Autopiloto.modo != Autopiloto.Modo.AUTO || yo == null || nombre.isBlank()) return null
+        val m = mapa?.substringBefore('@')?.ifBlank { null } ?: return null
+        // Solo la tienda de pociones de la plaza de Prontera las vende: en otra, nada que decidir.
+        if (esMapaDeCaza(m) != true || roidle.nucleo.PocionesDeVelocidad.IDS.none { it in tienda.items }) return null
+        val e = roidle.nucleo.PocionesDeVelocidad.elegir(yo, yo.nivel, yo.clase, { tienda.items[it] }, Autopiloto.precioZenyDe(nombre), rendir)
+        if (e == null) { velocidadDecidida[nombre] = "en $m ninguna gana lo que cuesta"; return null }
+        val tengo = mochilaDe.filter { it.itemId == e.pocion.id }.sumOf { it.cantidad }
+        val nombreDe = { id: Int -> datos.objeto(id)?.nombre ?: "objeto $id" }
+        val c = roidle.nucleo.PocionesDeVelocidad.compra(e, tienda.items[e.pocion.id] ?: 0, tengo, zeny, Autopiloto.reserva, nombreDe)
+        velocidadDecidida[nombre] = "en $m, ${nombreDe(e.pocion.id)}: ataca un %.0f%% más rápido, %s EXP/h más por %s z/h".format(e.rapidezPct,
+            "%,d".format((e.expCon - e.expSin).toLong()).replace(',', '.'), "%,d".format(e.zenyHora.toLong()).replace(',', '.')) +
+            when { c != null -> " · compro ${c.cantidad - tengo}"; tengo >= 2 -> " · lleva $tengo"; else -> " · no alcanza el zeny (el 10 % de lo que sobra de la reserva)" }
+        return c
     }
 
     /** Una tanda útil de pociones: 8 de [pocion], en peso (×10). */
@@ -1130,12 +1172,21 @@ object Registro {
         val apoyaA = acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()
         val hpQuedan = acomp.mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
         val spPrimero = hpQuedan >= 8 && roidle.nucleo.CompraDePociones.faltaSp(cfgA, apoyaA, acomp.parametro("SP"), acomp.spMax(), acomp.mochila)
+        // La de velocidad (v1.317), última, como la principal.
+        val velocidad = (volverA?.takeIf { it.isNotBlank() } ?: acomp.mapa).ifBlank { null }?.let { m ->
+            compraDeVelocidad(t, yo, m, acomp.nombre, acomp.mochila, acomp.parametro("Zeny") ?: 0) { l ->
+                roidle.nucleo.MotorDeCaza.rendimiento(m.substringBefore('@'), l, datos, catalogo, evitar, pocA, calibracion, null,
+                    acomp.habilidades(datos).filter { h -> h.id in configuradas }, acomp.spMax())
+            }
+        }
         val compras = listOfNotNull(
             roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre),
             listOfNotNull(roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax()), spMinimo).maxByOrNull { it.cantidad },
-        ).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
+        ).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 } + listOfNotNull(velocidad)
         var c = cfgA
+        velocidad?.let { v -> c = c?.let { roidle.nucleo.EditarConfig.conBuffDeObjeto(it, v.id) } }
         compras.forEach { cp ->
+            if (cp.id in roidle.nucleo.PocionesDeVelocidad.IDS) return@forEach
             val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
             val mismas = t.items.keys.filter { if (cual == "pocoesSp") it in roidle.nucleo.Pociones.SP else it in roidle.nucleo.Pociones.CURA }
             c = c?.let { cfg -> val (act, um) = roidle.nucleo.EditarConfig.pocionesDe(cfg, cual); roidle.nucleo.EditarConfig.pociones(cfg, cual, (listOf(cp.id) + act + mismas).distinct(), um) }
@@ -1535,6 +1586,14 @@ object Registro {
             if (n.isBlank() || yo == null) return@forEach
             val d = f.diferencias(yo)
             appendLine("Ficha del juego · $n: " + if (d.isEmpty()) "coincide con lo que calcula la app" else d.joinToString(" · "))
+        }
+        // Las pociones de velocidad (v1.317): lo que se decidió en el último viaje a la tienda de cada uno.
+        velocidadDecidida.forEach { (n, t) -> appendLine("Pociones de velocidad · $n: $t") }
+        // Los escalones del Codex y la semanal por derrotas del Pase de Batalla (v1.317): lo que suman a la elección de mapa.
+        (listOf(nombrePersonaje to pase) + Acompanantes.conectados().map { it.nombre to it.pase }).forEach { (n, p) ->
+            if (n.isBlank()) return@forEach
+            roidle.nucleo.HitosDelCodex.de(n)?.let { appendLine("Escalones del Codex · $n: " + it.resumen()) }
+            p?.semanalPorDerrotas?.let { appendLine("Pase de Batalla · $n: " + it.texto() + if (it.pendiente) "" else " (terminada)") }
         }
         val aprendidas = skills.filter { it.nivel > 0 }
         if (aprendidas.isNotEmpty()) appendLine("Aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })

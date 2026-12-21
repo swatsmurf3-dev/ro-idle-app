@@ -9,13 +9,20 @@ package roidle.nucleo
  *   puesto se caza donde más EXP da, como con los objetos de EXP de la v1.264 ([BonoDeExp.quiereMasExp]), que la app solo reconocía por
  *   sus íconos conocidos.
  *
- * El evento de EXP del juego (CASH_PLUSEXP) no tiene un número de ícono en el cliente que la app pueda leer: no entra.
+ * v1.317: también los íconos de los bonos de EXP que no son objetos ([ESTADOS_EXP]): el evento de EXP del juego («EXP Event», CASH_PLUSEXP,
+ * el 250 de la tabla del cliente; la v1.316 no lo había encontrado), el de los votos y el de Twitch.
  */
 object BonosDelJuego {
     /** «Evento de Drop»: «Aumenta a chance de drop» (no las cartas de MVP). */
     const val EVENTO_DROP = 1904
     /** «Evento de Respawn»: «Os monstros renascem mais rápido (menos MVPs e o Covil)». */
     const val EVENTO_REAPARICION = 1905
+
+    /** «EXP Event» (CASH_PLUSEXP), «Bônus de EXP por votos» y «Bônus de EXP da Twitch»: más EXP por un rato. */
+    const val EVENTO_EXP = 250
+    const val EXP_POR_VOTOS = 1916
+    const val EXP_DE_TWITCH = 1920
+    val ESTADOS_EXP = setOf(EVENTO_EXP, EXP_POR_VOTOS, EXP_DE_TWITCH)
 
     /** Con la mochila a este % o más, el almacén no espera al evento: con peso alto se caza peor. */
     const val PESO_QUE_NO_ESPERA = 85
@@ -39,7 +46,10 @@ object BonosDelJuego {
     fun aplazar(eventos: Set<Evento>, pesoPct: Long? = null): Boolean =
         eventos.isNotEmpty() && (pesoPct == null || pesoPct < PESO_QUE_NO_ESPERA)
 
-    /** Tiene un bono de EXP por tiempo puesto que todavía suma (le sirve la EXP de base o la de clase). */
-    fun quiereExp(bonosTemporales: List<String>?, baseSirve: Boolean, claseSirve: Boolean): Boolean =
-        !bonosTemporales.isNullOrEmpty() && (baseSirve || claseSirve)
+    /**
+     * Tiene un bono de EXP por tiempo puesto que todavía suma (le sirve la EXP de base o la de clase): uno que dice el bot
+     * ([bonosTemporales]) o el ícono de uno de [ESTADOS_EXP] en sus [estados].
+     */
+    fun quiereExp(bonosTemporales: List<String>?, baseSirve: Boolean, claseSirve: Boolean, estados: Collection<Int> = emptySet()): Boolean =
+        (!bonosTemporales.isNullOrEmpty() || estados.any { it in ESTADOS_EXP }) && (baseSirve || claseSirve)
 }

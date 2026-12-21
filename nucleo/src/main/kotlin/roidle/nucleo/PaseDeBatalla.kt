@@ -14,6 +14,8 @@ data class MisionDelPase(
     val concluida: Boolean, val paga: Boolean, val semanal: Boolean,
     /** El botón «Caçar» del juego: null si no lo trae; false con [cazarMotivo] (p. ej. nivel insuficiente). */
     val cazarPuede: Boolean?, val cazarMotivo: String,
+    /** El juego deja cambiarla por otro monstruo («Trocar missão», `trocavel`; v1.317), al precio de [EstadoDelPase.cambio]. */
+    val trocable: Boolean = false,
 ) {
     val faltan: Int get() = max(0, alvo - progreso)
     val pendiente: Boolean get() = !concluida && faltan > 0
@@ -26,7 +28,52 @@ data class EstadoDelPase(
     val premiosListos: Int,
     /** «X de Y concluídas» de las diarias y de las semanales (Y = las que suman XP). */
     val diarias: Pair<Int, Int>?, val semanales: Pair<Int, Int>?,
+    /** Lo que cuesta cambiar una misión y si alcanza el zeny (`trocaDeMissao`; v1.317). */
+    val cambio: CambioDeMision? = null,
+    /** Las semanales por derrotas (`semanais` con `meta`; v1.317), si son de ese tipo. */
+    val semanalPorDerrotas: SemanalPorDerrotas? = null,
 ) {
+    /** «Trocar missão»: [precio] en zeny; [puede] = false si no alcanza (el juego lo dice: «Zeny insuficiente»). */
+    data class CambioDeMision(val precio: Long, val puede: Boolean)
+
+    /**
+     * Las semanales por derrotas (`ehSemanalPorAbates` del cliente): «Abates na semana» [derrotas] de [meta]; cada [porMarco] derrotas, un
+     * marco que da [xpPorMarco] de XP del pase. «Contam os monstros do nível [nivelMinimo] para cima (até [nivelesAbajo] níveis abaixo do
+     * seu)»: los de más abajo no suman.
+     */
+    data class SemanalPorDerrotas(val meta: Int, val derrotas: Int, val porMarco: Int, val marcos: Int, val marcosHechos: Int,
+                                  val xpPorMarco: Int?, val nivelMinimo: Int?, val nivelesAbajo: Int?) {
+        val pendiente: Boolean get() = derrotas < meta && marcosHechos < marcos
+
+        /**
+         * La parte de lo que se mata en [mapa] (sin [evitar] ni los jefes, por cuántos hay de cada uno, como [MotorDeCaza.rendimiento]) que
+         * suma a la semana: la de los monstruos de nivel [nivelMinimo] o más. 1 si no dice el nivel.
+         */
+        fun parteQueCuenta(mapa: String, evitar: Set<Int>, datos: DatosDelJuego): Double {
+            val min = nivelMinimo ?: return 1.0
+            val atacados = datos.mapas[mapa]?.spawn.orEmpty().filter { (id, _) -> id !in evitar && datos.monstruo(id, mapa)?.jefe != true }
+            val total = atacados.sumOf { it.second }
+            if (total <= 0) return 1.0
+            return atacados.filter { (id, _) -> (datos.monstruo(id, mapa)?.nivel ?: 0) >= min }.sumOf { it.second }.toDouble() / total
+        }
+
+        fun texto(): String = "semana: ${"%,d".format(derrotas).replace(',', '.')} de ${"%,d".format(meta).replace(',', '.')} derrotas" +
+            (nivelMinimo?.let { " (cuentan desde el nivel $it)" } ?: "")
+
+        companion object {
+            /** Como `corpoDasSemanaisPorAbatesHtml` del cliente; null si no es de este tipo (sin `meta`). */
+            fun leer(b: JSONObject?): SemanalPorDerrotas? {
+                if (b == null) return null
+                val meta = b.optDouble("meta", Double.NaN).takeIf { it.isFinite() && it > 0 }?.toInt() ?: return null
+                fun entero(k: String): Int? = b.optDouble(k, Double.NaN).takeIf { it.isFinite() }?.toInt()
+                val marcos = max(0, entero("marcos") ?: 0)
+                return SemanalPorDerrotas(max(1, meta), (entero("abates") ?: 0).coerceIn(0, max(1, meta)), max(1, entero("abatesPorMarco") ?: 1),
+                    marcos, (entero("marcosFeitos") ?: 0).coerceIn(0, marcos), entero("xpPorObjetivo"), entero("nivelMinimo")?.let { max(1, it) },
+                    entero("niveisAbaixo"))
+            }
+        }
+    }
+
     companion object {
         fun leer(passe: JSONObject): EstadoDelPase {
             val l = ArrayList<MisionDelPase>()
@@ -40,6 +87,7 @@ data class EstadoDelPase(
                         o.optString("id"), o.optString("texto"), o.optInt("mobId", 0).takeIf { it > 0 },
                         max(1, o.optInt("alvo", 1)), max(0, o.optInt("progresso", 0)), o.optBoolean("concluido", false),
                         o.opt("paga") != false, semanal, c?.let { if (it.has("pode")) it.optBoolean("pode") else null }, c?.optString("texto").orEmpty(),
+                        trocable = o.opt("trocavel") == true,
                     )
                 }
                 return if (b.has("concluidas") && b.has("queContam")) b.optInt("concluidas") to b.optInt("queContam") else null
@@ -47,7 +95,11 @@ data class EstadoDelPase(
             val d = bloque(passe.optJSONObject("diarias"), false)
             val s = bloque(passe.optJSONObject("semanais"), true)
             val premios = passe.optJSONArray("premios")?.let { a -> (0 until a.length()).count { a.optJSONObject(it)?.optString("situacao") == "AVAILABLE" } } ?: 0
-            return EstadoDelPase(passe.optInt("nivel"), max(1, passe.optInt("niveis", 1)), passe.optInt("xpNoNivel"), max(1, passe.optInt("xpPorNivel", 1)), l, premios, d, s)
+            val cambio = passe.optJSONObject("trocaDeMissao")?.let { t ->
+                t.optDouble("precoZeny", Double.NaN).takeIf { it.isFinite() && it >= 0 }?.let { CambioDeMision(it.toLong(), t.opt("pode") == true) }
+            }
+            return EstadoDelPase(passe.optInt("nivel"), max(1, passe.optInt("niveis", 1)), passe.optInt("xpNoNivel"), max(1, passe.optInt("xpPorNivel", 1)), l, premios, d, s,
+                cambio, SemanalPorDerrotas.leer(passe.optJSONObject("semanais")))
         }
     }
 }
@@ -95,6 +147,16 @@ class TemporadaDelServidor {
      */
     fun resgatarTodos(): ByteArray {
         val o = JSONObject().put("acao", "resgatar-todos")
+        rev?.let { o.put("base", it) }
+        return Armar.json(CZ_ACAO, o.toString())
+    }
+
+    /**
+     * Cambiar la misión [id] por otro monstruo (v1.317): el «Trocar missão» de la ventana de la Temporada (CZ 4026 {acao: trocar-missao,
+     * id, base: rev}). «Um novo monstro é sorteado e o progresso dela volta a zero»; cuesta el zeny de `trocaDeMissao`.
+     */
+    fun trocarMision(id: String): ByteArray {
+        val o = JSONObject().put("acao", "trocar-missao").put("id", id)
         rev?.let { o.put("base", it) }
         return Armar.json(CZ_ACAO, o.toString())
     }
@@ -172,6 +234,34 @@ object PilotoDelPase {
             { e -> e.key },
         )).first().toPair()
         return Objetivo(mob, l)
+    }
+
+    /**
+     * Lo que se prefiere un mapa donde todo lo que se mata suma a la semanal por derrotas que falta (v1.317): un desempate entre mapas que
+     * rinden parejo, para no cazar la semana entera monstruos de nivel tan bajo que no cuentan.
+     */
+    const val PREFERENCIA_SEMANAL = 0.02
+
+    /** El factor del valor de [mapa] por la semanal por derrotas de [e] (1 si no la hay, ya se terminó o no se sabe). */
+    fun factorSemanal(e: EstadoDelPase?, mapa: String, evitar: Set<Int>, datos: DatosDelJuego): Double {
+        val s = e?.semanalPorDerrotas?.takeIf { it.pendiente } ?: return 1.0
+        return 1.0 + PREFERENCIA_SEMANAL * s.parteQueCuenta(mapa, evitar, datos)
+    }
+
+    /** Como mucho esta parte del zeny que sobra de la reserva se gasta en cambiar una misión (v1.317). */
+    const val PARTE_DEL_ZENY_PARA_CAMBIAR = 0.1
+
+    /**
+     * La misión de [e] que conviene cambiar por otro monstruo (v1.317, «Trocar missão»): una que suma XP, sin terminar, que el juego deja
+     * cambiar y que no se puede hacer ([imposible]: un jefe, que el bot no caza, o un monstruo sin un mapa abierto y seguro). Solo si el
+     * juego dice que alcanza el zeny y el precio es como mucho [PARTE_DEL_ZENY_PARA_CAMBIAR] de lo que sobra de la reserva ([zenyLibre]).
+     * Primero las diarias (se reinician antes).
+     */
+    fun paraCambiar(e: EstadoDelPase, zenyLibre: Long, imposible: (MisionDelPase) -> Boolean): MisionDelPase? {
+        val c = e.cambio ?: return null
+        if (!c.puede || c.precio > zenyLibre * PARTE_DEL_ZENY_PARA_CAMBIAR) return null
+        return e.misiones.filter { it.trocable && it.pendiente && it.paga && it.mobId != null && it.id.isNotBlank() && imposible(it) }
+            .minByOrNull { if (it.semanal) 1 else 0 }
     }
 
     /** [abatesHora]: los de ese monstruo por hora (sin los demás que el bot mata para defenderse, v1.271). */

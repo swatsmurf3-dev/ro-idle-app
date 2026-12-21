@@ -624,12 +624,12 @@ object Autopiloto {
         val miBase = roidle.nucleo.BonoDeExp.baseSirve(Registro.parametro("EXP base siguiente"), Registro.parametro("Nivel base")?.toInt())
         val miClase = roidle.nucleo.BonoDeExp.claseSirve(Registro.parametro("EXP de clase siguiente"))
         val yo = roidle.nucleo.BonoDeExp.quiereMasExp(Registro.mochila, Registro.estados.keys, miBase, miClase) ||
-            roidle.nucleo.BonosDelJuego.quiereExp(Registro.bot?.bonosTemporales, miBase, miClase)
+            roidle.nucleo.BonosDelJuego.quiereExp(Registro.bot?.bonosTemporales, miBase, miClase, Registro.estados.keys)
         val ellos = comps.filter { a ->
             val base = roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), a.nivel?.toInt())
             val clase = roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente"))
             roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys, base, clase) ||
-                roidle.nucleo.BonosDelJuego.quiereExp(a.bot?.bonosTemporales, base, clase)
+                roidle.nucleo.BonosDelJuego.quiereExp(a.bot?.bonosTemporales, base, clase, a.estados.keys)
         }.map { it.quien() }
         val quienes = (if (yo) listOf(nombrePrincipal().ifBlank { "la cuenta que lleva el grupo" }) else emptyList()) + ellos
         if (quienes.isEmpty()) return null
@@ -1107,8 +1107,14 @@ object Autopiloto {
             .map { roidle.nucleo.CazaMedida.ajustar(it, medidaDelJuego?.paraElegir(it.mapa)) }
         // El zeny a lo que vale en su plan a largo plazo (v1.272; sin plan, 1 zeny = 10 EXP como siempre).
         val expPorZenyP = planP?.expPorZeny
-        fun valorSolo(r: roidle.nucleo.Rendimiento, porExp: Boolean = false) = roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r.mapa, r.abatesHora),
-            if (porExp) 0.0 else farmeoHora(r.mapa, r.abatesHora, r.expHora), porExp, expPorZenyP)
+        // Los escalones del Codex que da cada mapa (v1.317, [roidle.nucleo.HitosDelCodex]) y la semanal por derrotas del Pase de Batalla que
+        // falta ([roidle.nucleo.PilotoDelPase.factorSemanal]): desempates, como el farmeo; por la EXP, solo la semanal.
+        val hitosP = roidle.nucleo.HitosDelCodex.de(nombreP)
+        val paseP = Registro.pase.takeIf { roidle.nucleo.LoQueHaceCadaUno.hace(true, Preferencias.apagadasDe(null, nombreP), "pase") }
+        fun valorSolo(r: roidle.nucleo.Rendimiento, porExp: Boolean = false) = roidle.nucleo.PilotoDelPase.factorSemanal(paseP, r.mapa, evitar, d) *
+            roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r.mapa, r.abatesHora),
+                if (porExp) 0.0 else farmeoHora(r.mapa, r.abatesHora, r.expHora) + roidle.nucleo.HitosDelCodex.expHora(hitosP, r.mapa, r.abatesHora, r.expHora, evitar, d),
+                porExp, expPorZenyP)
         val rends = seguros.sortedByDescending { valorSolo(it) }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
         // salen de los niveles de todos y no se descartan por lo que aguantarías solo (el tanque y las curas cuentan).

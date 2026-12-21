@@ -13321,7 +13321,7 @@ que el servidor ya calcula y la app no leía. La 3 (más EXP con lo que ya hay) 
   - el refino espera: «Espera: con el evento de drop del juego sigo cazando mientras dure.»;
   - el almacén espera también, salvo con la mochila al 85 % o más (con tanto peso se caza peor);
   - la tienda no cambia: sigue al 70 %.
-- **El evento de EXP no entra:** su ícono (CASH_PLUSEXP) no tiene número en el cliente.
+- **El evento de EXP no entraba:** se creyó que su ícono (CASH_PLUSEXP) no tenía número en el cliente. Lo tiene (250): entra en la v1.317.
 
 ### Los bonos de EXP por tiempo del bot (`EstadoBot.bonosTemporales`)
 
@@ -13362,3 +13362,126 @@ que el servidor ya calcula y la app no leía. La 3 (más EXP con lo que ya hay) 
   - la ficha se pide a los 75 s y cada 30 min, y su velocidad llega como parámetro;
   - la caza medida queda con el nombre del personaje.
 - **En esta sesión:** el núcleo entero (260 archivos de prueba, 1.568 pruebas) y la caza (21 pruebas), todo bien.
+
+## Más EXP con lo que ya tienes (v1.317, 21-dic-2026)
+
+**Lo que pidió Angel**: «La 1 la 3». La 1 fue la v1.316. Esta es la 3: más EXP con lo que ya hay, sin nada nuevo que comprar fuera del
+juego.
+
+### Las pociones de velocidad (`PocionesDeVelocidad`)
+
+- **En el juego:** la tienda «Pociones y Utilidades (plaza de Prontera)», la misma de los viajes de la app, vende tres pociones de
+  velocidad de ataque. Cada una dura 30 min. El bot del juego bebe solo las que están en su lista de buffs de objeto
+  (`consumiveis.buffs`, hasta 32) cuando se acaba el efecto.
+
+  | Poción | Precio | Resta del retraso | Desde el nivel | Quién no puede |
+  |---|---|---|---|---|
+  | Poción de Concentración (645) | 800 z | 100 milésimas | 1 | nadie |
+  | Poción para Despertar (656) | 1.500 z | 150 milésimas | 40 | Acólito, Sacerdote, Bardo y Bailarina |
+  | Poción Berserk (657) | 3.000 z | 200 milésimas | 85 | Principiante, Superprincipiante, Arquero, Acólito, Ladrón, Cazador, Bardo, Bailarina, Sacerdote, Monje, Asesino, Sabio y Ninja |
+
+  - Los números, los niveles y las clases salen del motor del juego (`buffsDeItem`). Las trascendidas, como su clase.
+  - El motor resta la poción aparte de la Rapidez, la Adrenalina y los demás buffs de velocidad (`s0`): se suman.
+  - Dos pociones no se suman: vale la más fuerte.
+- **Antes:** la app no las compraba nunca. Y con una puesta a mano, la velocidad del servidor ya la traía: la app creía que también traía la
+  Rapidez y no la sumaba (contaba el golpe más lento de lo que era).
+- **Ahora, en el viaje a la tienda** (en modo Automático, de la principal y de cada acompañante):
+  - **Se calcula** con el motor de la app la caza en el mapa donde caza, sin poción y con cada una que puede beber.
+  - **Se elige** la que más deja: la EXP de más menos lo que cuesta (2 por hora), con el zeny a lo que vale en su plan a largo plazo, como al
+    elegir mapa. Si la EXP de más no vale por lo menos 1,5 veces su precio, ninguna.
+  - **Se compran** para 4 horas (8) si tiene menos de 2, con no más del 10 % del zeny que sobra de la reserva; menos de 2, nada.
+  - **Va a la lista de buffs de objeto del bot**, encendida; lo demás de la lista queda como estaba.
+  - **Quien pega con magia** no gana nada (la poción no acelera sus habilidades) y no compra.
+- **El golpe con la poción:** la app la ve por su ícono de estado (37, 38 y 39).
+  - Con la velocidad estimada, la resta.
+  - Con la del servidor o la de la ficha, que ya la traen, la anota para sumar bien la Rapidez encima.
+  - Ejemplo de un Caballero: la Poción Berserk deja el golpe en el 80 %; con la Rapidez, en el 50 %, y no en el 56 % (0,8 × 0,7).
+- **Cuánto da:** el bono de velocidad del juego (100 milésimas) va en la misma suma. Por eso el golpe de un 20 % menos de la Berserk son
+  un 29 % más de golpes (de 900 de 1.000 a 700 de 800).
+  - Con su plan, si 1 z vale 1 EXP: unas 28.600 EXP/h de más sobre 100.000, por 6.000 z/h.
+  - Sin plan (1 z = 10 EXP), casi nunca valen la pena.
+- **El diagnóstico** dice lo último que se decidió de cada uno, por ejemplo: «Pociones de velocidad · Angelito: en prt_fild08, Poción
+  Berserk: ataca un 29% más rápido, 28.600 EXP/h más por 6.000 z/h · compro 8».
+
+### El evento de EXP y los bonos de EXP por votos y de Twitch (`BonosDelJuego`)
+
+- **En el juego:**
+  - el evento de EXP tiene ícono de estado: el 250 (CASH_PLUSEXP en la tabla del cliente);
+  - los bonos de EXP por votos y de Twitch también: 1916 y 1920.
+- **Antes:** la v1.316 los dejaba fuera (creía que el del evento no tenía número).
+- **Ahora:** con cualquiera de los tres puesto, y mientras la EXP de base o la de clase todavía sumen, se elige el mapa por la EXP, como
+  con los manuales y los bonos que dice el bot. Vale para la principal, el grupo y cada acompañante que elige su mapa.
+
+### Cambiar la misión del Pase de Batalla que no se puede hacer («Trocar missão»)
+
+- **En el juego:** la ventana de la Temporada deja cambiar una misión por otro monstruo: «Um novo monstro é sorteado e o progresso dela
+  volta a zero».
+  - Cada misión dice si se puede cambiar (`trocavel`).
+  - El pase dice el precio en zeny y si alcanza (`trocaDeMissao {precoZeny, pode}`).
+  - Se pide con CZ 4026 `{acao: trocar-missao, id, base: rev}`.
+- **Antes:** una misión de un jefe (el bot no ataca a los MVP) o de un monstruo sin un mapa abierto y seguro quedaba ahí hasta el
+  reinicio: la XP del pase de ese día o esa semana, perdida.
+- **Ahora** (en modo Automático, con el Pase de Batalla encendido para ese personaje):
+  - **Qué se cambia:** una misión que suma XP, sin terminar, que el juego deja cambiar y que no se puede hacer (un jefe, o un monstruo
+    para el que el piloto del pase no encontró un mapa seguro). Primero las diarias, que se reinician antes.
+  - **Cuánto se paga:** solo si el juego dice que alcanza y el precio es como mucho el 10 % del zeny que sobra de la reserva.
+  - **Cada cuánto:** una a la vez por personaje, no más de una cada 5 min, y espera la respuesta (hasta 1 min).
+  - **En el registro:** «Pase de Batalla: cambio la misión «Derrote 30 Baphomet» de Angelito por otro monstruo (es un jefe y el bot no
+    los caza; 50.000 z).». Después, lo que contestó el juego: «…; ahora: Derrote 30 Poring.» o «no pude cambiar … (Zeny insuficiente).».
+
+### La semanal por derrotas del Pase, al elegir mapa
+
+- **En el juego:** las semanales «Abates na semana» cuentan los monstruos desde un nivel (`nivelMinimo`, hasta `niveisAbaixo` niveles
+  debajo del tuyo): los de más abajo no suman.
+- **Ahora:** mientras falte, la principal sola y cada acompañante que elige su mapa prefieren hasta un 2 % los mapas donde lo que se
+  mata cuenta, en proporción. Es un desempate entre mapas que rinden parejo.
+- **Lo que dice:** el diagnóstico, «Pase de Batalla · Angelito: semana: 1.200 de 3.000 derrotas (cuentan desde el nivel 40)». El
+  acompañante, en «Mapa propio», lo mismo.
+
+### Los escalones del Codex, al elegir mapa (`HitosDelCodex`)
+
+- **En el juego:** cada especie da 1 punto de talento por escalón de derrotas:
+  - comunes: 300, 1.000, 5.000 y 20.000;
+  - mini chefes: 200, 5.000 y 10.000;
+  - MVP: 2, 10 y 20.
+
+  El retrato del Codex (ZC 4067 v2, el mismo que la app pide cada 20 min para gastar los puntos) trae las derrotas y los escalones de cada
+  especie (`especies`) y la escalera (`ganhoDePontos`). Los parciales traen solo las especies que cambiaron, como `trocarEspecies` del
+  cliente.
+- **Antes:** la app gastaba los puntos, pero no buscaba ganarlos.
+- **Ahora:** al elegir mapa, quien caza solo suma lo que vale cada mapa en escalones:
+  - **Los puntos:** los que daría en 5 h de caza, por la parte de cada especie en lo que se mata (sin jefes ni los que ignora).
+  - **Lo que vale cada punto:** lo del mejor atributo del Codex que todavía se puede subir (`PuntosDelCodex.rinde`: el % de daño, de
+    aguante… por punto). Cuenta como ese % de la EXP del mapa durante 20 h: el punto es para siempre.
+  - **El tope:** como mucho el 10 % de la EXP del mapa. Una especie nueva da puntos pronto; una que pasó los 5.000, casi nada.
+  - **Cuándo no:** no cuenta al elegir por la EXP con un bono puesto. Solo hay retrato con el Codex encendido.
+- **Lo que dice:** el diagnóstico, «Escalones del Codex · Angelito: 12 especies con derrotas, 20 escalones (1 punto cada uno; comunes:
+  300 · 1000 · 5000 · 20000) · un punto da 0,25 en su mejor atributo». El acompañante, en «Mapa propio», «con escalones del Codex por
+  subir».
+
+### Lo que queda para Angel
+
+- **Los canales con más gente** (más gente, más monstruos) no entran: cambiar de canal por eso puede empeorar la caza si el canal está
+  lleno de gente que caza lo mismo, y no hay cómo medirlo sin probar. Queda como propuesta.
+- **El mapa del grupo** (el de la principal con acompañantes, y el que lleva una acompañante) todavía no suma los escalones del Codex ni
+  la semanal.
+- **Los números a mano:**
+  - pociones: 1,5 veces el precio, 4 horas y el 10 % del zeny;
+  - Pase: el 2 % de la semanal y el 10 % del zeny para cambiar una misión;
+  - Codex: 5 h, 20 h y el tope del 10 %.
+
+  Con lo que mida la app se pueden ajustar.
+- **Solo en Automático:** las pociones y el cambio de misiones gastan zeny, así que no van en «Me pregunta».
+
+### Comprobado
+
+- `MasExpV317Test` (núcleo, 17 pruebas, nueva):
+  - las pociones: su ícono, sus clases y niveles, cómo se suman con la Rapidez (estimado y con la velocidad del servidor), cuál se elige y
+    cuándo ninguna, cuántas se compran y la lista de buffs del bot;
+  - los íconos de EXP;
+  - el Pase: lo que trae (misiones que se pueden cambiar, precio, semanal por derrotas), la parte que cuenta para la semanal, el
+    desempate, qué misión se cambia y el pedido;
+  - el Codex: el retrato y los parciales, los puntos de cada especie, lo que vale un mapa con su tope, el mejor atributo y el resumen.
+- `PaseYCodexEnLaSesionV317Test` (núcleo, 3 pruebas, nueva), en la sesión: el cambio de misión con su respuesta (bien y mal) y los
+  escalones del Codex guardados con el nombre.
+- **En esta sesión:** el núcleo entero (262 archivos de prueba, 1.588 pruebas) y la caza (21 pruebas), todo bien.

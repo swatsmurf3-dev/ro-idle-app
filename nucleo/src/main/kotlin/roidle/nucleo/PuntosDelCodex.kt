@@ -146,7 +146,7 @@ object PuntosDelCodex {
     }
 
     /** El rechazo es solo por no tener los puntos (se esperan); cualquier otro traba el eje. */
-    private fun faltanPuntos(recusa: String): Boolean = recusa.contains("ponto", true) || recusa.contains("saldo", true) || recusa.contains("insuficiente", true)
+    internal fun faltanPuntos(recusa: String): Boolean = recusa.contains("ponto", true) || recusa.contains("saldo", true) || recusa.contains("insuficiente", true)
 
     /** En una línea, para la pantalla: los puntos libres y los atributos que ya tienen nivel. */
     fun resumen(e: Estado): String {

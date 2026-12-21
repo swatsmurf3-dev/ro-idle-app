@@ -362,6 +362,12 @@ data class Luchador(
      * [Maestrias.aplicar], que sabe los niveles. El retraso del servidor ya lo trae; sirve para sumar bien lo demás ([tasaDelRetraso]).
      */
     val tasaMontura: Int = 0,
+    /**
+     * La poción de velocidad que tiene puesta, en milésimas de la tasa del retraso (v1.317, [PocionesDeVelocidad]): 100, 150 o 200 (la Poción
+     * de Concentración, la Poción para Despertar o la Poción Berserk). El motor del juego la resta aparte de la Rapidez y los demás buffs de velocidad,
+     * así que se suma con ellos (`s0`). El retraso del servidor ya la trae; sirve para sumar bien lo demás ([tasaDelRetraso]).
+     */
+    val pocionVelocidad: Int = 0,
 ) {
     /** Montado con lanza: al mediano le pega como al grande (v1.240; motor del juego, `medioComoGrande`, status.cpp:4238-4244). */
     val medioComoGrande: Boolean get() = montado == true && (armaTipo == "1hSpear" || armaTipo == "2hSpear")
@@ -373,11 +379,11 @@ data class Luchador(
     fun aceleracionCon(tipo: String): Int = if (tipo in aceleraCon) max(30, aceleraPct) else aceleraPct
 
     /**
-     * La suma de las tasas de su retraso, en milésimas (v1.243; motor del juego, `e3`): 1000, más la montura ([tasaMontura]), menos 10
-     * por cada % de velocidad del equipo y del mayor de los buffs de velocidad ([aceleracionCon]). El juego las suma y multiplica una sola
+     * La suma de las tasas de su retraso, en milésimas (v1.243; motor del juego, `e3`): 1000, más la montura ([tasaMontura]), menos la poción
+     * de velocidad ([pocionVelocidad], v1.317) y menos 10 por cada % de velocidad del equipo y del mayor de los buffs de velocidad ([aceleracionCon]). El juego las suma y multiplica una sola
      * vez: retraso = (la base de la clase con el arma − lo de AGI y DES) × esta suma / 1000.
      */
-    val tasaDelRetraso: Int get() = (1000 + tasaMontura - 10 * efectos.aspdPct - 10 * aceleracionCon(armaTipo)).coerceAtLeast(1)
+    val tasaDelRetraso: Int get() = (1000 + tasaMontura - pocionVelocidad - 10 * efectos.aspdPct - 10 * aceleracionCon(armaTipo)).coerceAtLeast(1)
 
     /**
      * El retraso si la suma de las tasas cambia [delta] milésimas (−300: la Rapidez) y la base, [escala] veces (otra arma), como lo suma el

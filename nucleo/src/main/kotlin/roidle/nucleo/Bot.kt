@@ -245,6 +245,32 @@ object EditarConfig {
         return pociones(c, cual, nueva.distinct(), abajoDe)
     }
 
+    /** Los buffs de objeto del bot (`consumiveis.buffs`, como `lerConsumiveis` del cliente): si están encendidos y cuáles usa. */
+    fun buffsDeObjeto(c: JSONObject): Pair<Boolean, List<Int>> {
+        val b = c.optJSONObject("consumiveis")?.optJSONObject("buffs") ?: return false to emptyList()
+        val a = b.optJSONArray("itens")
+        return b.optBoolean("ligado", false) to (0 until (a?.length() ?: 0)).mapNotNull { i -> (a!!.opt(i) as? Number)?.toInt() }
+    }
+
+    /** Lo más que lleva la lista (`buffsDeItem` del cliente, al agregar con el menú). */
+    const val MAX_BUFFS_DE_OBJETO = 32
+
+    /**
+     * [item] en los buffs de objeto del bot, con la lista encendida (v1.317, las pociones de velocidad: el bot del juego las bebe cuando
+     * se acaba el efecto). Los demás de la lista quedan como estaban. Con la lista llena, [c] tal cual.
+     */
+    fun conBuffDeObjeto(c: JSONObject, item: Int): JSONObject {
+        val (ligado, itens) = buffsDeObjeto(c)
+        if (ligado && item in itens) return c
+        if (item !in itens && itens.size >= MAX_BUFFS_DE_OBJETO) return c
+        val n = copiar(c)
+        val cons = n.optJSONObject("consumiveis") ?: JSONObject()
+        val b = cons.optJSONObject("buffs") ?: JSONObject()
+        b.put("ligado", true).put("itens", JSONArray((itens + item).distinct()))
+        cons.put("buffs", b)
+        return n.put("consumiveis", cons)
+    }
+
     fun recoger(c: JSONObject, ligada: Boolean, radio: Int): JSONObject {
         val n = copiar(c)
         val col = n.optJSONObject("coleta") ?: JSONObject().put("ignorar", JSONArray())

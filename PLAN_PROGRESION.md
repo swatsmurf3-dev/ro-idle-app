@@ -974,6 +974,18 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 
   *Comprobar:* `LoQueCalculaElServidorV316Test`, `ReinicioYFichaV316Test`; en el diagnóstico, «Ficha del juego · …». Detalle en
   `ESPECIFICACION.md`, sección v1.316.
+- ✓ v1.317 · **10.23 Más EXP con lo que ya tienes** (Angel: «La 1 la 3», la 3):
+  - las pociones de velocidad (de Concentración, para Despertar y Berserk): calculadas con el motor del juego en el mapa donde caza,
+    compradas en el viaje a la tienda si la EXP de más vale lo que cuestan y puestas en los buffs de objeto del bot (en Automático);
+  - el evento de EXP (ícono 250) y los bonos de EXP por votos y de Twitch hacen cazar por la EXP;
+  - la misión del Pase de Batalla que no se puede hacer (un jefe o sin mapa seguro) se cambia por otra si cuesta poco (en Automático);
+  - al elegir mapa, la semanal por derrotas del Pase y los escalones del Codex de cada especie desempatan.
+
+  *Pendiente (de Angel):* los canales con más gente (más monstruos) quedan como propuesta; el mapa del grupo todavía no suma los
+  escalones ni la semanal.
+
+  *Comprobar:* `MasExpV317Test`, `PaseYCodexEnLaSesionV317Test`; en el diagnóstico, «Pociones de velocidad · …», «Escalones del Codex ·
+  …» y «Pase de Batalla · …». Detalle en `ESPECIFICACION.md`, sección v1.317.
 
 ## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
 
