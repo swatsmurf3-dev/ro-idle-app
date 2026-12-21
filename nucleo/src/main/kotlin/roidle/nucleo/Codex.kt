@@ -166,6 +166,9 @@ class PaginasDelCodex {
         if (paginas.size < total) return null
         val todas = JSONArray()
         (1..total).forEach { p -> paginas[p]?.let { a -> for (i in 0 until a.length()) todas.put(a.get(i)) } }
+        // Entregadas, la respuesta siguiente (la de otra conexión) se junta de cero (v1.308): si no, su primera página se completaba con
+        // las de la anterior y el botín llegaba dos veces.
+        paginas.clear()
         return todas
     }
 }

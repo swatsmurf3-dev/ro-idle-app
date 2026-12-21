@@ -494,6 +494,13 @@ Con el próximo diagnóstico confirmar:
       si la app las cambia de lugar al reconectar; «Que lo lleve» no sale en la que ya lo lleva.
     - *Comprobar:* `MantenimientoV307Test`, `CuentaQuitadaV307Test`; en Actividad, tras un mantenimiento, «el servidor está en mantenimiento
       (código 6)» y «Reintento en …» en vez de la app detenida. Detalle en `ESPECIFICACION.md`, sección v1.307.
+    - ✓ v1.308 · *Lo de la segunda* (Angel: «Da una pasada más»): el botín del Codex se pide en cada conexión; el lugar vencido en la fila de
+      entrada vuelve a entrar; el código 106 dice que se alcanzó el límite de 4 cuentas por persona; la tabla de tamaños trae los paquetes
+      nuevos del cliente; el diagnóstico cuenta solo los guardados de la última hora; «Solo objetos» en vez de «Só itens». *Pendiente de
+      Angel:* la app deja configurar 6 cuentas y el juego acepta 4 por persona (avisar, o no detenerlas todas por un 106).
+      *Comprobar:* `CodexPorConexionV308Test`, `ReconexionV308Test`, `TamanosDelClienteV308Test`, `EstiloSoloObjetosV308Test`; en
+      Actividad, «Pido al Codex del servidor el botín de cada monstruo.» también después de cada reconexión. Detalle en `ESPECIFICACION.md`,
+      sección v1.308.
 
 ---
 

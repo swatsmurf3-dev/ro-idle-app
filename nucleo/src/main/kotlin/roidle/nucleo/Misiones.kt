@@ -759,7 +759,7 @@ data class Historia(
     /** Por qué no hay nada que hacer ahora, en palabras (para la pantalla y el piloto); null si hay un paso. */
     val espera: String? get() = when {
         terminada -> "Llegaste al fin de las Crónicas de Midgard."
-        pausada -> "La Historia está parada: tus misiones están en el estilo «Só itens» del juego. Vuelve a «Aventura completa» para seguirla."
+        pausada -> "La Historia está parada: tus misiones están en el estilo «Solo objetos» del juego. Vuelve a «Aventura completa» para seguirla."
         actual != null -> null
         proximoNivel != null -> "El capítulo ${proximoCapitulo ?: "siguiente"} abre en el nivel $proximoNivel."
         else -> "Capítulo terminado: espera el siguiente."

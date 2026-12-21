@@ -5635,7 +5635,7 @@ class ServicioCaza : Service() {
      * con el grupo, su mapa no abre para el de menor nivel) o que ya no se puede aceptar.
      */
     private fun porQueSuelta(id: String, lista: roidle.nucleo.ListaDeMisiones? = null, quien: roidle.nucleo.PlanDeMisiones.Quien? = null): String {
-        if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) return "tus misiones están en el estilo «Só itens» (así lo elegiste)"
+        if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) return "tus misiones están en el estilo «Solo objetos» (así lo elegiste)"
         val m = lista?.misiones?.firstOrNull { it.id == id }
         if (m != null && quien != null && !roidle.nucleo.PlanDeMisiones.factible(m, quien, enOtroMapa = true))
             return "con el nivel ${quien.nivel} ya no se puede hacer: su mapa no abre para todo el grupo"
@@ -6355,7 +6355,7 @@ class ServicioCaza : Service() {
             }
             roidle.nucleo.PasoPiloto.EstiloAventura -> {
                 una("estilo", 60_000L) {
-                    Registro.anotar("${quien}Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    Registro.anotar("${quien}Misiones: estaban en el estilo «Solo objetos» y así la Historia no anda; las paso a «Aventura completa».")
                     p.estiloPedido(ahora)
                     s.estiloMisiones("aventura")
                 }
@@ -6529,7 +6529,7 @@ class ServicioCaza : Service() {
             }
             roidle.nucleo.PasoPiloto.EstiloAventura -> {
                 una("estilo", 60_000L) {
-                    Registro.anotar("${quien}Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    Registro.anotar("${quien}Misiones: estaban en el estilo «Solo objetos» y así la Historia no anda; las paso a «Aventura completa».")
                     p.estiloPedido(ahora)
                     s.estiloMisiones("aventura")
                 }
@@ -6903,7 +6903,7 @@ class ServicioCaza : Service() {
                 // La Historia (o el Prólogo) no anda en el estilo «Só itens»: se pasa a «Aventura completa» (v1.215), como el botón de arriba
                 // de la ventana Misiones. El progreso de la Historia queda guardado.
                 una("estilo", 60_000) {
-                    Registro.anotar("Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    Registro.anotar("Misiones: estaban en el estilo «Solo objetos» y así la Historia no anda; las paso a «Aventura completa».")
                     p.estiloPedido(ahora)
                     s.estiloMisiones("aventura")
                 }

@@ -306,9 +306,9 @@ class PilotoDeMisiones {
         val ultimo = estilosPedidos.lastOrNull()
         return when {
             ultimo != null && ahora - ultimo < ESTILO_ESPERA ->
-                PasoPiloto.Esperar("$que: pasé tus misiones a «Aventura completa» (estaban en «Só itens»); espero que el servidor la aplique.")
+                PasoPiloto.Esperar("$que: pasé tus misiones a «Aventura completa» (estaban en «Solo objetos»); espero que el servidor la aplique.")
             estilosPedidos.size >= ESTILO_MAX && ahora - estilosPedidos.first() <= ESTILO_VENTANA ->
-                PasoPiloto.Esperar("$que: tus misiones siguen en el estilo «Só itens» aunque pedí $ESTILO_MAX veces «Aventura completa»; cámbialo arriba de la ventana Misiones del juego.")
+                PasoPiloto.Esperar("$que: tus misiones siguen en el estilo «Solo objetos» aunque pedí $ESTILO_MAX veces «Aventura completa»; cámbialo arriba de la ventana Misiones del juego.")
             else -> PasoPiloto.EstiloAventura
         }
     }
@@ -905,7 +905,7 @@ class PilotoDeMisiones {
     private fun decidirUna(m: Mision, lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, ahora: Long, cuentaLaMochila: Boolean = true,
                            cambiaElEstilo: Boolean = true, sola: Boolean = false): PasoPiloto {
         val estilo = { que: String -> if (cambiaElEstilo) aAventura(que, ahora)
-            else PasoPiloto.Esperar("$que: tus misiones están en el estilo «Só itens» del juego y así no anda; vuelve a «Aventura completa» para seguirla.") }
+            else PasoPiloto.Esperar("$que: tus misiones están en el estilo «Solo objetos» del juego y así no anda; vuelve a «Aventura completa» para seguirla.") }
         // La Jornada de Midgard (v1.275): no se acepta ni se entrega (el juego no tiene cómo); empieza con el primer monstruo que cazas
         // en su mapa y la paga el juego al completarla. Se caza directo.
         val jornada = m.origen == "jornada"

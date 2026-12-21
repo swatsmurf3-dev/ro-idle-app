@@ -29,6 +29,10 @@ class CodexTest {
         assertEquals(listOf(1, 2), (0 until todas.length()).map { todas.getJSONObject(it).getInt("mobId") })
         // Una versión nueva empieza de cero.
         assertNull(p.agregar(pagina("b", 1, 2, especie(3, Triple(9, 1, false)))))
+        // Y la misma versión otra vez (v1.308: la respuesta de otra conexión), también: no se completa con las páginas ya entregadas.
+        assertNotNull(p.agregar(pagina("b", 2, 2, especie(4, Triple(9, 1, false)))))
+        assertNull(p.agregar(pagina("b", 1, 2, especie(3, Triple(9, 1, false)))))
+        assertEquals(listOf(3, 4), assertNotNull(p.agregar(pagina("b", 2, 2, especie(4, Triple(9, 1, false))))).let { a -> (0 until a.length()).map { a.getJSONObject(it).getInt("mobId") } })
     }
 
     @Test fun lasProbabilidadesDelServidorMandanSobreLaWiki() {

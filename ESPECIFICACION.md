@@ -12729,3 +12729,73 @@ Esta primera corrida revisó los cambios de la v1.300 a la v1.306 y el área 1 (
 - **En esta sesión**, el núcleo entero: 252 archivos de prueba, 1.525 pruebas, todas bien.
 - **En «Pruebas»** ([50692098560](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50692098560), sobre `dd1a112`): el núcleo, la app (con
   las tres nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el Codex al reconectar, la fila vencida, el límite de 4 cuentas y «Solo objetos» (v1.308, 21-dic-2026)
+
+**Pedido** (Angel): «Da una pasada más». Esta segunda corrida revisó las áreas 2 (`Sesion.kt` desde la línea 2200: el vigía, la config y
+los mandados) y 3 (el protocolo), comparando con el cliente del juego (la copia del 20-dic, 12:40 UTC). `main` no tenía commits nuevos.
+
+### Lo que estaba mal y cómo queda
+
+1. **El botín del Codex se pedía una sola vez en toda la vida de la sesión** (`Sesion`, `PaginasDelCodex`). La que lleva el autopiloto le
+   pide al Codex del servidor el botín de cada monstruo «una vez por conexión», como dice su código, porque cambia con los eventos. Pero la
+   sesión sigue de una conexión a otra y la marca de «ya llegó» no se borraba al caerse:
+   - tras una reconexión (el Server Save de cada día, por ejemplo) se quedaba con las probabilidades de la primera conexión;
+   - tres pedidos sin respuesta la dejaban sin pedirlo nunca más, hasta reiniciar la app.
+
+   Ahora lo pide otra vez en cada conexión, a los 15 s de entrar, con sus tres intentos. Las páginas de una respuesta se juntan de cero: si
+   no, la primera de la respuesta nueva se completaba con las de la anterior y el botín llegaba dos veces.
+2. **El lugar vencido en la fila de entrada dejaba la cuenta esperando para siempre** (`Sesion`). Con el servidor lleno, el juego pone la
+   cuenta en una fila y le manda su lugar. El lugar 0 quiere decir que venció: su cliente cierra y dice «Tu lugar en la fila venció. Entra
+   de nuevo para volver a la fila». La app lo mostraba como «lugar 0 de …» y seguía en la fila con la conexión abierta, y en la fila ya
+   conectada no hay vigía que la saque. Ahora dice «Tu lugar en la fila de entrada venció; vuelvo a entrar para volver a la fila.» y vuelve
+   a entrar con las esperas de siempre (5 s, 15 s, 30 s…).
+3. **El límite de 4 cuentas por persona salía como «motivo sin descripción (código 106)»** (`Textos.expulsion`). Es el código con que el
+   juego cierra la sesión cuando ya hay 4 cuentas tuyas conectadas, de la misma red o el mismo dispositivo y contando las que duermen. Ahora
+   dice «El servidor cerró la sesión: se alcanzó el límite de 4 cuentas por persona, en la misma red o el mismo dispositivo y contando las
+   que duermen (código 106).» Como el cliente, no vuelve a intentar.
+4. **La tabla de tamaños de los paquetes estaba 9 paquetes atrás del cliente** (`tamanos-20211103.txt`, `herramientas/generar-tamanos.py`).
+   La herramienta que la rehace buscaba la función del cliente con el parámetro `e`; el cliente de ahora usa `i` y ya no la encontraba. Le
+   faltaban los paquetes nuevos del Taller de Sombreros (0x1026–0x103b; el juego todavía no lo anunció). Los de largo variable (JSON) la app
+   ya los saltaba sin perder nada. El resultado del Taller es de 7 bytes fijos: la app lo tomaba por uno variable, leía un largo inventado
+   (11.266 bytes con un resultado de ejemplo) y se quedaba esperando con los paquetes que venían detrás adentro. Ahora la herramienta lee
+   cualquier nombre de parámetro y la tabla trae los 1.730 paquetes del cliente. La app no usa el Taller: solo llegaría jugando a mano en la
+   misma conexión, así que no se vio pasar.
+5. **El diagnóstico contaba como «de la última hora» guardados de horas atrás** (`Sesion.resumenGuardadosDeConfig`). Para encontrar dos
+   lógicas que se pelean la config, el diagnóstico dice cuántas veces se guardó en la última hora y qué cambió. La lista se recortaba solo
+   al guardar otra vez: horas después del último guardado seguía diciendo, por ejemplo, «15 guardados en la última hora». Ahora cuenta solo
+   los de la última hora.
+6. **El estilo de misiones «Solo objetos» salía con su nombre en portugués, «Só itens»** (`Piloto`, `Historia`, `Sesion`, `ServicioCaza`,
+   «Lo que hace la app»). En el juego en español es «Solo objetos» («Aventura completa trae la historia junto con el equipamiento, y Solo
+   objetos se queda solo con el equipo y las habilidades»). El aviso del rechazo ya lo decía así, pero la Historia parada (en la pantalla y
+   el HUD), los avisos del piloto, las líneas de la Actividad y «Lo que hace la app» seguían con «Só itens». Ahora todos dicen «Solo
+   objetos». Lo que manda el servidor se sigue reconociendo en portugués.
+
+### Lo que queda (para Angel)
+
+- **El límite de 4 cuentas por persona.** La app deja configurar 6 cuentas, pero el juego acepta 4 por persona (misma red o mismo
+  dispositivo, contando las que duermen). La quinta y la sexta reciben el código 106 y se detienen. Si se lo diera a la que lleva el
+  autopiloto, se detendrían todas tus cuentas, porque así se detiene la app cuando cae la principal. Propuesta: avisar al configurar más de 4
+  cuentas, o no detenerlas todas por un 106. No se tocó porque cambia cómo juega.
+- Lo que se vio sin corregir, en `REVISION_DE_ERRORES.md` («Sospechas»):
+  - el canal en que está la cuenta, que el juego manda y la app no lee (lo adivina por el último viaje);
+  - la mochila cuando el servidor la manda otra vez entera;
+  - una respuesta del bot con `ok` y `problemas` a la vez;
+  - otros detalles de poca certeza.
+
+### Comprobado
+
+- `CodexPorConexionV308Test` (núcleo, 2 pruebas):
+  - tras reconectar vuelve a pedir el botín, y llega una vez;
+  - tres pedidos sin respuesta no lo dejan sin pedir en la conexión siguiente.
+- `CodexTest.juntaLasPaginasEnCualquierOrden`: la misma versión otra vez se junta de cero.
+- `ReconexionV308Test` (núcleo, 3 pruebas):
+  - el lugar 0 en la fila cierra y vuelve a entrar;
+  - el 106 se dice como en el juego y no se reintenta;
+  - el diagnóstico cuenta solo los guardados de la config de la última hora.
+- `TamanosDelClienteV308Test` (núcleo, 2 pruebas): la tabla trae los paquetes nuevos, y el resultado del Taller no se traga el latido que
+  viene detrás. `ProtocoloTest`: 1.730 paquetes.
+- `EstiloSoloObjetosV308Test` (núcleo, 2 pruebas): la Historia parada y los avisos del piloto dicen «Solo objetos» (y se siguen
+  reconociendo como del estilo), y ningún texto del núcleo ni de la app dice «Só itens» (antes, diez).
+- Con el código de antes fallan las diez (las nueve nuevas y la de `CodexTest`).
+- **En esta sesión**, el núcleo entero: 256 archivos de prueba, 1.534 pruebas, todas bien.
