@@ -9,14 +9,23 @@ import java.io.File
 /**
  * Lo guardado de la app en el celular (v1.307, fase 11.1 del plan): las SharedPreferences y la carpeta de Android, detrás de
  * [Almacenes] y [Guardado] (la caza no usa Android; el servidor guarda en archivos). Se guarda lo mismo y en el mismo lugar que antes.
+ * Tus cuentas (v1.308), en las preferencias cifradas de siempre ([CuentasCifradas]).
  */
-class AlmacenesAndroid(private val contexto: Context) : Almacenes {
+class AlmacenesAndroid(contexto: Context) : Almacenes {
+    // El de la app: uno de una pantalla no queda guardado en lo que dura más que ella.
+    private val contexto: Context = contexto.applicationContext ?: contexto
+
     override fun guardado(nombre: String): Guardado = GuardadoAndroid(contexto.getSharedPreferences(nombre, Context.MODE_PRIVATE))
     override val carpeta: File get() = contexto.filesDir
+    override fun secreto(): Guardado = GuardadoAndroid(CuentasCifradas.prefs(contexto))
+    override val cifrado: Boolean get() = CuentasCifradas.cifradas(contexto)
 }
 
 /** Lo guardado de Android ([Context.getSharedPreferences]) para lo que no usa Android. */
 val Context.almacenes: Almacenes get() = AlmacenesAndroid(this)
+
+/** La cuenta del lugar 0 con el Context, como antes de la v1.308 ([PersonajePrincipal] guarda con [Almacenes]). */
+fun PersonajePrincipal(c: Context): PersonajePrincipal = PersonajePrincipal(c.almacenes)
 
 /** Unas [SharedPreferences] como [Guardado]: cada método llama al de Android. */
 class GuardadoAndroid(private val p: SharedPreferences) : Guardado {

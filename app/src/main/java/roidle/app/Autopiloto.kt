@@ -660,7 +660,7 @@ object Autopiloto {
      */
     private val hilo = Executors.newSingleThreadExecutor { tarea ->
         Thread({
-            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) {}
+            try { roidle.caza.Plataforma.deFondo() } catch (_: Throwable) {}
             tarea.run()
         }, "autopiloto").apply { isDaemon = true }
     }

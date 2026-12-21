@@ -7,19 +7,28 @@ import java.net.URLEncoder
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Lo guardado en archivos, para el servidor y las pruebas (v1.307): cada nombre es un archivo JSON en `carpeta/guardado/`, con el tipo de
  * cada valor para leerlo igual que se escribió. Se escribe entero en cada [Guardado.Editor.apply] o [Guardado.Editor.commit], primero en
  * un archivo aparte y después en su lugar: un corte a mitad de camino deja el de antes.
+ *
+ * Tus cuentas ([secreto], v1.308) van en `carpeta/secreto/cuentas.json`. Como en Android, todo lo de aquí lo lee solo el usuario que
+ * corre el programa (las carpetas y los archivos se crean así donde el sistema lo permite).
  */
 class AlmacenesEnArchivos(override val carpeta: File) : Almacenes {
     private val guardados = ConcurrentHashMap<String, GuardadoEnArchivo>()
+    private val secreto by lazy { GuardadoEnArchivo(File(File(carpeta, "secreto"), "cuentas.json")) }
 
     override fun guardado(nombre: String): Guardado = guardados.computeIfAbsent(nombre) {
         GuardadoEnArchivo(File(File(carpeta, "guardado"), URLEncoder.encode(nombre, "UTF-8") + ".json"))
     }
+
+    override fun secreto(): Guardado = secreto
+
+    override val cifrado: Boolean get() = false
 }
 
 /** Un nombre de [AlmacenesEnArchivos]: lo guardado se lee del archivo la primera vez y queda en memoria. */
@@ -65,9 +74,10 @@ class GuardadoEnArchivo(private val archivo: File) : Guardado {
             }
             o.put(k, JSONArray().put(tipo).put(if (v is Float) v.toDouble() else v))
         }
-        archivo.parentFile?.mkdirs()
+        archivo.parentFile?.let { it.mkdirs(); soloSuyo(it, true) }
         val nuevo = File(archivo.path + ".nuevo")
         nuevo.writeText(o.toString(), Charsets.UTF_8)
+        soloSuyo(nuevo, false)
         try {
             Files.move(nuevo.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: AtomicMoveNotSupportedException) {
@@ -76,6 +86,15 @@ class GuardadoEnArchivo(private val archivo: File) : Guardado {
         true
     } catch (e: Exception) {
         false
+    }
+
+    /** Que lo lea y lo escriba solo el usuario que corre el programa (como lo privado de Android), donde el sistema tiene esos permisos. */
+    private fun soloSuyo(f: File, carpeta: Boolean) {
+        try {
+            Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString(if (carpeta) "rwx------" else "rw-------"))
+        } catch (_: UnsupportedOperationException) {
+        } catch (_: java.io.IOException) {
+        }
     }
 
     /** El valor de [clave] si es un [T]; si es de otro tipo, el error de Android ([ClassCastException]). */

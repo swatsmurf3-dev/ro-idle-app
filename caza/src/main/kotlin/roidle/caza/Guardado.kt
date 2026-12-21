@@ -43,11 +43,23 @@ interface Guardado {
     }
 }
 
-/** Dónde guarda la app: lo que va con nombre ([guardado]) y los archivos sueltos ([carpeta]). */
+/** Dónde guarda la app: lo que va con nombre ([guardado]), tus cuentas ([secreto]) y los archivos sueltos ([carpeta]). */
 interface Almacenes {
     /** Lo guardado con [nombre]: lo que se escribe en uno se lee en todos los de ese nombre. */
     fun guardado(nombre: String): Guardado
 
     /** La carpeta de los archivos de la app (en el celular, la de la app; en el servidor, la que se le diga). */
     val carpeta: File
+
+    /**
+     * Tus cuentas del juego (usuario, contraseña y personaje) y lo demás que no se muestra, aparte de lo otro (v1.308): en el celular,
+     * cifradas por Android; en el servidor, en un archivo que solo lee su usuario.
+     */
+    fun secreto(): Guardado
+
+    /**
+     * Si [secreto] va cifrado. En el celular, no cuando el almacén de llaves del teléfono falla (Ajustes › Seguridad lo dice); en el
+     * servidor, nunca: lo cuida el permiso del archivo.
+     */
+    val cifrado: Boolean
 }

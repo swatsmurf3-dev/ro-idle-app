@@ -5,9 +5,10 @@ import roidle.app.Preferencias.AMano
 import roidle.app.Preferencias.Grupo
 import roidle.app.Preferencias.PracaPendiente
 
-// Lo guardado de la app con el Context de Android (v1.307, fase 11.1 del plan): [Preferencias] ya usa [roidle.caza.Almacenes], que en el
-// celular son las SharedPreferences de siempre ([AlmacenesAndroid]). Estas son las mismas funciones con el Context, para que la pantalla
-// y el servicio las sigan llamando igual que antes. Las arma un script desde las de Preferencias: una por cada una, con los mismos nombres.
+// Lo guardado de la app con el Context de Android (v1.307 y v1.308, fase 11.1 del plan): [Preferencias] y [LoQueHaceLaApp] usan
+// [roidle.caza.Almacenes], que en el celular son las SharedPreferences de siempre ([AlmacenesAndroid]). Estas son las mismas funciones
+// con el Context, para que la pantalla y el servicio las sigan llamando igual que antes. Las escribe herramientas/con-context.py: una
+// por cada una, con los mismos nombres.
 
 fun Preferencias.buildGuardada(c: Context, personaje: String) = buildGuardada(c.almacenes, personaje)
 fun Preferencias.buildElegidaPorTi(c: Context, personaje: String) = buildElegidaPorTi(c.almacenes, personaje)
@@ -82,6 +83,8 @@ fun Preferencias.guardarCodexAutomatico(c: Context, v: Boolean) = guardarCodexAu
 fun Preferencias.apagadasDe(c: Context?, nombre: String) = apagadasDe(c?.almacenes, nombre)
 fun Preferencias.apagadasDeTodos(c: Context?) = apagadasDeTodos(c?.almacenes)
 fun Preferencias.guardarDeCadaUno(c: Context, nombre: String, parte: String, hacer: Boolean) = guardarDeCadaUno(c.almacenes, nombre, parte, hacer)
+fun Preferencias.general(c: Context, parte: String) = general(c.almacenes, parte)
+fun Preferencias.haceSolo(c: Context, parte: String, nombre: String) = haceSolo(c.almacenes, parte, nombre)
 fun Preferencias.actualizarSola(c: Context) = actualizarSola(c.almacenes)
 fun Preferencias.guardarActualizarSola(c: Context, v: Boolean) = guardarActualizarSola(c.almacenes, v)
 fun Preferencias.apkRechazado(c: Context) = apkRechazado(c.almacenes)
@@ -94,5 +97,12 @@ fun Preferencias.nombreAMano(c: Context, ranura: Int) = nombreAMano(c.almacenes,
 fun Preferencias.guardarNombreAMano(c: Context, ranura: Int, nombre: String) = guardarNombreAMano(c.almacenes, ranura, nombre)
 fun Preferencias.aMano(c: Context) = aMano(c.almacenes)
 fun Preferencias.guardarAMano(c: Context, m: AMano) = guardarAMano(c.almacenes, m)
+fun Preferencias.grupo(c: Context) = grupo(c.almacenes)
+fun Preferencias.reparto(c: Context) = reparto(c.almacenes)
+fun Preferencias.guardarReparto(c: Context, r: roidle.nucleo.TusGrupos.Reparto) = guardarReparto(c.almacenes, r)
 fun Preferencias.guardarDeTodosLosGrupos(c: Context, otros: String, diferenciaEntrada: Int?) = guardarDeTodosLosGrupos(c.almacenes, otros, diferenciaEntrada)
 fun Preferencias.guardarGrupo(c: Context, g: Grupo) = guardarGrupo(c.almacenes, g)
+
+fun LoQueHaceLaApp.encendida(c: Context, clave: String) = encendida(c.almacenes, clave)
+fun LoQueHaceLaApp.cambiar(c: Context, clave: String, encender: Boolean) = cambiar(c.almacenes, clave, encender)
+fun LoQueHaceLaApp.todo(c: Context, encender: Boolean) = todo(c.almacenes, encender)

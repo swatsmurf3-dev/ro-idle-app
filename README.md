@@ -24,6 +24,7 @@ el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dón
 | `caza/` | Lo que conecta y juega las cuentas, sin Android (para el celular y el servidor): `gradle -p caza test` |
 | `app/` | La app Android: pantalla, servicio en primer plano, WebSocket |
 | `herramientas/generar-tamanos.py` | Regenera la tabla de tamaños de paquetes desde el cliente del juego |
+| `herramientas/con-context.py` | Escribe las funciones de lo guardado con el `Context` de Android, para la pantalla (v1.308) |
 | `.github/workflows/build-apk.yml` | Pruebas + APK + Release con cada push a `main` |
 
 Compilar aquí: Java 17 y el SDK de Android (`sdk.dir` en `local.properties`), luego

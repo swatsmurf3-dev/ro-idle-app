@@ -1,8 +1,6 @@
 package roidle.app
 
 import roidle.caza.BuildConfigLite
-import android.os.Handler
-import android.os.Looper
 import org.json.JSONObject
 import roidle.nucleo.Catalogo
 import roidle.nucleo.DatosDelJuego
@@ -169,7 +167,7 @@ object Registro {
     // fuera de ella (lo que llega del servidor), la espera.
     val tr: roidle.nucleo.TraducirServidor by lazy {
         roidle.nucleo.TraducirServidor(datos) {
-            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) roidle.nucleo.CatalogoOficial.siEstaListo() else roidle.nucleo.CatalogoOficial.compartido
+            if (roidle.caza.Plataforma.pantalla.enSuHilo()) roidle.nucleo.CatalogoOficial.siEstaListo() else roidle.nucleo.CatalogoOficial.compartido
         }
     }
 
@@ -700,7 +698,7 @@ object Registro {
      * «Próximas mejoras» (v1.234; [roidle.nucleo.EquipoDeBuild.proximasMejoras]): las 5 que más rinden por zeny, con lo que la forja y el
      * viaje a la tienda ven (su zeny, la reserva, el turno del refino y el límite de cada pieza); lo que cae, al final. null si no hay.
      */
-    private fun proximasMejoras(x: Personaje, r: roidle.nucleo.EquipoDeBuild.Revision, nivel: Int, clase: String?, c: android.content.Context?): String? {
+    private fun proximasMejoras(x: Personaje, r: roidle.nucleo.EquipoDeBuild.Revision, nivel: Int, clase: String?, c: roidle.caza.Almacenes?): String? {
         val z = x.parametro("Zeny")
         val res = z?.let { roidle.nucleo.DirectorDeEquipo.reservaReal(it, Autopiloto.reserva) } ?: 0L
         val apoyo = x.esApoyoPuro()
@@ -724,7 +722,7 @@ object Registro {
      * El panel «Progresión» de un personaje (v1.185): lo siguiente de cada parte de su progreso y qué lo frena, con lo que la app ya
      * calcula (la revisión de la build, la forja, las runas, el Codex, el álbum, la Jornada, el peso). [x]: el principal o un acompañante.
      */
-    fun progresion(x: Personaje, c: android.content.Context? = null): List<Pair<String, String>> {
+    fun progresion(x: Personaje, c: roidle.caza.Almacenes? = null): List<Pair<String, String>> {
         // Lo mismo durante 5 s (la pantalla se repinta seguido; revisar la build y lo que pesa no es gratis).
         val clave = "${x.nombre}|${System.identityHashCode(x.mochila)}|${x.nivel}|${x.claseId}"
         progresionCache[x.nombre]?.let { (cuando, k, l) -> if (k == clave && System.currentTimeMillis() - cuando < 5_000) return l }
@@ -1241,7 +1239,6 @@ object Registro {
 
     private val lineas = ArrayDeque<String>()
     private val hora = SimpleDateFormat("HH:mm:ss", Locale.US)
-    private val principal = Handler(Looper.getMainLooper())
     private var oyente: (() -> Unit)? = null
     /** Se pone desde el hilo del servicio y se suelta en el principal (v1.202: visible entre los dos). */
     @Volatile private var avisoPendiente = false
@@ -1410,7 +1407,7 @@ object Registro {
             }
         }
         val clave = if (paso == Paso.CAZANDO && bot?.ligado == true && mapaActual.isNotBlank()) roidle.nucleo.TelemetriaCombate.clave(nombrePersonaje, mapaActual, parametros["Nivel base"], Autopiloto.build?.id, config, skills, mochila) else null
-        telemetria.observar(clave, android.os.SystemClock.elapsedRealtime(), parametros["HP"], parametros["SP"], estados.keys, e)
+        telemetria.observar(clave, roidle.caza.Plataforma.ahora(), parametros["HP"], parametros["SP"], estados.keys, e)
         avisar()
     }
 
@@ -1639,6 +1636,6 @@ object Registro {
     private fun avisar() {
         if (avisoPendiente) return
         avisoPendiente = true
-        principal.postDelayed({ avisoPendiente = false; oyente?.invoke() }, 400)
+        roidle.caza.Plataforma.pantalla.despues(400) { avisoPendiente = false; oyente?.invoke() }
     }
 }

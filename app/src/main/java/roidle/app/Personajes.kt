@@ -1,6 +1,6 @@
 package roidle.app
 
-import android.content.Context
+import roidle.caza.Almacenes
 import roidle.nucleo.Paso
 
 /** El color de un personaje en el resumen: va bien, necesita algo o está detenido. */
@@ -92,10 +92,10 @@ abstract class Personaje {
     abstract fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean
     /** Por qué lo guarda (null = lo vende; v1.265, para su mochila). */
     abstract fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String?
-    abstract fun pausadoPorTi(c: Context): Boolean
-    abstract fun buildPorTi(c: Context): Boolean
+    abstract fun pausadoPorTi(c: Almacenes): Boolean
+    abstract fun buildPorTi(c: Almacenes): Boolean
     /** Elegiste tú «No seguir build» (repartes tú): no es un aviso de «sin build». */
-    abstract fun sinBuildPorTi(c: Context): Boolean
+    abstract fun sinBuildPorTi(c: Almacenes): Boolean
 
     val clave: String get() = ranura?.let { "a$it" } ?: "p"
     /** Su lugar entre tus cuentas (v1.292, [roidle.nucleo.TusGrupos]): 0 la que lleva el autopiloto, del 1 al 5 las demás (su ranura más uno). */
@@ -204,7 +204,7 @@ abstract class Personaje {
     }
 
     /** Lo que necesita atención, lo más grave primero (vacío si va bien). */
-    fun avisos(c: Context): List<AvisoDePersonaje> {
+    fun avisos(c: Almacenes): List<AvisoDePersonaje> {
         val l = ArrayList<AvisoDePersonaje>()
         val (act, sem) = actividad()
         if (sem == Semaforo.DETENIDO) l += AvisoDePersonaje(Semaforo.DETENIDO, act)
@@ -227,11 +227,11 @@ abstract class Personaje {
         return l.sortedByDescending { it.nivel.ordinal }
     }
 
-    fun semaforo(c: Context): Semaforo = (listOf(actividad().second) + avisos(c).map { it.nivel }).maxBy { it.ordinal }
+    fun semaforo(c: Almacenes): Semaforo = (listOf(actividad().second) + avisos(c).map { it.nivel }).maxBy { it.ordinal }
 }
 
 /** La cuenta del lugar 0, la que lleva el autopiloto (lo que ve el Registro; v1.292: ya no «la principal», la elige la app con tus grupos). */
-class PersonajePrincipal(private val c: Context) : Personaje() {
+class PersonajePrincipal(private val c: Almacenes) : Personaje() {
     override val ranura: Int? get() = null
     override val nombre: String get() = Registro.nombrePersonaje.ifBlank { Registro.ficha.substringBefore(" · ") }
     override fun parametro(n: String) = Registro.parametro(n)
@@ -260,9 +260,9 @@ class PersonajePrincipal(private val c: Context) : Personaje() {
     override fun esApoyoPuro() = Autopiloto.roles[Registro.nombrePersonaje]?.rol == roidle.nucleo.Rol.APOYO
     override fun sePuedeVender(o: roidle.nucleo.EnMochila) = Registro.sePuedeVender(o)
     override fun motivoParaGuardar(o: roidle.nucleo.EnMochila) = Registro.motivoParaGuardar(o)
-    override fun pausadoPorTi(c: Context) = Preferencias.pausado(c, Registro.nombrePersonaje)
-    override fun buildPorTi(c: Context) = Preferencias.buildElegidaPorTi(c, Registro.nombrePersonaje)
-    override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, Registro.nombrePersonaje)
+    override fun pausadoPorTi(c: Almacenes) = Preferencias.pausado(c, Registro.nombrePersonaje)
+    override fun buildPorTi(c: Almacenes) = Preferencias.buildElegidaPorTi(c, Registro.nombrePersonaje)
+    override fun sinBuildPorTi(c: Almacenes) = Preferencias.sinBuildPorTi(c, Registro.nombrePersonaje)
 }
 
 /** Una de las demás cuentas (las del lugar 1 al 5). */
@@ -295,9 +295,9 @@ class PersonajeAcompanante(val a: Acompanante) : Personaje() {
     override fun esApoyoPuro() = a.esApoyoPuro()
     override fun sePuedeVender(o: roidle.nucleo.EnMochila) = a.sePuedeVender(o)
     override fun motivoParaGuardar(o: roidle.nucleo.EnMochila) = a.motivoParaGuardar(o)
-    override fun pausadoPorTi(c: Context) = Preferencias.pausado(c, a.nombre)
-    override fun buildPorTi(c: Context) = a.nombre.isNotBlank() && Preferencias.buildElegidaPorTi(c, a.nombre)
-    override fun sinBuildPorTi(c: Context) = Preferencias.sinBuildPorTi(c, a.nombre)
+    override fun pausadoPorTi(c: Almacenes) = Preferencias.pausado(c, a.nombre)
+    override fun buildPorTi(c: Almacenes) = a.nombre.isNotBlank() && Preferencias.buildElegidaPorTi(c, a.nombre)
+    override fun sinBuildPorTi(c: Almacenes) = Preferencias.sinBuildPorTi(c, a.nombre)
 }
 
 /** Tiempo corto para la pantalla: «35 min», «2 h 10 min», «más de 2 días». */

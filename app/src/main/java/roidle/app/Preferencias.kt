@@ -1,6 +1,5 @@
 package roidle.app
 
-import android.content.Context
 import roidle.caza.Almacenes
 
 /** Lo que la app recuerda entre sesiones (no secreto): la build elegida. */
@@ -111,7 +110,6 @@ object Preferencias {
     }
 
     private fun p(c: Almacenes) = c.guardado(ARCHIVO)
-    private fun p(c: Context) = p(c.almacenes)
 
     /**
      * El bot que apagaste tú, por personaje: sobrevive a que Android reinicie el servicio (antes la sesión nueva lo
@@ -452,12 +450,12 @@ object Preferencias {
     }
 
     /** El interruptor [parte] de Ajustes › Lo que hace solo, el de todos ([LoQueHaceLaApp.encendida]). */
-    fun general(c: Context, parte: String): Boolean = LoQueHaceLaApp.encendida(c, parte)
+    fun general(c: Almacenes, parte: String): Boolean = LoQueHaceLaApp.encendida(c, parte)
 
     /**
      * Si [nombre] hace solo [parte] (v1.281): encendido en Ajustes y no apagado en su ficha. Sin nombre todavía (no conectó), lo de Ajustes.
      */
-    fun haceSolo(c: Context, parte: String, nombre: String): Boolean =
+    fun haceSolo(c: Almacenes, parte: String, nombre: String): Boolean =
         roidle.nucleo.LoQueHaceCadaUno.hace(general(c, parte), apagadasDe(c, nombre), parte)
 
     // ── Actualizaciones de la app (v1.204) ───────────────────────────────────────────────────────────
@@ -513,7 +511,7 @@ object Preferencias {
      * va vacío: lo lleva ella. Los otros personajes tuyos y la diferencia de nivel para entrar son de todos los grupos. Lo de cada grupo está
      * en [reparto].
      */
-    fun grupo(c: Context): Grupo = p(c).let { x ->
+    fun grupo(c: Almacenes): Grupo = p(c).let { x ->
         val r = reparto(c)
         val cuentas = Credenciales.lugaresGuardados(c)
         val n = r.lugar(0).takeIf { it in 1..roidle.nucleo.TusGrupos.GRUPOS && r.armado(it, cuentas) }
@@ -538,7 +536,7 @@ object Preferencias {
      * primera vez sale de lo de antes: «Juntos en grupo» pone a todas en el grupo 1 (las «Por su cuenta», solas), «Cada uno por su cuenta» a
      * todas solas y «Solo la principal» a la del lugar 0 sola y a las demás apagadas. Con la app recién instalada, todas en el grupo 1.
      */
-    fun reparto(c: Context): roidle.nucleo.TusGrupos.Reparto {
+    fun reparto(c: Almacenes): roidle.nucleo.TusGrupos.Reparto {
         val x = p(c)
         val t = x.getString("tg_reparto", null)
         if (t != null) {
@@ -550,17 +548,17 @@ object Preferencias {
         return r
     }
 
-    private fun repartoDeAntes(c: Context): roidle.nucleo.TusGrupos.Reparto {
+    private fun repartoDeAntes(c: Almacenes): roidle.nucleo.TusGrupos.Reparto {
         val x = p(c)
         val cuentas = Credenciales.lugaresGuardados(c)
         if (!x.contains("g_activo") && cuentas.all { it == 0 }) return roidle.nucleo.TusGrupos.Reparto()
-        val g = grupoDeAntes(c.almacenes)
+        val g = grupoDeAntes(c)
         val nombres = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { Credenciales.cuenta(c, it).personaje }
         val suya = listOf(false) + (0 until roidle.nucleo.TusGrupos.CUENTAS - 1).map { Credenciales.porSuCuenta(c, it) }
         return roidle.nucleo.TusGrupos.desdeAntes(g.activo, g.independientes, g.lider, nombres, suya, g.nombre, g.expRepartida, g.botinComun)
     }
 
-    fun guardarReparto(c: Context, r: roidle.nucleo.TusGrupos.Reparto) {
+    fun guardarReparto(c: Almacenes, r: roidle.nucleo.TusGrupos.Reparto) {
         val t = roidle.nucleo.TusGrupos.aTexto(r)
         repartoLeido = t to r
         p(c).edit().putString("tg_reparto", t).apply()

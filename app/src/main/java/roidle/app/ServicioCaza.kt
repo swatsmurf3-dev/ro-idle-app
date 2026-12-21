@@ -337,7 +337,7 @@ class ServicioCaza : Service() {
                 if (ranurasExternas == null && aMano.nadie) ponerConductoraEnSuLugar()
                 roidle.nucleo.RefinoServidor.cargarTasas(Preferencias.tasasRefino(this))
                 roidle.nucleo.RefinoServidor.alAnotar = { Preferencias.guardarTasasRefino(this, roidle.nucleo.RefinoServidor.tasasTexto()) }
-                casillas = CasillasDelJuego(this, r)
+                casillas = CasillasDelJuego(almacenes, r)
                 Preferencias.cargarCodex(this)
                 Preferencias.cargarAutopiloto(this)
                 // Lo que el autopiloto guarda y lee de cada personaje, también sin la principal en la app (v1.278: antes solo al arrancarla, y
@@ -511,7 +511,7 @@ class ServicioCaza : Service() {
         // Ventanas comparables persistidas localmente, sin tráfico extra y fuera de la UI.
         h.scheduleWithFixedDelay({
             try {
-                val ahora = android.os.SystemClock.elapsedRealtime()
+                val ahora = roidle.caza.Plataforma.ahora()
                 if (Registro.capturarHistorial(ahora)) historialSinGuardar = true
                 // El progreso del día de cada personaje (v1.235), con el historial.
                 if (Registro.anotarProgreso()) historialSinGuardar = true
@@ -697,7 +697,7 @@ class ServicioCaza : Service() {
 
     private fun guardarHistorial() {
         historialSinGuardar = false
-        historialGuardadoEn = android.os.SystemClock.elapsedRealtime()
+        historialGuardadoEn = roidle.caza.Plataforma.ahora()
         val runas = Registro.runasCaidas.version
         val mapas = Registro.equipoDelMapa.version
         getSharedPreferences("historial-combate", Context.MODE_PRIVATE).edit().putString("datos", Registro.historial.aTexto())
@@ -3475,7 +3475,7 @@ class ServicioCaza : Service() {
         val x = ensayoManual ?: return
         if (x.apagadoDesde == 0L || companeros.none { it.a.ranura == x.ranura && it.sesion === ss } ||
             ss.mapaConCanal != x.lugar) return
-        val ahora = android.os.SystemClock.elapsedRealtime()
+        val ahora = roidle.caza.Plataforma.ahora()
         when (e) {
             is Evento.Abate -> if (e.mobId == x.mob.toLong()) {
                 if (e.compartido) x.compartidas++ else x.bajas++
@@ -3495,13 +3495,13 @@ class ServicioCaza : Service() {
                 c.sesion.encenderBot()
         }
         Preferencias.guardarPruebaManualPase(this,false)
-        val avance = x.verificador.informe(x.nombre,android.os.SystemClock.elapsedRealtime(),true,null,null,false).avance
+        val avance = x.verificador.informe(x.nombre,roidle.caza.Plataforma.ahora(),true,null,null,false).avance
         Registro.paseManualDiagnostico = "${x.nombre}: $motivo · propias ${x.bajas}, compartidas ${x.compartidas}, crédito observado +$avance · $evidencia; retorno al bot nativo solicitado"
         Registro.anotar("Caza independiente: ${Registro.paseManualDiagnostico}")
         Registro.avisarPantalla()
     }
     private fun revisarManualPase(s: Sesion) {
-        val ahora=android.os.SystemClock.elapsedRealtime()
+        val ahora=roidle.caza.Plataforma.ahora()
         val x=ensayoManual
         val mob=Registro.paseObjetivo
         val lugar=lugarConfirmado(s)
@@ -3593,17 +3593,17 @@ class ServicioCaza : Service() {
             if (x.fase == 3) x.credito.abate(e.mobId,propio)
         }
         if (e is Evento.Pase && propio && x.fase <= 1) {
-            val ahora = android.os.SystemClock.elapsedRealtime()
+            val ahora = roidle.caza.Plataforma.ahora()
             x.caza.pase(nombre,x.destino,e.estado,ahora)
             x.avanceCaza = x.caza.informe(nombre,ahora,true,true,true,false).avance
         }
         if (e is Evento.Pase && propio && x.fase == 3 && c.a.botLigado == false)
-            x.credito.pase(nombre,e.estado,android.os.SystemClock.elapsedRealtime())
+            x.credito.pase(nombre,e.estado,roidle.caza.Plataforma.ahora())
     }
 
     private fun revisarPruebaCanal(s: Sesion) {
         if (ensayoManual != null) return
-        val ahora = android.os.SystemClock.elapsedRealtime()
+        val ahora = roidle.caza.Plataforma.ahora()
         if (ahora-canalUltimoTic < 5_000) return
         canalUltimoTic = ahora
         val x = pruebaCanal
@@ -3705,7 +3705,7 @@ class ServicioCaza : Service() {
         val anterior = verificadorPase
         if (anterior != null && anterior.mob == mob && anterior.lugar == lugar) return anterior
         verificadorAvisos = emptyMap()
-        return roidle.nucleo.VerificadorDelPase(mob,lugar,android.os.SystemClock.elapsedRealtime()).also { verificadorPase = it }
+        return roidle.nucleo.VerificadorDelPase(mob,lugar,roidle.caza.Plataforma.ahora()).also { verificadorPase = it }
     }
     private fun verificarEventoPase(nombre: String, ss: Sesion, e: Evento) {
         eventoManualPase(ss,e)
@@ -3713,7 +3713,7 @@ class ServicioCaza : Service() {
         val s = sesion ?: return
         val v = verificarContextoPase(s) ?: return
         if (ss.paso != Paso.CAZANDO || ss.enMandado || ss.muerto || ss.viajando) return
-        val ahora = android.os.SystemClock.elapsedRealtime()
+        val ahora = roidle.caza.Plataforma.ahora()
         when (e) {
             is Evento.Abate -> if (!e.compartido && (e.mobId == v.mob.toLong() || (e.mobId in 1..Int.MAX_VALUE.toLong() && Registro.datos.monstruos.containsKey(e.mobId.toInt())))) v.abate(nombre,ss.mapaConCanal,e.mobId,ahora)
             is Evento.Pase -> v.pase(nombre,ss.mapaConCanal,e.estado,ahora)
@@ -3721,7 +3721,7 @@ class ServicioCaza : Service() {
         }
     }
     private fun revisarVerificacionPase(s: Sesion) {
-        val ahora = android.os.SystemClock.elapsedRealtime()
+        val ahora = roidle.caza.Plataforma.ahora()
         if (ahora-verificadorUltimoTic < 5_000) return
         verificadorUltimoTic = ahora
         val v = verificarContextoPase(s)
@@ -4360,7 +4360,7 @@ class ServicioCaza : Service() {
      * 10 min o más), si no la del motor en su mapa.
      */
     private fun expHoraDelGrupo(): Double? =
-        (listOf<Personaje>(PersonajePrincipal(this)) + Acompanantes.conectados().map { PersonajeAcompanante(it) })
+        (listOf<Personaje>(PersonajePrincipal(almacenes)) + Acompanantes.conectados().map { PersonajeAcompanante(it) })
             .mapNotNull { it.expHora()?.first }.takeIf { it.isNotEmpty() }?.sum()
 
     /**

@@ -185,7 +185,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val sel = ServicioCaza.ranurasIndividuales
         val m = ServicioCaza.aMano(act)
         val l = ArrayList<Personaje>()
-        if (sel == null) l += PersonajePrincipal(act)
+        if (sel == null) l += PersonajePrincipal(act.almacenes)
         val ranuras = (sel ?: Acompanantes.lista.filter { it.paso != Paso.DETENIDO }.map { it.ranura }.toSet()) + m.acompanantes
         l += ranuras.sorted().mapNotNull { Acompanantes.de(it) }.map { PersonajeAcompanante(it) }
         return l
@@ -208,7 +208,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return VistaApp(
             activa = Registro.activo,
             personajes = vistas,
-            pausados = cazando.isNotEmpty() && cazando.all { it.pausadoPorTi(act) },
+            pausados = cazando.isNotEmpty() && cazando.all { it.pausadoPorTi(act.almacenes) },
             registro = parte("el registro", emptyList()) { registro() },
             botApp = parte("lo que hace la app", BotAppVista(emptyList(), 2)) { botApp() },
             cuentas = parte("las cuentas", emptyList()) { cuentas() },
@@ -338,7 +338,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             x.paso != Paso.CAZANDO -> EstadoPj.PAUSA to x.paso.texto
             x.ocupacion == "muerta" -> EstadoPj.DETENIDO to "Murió · espera revivir"
             x.ocupacion.isNotBlank() -> EstadoPj.CAZANDO to x.ocupacion.replaceFirstChar { it.uppercase() }
-            x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act)) "Bot apagado por ti" else "Bot apagado")
+            x.botLigado == false -> EstadoPj.PAUSA to (if (x.pausadoPorTi(act.almacenes)) "Bot apagado por ti" else "Bot apagado")
             sinMunicion != null && municionBloqueada != null -> EstadoPj.DETENIDO to "Se quedó sin $sinMunicion"
             // La va a comprar sola (v1.270): no está parada por algo que tengas que hacer tú.
             sinMunicion != null -> EstadoPj.PAUSA to "Sin $sinMunicion: va a comprar"
@@ -394,7 +394,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (x.paso != Paso.CAZANDO) return null
         if (sinMunicion != null && municionBloqueada != null)
             return AvisoPj("${x.quien} se quedó sin $sinMunicion: $municionBloqueada.", "Probar de nuevo", AccionAviso.COMPRAR_MUNICION)
-        val t = x.avisos(act).firstOrNull { !it.texto.startsWith("Pocas pociones") }?.texto ?: return null
+        val t = x.avisos(act.almacenes).firstOrNull { !it.texto.startsWith("Pocas pociones") }?.texto ?: return null
         return when {
             t.startsWith("Bot apagado") ->
                 AvisoPj(if (t.endsWith("por ti")) "Apagaste el bot de ${x.quien}." else "El bot de ${x.quien} está apagado.", "Encender", AccionAviso.ENCENDER_BOT)
@@ -593,7 +593,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val atributos = if (f != null) nombres.mapIndexed { i, n -> AtributoVista(n, atr?.lista()?.getOrNull(i) ?: 0, f.objetivo.lista()[i]) } else emptyList()
         val niveles = x.skills.associate { it.id to it.nivel }
         val sigue = roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { "${it.nombre.ifBlank { "Habilidad ${it.id}" }} Nv ${it.nivel} · tiene ${niveles[it.id] ?: 0}" }
-        return BuildVista(b.nombre, x.buildPorTi(act), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo, tiersDe(b))
+        return BuildVista(b.nombre, x.buildPorTi(act.almacenes), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo, tiersDe(b))
     }
 
     /**
@@ -1237,7 +1237,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private val PALABRA_DE_JUNTAR = Regex("""(?i)^(juntar|junta|recoge|recoger|reúne|reunir|trae|traer|entrega|entregar|consigue|conseguir|obtén|obtener|colete|junte|traga|entregue)\b""")
 
     /** Si [x] caza ahora (sin pausa): si no, lo que falta «a este ritmo» no se dice (no avanza). */
-    private fun midiendo(x: Personaje): Boolean = x.paso == Paso.CAZANDO && !x.pausadoPorTi(act)
+    private fun midiendo(x: Personaje): Boolean = x.paso == Paso.CAZANDO && !x.pausadoPorTi(act.almacenes)
 
     /** Un objetivo de misión para la pantalla (v1.250): qué pide, cuánto lleva, dónde, quiénes lo sueltan y cuánto falta a este ritmo. */
     private fun objetivoVista(clave: String, o: roidle.nucleo.Objetivo, midiendo: Boolean = true): ObjetivoVista {
@@ -2383,7 +2383,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val v = b.paraClase(x.claseId)
             OpcionBuild(b.id, v.nombre, listOfNotNull(v.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
                 b.id == actual?.id, tiersDe(b))
-        } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act))
+        } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act.almacenes))
     }
 
     /**
@@ -2677,7 +2677,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (conClase.size < 2) return VistaBuildsJuntas(faltan = faltan,
             vacio = "Conecta las cuentas del grupo: para saber qué builds les van juntas necesito la clase de cada una.")
         val d = Registro.datos
-        val fijas = conClase.map { it.build != null && it.buildPorTi(act) }
+        val fijas = conClase.map { it.build != null && it.buildPorTi(act.almacenes) }
         val miembros = conClase.mapIndexed { i, x ->
             roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }),
                 x.build, fijas[i])

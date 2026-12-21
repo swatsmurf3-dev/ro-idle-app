@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
 
     /** El panel «Progresión» (v1.185): lo siguiente de cada parte del progreso del personaje y qué lo frena. */
     private fun bloqueProgresion(col: LinearLayout, x: Personaje) {
-        val lineas = try { Registro.progresion(x, this) } catch (e: Exception) { return }
+        val lineas = try { Registro.progresion(x, almacenes) } catch (e: Exception) { return }
         if (lineas.isEmpty()) return
         val p = k.panel(gap = 6)
         k.poner(p, k.rotulo("PROGRESIÓN · LO QUE SIGUE Y QUÉ LO FRENA"))
@@ -1332,7 +1332,7 @@ class MainActivity : ComponentActivity() {
 
     /** Qué persigue cada personaje (cambio de clase, cursos del Eden, pase, praças, álbum) y qué frena su progresión. */
     private fun armarProgresion(col: LinearLayout) {
-        val lista = (if (Registro.activo && ServicioCaza.ranurasIndividuales == null) listOf<Personaje>(PersonajePrincipal(this)) else emptyList()) +
+        val lista = (if (Registro.activo && ServicioCaza.ranurasIndividuales == null) listOf<Personaje>(PersonajePrincipal(almacenes)) else emptyList()) +
             Acompanantes.conectados().map { PersonajeAcompanante(it) }
         if (lista.isEmpty()) { vacio(col, "Conéctate para ver qué persigue cada personaje."); return }
         lista.forEach { x ->

@@ -85,4 +85,35 @@ class AlmacenesEnArchivosTest {
         assertTrue(a.guardado("../afuera").getBoolean("x", false))
         assertEquals(listOf("guardado"), tmp.root.list()!!.toList())
     }
+
+    @Test fun `tus cuentas van aparte, sin cifrar, y quedan al volver a abrir`() {
+        val a = AlmacenesEnArchivos(tmp.root)
+        assertFalse(a.cifrado)
+        assertSame(a.secreto(), a.secreto())
+        a.secreto().edit().putString("usuario", "jugadora").putString("contrasena", "secreta").apply()
+        // No es ningún guardado con nombre, ni siquiera el del mismo archivo.
+        assertNull(a.guardado("cuentas").getString("usuario", null))
+        assertNull(a.guardado("secreto").getString("usuario", null))
+        assertEquals("secreta", AlmacenesEnArchivos(tmp.root).secreto().getString("contrasena", null))
+        assertTrue(tmp.root.resolve("secreto/cuentas.json").isFile)
+    }
+
+    @Test fun `lo lee solo su usuario, como lo privado de Android`() {
+        val a = AlmacenesEnArchivos(tmp.root)
+        a.secreto().edit().putString("usuario", "jugadora").commit()
+        a.guardado("preferencias").edit().putBoolean("x", true).commit()
+        val posix = try {
+            java.nio.file.Files.getPosixFilePermissions(tmp.root.toPath())
+            true
+        } catch (_: UnsupportedOperationException) {
+            false
+        }
+        if (!posix) return
+        fun permisos(ruta: String) = java.nio.file.attribute.PosixFilePermissions.toString(
+            java.nio.file.Files.getPosixFilePermissions(tmp.root.resolve(ruta).toPath()))
+        assertEquals("rwx------", permisos("secreto"))
+        assertEquals("rw-------", permisos("secreto/cuentas.json"))
+        assertEquals("rwx------", permisos("guardado"))
+        assertEquals("rw-------", permisos("guardado/preferencias.json"))
+    }
 }

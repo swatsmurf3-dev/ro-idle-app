@@ -12731,3 +12731,73 @@ Nada de cómo juega ni de lo que muestra la app. Es el primer paso para que la c
   - la caza pasa sus 11 pruebas;
   - el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
 - **En «Pruebas»**: el núcleo, la caza (su paso nuevo), la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, segundo paso: el reloj, la pantalla y tus cuentas (v1.308, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.307.
+
+### Lo que pasaba
+
+- El registro, el autopiloto y los acompañantes todavía usaban Android en tres cosas:
+  - el reloj (`SystemClock`);
+  - el hilo principal, para avisarle a la pantalla y para no esperar ahí la traducción del juego;
+  - la prioridad de fondo del hilo del autopiloto.
+- Tus cuentas (`Credenciales`) se leían con el `Context`, cifradas por Android. De ellas dependían las 6 funciones de `Preferencias` que
+  seguían con el `Context` (el reparto de tus grupos, el grupo y «lo que hace solo»), los interruptores de Ajustes y los personajes.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app.
+
+**1. El reloj, la pantalla y la prioridad de fondo** (`Plataforma`, en la caza):
+- **En el celular** las pone la app al arrancar, con lo mismo de antes: `SystemClock.elapsedRealtime()`, el hilo principal de Android y la
+  prioridad de fondo de Android. Lo hace `AppRoIdle`, la clase de la app (nueva en el manifiesto), antes que la pantalla y el servicio.
+- **En el servidor**: el reloj de la JVM. No hay pantalla: lo que se le avisa corre en un hilo aparte, de a uno; ahí se podrá publicar el
+  estado en Firebase (fase 11.3). El hilo del autopiloto queda con la prioridad de siempre.
+- El servicio también mide con este reloj (sus 11 usos).
+
+**2. Tus cuentas** (`Almacenes.secreto`):
+- `Credenciales` guarda con `Almacenes`. Sus reglas son las mismas en el celular y en el servidor: los 6 lugares, cambiar de lugar dos
+  cuentas con lo suyo, los perfiles de equipo y las cuentas hechas desde la app.
+- **En el celular**, en las preferencias cifradas de siempre. Lo de Android pasó tal cual a `CuentasCifradas`: abrirlas una vez, guardar sin
+  cifrar mientras el almacén de llaves falla y pasarlo a lo cifrado cuando vuelve a andar. Al actualizar no se mueve nada.
+- **En el servidor**, en `secreto/cuentas.json`, aparte de lo demás. Las carpetas y los archivos de `AlmacenesEnArchivos` solo los lee el
+  usuario que corre el programa, como lo privado de Android.
+
+**3. Lo demás, sin Android**: las 99 funciones de `Preferencias`, los interruptores de Ajustes › Lo que hace solo (`LoQueHaceLaApp`), los
+personajes (`Personajes.kt`) y las casillas de los mapas (`CasillasDelJuego`). Con eso, el registro, el autopiloto, los acompañantes y el
+farmeo de equipo ya no usan nada de Android. Solo queda el servicio (`ServicioCaza`), que es lo siguiente.
+
+**4. Las funciones con el `Context`**, para la pantalla, las escribe una herramienta nueva: `herramientas/con-context.py`. Quedan 95 en
+`PreferenciasConContext.kt` y 36 en `CredencialesConContext.kt`. Al agregar una función que guarda, se vuelve a correr.
+
+### Lo que sigue (fase 11.1)
+
+1. El servicio partido en dos: la caza, sin Android, y lo de Android (la notificación, mantenerse despierto, arrancar y parar, la
+   actualización de la app).
+2. La mudanza de todo eso a `caza/`.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `PlataformaTest` (caza, 4 pruebas):
+  - el reloj avanza y no vuelve atrás;
+  - sin pantalla, lo avisado corre después, de a uno, en orden y en su hilo;
+  - ahí se puede esperar lo lento.
+- `AlmacenesEnArchivosTest` (caza, 2 pruebas nuevas): tus cuentas van aparte y quedan al volver a abrir; lo guardado solo lo lee su usuario.
+- `PiezasV308Test` (app, Robolectric, 6 pruebas):
+  - la app de Android le da a la caza el reloj de siempre y su hilo principal al arrancar;
+  - lo que se le manda a la pantalla corre en el hilo principal cuando le toca;
+  - el registro le avisa a la pantalla como antes: una vez, a los 400 ms;
+  - tus cuentas por su pieza son las mismas que con el `Context`, en el mismo lugar de antes;
+  - el servidor guarda tus cuentas con las mismas reglas: guardar, fijar un mapa, «solo apoyo» y cambiar de lugar dejan lo mismo que en el
+    celular;
+  - tus grupos en el servidor: el reparto, el grupo y los interruptores, con sus cuentas.
+- **En esta sesión**:
+  - la app compila;
+  - sus 140 pruebas pasan: las 134 de antes, sin tocarlas, y las 6 nuevas;
+  - el APK final se arma;
+  - la caza pasa sus 17 pruebas.

@@ -1,6 +1,6 @@
 package roidle.app
 
-import android.content.Context
+import roidle.caza.Almacenes
 
 /**
  * Los interruptores de Ajustes › Lo que hace solo (antes Bot › Lo que hace la app) y «Todo automático» (v1.204): cómo se aplican y qué hace cada uno.
@@ -20,7 +20,7 @@ object LoQueHaceLaApp {
      */
     val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
 
-    fun encendida(c: Context, clave: String): Boolean = when (clave) {
+    fun encendida(c: Almacenes, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
         "armazem" -> Preferencias.armazemAutomatico(c)
         "culinaria" -> Preferencias.culinariaAutomatica(c)
@@ -37,7 +37,7 @@ object LoQueHaceLaApp {
     }
 
     /** Enciende o apaga [clave], lo guarda y lo aplica ya en lo que esté conectado (las praças las revisa el reloj cada segundo). */
-    fun cambiar(c: Context, clave: String, encender: Boolean) {
+    fun cambiar(c: Almacenes, clave: String, encender: Boolean) {
         guardar(c, clave, encender)
         aplicar(clave, encender)
     }
@@ -47,7 +47,7 @@ object LoQueHaceLaApp {
      * mapa, las pociones y las habilidades te los propone con «Hazlo») y todo apagado. Primero se guarda todo y después se aplica: el
      * pase y el farmeo de cartas se miran uno al otro al apagarse.
      */
-    fun todo(c: Context, encender: Boolean) {
+    fun todo(c: Almacenes, encender: Boolean) {
         Autopiloto.modo = if (encender) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR
         if (encender) Autopiloto.mapaFijado = null
         // «Farmear el equipo» (v1.223) no se enciende con todo, pero sí se apaga: «Todo apagado» deja todo apagado.
@@ -56,7 +56,7 @@ object LoQueHaceLaApp {
         claves.forEach { aplicar(it, encender) }
     }
 
-    private fun guardar(c: Context, clave: String, encender: Boolean) {
+    private fun guardar(c: Almacenes, clave: String, encender: Boolean) {
         when (clave) {
             // Con el equipo se guarda también el modo (van juntos en las preferencias del autopiloto): «Todo automático» lo cambia antes.
             "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
