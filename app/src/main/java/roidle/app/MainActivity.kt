@@ -1,6 +1,5 @@
 package roidle.app
 
-import roidle.caza.BuildConfigLite
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -76,7 +75,6 @@ class MainActivity : ComponentActivity() {
         Autopiloto.alCambiarFijado = { Preferencias.guardarMapaFijadoPrincipal(app) }
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
         roidle.nucleo.CatalogoOficial.precargar()
-        BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
         window.navigationBarColor = Hud.FONDO_NAV
         controlador = ControladorUi(this)

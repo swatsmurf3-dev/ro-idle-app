@@ -6,11 +6,10 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `f3e1ed2` (v1.306, 20-dic-2026): los cambios de la v1.300 a la v1.306. Durante la corrida de las 00:26 del
-  21-dic, `main` subió de la v1.307 a la v1.310 (la caza sin Android, hasta `1af678b`): entró en la rama sin revisar; la revisa la corrida
-  siguiente.
-- **Próxima área de la rotación:** 5.
-- **Última corrida:** 21-dic-2026, la de las 00:26 UTC (v1.313), con el área 4 (el combate).
+- **`main` revisado hasta:** `4068d86` (21-dic-2026, el merge del PR #21). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la
+  corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión.
+- **Próxima área de la rotación:** 6.
+- **Última corrida:** 21-dic-2026, la de las 06:26 UTC (v1.316), con el área 5 (los grupos) y lo nuevo de `main`.
 
 ## La rotación
 
@@ -22,7 +21,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde la 2200) | 21-dic-2026 (v1.312) |
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 21-dic-2026 (v1.312) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
-| 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | — |
+| 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | — |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | — |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | — |
@@ -61,6 +60,9 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 - **v1.315** (21-dic-2026, de lo que preguntó Angel sobre la ventana de caza y la EXP): el acompañante que sube por su cuenta (el apoyo
   atrasado y el que no entra al mapa del grupo) caza en el mapa seguro que más EXP le da por hora. Antes tomaba el primero seguro de una
   lista sin orden: con nivel 35, monstruos de nivel 3 y el 3 % de la EXP del mejor.
+- **v1.316** (21-dic-2026): el líder del grupo ya no invita a la cuenta guardada en «No se conecta» (la invitaba cada 45 s y le abría la
+  entrada directa con contraseña) y la tarjeta del grupo ya no dice que falta; si la juegas en el navegador y entra, sigue siendo tuya. La
+  app le dice al juego su versión aunque Android la arranque sin la pantalla (antes, «RoIdleApp/?» y «versión ?» en el informe).
 
 ## Sospechas (para Angel)
 
@@ -76,6 +78,17 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   por debajo de tu nivel). El servidor de ahora manda la del parche 1.0.8, sin castigo por debajo. La app usa la que llega, así que no
   cambia nada.
 
+- **Dos jugadores de fuera en tu grupo** (`CoordinadorDeGrupo.tic`, v1.316, poco probable). Para sacar del grupo al que no es tuyo por el
+  nivel, y para pedir la EXP repartida, el líder compara cada nivel solo con los de tus cuentas. Con dos de fuera a más de 15 niveles entre
+  ellos y cada uno a 15 o menos de los tuyos, el juego no reparte: el líder no saca a ninguno y pide la EXP repartida cada minuto.
+- **El nivel que abre un mapa cuando el catálogo dice 0** (`PlanificadorDeRuta.mapasPara`, `AccesoDelGrupo.abre`; v1.316, no se vio).
+  `mapasPara` (y el Pase de Batalla) toman el 0 del catálogo del servidor como «abre a todos»; `AccesoDelGrupo.abre` no lo toma y usa el
+  de `juego.json`. Solo pasaría con un mapa que el servidor mande sin `nivelQueAbre`.
+- **El caché de `BuildsQueVanJuntas.general`** (v1.316, hoy no pasa). Su clave corta el nivel de partida en 98: desde el 99 devolvería lo de
+  desde el 98. Los tiers lo piden desde el 10, el 49 y el 80.
+- **La herramienta `herramientas/con-context.py`** (v1.316, hoy no pasa). Escribe las envolturas con `Context` (`*ConContext.kt`). Un
+  parámetro con `->` o `>` en su tipo (una lambda, un genérico) corta los que siguen sin avisar, y una función `internal` da una envoltura
+  que no compila. Ninguna de las de ahora tiene eso.
 - **Las letras de los tiers** (`TiersDeBuilds`, v1.311): la de cada build (Sola, En pareja, En grupo y sus variantes) sale de los puntos sin
   redondear y la de las combinaciones y las etapas, de los redondeados. Con 89,6 puntos una build dice «SS · 90 pts» y una combinación,
   «SSS · 90 pts». Igualarlas cambia letras de la Guía de builds (hay que rehacer `tiers-de-builds.json` y `TiersDeBuildsV298Test`).

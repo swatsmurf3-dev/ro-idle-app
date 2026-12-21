@@ -13390,3 +13390,59 @@ Medido con el motor de la app, el primer mapa seguro comparado con el que más E
    (`penalidadeDeNivel`).
 3. **Los estágios** (`combate.stages`) no los pasa ninguna herramienta de la adaptación. Hoy coinciden con los del juego; si el juego los
    cambia, no se actualizan solos.
+
+## La revisión de errores: la cuenta que no se conecta y lo nuevo de `main` (v1.316, 21-dic-2026)
+
+La corrida de las 06:26 UTC del 21-dic. Revisó lo nuevo de `main` (la caza sin Android, v1.307 a v1.310) y el área 5 de la rotación (los
+grupos: `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas`).
+
+### Lo que estaba mal
+
+**El líder invitaba a la cuenta que no se conecta.** En Ajustes › Cuentas y grupos, «No se conecta» deja la cuenta guardada y apagada: la
+app no la conecta y no va en ningún grupo («Su líder lo crea, invita a las suyas», v1.292). Pero el líder del grupo de la cuenta que lleva
+el autopiloto la seguía tratando como una de las suyas que falta:
+- la invitaba cada 45 s y, cuando el juego contestaba que no está en línea, cada 10 min;
+- a los 20 s le ponía contraseña al grupo y pedía la lista de grupos cada 30 s, para que entrara directo;
+- la tarjeta del grupo y el diagnóstico decían «Falta Zaida: …».
+
+En los grupos que lleva otra de tus cuentas no la invitaba, pero la tarjeta decía «Falta Zaida: caza aparte por el nivel (no la invito)».
+
+**Por qué.** Tus personajes (`ConfigDeGrupo.misPersonajes`) son todas las cuentas guardadas, también las apagadas. Las listas que dejan a una
+fuera de las invitaciones (las que cazan aparte, las que van en otro de tus grupos) salen de las cuentas que la app lleva, y a la apagada no la
+lleva.
+
+**La versión «?».** La versión de la app la ponía la pantalla (`MainActivity`). Si Android cerraba la app por falta de memoria y volvía a
+arrancar el servicio solo, sin la pantalla, el juego veía «RoIdleApp/? (Android)» en cada pedido y el informe decía «versión ?».
+
+### Cómo queda
+
+- **`ConfigDeGrupo.apagadas`** (núcleo): las cuentas guardadas que no se conectan. El líder no las invita, no les abre la entrada directa y no
+  las cuenta entre las que faltan (`quienFalta`).
+- **Siguen siendo tuyas** (siguen en `misPersonajes`): si juegas una en el navegador y entra al grupo, no se la saca, y su invitación se acepta
+  como la de cualquiera de las tuyas.
+- **`TusGrupos.Reparto.apagadas`** saca sus nombres: el personaje escrito en cada cuenta que está en «No se conecta». No cuenta las que
+  juegas a mano, las que la app lleva igual (el «líder en navegador» con una apagada elegida), ni una que se llame como una que juega o como el
+  líder. «1», «2»… son ranuras, no nombres.
+- **La caza** (`Caza.aplicarGrupo`) se las pasa a los grupos que pueden invitar: el de la cuenta que lleva el autopiloto, los que llevan otras
+  de tus cuentas y el de un líder que es una acompañante.
+- **La versión** la pone la app al arrancar (`AppRoIdle`), antes que la pantalla y el servicio.
+
+### Lo nuevo de `main`: la caza sin Android (v1.307 a v1.310)
+
+Sin regresiones: la conexión, el autopiloto, el registro, lo guardado y tus cuentas pasaron a `caza/` con la misma lógica, y en el celular
+usan las mismas piezas de Android que antes. De ahí salió lo de la versión «?», que ya pasaba antes de la mudanza. La herramienta que escribe
+las envolturas con `Context` queda como sospecha en `REVISION_DE_ERRORES.md`: hoy no la afecta ninguna función.
+
+### Comprobado
+
+- **`CuentaApagadaV316Test`** (núcleo, 4 pruebas, nueva):
+  - en 10 minutos de grupo armado, la líder no invita a la apagada, no abre la entrada directa y no dice que falta; antes de la corrección
+    la invitaba al primer tic y ponía la contraseña a los 20 s;
+  - la que sí se conecta y falta se sigue invitando y se dice que falta;
+  - la apagada que juegas en el navegador y entra al grupo no sale de él;
+  - los nombres: sin las ranuras con número ni las que juegas a mano, y si se llaman igual, manda la que juega.
+- **`VersionAlArrancarV316Test`** (app, Robolectric, nueva): la app arranca sin la pantalla y el juego ve su versión. Antes de la
+  corrección, «?».
+- **Antes de la corrección** fallan las dos que la miran: la primera del núcleo y la de la app.
+- **En esta sesión:** el núcleo entero (260 archivos de prueba, 1.556 pruebas), la caza (21 pruebas) y la app (148 pruebas, con Robolectric),
+  todo bien.

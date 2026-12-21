@@ -67,6 +67,15 @@ object TusGrupos {
         fun conectan(cuentas: Collection<Int>): List<Int> = cuentas.distinct().sorted().filter { lugar(it) != APAGADA }
 
         /**
+         * Los nombres de las cuentas guardadas que no se conectan (v1.316, para [ConfigDeGrupo.apagadas]): [personajes], el personaje escrito
+         * de cada cuenta por su lugar. Sin las de [fuera] (las que juegas a mano, las que la app lleva igual) ni los nombres de [jugando] (si
+         * una apagada se llama como una que juega, manda la que juega). «1», «2»… son ranuras, no nombres.
+         */
+        fun apagadas(personajes: Map<Int, String>, fuera: Collection<Int> = emptyList(), jugando: Collection<String> = emptyList()): Set<String> =
+            ConfigDeGrupo.unirNombres(personajes.filterKeys { lugar(it) == APAGADA && it !in fuera }.toSortedMap().values)
+                .filter { n -> jugando.none { it.trim().equals(n, ignoreCase = true) } }.toSet()
+
+        /**
          * Con [cuenta] en [lugar]. Si era el líder elegido de su grupo y se va, el grupo vuelve a su primera cuenta. El grupo de donde sale y el
          * de adonde va quedan [Grupo.creado] (v1.301): siguen en Cuentas y grupos aunque se queden sin cuentas.
          */

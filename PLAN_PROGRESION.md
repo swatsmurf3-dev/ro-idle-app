@@ -507,6 +507,11 @@ Con el próximo diagnóstico confirmar:
       de clase con la Percepción Mental; la observación del combate no se llena. Con eso se rehicieron los tiers de las builds.
       *Comprobar:* `CombateV313Test`, `TiersDeBuildsV298Test`; con un Pistolero, que compre y se ponga la bala de elemento que más hiere
       en su mapa. Detalle en `ESPECIFICACION.md`, sección v1.313.
+    - ✓ v1.316 · *Los grupos y la caza sin Android* (la corrida de las 06:26 del 21-dic): el líder ya no invita a la cuenta en «No se
+      conecta» ni la tarjeta del grupo dice que falta; la app le dice al juego su versión aunque Android la arranque sin la pantalla. La caza
+      sin Android (v1.307 a v1.310), revisada sin regresiones.
+      *Comprobar:* `CuentaApagadaV316Test`, `VersionAlArrancarV316Test`; con una cuenta en «No se conecta», que Actividad no anote
+      «Grupo: invito a …» con ella y que la tarjeta del grupo no diga «Falta». Detalle en `ESPECIFICACION.md`, sección v1.316.
 
 ---
 

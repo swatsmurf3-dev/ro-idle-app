@@ -808,9 +808,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // De ellos, los que juegan solos (v1.287): en el diagnóstico, «juega por su cuenta» y no «caza aparte por el nivel».
         val porSuCuenta = companeros.filter { it.a.independiente && !it.a.enOtroGrupo && it !in conLiderAMano }.map { it.a.nombre.trim() }.filter { it.isNotBlank() }.toSet()
         val enOtros = otrosGrupos.values.flatMap { nombres(it) }.toSet() + enGruposAMano
+        // Las guardadas que no se conectan (v1.316, «No se conecta»): van en [mios] (sus datos están guardados) y no en las listas de arriba,
+        // que son de las que la app lleva; el líder las invitaba cada 45 s y la tarjeta del grupo decía que faltaban. Sin las que juegas a mano
+        // ni las que la app lleva igual (el «líder en navegador» con una apagada elegida).
+        val apagadas = r.apagadas(Credenciales.acompanantes(this).associate { (ranura, c) -> ranura + 1 to c.personaje },
+            fuera = (aMano.acompanantes + companeros.map { it.a.ranura }).map { it + 1 }, jugando = reales + lider)
         // El nombre del grupo que elegiste (v1.282): con él lo crea el líder y lo reconocen los demás.
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres, aparte = aparte,
-            nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
+            nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, apagadas = apagadas)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder. El que juega por su cuenta (v1.269), con su propia config: no sigue
         // ni invita, y sale del grupo si está con otro de tus personajes ([roidle.nucleo.ConfigDeGrupo.independiente]).
         companeros.forEach { c ->
@@ -827,7 +832,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     val fuera = mios.filter { m -> estos.none { it.equals(m, ignoreCase = true) } } + nombres(suyos.filter { it.atrasado })
                     roidle.nucleo.ConfigDeGrupo(suNombre.isNotBlank(), suNombre, mios, gr.expRepartida, gr.botinComun, diferenciaEntrada = g.diferenciaEntrada,
                         aMano = aManoNombres - suNombre, aparte = fuera.filter { !it.equals(suNombre, true) }.toSet(), nombre = gr.nombre,
-                        porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos))
+                        porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos), apagadas = apagadas)
                 }
                 // La que lleva su grupo la juegas a mano (v1.306): la siguen como a la principal en el navegador ([ConfigDeGrupo.liderExterno]: su
                 // coordinador las lleva a su mapa y canal, y no salen del grupo), con el nombre y las reglas de ese grupo. Antes jugaban solas y
@@ -844,7 +849,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     aparte = aparte, independiente = true, nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
                 else -> roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun,
                     liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider, aparte = aparte, nombre = g.nombre,
-                    porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
+                    porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, apagadas = apagadas)
             }
         }
         // Sin saber aún quién es la principal (no se conectó en la app: a mano, el líder en el navegador), no es «del grupo de otro» (v1.278):

@@ -496,9 +496,16 @@ data class ConfigDeGrupo(
      * faltan, y la invitación o la llamada de un grupo de ellos no se acepta (cada uno va con su líder).
      */
     val enOtroGrupo: Set<String> = emptySet(),
+    /**
+     * Tus cuentas guardadas que no se conectan (v1.316, «No se conecta» en Cuentas y grupos, [TusGrupos.APAGADA]): siguen siendo tuyas (si
+     * la juegas en el navegador y entra al grupo, no se la saca), pero el líder no la invita ni la cuenta entre las que faltan. Antes, cada
+     * 45 s la invitaba (cada 10 min tras «no está en línea»), le ponía contraseña al grupo y la tarjeta del grupo decía «Falta …».
+     */
+    val apagadas: Set<String> = emptySet(),
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun estaEnOtroGrupo(nombre: String) = nombre.isNotBlank() && enOtroGrupo.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun estaApagada(nombre: String) = nombre.isNotBlank() && apagadas.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun juegaPorSuCuenta(nombre: String) = nombre.isNotBlank() && porSuCuenta.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAMano(nombre: String) = nombre.isNotBlank() && aMano.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun esAparte(nombre: String) = nombre.isNotBlank() && aparte.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -1074,10 +1081,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 }
             }
             // Invitar a los tuyos que falten (cada 45 s: si estaban en otro grupo, salen y entran pronto), menos a los que
-            // el juego dijo que no están en línea (10 min).
+            // el juego dijo que no están en línea (10 min). Ni a las que no se conectan (v1.316).
             // (Cada nombre una vez, como lo dio el juego: ver [ConfigDeGrupo.unirNombres].)
             val faltan = c.misPersonajes.map { it.trim() }.distinctBy { it.lowercase() }
-                .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) && !c.esAparte(it) }
+                .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) && !c.esAparte(it) && !c.estaApagada(it) }
             faltan.forEach { n ->
                 val k = n.lowercase()
                 val fallo = desconectados[k]
@@ -1213,7 +1220,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         if (!c.activo || miNombre.isBlank() || !c.soyLider(miNombre) || estado?.enGrupo != true) return emptyList()
         val dentro = estado.miembros.map { it.nombre.trim().lowercase() }.toSet()
         return c.misPersonajes.map { it.trim() }.distinctBy { it.lowercase() }
-            .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.estaEnOtroGrupo(it) }
+            .filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.estaEnOtroGrupo(it) && !c.estaApagada(it) }
             .map { n -> "$n: " + porQueFalta(n, ahora) }
     }
 
