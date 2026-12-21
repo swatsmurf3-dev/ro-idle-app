@@ -20,7 +20,8 @@ import kotlin.test.assertTrue
 
 /**
  * v1.312 (fase 11.2 del plan): el programa del servidor caza con las 4 cuentas contra el juego de mentira. Entran las 4, cazan juntas, cabe
- * de sobra en la máquina chica de Google Cloud y, cuando el sistema lo cierra o la caza se detiene, se despiden del juego.
+ * de sobra en la máquina gratis de Oracle Cloud (v1.314; antes, en la chica de Google) y, cuando el sistema lo cierra o la caza se
+ * detiene, se despiden del juego.
  */
 class CuatroCuentasTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -108,7 +109,7 @@ class CuatroCuentasTest {
                     |## Lo que ocupa el programa del servidor con 4 cuentas
                     |
                     |Contra el juego de mentira (v1.312), con `java ${Programa.OPCIONES_DE_JAVA.joinToString(" ")}` (Java ${System.getProperty("java.version")}),
-                    |como en la e2-micro de Google Cloud (`${LA_MAQUINA.joinToString(" ")}`: Java se ajusta a 1 GB y 2 procesadores).
+                    |como en la ARM gratis de Oracle Cloud (`${LA_MAQUINA.joinToString(" ")}`: Java se ajusta a 1 GB y 1 procesador).
                     |
                     || | |
                     ||---|---|
@@ -179,14 +180,17 @@ class CuatroCuentasTest {
     }
 
     companion object {
-        /** Como en la e2-micro de Google Cloud: Java se ajusta a 1 GB de memoria y 2 procesadores (la máquina de las pruebas tiene más). */
-        val LA_MAQUINA = listOf("-XX:MaxRAM=1g", "-XX:ActiveProcessorCount=2")
+        /**
+         * Como en la ARM gratis de Oracle Cloud (v1.314; Ampere A1 con 1 OCPU, que es 1 procesador, y 1 GB): Java se ajusta a 1 GB de memoria y
+         * 1 procesador (la máquina de las pruebas tiene más). Hasta la v1.313, la e2-micro de Google: 1 GB y 2 procesadores.
+         */
+        val LA_MAQUINA = listOf("-XX:MaxRAM=1g", "-XX:ActiveProcessorCount=1")
 
         /** Cuánto cazan juntas mientras se mide. */
         const val CAZA_MS = 15_000
 
         /**
-         * Lo más que puede ocupar (en KB): la e2-micro tiene 1 GB y el sistema ocupa unos 300. Con el doble de lo que ocupaba en la v1.312
+         * Lo más que puede ocupar (en KB): la máquina tiene 1 GB y el sistema ocupa unos 300. Con el doble de lo que ocupaba en la v1.312
          * (160 MB) avisa si algo lo agranda mucho.
          */
         const val MAXIMO_KB = 320 * 1024L

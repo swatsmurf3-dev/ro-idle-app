@@ -15,8 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
 /**
- * El programa del servidor (v1.311, fase 11.2 del plan): la misma caza del celular, sin pantalla, en una máquina de Google Cloud. Sus órdenes
- * están en [AYUDA]. Tus cuentas, lo guardado, el estado y el registro quedan en su carpeta ([carpeta]), que solo lee su usuario.
+ * El programa del servidor (v1.311, fase 11.2 del plan): la misma caza del celular, sin pantalla, en una máquina siempre prendida (desde la
+ * v1.314, una gratis de Oracle Cloud; los pasos, en SERVIDOR.md). Sus órdenes están en [AYUDA]. Tus cuentas, lo guardado, el estado y el
+ * registro quedan en su carpeta ([carpeta]), que solo lee su usuario.
  */
 object Programa {
     /** Terminó bien (también cuando la caza se detuvo: el sistema no lo vuelve a arrancar). */
@@ -54,8 +55,8 @@ object Programa {
               las que van al servidor, hasta 4. Sin ARCHIVO, pégalo y termina con Ctrl+D. Reemplaza a las de antes y arranca la caza
               con ellas.
           roidle
-              Cómo va: el servicio, lo que salió de la máquina, las cuentas (sin las contraseñas), qué hace la caza y lo último del
-              registro.
+              Cómo va: el servicio, lo que salió de la máquina (en Oracle, también la memoria que usa), las cuentas (sin las
+              contraseñas), qué hace la caza y lo último del registro.
           roidle registro
               El registro mientras se escribe (Ctrl+C para dejar de verlo).
           roidle parar · roidle arrancar · roidle reiniciar
@@ -196,15 +197,20 @@ object Programa {
     }
 
     /**
-     * Con el programa instalado (v1.313): cómo va el servicio, la hora de la máquina y lo que salió de ella (para ver si entra en lo que
-     * Google da gratis).
+     * Con el programa instalado (v1.313): cómo va el servicio, la hora de la máquina y lo que salió de ella. v1.314: con lo que da gratis
+     * su nube ([Nube]) y, en Oracle, si la podría contar como inactiva ([enOracle]).
      */
     private fun laMaquina(salida: PrintStream) {
         salida.println("El servicio del sistema: ${comoVa(maquina.servicio())}.")
         maquina.zona()?.let { salida.println(if (Instalacion.esUtc(it)) Instalacion.SIN_ZONA else "La máquina va con la hora de $it.") }
+        val nube = Nube.de(maquina)
         val red = maquina.archivo("/proc/net/dev")
         val encendida = maquina.archivo("/proc/uptime")
-        if (red.canRead() && encendida.canRead()) salidaDeLaMaquina(red.readText(), encendida.readText())?.let(salida::println)
+        if (red.canRead() && encendida.canRead()) salidaDeLaMaquina(red.readText(), encendida.readText(), nube)?.let(salida::println)
+        if (nube == Nube.ORACLE) {
+            val meminfo = maquina.archivo("/proc/meminfo").takeIf { it.canRead() }?.readText()
+            enOracle(maquina.arquitectura(), meminfo)?.let(salida::println)
+        }
     }
 
     /** Cómo va el servicio, por su estado en systemd ([Maquina.servicio]). */
@@ -218,15 +224,13 @@ object Programa {
         else -> servicio
     }
 
-    /** Lo que Google da gratis al mes de lo que sale de la máquina: 1 GB (el de su facturación, 2^30 bytes). */
-    const val GRATIS_AL_MES = 1L shl 30
-
     /**
      * Lo que salió de la máquina por la red desde que arrancó y, a ese ritmo, cuánto sería al mes. [netDev]: `/proc/net/dev` (lo que
-     * mandó cada interfaz, sin la de la propia máquina, `lo`); [uptime]: `/proc/uptime` (los segundos desde que arrancó). Cuenta todo lo
-     * que sale, también lo que Google no cobra: si entra, entra. Null si no se entiende.
+     * mandó cada interfaz, sin la de la propia máquina, `lo`); [uptime]: `/proc/uptime` (los segundos desde que arrancó); [nube]: la de la
+     * máquina (v1.314), para decir lo que da gratis (null: nada). Cuenta todo lo que sale, también lo que la nube no cobra: si entra, entra.
+     * Null si no se entiende.
      */
-    fun salidaDeLaMaquina(netDev: String, uptime: String): String? {
+    fun salidaDeLaMaquina(netDev: String, uptime: String, nube: Nube?): String? {
         val porInterfaz = netDev.lines().mapNotNull { l ->
             val partes = l.split(':', limit = 2)
             if (partes.size != 2 || partes[0].trim() == "lo") null
@@ -235,23 +239,58 @@ object Programa {
         if (porInterfaz.isEmpty()) return null
         val bytes = porInterfaz.sum()
         val segundos = uptime.trim().split(Regex("\\s+")).firstOrNull()?.toDoubleOrNull()?.takeIf { it > 0.0 } ?: return null
-        val gratis = "Google da ${tamano(GRATIS_AL_MES)} al mes gratis"
+        val gratis = nube?.let { " (${it.nombre} da ${tamano(it.gratisAlMes)} al mes gratis)" } ?: ""
         val salio = "Salieron de la máquina ${tamano(bytes)} en ${duracion(segundos)}"
-        if (segundos < 6 * 3600.0) return "$salio; en unas horas se ve cuánto sería al mes ($gratis)."
+        if (segundos < 6 * 3600.0) return "$salio; en unas horas se ve cuánto sería al mes$gratis."
         val alMes = (bytes / segundos * 30 * 86_400).toLong()
-        return "$salio; a ese ritmo, unos ${tamano(alMes)} al mes" +
-            if (alMes <= GRATIS_AL_MES) " ($gratis)." else ": pasa de ${tamano(GRATIS_AL_MES)}, lo que Google da gratis al mes; lo de más se cobra."
+        val ritmo = "$salio; a ese ritmo, unos ${tamano(alMes)} al mes"
+        return when {
+            nube == null || alMes <= nube.gratisAlMes -> "$ritmo$gratis."
+            else -> "$ritmo: pasa de ${tamano(nube.gratisAlMes)}, lo que ${nube.nombre} da gratis al mes; lo de más se cobra."
+        }
     }
 
-    /** [bytes] en KB, MB o GB (de 1.024), con coma decimal. */
+    private const val GB = 1L shl 30
+    private const val TB = 1L shl 40
+
+    /** [bytes] en KB, MB, GB o TB (de 1.024), con coma decimal. */
     fun tamano(bytes: Long): String {
         val mb = bytes / 1_048_576.0
         return when {
             bytes < 1_048_576L -> "${(bytes + 512) / 1024} KB"
             mb < 10.0 -> "${decimal(mb)} MB"
-            bytes < GRATIS_AL_MES -> "${Math.round(mb)} MB"
-            else -> "${decimal(bytes / GRATIS_AL_MES.toDouble())} GB"
+            bytes < GB -> "${Math.round(mb)} MB"
+            bytes < TB -> "${decimal(bytes / GB.toDouble())} GB"
+            else -> "${decimal(bytes / TB.toDouble())} TB"
         }
+    }
+
+    /** Debajo de este % de memoria en uso, `roidle` avisa en una ARM de Oracle (v1.314): Oracle mira el 20 %, y así queda margen. */
+    const val MEMORIA_JUSTA = 25
+
+    /**
+     * En una máquina gratis de Oracle (v1.314): si la podría contar como inactiva. Oracle puede quitar las que pasan 7 días con el
+     * procesador, la red y, en las ARM (Ampere A1), la memoria por debajo del 20 %, y la caza casi no usa procesador ni red: en una ARM,
+     * lo que la salva es la memoria (con 1 GB, el sistema y el programa pasan del 20 %); en una AMD, nada. [arquitectura]: la de
+     * [Maquina.arquitectura]; [meminfo]: `/proc/meminfo`. Null si no se sabe.
+     */
+    fun enOracle(arquitectura: String?, meminfo: String?): String? {
+        if (arquitectura == "x86_64") return "Oracle te puede quitar esta máquina gratis por poco uso: en las AMD cuentan el procesador y " +
+            "la red, y la caza casi no los usa. Si la detiene, préndela en su consola y la caza arranca sola. En una ARM de 1 GB no pasa " +
+            "(SERVIDOR.md)."
+        val uso = meminfo?.let(::usoDeMemoria) ?: return null
+        return if (uso >= MEMORIA_JUSTA) "La máquina usa el $uso % de su memoria (con más del 20 %, Oracle no la cuenta como inactiva)."
+        else "Ojo: la máquina usa solo el $uso % de su memoria, y la caza casi no usa el procesador ni la red. Oracle te puede quitar una " +
+            "máquina gratis que pasa 7 días con los tres por debajo del 20 %: con 1 GB de memoria queda arriba (cómo cambiarla, en SERVIDOR.md)."
+    }
+
+    /** El % de la memoria en uso según `/proc/meminfo`: la que no está disponible (MemTotal menos MemAvailable). Null si no se entiende. */
+    fun usoDeMemoria(meminfo: String): Int? {
+        fun kb(clave: String) = meminfo.lines().firstOrNull { it.startsWith("$clave:") }
+            ?.substringAfter(':')?.trim()?.substringBefore(' ')?.toLongOrNull()
+        val total = kb("MemTotal")?.takeIf { it > 0 } ?: return null
+        val disponible = kb("MemAvailable")?.takeIf { it in 0..total } ?: return null
+        return ((total - disponible) * 100 / total).toInt()
     }
 
     private fun decimal(x: Double): String = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0").replace('.', ',')

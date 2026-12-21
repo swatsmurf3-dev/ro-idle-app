@@ -5,8 +5,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Lo que el programa toca de la máquina fuera de su carpeta (v1.313): para instalarse como servicio del sistema y para decir en `estado`
- * cómo va el servicio y lo que salió de la máquina. En las pruebas es de mentira: corren como root en las sesiones de Claude y no pueden
- * instalar nada de verdad.
+ * cómo va el servicio, lo que salió de la máquina y (v1.314) en qué nube está y cuánta memoria usa. En las pruebas es de mentira: corren
+ * como root en las sesiones de Claude y no pueden instalar nada de verdad.
  */
 interface Maquina {
     /** Desde dónde están los archivos del sistema (`/`; en las pruebas, una carpeta cualquiera). */
@@ -29,6 +29,9 @@ interface Maquina {
 
     /** Cómo está el servicio del programa: `active`, `activating`, `inactive`, `failed`… (null si no se sabe). */
     fun servicio(): String? = leer(listOf("systemctl", "show", Instalacion.USUARIO, "--property=ActiveState", "--value"))?.takeIf { it.isNotBlank() }
+
+    /** El procesador (v1.314): `aarch64` (ARM, como las Ampere de Oracle) o `x86_64` (AMD o Intel); null si no se sabe. */
+    fun arquitectura(): String? = leer(listOf("uname", "-m"))?.takeIf { it.isNotBlank() }
 
     /** La máquina de verdad. */
     object DeVerdad : Maquina {

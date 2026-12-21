@@ -32,5 +32,6 @@ class MaquinaDeMentira(override val raiz: File, override var esRoot: Boolean = t
     companion object {
         const val COMO_VA = "systemctl show roidle --property=ActiveState --value"
         const val ZONA = "timedatectl show --property=Timezone --value"
+        const val ARQUITECTURA = "uname -m"
     }
 }

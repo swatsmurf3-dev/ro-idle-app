@@ -13312,3 +13312,91 @@ desde una sesión).
   no cambia (sus pruebas, en «Pruebas»).
 - **En «Pruebas»:** el núcleo, la caza, el servidor (con la instalación en la máquina de mentira), la app, las capturas y el APK final,
   todo bien a la primera. La medida de lo que ocupa sale ahora también en el registro del paso: con Java 17, 147 MB.
+
+## El servidor en Oracle Cloud, gratis (v1.314, 21-dic-2026)
+
+**Pedido** (Angel): «Mmm necesito algo gratuito, hay algo?», porque Google Cloud cobra la IP de la máquina, unos 3,60 USD al mes (v1.313).
+De las opciones, «Oracle». Sigue a la v1.313, que instaló el programa como servicio del sistema.
+
+### Lo que pasaba
+
+- La guía (`SERVIDOR.md`) era para Google Cloud, donde la IP externa de la máquina no entra en lo gratis.
+- `roidle` decía en cualquier máquina «Google da 1 GB al mes gratis».
+- Oracle puede quitar las máquinas gratis que pasan 7 días con el procesador, la red y, en las ARM, la memoria por debajo del 20 %. La caza
+  casi no usa procesador ni red, y no había cómo ver si la máquina corría ese riesgo.
+
+### Qué cambia
+
+Nada en el celular: la app se ve y juega igual. El programa sirve igual en cualquier máquina con Linux y `systemd`. Cambian la guía y lo que
+dice `roidle`.
+
+**1. La guía, `SERVIDOR.md`, para Oracle Cloud.** Lo de Oracle sale de sus páginas: lo gratis, las máquinas inactivas, el alta, las máquinas
+y cómo entrar a ellas.
+- **Lo que cuesta: nada.** Lo gratis para siempre («Always Free»):
+  - máquinas ARM que sumen 2 OCPU y 12 GB, y dos AMD de 1 GB;
+  - 200 GB de disco;
+  - 10 TB al mes de salida.
+
+  La tarjeta no se cobra mientras no se pase la cuenta a pago.
+- **La cuenta:** la región de inicio, São Paulo. No se cambia después, y las máquinas gratis van solo ahí.
+- **La máquina:**
+  - una ARM (VM.Standard.A1.Flex) de 1 OCPU y 1 GB, con Ubuntu 24.04 (la 22.04 trae Java 11, que no corre el programa);
+  - la clave SSH, la que genera Oracle;
+  - si no hay lugar para la ARM («Out of host capacity»), otra vez más tarde; mientras, la AMD gratis.
+- **Entrar:** por SSH desde la computadora (PowerShell o Terminal). `scp` sube el programa y `ssh` entra; con solo el celular, Termux.
+  - Cloud Shell, la terminal de Oracle en el navegador, no: por defecto solo llega a los servicios de Oracle, no a internet.
+  - Lo que puede fallar al entrar: la máquina apagada, la clave equivocada, la clave con permisos de más.
+- **Desde Java, como en la v1.313,** con dos cosas de Oracle en «Si algo no anda»: cómo bajar la memoria a 1 GB y cómo prender la máquina
+  si Oracle la detiene.
+- **Al final, en corto,** Google Cloud (con lo que cuesta) y una computadora en casa.
+
+**2. `roidle` sabe en qué nube está** (`Nube`). Lo sabe por la placa de la máquina, como la reconoce cloud-init: en `/sys/class/dmi/id`,
+«OracleCloud.com» o «Google Compute Engine».
+```
+Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes (Oracle da 10 TB al mes gratis).
+La máquina usa el 48 % de su memoria (con más del 20 %, Oracle no la cuenta como inactiva).
+```
+- **Lo que sale,** con lo que da gratis cada nube: Oracle, 10 TB al mes; Google, 1 GB. En otra máquina no nombra lo gratis de nadie.
+- **En una ARM de Oracle, la memoria en uso** (de `/proc/meminfo`, la que no está disponible). Debajo del 25 % avisa («Ojo: …»), con margen
+  sobre el 20 %, y la guía dice cómo bajarla a 1 GB. Con los 6 GB que propone la consola usaría un 7 %.
+- **En una AMD de Oracle** (`uname -m`: `x86_64`), la memoria no cuenta. Avisa que Oracle la puede quitar por poco uso; si la detiene, se
+  prende en su consola y la caza arranca sola.
+
+**3. La medida de lo que ocupa** (`CuatroCuentasTest`, en «Pruebas»).
+- Emula la ARM de Oracle: 1 GB y 1 procesador, porque una OCPU de Ampere es un procesador. Antes, la e2-micro de Google: 2.
+- Aquí, con Java 21: 155 MB y el 3 % de un procesador cazando.
+- En la máquina de 1 GB, solo el programa ya ocupa más del 15 %. Con el sistema pasa del 20 %.
+
+### Lo que sigue
+
+- **En vivo:** que el juego acepte la conexión desde Oracle Cloud (el juego está detrás de Cloudflare). Angel, con una cuenta primero
+  (`SERVIDOR.md`, paso 5).
+- **11.3:** el puente con Firebase. Firebase es de Google, pero su plan gratis (Spark) no pide tarjeta ni Google Cloud.
+- **v1.315 o después, si Angel lo decide (decisión 19):** que se actualice solo.
+
+### Lo que queda para Angel
+
+- **La cuenta de Oracle y la máquina** (`SERVIDOR.md`, pasos 1 y 2). La región de inicio no se cambia después.
+- **Una computadora para entrar** (Windows, Mac o Linux). Con solo el celular, Termux.
+- **Tu zona horaria,** para `--zona` (como `America/Mexico_City`).
+- **Decisiones 18 y 19,** como en la v1.311: las cuentas van a mano (la recomendada), y que se actualice solo sigue pendiente.
+
+### Comprobado
+
+- **El servidor,** 49 pruebas (2 nuevas):
+  - `ProgramaTest`: el `estado` instalado en la ARM de Oracle (el ejemplo de arriba);
+  - lo que dice según la nube: otra máquina, Google, la AMD y la ARM de Oracle con 6 GB;
+  - la memoria (1 GB, 6 GB, justo arriba del 20 %, la AMD y lo que no se entiende);
+  - lo que salió de la máquina con cada nube, también en TB;
+  - las demás, como en la v1.313.
+- **Lo de Oracle,** en sus páginas:
+  - lo gratis y las máquinas inactivas (`FreeTier/resourceref.htm`);
+  - la prueba de 30 días y la tarjeta (`freetier.htm`);
+  - la unidad A1 desde 1 GB (`computeshapes.htm`);
+  - cómo entrar (`connect-to-linux-instance.htm`: usuario `ubuntu`, `chmod 400`);
+  - crear la instancia, con los nombres de la consola en español (`es-ww/.../launchinginstance.htm`);
+  - cambiar la memoria (`resizinginstances.htm`);
+  - la red de Cloud Shell (`cloudshellintro_topic-Cloud_Shell_Networking.htm`);
+  - lo que deja entrar la red nueva (`securitylists.htm`: SSH);
+  - y las preguntas frecuentes de lo gratis (las tarjetas, la región de inicio, una cuenta por persona).
+- Que Oracle avisa por correo, detiene la máquina y deja volver a prenderla sale de sus avisos a los clientes, no de la documentación.

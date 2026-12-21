@@ -252,8 +252,30 @@ class ProgramaTest {
           ens4: 734003200  500000    0    0    0     0          0         0 89128960  400000    0    0    0     0       0          0
     """.trimIndent() + "\n"
 
+    /** Lo que dice la placa de la máquina ([dato], de `/sys/class/dmi/id`): por ella se sabe en qué nube está. */
+    private fun placa(dato: String, dice: String) =
+        maquina.archivo("/sys/class/dmi/id/$dato").apply { parentFile.mkdirs(); writeText("$dice\n") }
+
+    /** Un `/proc/meminfo` con [totalKb] de memoria y [disponibleKb] disponibles. */
+    private fun meminfo(totalKb: Long, disponibleKb: Long) = """
+        MemTotal:       $totalKb kB
+        MemFree:          182340 kB
+        MemAvailable:   $disponibleKb kB
+        Buffers:           21460 kB
+        Cached:           301228 kB
+    """.trimIndent() + "\n"
+
+    /** La ARM gratis de Oracle (v1.314): 1 procesador y 1 GB, de los que el sistema y la caza usan casi la mitad. */
+    private fun enLaArmDeOracle() {
+        placa("chassis_asset_tag", "OracleCloud.com")
+        placa("product_name", "KVM Virtual Machine")
+        maquina.archivo("/proc/meminfo").apply { parentFile.mkdirs(); writeText(meminfo(980_000, 509_600)) }
+        maquina.dicen[MaquinaDeMentira.ARQUITECTURA] = "aarch64"
+    }
+
     @Test fun `el estado instalado - el servicio, la hora de la máquina y lo que salió de ella`() {
         instalado()
+        enLaArmDeOracle()
         maquina.archivo("/proc/net/dev").apply { parentFile.mkdirs(); writeText(netDev) }
         maquina.archivo("/proc/uptime").writeText("518400.25 1000000.00\n")
         maquina.dicen[MaquinaDeMentira.COMO_VA] = "active"
@@ -264,14 +286,16 @@ class ProgramaTest {
                 RO Idle · servidor dev · $delServicio
                 El servicio del sistema: anda.
                 La máquina va con la hora de America/Mexico_City.
-                Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes (Google da 1 GB al mes gratis).
+                Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes (Oracle da 10 TB al mes gratis).
+                La máquina usa el 48 % de su memoria (con más del 20 %, Oracle no la cuenta como inactiva).
                 Todavía no hay nada. Pon tus cuentas con: roidle cuentas
                 """.trimIndent() + "\n", it.dijo)
         }
-        // Detenido, en UTC y sin poder leer lo que salió.
+        // Detenido, en UTC y sin poder leer lo que salió ni la memoria.
         maquina.dicen[MaquinaDeMentira.COMO_VA] = "failed"
         maquina.dicen[MaquinaDeMentira.ZONA] = "Etc/UTC"
         maquina.archivo("/proc/net/dev").delete()
+        maquina.archivo("/proc/meminfo").delete()
         correr("--carpeta", delServicio.path, "estado").dijo.lines().let {
             assertEquals("El servicio del sistema: ${Programa.comoVa("failed")}.", it[1])
             assertEquals(Instalacion.SIN_ZONA, it[2])
@@ -284,18 +308,78 @@ class ProgramaTest {
         assertEquals(2, correr("--carpeta", delServicio.path, "estado").dijo.lines().filter { it.isNotEmpty() }.size)
     }
 
-    @Test fun `lo que salió de la máquina - en KB, MB o GB y cuánto sería al mes`() {
-        assertEquals(listOf("0 KB", "2 KB", "5,4 MB", "85 MB", "1 GB", "1,4 GB"),
-            listOf(0L, 1536L, 5_662_310L, 89_128_960L, 1L shl 30, 1_503_238_553L).map(Programa::tamano))
-        assertEquals("Salieron de la máquina 85 MB en 45 min; en unas horas se ve cuánto sería al mes (Google da 1 GB al mes gratis).",
-            Programa.salidaDeLaMaquina(netDev, "2700.0 100.0"))
+    @Test fun `el estado instalado - lo que dice según la nube de la máquina`() {
+        instalado()
+        maquina.archivo("/proc/net/dev").apply { parentFile.mkdirs(); writeText(netDev) }
+        maquina.archivo("/proc/uptime").writeText("518400.25 1000000.00\n")
+        val deLaMaquina = { correr("--carpeta", delServicio.path, "estado").dijo.lines().drop(2).takeWhile { !it.startsWith("Todavía") } }
+        // En una computadora cualquiera (en casa, otra nube): lo que salió, sin lo gratis de nadie.
+        placa("chassis_asset_tag", "No Asset Tag")
+        placa("product_name", "OptiPlex 3050")
+        assertEquals(null, Nube.de(maquina))
+        assertEquals(listOf("Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes."), deLaMaquina())
+        // En Google Cloud: lo que da gratis su nivel gratuito (y la memoria no importa).
+        placa("product_name", "Google Compute Engine")
+        assertEquals(Nube.GOOGLE, Nube.de(maquina))
+        assertEquals(listOf("Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes (Google da 1 GB al mes gratis)."),
+            deLaMaquina())
+        // En la AMD gratis de Oracle: la memoria no la salva.
+        placa("chassis_asset_tag", "OracleCloud.com")
+        placa("product_name", "Standard PC (i440FX + PIIX, 1996)")
+        maquina.dicen[MaquinaDeMentira.ARQUITECTURA] = "x86_64"
+        assertEquals(Nube.ORACLE, Nube.de(maquina))
+        assertEquals(listOf("Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes (Oracle da 10 TB al mes gratis).",
+            Programa.enOracle("x86_64", null)), deLaMaquina())
+        // En la ARM de Oracle, con 6 GB (lo que propone su consola): casi toda la memoria libre, avisa.
+        enLaArmDeOracle()
+        maquina.archivo("/proc/meminfo").writeText(meminfo(6_000_000, 5_550_000))
+        assertEquals(Programa.enOracle("aarch64", meminfo(6_000_000, 5_550_000)), deLaMaquina()[1])
+    }
+
+    @Test fun `en Oracle - la memoria que usa, para que no la cuente como inactiva`() {
+        // La ARM de 1 GB: el sistema y la caza pasan del 20 %.
+        assertEquals(48, Programa.usoDeMemoria(meminfo(980_000, 509_600)))
+        assertEquals("La máquina usa el 48 % de su memoria (con más del 20 %, Oracle no la cuenta como inactiva).",
+            Programa.enOracle("aarch64", meminfo(980_000, 509_600)))
+        // Con 6 GB, casi toda libre: Oracle la podría contar como inactiva.
+        assertEquals("Ojo: la máquina usa solo el 7 % de su memoria, y la caza casi no usa el procesador ni la red. Oracle te puede quitar " +
+            "una máquina gratis que pasa 7 días con los tres por debajo del 20 %: con 1 GB de memoria queda arriba (cómo cambiarla, en " +
+            "SERVIDOR.md).", Programa.enOracle("aarch64", meminfo(6_000_000, 5_550_000)))
+        // Avisa desde un poco más arriba del 20 %, para que quede margen.
+        assertTrue(Programa.enOracle("aarch64", meminfo(1_000_000, 770_000))!!.startsWith("Ojo: la máquina usa solo el 23 % de su memoria"))
+        assertTrue(Programa.enOracle("aarch64", meminfo(1_000_000, 750_000))!!.startsWith("La máquina usa el 25 % de su memoria"))
+        assertEquals(Programa.MEMORIA_JUSTA, 25)
+        // En una AMD la memoria no cuenta: lo dice igual.
+        assertEquals("Oracle te puede quitar esta máquina gratis por poco uso: en las AMD cuentan el procesador y la red, y la caza casi no " +
+            "los usa. Si la detiene, préndela en su consola y la caza arranca sola. En una ARM de 1 GB no pasa (SERVIDOR.md).",
+            Programa.enOracle("x86_64", meminfo(980_000, 509_600)))
+        // Si no se sabe la memoria (ni el procesador, que entonces es el de la guía: ARM), nada.
+        assertEquals(null, Programa.enOracle("aarch64", null))
+        assertEquals(null, Programa.enOracle(null, "lo que sea"))
+        assertEquals(48, Programa.usoDeMemoria(meminfo(980_000, 509_600).lines().reversed().joinToString("\n")))
+        assertEquals(null, Programa.usoDeMemoria("MemTotal:       0 kB\nMemAvailable:   0 kB\n"))
+        assertEquals(null, Programa.usoDeMemoria("MemTotal:       1000 kB\nMemAvailable:   2000 kB\n"))
+        assertEquals(null, Programa.usoDeMemoria("MemTotal:       1000 kB\n"))
+    }
+
+    @Test fun `lo que salió de la máquina - en KB, MB, GB o TB y cuánto sería al mes`() {
+        assertEquals(listOf("0 KB", "2 KB", "5,4 MB", "85 MB", "1 GB", "1,4 GB", "10 TB"),
+            listOf(0L, 1536L, 5_662_310L, 89_128_960L, 1L shl 30, 1_503_238_553L, 10L shl 40).map(Programa::tamano))
+        assertEquals("Salieron de la máquina 85 MB en 45 min; en unas horas se ve cuánto sería al mes (Oracle da 10 TB al mes gratis).",
+            Programa.salidaDeLaMaquina(netDev, "2700.0 100.0", Nube.ORACLE))
         assertEquals("Salieron de la máquina 85 MB en 5 horas; en unas horas se ve cuánto sería al mes (Google da 1 GB al mes gratis).",
-            Programa.salidaDeLaMaquina(netDev, "19800 100"))
-        // 85 MB en 12 horas: a ese ritmo, 5 GB al mes.
+            Programa.salidaDeLaMaquina(netDev, "19800 100", Nube.GOOGLE))
+        assertEquals("Salieron de la máquina 85 MB en 5 horas; en unas horas se ve cuánto sería al mes.",
+            Programa.salidaDeLaMaquina(netDev, "19800 100", null))
+        // 85 MB en 12 horas: a ese ritmo, 5 GB al mes. Pasa de lo que Google da gratis; de lo de Oracle, no.
         assertEquals("Salieron de la máquina 85 MB en 12 horas; a ese ritmo, unos 5 GB al mes: pasa de 1 GB, lo que Google da gratis al mes; " +
-            "lo de más se cobra.", Programa.salidaDeLaMaquina(netDev, "43200 100"))
-        assertEquals(null, Programa.salidaDeLaMaquina("lo que sea", "518400 1"))
-        assertEquals(null, Programa.salidaDeLaMaquina(netDev.lines().filter { "ens4" !in it }.joinToString("\n"), "518400 1"))
-        assertEquals(null, Programa.salidaDeLaMaquina(netDev, ""))
+            "lo de más se cobra.", Programa.salidaDeLaMaquina(netDev, "43200 100", Nube.GOOGLE))
+        assertEquals("Salieron de la máquina 85 MB en 12 horas; a ese ritmo, unos 5 GB al mes (Oracle da 10 TB al mes gratis).",
+            Programa.salidaDeLaMaquina(netDev, "43200 100", Nube.ORACLE))
+        assertEquals("Salieron de la máquina 85 MB en 12 horas; a ese ritmo, unos 5 GB al mes.",
+            Programa.salidaDeLaMaquina(netDev, "43200 100", null))
+        assertEquals(null, Programa.salidaDeLaMaquina("lo que sea", "518400 1", Nube.ORACLE))
+        assertEquals(null, Programa.salidaDeLaMaquina(netDev.lines().filter { "ens4" !in it }.joinToString("\n"), "518400 1", null))
+        assertEquals(null, Programa.salidaDeLaMaquina(netDev, "", Nube.GOOGLE))
     }
 }

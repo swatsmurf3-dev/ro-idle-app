@@ -939,13 +939,15 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
 
   Detalle en `ESPECIFICACION.md`, sección v1.303.
 
-## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
+## Fase 11 · El servidor opcional, en Oracle Cloud (pedido del 21-dic)
 
 Angel: «Sigo queriendo la opción de poder usar un servidor opcionalmente y verlo en el celular» y «Hazlo con Google cloud». Antes había
-contado que su otro celular «se alenta demasiado con la aplicación».
+contado que su otro celular «se alenta demasiado con la aplicación». En la v1.313 salió que Google cobra la IP de la máquina (unos 3,60
+USD al mes); Angel: «Mmm necesito algo gratuito, hay algo?» y, entre las opciones, «Oracle»: desde la v1.314 la máquina es una gratis de
+Oracle Cloud.
 
 **La idea.** Cada cuenta corre en el celular o en el servidor:
-- **en el servidor**, un programa sin pantalla, en una máquina de Google Cloud, juega con esas cuentas: se conecta al juego y hace los
+- **en el servidor**, un programa sin pantalla, en una máquina gratis de Oracle Cloud, juega con esas cuentas: se conecta al juego y hace los
   cálculos (el autopiloto, el mapa, el combate, las builds, las misiones, la tienda). Sigue jugando con el celular apagado;
 - **en el celular**, la app las muestra en un apartado «En el servidor» y les manda órdenes;
 - **Firebase** hace de puente entre los dos.
@@ -1004,7 +1006,7 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
   Claude (con el SDK de Android, ver `CLAUDE.md`).
 - Es la parte grande: varias versiones.
 
-### 11.2 El programa del servidor · v1.311 a v1.313: el programa, sus órdenes, las 4 cuentas cazando con el juego de mentira y el servicio del sistema (falta: que se actualice solo, si Angel lo decide)
+### 11.2 El programa del servidor · v1.311 a v1.314: el programa, sus órdenes, las 4 cuentas cazando con el juego de mentira, el servicio del sistema y la máquina gratis de Oracle (falta: que se actualice solo, si Angel lo decide)
 
 - *Qué:* `servidor/`, un programa de Java sin pantalla que usa `caza/`:
   - lee las cuentas y los grupos de un archivo, los mismos de «Cuentas y grupos» (`TusGrupos`);
@@ -1019,7 +1021,7 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
     falló sin esperarlo (el sistema lo vuelve a arrancar, como Android a la caza del celular) y con 2 si falta algo;
   - ✓ v1.312: el juego de mentira (`JuegoDeMentira`, en la propia máquina; la conexión solo puede ir ahí en las pruebas). Con el `.jar` que
     se publica, las 4 cuentas entran a la vez, cazan juntas y, cuando el sistema lo cierra, se despiden del juego; si un administrador
-    echa a la principal, la caza se detiene sola y el programa sale con 0. Ocupa unos 150 MB con Java ajustado a la e2-micro, con sus
+    echa a la principal, la caza se detiene sola y el programa sale con 0. Ocupa unos 150 MB con Java ajustado a la máquina chica, con sus
     opciones de Java (`Programa.OPCIONES_DE_JAVA`: el montón hasta 256 MB). «Pruebas» lo mide en cada corrida;
   - ✓ v1.313: el servicio del sistema. `sudo java -jar roidle-servidor-vNNN.jar instalar --zona America/Mexico_City` deja el usuario
     `roidle`, el programa en `/opt/roidle`, su carpeta (`/var/lib/roidle`, solo de ese usuario), el servicio (arranca con la máquina, vuelve
@@ -1028,11 +1030,17 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
     `desinstalar` lo quita todo. La zona horaria (con ella van los días de la caza, como el tope de «Farmear el equipo» y el progreso de
     cada día, y las horas del registro) y, en `roidle`, el servicio, la hora de la máquina y lo que salió de ella. Los pasos de Angel:
     [`SERVIDOR.md`](SERVIDOR.md);
-  - v1.314, si Angel lo decide (decisión 19): que se actualice solo.
+  - ✓ v1.314: la máquina, gratis, en Oracle Cloud (Google cobra la IP). `SERVIDOR.md`, para Oracle: la cuenta (la región de inicio, São
+    Paulo), una ARM de 1 OCPU y 1 GB con Ubuntu 24.04, y entrar por SSH desde la computadora (o Termux en el celular). `roidle` sabe en
+    qué nube está (por la placa de la máquina, como cloud-init): dice lo que da gratis de salida cada una (Oracle 10 TB, Google 1 GB) y,
+    en Oracle, cuánta memoria usa la máquina, porque Oracle puede quitar las gratis que pasan 7 días con el procesador, la red y (en las
+    ARM) la memoria por debajo del 20 %, y la caza casi no usa procesador ni red;
+  - v1.315 o después, si Angel lo decide (decisión 19): que se actualice solo.
 - *Cómo:*
   - sale como un solo archivo, `roidle-servidor.jar`. En la máquina corre como servicio del sistema (`systemd`): arranca al prenderla y
     vuelve solo si se cae;
-  - con Java 17 (o el más nuevo que traiga el sistema) y la memoria acotada, para que entre en el GB de la e2-micro;
+  - con Java 17 (o el más nuevo que traiga el sistema) y la memoria acotada, para que entre en el GB de la máquina (la ARM gratis de
+    Oracle: 1 procesador y 1 GB);
   - las contraseñas del juego quedan solo en la máquina (decisión 18);
   - se actualiza como el celular: con un Release nuevo, baja el `.jar` y se reinicia (decisión 19).
 - *Cómo se comprueba:*
@@ -1040,7 +1048,7 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
   - ✓ v1.313: la instalación en una máquina de mentira, el servicio revisado con `systemd-analyze` y la orden `roidle` con un `sudo` de
     mentira; una vez, aquí, el instalador de verdad (sin `systemd`, que la sesión no tiene);
   - en vivo, Angel con una cuenta primero (`SERVIDOR.md`, paso 4).
-- *Comprobar en vivo:* que el juego acepta la conexión desde Google Cloud. El juego corre detrás de Cloudflare (`ConfigDelJuego`), y desde un
+- *Comprobar en vivo:* que el juego acepta la conexión desde Oracle Cloud. El juego corre detrás de Cloudflare (`ConfigDelJuego`), y desde un
   centro de datos puede no ser igual que desde una casa.
 
 ### 11.3 El puente con Firebase
@@ -1074,23 +1082,25 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
 
 ### 11.5 Lo que hace Angel
 
-1. **Google Cloud:** crear la cuenta. Pide una tarjeta aunque lo gratis no se cobre. La dirección IP externa de la máquina, la que
-   necesita para llegar al juego, no entra en lo gratis (v1.313, la página de precios de la red de Google: 0,005 USD la hora encendida, 1
-   hora gratis al mes): unos 3,60 USD al mes. Conviene una alerta de presupuesto en 5 USD.
-2. **La máquina** (Compute Engine › Crear instancia):
-   - tipo **e2-micro**;
-   - región **us-east1** (Carolina del Sur): de las tres gratis, la más cercana al juego, que es de Brasil;
-   - disco **estándar** de 30 GB: el que viene marcado (equilibrado) no entra en lo gratis;
-   - Debian o Ubuntu.
-3. **Firebase,** con la misma cuenta de Google: un proyecto con Authentication (correo y contraseña, un solo usuario) y Realtime Database.
-   Las reglas salen en la 11.3.
-4. **Sin abrir puertos:** el servidor no recibe conexiones, solo las hace.
-5. **El programa:** los pasos, en [`SERVIDOR.md`](SERVIDOR.md) (v1.313): Java, `instalar` con su zona horaria y `roidle cuentas`.
+Los pasos, en [`SERVIDOR.md`](SERVIDOR.md) (v1.314, para Oracle Cloud):
 
-Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que mandan las 4 cuentas al juego (v1.312, contado con el juego de
+1. **La cuenta de Oracle Cloud** (lo gratis para siempre, «Always Free»): pide una tarjeta para verificarte, que no se cobra mientras no
+   pases la cuenta a pago. La **región de inicio** no se cambia después y las máquinas gratis van solo ahí: São Paulo, la más cerca del
+   juego.
+2. **La máquina:** una ARM (VM.Standard.A1.Flex) de **1 OCPU y 1 GB**, con Ubuntu 24.04 y la clave SSH que genera Oracle. Con 1 GB, el
+   sistema y el programa pasan del 20 % de la memoria, y Oracle no la cuenta como inactiva (`roidle` lo dice). Si no hay lugar para las ARM
+   («Out of host capacity»), otra vez más tarde; mientras, la AMD gratis (VM.Standard.E2.1.Micro), que Oracle sí puede quitar por poco uso.
+3. **Entrar:** por SSH desde la computadora (PowerShell en Windows, Terminal en Mac): `scp` sube el programa y `ssh` entra. Con solo el
+   celular, Termux. La terminal de Oracle en el navegador (Cloud Shell) no sirve tal cual: por defecto no sale a internet.
+4. **El programa:** Java, `instalar` con su zona horaria y `roidle cuentas`, con una cuenta primero.
+5. **Firebase,** para la 11.3, con una cuenta de Google (su plan gratis, Spark, no pide tarjeta): un proyecto con Authentication (correo y
+   contraseña, un solo usuario) y Realtime Database. Las reglas salen en la 11.3.
+6. **Sin abrir puertos:** el servidor no recibe conexiones, solo las hace (la red que crea Oracle deja entrar solo a SSH).
+
+Lo gratis de Oracle incluye 10 TB al mes de datos de salida. Lo que mandan las 4 cuentas al juego (v1.312, contado con el juego de
 mentira): de 55 a 75 mensajes chicos por minuto (según cada cuánto mande el juego su latido), unos 200 a 270 MB al mes con lo que agrega
-la conexión. A eso se suman las confirmaciones de lo que llega del juego, que dependen de cuánto manda el de verdad: se ve en vivo
-(`roidle`, desde la v1.313). Si pasara del GB, lo que sigue se cobra por GB (centavos); la alerta de presupuesto avisa.
+la conexión, más las confirmaciones de lo que llega del juego: se ve en vivo con `roidle`. En otra máquina sirve igual: en Google Cloud
+(unos 3,60 USD al mes por la IP, v1.313), `roidle` avisa si pasa del GB al mes que da gratis.
 
 ### Orden
 
