@@ -13378,6 +13378,8 @@ Medido con el motor de la app, el primer mapa seguro comparado con el que más E
 - **`ApoyoAtrasadoTest`:** la de Curar, ahora con «sin Curar, el que más EXP da».
 - **Contra la elección de antes** fallan las 4 que tocan la elección.
 - **En esta sesión:** el núcleo entero (259 archivos de prueba, 1.552 pruebas) y la caza (21 pruebas), todo bien.
+- **En «Pruebas»** ([50740215767](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50740215767), sobre `e06aa9a`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Para Angel (propuestas, sin tocar)
 
