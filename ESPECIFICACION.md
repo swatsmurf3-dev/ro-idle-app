@@ -13448,3 +13448,65 @@ las envolturas con `Context` queda como sospecha en `REVISION_DE_ERRORES.md`: ho
   todo bien.
 - **En «Pruebas»** ([50748074879](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50748074879), sobre `282566d`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: las misiones (v1.317, 21-dic-2026)
+
+La corrida de las 12:26 UTC del 21-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 6 de la rotación,
+las misiones (`Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`,
+`Album`), contra el cliente del juego de la copia del 20-dic.
+
+> **La versión.** La rama `claude/epic-knuth-p42p04`, de otra sesión y sin PR, también usa la v1.316 y la v1.317. La regla de `CLAUDE.md`
+> («la siguiente a la mayor de `main` y de los PR abiertos») da la v1.317 para esta. La que entre a `main` después se renumera al fusionar.
+
+### Lo que estaba mal
+
+**El Tablón: la faixa de un contrato a la vez.** Algunas faixas del Tablón dicen «Uma missão por vez nesta faixa · até 3 no total». En el
+juego (`vagaDaFaixa`), la vaga de la faixa la ocupan solo sus contratos en curso o listos para entregar. Los que siguen de la faixa anterior,
+los que aceptaste antes de subir de nivel (traen `faixaDeOrigem`), cuentan para el total del Tablón, no para la faixa. La app contaba el total
+contra 1. Al subir de faixa con un contrato de la anterior en curso, el piloto no tomaba ninguno de la nueva hasta entregarlo, y la ficha
+decía «sin vaga»; si era un contrato que el piloto no hace, no tomaba ninguno más. Si el Tablón llegaba sin sus vagas, la faixa se quedaba
+sin el tope de uno: el piloto tomaba otro con uno en curso y el servidor lo rechazaba («uno a la vez»).
+
+**La Troca de Classe en la Historia.** Cuando la Historia llega al paso de la Troca de Classe, el juego no lo acepta desde ahí: al tocarlo
+abre la pestaña del Maestro de la clase y no le manda nada al servidor (`tratarToqueDaCronica`, el id `troca-de-classe`). El piloto le
+mandaba «aceitar» con ese id cada 20 s y, rechazado, cada 10 min, ocupando el turno de la cola.
+
+**La cola del piloto entre los dos hilos.** La cola la cambian la pantalla («Hacer», «Quitar», «Detener») y el servicio. Para poner algo
+detrás de lo que no es relleno, el piloto calculaba el lugar y después insertaba. Si en el medio el otro hilo quitaba algo, la inserción
+se caía (`IndexOutOfBoundsException`): en la pantalla se cerraba la app; en el servicio, la misión que pasaba al final de su parte, ya
+sacada de la cola para moverla, no volvía a entrar.
+
+### Cómo queda
+
+- **El Tablón** (`EstadoMisionesV2.vagaDeLaFaixa`): en una faixa de uno a la vez, la vaga está ocupada con uno de esta faixa en curso o
+  listo, o con el Tablón lleno (las usadas llegan al máximo). Los de la faixa anterior no la ocupan. Sin las vagas del Tablón, como el
+  juego: 0 de 3, y la faixa sigue con su vaga de uno.
+- **La Historia** (`PilotoDeMisiones.decidirHistoria`): en el paso de la Troca de Classe espera, como con las pruebas de clase: «no se
+  acepta en la ventana Misiones: la da el Maestro de la clase, y el cambio de clase de la app va con él cuando la build que elegiste lo
+  pide». Los demás pasos de aceptar se mandan como antes.
+- **La cola** (`PilotoDeMisiones.trasLoQueNoEsRelleno`): calcula el lugar sobre una copia y, si ya no cabe ahí, lo pone al final, como
+  `MisionesDelGrupo.insertar`.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- la mochila repartida entre las misiones aceptadas (parche 1.0.4);
+- la `execucao` de un delta, que el juego junta y la app reemplaza;
+- el estado que la app vuelve a pedir en cada parte desordenada;
+- la formación del Pase de Batalla, que no se usa.
+
+El Pase de Batalla, el Álbum, la Jornada y las misiones que el piloto toma solo están como en el cliente.
+
+### Comprobado
+
+- **`VagaDeLaFaixaV317Test`** (núcleo, 3 pruebas, nueva):
+  - el contrato que sigue de la faixa anterior no ocupa la vaga y el piloto toma uno nuevo;
+  - uno de esta faixa en curso, o el Tablón lleno, ocupan la vaga;
+  - sin las vagas del Tablón, la faixa sigue siendo de uno a la vez.
+- **`PasoDeCambioDeClaseV317Test`** (núcleo, 2 pruebas, nueva): el paso de la Troca de Classe espera al Maestro de la clase, también con la
+  tarjeta de la troca en la lista; los demás pasos de aceptar se siguen mandando.
+- **`ColaEntreHilosV317Test`** (núcleo, 3 pruebas, nueva): el otro hilo quita algo justo entre el cálculo y la inserción. `agregar` no se
+  cae y la misión que pasa al final de su parte no se pierde. Sin nadie en el medio, el orden es el de siempre.
+- **Antes de las correcciones** fallan todas las que las miran: las tres del Tablón, la primera de la Historia y las dos de la cola con el
+  otro hilo en el medio (`Index: 2, Size: 1`).
+- **En esta sesión:** el núcleo entero (263 archivos de prueba, 1.564 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.

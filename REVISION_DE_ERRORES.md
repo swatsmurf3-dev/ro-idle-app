@@ -8,8 +8,8 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 - **`main` revisado hasta:** `4068d86` (21-dic-2026, el merge del PR #21). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la
   corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión.
-- **Próxima área de la rotación:** 6.
-- **Última corrida:** 21-dic-2026, la de las 06:26 UTC (v1.316), con el área 5 (los grupos) y lo nuevo de `main`.
+- **Próxima área de la rotación:** 7.
+- **Última corrida:** 21-dic-2026, la de las 12:26 UTC (v1.317), con el área 6 (las misiones). `main` no tenía nada nuevo.
 
 ## La rotación
 
@@ -22,7 +22,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 21-dic-2026 (v1.312) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
-| 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | — |
+| 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | — |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | — |
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | — |
@@ -63,10 +63,28 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 - **v1.316** (21-dic-2026): el líder del grupo ya no invita a la cuenta guardada en «No se conecta» (la invitaba cada 45 s y le abría la
   entrada directa con contraseña) y la tarjeta del grupo ya no dice que falta; si la juegas en el navegador y entra, sigue siendo tuya. La
   app le dice al juego su versión aunque Android la arranque sin la pantalla (antes, «RoIdleApp/?» y «versión ?» en el informe).
+- **v1.317** (21-dic-2026): las misiones, como el cliente. En el Tablón, el contrato que sigue de la faixa anterior ya no ocupa la vaga de
+  una faixa de uno a la vez (el piloto no tomaba ninguno nuevo hasta entregarlo), y sin las vagas del Tablón la faixa sigue con su tope de
+  uno. El paso de la Troca de Classe de la Historia espera al Maestro de la clase (el piloto lo mandaba a aceptar cada 20 s y el juego no lo
+  acepta ahí). La cola del piloto ya no se cae si la pantalla quita algo mientras el servicio inserta (cerraba la app o perdía la misión).
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
+
+- **La mochila repartida entre las misiones aceptadas** (`PilotoDeMisiones.decidirUna`, `decidirRetiro`, `decidirCompra`; v1.317, cambia
+  cómo juega). Desde el parche 1.0.4 (23-nov), «os itens da mochila são repartidos entre as missões aceitas, sem contar o mesmo item duas
+  vezes». El piloto mira la mochila entera para cada misión: con dos que piden 10 Jellopy y 10 en la mochila, da las dos por cumplidas.
+  La segunda espera «objetivos cumplidos, esperando que el servidor la marque lista» (2 min con el turno) hasta que se entrega la primera, y
+  recién ahí caza o compra lo suyo. No se traba, pero tarda. Repartirla cambiaría qué compra y cuándo sale a cazar.
+- **La `execucao` de un delta** (`EstadoMisionesV2.aplicar`; v1.317, no se vio). El cliente la junta con la anterior (`execucaoDe`): sin
+  `aceitas` no la toma, y las vagas, los límites y el contador que no vienen o no son válidos quedan los de antes. La app la reemplaza
+  entera. Solo importaría si el servidor manda una `execucao` a medias en un delta.
+- **El estado que se vuelve a pedir** (`EstadoMisionesV2.aplicar`, `pedirDeNuevo`; v1.317, poco). Con una parte del estado fuera de orden
+  o un delta que no sigue a la revisión que tiene, la app vuelve a pedir el estado entero (CZ 4105) cada vez. El cliente lo pide una sola
+  vez (`pediuDeNovo`) hasta que llega uno entero. Es tráfico de más, no una traba.
+- **La formación del Pase de Batalla** (`FormacionDelPase.mejora`; v1.317, no se usa). Su comentario dice que nadie activo pierde crédito,
+  pero deja perder hasta el 20 % a cada uno. Su único uso, `Caza.revisarFormacionPase`, no lo llama nadie.
 
 - **Los bonos de EXP: ¿se suman o se multiplican?** (`MotorDeCaza.pelea`, `expExtra`; v1.315, poca certeza). La app multiplica la carta
   de raza por la Percepción Mental: con +10 % y +50 %, ×1,65. Los bonos personales del juego (VIP, manuales, Cofre) se suman; si estos

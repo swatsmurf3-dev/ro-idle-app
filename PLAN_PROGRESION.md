@@ -512,6 +512,11 @@ Con el próximo diagnóstico confirmar:
       sin Android (v1.307 a v1.310), revisada sin regresiones.
       *Comprobar:* `CuentaApagadaV316Test`, `VersionAlArrancarV316Test`; con una cuenta en «No se conecta», que Actividad no anote
       «Grupo: invito a …» con ella y que la tarjeta del grupo no diga «Falta». Detalle en `ESPECIFICACION.md`, sección v1.316.
+    - ✓ v1.317 · *Las misiones* (la corrida de las 12:26 del 21-dic): en el Tablón, el contrato que sigue de la faixa anterior ya no ocupa
+      la vaga de una faixa de uno a la vez, y sin las vagas del Tablón la faixa sigue con su tope de uno; el paso de la Troca de Classe de
+      la Historia espera al Maestro de la clase en vez de mandarse cada 20 s; la cola del piloto no se cae si la pantalla quita algo
+      mientras el servicio inserta. *Comprobar:* `VagaDeLaFaixaV317Test`, `PasoDeCambioDeClaseV317Test`, `ColaEntreHilosV317Test`; al subir
+      de faixa con un contrato de la anterior en curso, que el piloto tome uno de la nueva. Detalle en `ESPECIFICACION.md`, sección v1.317.
 
 ---
 

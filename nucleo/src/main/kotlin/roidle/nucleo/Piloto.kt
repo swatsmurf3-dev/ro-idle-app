@@ -71,6 +71,8 @@ data class CompraDeMision(val itemId: Int, val cantidad: Int, val tengo: Int, va
 class PilotoDeMisiones {
     companion object {
         const val HISTORIA = "historia"
+        /** El paso de la Historia que el juego no acepta ahí: lleva a la pestaña del Maestro de la clase (`fje` en el cliente, v1.317). */
+        const val PASO_DE_CAMBIO_DE_CLASE = "troca-de-classe"
         /** Lo que solo espera (algo que la app no puede hacer) más de esto deja pasar a la siguiente y deja de frenar. */
         const val ESPERA_MAX = 120_000L
         /** Rechazos del servidor a aceptar o entregar la misma misión antes de dejar de insistir (durante [RECHAZOS_MS]). */
@@ -437,8 +439,20 @@ class PilotoDeMisiones {
      */
     fun agregar(id: String) {
         if (id in cola) return
-        cola.add(cola.indexOfLast { it !in relleno } + 1, id)
+        trasLoQueNoEsRelleno(id)
         firmeEspera = false
+    }
+
+    /**
+     * [id] detrás de lo último que no es relleno, sobre una copia de la cola (v1.317). La pantalla la cambia desde su hilo («Hacer», «Quitar»,
+     * «Detener») y el servicio desde el suyo: si uno quitaba algo entre que el otro calculaba el lugar y lo insertaba, `add` se caía
+     * (IndexOutOfBounds): en la pantalla se cerraba la app y en el servicio la misión que pasaba al final de su parte quedaba fuera de la
+     * cola. Si ya no cabe ahí, va al final, como en [MisionesDelGrupo.insertar].
+     */
+    private fun trasLoQueNoEsRelleno(id: String) {
+        // ArrayList(cola) copia de una vez (toArray); indexOfLast sobre la cola misma leía el tamaño y después la recorría.
+        val i = java.util.ArrayList(cola).indexOfLast { it !in relleno } + 1
+        try { cola.add(i, id) } catch (_: IndexOutOfBoundsException) { cola.add(id) }
     }
 
     /**
@@ -692,7 +706,7 @@ class PilotoDeMisiones {
     private fun alFinalDeSuParte(id: String) {
         val esRelleno = id in relleno
         if (!cola.remove(id)) return
-        if (esRelleno) cola.add(id) else cola.add(cola.indexOfLast { it !in relleno } + 1, id)
+        if (esRelleno) cola.add(id) else trasLoQueNoEsRelleno(id)
     }
 
     /** «3 misiones de la Jornada y 1 contrato del Tablón esperan: primero el Pase de Batalla.» */
@@ -845,6 +859,10 @@ class PilotoDeMisiones {
             if (escogidasDeMas(cena, ahora) > 0) return PasoPiloto.Esperar("Historia: elegí en «${p.titulo}» y la escena no avanza; elígelo en Misiones dentro del juego.")
             return if (!p.cenaVista) PasoPiloto.PedirEscena(cena) else PasoPiloto.Esperar("Historia: «${p.titulo}».")
         }
+        // El paso de la Troca de Classe no se acepta desde la Historia (v1.317): el juego, al tocarlo, abre la pestaña del Maestro de la
+        // clase y no le manda nada al servidor (`tratarToqueDaCronica`). El piloto mandaba «aceitar» cada 20 s y, rechazado, cada 10 min.
+        if (p.acao == "aceitar" && p.id == PASO_DE_CAMBIO_DE_CLASE) return PasoPiloto.Esperar("Historia: «${p.titulo}» no se acepta en la ventana " +
+            "Misiones: la da el Maestro de la clase, y el cambio de clase de la app va con él cuando la build que elegiste lo pide.")
         if (p.acao == "aceitar" || p.acao == "receber") {
             if (rechazadaHace(p.id, ahora)) return PasoPiloto.Esperar("Historia: el servidor no deja «${p.titulo}» (${motivoRechazo[p.id] ?: "sin motivo"}); lo vuelvo a intentar en unos minutos.")
             return PasoPiloto.AccionHistoria(p.acao, p.id, p.titulo)
