@@ -12660,3 +12660,73 @@ líder la deja en el grupo (es tuya y está a mano).
   elige su mapa; sin la líder en la app por otra cosa, «por ahora sola», como antes.
 - **En esta sesión**, el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
 - **En «Pruebas»**: el núcleo, la app (con la nueva), las capturas y el APK final, todo bien a la primera.
+
+## La caza sin Android, primer paso: el módulo, la conexión y lo guardado (v1.307, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.1», la primera parte del servidor opcional (`PLAN_PROGRESION.md`, fase 11). Antes: «Sigo
+queriendo la opción de poder usar un servidor opcionalmente y verlo en el celular» y «Hazlo con Google cloud».
+
+### Lo que pasaba
+
+- La caza solo compilaba dentro de la app de Android, y el servidor necesita la misma caza, no una copia.
+- No se puede mudar de a un archivo: el servicio, el registro, el autopiloto y lo guardado se usan en círculo. El registro y el autopiloto
+  le preguntan al servicio (`ServicioCaza.sesionDe`, `principalEnPraca`…), y lo guardado (`Preferencias`) lee y escribe el autopiloto.
+- Lo guardado pedía el `Context` de Android en cada una de sus 99 funciones.
+
+### Qué cambia
+
+Nada de cómo juega ni de lo que muestra la app. Es el primer paso para que la caza corra también en el servidor (fase 11.2).
+
+**1. El módulo `caza/`.** Kotlin puro, como `nucleo/`: se compila y se prueba solo (`gradle -p caza test`), y la app lo usa como al núcleo.
+«Pruebas» y «Compilar APK» corren sus pruebas.
+
+**2. La conexión con el juego, en la caza.** `RedOkHttp` (el WebSocket y los archivos del juego) ya no usaba Android: pasa tal cual.
+`BuildConfigLite` también, con la plataforma aparte. En el celular, el juego sigue viendo «RoIdleApp/1.307 (Android)».
+
+**3. Lo guardado, sin Android** (`Guardado` y `Almacenes`, en la caza):
+- `Preferencias` guarda con `Almacenes` en vez del `Context`: 92 de sus 99 funciones. Sus métodos se llaman como los de Android y hacen
+  lo mismo, así que lo que guarda no cambió.
+- **En el celular** (`AlmacenesAndroid`): las mismas SharedPreferences, las mismas claves y la misma carpeta. Al actualizar no se pierde
+  ni se mueve nada.
+- **En el servidor** (`AlmacenesEnArchivos`): un archivo JSON por nombre, con el tipo de cada valor. Se escribe en un archivo aparte y
+  después se pone en su lugar: un corte a mitad de camino deja el de antes. Un archivo que no se puede leer se aparta como `.roto`.
+- La pantalla y el servicio siguen llamando con el `Context`: `PreferenciasConContext.kt` tiene las mismas 87 funciones públicas con el
+  `Context` (las arma un script desde las de `Preferencias`).
+- Siguen con el `Context` las 6 que leen tus cuentas o los interruptores de Ajustes: el reparto de tus grupos, el grupo y «lo que hace solo».
+  Pasan cuando tus cuentas tengan su pieza.
+
+### Lo que sigue (fase 11.1)
+
+1. Tus cuentas (`Credenciales`, cifradas por Android) y el reloj, con sus piezas. El registro, el autopiloto y los acompañantes, sin Android.
+2. El servicio partido en dos: la caza, sin Android, y lo de Android (la notificación, mantenerse despierto, arrancar y parar).
+3. La mudanza de todo eso a `caza/`.
+
+### Lo que queda para Angel
+
+- Nada: la app se ve y juega igual. La versión nueva se instala sola, como siempre.
+
+### Comprobado
+
+- `AlmacenesEnArchivosTest` (caza, 7 pruebas):
+  - lee lo que se escribió, con su tipo, y sin nada da el valor por omisión;
+  - queda en el archivo: abierto otra vez, lo lee igual, y cada nombre tiene el suyo;
+  - como en Android: `remove`, un put de null, `clear` (borra lo que ya estaba, no lo del mismo editor) y el último cambio de cada clave;
+  - leer con otro tipo es un error, como en Android;
+  - un archivo roto se aparta y se empieza de cero, y un nombre con barras no sale de su carpeta.
+- `RedOkHttpTest` (caza, 4 pruebas), contra un puente del juego de mentira:
+  - abre, manda, recibe y cierra, y todo llega en el hilo de la sesión;
+  - el juego ve el Origin y el User-Agent de siempre;
+  - una conexión que no abre avisa el cierre con −1;
+  - lee los archivos del juego como texto o binario, y un error es un error;
+  - con el hilo de la sesión apagado, lo que llega se descarta sin error.
+- `LoGuardadoV307Test` (app, Robolectric, 4 pruebas):
+  - lo que guarda la app queda en las SharedPreferences de antes, con la misma clave, y lo de antes se lee igual;
+  - los archivos sueltos van en la carpeta de la app;
+  - lo que sigue con el `Context` (el reparto de tus grupos) guarda igual;
+  - el servidor guarda igual que el celular: la misma serie de cambios deja lo mismo en los dos.
+- **En esta sesión**, con el SDK de Android bajado aquí por primera vez (`CLAUDE.md`, «Entrega»):
+  - la app compila;
+  - sus 134 pruebas pasan: las 130 de antes, sin tocarlas, y las 4 nuevas;
+  - el APK final se arma;
+  - la caza pasa sus 11 pruebas;
+  - el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.

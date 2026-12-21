@@ -1,5 +1,6 @@
 package roidle.app
 
+import roidle.caza.BuildConfigLite
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context

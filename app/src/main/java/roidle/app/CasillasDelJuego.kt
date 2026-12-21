@@ -1,5 +1,6 @@
 package roidle.app
 
+import roidle.caza.RedOkHttp
 import android.content.Context
 import roidle.nucleo.FuenteDeCasillas
 import roidle.nucleo.MapaDeCasillas

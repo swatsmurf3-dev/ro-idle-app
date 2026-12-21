@@ -81,6 +81,11 @@ jobs:
         if: steps.ya.outputs.pasaron != 'si'
         run: gradle -p nucleo test --console=plain
 
+      # La caza sin Android (v1.307, fase 11.1 del plan).
+      - name: Pruebas de la caza (sin Android)
+        if: steps.ya.outputs.pasaron != 'si'
+        run: gradle -p caza test --console=plain
+
       # Las pantallas y lo que hace la app (Robolectric): si fallan, no se publica un APK que se instala solo en los teléfonos
       # (desde la v1.204 la app se actualiza sola desde Releases). v1.206.
       - name: Pruebas de la app (pantallas y lo que hace)

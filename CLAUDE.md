@@ -81,14 +81,24 @@ terminar un punto, marcarlo ahí con su versión.
 ## Entrega
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`
-  compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo y las de
-  la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
+  compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo, las de la caza
+  (`caza/`, v1.307: lo que el celular y el servidor comparten, sin Android) y las de la app (pantallas, Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
   el mismo código (después solo cambian `.md`), `main` no las repite (v1.297).
 - El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes. Al acabarse, no arranca ningún trabajo
   («recent account payments have failed or your spending limit needs to be increased») hasta el mes siguiente. Nada grande como
   artefacto: el APK va solo en Releases y las capturas se guardan un día.
-- La app no se prueba en esta sesión (no hay SDK de Android): el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo
-  y app, sin publicar nada). Mirarlo antes de pasar a `main`: los teléfonos se actualizan solos desde Releases.
+- La sesión no trae el SDK de Android, pero se puede bajar (v1.307, unos 2 minutos) y así compilar y probar la app aquí:
+  ```
+  SDK=<scratchpad>/android-sdk; mkdir -p $SDK && cd $SDK
+  curl -sSo clt.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+  unzip -q clt.zip && mv cmdline-tools latest && mkdir cmdline-tools && mv latest cmdline-tools/ && rm clt.zip
+  yes | cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK --licenses >/dev/null
+  cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK "platforms;android-34" "build-tools;34.0.0"
+  echo "sdk.dir=$SDK" > <repo>/local.properties   # local.properties no se sube (.gitignore)
+  ```
+  Después `gradle :app:testDebugUnitTest` y `gradle :app:assembleRelease`. Maven Central a veces contesta 429 (demasiados pedidos):
+  repetir. Igual, el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo, caza y app, sin publicar nada): mirarlo antes de
+  pasar a `main`, porque los teléfonos se actualizan solos desde Releases.
 
 ## La sesión automática
 

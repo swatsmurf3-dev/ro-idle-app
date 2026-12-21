@@ -78,6 +78,9 @@ dependencies {
     implementation("roidle:nucleo") {
         exclude(group = "org.json") // Android ya trae org.json
     }
+    implementation("roidle:caza") {
+        exclude(group = "org.json")
+    }
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")
 

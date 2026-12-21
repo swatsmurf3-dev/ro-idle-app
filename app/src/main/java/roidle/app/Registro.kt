@@ -1,5 +1,6 @@
 package roidle.app
 
+import roidle.caza.BuildConfigLite
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
@@ -1640,9 +1641,4 @@ object Registro {
         avisoPendiente = true
         principal.postDelayed({ avisoPendiente = false; oyente?.invoke() }, 400)
     }
-}
-
-/** La versión que se muestra, sin depender de BuildConfig (que AGP 8 ya no genera solo). */
-object BuildConfigLite {
-    var version: String = "?"
 }

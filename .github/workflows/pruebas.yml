@@ -57,6 +57,10 @@ jobs:
       - name: Pruebas del núcleo (protocolo y sesión)
         run: gradle -p nucleo test --console=plain
 
+      # La caza sin Android (v1.307, fase 11.1 del plan): lo que el celular y el servidor van a compartir.
+      - name: Pruebas de la caza (sin Android)
+        run: gradle -p caza test --console=plain
+
       - name: Pruebas de la app (pantallas y lo que hace)
         run: |
           gradle :app:testDebugUnitTest --console=plain && exit 0
@@ -93,5 +97,6 @@ jobs:
           name: informe-de-pruebas
           path: |
             nucleo/build/reports/tests/test
+            caza/build/reports/tests/test
             app/build/reports/tests/testDebugUnitTest
           retention-days: 7

@@ -1,6 +1,7 @@
 package roidle.app
 
 import android.content.Context
+import roidle.caza.Almacenes
 
 /** Lo que la app recuerda entre sesiones (no secreto): la build elegida. */
 object Preferencias {
@@ -15,9 +16,9 @@ object Preferencias {
      * Una build que se quitó de la app (v1.263: las del Ensemble) pasa a la que la reemplaza ([roidle.nucleo.SeguirBuild.QUITADAS]),
      * elegida igual que antes (por ti o por la app); al entrar se anota una vez ([resolverBuild]).
      */
-    fun buildGuardada(c: Context, personaje: String): String? {
+    fun buildGuardada(c: Almacenes, personaje: String): String? {
         if (personaje.isBlank()) return null
-        val x = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+        val x = c.guardado(ARCHIVO)
         val clave = "build:" + personaje.trim().lowercase()
         val guardada = x.getString(clave, null) ?: run {
             val vieja = x.getString("build", null) ?: return null
@@ -33,19 +34,19 @@ object Preferencias {
      * Si la build guardada de [personaje] la elegiste tú (no la escogió la app sola): el cambio de clase solo sigue esa,
      * porque es definitivo.
      */
-    fun buildElegidaPorTi(c: Context, personaje: String): Boolean {
+    fun buildElegidaPorTi(c: Almacenes, personaje: String): Boolean {
         val g = buildGuardada(c, personaje) ?: return false
         if (g == SIN_BUILD) return false
-        return !c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getBoolean("build_auto:" + personaje.trim().lowercase(), false)
+        return !c.guardado(ARCHIVO).getBoolean("build_auto:" + personaje.trim().lowercase(), false)
     }
 
     /** La build del personaje (null = ninguna o nada guardado). */
-    fun build(c: Context, personaje: String): String? = buildGuardada(c, personaje)?.takeIf { it != SIN_BUILD }
+    fun build(c: Almacenes, personaje: String): String? = buildGuardada(c, personaje)?.takeIf { it != SIN_BUILD }
 
-    fun guardarBuild(c: Context, personaje: String, id: String?) {
+    fun guardarBuild(c: Almacenes, personaje: String, id: String?) {
         if (personaje.isBlank()) return
         // Elegida por ti (desde BOT): ya no cuenta como elegida sola por la app.
-        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putString("build:" + personaje.trim().lowercase(), id ?: SIN_BUILD)
+        c.guardado(ARCHIVO).edit().putString("build:" + personaje.trim().lowercase(), id ?: SIN_BUILD)
             .remove("build_auto:" + personaje.trim().lowercase()).remove("build_quitada:" + personaje.trim().lowercase()).apply()
     }
 
@@ -58,11 +59,11 @@ object Preferencias {
      *   sigue la que tú le hayas elegido en BOT).
      * Null = no sigue build.
      */
-    fun resolverBuild(c: Context, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, String?> {
+    fun resolverBuild(c: Almacenes, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, String?> {
         val d = Registro.datos
         val g = buildGuardada(c, personaje)
         if (g == SIN_BUILD) return null to null
-        val x = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+        val x = c.guardado(ARCHIVO)
         val claveAuto = "build_auto:" + personaje.trim().lowercase()
         val guardada = g?.let { id -> d.builds.firstOrNull { it.id == id } }
         // La que seguía y se quitó (v1.263): ya pasó a la que la reemplaza ([buildGuardada]); se anota una vez.
@@ -84,10 +85,10 @@ object Preferencias {
             else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
     }
 
-    fun calibracion(c: Context): Double = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getFloat("calibracion", 1f).toDouble()
+    fun calibracion(c: Almacenes): Double = c.guardado(ARCHIVO).getFloat("calibracion", 1f).toDouble()
 
-    fun guardarCalibracion(c: Context, v: Double) {
-        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putFloat("calibracion", v.toFloat()).apply()
+    fun guardarCalibracion(c: Almacenes, v: Double) {
+        c.guardado(ARCHIVO).edit().putFloat("calibracion", v.toFloat()).apply()
     }
 
     /**
@@ -95,36 +96,37 @@ object Preferencias {
      * que usa su bot). Por omisión (v1.203, Angel: «solo eran las de refinamiento y la build seleccionada»): solo el refino. Las
      * claves nuevas («_v1203») hacen que valga ya para todos, aunque antes hubieras tocado los chips; si los vuelves a tocar, manda lo tuyo.
      */
-    fun reglasDeVenta(c: Context): Registro.ReglasDeVenta {
-        val p = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+    fun reglasDeVenta(c: Almacenes): Registro.ReglasDeVenta {
+        val p = c.guardado(ARCHIVO)
         val d = Registro.ReglasDeVenta()
         return Registro.ReglasDeVenta(p.getBoolean("nv_cartas_v1203", d.guardarCartas), p.getBoolean("nv_raros_v1203", d.guardarRaros),
             p.getBoolean("nv_refino_v1203", d.guardarRefino), p.getBoolean("nv_misiones_v1203", d.guardarParaMisiones),
             p.getBoolean("nv_valiosos_v1203", d.guardarValiosos), p.getBoolean("v_equipo_v1203", d.venderEquipoSinBuild))
     }
 
-    fun guardarReglasDeVenta(c: Context, r: Registro.ReglasDeVenta) {
-        c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit().putBoolean("nv_cartas_v1203", r.guardarCartas).putBoolean("nv_raros_v1203", r.guardarRaros)
+    fun guardarReglasDeVenta(c: Almacenes, r: Registro.ReglasDeVenta) {
+        c.guardado(ARCHIVO).edit().putBoolean("nv_cartas_v1203", r.guardarCartas).putBoolean("nv_raros_v1203", r.guardarRaros)
             .putBoolean("nv_refino_v1203", r.guardarRefino).putBoolean("nv_misiones_v1203", r.guardarParaMisiones)
             .putBoolean("nv_valiosos_v1203", r.guardarValiosos).putBoolean("v_equipo_v1203", r.venderEquipoSinBuild).apply()
     }
 
-    private fun p(c: Context) = c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+    private fun p(c: Almacenes) = c.guardado(ARCHIVO)
+    private fun p(c: Context) = p(c.almacenes)
 
     /**
      * El bot que apagaste tú, por personaje: sobrevive a que Android reinicie el servicio (antes la sesión nueva lo
      * encendía sola en segundos).
      */
-    fun pausado(c: Context, nombre: String): Boolean = nombre.isNotBlank() && p(c).getBoolean("pausado:" + nombre.trim().lowercase(), false)
-    fun guardarPausado(c: Context, nombre: String, v: Boolean) { if (nombre.isNotBlank()) p(c).edit().putBoolean("pausado:" + nombre.trim().lowercase(), v).apply() }
+    fun pausado(c: Almacenes, nombre: String): Boolean = nombre.isNotBlank() && p(c).getBoolean("pausado:" + nombre.trim().lowercase(), false)
+    fun guardarPausado(c: Almacenes, nombre: String, v: Boolean) { if (nombre.isNotBlank()) p(c).edit().putBoolean("pausado:" + nombre.trim().lowercase(), v).apply() }
 
     /**
      * Hasta qué refino lleva sola la forja el objeto [itemId] de [nombre] (v1.201, la hoja de detalle del equipo); null = sin límite
      * propio (hasta el tope del juego, «todo a +10 por igual»).
      */
-    fun limiteRefino(c: Context, nombre: String, itemId: Int): Int? =
+    fun limiteRefino(c: Almacenes, nombre: String, itemId: Int): Int? =
         if (nombre.isBlank()) null else p(c).getInt("refino_hasta:" + nombre.trim().lowercase() + ":" + itemId, -1).takeIf { it >= 0 }
-    fun guardarLimiteRefino(c: Context, nombre: String, itemId: Int, hasta: Int?) {
+    fun guardarLimiteRefino(c: Almacenes, nombre: String, itemId: Int, hasta: Int?) {
         if (nombre.isBlank()) return
         val k = "refino_hasta:" + nombre.trim().lowercase() + ":" + itemId
         p(c).edit().apply { if (hasta == null) remove(k) else putInt(k, hasta) }.apply()
@@ -132,48 +134,48 @@ object Preferencias {
 
     /** Pase de Batalla: hacer las misiones de cazar con el grupo. */
     /** Encendido de entrada desde la v164 (va dentro de «Todo automático»); si lo apagaste tú, se queda apagado. */
-    fun paseActivo(c: Context): Boolean = p(c).getBoolean("pase_activo", true)
-    fun guardarPaseActivo(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
+    fun paseActivo(c: Almacenes): Boolean = p(c).getBoolean("pase_activo", true)
+    fun guardarPaseActivo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
     /**
      * Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase (por omisión, no). Desde la v1.277, aparte de las
      * misiones: después del pase y de lo que caza el piloto de misiones.
      */
-    fun farmearCartas(c: Context): Boolean = p(c).getBoolean("farmear_cartas", false)
-    fun guardarFarmearCartas(c: Context, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }
+    fun farmearCartas(c: Almacenes): Boolean = p(c).getBoolean("farmear_cartas", false)
+    fun guardarFarmearCartas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }
     /**
      * «Farmear el equipo» (v1.223): salidas, con un tope por día, a donde caen las piezas de la build que le faltan a cada uno. Por
      * omisión, no; «Todo automático» no lo enciende (cuesta EXP).
      */
-    fun farmearEquipo(c: Context): Boolean = p(c).getBoolean("farmear_equipo", false)
-    fun guardarFarmearEquipo(c: Context, si: Boolean) { p(c).edit().putBoolean("farmear_equipo", si).apply() }
+    fun farmearEquipo(c: Almacenes): Boolean = p(c).getBoolean("farmear_equipo", false)
+    fun guardarFarmearEquipo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmear_equipo", si).apply() }
     /** Cada uno en su zona («Farmar por conta própria») en vez de todos juntos. */
-    fun farmeoSolo(c: Context): Boolean = p(c).getBoolean("farmeo_solo", false)
-    fun guardarFarmeoSolo(c: Context, si: Boolean) { p(c).edit().putBoolean("farmeo_solo", si).apply() }
+    fun farmeoSolo(c: Almacenes): Boolean = p(c).getBoolean("farmeo_solo", false)
+    fun guardarFarmeoSolo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmeo_solo", si).apply() }
     /** El tope por día, en minutos. */
-    fun farmeoMinutos(c: Context): Int = p(c).getInt("farmeo_minutos", 60)
-    fun guardarFarmeoMinutos(c: Context, m: Int) { p(c).edit().putInt("farmeo_minutos", m).apply() }
+    fun farmeoMinutos(c: Almacenes): Int = p(c).getInt("farmeo_minutos", 60)
+    fun guardarFarmeoMinutos(c: Almacenes, m: Int) { p(c).edit().putInt("farmeo_minutos", m).apply() }
     /** Lo usado del tope: el día (aaaa-mm-dd) y los ms en el mapa de la salida. */
-    fun farmeoUsado(c: Context): Pair<String, Long> = (p(c).getString("farmeo_dia", "") ?: "") to p(c).getLong("farmeo_usado_ms", 0L)
-    fun guardarFarmeoUsado(c: Context, dia: String, ms: Long) { p(c).edit().putString("farmeo_dia", dia).putLong("farmeo_usado_ms", ms).apply() }
+    fun farmeoUsado(c: Almacenes): Pair<String, Long> = (p(c).getString("farmeo_dia", "") ?: "") to p(c).getLong("farmeo_usado_ms", 0L)
+    fun guardarFarmeoUsado(c: Almacenes, dia: String, ms: Long) { p(c).edit().putString("farmeo_dia", dia).putLong("farmeo_usado_ms", ms).apply() }
     /**
      * El mapa que fijaste a la principal (v1.274), con su nombre y el objeto que buscaba ahí («Cazar aquí»; null = solo fijado): al volver a
      * abrir la app con la misma principal, sigue fijado. Null = ninguno.
      */
-    fun mapaFijadoPrincipal(c: Context): Triple<String, String, Int?>? {
+    fun mapaFijadoPrincipal(c: Almacenes): Triple<String, String, Int?>? {
         val t = p(c).getString("mapa_fijado_principal", null)?.split('|') ?: return null
         val mapa = t.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
         return Triple(t[0], mapa, t.getOrNull(2)?.toIntOrNull())
     }
     /** Olvida el mapa fijado de la cuenta del lugar 0 (v1.292: pasó a otro lugar, o el perfil trae otra cuenta). */
-    fun olvidarMapaFijadoPrincipal(c: Context) { p(c).edit().remove("mapa_fijado_principal").apply() }
+    fun olvidarMapaFijadoPrincipal(c: Almacenes) { p(c).edit().remove("mapa_fijado_principal").apply() }
 
     /** El mapa fijado de la cuenta del lugar 0 como lo guarda [guardarMapaFijadoPrincipal], para [personaje] (v1.292: viene de otro lugar). */
-    fun ponerMapaFijadoPrincipal(c: Context, personaje: String, mapa: String) {
+    fun ponerMapaFijadoPrincipal(c: Almacenes, personaje: String, mapa: String) {
         p(c).edit().putString("mapa_fijado_principal", "${personaje.trim()}|$mapa|").apply()
     }
 
     /** Guarda el mapa fijado de la principal como está ahora ([Autopiloto.mapaFijado], [Registro.objetoBuscado]). */
-    fun guardarMapaFijadoPrincipal(c: Context) {
+    fun guardarMapaFijadoPrincipal(c: Almacenes) {
         val mapa = Autopiloto.mapaFijado
         p(c).edit().apply {
             if (mapa == null) remove("mapa_fijado_principal")
@@ -185,39 +187,39 @@ object Preferencias {
      * Lo que ya buscó hoy sus piezas [personaje], que juega por su cuenta (v1.274): el día y los ms en el mapa de su equipo. Cada uno tiene
      * su tope por día ([farmeoMinutos]), como el grupo de la principal el suyo.
      */
-    fun farmeoUsadoDe(c: Context, personaje: String): Pair<String, Long> {
+    fun farmeoUsadoDe(c: Almacenes, personaje: String): Pair<String, Long> {
         val k = personaje.trim().lowercase()
         return (p(c).getString("farmeo_dia:$k", "") ?: "") to p(c).getLong("farmeo_usado_ms:$k", 0L)
     }
-    fun guardarFarmeoUsadoDe(c: Context, personaje: String, dia: String, ms: Long) {
+    fun guardarFarmeoUsadoDe(c: Almacenes, personaje: String, dia: String, ms: Long) {
         val k = personaje.trim().lowercase().takeIf { it.isNotEmpty() } ?: return
         p(c).edit().putString("farmeo_dia:$k", dia).putLong("farmeo_usado_ms:$k", ms).apply()
     }
 
     /** Prueba voluntaria de un solo uso; apagada por defecto. */
-    fun pruebaCanalPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_canal",false)
-    fun guardarPruebaCanalPase(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_prueba_canal",si).apply() }
-    fun pruebaManualPase(c: Context): Boolean = p(c).getBoolean("pase_prueba_manual",false)
-    fun guardarPruebaManualPase(c: Context, si: Boolean) { p(c).edit().putBoolean("pase_prueba_manual",si).apply() }
+    fun pruebaCanalPase(c: Almacenes): Boolean = p(c).getBoolean("pase_prueba_canal",false)
+    fun guardarPruebaCanalPase(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_prueba_canal",si).apply() }
+    fun pruebaManualPase(c: Almacenes): Boolean = p(c).getBoolean("pase_prueba_manual",false)
+    fun guardarPruebaManualPase(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_prueba_manual",si).apply() }
 
     /**
      * Los monstruos que ignoraba la principal [personaje] antes de que el piloto de misiones los cambiara (null = no los cambió).
      * Por personaje (v1.200): era una sola llave y, al cambiar de perfil con el piloto a medias, al principal nuevo se le ponía lo
      * que ignoraba el anterior. La llave vieja (sin nombre) pasa al primer principal que la lee: era de quien jugaba entonces.
      */
-    fun evitarAntesDelPiloto(c: Context, personaje: String): List<Int>? {
+    fun evitarAntesDelPiloto(c: Almacenes, personaje: String): List<Int>? {
         if (personaje.isBlank()) return null
         heredarLlaveVieja(c, "piloto_evitar", personaje)
         return p(c).getString("piloto_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
     }
-    fun guardarEvitarAntesDelPiloto(c: Context, personaje: String, l: List<Int>?) {
+    fun guardarEvitarAntesDelPiloto(c: Almacenes, personaje: String, l: List<Int>?) {
         if (personaje.isBlank()) return
         val k = "piloto_evitar:" + personaje.lowercase()
         p(c).edit().apply { if (l == null) remove(k) else putString(k, l.joinToString(",")) }.apply()
     }
 
     /** La llave de antes de la v1.200 (sin nombre), si quedó con algo: pasa a la de [personaje] si esa está vacía. */
-    private fun heredarLlaveVieja(c: Context, llave: String, personaje: String) {
+    private fun heredarLlaveVieja(c: Almacenes, llave: String, personaje: String) {
         val x = p(c)
         val vieja = x.getString(llave, null) ?: return
         val k = llave + ":" + personaje.lowercase()
@@ -228,7 +230,7 @@ object Preferencias {
      * Las muertes por mapa son del personaje que caza (v1.200): con otro principal (otro perfil), se olvidan; lo demás aprendido (el
      * ritmo, la EXP, el botín y las pociones) corrige el cálculo, que ya cuenta al personaje, y se queda. true = las olvidó.
      */
-    fun duenoDeLaMemoria(c: Context, nombre: String): Boolean {
+    fun duenoDeLaMemoria(c: Almacenes, nombre: String): Boolean {
         if (nombre.isBlank()) return false
         val x = p(c)
         val antes = x.getString("ap_memoria_de", null)
@@ -244,13 +246,13 @@ object Preferencias {
      * misma llave desde la v1.200 (antes tenía una sola, sin nombre: al cambiar de perfil con un pase a medias, al principal nuevo se
      * le ponía lo que ignoraba el anterior). Si ese personaje vuelve como acompañante, se le devuelve igual.
      */
-    fun evitarAntesDelPase(c: Context, personaje: String, principal: Boolean = false): List<Int>? {
+    fun evitarAntesDelPase(c: Almacenes, personaje: String, principal: Boolean = false): List<Int>? {
         if (personaje.isBlank()) return null
         // La llave vieja era de la principal: solo ella la hereda.
         if (principal) heredarLlaveVieja(c, "pase_evitar", personaje)
         return p(c).getString("pase_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
     }
-    fun guardarEvitarAntesDelPase(c: Context, personaje: String, l: List<Int>?) {
+    fun guardarEvitarAntesDelPase(c: Almacenes, personaje: String, l: List<Int>?) {
         if (personaje.isBlank()) return
         val k = "pase_evitar:" + personaje.lowercase()
         p(c).edit().apply { if (l == null) remove(k) else putString(k,l.joinToString(",")) }.apply()
@@ -261,7 +263,7 @@ object Preferencias {
      * Si la app se cierra (o lo sueltas para jugarlo a mano) adentro, al volver se devuelve lo de antes.
      */
     data class PracaPendiente(val regreso: String, val config: String?, val desde: Long)
-    fun pracaPendiente(c: Context, personaje: String): PracaPendiente? {
+    fun pracaPendiente(c: Almacenes, personaje: String): PracaPendiente? {
         if (personaje.isBlank()) return null
         val t = p(c).getString("praca_pendiente:" + personaje.lowercase(), null) ?: return null
         return try {
@@ -269,7 +271,7 @@ object Preferencias {
             PracaPendiente(o.getString("regreso"), o.optString("config").takeIf { o.has("config") && !o.isNull("config") && it.isNotBlank() }, o.optLong("desde"))
         } catch (e: Exception) { null }
     }
-    fun guardarPracaPendiente(c: Context, personaje: String, v: PracaPendiente?) {
+    fun guardarPracaPendiente(c: Almacenes, personaje: String, v: PracaPendiente?) {
         if (personaje.isBlank()) return
         val k = "praca_pendiente:" + personaje.lowercase()
         p(c).edit().apply {
@@ -279,10 +281,10 @@ object Preferencias {
     }
 
     /** El botín de cada monstruo según el Codex del servidor (archivo aparte: son unos cientos de KB). */
-    private fun archivoCodex(c: Context) = java.io.File(c.filesDir, "codex-botin.json")
+    private fun archivoCodex(c: Almacenes) = java.io.File(c.carpeta, "codex-botin.json")
 
     /** Carga el Codex guardado (si no se cargó ya) para que los cálculos lo usen desde el arranque. */
-    fun cargarCodex(c: Context) {
+    fun cargarCodex(c: Almacenes) {
         if (roidle.nucleo.DropsDelServidor.cuantos > 0) return
         val t = try { archivoCodex(c).takeIf { it.exists() }?.readText() } catch (e: Exception) { null } ?: return
         val m = roidle.nucleo.DropsDelServidor.desdeTexto(t)
@@ -290,14 +292,14 @@ object Preferencias {
     }
 
     /** Guarda el Codex; devuelve si cambió contra lo guardado. */
-    fun guardarCodex(c: Context, texto: String): Boolean = try {
+    fun guardarCodex(c: Almacenes, texto: String): Boolean = try {
         val f = archivoCodex(c)
         val antes = if (f.exists()) f.readText() else null
         if (antes != texto) { f.writeText(texto); true } else false
     } catch (e: Exception) { true }
 
     /** Autopiloto: modo, reserva de zeny, tope de horas para que una compra se pague, memoria de mapas y piezas que no se pudo poner. */
-    fun cargarAutopiloto(c: Context) {
+    fun cargarAutopiloto(c: Almacenes) {
         val x = p(c)
         // v37: el automático pasa a ser lo normal (también para quien ya tenía «Me pregunta» guardado).
         if (!x.getBoolean("ap_v37", false)) x.edit().putString("ap_modo", Autopiloto.Modo.AUTO.name).putBoolean("ap_v37", true).apply()
@@ -363,9 +365,9 @@ object Preferencias {
     }
 
     /** Si para [personaje] elegiste tú «No seguir build» (no es lo mismo que no haber elegido nada). */
-    fun sinBuildPorTi(c: Context, personaje: String): Boolean = personaje.isNotBlank() && buildGuardada(c, personaje) == SIN_BUILD
+    fun sinBuildPorTi(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && buildGuardada(c, personaje) == SIN_BUILD
 
-    fun guardarAutopiloto(c: Context) {
+    fun guardarAutopiloto(c: Almacenes) {
         // Con «ap_v37»: un modo guardado ahora ya es el elegido con el automático por omisión (v1.206). Sin la marca, la primera carga
         // lo pasaba a Automático (la prueba de la v1.204 lo vio: «Me pregunta» guardado volvía como Automático).
         p(c).edit().putString("ap_modo", Autopiloto.modo.name).putBoolean("ap_v37", true).putLong("ap_reserva", Autopiloto.reserva)
@@ -374,10 +376,10 @@ object Preferencias {
     }
 
     /** Lo medido en el juego de cada personaje (v1.193; [roidle.nucleo.MedidorDeCombate]). */
-    fun medidor(c: Context, nombre: String): String? = p(c).getString("medidor_" + nombre.lowercase(), null)
-    fun guardarMedidor(c: Context, nombre: String, texto: String) { if (nombre.isNotBlank()) p(c).edit().putString("medidor_" + nombre.lowercase(), texto).apply() }
+    fun medidor(c: Almacenes, nombre: String): String? = p(c).getString("medidor_" + nombre.lowercase(), null)
+    fun guardarMedidor(c: Almacenes, nombre: String, texto: String) { if (nombre.isNotBlank()) p(c).edit().putString("medidor_" + nombre.lowercase(), texto).apply() }
 
-    fun guardarMemoria(c: Context) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }
+    fun guardarMemoria(c: Almacenes) { p(c).edit().putString("ap_memoria", Autopiloto.memoria.aTexto()).apply() }
 
     /**
      * Quién se está jugando a mano en el navegador (la app no lo reconecta): el nombre de la principal (vacío = la
@@ -387,46 +389,46 @@ object Preferencias {
         val nadie: Boolean get() = principal.isBlank() && acompanantes.isEmpty()
     }
     /** Las probabilidades de refino que dio el servidor (objeto:refino=tasa), para no planear lo que no es seguro. */
-    fun tasasRefino(c: Context): String? = p(c).getString("tasas_refino", null)
-    fun guardarTasasRefino(c: Context, t: String) { p(c).edit().putString("tasas_refino", t).apply() }
+    fun tasasRefino(c: Almacenes): String? = p(c).getString("tasas_refino", null)
+    fun guardarTasasRefino(c: Almacenes, t: String) { p(c).edit().putString("tasas_refino", t).apply() }
 
     /** Praças de EXP y Zeny: entrar solas cuando haya tiempo libre hoy (por omisión, sí). */
-    fun usarPracas(c: Context): Boolean = p(c).getBoolean("usar_pracas", true)
-    fun guardarUsarPracas(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_pracas", v).apply() }
+    fun usarPracas(c: Almacenes): Boolean = p(c).getBoolean("usar_pracas", true)
+    fun guardarUsarPracas(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("usar_pracas", v).apply() }
 
     /** La Torre sem Fim (v1.222): subir sola la subida gratis de cada día (v1.249; antes, de cada semana) con los 4 (por omisión, sí; nunca paga). */
-    fun usarTorre(c: Context): Boolean = p(c).getBoolean("usar_torre", true)
-    fun guardarUsarTorre(c: Context, v: Boolean) { p(c).edit().putBoolean("usar_torre", v).apply() }
+    fun usarTorre(c: Almacenes): Boolean = p(c).getBoolean("usar_torre", true)
+    fun guardarUsarTorre(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("usar_torre", v).apply() }
 
     /**
      * Las misiones que el piloto toma solo (v1.275, [roidle.nucleo.PlanDeMisiones]): la Historia, el Prólogo, los contratos del tablero y las
      * misiones de habilidad que puede hacer (por omisión, sí). Apagado, solo lo que eliges tú (y los cursos del Eden y la prueba de clase).
      */
-    fun misionesSolas(c: Context): Boolean = p(c).getBoolean("misiones_solas", true)
-    fun guardarMisionesSolas(c: Context, v: Boolean) { p(c).edit().putBoolean("misiones_solas", v).apply() }
+    fun misionesSolas(c: Almacenes): Boolean = p(c).getBoolean("misiones_solas", true)
+    fun guardarMisionesSolas(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("misiones_solas", v).apply() }
     /**
      * El día (o la semana) de la Torre ya hecho (`Torre.periodo`): tras reiniciarse, la app no vuelve a Alberta hasta el día siguiente. La
      * clave sigue siendo la de la semana (v1.222): el número del día y el de la semana no se confunden.
      */
-    fun torrePeriodo(c: Context): Long = p(c).getLong("torre_semana", Long.MIN_VALUE)
-    fun guardarTorrePeriodo(c: Context, v: Long) { p(c).edit().putLong("torre_semana", v).apply() }
+    fun torrePeriodo(c: Almacenes): Long = p(c).getLong("torre_semana", Long.MIN_VALUE)
+    fun guardarTorrePeriodo(c: Almacenes, v: Long) { p(c).edit().putLong("torre_semana", v).apply() }
 
     /** Álbum de Cartas: registrar solas las comunes que falten y reclamar los hitos (por omisión, sí). */
-    fun albumAutomatico(c: Context): Boolean = p(c).getBoolean("album_automatico", true)
-    fun guardarAlbumAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("album_automatico", v).apply() }
+    fun albumAutomatico(c: Almacenes): Boolean = p(c).getBoolean("album_automatico", true)
+    fun guardarAlbumAutomatico(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("album_automatico", v).apply() }
 
     /** Guardar en el armazém de la Kafra el sobrante del refino y lo que se guarda sin usarse (v1.207; encendido de entrada). */
-    fun armazemAutomatico(c: Context): Boolean = p(c).getBoolean("armazem_automatico", true)
-    fun guardarArmazemAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("armazem_automatico", v).apply() }
+    fun armazemAutomatico(c: Almacenes): Boolean = p(c).getBoolean("armazem_automatico", true)
+    fun guardarArmazemAutomatico(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("armazem_automatico", v).apply() }
     /** La Culinária: comer las comidas de atributo de su build y cocinarlas con lo que lleva (v1.209; encendido de entrada). */
-    fun culinariaAutomatica(c: Context): Boolean = p(c).getBoolean("culinaria_automatica", true)
-    fun guardarCulinariaAutomatica(c: Context, v: Boolean) { p(c).edit().putBoolean("culinaria_automatica", v).apply() }
+    fun culinariaAutomatica(c: Almacenes): Boolean = p(c).getBoolean("culinaria_automatica", true)
+    fun guardarCulinariaAutomatica(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("culinaria_automatica", v).apply() }
     /** Subirse solo al Peco Peco cuando conviene (v1.279; encendido de entrada). */
-    fun montarSolo(c: Context): Boolean = p(c).getBoolean("montar_solo", true)
-    fun guardarMontarSolo(c: Context, v: Boolean) { p(c).edit().putBoolean("montar_solo", v).apply() }
+    fun montarSolo(c: Almacenes): Boolean = p(c).getBoolean("montar_solo", true)
+    fun guardarMontarSolo(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("montar_solo", v).apply() }
     /** Gastar solos los puntos del Codex en los atributos que sirven al papel de cada personaje (v1.182; por omisión, sí). */
-    fun codexAutomatico(c: Context): Boolean = p(c).getBoolean("codex_automatico", true)
-    fun guardarCodexAutomatico(c: Context, v: Boolean) { p(c).edit().putBoolean("codex_automatico", v).apply() }
+    fun codexAutomatico(c: Almacenes): Boolean = p(c).getBoolean("codex_automatico", true)
+    fun guardarCodexAutomatico(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("codex_automatico", v).apply() }
 
     // ── Lo que hace solo cada uno (v1.281) ───────────────────────────────────────────────────────────
 
@@ -436,14 +438,14 @@ object Preferencias {
      */
     @Volatile var apagadasCache: Map<String, Set<String>>? = null
         private set
-    private fun apagadas(c: Context?): Map<String, Set<String>> = apagadasCache
+    private fun apagadas(c: Almacenes?): Map<String, Set<String>> = apagadasCache
         ?: c?.let { roidle.nucleo.LoQueHaceCadaUno.leer(p(it).getString("lo_de_cada_uno", null)).also { m -> apagadasCache = m } }.orEmpty()
     /** Lo que apagaste a [nombre] en su ficha (vacío = hace todo lo que está encendido en Ajustes). */
-    fun apagadasDe(c: Context?, nombre: String): Set<String> = apagadas(c)[roidle.nucleo.LoQueHaceCadaUno.clave(nombre)].orEmpty()
+    fun apagadasDe(c: Almacenes?, nombre: String): Set<String> = apagadas(c)[roidle.nucleo.LoQueHaceCadaUno.clave(nombre)].orEmpty()
     /** Todo lo apagado por personaje (para decir debajo de cada interruptor de Ajustes a quién se le apagó). */
-    fun apagadasDeTodos(c: Context?): Map<String, Set<String>> = apagadas(c)
+    fun apagadasDeTodos(c: Almacenes?): Map<String, Set<String>> = apagadas(c)
     /** Enciende ([hacer]) o apaga [parte] solo para [nombre]. */
-    @Synchronized fun guardarDeCadaUno(c: Context, nombre: String, parte: String, hacer: Boolean) {
+    @Synchronized fun guardarDeCadaUno(c: Almacenes, nombre: String, parte: String, hacer: Boolean) {
         val m = roidle.nucleo.LoQueHaceCadaUno.cambiar(apagadas(c), nombre, parte, hacer)
         p(c).edit().putString("lo_de_cada_uno", roidle.nucleo.LoQueHaceCadaUno.escribir(m)).apply()
         apagadasCache = m
@@ -461,21 +463,21 @@ object Preferencias {
     // ── Actualizaciones de la app (v1.204) ───────────────────────────────────────────────────────────
 
     /** «Actualizar sola»: bajar cada versión nueva apenas sale e instalarla en un momento tranquilo (por omisión, sí). */
-    fun actualizarSola(c: Context): Boolean = p(c).getBoolean("actualizar_sola", true)
-    fun guardarActualizarSola(c: Context, v: Boolean) { p(c).edit().putBoolean("actualizar_sola", v).apply() }
+    fun actualizarSola(c: Almacenes): Boolean = p(c).getBoolean("actualizar_sola", true)
+    fun guardarActualizarSola(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("actualizar_sola", v).apply() }
 
     /** El APK de Releases que se bajó y no servía para instalarlo encima (su id y por qué): no se vuelve a bajar solo (v1.211). */
-    fun apkRechazado(c: Context): Pair<Long, String>? = p(c).let { x ->
+    fun apkRechazado(c: Almacenes): Pair<Long, String>? = p(c).let { x ->
         x.getLong("apk_rechazado", 0L).takeIf { it != 0L }?.let { it to x.getString("apk_rechazado_motivo", "").orEmpty() }
     }
-    fun guardarApkRechazado(c: Context, id: Long, motivo: String) {
+    fun guardarApkRechazado(c: Almacenes, id: Long, motivo: String) {
         p(c).edit().putLong("apk_rechazado", id).putString("apk_rechazado_motivo", motivo).apply()
     }
 
     /** La versión que se instaló con el bot conectado (0 = ninguna) y cuándo: al estar, se vuelve a conectar sola. */
-    fun reanudar(c: Context): Pair<Int, Long> = p(c).let { it.getInt("reanudar_version", 0) to it.getLong("reanudar_en", 0L) }
+    fun reanudar(c: Almacenes): Pair<Int, Long> = p(c).let { it.getInt("reanudar_version", 0) to it.getLong("reanudar_en", 0L) }
     /** Se escribe ya (commit): enseguida Android cierra la app para instalar la versión nueva. */
-    fun guardarReanudar(c: Context, version: Int) {
+    fun guardarReanudar(c: Almacenes, version: Int) {
         p(c).edit().putInt("reanudar_version", version).putLong("reanudar_en", System.currentTimeMillis()).commit()
     }
 
@@ -483,11 +485,11 @@ object Preferencias {
      * Cómo arrancaste la app la última vez: con «líder en navegador» (el nombre del líder y las cuentas elegidas) o con
      * la principal (null). Para que «Volver al automático» con la app parada arranque igual que antes.
      */
-    fun modoExterno(c: Context): Pair<String, Set<Int>>? = p(c).let { x ->
+    fun modoExterno(c: Almacenes): Pair<String, Set<Int>>? = p(c).let { x ->
         x.getString("externo_lider", "")!!.takeIf { it.isNotBlank() }
             ?.let { it to x.getString("externo_ranuras", "")!!.split(',').mapNotNull { r -> r.trim().toIntOrNull() }.toSet() }
     }
-    fun guardarModoExterno(c: Context, lider: String, ranuras: Set<Int>) {
+    fun guardarModoExterno(c: Almacenes, lider: String, ranuras: Set<Int>) {
         p(c).edit().putString("externo_lider", lider).putString("externo_ranuras", ranuras.sorted().joinToString(",")).apply()
     }
 
@@ -495,13 +497,13 @@ object Preferencias {
      * El nombre del acompañante de [ranura] al soltarlo para jugarlo a mano. La ranura puede estar guardada con número o vacía (el
      * personaje se elige por su lugar): sin esto, al soltarlo su nombre dejaba de figurar entre los tuyos y el líder lo sacaba del grupo.
      */
-    fun nombreAMano(c: Context, ranura: Int): String = p(c).getString("a_mano_nombre_$ranura", "")!!
-    fun guardarNombreAMano(c: Context, ranura: Int, nombre: String) { p(c).edit().putString("a_mano_nombre_$ranura", nombre.trim()).apply() }
+    fun nombreAMano(c: Almacenes, ranura: Int): String = p(c).getString("a_mano_nombre_$ranura", "")!!
+    fun guardarNombreAMano(c: Almacenes, ranura: Int, nombre: String) { p(c).edit().putString("a_mano_nombre_$ranura", nombre.trim()).apply() }
 
-    fun aMano(c: Context): AMano = p(c).let { x ->
+    fun aMano(c: Almacenes): AMano = p(c).let { x ->
         AMano(x.getString("a_mano_principal", "")!!, x.getString("a_mano_acompanantes", "")!!.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet())
     }
-    fun guardarAMano(c: Context, m: AMano) {
+    fun guardarAMano(c: Almacenes, m: AMano) {
         p(c).edit().putString("a_mano_principal", m.principal).putString("a_mano_acompanantes", m.acompanantes.sorted().joinToString(",")).apply()
     }
 
@@ -521,7 +523,7 @@ object Preferencias {
     }
 
     /** Lo de antes de la v1.292 (Cómo juegan tus cuentas, Tu grupo), tal como se guardó: para pasarlo a [reparto] una vez. */
-    private fun grupoDeAntes(c: Context): Grupo = p(c).let { x ->
+    private fun grupoDeAntes(c: Almacenes): Grupo = p(c).let { x ->
         Grupo(x.getBoolean("g_activo", false), x.getString("g_lider", "")!!, x.getString("g_otros", "")!!, x.getBoolean("g_exp", true), x.getBoolean("g_botin", true),
             x.getInt("g_diferencia", 0).takeIf { it > 0 }, x.getBoolean("g_independientes", false), x.getString("g_nombre", "")!!)
     }
@@ -552,7 +554,7 @@ object Preferencias {
         val x = p(c)
         val cuentas = Credenciales.lugaresGuardados(c)
         if (!x.contains("g_activo") && cuentas.all { it == 0 }) return roidle.nucleo.TusGrupos.Reparto()
-        val g = grupoDeAntes(c)
+        val g = grupoDeAntes(c.almacenes)
         val nombres = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { Credenciales.cuenta(c, it).personaje }
         val suya = listOf(false) + (0 until roidle.nucleo.TusGrupos.CUENTAS - 1).map { Credenciales.porSuCuenta(c, it) }
         return roidle.nucleo.TusGrupos.desdeAntes(g.activo, g.independientes, g.lider, nombres, suya, g.nombre, g.expRepartida, g.botinComun)
@@ -566,7 +568,7 @@ object Preferencias {
     }
 
     /** Lo de todos los grupos (los otros personajes tuyos, la diferencia de nivel para entrar). */
-    fun guardarDeTodosLosGrupos(c: Context, otros: String, diferenciaEntrada: Int?) {
+    fun guardarDeTodosLosGrupos(c: Almacenes, otros: String, diferenciaEntrada: Int?) {
         p(c).edit().putString("g_otros", otros).putInt("g_diferencia", diferenciaEntrada ?: 0).apply()
     }
 
@@ -575,7 +577,7 @@ object Preferencias {
     /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). */
     @Volatile var botinComunCache = true
 
-    fun guardarGrupo(c: Context, g: Grupo) {
+    fun guardarGrupo(c: Almacenes, g: Grupo) {
         p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).putBoolean("g_botin", g.botinComun).putInt("g_diferencia", g.diferenciaEntrada ?: 0)
             .putBoolean("g_independientes", g.independientes).putString("g_nombre", roidle.nucleo.NombreDelGrupo.limpio(g.nombre)).apply()
     }

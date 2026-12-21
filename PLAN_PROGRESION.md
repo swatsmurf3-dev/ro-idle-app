@@ -970,21 +970,28 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
 - **La memoria** (medida el 21-dic): los datos del juego (`juego.json`) ocupan 6 MB cargados y la traducción oficial 11 MB, unos 20 MB en
   total. Falta lo de Java y lo de las 4 conexiones: se mide en la 11.2.
 
-### 11.1 La caza sin Android
+### 11.1 La caza sin Android · en curso: v1.307, el módulo `caza/`, la conexión y lo guardado
 
 - *Qué:* pasar la caza a un módulo nuevo, `caza/`, de Kotlin puro como `nucleo/` (con `includeBuild`). Se mueven `ServicioCaza`,
-  `Autopiloto`, `Acompanante`, `Registro` y `RedOkHttp`. En la app quedan la pantalla, lo guardado y el servicio de Android, reducido a lo
-  que arranca la caza.
+  `Autopiloto`, `Acompanante`, `Registro`, `Preferencias` y `RedOkHttp`. En la app quedan la pantalla, tus cuentas (cifradas por Android)
+  y el servicio de Android, reducido a lo que arranca la caza.
 - *Por qué:* el servidor tiene que cazar igual que el celular, no con una copia que se separe. Además, así la caza se compila y se prueba en
   las sesiones de Claude; hoy solo en «Pruebas».
 - *Cómo:*
   - lo de Android pasa por cuatro piezas que la caza pide y cada lado da a su manera: `Guardado` (lo de `Preferencias`), `Reloj`, `Avisos` y
     `Despierto` (el wake lock en el celular; nada en el servidor);
-  - por partes, una versión por bloque: la conexión y las sesiones; el autopiloto; las misiones y el pase; la tienda, el refino y el armazém;
-    la Torre;
+  - por partes. El servicio, el registro, el autopiloto y lo guardado se usan en círculo (el registro y el autopiloto le preguntan al
+    servicio; lo guardado lee y escribe el autopiloto), así que no se mudan de a uno: primero todo pasa a las piezas, todavía dentro de la
+    app, y al final se mudan juntos:
+    - ✓ v1.307: el módulo `caza/` (con sus pruebas en «Pruebas»), la conexión con el juego (`RedOkHttp`) y lo guardado (`Guardado` y
+      `Almacenes`: 92 de las 99 funciones de `Preferencias`; en el servidor, `AlmacenesEnArchivos`);
+    - tus cuentas (`Credenciales`) y el reloj, con sus piezas; el registro, el autopiloto y los acompañantes, sin Android;
+    - el servicio partido en dos: la caza, sin Android, y lo de Android (la notificación, `Despierto`, arrancar y parar);
+    - la mudanza a `caza/`;
   - cada versión deja la app igual que antes, porque los teléfonos se actualizan solos desde Releases.
 - *Cómo se comprueba:* las pruebas de la app («Pruebas», con Robolectric) siguen en verde sin tocarlas. Las de la caza corren aquí con una
-  red de mentira: desde las pruebas no se conecta ninguna cuenta.
+  red de mentira: desde las pruebas no se conecta ninguna cuenta. Desde la v1.307, también la app se compila y se prueba en las sesiones de
+  Claude (con el SDK de Android, ver `CLAUDE.md`).
 - Es la parte grande: varias versiones.
 
 ### 11.2 El programa del servidor

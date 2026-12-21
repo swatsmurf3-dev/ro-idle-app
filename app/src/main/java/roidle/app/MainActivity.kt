@@ -1,5 +1,6 @@
 package roidle.app
 
+import roidle.caza.BuildConfigLite
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
