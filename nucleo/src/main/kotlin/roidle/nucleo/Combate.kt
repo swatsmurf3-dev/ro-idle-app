@@ -552,6 +552,11 @@ data class Luchador(
             // Por si acaso llegara al revés (izquierda sin arma), se comprueba: quitada el arma tiene que quedar algo
             // parecido al ATK que dan tus atributos.
             val izquierda = sv("ATK")
+            // Sin la del servidor (o con una de menos de 100 ms, que se descarta), la de su ficha (v1.316, [FichaDelJuego]): trae el
+            // equipo, las pociones y los buffs como la del servidor, que la estimación por AGI y DES no. Con el mismo tope que lo demás
+            // ([AjustesDelJuego.AMOTION_MINIMA_MS]); la fuente lo dice, para que la Rapidez no se cuente dos veces ([Maestrias]).
+            val amotionServidor = sv("ASPD")?.takeIf { it in 100..2000 }
+            val amotionFicha = sv(FichaDelJuego.PARAMETRO_ASPD)?.takeIf { it in 50..2000 }?.coerceAtLeast(AjustesDelJuego.AMOTION_MINIMA_MS)
             val conArma = izquierda != null && izquierda - armaEst >= atkStatusEst * 0.6
             return Luchador(
                 nivel = nivel, atributos = atr, hpMax = max(1, hpMax),
@@ -569,9 +574,10 @@ data class Luchador(
                 hitDelServidor = sv("HIT") != null,
                 flee = sv("FLEE") ?: (nivelPorEsquiva(nivel) + s.agi + if (sumarEquipo) ef.flee else 0),
                 criticoPct = sv("Crítico")?.toDouble() ?: (criticoEstimado(s.luk, if (sumarEquipo) ef.crit else 0.0) * if (tipo == "Katar") 2 else 1),
-                amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
+                amotionMs = amotionServidor ?: amotionFicha ?: amotionEst,
                 aDistancia = distancia,
-                fuente = (if (delServidor) "servidor" else "estimado") + if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "",
+                fuente = (if (delServidor) "servidor" else "estimado") + (if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "") +
+                    (if (amotionServidor == null && amotionFicha != null) FichaDelJuego.FUENTE else ""),
                 matkMin = sv("MATK mín") ?: matkConEquipo(s.int + (s.int / 7) * (s.int / 7), ef, sumarEquipo),
                 matkMax = sv("MATK máx") ?: matkConEquipo(s.int + (s.int / 5) * (s.int / 5), ef, sumarEquipo),
                 clase = clase,

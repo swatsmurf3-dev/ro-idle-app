@@ -176,6 +176,12 @@ class Sesion(
     private var entradaAlMapa = 0L
     private var reintentarEn = 0L
     private var intentos = 0
+    /** El último aviso de reinicio del servidor y cuándo llegó (v1.316, [AvisoDeReinicio]); el plan de la vuelta en curso. */
+    private var avisoReinicio: AvisoDeReinicio? = null
+    private var avisoReinicioEn = 0L
+    private var planDeVuelta: AvisoDeReinicio.Plan? = null
+    /** Cuándo se pidió la ficha del servidor (v1.316); 0 = en esta conexión, todavía no. */
+    private var fichaPedidaEn = 0L
     private var cazandoDesde = 0L
 
     // Cuentas del mapa
@@ -1912,6 +1918,7 @@ class Sesion(
         this.cuenta = cuenta
         this.config = config
         intentos = 0
+        planDeVuelta = null
         creacionMandada = false; creacionTerminada = false
         abates = 0; abatesPropios = 0; abatesCompartidos = 0
         combateObservado.limpiar()
@@ -2175,6 +2182,11 @@ class Sesion(
                 if (estableHace >= 90_000 && presencia.tocaPedir(ahora)) { presencia.pedida(ahora); enviar(Recogidas.pedirPresenca()) }
                 if (estableHace >= 120_000 && eventosDelJuego.tocaPedir(ahora)) { eventosDelJuego.pedido(ahora); enviar(EventoDelJuego.pedirEstado()) }
                 if (estableHace >= 150_000 && navidad.tocaPedir(ahora)) { navidad.pedido(ahora); enviar(NatalDeLutie.pedirEstado()) }
+                // La ficha que calcula el servidor (v1.316, [FichaDelJuego]): a los 75 s de red estable y cada 30 min, para comparar con lo que
+                // calcula la app y tener su velocidad de ataque.
+                if (estableHace >= 75_000 && !enMandado && (fichaPedidaEn == 0L || ahora - fichaPedidaEn >= FichaDelJuego.CADA_MS)) {
+                    fichaPedidaEn = ahora; enviar(FichaDelJuego.pedir())
+                }
                 if (quiereCodex && !codexRecibido && codexIntentos < 3 && ahora - cazandoDesde > 15_000 && ahora - codexPedidoEn > 60_000) pedirCodex()
                 // El catálogo de mapas: si no llegó, se vuelve a pedir (cada 30 s, desde los 10 s en el mapa).
                 if (mapasDelCatalogo == 0 && ahora - cazandoDesde > 10_000 && ahora - ultimoPedidoDeCatalogo > 30_000) {
@@ -2774,6 +2786,8 @@ class Sesion(
                 it.pracas?.let { l -> pracas = l; pracasConocidas = l; pracasEn = ahora }
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size
+                // Lo que midió el juego de tu caza en cada mapa (v1.316): lo usa la elección de mapa de quien caza solo.
+                CazaMedida.guardar(miNombre, it.medida)
                 alEvento(Evento.CatalogoListo(it))
             }
             Id.ZC_ITEM_PICKUP_ACK7, Id.ZC_ITEM_PICKUP_ACK8 -> {
@@ -2895,7 +2909,21 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_CONFIG -> json("Config del juego", p)
             Id.ZC_RAGIDLE_RELATORIO_OFFLINE -> json("Reporte offline", p)
-            Id.ZC_RAGIDLE_REINICIO -> json("Aviso de reinicio", p)
+            FichaDelJuego.ZC -> FichaDelJuego.leer(Leer.json(p))?.let { f ->
+                FichaDelJuego.guardar(miNombre, f)
+                // La velocidad de ataque de la ficha, para cuando el servidor no la da en ZC_STATUS ([Luchador.armar]).
+                f.amotionMs?.let { alEvento(Evento.Parametro(FichaDelJuego.PARAMETRO_ASPD, it.toLong())) }
+            }
+            Id.ZC_RAGIDLE_REINICIO -> {
+                val texto = Leer.json(p)
+                alEvento(Evento.Json("Aviso de reinicio", texto))
+                // v1.316: el servidor dice cuándo vuelve y cada cuánto probar; si la conexión se cae mientras vale, se sigue su plan.
+                AvisoDeReinicio.leer(texto)?.let {
+                    avisoReinicio = it; avisoReinicioEn = ahora
+                    linea("El juego avisa que se va a reiniciar: al caerse la conexión vuelvo a probar a los ${Textos.duracion(it.volverEnMs / 1000)} y " +
+                        "después cada ${Textos.duracion(it.probarCadaMs / 1000)}, como el cliente del juego.")
+                } ?: linea("Llegó: Aviso de reinicio (${texto.length} caracteres).")
+            }
             else -> if (mandado?.enTienda == true && rarosEnTienda.add(p.id)) linea("Tienda: el servidor mandó 0x%04x (%d bytes), que la app no maneja.".format(p.id, p.datos.size)) // los demás no hacen falta para cazar
         }
     }
@@ -4176,6 +4204,8 @@ class Sesion(
         // conexión a otra, y antes lo pedía una sola vez en toda su vida: tras una reconexión (el Server Save de cada día, por ejemplo) se
         // quedaba con las probabilidades de antes aunque cambiaran los eventos, y tres pedidos sin respuesta la dejaban sin pedirlo más.
         codexRecibido = false; codexIntentos = 0; codexPedidoEn = 0L
+        // La ficha del servidor también (v1.316).
+        fichaPedidaEn = 0L
         // El sobre del correo vuelve a llegar al entrar (v1.211).
         buzon.alReconectar()
         // La cocina en curso no sigue en otra conexión (su resultado se pierde; la mochila llega de nuevo al entrar).
@@ -4198,10 +4228,15 @@ class Sesion(
             alEvento(Evento.Detenida(motivo))
             return
         }
-        val espera = ESPERAS[minOf(intentos, ESPERAS.lastIndex)]
+        // El reinicio que avisó el servidor (v1.316): su plan de la vuelta, en vez de la espera de siempre (que llega a 2 min).
+        val plan = planDeVuelta?.takeIf { ahora <= it.hasta }
+            ?: avisoReinicio?.takeIf { it.vale(avisoReinicioEn, ahora) }?.plan(ahora)?.also { planDeVuelta = it; avisoReinicio = null }
+        val enPlan = plan?.let { p -> if (ahora < p.primero) p.primero else p.siguiente(ahora, (Math.random() * AvisoDeReinicio.AZAR_MS).toLong()) }
+        if (enPlan == null) planDeVuelta = null
+        val espera = enPlan?.let { it - ahora } ?: ESPERAS[minOf(intentos, ESPERAS.lastIndex)]
         intentos++
         reintentarEn = ahora + espera
-        linea("Reintento en ${Textos.duracion(espera / 1000)} (intento $intentos).")
+        linea("Reintento en ${Textos.duracion(espera / 1000)} (intento $intentos" + (if (enPlan != null) ", el plan del reinicio del juego" else "") + ").")
         cambiarPaso(Paso.ESPERANDO)
         // Creando (v1.260): por qué se cortó y cuándo vuelve, para que no parezca trabada.
         if (creando != null) alEvento(Evento.Creando("Reintento en ${Textos.duracion(espera / 1000)} (${intentos + 1}.º intento de 3): " +

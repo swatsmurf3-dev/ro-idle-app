@@ -236,7 +236,7 @@ object Maestrias {
         // «servidor · arma de referencia» también viene del servidor. Ya trae el buff si tarda 200 milésimas menos que sin él (la Rapidez
         // quita 300): con la montura y el equipo en la cuenta (v1.243; antes, el 80 % de lo de a pie, y montado sin la Maestría de
         // Caballería la Rapidez se contaba dos veces).
-        val yaRapido = yo.fuente.startsWith("servidor") && amotion.toLong() * 1000 <= sinBuff.toLong() * (conMontura.tasaDelRetraso - 200)
+        val yaRapido = (yo.fuente.startsWith("servidor") || FichaDelJuego.FUENTE in yo.fuente) && amotion.toLong() * 1000 <= sinBuff.toLong() * (conMontura.tasaDelRetraso - 200)
         val acelera = (nv(RAPIDEZ_DOS_MANOS) > 0 && RAPIDEZ_DOS_MANOS in usaElBot && arma == "2hSword") ||
             (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot && arma in CON_HACHA_O_MAZA)
         if (acelera && !yaRapido) {

@@ -33,6 +33,8 @@ class Catalogo(
     val mapaActual: String?,
     /** Las praças (EXP, Zeny, MVP) con el tiempo de hoy y si se puede entrar; null si el servidor no las mandó. */
     val pracas: List<Praca>? = null,
+    /** Lo que el servidor midió de la caza de este personaje en cada mapa (v1.316); null si no vino. */
+    val medida: CazaMedida? = null,
 ) {
     fun tasaExp(diferencia: Int): Int {
         if (expTasas.isEmpty()) return 100
@@ -76,7 +78,9 @@ class ArmadorDeCatalogo {
             var nivel: Int? = null
             var actual: String? = null
             var pracas: List<Praca>? = null
+            var bloqueMedida: JSONObject? = null
             for (j in partes) {
+                j.optJSONObject("cacaMedida")?.let { bloqueMedida = it }
                 Praca.leer(j.optJSONArray("pracas"))?.let { pracas = it }
                 j.optJSONObject("taxaDeExpPorDiferenca")?.let { t ->
                     desde = t.optInt("de")
@@ -104,7 +108,9 @@ class ArmadorDeCatalogo {
                     )
                 }
             }
-            return Catalogo(mapas.distinctBy { it.id }, desde, tasas, jugadores, nivel, actual, pracas)
+            // El sello de cada mapa va en el orden de todos los mapas de las partes, como los junta el cliente (antes de quitar repetidos).
+            val medida = CazaMedida.leer(bloqueMedida, mapas.map { it.id })
+            return Catalogo(mapas.distinctBy { it.id }, desde, tasas, jugadores, nivel, actual, pracas, medida)
         }
     }
 }

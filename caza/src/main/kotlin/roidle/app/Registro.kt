@@ -1383,7 +1383,9 @@ object Registro {
             }
             is Evento.Bot -> {
                 val b = tr.bot(e.estado)
-                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, bonosTemporales = b.bonosTemporales ?: it.bonosTemporales) } ?: b)
+                    // Los bonos de EXP por tiempo (v1.316) solo vienen con el contexto: sin él, los de antes.
+                    else if (b.bonosTemporales == null && bot?.bonosTemporales != null) b.copy(bonosTemporales = bot?.bonosTemporales) else b
                 b.config?.let {
                     config = it
                     if (configOriginal == null) configOriginal = it
@@ -1527,6 +1529,13 @@ object Registro {
         Autopiloto.planesEquipo[nombrePersonaje]?.notas?.take(if (detallado) 6 else 2)?.forEach { appendLine("Progresión equipo: $it") }
         val l = luchador()
         l?.let { appendLine("Combate: ${it.armaTipo} · ATQ ${it.atkStatus} atributos + ${it.atkArma} arma + ${it.atkRefino} refino (el servidor manda ${parametros["ATK"] ?: "?"} + ${parametros["ATK arma"] ?: "?"}) · HIT ${it.hit} · ASPD ${it.aspd} · SP ${roidle.nucleo.LecturaCombate.recurso(parametros["SP"],parametros["SP máximo"])}") }
+        // La ficha del juego (v1.316, 4095/4079): en qué difiere de lo que calcula la app (golpes por segundo, HIT, FLEE, crítico y atributos).
+        (listOf(nombrePersonaje to luchadorSinAjuste()) + Acompanantes.conectados().map { it.nombre to it.luchadorSinAjuste(datos) }).forEach { (n, yo) ->
+            val f = roidle.nucleo.FichaDelJuego.de(n) ?: return@forEach
+            if (n.isBlank() || yo == null) return@forEach
+            val d = f.diferencias(yo)
+            appendLine("Ficha del juego · $n: " + if (d.isEmpty()) "coincide con lo que calcula la app" else d.joinToString(" · "))
+        }
         val aprendidas = skills.filter { it.nivel > 0 }
         if (aprendidas.isNotEmpty()) appendLine("Aprendidas: " + aprendidas.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
         // v1.185: las aprendidas que no sirven con el arma de ahora (solo se avisa: el reset cuesta 1.000.000 de zeny o un voto).

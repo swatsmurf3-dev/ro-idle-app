@@ -1698,8 +1698,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val pocion = roidle.nucleo.Pociones.de(cfg?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
         val hab = a.habilidades(d)
         val sp = a.spMax()
-        val porExp = roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys,
-            roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), yo.nivel), roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente")))
+        val baseSirve = roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), yo.nivel)
+        val claseSirve = roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente"))
+        // También con un bono de EXP por tiempo que dice su bot del juego (v1.316).
+        val porExp = roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys, baseSirve, claseSirve) ||
+            roidle.nucleo.BonosDelJuego.quiereExp(a.bot?.bonosTemporales, baseSirve, claseSirve)
         val misiones = a.misiones
         val ahora = System.currentTimeMillis()
         val vetados = c.mapasVetados.filterValues { it > ahora }.keys.toSet()
@@ -1743,8 +1746,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val aquiCaza = aqui.isNotBlank() && Registro.esMapaDeCaza(aqui) == true
         val mapas = (roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat) + listOfNotNull(aqui.takeIf { aquiCaza })).distinct()
             .filter { it !in vetados && Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) }
+        // Con lo que midió el juego de su caza en cada mapa (v1.316), como la principal sola.
+        val medida = roidle.nucleo.CazaMedida.de(c.a.nombre)
         val rends = mapas.mapNotNull { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat, evitar, pocion, cal, null, hab, sp) }
             .filter { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
+            .map { roidle.nucleo.CazaMedida.ajustar(it, medida?.paraElegir(it.mapa)) }
         fun jornadaHora(r: roidle.nucleo.Rendimiento): Double {
             val spawn = d.mapas[r.mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruo(id, r.mapa)?.let { it to n } }
             return roidle.nucleo.Jornada.expHora(jornada[r.mapa], r.abatesHora, roidle.nucleo.Jornada.partes(spawn, evitar))
@@ -1764,6 +1770,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val extra = listOfNotNull(
             if (porExp) "por la EXP: tiene un bono de EXP para aprovechar" else null,
             jornada[dec.mapa]?.let { roidle.nucleo.Jornada.texto(it) },
+            medida?.paraElegir(dec.mapa)?.let { "con lo que midió el juego: ${it.minutos.toInt()} min" },
             otros[dec.mapa]?.takeIf { it > 0 }?.let { "con $it de tus personajes ahí" },
             if (urgente && !aquiCaza) "estaba fuera de un mapa de caza" else null,
         )
@@ -4885,6 +4892,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             else -> null
         }
         if (global != null) { Autopiloto.estadoForja = global; forjaUsa.clear(); forjaFalta.clear(); return }
+        // Un evento del juego de drop o de reaparición (v1.316): se sigue cazando mientras dura; el refino espera.
+        roidle.nucleo.BonosDelJuego.texto(eventosDelJuego())?.let { Autopiloto.estadoForja = "Espera: con $it sigo cazando mientras dure."; return }
         // En el grupo de otro líder, solo la principal espera (él decide el mapa); los acompañantes refinan igual (v1.278: antes nadie).
         val principalEnOtroGrupo = conPrincipal && Registro.grupoMiembro
         val ahora = System.currentTimeMillis()
@@ -5038,6 +5047,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         return listOfNotNull("última visita ${hace(visita)}: $ultima", adentro).joinToString(" · ")
     }
 
+    /** Los eventos del juego de drop o de reaparición que se ven puestos en cualquiera de tus personajes (v1.316: valen para todo el servidor). */
+    private fun eventosDelJuego(): Set<roidle.nucleo.BonosDelJuego.Evento> =
+        roidle.nucleo.BonosDelJuego.eventos(Registro.estados.keys + companeros.flatMap { it.a.estados.keys })
+
     /**
      * El armazém de la Kafra (v1.207), cada minuto y por personaje. Va si la mochila está al 60 % o más y lo que se puede guardar
      * ([Registro.paraElArmazem]: el refino que sobra y lo que se guarda sin usarse) pesa el 10 % o más, o si a su forja le falta un
@@ -5048,6 +5061,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun revisarArmazem(s: Sesion?) {
         val conPrincipal = s != null && ranurasExternas == null && Registro.paso == Paso.CAZANDO
         if (!conPrincipal && companeros.isEmpty()) return
+        val eventos = eventosDelJuego()
         val pref = guardado("armazem")
         val ahora = System.currentTimeMillis()
         val d = Registro.datos
@@ -5101,6 +5115,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val porForja = falta.isNotEmpty() && roidle.nucleo.RefinoDelArmazem.tieneLoQueFalta(contenidoArmazem(pref, nombre), falta, d) &&
                 max * 70 / 100 - peso + guardable >= 2L * falta.maxOf { d.objeto(it)?.peso ?: 0 }
             if (!porPeso && !porForja) continue
+            // Con un evento del juego de drop o de reaparición (v1.316) se sigue cazando; solo va con la mochila muy llena.
+            if (roidle.nucleo.BonosDelJuego.aplazar(eventos, peso * 100 / max)) continue
             val guardar: (List<roidle.nucleo.EnMochila>) -> List<Pair<Int, Int>> = { m ->
                 m.mapNotNull { o -> cuanto(o, m).takeIf { it > 0 }?.let { o.indice to minOf(it, o.cantidad) } } }
             // Lo que le falta a la forja, hasta 10 de cada material que usa, sin pasar del 70 % del peso (con lo que pesa ya en la Kafra).

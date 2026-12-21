@@ -620,13 +620,16 @@ object Autopiloto {
      * principal o uno de [comps] (los que cazan con el grupo). En palabras («bonos de EXP de Ana»), o null si nadie.
      */
     private fun quienQuiereExp(comps: List<Acompanante>): String? {
-        val yo = roidle.nucleo.BonoDeExp.quiereMasExp(Registro.mochila, Registro.estados.keys,
-            roidle.nucleo.BonoDeExp.baseSirve(Registro.parametro("EXP base siguiente"), Registro.parametro("Nivel base")?.toInt()),
-            roidle.nucleo.BonoDeExp.claseSirve(Registro.parametro("EXP de clase siguiente")))
+        // También con un bono de EXP por tiempo que dice el bot del juego (v1.316, [roidle.nucleo.BonosDelJuego.quiereExp]).
+        val miBase = roidle.nucleo.BonoDeExp.baseSirve(Registro.parametro("EXP base siguiente"), Registro.parametro("Nivel base")?.toInt())
+        val miClase = roidle.nucleo.BonoDeExp.claseSirve(Registro.parametro("EXP de clase siguiente"))
+        val yo = roidle.nucleo.BonoDeExp.quiereMasExp(Registro.mochila, Registro.estados.keys, miBase, miClase) ||
+            roidle.nucleo.BonosDelJuego.quiereExp(Registro.bot?.bonosTemporales, miBase, miClase)
         val ellos = comps.filter { a ->
-            roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys,
-                roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), a.nivel?.toInt()),
-                roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente")))
+            val base = roidle.nucleo.BonoDeExp.baseSirve(a.parametro("EXP base siguiente"), a.nivel?.toInt())
+            val clase = roidle.nucleo.BonoDeExp.claseSirve(a.parametro("EXP de clase siguiente"))
+            roidle.nucleo.BonoDeExp.quiereMasExp(a.mochila, a.estados.keys, base, clase) ||
+                roidle.nucleo.BonosDelJuego.quiereExp(a.bot?.bonosTemporales, base, clase)
         }.map { it.quien() }
         val quienes = (if (yo) listOf(nombrePrincipal().ifBlank { "la cuenta que lleva el grupo" }) else emptyList()) + ellos
         if (quienes.isEmpty()) return null
@@ -1097,8 +1100,11 @@ object Autopiloto {
             }
         }
         fun farmeoHora(m: String, abates: Double, expHora: Double) = minOf(piezasPorHora(m, abates).sumOf { it.second }, 2.0) * 0.5 * expHora
+        // Con lo que midió el juego de su caza en cada mapa (v1.316, [roidle.nucleo.CazaMedida]): también lo que la app no vio.
+        val medidaDelJuego = roidle.nucleo.CazaMedida.de(Registro.nombrePersonaje)
         val seguros = candidatos.mapNotNull { MotorDeCaza.rendimiento(it, yo, d, cat, evitar, pocion, cal, null, Registro.habilidades(), Registro.spMax()) }
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
+            .map { roidle.nucleo.CazaMedida.ajustar(it, medidaDelJuego?.paraElegir(it.mapa)) }
         // El zeny a lo que vale en su plan a largo plazo (v1.272; sin plan, 1 zeny = 10 EXP como siempre).
         val expPorZenyP = planP?.expPorZeny
         fun valorSolo(r: roidle.nucleo.Rendimiento, porExp: Boolean = false) = roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r.mapa, r.abatesHora),

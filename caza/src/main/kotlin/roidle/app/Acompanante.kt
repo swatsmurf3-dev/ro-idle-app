@@ -342,7 +342,9 @@ class Acompanante(val ranura: Int) {
             }
             is Evento.Bot -> {
                 val b = Registro.tr.bot(e.estado)
-                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, bonosTemporales = b.bonosTemporales ?: it.bonosTemporales) } ?: b)
+                    // Los bonos de EXP por tiempo (v1.316) solo vienen con el contexto: sin él, los de antes.
+                    else if (b.bonosTemporales == null && bot?.bonosTemporales != null) b.copy(bonosTemporales = bot?.bonosTemporales) else b
                 // Las habilidades, ya con el nombre del juego en español (v1.304), como las de la principal: antes se guardaban las de
                 // `e.estado`, sin traducir, y el informe de los acompañantes decía «Rajada de Flechas» o «Armadilha Congelante».
                 e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; b.skills?.let { skills = it }

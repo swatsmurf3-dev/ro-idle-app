@@ -173,7 +173,7 @@ class TraducirServidor(private val datos: DatosDelJuego, private val oficial: ()
 
     fun catalogo(c: Catalogo): Catalogo = Catalogo(
         c.mapas.map { m -> m.copy(nombre = mapa(m.id, m.nombre), monstruos = m.monstruos.map { it.copy(nombre = monstruo(it.id, it.nombre)) }) },
-        c.expDesde, c.expTasas, c.jugadores, c.nivel, c.mapaActual, c.pracas,
+        c.expDesde, c.expTasas, c.jugadores, c.nivel, c.mapaActual, c.pracas, c.medida,
     )
 
     fun bot(b: EstadoBot): EstadoBot = b.copy(

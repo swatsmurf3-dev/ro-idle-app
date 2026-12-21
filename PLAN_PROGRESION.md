@@ -965,6 +965,15 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   demás dejan de repartir la EXP. No cuenta para el reparto de los demás y el registro ya no dice «renació» (`ApoyoAtrasado.arriba`).
   *Comprobar:* `ApoyoDesdeArribaV314Test`; en Actividad, «… pero solo apoyo: me quedo con el grupo». Detalle en `ESPECIFICACION.md`,
   sección v1.314.
+- ✓ v1.316 · **10.22 Lo que el servidor del juego ya calcula** (Angel: «Que más recomiendas para que sea más eficiente», «La 1 la 3»):
+  - la caza que midió el juego en cada mapa (su EXP/h, también la que la app no ve) pesa al elegir mapa quien caza solo;
+  - tras el aviso de reinicio se vuelve con el plan del servidor y no con la espera de hasta 2 min;
+  - con un evento de drop o de reaparición el refino y el almacén esperan;
+  - un bono de EXP por tiempo que dice el bot hace cazar por la EXP;
+  - la ficha del juego dice en el diagnóstico en qué no coincide el cálculo de la app y da la velocidad de ataque cuando falta.
+
+  *Comprobar:* `LoQueCalculaElServidorV316Test`, `ReinicioYFichaV316Test`; en el diagnóstico, «Ficha del juego · …». Detalle en
+  `ESPECIFICACION.md`, sección v1.316.
 
 ## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
 

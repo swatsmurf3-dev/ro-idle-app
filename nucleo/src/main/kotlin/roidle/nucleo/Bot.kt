@@ -77,6 +77,11 @@ data class EstadoBot(
     val mapa: String?,
     val mapaNombre: String?,
     val esCiudad: Boolean?,
+    /**
+     * Los bonos de EXP por tiempo que tiene puestos (v1.316; `contexto.bonusTemporariosAtivos`, sus nombres): el juego los dice al pedir
+     * Dormir («Você está com bônus temporário de EXP…»). La app los usa para cazar donde más EXP da ([BonosDelJuego]).
+     */
+    val bonosTemporales: List<String>? = null,
     val revision: Int?,
     val config: JSONObject?,
     val skills: List<SkillDelBot>?,
@@ -153,6 +158,10 @@ data class EstadoBot(
                 mapa = j.optString("mapa").ifBlank { null },
                 mapaNombre = ctx?.optString("rotuloDoMapa")?.ifBlank { null },
                 esCiudad = if (ctx?.has("ehCidade") == true) ctx.optBoolean("ehCidade") else null,
+                // null si no vino (un mensaje sin contexto): quien lo guarda se queda con lo de antes.
+                bonosTemporales = ctx?.optJSONArray("bonusTemporariosAtivos")?.let { a ->
+                    (0 until a.length()).mapNotNull { i -> a.optString(i).takeIf { it.isNotBlank() && it != "null" } }
+                },
                 revision = if (j.has("revisao")) j.optInt("revisao") else null,
                 config = j.optJSONObject("config"),
                 skills = j.optJSONArray("skills")?.let { a ->

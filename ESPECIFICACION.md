@@ -13274,3 +13274,91 @@ EXP de lo que mata el nuevo es toda suya.
 - **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas) y la caza (21 pruebas), todo bien.
 - **En «Pruebas»** ([50730323717](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50730323717), sobre `108db5d`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## Lo que el servidor del juego ya calcula (v1.316, 21-dic-2026)
+
+**Lo que pidió Angel**: «Que más recomiendas para que sea más eficiente» y, de lo propuesto, «La 1 la 3». La 1 es esta versión: usar lo
+que el servidor ya calcula y la app no leía. La 3 (más EXP con lo que ya hay) va en la v1.317.
+
+### La caza que midió el juego, al elegir mapa (`CazaMedida`)
+
+- **En el juego:** el Mapa de Caza muestra «Sua EXP/h», «Seu zeny/h» y «Seus mapas»: lo que el servidor midió de cada personaje en cada
+  mapa. Lo cuenta él, así que entra también lo que la app no ve: el rato en el navegador y las horas cazando sin conexión. Viene dentro del
+  catálogo de mapas que la app ya pide al entrar y cada 30 min: el bloque `cacaMedida`, versión 3 (`lerBlocoDaCacaMedida` del cliente).
+  - `medida`: por mapa, 9 números: minutos, si se midió con el equipo de ahora, EXP base/h, EXP de clase/h, zeny/h, pociones/h, muertes,
+    muertes/h y monstruos/h.
+  - `risco`: el sello Seguro, Cuidado o Arriesgado de cada mapa con el equipo de ahora, y cuántos golpes del peor monstruo aguanta.
+- **En la app:** la principal sola y cada acompañante que elige su propio mapa mezclan con el cálculo lo que midió el juego:
+  - la EXP de base, la de clase y las pociones; el zeny no, porque el del servidor no dice qué cuenta;
+  - solo si se midió con el equipo de ahora y por lo menos 20 min;
+  - pesa hasta el 60 %: en proporción hasta los 60 min medidos, y desde ahí el 60 %;
+  - corrige el cálculo como mucho al doble o a la mitad (como `HistorialRendimiento`).
+- **En grupo no:** el servidor no dice si midió cazando solo o en grupo.
+- **El sello de riesgo:** se lee, pero no decide nada todavía.
+- **Lo que dice la app:** las notas del mapa dicen «Medido por el juego: 75 min con este equipo, 150.000 EXP/h (pesa 60%).». El
+  acompañante, en «Mapa propio», dice «con lo que midió el juego: 75 min».
+
+### El aviso de reinicio (`AvisoDeReinicio`, 4008)
+
+- **En el juego:** antes de reiniciarse (el Server Save diario o una actualización), el servidor manda ZC_RAGIDLE_REINICIO:
+  `{v:1, voltarEmMs, tentarACadaMs, planoAteMs, validoPorMs}`. Si la conexión se cae mientras el aviso vale, el cliente prueba a los
+  `voltarEmMs` de la caída y después cada `tentarACadaMs` (más hasta 1 s al azar), hasta `planoAteMs`. Cada número va acotado a su rango,
+  como en el cliente (`boe`).
+- **Antes:** la app solo decía «Llegó: Aviso de reinicio» y esperaba como siempre: 5 s, 15 s, 30 s, 1 min y después cada 2 min. Con el
+  servidor ya de vuelta, podía quedarse hasta 2 min sin cazar.
+- **Ahora:** sigue el plan del servidor y vuelve a su espera de siempre cuando el plan termina. Lo dice en el registro:
+  - al llegar el aviso: «El juego avisa que se va a reiniciar: al caerse la conexión vuelvo a probar a los 45 s y después cada 5 s, como el
+    cliente del juego.»;
+  - al caerse: «Reintento en 45 s (intento 1, el plan del reinicio del juego).».
+
+### Los eventos de drop y de reaparición (`BonosDelJuego`, íconos 1904 y 1905)
+
+- **En el juego:** por unas horas, el equipo del juego pone un «Evento de Drop» (más drop, sin las cartas de MVP) o un «Evento de
+  Respawn» (los monstruos reaparecen antes, salvo los MVP y el Covil). Se ven como íconos de estado. La guía del juego: «Fique caçando
+  enquanto ele dura: vale para o Bot também».
+- **Antes:** la app salía igual a refinar o al almacén.
+- **Ahora:** con uno puesto en cualquiera de tus personajes (valen para todo el servidor):
+  - el refino espera: «Espera: con el evento de drop del juego sigo cazando mientras dure.»;
+  - el almacén espera también, salvo con la mochila al 85 % o más (con tanto peso se caza peor);
+  - la tienda no cambia: sigue al 70 %.
+- **El evento de EXP no entra:** su ícono (CASH_PLUSEXP) no tiene número en el cliente.
+
+### Los bonos de EXP por tiempo del bot (`EstadoBot.bonosTemporales`)
+
+- **En el juego:** el bot dice en su estado los bonos de EXP por tiempo que tienes puestos (`contexto.bonusTemporariosAtivos`, sus
+  nombres). El juego los muestra al pedir Dormir: «Você está com bônus temporário de EXP…».
+- **Antes:** la app solo los reconocía por los íconos que conocía (v1.264).
+- **Ahora:** con uno puesto que todavía sume (la EXP de base o la de clase), se elige el mapa por la EXP, como con los manuales. Vale
+  para la principal, para el grupo y para cada acompañante que elige su mapa.
+- **Al juntar el estado:** un mensaje del bot sin contexto no borra los bonos que ya se sabían.
+
+### La ficha del personaje (`FichaDelJuego`, 4095 → 4079)
+
+- **En el juego:** la ventana «Status» la calcula el servidor. Se pide con CZ_RAGIDLE_PEDIR_FICHA (4095, sin cuerpo) y llega en 4079
+  como JSON versión 2 (`renderFicha`). Trae los atributos con el equipo y los buffs, el HIT, la esquiva, el crítico y el ASPD, y entre
+  sus generales `ataquesPorSegundo`: los golpes por segundo con la velocidad de ahora, ya con pociones, buffs y Codex.
+- **Ahora:**
+  - **Se pide** a los 75 s de red estable y cada 30 min, y otra vez tras cada reconexión.
+  - **El diagnóstico** dice en qué no coincide con lo que calcula la app, para la principal y cada acompañante:
+    - «Ficha del juego · Angelito: coincide con lo que calcula la app»;
+    - o, si no: «golpes por segundo 2,50 (la app 1,67) · HIT 170 (la app 150) · FUE 85 (la app 80)».
+    - Los golpes por segundo cuentan si difieren más de un 5 %; lo demás, en cuanto no es igual.
+  - **La velocidad de ataque:** si el servidor no la manda en el estado (o manda una de menos de 100 ms, que la app descarta), se usa la de
+    la ficha ((200 − ASPD) × 10 ms) en vez de estimarla por AGI y DES. Lleva el mismo tope de 100 ms.
+  - **La Rapidez:** la fuente del luchador lo dice («· velocidad de la ficha»), y así la Rapidez y la Adrenalina no se cuentan dos veces
+    (`Maestrias.yaRapido`, como con la del servidor).
+
+### Comprobado
+
+- `LoQueCalculaElServidorV316Test` (núcleo, 15 pruebas, nueva):
+  - la caza medida: la mezcla según los minutos, el tope al doble o a la mitad, cuándo no cuenta, la lectura en el catálogo (con el sello
+    de cada mapa en su orden) y que el traductor la conserva;
+  - el aviso de reinicio y su plan;
+  - los eventos y los bonos de EXP por tiempo;
+  - la ficha: su lectura, la velocidad de la ficha sin la del servidor, la Rapidez una sola vez y las diferencias del diagnóstico.
+- `ReinicioYFichaV316Test` (núcleo, 4 pruebas, nueva), en la sesión:
+  - con el aviso vuelve a los 2 s y después cada 3 s;
+  - con el aviso vencido, la espera de siempre;
+  - la ficha se pide a los 75 s y cada 30 min, y su velocidad llega como parámetro;
+  - la caza medida queda con el nombre del personaje.
+- **En esta sesión:** el núcleo entero (260 archivos de prueba, 1.568 pruebas) y la caza (21 pruebas), todo bien.
