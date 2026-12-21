@@ -179,7 +179,7 @@ object LoQueHaceLaApp {
         "al farmeo del equipo (van antes); las cartas van aparte, después de las misiones. Si muere dos veces en una hora en ese mapa, o " +
         "en media hora no avanza nada, deja ese mapa 6 h y sigue con otro. Nunca un contrato que abandonaste ni lo que quitas de su cola " +
         "(vuelve si le das «Hacer»). Si tus misiones " +
-        "están en el estilo «Só itens», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura " +
+        "están en el estilo «Solo objetos», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura " +
         "completa»). Mientras el piloto caza lo que no es de relleno, él elige el mapa: el farmeo del equipo, el pase y las cartas esperan " +
         "(también los de quien juega por su cuenta). Apagado, lo que tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la " +
         "prueba de clase siguen."

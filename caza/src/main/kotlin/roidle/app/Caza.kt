@@ -88,10 +88,15 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
          */
         @Volatile var atrasado = false
         /**
-         * Caza aparte porque quedó muy por encima de la principal, que renació (v1.200; [roidle.nucleo.ApoyoAtrasado.adelantado]). También
+         * Si va muy por encima de quien lleva el grupo (renació o es nuevo) y qué hace (v1.314, [roidle.nucleo.ApoyoAtrasado.arriba]): sale a
+         * cazar a su nivel ([adelantado]), se queda apoyando o, sin saberse todavía si con el grupo solo apoya, sigue con el grupo.
+         */
+        @Volatile var arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO
+        /**
+         * Caza aparte porque quedó muy por encima de quien lleva el grupo (v1.200; [roidle.nucleo.ApoyoAtrasado.adelantado]). También
          * cuenta como [atrasado] (caza por su cuenta y sale del grupo del juego).
          */
-        @Volatile var adelantado = false
+        val adelantado: Boolean get() = arriba == roidle.nucleo.ApoyoAtrasado.Arriba.SALE
         /** Era apoyo puro al quedar aparte (en las praças se le sigue tratando así aunque al cazar solo su papel cambie). v1.200. */
         @Volatile var apoyoAparte = false
         /** Dónde caza para subir, calculado para su nivel (se rehace al subir). */
@@ -554,7 +559,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     if (indep) {
                         c.a.porSuCuenta = true
                         c.a.aparte = null
-                        c.atrasado = false; c.adelantado = false; c.mapaCerrado = null
+                        c.atrasado = false; c.arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO; c.mapaCerrado = null
                         val enSuPrueba = enSuPruebaSolo(c)
                         c.sesion.noSeguirAlLider = true
                         // Caza sola: el apoyo puro de la línea del Acólito, con el espacio de pelea de las builds de puntos (v1.244). Desde la
@@ -1113,7 +1118,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
     /**
      * Si [c] es el apoyo que quedó fuera del reparto de EXP del grupo (ver [roidle.nucleo.ApoyoAtrasado]): más de 15 niveles por debajo del
-     * más alto de los que van con el grupo, con la EXP repartida. Lo dice en el registro al entrar y al volver.
+     * más alto de los que van con el grupo, con la EXP repartida. O si va muy por encima de quien lleva el grupo y mata ([Companero.arriba]; el
+     * que solo apoya se queda, v1.314). Lo dice en el registro al entrar y al volver.
      */
     private fun atrasadoParaElReparto(c: Companero, l: Companero? = null): Boolean {
         // Con su grupo: el de la cuenta del lugar 0 o, desde la v1.292, el que lleva otra de tus acompañantes ([l]), con sus reglas.
@@ -1123,46 +1129,72 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val quien: String
         if (l == null) {
             val g = Preferencias.grupo(this)
-            if (sesion == null || ranurasExternas != null || !g.activo || Registro.grupoMiembro) { c.adelantado = false; c.apoyoAparte = false; return false }
+            if (sesion == null || ranurasExternas != null || !g.activo || Registro.grupoMiembro) { c.arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO; c.apoyoAparte = false; return false }
             principal = nivelPrincipal()
             // Solo los que van con el grupo del juego (v1.287): sin el que juega por su cuenta ni el desconectado. Antes, con uno por su cuenta
             // 18 niveles arriba, la Acólita que solo apoya salía del grupo y cazaba sola, atacando, a 6 niveles de la principal.
             delGrupo = roidle.nucleo.ApoyoAtrasado.nivelesDelReparto(principal, companeros.filter { it !== c }.map {
-                roidle.nucleo.ApoyoAtrasado.Otro(it.a.nivel?.toInt(), it.atrasado, it.a.independiente || juegaPorSuCuenta(it), it.a.paso == Paso.DETENIDO) })
+                roidle.nucleo.ApoyoAtrasado.Otro(it.a.nivel?.toInt(), it.atrasado, it.a.independiente || juegaPorSuCuenta(it), it.a.paso == Paso.DETENIDO,
+                    muyArriba = it.arriba != roidle.nucleo.ApoyoAtrasado.Arriba.NO) })
             expRepartida = g.expRepartida
             quien = nombrePrincipal.ifBlank { "Su líder" }
         } else {
             principal = l.a.nivel?.toInt() ?: return c.atrasado
             delGrupo = roidle.nucleo.ApoyoAtrasado.nivelesDelReparto(principal, seguidoras(l).filter { it !== c }.map {
-                roidle.nucleo.ApoyoAtrasado.Otro(it.a.nivel?.toInt(), it.atrasado, false, it.a.paso == Paso.DETENIDO) })
+                roidle.nucleo.ApoyoAtrasado.Otro(it.a.nivel?.toInt(), it.atrasado, false, it.a.paso == Paso.DETENIDO, muyArriba = it.arriba != roidle.nucleo.ApoyoAtrasado.Arriba.NO) })
             expRepartida = l.a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it).expRepartida } ?: true
             quien = l.a.quien()
         }
         val nivel = c.a.nivel?.toInt() ?: return c.atrasado
-        // El apoyo puro sale con más de 15 abajo solo con la EXP repartida (v1.177). Cualquiera, con más de 30 abajo (el que renació) o más
-        // de 30 por encima de su líder (su líder renació), también con la EXP para quien mata (v1.200: antes esa regla quedaba dentro
-        // de la EXP repartida, y con el líder renacido el grupo entero bajaba con él a los mapas de nivel 1).
+        // El apoyo puro sale con más de 15 abajo solo con la EXP repartida (v1.177). Cualquiera, con más de 30 abajo (el que renació), también
+        // con la EXP para quien mata (v1.200: antes esa regla quedaba dentro de la EXP repartida). Con más de 30 por encima de quien lleva el
+        // grupo (renació o es nuevo) sale el que mata: en los mapas de nivel 1 mataba todo y nadie ganaba nada. El que solo apoya se queda
+        // (v1.314, Angel: «el objetivo es que lo apoye (sin experiencia compartida, que el más nuevo mate y gane exp) hasta tener su nivel»).
         val apoyo = c.a.esApoyoPuro() && expRepartida
         val abajo = roidle.nucleo.ApoyoAtrasado.atrasado(c.atrasado && !c.adelantado, apoyo, nivel, delGrupo)
-        val arriba = !abajo && roidle.nucleo.ApoyoAtrasado.adelantado(c.atrasado && c.adelantado, nivel, principal)
+        val antes = c.arriba
+        val sobre = if (abajo) roidle.nucleo.ApoyoAtrasado.Arriba.NO
+            else roidle.nucleo.ApoyoAtrasado.arriba(antes, soloApoyaConElGrupo(c, l), expRepartida, nivel, principal, delGrupo)
+        val arriba = sobre == roidle.nucleo.ApoyoAtrasado.Arriba.SALE
         val ahora = abajo || arriba
         if (ahora != c.atrasado || arriba != c.adelantado) {
             val mayor = delGrupo.max()
             Registro.anotar("[${c.a.quien()}] " + when {
-                arriba -> "$quien, que lleva el grupo, está ${nivel - principal} niveles por debajo (Nv $principal, renació): con más de ${roidle.nucleo.CoordinadorDeGrupo.DIFERENCIA_MAX} el juego no reparte la EXP a nadie. Salgo del grupo y cazo en mi nivel hasta quedar a ${roidle.nucleo.ApoyoAtrasado.VUELVE_A} o menos."
+                arriba -> "$quien, que lleva el grupo, está ${nivel - principal} niveles por debajo (Nv $principal): " +
+                    (if (roidle.nucleo.ApoyoAtrasado.cortaElReparto(expRepartida, delGrupo))
+                        "conmigo en el grupo el juego deja de repartir la EXP entre los demás (más de ${roidle.nucleo.CoordinadorDeGrupo.DIFERENCIA_MAX} niveles de diferencia)"
+                    else "yo también mato, y en sus mapas me llevaría la EXP de lo que necesita para subir (con «Solo apoyo» me quedo apoyando)") +
+                    ". Salgo del grupo y cazo en mi nivel hasta quedar a ${roidle.nucleo.ApoyoAtrasado.VUELVE_A} o menos."
                 abajo -> "Quedó ${mayor - nivel} niveles por debajo del más alto del grupo (Nv $mayor): fuera del reparto de EXP" +
                     (if (apoyo && mayor - nivel <= roidle.nucleo.ApoyoAtrasado.MUY_ATRAS) ", y como apoyo no mata" else "") +
                     ". Salgo del grupo y cazo por mi cuenta para subir hasta quedar a ${roidle.nucleo.ApoyoAtrasado.VUELVE_A} o menos."
+                c.adelantado && sobre == roidle.nucleo.ApoyoAtrasado.Arriba.APOYA -> "Solo apoyo: vuelvo con el grupo aunque $quien, que lo lleva, esté ${nivel - principal} niveles por debajo. No mato, y la EXP de lo que mata es toda suya."
                 c.adelantado -> "$quien, que lleva el grupo, ya está a ${nivel - principal} niveles: vuelvo con el grupo."
                 else -> "Ya estoy a ${mayor - nivel} niveles del más alto del grupo: vuelvo con el grupo."
             })
             c.mapaParaSubir = null
             // Si era apoyo puro al salir, en las praças se le sigue tratando así (al cazar solo su papel cambia).
             c.apoyoAparte = ahora && (if (c.atrasado) c.apoyoAparte else c.a.esApoyoPuro())
-        }
-        c.adelantado = arriba
+        } else if (sobre == roidle.nucleo.ApoyoAtrasado.Arriba.APOYA && antes != roidle.nucleo.ApoyoAtrasado.Arriba.APOYA)
+            Registro.anotar("[${c.a.quien()}] Voy ${nivel - principal} niveles por encima de $quien, que lleva el grupo (Nv $principal), pero solo apoyo: me quedo con el grupo. No mato, y la EXP de lo que mata $quien es toda suya.")
+        c.arriba = sobre
         if (!ahora) c.apoyoAparte = false
         return ahora
+    }
+
+    /**
+     * Si [c] solo apoya con el grupo, para quedarse cuando va muy por encima de quien lo lleva (v1.314, [roidle.nucleo.ApoyoAtrasado.arriba]):
+     * lo que dice [apoyaConElGrupo] («Solo apoyo», su papel, de la línea del Acólito su build, o lo era al salir del grupo). Null si todavía no
+     * se sabe: sin su papel (al conectarse) o con el de quien caza sola, con quien lleva el grupo ([l]; null = la principal) en su plaza (los
+     * papeles se reparten sin ella) o él en su prueba de clase sola. Si no, el Bardo que solo apoya por su build salía del grupo cada vez que
+     * la principal entraba a su plaza.
+     */
+    private fun soloApoyaConElGrupo(c: Companero, l: Companero?): Boolean? {
+        if (apoyaConElGrupo(c)) return true
+        if (c.atrasado) return false
+        val liderEnSuPlaza = if (l != null) l.sesion.pracaActiva?.let { !it.terminado } == true else principalEnPracaAhora()
+        val pruebaSola = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
+        return if (c.a.rol == null || liderEnSuPlaza || pruebaSola) null else false
     }
 
     /**
@@ -1392,7 +1424,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val a = c.a; val s2 = c.sesion
         // No va con el grupo de la principal: no limita sus mapas ([Acompanante.porSuCuenta]), como la que sigue a otra de tus acompañantes.
         a.porSuCuenta = true; a.aparte = null
-        c.atrasado = false; c.adelantado = false; c.mapaCerrado = null
+        c.atrasado = false; c.arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO; c.mapaCerrado = null
         val enSuPrueba = enSuPruebaSolo(c)
         s2.noSeguirAlLider = enSuPrueba
         s2.porQueNoSigo = if (enSuPrueba) "estoy en mi prueba de clase" else ""
@@ -1439,7 +1471,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      */
     private fun cambioDeGrupo(c: Companero) {
         val a = c.a
-        c.atrasado = false; c.adelantado = false; c.mapaCerrado = null; c.mapaParaSubir = null; c.avisoCerrado = ""
+        c.atrasado = false; c.arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO; c.mapaCerrado = null; c.mapaParaSubir = null; c.avisoCerrado = ""
         c.mapaPropioEn = 0L; c.mapaPropioNivel = 0; c.moverA = null; c.opcionesPropias = emptyList(); c.mapaPorExp = null
         a.mapaPropuesto = null; c.propuestaAvisada = ""
         c.ultimoSeguir = 0L; c.intentosSeguir = 0; c.destinoSeguido = ""
@@ -1536,7 +1568,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val a = c.a
         a.independiente = indep
         a.porSuCuenta = indep
-        c.atrasado = false; c.adelantado = false; c.mapaCerrado = null; c.mapaParaSubir = null; c.avisoCerrado = ""
+        c.atrasado = false; c.arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO; c.mapaCerrado = null; c.mapaParaSubir = null; c.avisoCerrado = ""
         c.apoyoAparte = indep && (a.esApoyoPuro() || c.apoyoAparte)
         c.mapaPropioEn = 0L; c.mapaPropioNivel = 0; c.moverA = null; c.destinoPropio = null; c.opcionesPropias = emptyList(); c.mapaPorExp = null
         a.mapaPropuesto = null; a.mapaPropioTexto = ""; c.propuestaAvisada = ""
@@ -2449,9 +2481,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         retomarPracaPendiente(c.sesion, a.nombre, "[${a.quien()}] ")
         // Quien juega por su cuenta (v1.269) no espera a nadie ni lo esperan: entra a la suya cuando la tiene libre, como cazando solo.
         val indep = a.independiente
-        // El que va muy por encima de la principal renacida (adelantado) no cuenta con el grupo (no está en [nivelesDelGrupo]): no espera a
-        // nadie para la de EXP (v1.278: antes no entraba nunca y, si estaba adentro, lo sacaban).
-        val nivelConElGrupo = a.nivel?.toInt()?.takeIf { !indep && !c.adelantado }
+        // El que va muy por encima de quien lleva el grupo (renació o es nuevo) no cuenta con el grupo (no está en [nivelesDelGrupo]): no
+        // espera a nadie para la de EXP (v1.278: antes no entraba nunca y, si estaba adentro, lo sacaban). Tampoco el que se queda apoyando
+        // (v1.314): no reparte con nadie.
+        val nivelConElGrupo = a.nivel?.toInt()?.takeIf { !indep && c.arriba == roidle.nucleo.ApoyoAtrasado.Arriba.NO }
         salirDeLaPracaSiSeAleja(c.sesion, nivelConElGrupo)
         if (a.paso != Paso.CAZANDO) return
         // Con el pase cazando: de a uno y solo si el monstruo no es de su misión; los demás siguen con el pase (que recalcula su mapa
@@ -2723,9 +2756,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 companeros.none { it.a.independiente && it.a.nombre.isNotBlank() && it.a.nombre.equals(m.nombre, ignoreCase = true) } }?.map { it.nivel } ?: emptyList())
         // Sin el detenido (contraseña, expulsión: no está cazando), ni el que renació (más de 30 abajo) o caza en su nivel muy por encima de la
         // principal renacida (v1.200): esperarlos no los mete al reparto y dejaba a todos días sin la praça de EXP. El apoyo atrasado de 15 a 30
-        // niveles sí se espera (Angel, v1.178).
+        // niveles sí se espera (Angel, v1.178). Tampoco el que se queda apoyando muy por encima de quien lleva el grupo (v1.314).
         val mayor = propios.maxOrNull() ?: return propios
-        val lejos = companeros.filter { it.adelantado || (it.atrasado && (it.a.nivel?.toInt()?.let { n -> mayor - n > roidle.nucleo.ApoyoAtrasado.MUY_ATRAS } == true)) }
+        val lejos = companeros.filter { it.arriba != roidle.nucleo.ApoyoAtrasado.Arriba.NO || (it.atrasado && (it.a.nivel?.toInt()?.let { n -> mayor - n > roidle.nucleo.ApoyoAtrasado.MUY_ATRAS } == true)) }
             .mapNotNull { it.a.nivel?.toInt() }.toMutableList()
         return propios.filter { n -> if (n in lejos) { lejos.remove(n); false } else true }
     }
@@ -5616,7 +5649,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * con el grupo, su mapa no abre para el de menor nivel) o que ya no se puede aceptar.
      */
     private fun porQueSuelta(id: String, lista: roidle.nucleo.ListaDeMisiones? = null, quien: roidle.nucleo.PlanDeMisiones.Quien? = null): String {
-        if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) return "tus misiones están en el estilo «Só itens» (así lo elegiste)"
+        if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) return "tus misiones están en el estilo «Solo objetos» (así lo elegiste)"
         val m = lista?.misiones?.firstOrNull { it.id == id }
         if (m != null && quien != null && !roidle.nucleo.PlanDeMisiones.factible(m, quien, enOtroMapa = true))
             return "con el nivel ${quien.nivel} ya no se puede hacer: su mapa no abre para todo el grupo"
@@ -6336,7 +6369,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             roidle.nucleo.PasoPiloto.EstiloAventura -> {
                 una("estilo", 60_000L) {
-                    Registro.anotar("${quien}Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    Registro.anotar("${quien}Misiones: estaban en el estilo «Solo objetos» y así la Historia no anda; las paso a «Aventura completa».")
                     p.estiloPedido(ahora)
                     s.estiloMisiones("aventura")
                 }
@@ -6510,7 +6543,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             roidle.nucleo.PasoPiloto.EstiloAventura -> {
                 una("estilo", 60_000L) {
-                    Registro.anotar("${quien}Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    Registro.anotar("${quien}Misiones: estaban en el estilo «Solo objetos» y así la Historia no anda; las paso a «Aventura completa».")
                     p.estiloPedido(ahora)
                     s.estiloMisiones("aventura")
                 }
@@ -6884,7 +6917,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 // La Historia (o el Prólogo) no anda en el estilo «Só itens»: se pasa a «Aventura completa» (v1.215), como el botón de arriba
                 // de la ventana Misiones. El progreso de la Historia queda guardado.
                 una("estilo", 60_000) {
-                    Registro.anotar("Misiones: estaban en el estilo «Só itens» y así la Historia no anda; las paso a «Aventura completa».")
+                    Registro.anotar("Misiones: estaban en el estilo «Solo objetos» y así la Historia no anda; las paso a «Aventura completa».")
                     p.estiloPedido(ahora)
                     s.estiloMisiones("aventura")
                 }

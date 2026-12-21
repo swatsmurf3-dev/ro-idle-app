@@ -62,7 +62,14 @@ class CombateObservado {
         if (skill <= 0 && sentido != "ataque básico propio" && sentido != "ataque básico recibido") return null
         val k = Clave(mapa, skill, nivel, sentido)
         cuentas[k]?.let { return it }
-        if (cuentas.size >= 256) { omitidos++; return null }
+        if (cuentas.size >= 256) {
+            // Lleno (v1.313): deja lugar el mapa más viejo que no es este. La observación dura lo que la sesión (las reconexiones no la
+            // borran) y la app cambia de mapa: antes, llenas las 256 filas, los mapas nuevos ya no se medían en el resto de la sesión (lo
+            // que aprende del golpe y de las habilidades, el vigía del ataque).
+            val viejo = cuentas.keys.firstOrNull { it.mapa != mapa }?.mapa
+            if (viejo == null) { omitidos++; return null }
+            cuentas.keys.removeAll { it.mapa == viejo }
+        }
         return Cuenta().also { cuentas[k] = it }
     }
 

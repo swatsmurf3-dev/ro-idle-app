@@ -2252,16 +2252,25 @@ class Sesion(
                 val extra = if (codigo == 5) " Mandé la versión ${config.version}; vuelvo a leer la del juego." else ""
                 if (codigo == 5) alRechazarVersion?.invoke()
                 AlertasDeCuenta.deRechazo(codigo)?.let { alEvento(Evento.AlertaDeCuenta(it, codigo, Leer.fechaDeBloqueo(p))) }
+                // El 6 es el mantenimiento del juego (v1.311, como su cliente desde la 1.1.14: «O servidor está em manutenção… Tente entrar de
+                // novo em alguns minutos»): se vuelve a intentar, como con el servidor lleno. Antes la app lo tomaba por una suspensión: lo
+                // avisaba como tal y se detenía con todas tus cuentas hasta que tocaras «Conectar».
                 falla(
                     "El servidor rechazó la cuenta: ${Textos.loginRechazado(codigo)} (código $codigo).$extra",
-                    reintentar = codigo == 3 || codigo == 5 || codigo == 7,
+                    reintentar = codigo == 3 || codigo == 5 || codigo == 6 || codigo == 7,
                 )
             }
             Id.AC_RAGIDLE_FILA_DE_ENTRADA -> {
                 val f = Leer.fila(p)
-                if (paso != Paso.FILA) cambiarPaso(Paso.FILA)
-                linea("Fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}.")
-                if (cuenta?.crear != null) alEvento(Evento.Creando("En la fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}"))
+                // El lugar 0 es que venció el lugar en la fila (v1.312, como el cliente: «Tu lugar en la fila venció. Entra de nuevo para
+                // volver a la fila»): se vuelve a entrar. Antes se quedaba en «lugar 0» con la conexión abierta, y en la fila ya conectada
+                // no hay vigía que la saque.
+                if (f.posicion == 0L) falla("Tu lugar en la fila de entrada venció; vuelvo a entrar para volver a la fila.", reintentar = true)
+                else {
+                    if (paso != Paso.FILA) cambiarPaso(Paso.FILA)
+                    linea("Fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}.")
+                    if (cuenta?.crear != null) alEvento(Evento.Creando("En la fila de entrada: lugar ${f.posicion} de ${f.total}, unos ${Textos.duracion(f.estimadoSeg)}"))
+                }
             }
             Id.AC_RAGIDLE_FICHA_DA_FILA -> linea("La fila dio una ficha para no perder el lugar.")
 
@@ -2361,6 +2370,7 @@ class Sesion(
                 AlertasDeCuenta.deExpulsion(c)?.let { alEvento(Evento.AlertaDeCuenta(it, c)) }
                 // 0 (sin motivo) y 3 (problema de tiempo o mucho retraso) también son pasajeros: se reintenta con las esperas normales
                 // (v1.200: antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras).
+                // 106 (v1.312) es el límite de 4 cuentas por persona, contando las que duermen: como el cliente, no se reintenta.
                 falla("El servidor cerró la sesión: ${Textos.expulsion(c)} (código $c).", reintentar = c == 0 || c == 1 || c == 3 || c == 4 || c == 8)
             }
             Id.ZC_NPCACK_MAPMOVE -> {
@@ -3124,7 +3134,10 @@ class Sesion(
      * cada vuelta (dos lógicas que se la pelean) dejaba sin turno al equipo y al mapa (la noche sin refino de KnightSkuner).
      */
     val resumenGuardadosDeConfig: String get() {
-        val l = synchronized(guardadosDeConfig) { guardadosDeConfig.toList() }
+        // Solo los de la última hora (v1.312): la cola se recorta al guardar otra, así que horas después del último guardado el
+        // diagnóstico seguía contando aquellos como de «la última hora».
+        val t = ahora
+        val l = synchronized(guardadosDeConfig) { guardadosDeConfig.filter { t - it.first <= 3_600_000L } }
         if (l.isEmpty()) return "sin guardados en la última hora"
         val campos = l.flatMap { it.second }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(4)
         return "${l.size} guardado${if (l.size == 1) "" else "s"} en la última hora" +
@@ -3364,7 +3377,7 @@ class Sesion(
      */
     fun estiloMisiones(estilo: String) {
         if (paso != Paso.CAZANDO || estilo !in setOf("aventura", "itens")) return
-        linea("Misiones: paso al estilo «${if (estilo == "aventura") "Aventura completa" else "Só itens"}».")
+        linea("Misiones: paso al estilo «${if (estilo == "aventura") "Aventura completa" else "Solo objetos"}».")
         enviar(Armar.json(Id.CZ_RAGIDLE_MISSOES_V2_ACAO, org.json.JSONObject().put("v", 1).put("acao", "estilo").put("estilo", estilo).toString()))
         enviar(Armar.czPedirMisionesV2())
     }
@@ -4159,6 +4172,10 @@ class Sesion(
         armazemActivo?.cortar(); armazem.cerrar()
         // El medidor se pide otra vez en la conexión nueva (manda todo de nuevo).
         medidor.olvidar(); medidorPedidoEn = 0L
+        // El botín del Codex también (v1.312): la principal lo pide una vez por conexión, como dice [quiereCodex]. La sesión sigue de una
+        // conexión a otra, y antes lo pedía una sola vez en toda su vida: tras una reconexión (el Server Save de cada día, por ejemplo) se
+        // quedaba con las probabilidades de antes aunque cambiaran los eventos, y tres pedidos sin respuesta la dejaban sin pedirlo más.
+        codexRecibido = false; codexIntentos = 0; codexPedidoEn = 0L
         // El sobre del correo vuelve a llegar al entrar (v1.211).
         buzon.alReconectar()
         // La cocina en curso no sigue en otra conexión (su resultado se pierde; la mochila llega de nuevo al entrar).
@@ -4254,7 +4271,7 @@ object Textos {
         3 -> "el servidor no aceptó la conexión"
         4 -> "la cuenta está bloqueada"
         5 -> "la versión del cliente no coincide"
-        6 -> "la cuenta está suspendida por un tiempo"
+        6 -> "el servidor está en mantenimiento"
         7 -> "el servidor está lleno"
         8 -> "la cuenta llegó a su límite de conexiones"
         9 -> "la cuenta fue bloqueada por la administración"
@@ -4268,6 +4285,8 @@ object Textos {
         4 -> "el servidor está saturado"
         8 -> "la cuenta ya estaba conectada"
         15 -> "un administrador te desconectó"
+        // v1.312, como el cliente del juego («Se alcanzó el límite de 4 cuentas por persona…»): antes, «motivo sin descripción».
+        106 -> "se alcanzó el límite de 4 cuentas por persona, en la misma red o el mismo dispositivo y contando las que duermen"
         else -> "motivo sin descripción"
     }
 

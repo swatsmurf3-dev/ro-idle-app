@@ -46,8 +46,8 @@ fun SeccionSeguridad(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         RotuloDeGrupo("Lo que el juego dijo de tus cuentas", Modifier.padding(top = 4.dp))
         TarjetaLista {
             if (s.alertas.isEmpty()) FilaSeguridad("shield-check", c.verde, "Nada raro",
-                "Si alguien entra con una de tus cuentas desde otro lugar, o el juego rechaza su contraseña, la bloquea o la suspende, sale " +
-                    "aquí y te aviso en el teléfono.")
+                "Si alguien entra con una de tus cuentas desde otro lugar, o el juego rechaza su contraseña o la bloquea, sale aquí y te " +
+                    "aviso en el teléfono.")
             s.alertas.forEachIndexed { i, a ->
                 if (i > 0) Separador()
                 FilaSeguridad(if (a.grave) "shield-alert" else "info", if (a.grave) c.rojo else c.tinta2, a.titulo, a.consejo, a.cuando)

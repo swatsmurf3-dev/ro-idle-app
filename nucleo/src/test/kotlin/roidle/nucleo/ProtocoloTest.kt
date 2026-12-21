@@ -22,7 +22,7 @@ class ProtocoloTest {
 
     @Test
     fun `la tabla trae los tamaños del cliente`() {
-        assertEquals(1721, tabla.cantidad)
+        assertEquals(1730, tabla.cantidad) // v1.312: los 9 del Taller de Sombreros (TamanosDelClienteV312Test)
         assertEquals(-1, tabla.de(4121)) // ZC_RAGIDLE_FAMILIA (cliente del 25-nov)
         // Cliente del 9-dic (v1.207): sin estos en la tabla, el Fragmentador los saltaba como «extensión» y nunca llegaban.
         assertEquals(-1, tabla.de(4133)) // ZC_RAGIDLE_ARMAZEM_LOTE

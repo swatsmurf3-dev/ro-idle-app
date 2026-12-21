@@ -12944,3 +12944,333 @@ lo que conecta y juega tus cuentas.
   - el APK final se arma, con la caza adentro y sin otro org.json.
 - **En «Pruebas»**: el núcleo, la caza (con la caza entera y sus pruebas nuevas), la app, las capturas y el APK final, todo bien a la
   primera.
+
+## La revisión de errores: el mantenimiento, las cuentas quitadas y la hoja del grupo (v1.311, 20-dic-2026)
+
+**Pedido** (Angel): «Cada 6 hrs a partir de ahora, buscarás errores y los corregirás en la aplicación».
+
+### La revisión cada 6 horas
+
+- Una tarea programada nueva, «RO Idle · buscar y corregir errores» (a las 00:26, 06:26, 12:26 y 18:26 UTC), despierta la sesión de Claude
+  Code «Corrección de errores aplicación», la que tiene este repositorio. Cómo trabaja: `CLAUDE.md` («La revisión de errores»).
+- En cada corrida mira, en este orden, lo que pediste (en la sesión, en su PR o en issues), «Pruebas» o «Compilar APK» en rojo, los commits
+  nuevos de `main` y un área de la app (una rotación de 18). Corrige solo errores seguros, cada uno con su prueba, y los deja en un PR a `main`
+  desde la rama `claude/beautiful-pasteur-95vbz7`. Lo dudoso, o lo que cambiaría cómo juega, lo anota sin tocarlo.
+- Hasta dónde llegó, qué área sigue y las sospechas: `REVISION_DE_ERRORES.md`.
+
+Esta primera corrida revisó los cambios de la v1.300 a la v1.306 y el área 1 (la conexión: `Sesion.kt` hasta la línea 2200).
+
+### Lo que estaba mal y cómo queda
+
+1. **El mantenimiento del juego apagaba la app** (`Sesion`, `AlertasDeCuenta`). Con el servidor en mantenimiento, el juego rechaza la entrada
+   con el código 6. Su cliente lo dice así desde la 1.1.14 (`textoNossoDaRecusa`: «O servidor está em manutenção. Sua conta, seus
+   personagens e o seu progresso estão salvos. Tente entrar de novo em alguns minutos»; la nota de parche: «Com o servidor em manutenção, o
+   login agora avisa que é manutenção»). La app lo tomaba por el 6 del RO de siempre, una suspensión (la tabla de la v1.267):
+   - avisaba en el teléfono y en Ajustes › Seguridad «El juego suspendió la cuenta de …»;
+   - no volvía a intentar: la que lleva el grupo se detenía y, con ella, todas tus cuentas, hasta que tocaras «Conectar». Un mantenimiento de
+     minutos dejaba la app parada hasta que te dieras cuenta.
+
+   Ahora la línea dice «El servidor rechazó la cuenta: el servidor está en mantenimiento (código 6).» y la app vuelve a intentar como con el
+   servidor lleno (a los 5 s, 15 s, 30 s, 1 min y después cada 2 min) hasta que entra, sin aviso. En Ajustes › Seguridad, «Nada raro» ya no
+   dice «o la suspende». Las alertas de suspensión que quedaron guardadas se siguen viendo hasta «Borrar la lista».
+2. **La cuenta que agregabas en el lugar de una que quitaste llevaba el grupo** (`TusGrupos.Reparto.sinCuenta`, `TusCuentas`). Al quitar una
+   cuenta, su lugar seguía en su grupo y, si era la líder elegida, de líder:
+   - la próxima cuenta que agregabas caía en ese lugar libre, entraba a tu primer grupo y lo llevaba sin que la eligieras (si era el primero
+     de tus grupos, también la app con el autopiloto completo);
+   - quitando la del lugar 0 pasaba igual: al conectar, la app pone ahí a la que lleva el grupo, y el líder elegido pasaba al lugar libre;
+   - un grupo de antes de la v1.301 que se había quedado sin cuentas volvía a aparecer, vacío.
+
+   Ahora, al quitarla, su lugar queda fuera de los grupos y sin líder elegido. Al agregar otra, el lugar libre se limpia igual (por lo que quedó
+   guardado así de antes). La nueva entra a tu primer grupo y lo sigue llevando la que lo llevaba.
+3. **La hoja de un grupo, abierta mientras la app reconectaba, guardaba otras cuentas** (Cuentas y grupos › Editar el grupo o Crear grupo). Al
+   reconectar, la app pone en el lugar 0 a la que lleva el primero de tus grupos y cambia de lugar a dos cuentas. La hoja guardaba las cuentas
+   marcadas y la líder por su lugar de antes: al tocar «Guardar el grupo» metía en el grupo a otra cuenta, como su líder, y la que estaba se
+   iba a jugar sola. Ahora la hoja sigue a cada cuenta por quién es (su usuario y su personaje), como la hoja de una cuenta.
+4. **«Que lo lleve» salía en la cuenta que ya lo lleva** (la hoja de una cuenta). Sola en su grupo, sin armar, ya lo lleva y el botón no hacía
+   nada. Ahora no sale.
+
+### Lo que queda (para Angel)
+
+- Si en Ajustes › Seguridad tienes «El juego suspendió la cuenta de …», seguramente era un mantenimiento: puedes «Borrar la lista».
+- En mantenimiento, cada cuenta vuelve a probar cada 2 min, como con el servidor lleno. Si prefieres que espere más, se cambia.
+- Lo que se vio sin corregir, en `REVISION_DE_ERRORES.md` («Sospechas»): las letras de los tiers (con los puntos sin redondear o redondeados),
+  dos textos (el aviso de «Jugar a mano» con el «líder en navegador» y el del nombre nuevo de un grupo) y otros dos rechazos de la entrada que
+  escucha el cliente y la app no.
+
+### Comprobado
+
+- `MantenimientoV311Test` (núcleo, 3 pruebas):
+  - con el código 6 espera y vuelve a entrar (a los 5 s y a los 15 s), sin aviso y sin detenerse; con el código de antes, falla;
+  - con fecha también es el mantenimiento, como en el cliente;
+  - la contraseña que ya no sirve sigue siendo una alerta y se detiene.
+- `CuentaQuitadaV311Test` (núcleo, 6 pruebas): la cuenta nueva en el lugar de la que quitaste no lleva el grupo, también quitando la del lugar
+  0 (con el cambio de lugar al conectar); los otros grupos siguen igual; el grupo que creaste sigue; uno de antes de la v1.301 no vuelve.
+- `SeguridadV267Test`: el 6 ya no es una alerta.
+- `AppRealTest` (app, Robolectric):
+  - `laCuentaQueAgregasDondeQuitasteOtraNoLlevaElGrupo`: con `TusCuentas` de verdad, también con lo guardado de antes;
+  - `laHojaDelGrupoSigueASusCuentasAunqueCambienDeLugar`: con la hoja abierta, Lumen y Arkan cambian de lugar; al guardar siguen las mismas;
+  - `queLoLleveSoloSiNoLoLlevaYa`.
+- **En esta sesión**, el núcleo entero: 252 archivos de prueba, 1.525 pruebas, todas bien.
+- **En «Pruebas»** ([50692098560](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50692098560), sobre `dd1a112`): el núcleo, la app (con
+  las tres nuevas), las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el Codex al reconectar, la fila vencida, el límite de 4 cuentas y «Solo objetos» (v1.312, 21-dic-2026)
+
+**Pedido** (Angel): «Da una pasada más». Esta segunda corrida revisó las áreas 2 (`Sesion.kt` desde la línea 2200: el vigía, la config y
+los mandados) y 3 (el protocolo), comparando con el cliente del juego (la copia del 20-dic, 12:40 UTC). `main` no tenía commits nuevos.
+
+### Lo que estaba mal y cómo queda
+
+1. **El botín del Codex se pedía una sola vez en toda la vida de la sesión** (`Sesion`, `PaginasDelCodex`). La que lleva el autopiloto le
+   pide al Codex del servidor el botín de cada monstruo «una vez por conexión», como dice su código, porque cambia con los eventos. Pero la
+   sesión sigue de una conexión a otra y la marca de «ya llegó» no se borraba al caerse:
+   - tras una reconexión (el Server Save de cada día, por ejemplo) se quedaba con las probabilidades de la primera conexión;
+   - tres pedidos sin respuesta la dejaban sin pedirlo nunca más, hasta reiniciar la app.
+
+   Ahora lo pide otra vez en cada conexión, a los 15 s de entrar, con sus tres intentos. Las páginas de una respuesta se juntan de cero: si
+   no, la primera de la respuesta nueva se completaba con las de la anterior y el botín llegaba dos veces.
+2. **El lugar vencido en la fila de entrada dejaba la cuenta esperando para siempre** (`Sesion`). Con el servidor lleno, el juego pone la
+   cuenta en una fila y le manda su lugar. El lugar 0 quiere decir que venció: su cliente cierra y dice «Tu lugar en la fila venció. Entra
+   de nuevo para volver a la fila». La app lo mostraba como «lugar 0 de …» y seguía en la fila con la conexión abierta, y en la fila ya
+   conectada no hay vigía que la saque. Ahora dice «Tu lugar en la fila de entrada venció; vuelvo a entrar para volver a la fila.» y vuelve
+   a entrar con las esperas de siempre (5 s, 15 s, 30 s…).
+3. **El límite de 4 cuentas por persona salía como «motivo sin descripción (código 106)»** (`Textos.expulsion`). Es el código con que el
+   juego cierra la sesión cuando ya hay 4 cuentas tuyas conectadas, de la misma red o el mismo dispositivo y contando las que duermen. Ahora
+   dice «El servidor cerró la sesión: se alcanzó el límite de 4 cuentas por persona, en la misma red o el mismo dispositivo y contando las
+   que duermen (código 106).» Como el cliente, no vuelve a intentar.
+4. **La tabla de tamaños de los paquetes estaba 9 paquetes atrás del cliente** (`tamanos-20211103.txt`, `herramientas/generar-tamanos.py`).
+   La herramienta que la rehace buscaba la función del cliente con el parámetro `e`; el cliente de ahora usa `i` y ya no la encontraba. Le
+   faltaban los paquetes nuevos del Taller de Sombreros (0x1026–0x103b; el juego todavía no lo anunció). Los de largo variable (JSON) la app
+   ya los saltaba sin perder nada. El resultado del Taller es de 7 bytes fijos: la app lo tomaba por uno variable, leía un largo inventado
+   (11.266 bytes con un resultado de ejemplo) y se quedaba esperando con los paquetes que venían detrás adentro. Ahora la herramienta lee
+   cualquier nombre de parámetro y la tabla trae los 1.730 paquetes del cliente. La app no usa el Taller: solo llegaría jugando a mano en la
+   misma conexión, así que no se vio pasar.
+5. **El diagnóstico contaba como «de la última hora» guardados de horas atrás** (`Sesion.resumenGuardadosDeConfig`). Para encontrar dos
+   lógicas que se pelean la config, el diagnóstico dice cuántas veces se guardó en la última hora y qué cambió. La lista se recortaba solo
+   al guardar otra vez: horas después del último guardado seguía diciendo, por ejemplo, «15 guardados en la última hora». Ahora cuenta solo
+   los de la última hora.
+6. **El estilo de misiones «Solo objetos» salía con su nombre en portugués, «Só itens»** (`Piloto`, `Historia`, `Sesion`, `ServicioCaza`,
+   «Lo que hace la app»). En el juego en español es «Solo objetos» («Aventura completa trae la historia junto con el equipamiento, y Solo
+   objetos se queda solo con el equipo y las habilidades»). El aviso del rechazo ya lo decía así, pero la Historia parada (en la pantalla y
+   el HUD), los avisos del piloto, las líneas de la Actividad y «Lo que hace la app» seguían con «Só itens». Ahora todos dicen «Solo
+   objetos». Lo que manda el servidor se sigue reconociendo en portugués.
+
+### Lo que queda (para Angel)
+
+- **El límite de 4 cuentas por persona.** La app deja configurar 6 cuentas, pero el juego acepta 4 por persona (misma red o mismo
+  dispositivo, contando las que duermen). La quinta y la sexta reciben el código 106 y se detienen. Si se lo diera a la que lleva el
+  autopiloto, se detendrían todas tus cuentas, porque así se detiene la app cuando cae la principal. Propuesta: avisar al configurar más de 4
+  cuentas, o no detenerlas todas por un 106. No se tocó porque cambia cómo juega.
+- Lo que se vio sin corregir, en `REVISION_DE_ERRORES.md` («Sospechas»):
+  - el canal en que está la cuenta, que el juego manda y la app no lee (lo adivina por el último viaje);
+  - la mochila cuando el servidor la manda otra vez entera;
+  - una respuesta del bot con `ok` y `problemas` a la vez;
+  - otros detalles de poca certeza.
+
+### Comprobado
+
+- `CodexPorConexionV312Test` (núcleo, 2 pruebas):
+  - tras reconectar vuelve a pedir el botín, y llega una vez;
+  - tres pedidos sin respuesta no lo dejan sin pedir en la conexión siguiente.
+- `CodexTest.juntaLasPaginasEnCualquierOrden`: la misma versión otra vez se junta de cero.
+- `ReconexionV312Test` (núcleo, 3 pruebas):
+  - el lugar 0 en la fila cierra y vuelve a entrar;
+  - el 106 se dice como en el juego y no se reintenta;
+  - el diagnóstico cuenta solo los guardados de la config de la última hora.
+- `TamanosDelClienteV312Test` (núcleo, 2 pruebas): la tabla trae los paquetes nuevos, y el resultado del Taller no se traga el latido que
+  viene detrás. `ProtocoloTest`: 1.730 paquetes.
+- `EstiloSoloObjetosV312Test` (núcleo, 2 pruebas): la Historia parada y los avisos del piloto dicen «Solo objetos» (y se siguen
+  reconociendo como del estilo), y ningún texto del núcleo ni de la app dice «Só itens» (antes, diez).
+- Con el código de antes fallan las diez (las nueve nuevas y la de `CodexTest`).
+- **En esta sesión**, el núcleo entero: 256 archivos de prueba, 1.534 pruebas, todas bien.
+- **En «Pruebas»** ([50700228683](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50700228683), sobre `8587b9b`): el núcleo, la
+  app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el combate contra el motor del juego (v1.313, 21-dic-2026)
+
+**Corrida programada** (la de las 00:26 UTC del 21-dic; «RO Idle · buscar y corregir errores»). Le tocaba el área 4 de la rotación, el
+combate: `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion` y
+`Buffs`. Se comparó con el motor del juego de la copia del 20-dic (`wiki/motor.js.gz` y `wiki/motor-dados.json.gz`). Al empezar, «Pruebas» y
+«Compilar APK» estaban en verde y `main` no traía código nuevo. Mientras corría, `main` subió de la v1.307 a la v1.310 (la caza sin Android):
+entró en la rama, y la v1.307 y la v1.308 de esta rama pasaron a ser la v1.311 y la v1.312, con sus pruebas. Los textos de «Solo objetos»
+de la v1.312 se pasaron a `caza/` (`Caza.kt`), adonde se mudó `ServicioCaza`, y `EstiloSoloObjetosV312Test` mira también esa carpeta.
+
+### Lo que estaba mal y cómo queda
+
+1. **Faltaban las 5 balas de elemento** (`Municion.BALAS`): la Bala de Fuego, la Relámpago, la de hielo, la Venenosa y la cegadora. En el
+   motor tienen ATK 20 y son de fuego, viento, agua, veneno y sombra, y las vende la plaza de Prontera. Como no estaban en la lista de la
+   app:
+   - no las elegía para el Pistolero aunque hirieran más que la Bala o la de Plata;
+   - no las contaba al ver cuántas le quedan;
+   - si tenía una puesta, la contaba neutra y sin su ATK.
+
+   Ahora están, con el elemento y el ATK del motor.
+2. **La Gran Cruz contra los monstruos sagrados** (`MotorDeCaza.granCruz`). La Gran Cruz pasa dos veces por la tabla de elementos. Contra
+   un sagrado 2 a 4, el Sagrado resta del −25 % al −100 %, y el motor deja el daño en 0 desde la primera vez: no le hace nada. La app
+   multiplicaba los dos negativos y le salía daño positivo: la cuarta parte contra un sagrado 3 y el daño entero contra un sagrado 4, como
+   el Angeling. Un Cruzado o un Paladín podía elegir un mapa de sagrados creyendo que los mataba con la Gran Cruz. Ahora da 0, como el
+   motor, y la estrategia no la usa contra ellos.
+3. **El Terror Ácido** (`MotorDeCaza.terrorAcido`). La habilidad no usa el % de las cartas ni del equipo de quien la lanza (contra raza,
+   tamaño o elemento: `IgnoreAtkCard` en los datos del motor). Sí lleva el sobre-refino del arma en la base, como el golpe normal. La app
+   hacía lo contrario:
+   - multiplicaba por esos %: con la Carta Hidra, el Alquimista contaba un 20 % de más contra los humanoides;
+   - no sumaba el sobre-refino: con un arma pasada del refino seguro, contaba de menos.
+
+   Ahora calcula como el motor.
+4. **El Doble Ataque y el crítico, en el orden del motor** (`MotorDeCaza.pelea`, `Maestrias.aciertoDelDoble`). El motor tira primero el
+   Doble Ataque con daga, y también la Acción en Cadena. Si sale, son dos golpes que no pueden ser críticos. El Doble Ataque, además,
+   acierta más: +1 por nivel, y +2 el Pícaro y el Perseguidor. La app tiraba primero el crítico, ponía el doble solo en los golpes que no eran
+   críticos y no sumaba ese acierto. Con el Pícaro de la prueba (40 de crítico y Doble Ataque 10) contra un monstruo que esquiva la mitad:
+   la app daba 117 por golpe y el motor 131, un 12 % más. Cambia para los Ladrones, los Pícaros, los Asesinos con daga y el Superprincipiante.
+5. **La Investigación de Armamento** (`Maestrias`, `MotorDeCaza.pelea`) tenía dos errores:
+   - **El HIT, sumado dos veces.** Sus +2 de HIT por nivel ya vienen en el HIT que manda el servidor, porque el motor los suma a la ventana
+     de estado. La app los sumaba otra vez: con el nivel 10, el Herrero contaba 20 de HIT de más.
+   - **El acierto, sin multiplicar.** No contaba lo que la habilidad hace al pegar: la probabilidad de acertar sale ×(1 + 2 % por nivel)
+     antes del tope. En la prueba, el juego acierta el 60 % y la app decía el 70 %.
+
+   Ahora suma el HIT solo al estimado (el de un personaje sin los números del servidor) y multiplica el acierto.
+6. **Las hierbas y las frutas curaban de más en los cálculos** (`Pociones.CURA`). En el motor:
+   - la Hierba Blanca cura de 75 a 115, 95 de promedio (la app decía 145, un 53 % más);
+   - la Amarilla, de 38 a 58: 48 (decía 45);
+   - la Manzana, la Banana, la Zanahoria y la Papa: 19 (decían 21).
+
+   El riesgo de un mapa y la poción que la app le pone al bot salían de una cura que en el juego no existe. Las demás pociones ya estaban
+   bien.
+7. **El riesgo simulado tomaba una poción cada medio segundo** (`SimuladorDeRiesgo`). El motor espera 800 ms entre una poción y otra
+   (`RECARGA_ENTRE_POCOES_MS`), y así lo cuenta `Aguante`. El simulador, con el que la app elige la poción y el % al que se toma, tomaba una
+   en cada paso de 0,5 s. Cuando la vida no se sostiene, eso es un 60 % más de cura que en el juego. Ahora toma una cada 0,8 s como mucho.
+8. **La EXP de clase perdía lo que suma la Percepción Mental** (`MotorDeCaza.rendimiento`). Cuando el catálogo del servidor trae la EXP de
+   clase del mapa, la app la calculaba de nuevo sin lo que le suma a la de base: la Percepción Mental y las cartas de EXP por raza. Solo se
+   veía en la EXP de clase por hora y en el tiempo que falta para el siguiente nivel de clase. Ahora lleva lo mismo que la de base.
+9. **La observación del combate dejaba de medir los mapas nuevos** (`CombateObservado`). Guarda hasta 256 filas (habilidad, nivel, mapa) y
+   dura toda la sesión, porque las reconexiones no la borran. Llena, ya no anotaba nada, y en los mapas nuevos:
+   - no aprendía el golpe ni el daño de las habilidades (`MedidorDeCombate`);
+   - el vigía del ataque se quedaba ciego.
+
+   Se llena con días conectada y la app cambiando de mapa. Ahora, llena, deja lugar al mapa más viejo que no sea el de ahora.
+
+### Los tiers de las builds
+
+Los tiers salen de cazar con cada build, y `TiersDeBuildsV298Test` los compara con el cálculo, así que se rehicieron con `gradle -p nucleo
+tiersDeBuilds` (16 minutos). Los puntos son 100 × las horas de la más rápida / las de cada una.
+
+- **Las horas Sola** cambian en 14 de las 54 builds:
+  - las 8 del Pistolero, con las balas de elemento: `justiceiro-rifle` baja de 1,8 millones de horas a 9.458, `justiceiro-desperado` de 1,2
+    millones a 14.330 y `justiceiro-escopeta` de 16.715 a 7.557;
+  - el Pícaro de farmeo (`arruaceiro-farm`), con el Doble Ataque antes del crítico: de 1.759 a 1.704 horas (B39 a B41);
+  - 5 más, por poco: el Cruzado de la Gran Cruz, el Superprincipiante, el Asesino con katar y los dos Herreros.
+- **Las letras.** Cambian 8, en 6 builds:
+  - 6 del Pistolero: `justiceiro-gatling`, Sola de F a D10 y En pareja de B39 a A47; `justiceiro-rifle-crit`, En pareja de A57 a S65 y En
+    grupo de D7 a C25; `justiceiro-escopeta`, En grupo de F a C17; `justiceiro-desperado`, En pareja de C21 a B36;
+  - 2 En grupo: `sacerdote-batalha` (S74 a SS75) y `superaprendiz-mago` (SS90 a SSS91).
+
+  En otras 46 builds solo se mueven los puntos, de Sola, En pareja, En grupo o de sus etapas y variantes: en las del Pistolero, muchos; en
+  las demás, uno o dos, porque se cuentan contra la más rápida. Las 15 mejores parejas son las mismas (6 con otras horas); en los grupos de 5
+  entra uno, con `sabio-bolt` y `sacerdote-batalha` en vez de `bruxo-aoe` y `sacerdote-critico`.
+- Sola queda en SSS 1, A 3, B 4, C 15, D 19 y F 12 (antes, D 18 y F 13).
+
+### Lo que queda (para Angel)
+
+Lo que se vio sin corregir, en `REVISION_DE_ERRORES.md` («Sospechas»). Son diferencias con el motor de menos certeza, o que tocan muchas
+cosas a la vez:
+
+- el tope de velocidad de ataque: el motor llega a ASPD 195, la app corta en 190 y descarta las lecturas del servidor más rápidas;
+- la suma de las tasas del retraso, a la que le faltan algunas (una pasiva del Maestro de Taekwon y las pociones de velocidad);
+- el crítico con arco y con armas de fuego, y el % de daño crítico;
+- el ATK de la Investigación de Armamento, que el motor suma después del elemento;
+- el nivel de los buffs que se leen del servidor.
+
+### Comprobado
+
+- `CombateV313Test` (núcleo, 9 pruebas, nueva), una por arreglo:
+  - las balas de elemento: están, la tienda de balas las vende y la puesta da su elemento y su ATK;
+  - la Gran Cruz da 0 contra cada sagrado de nivel 2 o más del juego, y daña al Zombi;
+  - el Terror Ácido no cambia con la Carta Hidra y suma el sobre-refino;
+  - el Doble Ataque antes del crítico y con su acierto (el Pícaro del punto 4);
+  - la Investigación de Armamento: no suma HIT al del servidor y multiplica el acierto (60 %);
+  - la cura de las hierbas y las frutas;
+  - la EXP de clase, con el mismo % de más que la de base;
+  - el riesgo, con una poción cada 0,8 s como mucho;
+  - la observación, que sigue midiendo en un mapa nuevo con las 256 filas llenas.
+
+  Las 9 fallan con el código de antes y pasan con el de ahora.
+- `RevisionV188Test` («el riesgo cuenta las cartas que quitan daño»). Con una poción cada 0,8 s, al Espadachín sin la carta no le alcanzan
+  las Pociones Rojas en gef_fild10: muere unas 23 veces por hora y, muerto, no toma pociones, así que con la carta tomaba más, no menos.
+  La prueba mira ahora lo que la carta cambia: con las Rojas muere menos, y con las Blancas, con las que no muere, toma menos.
+- `TiersDeBuildsV298Test` y `TiersDeBuildsV300Test`, con los tiers rehechos.
+- **En esta sesión**, con `main` adentro: el núcleo entero (257 archivos de prueba, 1.543 pruebas) y la caza (21 pruebas), todo bien.
+- **En «Pruebas»** ([50709909308](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50709909308), sobre `096f6dd`, con `main`
+  adentro): el núcleo, la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## Lo que pidió Angel: el Bardo que solo apoya se queda con el personaje nuevo (v1.314, 21-dic-2026)
+
+**Lo que pidió Angel** (en la sesión de la revisión de errores): «Hay un error para mí a como yo lo veo, actualmente cree un personaje
+nuevo y de acompañante le puse al bardo nivel 60, son 60 de diferencia de niveles Pero el objetivo es que lo apoye (sin experiencia
+compartida, que el más nuevo mate y gane exp) hasta tener su nivel..»
+
+### Lo que estaba mal
+
+Desde la v1.200, todo acompañante a más de 30 niveles por encima de quien lleva el grupo salía del grupo y cazaba a su nivel
+(`ApoyoAtrasado.adelantado`), hasta quedar a 14 o menos. Era para la principal renacida: con los altos en el grupo, el grupo bajaba con ella
+a los mapas de nivel 1, ellos mataban todo y ella casi no subía. Pero salía también el que solo apoya, que no mata. Con el personaje nuevo en
+el nivel 1 y el Bardo en el 60, el Bardo se iba a cazar solo y el nuevo se quedaba sin sus canciones. El registro decía, además, que quien
+lleva el grupo «renació» aunque fuera nuevo.
+
+En el juego, con más de 15 niveles de diferencia el grupo no reparte la EXP. La guía «Jogar em grupo» lo dice: «Cada um fica com a EXP do
+que matar», y el cliente: «Quem abate, leva: a experiência inteira vai para quem deu o golpe final». El que solo apoya no mata, así que la
+EXP de lo que mata el nuevo es toda suya.
+
+### Cómo queda
+
+1. **El que solo apoya se queda** (`ApoyoAtrasado.arriba`). A más de 30 niveles por encima de quien lleva el grupo, el que con el grupo solo
+   apoya sigue con el grupo, apoyando, hasta que la principal quede a 14 o menos; desde ahí va con el grupo como cualquiera. El que mata sale
+   como antes.
+2. **Sale si corta el reparto de los demás** (`ApoyoAtrasado.cortaElReparto`). Con «EXP en partes iguales» encendida y dos o más de los
+   demás a 15 niveles o menos entre ellos, con él adentro el juego deja de repartirles la EXP: entonces sale igual, aunque solo apoye. Con la
+   principal sola, o con los demás a más de 15 entre ellos, no hay reparto que cortar y se queda.
+3. **Cuándo solo apoya.** Lo dice lo de la v1.290 (`apoyaConElGrupo`):
+   - «Solo apoyo» encendido en su cuenta;
+   - su papel con el grupo, «solo apoyo»: el Bardo con la build «Full Bragi» o «Full Support defensivo» (y la Bailarina con las suyas de
+     apoyo), y el Acólito y el Sacerdote sin una build de daño;
+   - o lo era al salir del grupo.
+
+   A veces no se sabe todavía: al conectarse no tiene papel; con quien lleva el grupo en su plaza, los papeles se reparten sin ella y el que
+   apoya queda como «apoyo y ataque»; en su prueba de clase caza solo. Mientras tanto, sigue como estaba. Si no, el Bardo de «Full Bragi»
+   sin «Solo apoyo» saldría del grupo cada vez que la principal entra a su plaza.
+4. **No cuenta para el reparto de los demás** (`ApoyoAtrasado.Otro.muyArriba`). Otro de los tuyos al nivel de la principal habría quedado
+   «59 niveles por debajo del más alto del grupo» y habría salido a cazar aparte. Tampoco espera para la Plaza de EXP, como el que caza a su
+   nivel (v1.278): solo entra a sus plazas cuando la principal está en la suya, como todo apoyo.
+5. **Lo que dice el registro:**
+   - al quedarse: «Voy 59 niveles por encima de …, que lleva el grupo (Nv 1), pero solo apoyo: me quedo con el grupo. No mato, y la EXP de
+     lo que mata … es toda suya.»;
+   - el que ya había salido, al volver: «Solo apoyo: vuelvo con el grupo aunque …, que lo lleva, esté 59 niveles por debajo.»;
+   - el que mata, al salir, dice por qué, y que «con «Solo apoyo» me quedo apoyando»;
+   - el que sale por el reparto de los demás: «conmigo en el grupo el juego deja de repartir la EXP entre los demás».
+
+   Ya no dice «renació». La tarjeta del que caza a su nivel dice «a su nivel: quien lleva el grupo va muy abajo».
+
+### Para que el Bardo apoye
+
+- **«Solo apoyo» encendido en el Bardo** (Ajustes › Cuentas y grupos, en la ficha de su cuenta). Sin eso, el Bardo con una build de ataque,
+  o sin build, es «apoyo y ataque»: también mata, se llevaría la EXP de lo que necesita el nuevo y sale del grupo como antes. Con la build
+  «Full Bragi» o «Full Support defensivo» ya es «solo apoyo» sin marcarlo.
+- **«EXP en partes iguales» apagada en ese grupo** (la ficha del grupo, en sus reglas), como lo quiere Angel: «sin experiencia compartida».
+  Encendida, el Bardo se queda igual (con 59 niveles el juego no reparte), pero el líder avisa en el registro cada 5 minutos que «se llevan 59
+  niveles» y propone sacar a uno del grupo. Ese aviso no cambió.
+
+### Comprobado
+
+- `ApoyoDesdeArribaV314Test` (núcleo, 6 pruebas, nueva):
+  - el Bardo de 60 se queda con el nuevo de nivel 1, con la EXP para quien mata y con la EXP repartida; el que había salido vuelve; sigue
+    apoyando hasta quedar a 14;
+  - el que mata sale como antes, y el que deja de solo apoyar también;
+  - sale si con él adentro los demás dejan de repartir la EXP;
+  - sin saber todavía su papel sigue como estaba;
+  - el que apoya desde arriba no cuenta para el reparto de los demás;
+  - la tarjeta ya no dice «renació».
+
+  Con la regla de antes fallan 5 de las 6; la que pasa es la del que mata, que no cambia.
+- `ApoyoAparteV287Test` y `RevisionV200Test`, sin cambios.
+- **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas) y la caza (21 pruebas), todo bien.
+- **En «Pruebas»** ([50730323717](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50730323717), sobre `108db5d`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.

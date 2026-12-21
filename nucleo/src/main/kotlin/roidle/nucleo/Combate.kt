@@ -336,6 +336,13 @@ data class Luchador(
      */
     val nivelFlagelo: Int = 0,
     val nivelOdioFeras: Int = 0,
+    /**
+     * Nivel de Investigación de Armamento (v1.313; motor del juego, `qt`): la probabilidad de acertar sale ×(1 + 2 % por nivel) antes del
+     * tope. Sus +2 de HIT por nivel ya vienen en el HIT del servidor (`Pc`).
+     */
+    val nivelInvestigacion: Int = 0,
+    /** El [hit] es el del servidor (v1.313): ya trae lo que suman las pasivas (la Investigación de Armamento), y no se suma otra vez. */
+    val hitDelServidor: Boolean = false,
     /** % de más que curan sus pociones por habilidades: +10 por nivel de Aumentar Recuperação de HP, +5 por nivel de Aprender Poções (v1.217). */
     val curaPocionPct: Int = 0,
     /**
@@ -559,6 +566,7 @@ data class Luchador(
                 // a partir del 60) y la ruta veía fallar golpes que entran. El crítico, 1 % + 1 % cada 3 de LUK sin decimales, el doble
                 // con katar.
                 hit = sv("HIT") ?: (nivelPorEsquiva(nivel) + s.dex + if (sumarEquipo) ef.hit else 0),
+                hitDelServidor = sv("HIT") != null,
                 flee = sv("FLEE") ?: (nivelPorEsquiva(nivel) + s.agi + if (sumarEquipo) ef.flee else 0),
                 criticoPct = sv("Crítico")?.toDouble() ?: (criticoEstimado(s.luk, if (sumarEquipo) ef.crit else 0.0) * if (tipo == "Katar") 2 else 1),
                 amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
@@ -582,9 +590,13 @@ data class Luchador(
 data class Pocion(val id: Int, val nombre: String, val curaProm: Int, val precio: Int)
 
 object Pociones {
-    /** HP promedio que cura cada poción (pre-renovación), antes del bono de VIT. Las condensadas curan igual y pesan menos. */
-    val CURA = mapOf(501 to 55, 502 to 125, 503 to 205, 504 to 365, 545 to 55, 546 to 205, 547 to 365, 507 to 23, 508 to 45, 509 to 145,
-        512 to 21, 513 to 21, 515 to 21, 516 to 21, 9000120 to 55, 9000112 to 365)
+    /**
+     * HP promedio que cura cada poción (pre-renovación), antes del bono de VIT: el medio entre lo mínimo y lo máximo del motor del juego
+     * (`consumiveis`). Las condensadas curan igual y pesan menos. v1.313: la Hierba Blanca cura 75 a 115 (95; la app decía 145), la
+     * Amarilla 38 a 58 (48; decía 45) y la Manzana, la Banana, la Zanahoria y la Papa, 19 (decía 21).
+     */
+    val CURA = mapOf(501 to 55, 502 to 125, 503 to 205, 504 to 365, 545 to 55, 546 to 205, 547 to 365, 507 to 23, 508 to 48, 509 to 95,
+        512 to 19, 513 to 19, 515 to 19, 516 to 19, 9000120 to 55, 9000112 to 365)
     /**
      * La Compacta de cada poción de HP (v1.220; guía «Poções» del 2-dic): cura lo mismo y pesa mucho menos (Roja 1 en vez de 5,
      * Amarilla 2 en vez de 8, Blanca 2 en vez de 10), y cuesta más (150, 600 y 1.650 z en la plaza de Prontera). La Naranja no tiene.
@@ -965,16 +977,21 @@ object MotorDeCaza {
         val fisico = atk * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino
         val magico = (yo.matkMin + yo.matkMax) / 2.0 * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)
         val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
-        return max(1.0, fisico + magico) * razon * elem * elem
+        // Cada vez que pasa por la tabla, sin bajar de 0 (v1.313; motor del juego, `vo`): el Sagrado contra un sagrado 2 a 4 (−25 % a
+        // −100 %) da 0 la primera vez y la Gran Cruz no le hace nada. Antes los dos negativos se multiplicaban y salía daño positivo.
+        val una = max(0.0, max(1.0, fisico + magico) * razon * elem)
+        return max(0.0, una * elem)
     }
 
     fun terrorAcido(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double, elemento: Int = yo.elementoAtaque): Double {
         val tamano = castigoDeTamano(yo, m, t)
         val wMax = yo.atkArma.toDouble()
         val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
-        val base = yo.atkStatus + (wMin + wMax) / 2 * tamano - m.vit
+        // El sobre-refino va en la base, como en el golpe normal, y el % de las cartas y el equipo de quien ataca (contra raza, tamaño,
+        // elemento…) no cuenta: la habilidad lo ignora (`IgnoreAtkCard`). v1.313, motor del juego (`Q1` y `lO`).
+        val base = yo.atkStatus + (wMin + wMax) / 2 * tamano + yo.sobreRefinoProm - m.vit
         val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
-        return max(1.0, base * (razon + (yo.multDano - 1))) * elem * AjustesDelJuego.danoMult(yo.clase) * yo.efectos.multFisico(m, true)
+        return max(1.0, base * (razon + (yo.multDano - 1))) * elem * AjustesDelJuego.danoMult(yo.clase)
     }
 
     /**
@@ -997,8 +1014,6 @@ object MotorDeCaza {
         // habilidades (v1.186).
         val basico = (1 + yo.katarExtra) * yo.basicoMedido
         val normalUno = golpe(yo, m, t) * basico
-        // Ataque Doble: un golpe normal sale dos veces con esa probabilidad.
-        val normal = normalUno * (1 + yo.dobleGolpe)
         // El crítico pega con el arma al máximo y se salta la DEF; el golpe básico crítico del Algoz, el 115 % (v1.217: la rama del Ladrón
         // ya no pega ×1,5 en el crítico, motor del juego).
         val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) * elem *
@@ -1007,7 +1022,19 @@ object MotorDeCaza {
         val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %. La esquiva del monstruo es
         // la del motor del juego ([MonstruoInfo.flee]: ×0,8 en casi la mitad; v1.217).
-        val pAcierto = clamp(80.0 + yo.hit - m.flee, 5.0, 100.0) / 100.0
+        // Con la Investigación de Armamento, ×(1 + 2 % por nivel) antes del tope (v1.313; motor del juego, `Ga` y `qt`).
+        fun acierto(extra: Int): Double {
+            val crudo = 80.0 + yo.hit - m.flee + extra
+            return clamp(crudo + (crudo * 2 * yo.nivelInvestigacion / 100).toInt(), 5.0, 100.0) / 100.0
+        }
+        val pAcierto = acierto(0)
+        // Doble Ataque con daga y Acción en Cadena (v1.313; motor del juego, `Bc` y `OI`): se tiran antes que el crítico y, si salen, son un
+        // golpe doble que no puede ser crítico; el del Doble Ataque acierta más (`Fc`). Antes el crítico iba primero y el doble solo
+        // salía en los golpes que no eran críticos.
+        val pDoble = yo.dobleGolpe.coerceIn(0.0, 1.0)
+        val pAciertoDoble = if (yo.armaTipo == "Dagger") acierto(Maestrias.aciertoDelDoble(yo.nivelesPasivos, yo.clase)) else pAcierto
+        val sencillo = pCrit * critico + (1 - pCrit) * pAcierto * normalUno
+        val entraSencillo = pCrit + (1 - pCrit) * pAcierto
         // Golpe Trifecta Furiosa (v1.303; motor del juego): con su probabilidad sale en lugar del golpe normal (sin crítico, un solo daño
         // en tres números) y no tarda más que el golpe normal.
         val triple = yo.tripleAtaque?.takeIf { yo.probTriple > 0 }
@@ -1015,9 +1042,9 @@ object MotorDeCaza {
         val golpeTriple = triple?.let { h ->
             golpe(yo, m, t, h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel) * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase)
         } ?: 0.0
-        val porGolpe = (1 - pTriple) * (pCrit * critico + (1 - pCrit) * pAcierto * normal) + pTriple * pAcierto * golpeTriple
+        val porGolpe = (1 - pTriple) * ((1 - pDoble) * sencillo + pDoble * pAciertoDoble * 2 * normalUno) + pTriple * pAcierto * golpeTriple
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
-        val pEntra = (1 - pTriple) * (pCrit + (1 - pCrit) * pAcierto) + pTriple * pAcierto
+        val pEntra = (1 - pTriple) * ((1 - pDoble) * entraSencillo + pDoble * pAciertoDoble) + pTriple * pAcierto
         val danoQueEntra = porGolpe / max(0.0001, pEntra)
         val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
         val segundos = golpes * yo.intervaloSeg
@@ -1160,7 +1187,9 @@ object MotorDeCaza {
         val etapa = t.etapaExp(yo.nivel) / 100.0
         var peleas = objetivos.map { (m, _) ->
             val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
-            pelea(yo, m, t, factor * etapa, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = m.expClase * factorClase * etapa * tasa / 100.0) else p }
+            // La de clase con su factor y con lo mismo de más que la de base (v1.313): antes, si el catálogo traía la EXP de clase del mapa, se
+            // perdía lo que suman la Percepción Mental y las cartas de EXP por raza.
+            pelea(yo, m, t, factor * etapa, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = p.expClase * factorClase / factor) else p }
         }
         val pesos = objetivos.map { it.second.toDouble() }
         val total = pesos.sum()
