@@ -12730,3 +12730,4 @@ Nada de cómo juega ni de lo que muestra la app. Es el primer paso para que la c
   - el APK final se arma;
   - la caza pasa sus 11 pruebas;
   - el núcleo entero: 250 archivos de prueba, 1.516 pruebas, todas bien.
+- **En «Pruebas»**: el núcleo, la caza (su paso nuevo), la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
