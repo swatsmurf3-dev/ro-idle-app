@@ -13446,3 +13446,5 @@ las envolturas con `Context` queda como sospecha en `REVISION_DE_ERRORES.md`: ho
 - **Antes de la corrección** fallan las dos que la miran: la primera del núcleo y la de la app.
 - **En esta sesión:** el núcleo entero (260 archivos de prueba, 1.556 pruebas), la caza (21 pruebas) y la app (148 pruebas, con Robolectric),
   todo bien.
+- **En «Pruebas»** ([50748074879](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50748074879), sobre `282566d`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
