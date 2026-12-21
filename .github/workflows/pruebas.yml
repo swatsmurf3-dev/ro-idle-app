@@ -66,11 +66,12 @@ jobs:
       - name: Pruebas del servidor
         run: gradle -p servidor test --console=plain
 
-      # Lo que ocupa el programa del servidor cazando con 4 cuentas (v1.312), en el resumen de la corrida.
+      # Lo que ocupa el programa del servidor cazando con 4 cuentas (v1.312), en el resumen de la corrida y, desde la v1.313, también en
+      # el registro del paso (el resumen no se puede leer desde una sesión).
       - name: Lo que ocupa el programa del servidor
         if: always()
         continue-on-error: true
-        run: cat servidor/build/medidas/memoria.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        run: tee -a "$GITHUB_STEP_SUMMARY" 2>/dev/null < servidor/build/medidas/memoria.md || true
 
       - name: Pruebas de la app (pantallas y lo que hace)
         run: |

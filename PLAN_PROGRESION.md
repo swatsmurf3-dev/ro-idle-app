@@ -1004,7 +1004,7 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
   Claude (con el SDK de Android, ver `CLAUDE.md`).
 - Es la parte grande: varias versiones.
 
-### 11.2 El programa del servidor · v1.311 y v1.312: el programa, sus órdenes y las 4 cuentas cazando con el juego de mentira (falta: el servicio del sistema)
+### 11.2 El programa del servidor · v1.311 a v1.313: el programa, sus órdenes, las 4 cuentas cazando con el juego de mentira y el servicio del sistema (falta: que se actualice solo, si Angel lo decide)
 
 - *Qué:* `servidor/`, un programa de Java sin pantalla que usa `caza/`:
   - lee las cuentas y los grupos de un archivo, los mismos de «Cuentas y grupos» (`TusGrupos`);
@@ -1021,18 +1021,25 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
     se publica, las 4 cuentas entran a la vez, cazan juntas y, cuando el sistema lo cierra, se despiden del juego; si un administrador
     echa a la principal, la caza se detiene sola y el programa sale con 0. Ocupa unos 150 MB con Java ajustado a la e2-micro, con sus
     opciones de Java (`Programa.OPCIONES_DE_JAVA`: el montón hasta 256 MB). «Pruebas» lo mide en cada corrida;
-  - v1.313: el servicio del sistema (`systemd`) y cómo instalarlo, con la zona horaria de Angel (los topes del día de la caza van con el día
-    de la máquina) y lo que sale de la máquina en `estado` (para ver si entra en el GB gratis de salida);
+  - ✓ v1.313: el servicio del sistema. `sudo java -jar roidle-servidor-vNNN.jar instalar --zona America/Mexico_City` deja el usuario
+    `roidle`, el programa en `/opt/roidle`, su carpeta (`/var/lib/roidle`, solo de ese usuario), el servicio (arranca con la máquina, vuelve
+    al minuto si algo falla, no vuelve si la caza se detuvo y solo escribe en su carpeta) y la orden `roidle` (`roidle cuentas`, `roidle`,
+    `roidle registro`, `parar`, `arrancar`). Con un `.jar` nuevo, el mismo `instalar` lo actualiza y, si cazaba, la vuelve a arrancar;
+    `desinstalar` lo quita todo. La zona horaria (con ella van los días de la caza, como el tope de «Farmear el equipo» y el progreso de
+    cada día, y las horas del registro) y, en `roidle`, el servicio, la hora de la máquina y lo que salió de ella. Los pasos de Angel:
+    [`SERVIDOR.md`](SERVIDOR.md);
   - v1.314, si Angel lo decide (decisión 19): que se actualice solo.
 - *Cómo:*
   - sale como un solo archivo, `roidle-servidor.jar`. En la máquina corre como servicio del sistema (`systemd`): arranca al prenderla y
     vuelve solo si se cae;
-  - con Java 17 y la memoria acotada, para que entre en el GB de la e2-micro;
+  - con Java 17 (o el más nuevo que traiga el sistema) y la memoria acotada, para que entre en el GB de la e2-micro;
   - las contraseñas del juego quedan solo en la máquina (decisión 18);
   - se actualiza como el celular: con un Release nuevo, baja el `.jar` y se reinicia (decisión 19).
 - *Cómo se comprueba:*
   - ✓ v1.312: aquí, con el juego de mentira, las 4 cuentas cazando juntas y la memoria que usan. Entra de sobra en 1 GB;
-  - en vivo, Angel con una cuenta primero.
+  - ✓ v1.313: la instalación en una máquina de mentira, el servicio revisado con `systemd-analyze` y la orden `roidle` con un `sudo` de
+    mentira; una vez, aquí, el instalador de verdad (sin `systemd`, que la sesión no tiene);
+  - en vivo, Angel con una cuenta primero (`SERVIDOR.md`, paso 4).
 - *Comprobar en vivo:* que el juego acepta la conexión desde Google Cloud. El juego corre detrás de Cloudflare (`ConfigDelJuego`), y desde un
   centro de datos puede no ser igual que desde una casa.
 
@@ -1067,7 +1074,9 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
 
 ### 11.5 Lo que hace Angel
 
-1. **Google Cloud:** crear la cuenta. Pide una tarjeta aunque lo gratis no se cobre: conviene poner una alerta de presupuesto en 1 USD.
+1. **Google Cloud:** crear la cuenta. Pide una tarjeta aunque lo gratis no se cobre. La dirección IP externa de la máquina, la que
+   necesita para llegar al juego, no entra en lo gratis (v1.313, la página de precios de la red de Google: 0,005 USD la hora encendida, 1
+   hora gratis al mes): unos 3,60 USD al mes. Conviene una alerta de presupuesto en 5 USD.
 2. **La máquina** (Compute Engine › Crear instancia):
    - tipo **e2-micro**;
    - región **us-east1** (Carolina del Sur): de las tres gratis, la más cercana al juego, que es de Brasil;
@@ -1076,11 +1085,12 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
 3. **Firebase,** con la misma cuenta de Google: un proyecto con Authentication (correo y contraseña, un solo usuario) y Realtime Database.
    Las reglas salen en la 11.3.
 4. **Sin abrir puertos:** el servidor no recibe conexiones, solo las hace.
+5. **El programa:** los pasos, en [`SERVIDOR.md`](SERVIDOR.md) (v1.313): Java, `instalar` con su zona horaria y `roidle cuentas`.
 
 Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que mandan las 4 cuentas al juego (v1.312, contado con el juego de
 mentira): de 55 a 75 mensajes chicos por minuto (según cada cuánto mande el juego su latido), unos 200 a 270 MB al mes con lo que agrega
 la conexión. A eso se suman las confirmaciones de lo que llega del juego, que dependen de cuánto manda el de verdad: se ve en vivo
-(`estado`, desde la v1.313). Si pasara del GB, lo que sigue se cobra por GB (centavos); la alerta de presupuesto de 1 USD avisa.
+(`roidle`, desde la v1.313). Si pasara del GB, lo que sigue se cobra por GB (centavos); la alerta de presupuesto avisa.
 
 ### Orden
 

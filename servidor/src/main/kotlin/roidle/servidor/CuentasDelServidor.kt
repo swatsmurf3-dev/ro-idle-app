@@ -9,8 +9,8 @@ import roidle.nucleo.Tapar
 import roidle.nucleo.TusGrupos
 
 /**
- * Tus cuentas en el servidor (v1.311; decisión 18 del plan, la primera manera). Llegan a mano: en el celular, Ajustes › Cuentas › «Guardar
- * tus cuentas» (v1.261), «Como lista» o «Como tabla», y se pegan en el programa con «cuentas». Las contraseñas solo están en el celular y en
+ * Tus cuentas en el servidor (v1.311; decisión 18 del plan, la primera manera). Llegan a mano: en el celular, Ajustes › «Guardar tus
+ * cuentas» (v1.261), «Como lista» o «Como tabla», y se pegan en el programa con «cuentas» (instalado, `roidle cuentas`). Las contraseñas solo están en el celular y en
  * la máquina: no pasan por ningún otro lado. Se guardan donde la caza las lee ([Credenciales]), en un archivo que solo lee el usuario del
  * programa.
  *
@@ -20,6 +20,9 @@ import roidle.nucleo.TusGrupos
 object CuentasDelServidor {
     /** Las que deja el juego por persona. */
     const val MAXIMO = 4
+
+    /** Cómo se ponen sin el programa instalado; instalado (v1.313), con `roidle cuentas`. */
+    const val PONERLAS = "java -jar roidle-servidor.jar cuentas"
 
     sealed class Resultado {
         data class Puestas(val cuentas: List<Cuenta>) : Resultado()
@@ -34,7 +37,7 @@ object CuentasDelServidor {
     fun poner(almacenes: Almacenes, texto: String): Resultado {
         val leidas = ListaDeCuentas.leer(texto)
         if (leidas.isEmpty()) return Resultado.NoSePuede(
-            "No encontré ninguna cuenta en lo pegado. En el celular: Ajustes › Cuentas › «Guardar tus cuentas», «Como lista» o «Como tabla». " +
+            "No encontré ninguna cuenta en lo pegado. En el celular: Ajustes › «Guardar tus cuentas», «Como lista» o «Como tabla». " +
                 "Pega solo las que van al servidor (hasta $MAXIMO).")
         if (leidas.size > MAXIMO) return Resultado.NoSePuede(
             "En lo pegado hay ${leidas.size} cuentas y el juego deja $MAXIMO por persona. Deja solo las que van al servidor (hasta $MAXIMO) " +
@@ -46,22 +49,25 @@ object CuentasDelServidor {
         return Resultado.Puestas(cuentas)
     }
 
-    /** Lo que impide cazar con lo guardado (null: nada): no hay cuentas, todas están apagadas o hay más de [MAXIMO] encendidas. */
-    fun problema(almacenes: Almacenes): String? {
+    /**
+     * Lo que impide cazar con lo guardado (null: nada): no hay cuentas, todas están apagadas o hay más de [MAXIMO] encendidas. [ponerlas]:
+     * cómo se ponen ([PONERLAS] o, con el programa instalado, `roidle cuentas`).
+     */
+    fun problema(almacenes: Almacenes, ponerlas: String = PONERLAS): String? {
         val lugares = Credenciales.lugaresGuardados(almacenes)
-        if (lugares.isEmpty()) return "No hay cuentas en el servidor. Ponlas con: java -jar roidle-servidor.jar cuentas"
+        if (lugares.isEmpty()) return "No hay cuentas en el servidor. Ponlas con: $ponerlas"
         val r = Preferencias.reparto(almacenes)
         val encendidas = lugares.count { r.lugar(it) != TusGrupos.APAGADA }
-        if (encendidas == 0) return "Todas las cuentas del servidor están apagadas. Vuelve a ponerlas con: java -jar roidle-servidor.jar cuentas"
+        if (encendidas == 0) return "Todas las cuentas del servidor están apagadas. Vuelve a ponerlas con: $ponerlas"
         if (encendidas > MAXIMO) return "Hay $encendidas cuentas encendidas en el servidor y el juego deja $MAXIMO por persona. Vuelve a " +
-            "ponerlas con «cuentas» (hasta $MAXIMO)."
+            "ponerlas con: $ponerlas (hasta $MAXIMO)."
         return null
     }
 
-    /** Las cuentas del servidor, sin las contraseñas: el personaje, el usuario tapado y dónde juega. */
-    fun resumen(almacenes: Almacenes): String {
+    /** Las cuentas del servidor, sin las contraseñas: el personaje, el usuario tapado y dónde juega. [ponerlas]: como en [problema]. */
+    fun resumen(almacenes: Almacenes, ponerlas: String = PONERLAS): String {
         val lugares = Credenciales.lugaresGuardados(almacenes)
-        if (lugares.isEmpty()) return "No hay cuentas en el servidor. Ponlas con: java -jar roidle-servidor.jar cuentas"
+        if (lugares.isEmpty()) return "No hay cuentas en el servidor. Ponlas con: $ponerlas"
         val r = Preferencias.reparto(almacenes)
         val encendidas = lugares.count { r.lugar(it) != TusGrupos.APAGADA }
         return buildString {

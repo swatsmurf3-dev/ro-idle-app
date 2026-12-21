@@ -96,6 +96,8 @@ terminar un punto, marcarlo ahí con su versión.
   que no existe: ninguna llega al juego de verdad (una caza que arrancara por error en una prueba se conectaría con el juego, que desde
   la sesión sí se alcanza). Desde la v1.312 cazan con 4 cuentas contra el juego de mentira (`JuegoDeMentira`, en la propia máquina: la
   puerta `RedOkHttp.desvio` solo lleva a 127.0.0.1) y miden lo que ocupa el programa (`CuatroCuentasTest`; sale en el resumen de «Pruebas»).
+  Desde la v1.313 se instala como servicio del sistema (`instalar`, los pasos de Angel en `SERVIDOR.md`): sus pruebas lo instalan en una
+  máquina de mentira (`MaquinaDeMentira`); la sesión corre como root y con la de verdad se instalaría aquí.
 - La sesión no trae el SDK de Android, pero se puede bajar (v1.307, unos 2 minutos) y así compilar y probar la app aquí:
   ```
   SDK=<scratchpad>/android-sdk; mkdir -p $SDK && cd $SDK

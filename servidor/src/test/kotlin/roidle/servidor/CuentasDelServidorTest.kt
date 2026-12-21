@@ -20,7 +20,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.311 (fase 11.2 del plan, decisión 18): tus cuentas llegan al servidor a mano. En el celular, Ajustes › Cuentas › «Guardar tus cuentas»
+ * v1.311 (fase 11.2 del plan, decisión 18): tus cuentas llegan al servidor a mano. En el celular, Ajustes › «Guardar tus cuentas»
  * (como lista o como tabla); en la máquina, se pega. Hasta 4, las que deja el juego por persona.
  */
 class CuentasDelServidorTest {

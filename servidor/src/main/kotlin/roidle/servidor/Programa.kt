@@ -10,6 +10,7 @@ import java.io.InputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
@@ -47,11 +48,25 @@ object Programa {
 
     val AYUDA = """
         RO Idle · el programa del servidor
-          java -jar roidle-servidor.jar cuentas [ARCHIVO]
-              Pone tus cuentas: lo que copias en el celular con Ajustes › Cuentas › «Guardar tus cuentas» (como lista o como tabla),
-              solo las que van al servidor, hasta 4. Sin ARCHIVO, pégalo y termina con Ctrl+D. Reemplaza a las de antes.
-          java -jar roidle-servidor.jar estado
-              Las cuentas (sin las contraseñas), qué hace la caza y lo último del registro.
+        Instalado como servicio del sistema (los pasos, en SERVIDOR.md):
+          roidle cuentas [ARCHIVO]
+              Pone tus cuentas: lo que copias en el celular con Ajustes › «Guardar tus cuentas» (como lista o como tabla), solo
+              las que van al servidor, hasta 4. Sin ARCHIVO, pégalo y termina con Ctrl+D. Reemplaza a las de antes y arranca la caza
+              con ellas.
+          roidle
+              Cómo va: el servicio, lo que salió de la máquina, las cuentas (sin las contraseñas), qué hace la caza y lo último del
+              registro.
+          roidle registro
+              El registro mientras se escribe (Ctrl+C para dejar de verlo).
+          roidle parar · roidle arrancar · roidle reiniciar
+              La caza del servicio. Arranca sola al prender la máquina y vuelve si algo falla.
+          sudo java -jar roidle-servidor-vNNN.jar instalar [--zona ZONA]
+              Lo instala o, con un archivo nuevo, lo actualiza (si cazaba, vuelve a arrancar con él). ZONA: la tuya, como
+              America/Mexico_City (la lista: timedatectl list-timezones); con ella van los días de la caza y las horas del registro.
+          sudo java -jar /opt/roidle/roidle-servidor.jar desinstalar
+              Lo quita todo, también tus cuentas de la máquina.
+        Sin instalarlo:
+          java -jar roidle-servidor.jar cuentas [ARCHIVO]   ·   java -jar roidle-servidor.jar estado
           java -jar roidle-servidor.jar
               Caza con ellas hasta que se detenga.
           --carpeta DIR
@@ -62,9 +77,15 @@ object Programa {
     /** La versión del programa: la del archivo (la corrida que lo compiló) o «dev». */
     val version: String get() = Programa::class.java.`package`?.implementationVersion ?: "dev"
 
+    /** La máquina donde corre (v1.313; en las pruebas, una de mentira: no se instala nada de verdad). */
+    @Volatile internal var maquina: Maquina = Maquina.DeVerdad
+
+    /** El archivo del programa que corre (el `.jar`), el que instala `instalar`. */
+    @Volatile internal var programaPropio: () -> File = { File(Programa::class.java.protectionDomain.codeSource.location.toURI()) }
+
     /**
-     * Corre la orden de [args] y devuelve con qué terminó ([LISTO] o [FALTA_ALGO]). [entorno]: las variables del sistema; [interactivo]: hay
-     * alguien escribiendo (para explicar qué pegar).
+     * Corre la orden de [args] y devuelve con qué terminó ([LISTO], [FALTA_ALGO] o, si falla un paso de `instalar`, [FALLA]). [entorno]: las
+     * variables del sistema; [interactivo]: hay alguien escribiendo (para explicar qué pegar).
      */
     fun correr(args: List<String>, entrada: InputStream, salida: PrintStream, entorno: Map<String, String>, interactivo: Boolean = false): Int {
         val resto = ArrayList<String>()
@@ -84,6 +105,8 @@ object Programa {
             "cazar" -> cazar(carpeta, salida)
             "cuentas" -> cuentas(carpeta, resto.getOrNull(1), entrada, salida, interactivo)
             "estado" -> estado(carpeta, salida)
+            "instalar" -> instalar(resto.drop(1), salida)
+            "desinstalar" -> Instalacion(maquina, salida).desinstalar()
             "ayuda", "--help", "-h" -> { salida.println(AYUDA); LISTO }
             "version", "--version" -> { salida.println(version); LISTO }
             else -> { salida.println("No conozco «${resto.first()}».\n\n$AYUDA"); FALTA_ALGO }
@@ -104,13 +127,41 @@ object Programa {
         try { Files.setPosixFilePermissions(c.toPath(), PosixFilePermissions.fromString("rwx------")) } catch (e: Exception) { }
     }
 
+    /** Si el programa está instalado como servicio del sistema (v1.313). */
+    private fun instalado(): Boolean = maquina.archivo(Instalacion.SERVICIO).isFile
+
+    /** Si [carpeta] es la del servicio del sistema. */
+    private fun delServicio(carpeta: File): Boolean = carpeta == maquina.archivo(Instalacion.CARPETA).absoluteFile
+
+    /** Cómo se ponen las cuentas en [carpeta]: en la del servicio, con la orden `roidle`. */
+    private fun ponerlas(carpeta: File): String = if (delServicio(carpeta)) "roidle cuentas" else CuentasDelServidor.PONERLAS
+
+    private fun instalar(args: List<String>, salida: PrintStream): Int {
+        var zona: String? = null
+        var i = 0
+        while (i < args.size) {
+            if (args[i] == "--zona") {
+                zona = args.getOrNull(i + 1) ?: run { salida.println("Falta la zona después de --zona: la tuya, como America/Mexico_City."); return FALTA_ALGO }
+                i += 2
+            } else {
+                salida.println("No conozco «${args[i]}». Es: sudo java -jar roidle-servidor-vNNN.jar instalar --zona America/Mexico_City (con tu zona)")
+                return FALTA_ALGO
+            }
+        }
+        return Instalacion(maquina, salida).instalar(programaPropio(), zona)
+    }
+
     private fun cuentas(carpeta: File, archivo: String?, entrada: InputStream, salida: PrintStream, interactivo: Boolean): Int {
+        if (instalado() && !delServicio(carpeta)) {
+            salida.println("El programa está instalado como servicio del sistema y caza con las cuentas de su carpeta. Ponlas con: roidle cuentas")
+            return FALTA_ALGO
+        }
         val texto = if (archivo != null) {
             val f = File(archivo)
             if (!f.isFile) { salida.println("No encuentro $archivo."); return FALTA_ALGO }
             f.readText()
         } else {
-            if (interactivo) salida.println("Pega lo que copiaste en el celular con Ajustes › Cuentas › «Guardar tus cuentas» (solo las que van " +
+            if (interactivo) salida.println("Pega lo que copiaste en el celular con Ajustes › «Guardar tus cuentas» (solo las que van " +
                 "al servidor, hasta ${CuentasDelServidor.MAXIMO}) y termina con Ctrl+D:")
             entrada.readBytes().toString(Charsets.UTF_8)
         }
@@ -129,11 +180,12 @@ object Programa {
 
     private fun estado(carpeta: File, salida: PrintStream): Int {
         salida.println("RO Idle · servidor $version · $carpeta")
+        if (instalado()) laMaquina(salida)
         if (!carpeta.isDirectory) {
-            salida.println("Todavía no hay nada. Pon tus cuentas con: java -jar roidle-servidor.jar cuentas")
+            salida.println("Todavía no hay nada. Pon tus cuentas con: ${ponerlas(carpeta)}")
             return LISTO
         }
-        salida.println(CuentasDelServidor.resumen(AlmacenesEnArchivos(carpeta)))
+        salida.println(CuentasDelServidor.resumen(AlmacenesEnArchivos(carpeta), ponerlas(carpeta)))
         File(carpeta, ESTADO).takeIf { it.isFile }?.let { salida.println("Ahora: " + it.readText().trim()) }
         val ultimas = RegistroDelServidor.ultimas(File(carpeta, REGISTRO), 15)
         if (ultimas.isNotEmpty()) {
@@ -143,11 +195,83 @@ object Programa {
         return LISTO
     }
 
+    /**
+     * Con el programa instalado (v1.313): cómo va el servicio, la hora de la máquina y lo que salió de ella (para ver si entra en lo que
+     * Google da gratis).
+     */
+    private fun laMaquina(salida: PrintStream) {
+        salida.println("El servicio del sistema: ${comoVa(maquina.servicio())}.")
+        maquina.zona()?.let { salida.println(if (Instalacion.esUtc(it)) Instalacion.SIN_ZONA else "La máquina va con la hora de $it.") }
+        val red = maquina.archivo("/proc/net/dev")
+        val encendida = maquina.archivo("/proc/uptime")
+        if (red.canRead() && encendida.canRead()) salidaDeLaMaquina(red.readText(), encendida.readText())?.let(salida::println)
+    }
+
+    /** Cómo va el servicio, por su estado en systemd ([Maquina.servicio]). */
+    fun comoVa(servicio: String?): String = when (servicio) {
+        "active", "reloading" -> "anda"
+        "activating" -> "arrancando"
+        "deactivating" -> "parando"
+        "inactive" -> "parado; para que cace: roidle arrancar"
+        "failed" -> "detenido: le faltó algo o algo falló (abajo, las cuentas y lo último del registro); para que vuelva: roidle arrancar"
+        null -> "no sé cómo está (systemctl status roidle)"
+        else -> servicio
+    }
+
+    /** Lo que Google da gratis al mes de lo que sale de la máquina: 1 GB (el de su facturación, 2^30 bytes). */
+    const val GRATIS_AL_MES = 1L shl 30
+
+    /**
+     * Lo que salió de la máquina por la red desde que arrancó y, a ese ritmo, cuánto sería al mes. [netDev]: `/proc/net/dev` (lo que
+     * mandó cada interfaz, sin la de la propia máquina, `lo`); [uptime]: `/proc/uptime` (los segundos desde que arrancó). Cuenta todo lo
+     * que sale, también lo que Google no cobra: si entra, entra. Null si no se entiende.
+     */
+    fun salidaDeLaMaquina(netDev: String, uptime: String): String? {
+        val porInterfaz = netDev.lines().mapNotNull { l ->
+            val partes = l.split(':', limit = 2)
+            if (partes.size != 2 || partes[0].trim() == "lo") null
+            else partes[1].trim().split(Regex("\\s+")).getOrNull(8)?.toLongOrNull()
+        }
+        if (porInterfaz.isEmpty()) return null
+        val bytes = porInterfaz.sum()
+        val segundos = uptime.trim().split(Regex("\\s+")).firstOrNull()?.toDoubleOrNull()?.takeIf { it > 0.0 } ?: return null
+        val gratis = "Google da ${tamano(GRATIS_AL_MES)} al mes gratis"
+        val salio = "Salieron de la máquina ${tamano(bytes)} en ${duracion(segundos)}"
+        if (segundos < 6 * 3600.0) return "$salio; en unas horas se ve cuánto sería al mes ($gratis)."
+        val alMes = (bytes / segundos * 30 * 86_400).toLong()
+        return "$salio; a ese ritmo, unos ${tamano(alMes)} al mes" +
+            if (alMes <= GRATIS_AL_MES) " ($gratis)." else ": pasa de ${tamano(GRATIS_AL_MES)}, lo que Google da gratis al mes; lo de más se cobra."
+    }
+
+    /** [bytes] en KB, MB o GB (de 1.024), con coma decimal. */
+    fun tamano(bytes: Long): String {
+        val mb = bytes / 1_048_576.0
+        return when {
+            bytes < 1_048_576L -> "${(bytes + 512) / 1024} KB"
+            mb < 10.0 -> "${decimal(mb)} MB"
+            bytes < GRATIS_AL_MES -> "${Math.round(mb)} MB"
+            else -> "${decimal(bytes / GRATIS_AL_MES.toDouble())} GB"
+        }
+    }
+
+    private fun decimal(x: Double): String = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0").replace('.', ',')
+
+    private fun duracion(segundos: Double): String = when {
+        segundos < 3600.0 -> "${(segundos / 60).toInt()} min"
+        segundos < 2 * 86_400.0 -> (segundos / 3600).toInt().let { if (it == 1) "1 hora" else "$it horas" }
+        else -> "${(segundos / 86_400).toInt()} días"
+    }
+
     /** Caza con las cuentas guardadas hasta que la caza se detenga o el sistema cierre el programa. */
     private fun cazar(carpeta: File, salida: PrintStream): Int {
+        if (instalado() && !delServicio(carpeta)) {
+            salida.println("El programa está instalado como servicio del sistema y la caza la lleva él: roidle arrancar (y roidle parar). " +
+                "Dos cazas con las mismas cuentas harían que el juego las eche.")
+            return FALTA_ALGO
+        }
         prepararCarpeta(carpeta)
         val almacenes = AlmacenesEnArchivos(carpeta)
-        CuentasDelServidor.problema(almacenes)?.let { salida.println(it); return FALTA_ALGO }
+        CuentasDelServidor.problema(almacenes, ponerlas(carpeta))?.let { salida.println(it); return FALTA_ALGO }
         BuildConfigLite.version = version
         BuildConfigLite.plataforma = "Servidor"
         val registro = RegistroDelServidor(File(carpeta, REGISTRO), salida)

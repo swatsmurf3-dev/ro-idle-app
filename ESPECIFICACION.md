@@ -13183,3 +13183,130 @@ fallas a quien las atendía antes. Así también corre dentro de las pruebas. En
   - una caza de 2 minutos contra el juego de mentira para contar lo que se le manda (el punto 6).
 - **En «Pruebas»:** el núcleo, la caza, el servidor (con la caza de las 4 cuentas y su medida en el resumen), la app, las capturas y el APK
   final, todo bien a la primera.
+
+## El programa del servidor como servicio del sistema (v1.313, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.2» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.312, que puso a cazar las 4 cuentas con el
+juego de mentira.
+
+### Lo que pasaba
+
+- El programa (v1.311) se corría a mano, con `java -jar`. Si la máquina se reiniciaba o el programa fallaba, la caza no volvía.
+- Para dejarlo andando había que saber de Linux: un usuario, una carpeta con sus permisos y un servicio de `systemd`.
+- Las máquinas de Google Cloud vienen con la hora de Greenwich (UTC), y la caza cuenta sus días con la hora de la máquina: el tope de
+  «Farmear el equipo», el progreso de cada día y las horas del registro.
+- No había cómo ver lo que sale de la máquina: Google da gratis 1 GB al mes.
+
+### Qué cambia
+
+Nada en el celular: la app se ve y juega igual.
+
+**1. `instalar`:** `sudo java -jar roidle-servidor-vNNN.jar instalar --zona America/Mexico_City` deja en la máquina:
+- el usuario del sistema `roidle`, sin contraseña ni entrada: solo corre el programa;
+- el programa, en `/opt/roidle/roidle-servidor.jar`;
+- su carpeta, `/var/lib/roidle`, que solo lee ese usuario: tus cuentas, lo guardado y el registro;
+- el servicio del sistema, `/etc/systemd/system/roidle.service`. Arranca con la máquina, con las opciones de Java de la v1.312. Según cómo
+  termina el programa:
+  - con 1 (algo falló), vuelve al minuto;
+  - con 0 (la caza se detuvo) o con 2 (falta algo), no vuelve;
+  - si falla 5 veces en media hora, deja de intentar: una falla al arrancar no entra al juego una y otra vez.
+
+  Todo el servicio, con Java, puede usar hasta 600 MB (ocupa unos 150). Solo puede escribir en su carpeta: no toca nada más del sistema ni
+  de los usuarios. Lo que anota va también al diario del sistema (`journalctl -u roidle`);
+- la orden `roidle`, en `/usr/local/bin/roidle` (el punto 2);
+- la zona horaria de la máquina (`timedatectl set-timezone`). Sin `--zona`, si la máquina está en UTC, dice cómo ponerla.
+
+Con un `.jar` nuevo, el mismo `instalar` lo actualiza:
+- reemplaza el programa de una vez, sin que quede a medias (el que corre sigue con el suyo hasta que vuelve a arrancar);
+- si cazaba, la caza vuelve a arrancar con el nuevo (las cuentas se despiden del juego y vuelven a entrar); si estaba parada, queda así;
+- no lee lo guardado: como root, leerlo puede escribirlo, y el servicio ya no podría.
+
+Sin `sudo`, desde otro archivo o con una zona que no existe, no toca nada. Si falla un paso, dice cuál y sale con 1.
+
+**2. La orden `roidle`.** Lo de todos los días, con el programa instalado:
+
+| Orden | Qué hace |
+|---|---|
+| `roidle` | Cómo va (el `estado` del programa, el punto 4) |
+| `roidle cuentas [ARCHIVO]` | Pone tus cuentas y arranca la caza con ellas |
+| `roidle registro` | El registro mientras se escribe (Ctrl+C para dejar de verlo) |
+| `roidle parar` · `arrancar` · `reiniciar` | La caza del servicio |
+| `roidle ayuda` | Las órdenes |
+
+- Las órdenes del programa corren con su usuario y en su carpeta.
+- `arrancar` y `reiniciar` también vuelven a intentar después de las 5 fallas.
+- `roidle cazar` no: la caza la lleva solo el servicio.
+- **`roidle cuentas` para la caza antes de poner las cuentas.** La caza tiene lo guardado en memoria y, al cerrarse, lo vuelve a escribir
+  entero: habría puesto las cuentas de antes encima de las nuevas. Después las pone el programa y arranca la caza con ellas. Si el programa
+  no las acepta (por ejemplo, 5 cuentas), la caza sigue con las de antes.
+- Desde un archivo, lo lee la orden con tu usuario (el del programa no entra a tu carpeta) y se lo pasa al programa.
+
+**3. Instalado, el programa no caza ni pone cuentas en otra carpeta.** `java -jar roidle-servidor.jar cuentas` (o sin orden, cazar), con
+el programa instalado y otra carpeta, no hace nada y dice `roidle cuentas` (o `roidle arrancar`):
+- el servicio no vería esas cuentas;
+- dos cazas con las mismas cuentas harían que el juego las eche.
+
+En la carpeta del servicio, los avisos dicen `roidle cuentas` en vez de `java -jar roidle-servidor.jar cuentas`.
+
+**4. `roidle` (el `estado`), instalado,** dice además:
+```
+El servicio del sistema: anda.
+La máquina va con la hora de America/Mexico_City.
+Salieron de la máquina 85 MB en 6 días; a ese ritmo, unos 425 MB al mes (Google da 1 GB al mes gratis).
+```
+- El servicio: anda, arrancando, parando, parado (para que cace: `roidle arrancar`) o detenido (le faltó algo o algo falló: abajo salen
+  las cuentas y lo último del registro).
+- Lo que salió: todo lo que mandó la máquina por la red desde que arrancó (`/proc/net/dev`, sin la de la propia máquina). Cuenta también lo
+  que Google no cobra: si entra, entra. Antes de 6 h, todavía no dice el ritmo. Si pasa de 1 GB al mes, lo dice: lo de más se cobra.
+
+**5. `desinstalar`:** `sudo java -jar /opt/roidle/roidle-servidor.jar desinstalar` quita el servicio, el programa, la orden, el usuario y
+la carpeta con tus cuentas.
+
+**6. La guía, `SERVIDOR.md`:** la máquina, Java, `instalar`, las cuentas (primero, apagarlas en el celular; la primera vez, una sola), cómo
+va, lo de todos los días, si algo no anda y cómo quitarlo. Con lo que cuesta:
+- **la IP externa de la máquina no entra en lo gratis.** La necesita para llegar al juego. La página de precios de la red de Google la cobra
+  a 0,005 USD la hora mientras la máquina está encendida (1 hora gratis al mes): unos 3,60 USD al mes. Las páginas de lo gratis no la
+  nombran;
+- la alerta de presupuesto pasa de 1 a 5 USD (`PLAN_PROGRESION.md`, 11.5): con 1 avisaría todos los meses por la IP.
+
+**7. «Ajustes › Guardar tus cuentas».** Los textos del programa decían «Ajustes › Cuentas › «Guardar tus cuentas»», pero la tarjeta está
+en Ajustes, más abajo, sin «Cuentas» en el medio.
+
+**8. «Pruebas»:** la medida de lo que ocupa el programa sale también en el registro del paso, no solo en el resumen (que no se puede leer
+desde una sesión).
+
+### Lo que sigue
+
+- **En vivo:** que el juego acepta la conexión desde Google Cloud (el juego está detrás de Cloudflare). Angel, con una cuenta primero
+  (`SERVIDOR.md`, paso 4).
+- **v1.314, si Angel lo decide (decisión 19):** que se actualice solo.
+- **11.3:** el puente con Firebase, para ver y mandar desde el celular.
+
+### Lo que queda para Angel
+
+- **Cuando quieras probarlo:** `SERVIDOR.md`, de la máquina a la primera cuenta.
+- **El costo de la IP,** unos 3,60 USD al mes: decidir si sigue valiendo Google Cloud. El programa sirve en cualquier máquina con Linux y
+  `systemd` (Debian o Ubuntu).
+- **Tu zona horaria,** para `--zona` (como `America/Mexico_City`).
+- **Decisiones 18 y 19,** como en la v1.311: las cuentas van a mano (la recomendada), y que se actualice solo sigue pendiente.
+
+### Comprobado
+
+- **El servidor,** 47 pruebas (14 nuevas):
+  - `InstalacionTest`, en una máquina de mentira (`MaquinaDeMentira`: sus archivos en una carpeta de la prueba y las órdenes anotadas, sin
+    correrlas; la sesión corre como root y con la de verdad se instalaría aquí). Instalar, actualizar mientras caza o parada, sin zona en
+    UTC, sin `sudo` o con otro archivo o zona, un paso que falla y desinstalar;
+  - el servicio, revisado con `systemd-analyze verify`: sin avisos;
+  - la orden `roidle`, corrida de verdad con un `sudo` y un `systemctl` de mentira, cada orden con lo que pide; las cuentas, pegadas,
+    desde un archivo, rechazadas y con la caza parada;
+  - `ProgramaTest`: `instalar` y `desinstalar` desde el programa, las cuentas y la caza solo en la carpeta del servicio, el `estado`
+    instalado y lo que salió de la máquina.
+- **Una vez, en esta sesión, de verdad** (como root y sin `systemd`, que la sesión no tiene; nada se conectó con el juego):
+  - el instalador creó el usuario (del sistema, sin entrada, con su grupo), el programa, su carpeta, el servicio y la orden, con sus
+    permisos. Falló donde tenía que fallar, al avisarle a `systemd`, y lo dijo;
+  - la orden `roidle` con el programa como su usuario, desde una carpeta donde ese usuario no entra: el estado, las cuentas pegadas y
+    desde un archivo de `/root` (todo lo guardado quedó solo de `roidle`), `roidle cazar` rechazado, `java -jar` a mano rechazado (el
+    programa estaba instalado) y `roidle registro` en una terminal;
+  - `desinstalar` lo quitó todo, el usuario también.
+- **En esta sesión:** `adaptar.py --pruebas` (el núcleo, la caza y el servidor): 261 archivos de prueba y 1.592 pruebas, todas bien. La app
+  no cambia (sus pruebas, en «Pruebas»).

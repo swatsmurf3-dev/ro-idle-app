@@ -22,7 +22,7 @@ el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dón
 |---|---|
 | `nucleo/` | Protocolo y sesión en Kotlin puro, con pruebas: `gradle -p nucleo test` |
 | `caza/` | Lo que conecta y juega las cuentas, sin Android (para el celular y el servidor): la conexión, la caza, el autopiloto, el registro, lo guardado y tus cuentas (v1.310). `gradle -p caza test` |
-| `servidor/` | El programa del servidor (v1.311): la misma caza, sin pantalla, en una máquina de Google Cloud. Un solo archivo, `roidle-servidor.jar` (en cada Release, junto al APK): `java -jar roidle-servidor.jar ayuda`. Sus pruebas cazan con 4 cuentas contra un juego de mentira y miden lo que ocupa (v1.312). `gradle -p servidor test` |
+| `servidor/` | El programa del servidor (v1.311): la misma caza, sin pantalla, en una máquina de Google Cloud. Un solo archivo, `roidle-servidor.jar` (en cada Release, junto al APK): `java -jar roidle-servidor.jar ayuda`. Sus pruebas cazan con 4 cuentas contra un juego de mentira y miden lo que ocupa (v1.312). Se instala como servicio del sistema, con la orden `roidle` (v1.313): los pasos, en [`SERVIDOR.md`](SERVIDOR.md). `gradle -p servidor test` |
 | `app/` | La app Android: la pantalla y el servicio en primer plano, que corre la caza en el celular |
 | `herramientas/generar-tamanos.py` | Regenera la tabla de tamaños de paquetes desde el cliente del juego |
 | `herramientas/con-context.py` | Escribe las funciones de lo guardado con el `Context` de Android, para la pantalla (v1.308) |
