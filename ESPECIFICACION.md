@@ -13512,3 +13512,76 @@ El Pase de Batalla, el Álbum, la Jornada y las misiones que el piloto toma solo
 - **En esta sesión:** el núcleo entero (263 archivos de prueba, 1.564 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
 - **En «Pruebas»** ([50806787615](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50806787615), sobre `0dbab45`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el equipo (v1.318, 21-dic-2026)
+
+La corrida de las 18:26 UTC del 21-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 7 de la rotación,
+el equipo (`EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje`), contra el cliente y el
+motor del juego de la copia del 21-dic (cliente `2.0.0-20261221122313`).
+
+> **El juego cambió a la 1.2.3** (nota de parche nueva en la copia del 21-dic). La adapta la sesión de la adaptación, no esta. Una línea de
+> la nota es para Angel: «Adicionado novo anti-cheat para detectar automações».
+
+### Lo que estaba mal
+
+**El accesorio que cae, en «Próximas mejoras».** La guía de la build dice en qué mano va cada accesorio (`ponerEn`: 8 o 128). Solo lo
+llevaban las líneas de comprar y las de la mochila. Las de un accesorio que cae, que se queda, que pide nivel o que sale de otra fuente iban
+sin mano. «Próximas mejoras» lo comparaba entonces con los dos a la vez: «Clip [1] en lugar de Anillo de oro y Anillo de plata».
+
+**La segunda carta de los accesorios.** El Superaprendiz de magia (la build oficial, del 71 al 99) pide un Clip y un Brazalete para
+Principiantes, con la Carta Siroma y la Carta Diablillo, una en cada uno. `Encaje` miraba cada pieza por su lado. Con la Siroma ya en un
+accesorio y otra Siroma en la mochila, la encajaba en el otro, y la Diablillo ya no cabía.
+
+**La firma de lo forjado leída como cartas.** En una pieza forjada (la primera palabra de las cartas en 255), hecha por alguien (254:
+pociones, comida) o en un huevo de mascota (65280), las cuatro palabras son la firma: las estrellas y el elemento, y el personaje que la
+hizo. El cliente del juego no muestra sus huecos y el motor lleva la forja aparte. La app sumaba lo del objeto con cada número:
+- un arma forjada con dos estrellas (2560) traía lo del Manto del Grupo del Edén I, 10 % menos de daño neutro, y el riesgo salía más bajo;
+- el número del herrero sumaba lo del objeto con ese id, o completaba un conjunto que no estaba.
+
+### Cómo queda
+
+- **El accesorio** (`EquipoDeBuild.conseguir`): todas las líneas llevan la mano en la que va. «Próximas mejoras» dice «Clip [1] en lugar de
+  Anillo de oro», el de esa mano.
+- **Las cartas de los accesorios** (`Encaje.siguiente`): con cartas distintas para la misma ranura, cada una va en un solo accesorio; se
+  cuentan las puestas en los dos. Con la Siroma en el Clip, la que sigue es la Diablillo en el Brazalete. Con una sola carta para los dos
+  («Carta Zerom en cada Cinturón», 114 fases de las builds calculadas), una en cada pieza, como antes.
+- **La firma** (`EnMochila.firmada`, `EnMochila.cartasConEfecto`): las cartas que suman son las puestas, ninguna en una pieza firmada. Lo usan
+  los efectos de lo puesto (`Efectos.de`), la pieza propia que se proyecta (`Proyeccion.conPiezaPropia`) y los conjuntos
+  (`Conjuntos.puestos`). La firma se guarda tal cual: distingue una pieza de otra. Lo demás sigue como estaba: una pieza firmada no se
+  vende, no va al almacén y no se cambia, como una con cartas (queda para Angel, abajo).
+
+### Para Angel: el equipo de las clases trascendidas
+
+Un error confirmado que no se corrigió porque toca muchas partes. En el motor del juego, 94 objetos son solo para la clase trascendida (su
+`classes` es `['Upper']`): `v6` mira las clases y también la capa (`camada`, «Upper» en las trascendidas). La app no conoce la capa:
+`claseValida` mira solo el nombre de la clase, y `Build.CLASES` da el nombre de la clase base a las trascendidas.
+- **Con una clase normal**, la app propone 65 de esos objetos, que el juego no le deja poner. Un Caballero recibe las Botas de Cuero Negro
+  (caen en gefenia01) o la Armadura, el Manto y las Botas de Valquiria. El servidor lo rechaza, y la app lo intenta otra vez a los 2 min
+  (3 veces) y después cada hora. La línea de las botas tapa la compra de las de la build, y el registro lo guarda como «equipo de su clase».
+- **Con una trascendida**, no recibe nunca los 25 objetos que en los datos llevan solo nombres de clase trascendida (Arma de Atroce, Botas
+  diabólicas, Manto de Dragón, Yelmo de Diabolus, Trapo divino…).
+
+La propuesta: llevar la marca `Upper` del motor a `juego.json` (`wiki-oficial.py`) y pasar la capa del personaje a `claseValida`. Con un
+valor por omisión, lo de hoy no cambia (`trascendida: Boolean? = null`). Son unas 15 entradas (la guía, el director, la mochila, el equipo
+del mapa) y unas 28 llamadas.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`: lo firmado protegido como si llevara cartas; el accesorio que cae sin mirar las ranuras protegidas; el sombrero
+de dos ranuras contado dos veces; lo que el resumen de los conjuntos no mira; lo que los efectos no leen; la DEF del refino; la forja sin
+sus estrellas; la marca del equipo del mapa antes de que el servidor confirme.
+
+### Comprobado
+
+- **`AccesorioEnSuManoV318Test`** (núcleo, 2 pruebas, nueva): la línea de un accesorio que cae lleva su mano, y «Próximas mejoras» lo compara
+  con el de esa mano.
+- **`CartasDeLosAccesoriosV318Test`** (núcleo, 2 pruebas, nueva): con la Siroma en el Clip, la otra Siroma no va al Brazalete y la que sigue
+  es la Diablillo; con una sola carta para los dos (la Zerom), una en cada uno, como antes.
+- **`FirmaDeLaForjaV318Test`** (núcleo, 5 pruebas, nueva): un arma forjada leída de la lista de la mochila no suma lo del Manto del Grupo del
+  Edén I; tampoco lo hecho por alguien ni el huevo. La firma no completa conjuntos, y una pieza firmada se proyecta sin la Carta Pupa de su
+  número. Las cartas de verdad siguen sumando.
+- **Antes de las correcciones:**
+  - fallan las dos del accesorio («Clip [1] en lugar de Anillo de oro y Anillo de plata»);
+  - falla la de la segunda Siroma, que iba al otro Clip;
+  - fallan cuatro de las cinco de la firma («expected:<0> but was:<10>», y el conjunto con `2560`, `19145`…).
+- **En esta sesión:** el núcleo entero (266 archivos de prueba, 1.573 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.

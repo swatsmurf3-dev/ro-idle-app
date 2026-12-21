@@ -64,7 +64,8 @@ object Conjuntos {
         for (o in equipo) {
             if (!o.equipado) continue
             m[o.itemId] = (m[o.itemId] ?: 0) + 1
-            for (c in o.cartasPuestas) m[c] = (m[c] ?: 0) + 1
+            // Las cartas de verdad: la firma de una pieza forjada o hecha por alguien no cuenta (v1.318; [EnMochila.cartasConEfecto]).
+            for (c in o.cartasConEfecto) m[c] = (m[c] ?: 0) + 1
         }
         return m
     }

@@ -26,6 +26,22 @@ data class EnMochila(
      * pieza recibida en cuanto llegaba la lista al entrar a Prontera, y el viaje se perdía.
      */
     val cartasPuestas: List<Int> get() = cartas.filter { it > 0 }
+    /**
+     * Si las cuatro palabras de las cartas son una firma y no cartas (v1.318): con la primera en 255 (forjada: las estrellas y el elemento
+     * en la segunda, el personaje que la hizo en la tercera y la cuarta), 254 (hecha por alguien: pociones, comida) o 65280 (huevo de
+     * mascota), como las lee el cliente del juego, que no muestra sus huecos; el motor lleva la forja aparte de las cartas.
+     */
+    val firmada: Boolean get() = cartas.firstOrNull()?.let { it in FIRMAS } == true
+    /**
+     * Las cartas que suman lo suyo (v1.318): las puestas, ninguna si está [firmada]. Antes un arma forjada con dos estrellas (2560 en la
+     * segunda palabra) sumaba lo del Manto del Grupo del Edén I (10 % menos de daño neutro), y el número del herrero, lo del objeto con ese id.
+     */
+    val cartasConEfecto: List<Int> get() = if (firmada) emptyList() else cartasPuestas
+
+    companion object {
+        /** La primera palabra de las cartas de lo forjado (255), lo hecho por alguien (254) y los huevos de mascota (65280). */
+        val FIRMAS = setOf(255, 254, 65280)
+    }
 }
 
 /**

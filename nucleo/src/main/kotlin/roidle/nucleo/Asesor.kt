@@ -236,8 +236,9 @@ object Proyeccion {
         fun cartas(l: List<Int>) = l.filter { it > 0 }.mapNotNull { datos.objeto(it)?.efectos }.fold(Efectos()) { a, b -> a + b }
         val refino = if (e.grupo == "Armor") (pieza.refino * 0.7).toInt() else 0
         var l = if (refino == 0) sinCartas else sinCartas.copy(defEquipo = sinCartas.defEquipo + refino)
-        l = conEstadisticas(l, cartas(salen.flatMap { it.cartas }), -1, spMax)
-        l = conEstadisticas(l, cartas(pieza.cartas), 1, spMax)
+        // Las cartas que suman: las de una pieza firmada son la firma de quien la hizo (v1.318; [EnMochila.cartasConEfecto]).
+        l = conEstadisticas(l, cartas(salen.flatMap { it.cartasConEfecto }), -1, spMax)
+        l = conEstadisticas(l, cartas(pieza.cartasConEfecto), 1, spMax)
         // Los efectos de lo puesto, ya con la pieza de verdad (sus cartas y sus runas): [conPieza] los hizo con una a +0 y sin cartas.
         val nuevo = equipado.filter { it.equipado && it !in salen } + pieza.copy(puesto = ranura.toLong())
         return l.copy(efectos = Efectos.de(nuevo, datos, yo.clase) + l.album)

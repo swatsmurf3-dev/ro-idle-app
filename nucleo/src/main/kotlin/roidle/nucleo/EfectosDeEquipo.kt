@@ -164,7 +164,8 @@ data class Efectos(
             for (o in equipo) {
                 if (!o.equipado || o.puesto and Municion.RANURA.toLong() != 0L) continue
                 datos.objeto(o.itemId)?.efectos?.let { t += it }
-                for (c in o.cartas) if (c > 0) datos.objeto(c)?.efectos?.let { t += it }
+                // Sus cartas; las de una pieza firmada (forjada, hecha por alguien) son la firma, no cartas (v1.318; [EnMochila.firmada]).
+                for (c in o.cartasConEfecto) datos.objeto(c)?.efectos?.let { t += it }
                 if (o.runas.isNotEmpty()) runas += Runas.efectos(o.runas)
             }
             return t + Runas.conTope(runas) + Conjuntos.efectos(equipo, datos, clase)

@@ -8,8 +8,8 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 - **`main` revisado hasta:** `4068d86` (21-dic-2026, el merge del PR #21). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la
   corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión.
-- **Próxima área de la rotación:** 7.
-- **Última corrida:** 21-dic-2026, la de las 12:26 UTC (v1.317), con el área 6 (las misiones). `main` no tenía nada nuevo.
+- **Próxima área de la rotación:** 8.
+- **Última corrida:** 21-dic-2026, la de las 18:26 UTC (v1.318), con el área 7 (el equipo). `main` no tenía nada nuevo.
 
 ## La rotación
 
@@ -23,7 +23,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
-| 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | — |
+| 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | — |
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | — |
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | — |
@@ -67,10 +67,47 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   una faixa de uno a la vez (el piloto no tomaba ninguno nuevo hasta entregarlo), y sin las vagas del Tablón la faixa sigue con su tope de
   uno. El paso de la Troca de Classe de la Historia espera al Maestro de la clase (el piloto lo mandaba a aceptar cada 20 s y el juego no lo
   acepta ahí). La cola del piloto ya no se cae si la pantalla quita algo mientras el servicio inserta (cerraba la app o perdía la misión).
+- **v1.318** (21-dic-2026): el equipo. El accesorio que cae, se queda o pide nivel lleva la mano en la que va («Próximas mejoras» lo
+  comparaba con los dos accesorios a la vez). Con dos cartas distintas para los accesorios (la Siroma y la Diablillo del Superaprendiz
+  de magia), cada una va en uno solo: la segunda Siroma ya no ocupa el lugar de la Diablillo. La firma de lo forjado, lo hecho por alguien
+  y los huevos ya no suma como cartas (un arma forjada con dos estrellas traía el 10 % menos de daño neutro del Manto del Grupo del Edén I).
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
+
+- **El equipo de las clases trascendidas** (`DirectorDeEquipo.claseValida`, `Build.CLASES`; v1.318, **confirmado**, no se corrigió porque
+  toca muchas partes). En el motor del juego, 94 objetos son solo para la capa trascendida (`classes: ['Upper']`; `v6` mira la clase y
+  la capa). La app no conoce la capa. A una clase normal le propone 65 de ellos, que el juego no le deja poner: un Caballero recibe las
+  Botas de Cuero Negro (caen en gefenia01) o la Armadura, el Manto y las Botas de Valquiria. El servidor lo rechaza, la app reintenta a
+  los 2 min (3 veces) y después cada hora, la línea tapa la compra de la pieza de la build y el registro la guarda como «equipo de su
+  clase». A una trascendida no le da nunca los 25 que en `juego.json` llevan solo nombres de clase trascendida (Arma de Atroce, Botas
+  diabólicas, Manto de Dragón, Yelmo de Diabolus, Trapo divino…). Propuesta: la marca `Upper` del motor a `juego.json`
+  (`wiki-oficial.py`) y la capa del personaje a `claseValida` (`trascendida: Boolean? = null`, que deja lo de hoy), por unas 15 entradas
+  (la guía, el director, la mochila, el equipo del mapa) y unas 28 llamadas.
+- **Lo firmado, protegido como si llevara cartas** (`Registro.sePuedeVender`, `Registro.paraElArmazem`, `Sobrante`, `Caza` al sacar del
+  almacén, `EquipoDeBuild` y `DirectorDeEquipo`; v1.318, cambia cómo juega). Desde la v1.318 la firma ya no suma como cartas, pero
+  «lleva cartas» sigue mirando las cuatro palabras: un arma forjada no se vende ni se cambia, y una poción hecha por un Alquimista (254)
+  no se vende, no va al almacén y no se saca de él para una misión. Para el arma puede convenir (lo invertido en la forja, y la app no
+  cuenta sus estrellas); para las pociones, no. En ella no se encaja (el juego no deja), pero forjada sin estrellas ni elemento (la
+  segunda palabra en 0) `Encaje` vería un hueco libre en un arma de cuatro: no se vio.
+- **El accesorio que cae y las ranuras protegidas** (`EquipoDeBuild.conseguir`; v1.318, poco). Las líneas de comprar y de la mochila no
+  van a una ranura con una pieza con cartas o de la build (`protegidas`); las de un accesorio que cae o que se queda, sí.
+- **El sombrero de dos ranuras** (`EquipoDeBuild.mejorFuera`; v1.318, poco). Uno de arriba y del medio cuenta en las dos ranuras al
+  sumar lo que deja afuera.
+- **El resumen de los conjuntos** (`Conjuntos.resumen`, `EquipoDeBuild.conjuntoDeNueva`; v1.318, solo el texto y el puntaje). El que «se
+  completa poniéndose X» no mira si X es de su nivel y su clase, y la pieza que completa uno cuenta a su pareja aunque esté en la mochila.
+- **Lo que los efectos no leen** (`EfectosDeEquipo`; v1.318, poca certeza). La reducción a distancia (`rdist`) se lee pero no entra en
+  `reduccion`; `critRaza` (17 objetos), `fleeP` (13), `splash` (6) y `atkArma` no se leen. `plus` toma el mayor `ignDef` en lugar de
+  sumarlos.
+- **La DEF del refino** (`Proyeccion.conPiezaPropia`; v1.318, poco). La app da `refino × 0,7` por pieza; el motor, `(Σ 70 × refino + 50)
+  / 100` de todas juntas. Difiere en 1 a veces.
+- **La forja sin sus estrellas** (v1.318). El motor suma el daño de las estrellas (5 cada una, 40 con tres) y el elemento de la forja; la
+  app no los cuenta. Va con lo firmado, arriba.
+- **La marca del equipo del mapa** (`EquipoDelMapa.Memoria.anotar`; v1.318, poco). Se anota como puesta antes de que el servidor lo
+  confirme: si lo rechaza, la revisión la deja en paz hasta que cambie de mapa.
+- **La huella de lo puesto** (`DirectorDeEquipo`; v1.318, poco). Compara las cartas como llegan: `[]` (lo recibido de a uno) y
+  `[0, 0, 0, 0]` (la lista) dan otra huella y se vuelve a planear una vez.
 
 - **La mochila repartida entre las misiones aceptadas** (`PilotoDeMisiones.decidirUna`, `decidirRetiro`, `decidirCompra`; v1.317, cambia
   cómo juega). Desde el parche 1.0.4 (23-nov), «os itens da mochila são repartidos entre as missões aceitas, sem contar o mesmo item duas

@@ -762,16 +762,20 @@ object EquipoDeBuild {
                     tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia, refinarA = refinarA)
             }
             if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) })
-                return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).")
+                return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).",
+                    ponerEn = ponerEn)
             val meta = validas.firstOrNull() ?: pieza.item
             val o = datos.objeto(meta)
             if (validas.isEmpty() && pideNivel != null)
-                return Linea(pieza.ranura, pieza, Estado.PIDE_NIVEL, pieza.item, "${nombre(pieza.item)}: se usa desde el nivel $pideNivel.", vacia = vacia)
+                return Linea(pieza.ranura, pieza, Estado.PIDE_NIVEL, pieza.item, "${nombre(pieza.item)}: se usa desde el nivel $pideNivel.", ponerEn = ponerEn, vacia = vacia)
             val cae = o?.let { dondeCae(it, nivel, datos) }
-            return if (cae != null) Linea(pieza.ranura, pieza, Estado.CAE, meta, "${nombre(meta)}: $cae (objetivo; no se vende en la plaza de Prontera).", vacia = vacia)
+            // Todas con la mano en la que va (v1.318: un accesorio con los dos puestos; antes solo las de comprar y las de la mochila, y «Próximas
+            // mejoras» lo comparaba con los dos a la vez).
+            return if (cae != null) Linea(pieza.ranura, pieza, Estado.CAE, meta, "${nombre(meta)}: $cae (objetivo; no se vende en la plaza de Prontera).",
+                ponerEn = ponerEn, vacia = vacia)
             else Linea(pieza.ranura, pieza, Estado.OTRA_FUENTE, meta,
                 "${nombre(meta)}: " + (o?.let { deMvp(it, datos) } ?: if (o?.tiendas?.isNotEmpty() == true) "se vende fuera de la plaza de Prontera (${o.tiendas.first()})"
-                    else "sale de misiones o cajas") + " (objetivo).", vacia = vacia)
+                    else "sale de misiones o cajas") + " (objetivo).", ponerEn = ponerEn, vacia = vacia)
         }
 
         val lineas = ArrayList<Linea>()

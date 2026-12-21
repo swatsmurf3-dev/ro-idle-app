@@ -517,6 +517,12 @@ Con el próximo diagnóstico confirmar:
       la Historia espera al Maestro de la clase en vez de mandarse cada 20 s; la cola del piloto no se cae si la pantalla quita algo
       mientras el servicio inserta. *Comprobar:* `VagaDeLaFaixaV317Test`, `PasoDeCambioDeClaseV317Test`, `ColaEntreHilosV317Test`; al subir
       de faixa con un contrato de la anterior en curso, que el piloto tome uno de la nueva. Detalle en `ESPECIFICACION.md`, sección v1.317.
+    - ✓ v1.318 · *El equipo* (la corrida de las 18:26 del 21-dic): el accesorio que cae, se queda o pide nivel lleva la mano en la que va
+      («Próximas mejoras» lo comparaba con los dos a la vez); con dos cartas distintas para los accesorios, cada una va en uno solo (la
+      segunda Siroma ocupaba el lugar de la Diablillo); la firma de lo forjado ya no suma como cartas. *Comprobar:*
+      `AccesorioEnSuManoV318Test`, `CartasDeLosAccesoriosV318Test`, `FirmaDeLaForjaV318Test`. *Pendiente de Angel:* el equipo de las clases
+      trascendidas (94 objetos son solo para ellas en el juego, y la app le propone 65 a una clase normal). Detalle en `ESPECIFICACION.md`,
+      sección v1.318.
 
 ---
 
