@@ -13400,3 +13400,5 @@ La máquina usa el 48 % de su memoria (con más del 20 %, Oracle no la cuenta co
   - lo que deja entrar la red nueva (`securitylists.htm`: SSH);
   - y las preguntas frecuentes de lo gratis (las tarjetas, la región de inicio, una cuenta por persona).
 - Que Oracle avisa por correo, detiene la máquina y deja volver a prenderla sale de sus avisos a los clientes, no de la documentación.
+- **En «Pruebas»:** el núcleo, la caza, el servidor, la app, las capturas y el APK final, todo bien a la primera. La medida, como en la ARM
+  de Oracle (1 GB y 1 procesador) y con Java 17: 157 MB y el 3,1 % de un procesador cazando.
