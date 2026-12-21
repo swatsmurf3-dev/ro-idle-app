@@ -94,7 +94,8 @@ terminar un punto, marcarlo ahí con su versión.
   Android: `gradle -p caza test`. El programa del servidor (`servidor/`, v1.311) también: `gradle -p servidor test`, y su archivo,
   `gradle -p servidor jarDelServidor` (sale en `servidor/build/salida/roidle-servidor.jar`). Sus pruebas salen a internet por un proxy
   que no existe: ninguna llega al juego de verdad (una caza que arrancara por error en una prueba se conectaría con el juego, que desde
-  la sesión sí se alcanza).
+  la sesión sí se alcanza). Desde la v1.312 cazan con 4 cuentas contra el juego de mentira (`JuegoDeMentira`, en la propia máquina: la
+  puerta `RedOkHttp.desvio` solo lleva a 127.0.0.1) y miden lo que ocupa el programa (`CuatroCuentasTest`; sale en el resumen de «Pruebas»).
 - La sesión no trae el SDK de Android, pero se puede bajar (v1.307, unos 2 minutos) y así compilar y probar la app aquí:
   ```
   SDK=<scratchpad>/android-sdk; mkdir -p $SDK && cd $SDK

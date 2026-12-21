@@ -968,7 +968,8 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
 - **Lo de Android es poco y siempre lo mismo:** guardar, el reloj (`SystemClock`), los avisos, el wake lock y el hilo de la pantalla. El
   resto es Kotlin que correría en cualquier lado, pero hoy solo compila con el SDK de Android, que no está en las sesiones de Claude.
 - **La memoria** (medida el 21-dic): los datos del juego (`juego.json`) ocupan 6 MB cargados y la traducción oficial 11 MB, unos 20 MB en
-  total. Falta lo de Java y lo de las 4 conexiones: se mide en la 11.2.
+  total. Con Java y las 4 conexiones (v1.312, con el juego de mentira): el programa entero ocupa unos 150 MB, y su montón, 22 MB después de
+  limpiarlo.
 
 ### 11.1 La caza sin Android · ✓ v1.307 a v1.310: el módulo `caza/`, la conexión y lo guardado; el reloj, la pantalla y tus cuentas; el servicio partido en dos; la mudanza
 
@@ -1003,7 +1004,7 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
   Claude (con el SDK de Android, ver `CLAUDE.md`).
 - Es la parte grande: varias versiones.
 
-### 11.2 El programa del servidor · v1.311: el programa y sus órdenes (falta: las 4 cuentas con el juego de mentira, la memoria y el servicio del sistema)
+### 11.2 El programa del servidor · v1.311 y v1.312: el programa, sus órdenes y las 4 cuentas cazando con el juego de mentira (falta: el servicio del sistema)
 
 - *Qué:* `servidor/`, un programa de Java sin pantalla que usa `caza/`:
   - lee las cuentas y los grupos de un archivo, los mismos de «Cuentas y grupos» (`TusGrupos`);
@@ -1016,10 +1017,13 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
     guardado, `registro.log` (con la fecha; a los 5 MB pasa a `registro.1.log`), `estado.txt` (la notificación fija) y las alertas de
     tus cuentas, como en el celular. Al cerrarse, cada cuenta le avisa al juego que sale. Sale con 0 si la caza se detuvo, con 1 si algo
     falló sin esperarlo (el sistema lo vuelve a arrancar, como Android a la caza del celular) y con 2 si falta algo;
-  - v1.312: el juego de mentira (en la propia máquina) con las 4 cuentas cazando juntas, la memoria que usan y las opciones de Java; el
-    servicio del sistema (`systemd`) y cómo instalarlo, con la zona horaria de Angel (los topes del día de la caza van con el día de la
-    máquina);
-  - v1.313, si Angel lo decide (decisión 19): que se actualice solo.
+  - ✓ v1.312: el juego de mentira (`JuegoDeMentira`, en la propia máquina; la conexión solo puede ir ahí en las pruebas). Con el `.jar` que
+    se publica, las 4 cuentas entran a la vez, cazan juntas y, cuando el sistema lo cierra, se despiden del juego; si un administrador
+    echa a la principal, la caza se detiene sola y el programa sale con 0. Ocupa unos 150 MB con Java ajustado a la e2-micro, con sus
+    opciones de Java (`Programa.OPCIONES_DE_JAVA`: el montón hasta 256 MB). «Pruebas» lo mide en cada corrida;
+  - v1.313: el servicio del sistema (`systemd`) y cómo instalarlo, con la zona horaria de Angel (los topes del día de la caza van con el día
+    de la máquina) y lo que sale de la máquina en `estado` (para ver si entra en el GB gratis de salida);
+  - v1.314, si Angel lo decide (decisión 19): que se actualice solo.
 - *Cómo:*
   - sale como un solo archivo, `roidle-servidor.jar`. En la máquina corre como servicio del sistema (`systemd`): arranca al prenderla y
     vuelve solo si se cae;
@@ -1027,7 +1031,7 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
   - las contraseñas del juego quedan solo en la máquina (decisión 18);
   - se actualiza como el celular: con un Release nuevo, baja el `.jar` y se reinicia (decisión 19).
 - *Cómo se comprueba:*
-  - aquí, con la red de mentira, las 4 cuentas cazando juntas, y la memoria que usan. Si no entra en 1 GB, hace falta una máquina de pago;
+  - ✓ v1.312: aquí, con el juego de mentira, las 4 cuentas cazando juntas y la memoria que usan. Entra de sobra en 1 GB;
   - en vivo, Angel con una cuenta primero.
 - *Comprobar en vivo:* que el juego acepta la conexión desde Google Cloud. El juego corre detrás de Cloudflare (`ConfigDelJuego`), y desde un
   centro de datos puede no ser igual que desde una casa.
@@ -1073,7 +1077,10 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
    Las reglas salen en la 11.3.
 4. **Sin abrir puertos:** el servidor no recibe conexiones, solo las hace.
 
-Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot manda al juego es poco; se mide en la 11.2.
+Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que mandan las 4 cuentas al juego (v1.312, contado con el juego de
+mentira): de 55 a 75 mensajes chicos por minuto (según cada cuánto mande el juego su latido), unos 200 a 270 MB al mes con lo que agrega
+la conexión. A eso se suman las confirmaciones de lo que llega del juego, que dependen de cuánto manda el de verdad: se ve en vivo
+(`estado`, desde la v1.313). Si pasara del GB, lo que sigue se cobra por GB (centavos); la alerta de presupuesto de 1 USD avisa.
 
 ### Orden
 

@@ -62,8 +62,15 @@ jobs:
         run: gradle -p caza test --console=plain
 
       # El programa del servidor (v1.311, fase 11.2 del plan): sus órdenes, tus cuentas, el registro y el archivo que se corre con java -jar.
+      # Desde la v1.312, también cazando con 4 cuentas contra el juego de mentira.
       - name: Pruebas del servidor
         run: gradle -p servidor test --console=plain
+
+      # Lo que ocupa el programa del servidor cazando con 4 cuentas (v1.312), en el resumen de la corrida.
+      - name: Lo que ocupa el programa del servidor
+        if: always()
+        continue-on-error: true
+        run: cat servidor/build/medidas/memoria.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
 
       - name: Pruebas de la app (pantallas y lo que hace)
         run: |

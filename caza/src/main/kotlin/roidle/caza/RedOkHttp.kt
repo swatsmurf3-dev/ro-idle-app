@@ -1,5 +1,6 @@
 package roidle.caza
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -57,7 +58,7 @@ class RedOkHttp(
     override fun abrir(url: String): Int {
         val id = siguiente.getAndIncrement()
         val pedido = Request.Builder()
-            .url(url)
+            .url(destino(url))
             // El puente atiende al juego que vive en esta página.
             .header("Origin", "https://play.roclassicidle.com.br")
             .header("User-Agent", BuildConfigLite.agente)
@@ -110,7 +111,7 @@ class RedOkHttp(
     }
 
     fun texto(url: String): String {
-        val pedido = Request.Builder().url(url).header("User-Agent", BuildConfigLite.agente).build()
+        val pedido = Request.Builder().url(destino(url)).header("User-Agent", BuildConfigLite.agente).build()
         clienteArchivos.newCall(pedido).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
             return r.body?.string() ?: ""
@@ -119,7 +120,7 @@ class RedOkHttp(
 
     /** Un archivo binario (los mapas de casillas del juego). */
     fun bytes(url: String): ByteArray {
-        val pedido = Request.Builder().url(url).header("User-Agent", BuildConfigLite.agente).build()
+        val pedido = Request.Builder().url(destino(url)).header("User-Agent", BuildConfigLite.agente).build()
         clienteBinario.newCall(pedido).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
             return r.body?.bytes() ?: ByteArray(0)
@@ -127,6 +128,23 @@ class RedOkHttp(
     }
 
     companion object {
+        /**
+         * A dónde va de verdad cada dirección (v1.312). Solo lo cambian las pruebas, para jugar contra el juego de mentira, y solo puede
+         * llevar a la propia máquina (127.0.0.1 o localhost): ni por error sale una contraseña hacia otro lado. En el celular y en el
+         * servidor es null, y todo va al juego. La contraseña sigue yendo solo a un puente cifrado del juego: eso lo mira la sesión en la
+         * config (`PuenteDelJuego`), antes de llegar aquí.
+         */
+        @Volatile var desvio: ((String) -> String)? = null
+
+        /** [url], o adonde la lleva el [desvio] de las pruebas. */
+        fun destino(url: String): String {
+            val d = desvio ?: return url
+            val nueva = d(url)
+            val host = nueva.replaceFirst(Regex("^ws", RegexOption.IGNORE_CASE), "http").toHttpUrlOrNull()?.host
+            require(host == "127.0.0.1" || host == "localhost") { "El desvío de las pruebas solo lleva a la propia máquina, no a $nueva." }
+            return nueva
+        }
+
         /** Las conexiones que cerró la app y el juego todavía no contestó (v1.311). */
         private val cerrandose: MutableSet<WebSocket> = ConcurrentHashMap.newKeySet()
 

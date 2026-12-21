@@ -1,5 +1,7 @@
 plugins {
     kotlin("jvm") version "2.0.21"
+    // Lo que las pruebas usan para hacer de juego (ServidorFalso): también lo usan las pruebas del servidor (v1.312).
+    `java-test-fixtures`
 }
 
 group = "roidle"

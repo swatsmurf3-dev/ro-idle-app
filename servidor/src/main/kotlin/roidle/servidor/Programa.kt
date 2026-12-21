@@ -34,6 +34,14 @@ object Programa {
     /** Cuánto espera, al cerrarse, a que las cuentas se despidan del juego. */
     private const val ESPERA_AL_CERRAR = 5_000L
 
+    /**
+     * Las opciones de Java con que corre en la máquina (v1.312; las pone el servicio del sistema). El montón, hasta 256 MB: cazando con 4
+     * cuentas usa unos 22 después de limpiarlo. El limpiador más simple, el de las máquinas chicas (1 GB, 2 procesadores compartidos). Si
+     * el montón se llenara, el programa se cierra y el sistema lo vuelve a arrancar, en vez de seguir a medias. Y los textos en UTF-8 aunque
+     * la máquina no tenga el idioma configurado. Con ellas mide `CuatroCuentasTest` lo que ocupa (y «Pruebas» lo muestra en su resumen).
+     */
+    val OPCIONES_DE_JAVA = listOf("-Xmx256m", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", "-Dfile.encoding=UTF-8")
+
     /** Por qué se detiene la caza cuando el sistema cierra el programa. */
     const val CERRADO = "Se cerró el programa del servidor."
 
@@ -148,15 +156,15 @@ object Programa {
         val caza = Caza(almacenes, lado)
         val cerrando = AtomicBoolean(false)
         val porElSistema = AtomicBoolean(false)
+        val manejadorDeAntes = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { hilo, e ->
             registro.linea(falla(hilo.name, e))
             e.printStackTrace()
             // Mientras se cierra ya no: el cierre termina solo (y salir desde ahí lo dejaría esperando para siempre).
             if (!cerrando.get()) exitProcess(FALLA)
         }
-        // El sistema lo cierra (al apagar la máquina, al actualizarlo) o la caza se detuvo: las cuentas se despiden del juego y el registro
-        // queda escrito.
-        Runtime.getRuntime().addShutdownHook(Thread({
+        // El sistema lo cierra (al apagar la máquina, al actualizarlo): las cuentas se despiden del juego y el registro queda escrito.
+        val cierre = Thread({
             cerrando.set(true)
             if (!lado.terminada) {
                 porElSistema.set(true)
@@ -165,7 +173,8 @@ object Programa {
             val listas = caza.esperarDespedidas(ESPERA_AL_CERRAR)
             if (porElSistema.get()) registro.linea(despedida(listas))
             registro.cerrar()
-        }, "cierre"))
+        }, "cierre")
+        Runtime.getRuntime().addShutdownHook(cierre)
         registro.linea("RO Idle · servidor $version: arranca la caza (carpeta $carpeta).")
         // La traducción del propio juego, leída antes de que llegue la primera misión (como el celular al arrancar).
         CatalogoOficial.precargar()
@@ -173,8 +182,14 @@ object Programa {
         lado.esperarQueTermine()
         // Lo cerró el sistema: el resto lo hace el cierre.
         if (porElSistema.get()) return LISTO
+        // La caza se detuvo sola: las cuentas se despiden, el registro queda escrito y todo queda como estaba (así también corre dentro
+        // de las pruebas, v1.312).
         caza.esperarDespedidas(ESPERA_AL_CERRAR)
         registro.linea("La caza se detuvo (${Registro.motivoDeParada.ifBlank { "sin motivo" }}). El programa termina.")
+        try { Runtime.getRuntime().removeShutdownHook(cierre) } catch (e: IllegalStateException) { return LISTO } // ya se está cerrando
+        registro.cerrar()
+        Registro.alAnotar = null
+        Thread.setDefaultUncaughtExceptionHandler(manejadorDeAntes)
         return LISTO
     }
 

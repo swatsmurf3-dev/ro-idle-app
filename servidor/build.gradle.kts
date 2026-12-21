@@ -24,6 +24,9 @@ dependencies {
     implementation("org.json:json:20240303")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
+    // El juego de mentira (v1.312): los paquetes del juego que arman las pruebas del núcleo, en esta máquina.
+    testImplementation(testFixtures("roidle:nucleo"))
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 // La versión que dice el programa y con la que se presenta al juego («RoIdleApp/1.295 (Servidor)»): la de la corrida de GitHub que lo
@@ -59,6 +62,11 @@ tasks.test {
     // Una prueba corre el archivo de verdad (java -jar), como en la máquina.
     dependsOn(jarDelServidor)
     systemProperty("roidle.jarDelServidor", jarDelServidor.get().archiveFile.get().asFile.absolutePath)
+    // Y otra lo corre contra el juego de mentira (v1.312): con las clases de las pruebas al lado, que le cambian adónde se conecta.
+    val clasesDePruebas = sourceSets.test.get().output.classesDirs
+    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Droidle.clasesDePruebas=${clasesDePruebas.asPath}") }
+    // Lo que midió esa prueba (la memoria del programa cazando con 4 cuentas) queda aquí; «Pruebas» lo muestra en su resumen.
+    systemProperty("roidle.medidas", layout.buildDirectory.file("medidas/memoria.md").get().asFile.absolutePath)
     // Las pruebas nunca llegan al juego de verdad: todo lo que sale a internet va a un proxy que no existe. Una caza que arrancara por error
     // no conecta con nadie (lo de la propia máquina, como el juego de mentira, sí llega).
     for (protocolo in listOf("http", "https")) {

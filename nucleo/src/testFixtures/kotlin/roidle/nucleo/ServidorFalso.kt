@@ -1,6 +1,9 @@
 package roidle.nucleo
 
-/** Arma los paquetes que mandaría el servidor, con el formato que lee el cliente del juego. */
+/**
+ * Arma los paquetes que mandaría el servidor, con el formato que lee el cliente del juego. En los «test fixtures» del núcleo (v1.312): lo usan
+ * sus pruebas y las del servidor (el juego de mentira).
+ */
 object ServidorFalso {
     fun variable(id: Int, cuerpo: ByteArray): ByteArray =
         Escritor(4 + cuerpo.size).u16(id).u16(4 + cuerpo.size).crudo(cuerpo).bytes()

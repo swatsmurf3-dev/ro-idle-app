@@ -13072,3 +13072,112 @@ existe, así que ninguna llega al juego de verdad.
 - **No probado todavía:** la caza entera corriendo en el programa. Sin el juego de mentira, arrancarla conectaría con el juego de verdad:
   va con la v1.312.
 - **En «Pruebas»:** el núcleo, la caza, el servidor (el paso nuevo), la app, las capturas y el APK final, todo bien a la primera.
+
+## Las 4 cuentas cazando en el programa del servidor, con un juego de mentira (v1.312, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.2» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.311, que hizo el programa.
+
+### Lo que pasaba
+
+- El programa del servidor (v1.311) nunca había cazado. En las pruebas no se podía arrancar la caza: sin un juego en la propia máquina, se
+  conectaba con el de verdad (lo que pasó por error en la v1.311, con «cuenta0»).
+- No se sabía cuánto ocupa con 4 cuentas, ni si entra en la e2-micro (1 GB).
+
+### Qué cambia
+
+Nada en el celular: la app se ve y juega igual.
+
+**1. El juego de mentira** (`JuegoDeMentira`, en las pruebas del servidor). Corre en la propia máquina y contesta como el de verdad lo
+justo para entrar y cazar:
+- la config del juego (`Config.local.js`) y su versión (`versao-do-cliente.json`);
+- la entrada: la cuenta, la lista de personajes y el mapa, con los paquetes de siempre. Son los de las pruebas del núcleo (`ServidorFalso`),
+  que pasan a sus «testFixtures» para que el servidor también los use;
+- en el mapa, un monstruo derrotado por segundo y el latido cada 10 s;
+- anota lo que hace cada cuenta: entra, caza, se despide (pide salir) y sale (cierra la conexión).
+
+No tiene los mapas de casillas (las cuentas caminan a ciegas), ni el bot, ni el catálogo, ni las misiones. Lo que no le llega, la caza lo
+espera o lo vuelve a pedir, como cuando el juego tarda.
+
+**2. La puerta en la conexión** (`RedOkHttp.desvio`). Lleva las direcciones del juego (`play`, `assets` y `ws.roclassicidle.com.br`) al
+juego de mentira. Solo la usan las pruebas, y solo puede llevar a la propia máquina (127.0.0.1): si una prueba quisiera llevarla a otro
+lado, no sale nada. En el celular y en el servidor no se usa.
+
+**3. Las 4 cuentas cazando en el programa** (`CuatroCuentasTest`), con el mismo `roidle-servidor.jar` que se publica, en otro proceso:
+- entran las 4 a la vez, en 1,3 s, y cazan juntas en el grupo 1: la primera lleva el grupo y las otras la siguen;
+- la caza elige la build de cada una (no tenían) y cuenta los monstruos de la principal en el estado del programa (`estado.txt`);
+- **cuando el sistema lo cierra** (como al apagar la máquina o al actualizar), las 4 le avisan al juego que salen y cierran su conexión
+  antes de que el programa termine. Sale con 143, el número de cuando lo cierra el sistema, y el registro termina con «Las cuentas se
+  despidieron del juego.»;
+- **si un administrador del juego echa a la principal:** la caza se detiene sola, las otras 3 se despiden, la alerta queda guardada para
+  el celular y el programa termina con 0, así que el sistema no lo vuelve a arrancar.
+
+**4. Lo que ocupa**, medido con Java ajustado a la e2-micro (1 GB y 2 procesadores):
+
+| | |
+|---|---|
+| Entraron las 4 en | 1,3 s |
+| Memoria que ocupa (lo más, desde que arranca) | 140 a 160 MB |
+| Montón, después de limpiarlo | 22 MB |
+| Fuera del montón (las clases y el código compilado) | 23 MB |
+| Hilos | unos 35 |
+| Procesador, cazando | 4 % de uno al entrar; 1 % después |
+
+- Entra de sobra: la máquina tiene 1 GB, y Debian con lo de Google ocupa unos 300 MB.
+- Con el juego de verdad ocupará algo más: lo que manda (el catálogo, el Codex, las misiones y lo que hay alrededor) vive en el montón,
+  que tiene lugar hasta 256 MB y usa 22.
+- «Pruebas» lo mide en cada corrida y lo muestra en su resumen. Si pasa de 320 MB (el doble de ahora), la prueba avisa.
+
+**5. Las opciones de Java** (`Programa.OPCIONES_DE_JAVA`), las de la medida y las que pondrá el servicio del sistema (v1.313):
+- `-Xmx256m`: el montón, hasta 256 MB;
+- `-XX:+UseSerialGC`: el limpiador más simple, el de las máquinas chicas (Java lo elegiría igual en la e2-micro);
+- `-XX:+ExitOnOutOfMemoryError`: si el montón se llenara, el programa se cierra y el sistema lo vuelve a arrancar, en vez de seguir a
+  medias;
+- `-Dfile.encoding=UTF-8`: los textos en UTF-8, aunque la máquina no tenga el idioma configurado.
+
+**6. Lo que le mandan al juego.** Lo conté una vez aquí, 2 minutos después de entrar: 123 mensajes por minuto entre las 4, de unos 8 bytes.
+- Casi la mitad son pedidos que el juego de mentira no contesta y la caza repite: las misiones, el catálogo de mapas (cada 30 s mientras no
+  llegue) y el Codex (3 veces). Con el de verdad, llegan y no se repiten.
+- Lo que se repite siempre, de 55 a 75 mensajes por minuto entre las 4:
+  - el latido (cada 10 s) y la respuesta al latido del juego (si lo manda: el de mentira, cada 10 s);
+  - el grupo (cada 30 s);
+  - cada minuto, más o menos: el estado del bot, la temporada, el medidor, la asistencia y los eventos.
+- Cada mensaje lleva unos 80 bytes de la conexión (el marco del WebSocket, el cifrado y los encabezados), así que son unos 200 a 270 MB al
+  mes. Google Cloud regala 1 GB de salida al mes.
+- A eso se suman las confirmaciones de lo que llega del juego, unos 50 bytes cada una. Dependen de cuánto manda el de verdad, así que se
+  ven en vivo: la v1.313 lo muestra en `estado`. Si pasara del GB, lo que sigue se cobra por GB (centavos), y la alerta de presupuesto
+  de 1 USD (11.5) avisa.
+
+**7. El programa, cuando la caza se detiene sola, deja todo como estaba:** quita su cierre del sistema, cierra su registro y devuelve las
+fallas a quien las atendía antes. Así también corre dentro de las pruebas. En la máquina no cambia nada, porque después sale.
+
+### Lo que sigue (fase 11.2, v1.313)
+
+- **El servicio del sistema** (systemd) y cómo instalarlo:
+  - arranca con la máquina, vuelve si sale con 1 y no vuelve con 0 o 2;
+  - con las opciones de Java de la v1.312 y un tope de memoria para todo el servicio;
+  - con la zona horaria de Angel: algunos topes del día de la caza (el farmeo de equipo, el progreso del día) van con el día de la máquina,
+    y Google Cloud viene en UTC.
+- **`estado` dirá lo que salió de la máquina,** para ver en vivo si entra en el GB gratis.
+- **En vivo:** comprobar que el juego acepta la conexión desde Google Cloud (el juego está detrás de Cloudflare).
+- **v1.314, si Angel lo decide (decisión 19):** que se actualice solo.
+
+### Lo que queda para Angel
+
+- **Nada en la máquina todavía.** Conviene esperar a la v1.313, que trae el servicio y cómo instalarlo.
+- **Decisiones 18 y 19,** como en la v1.311: las cuentas van a mano con «Guardar tus cuentas» (la recomendada; si prefieres cifradas por
+  Firebase, se cambia), y que se actualice solo sigue pendiente.
+
+### Comprobado
+
+- **El servidor**, 33 pruebas (2 nuevas, en `CuatroCuentasTest`):
+  - con el `.jar` en otro proceso: entran las 4, cazan, ocupa menos de 320 MB y, al cerrarlo el sistema, las 4 se despiden del juego y
+    sale con 143;
+  - dentro de las pruebas: un administrador echa a la principal, las otras 3 se despiden, queda la alerta, el programa sale con 0 y deja
+    todo como estaba.
+- **La caza**, 28 pruebas (2 nuevas, en `RedOkHttpTest`): la puerta lleva las direcciones del juego al de mentira, y hacia otro lado no
+  sale nada.
+- **El núcleo**, 1.517 pruebas: `ServidorFalso`, en su nuevo lugar, sirve igual.
+- **En esta sesión:**
+  - `adaptar.py --pruebas` (el núcleo, la caza y el servidor): 260 archivos de prueba y 1.578 pruebas, todas bien, en 2 min;
+  - la app pasa sus 144 pruebas, sin tocarlas, y el APK final se arma;
+  - una caza de 2 minutos contra el juego de mentira para contar lo que se le manda (el punto 6).

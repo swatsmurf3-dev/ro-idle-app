@@ -26,6 +26,7 @@ class RedOkHttpTest {
     private val avisos = LinkedBlockingQueue<String>()
 
     @After fun cerrar() {
+        RedOkHttp.desvio = null
         hilo.shutdownNow()
         servidor.shutdown()
     }
@@ -160,5 +161,32 @@ class RedOkHttpTest {
         r.cerrar(id)
         r.cerrar(999)
         assertTrue(RedOkHttp.esperarCierres(5_000))
+    }
+
+    @Test fun `con el desvío de las pruebas, las direcciones del juego van al de mentira`() {
+        // v1.312: así el servidor caza contra un juego de mentira en la propia máquina.
+        val local = servidor.url("/").toString().trimEnd('/')
+        RedOkHttp.desvio = { it.replace(Regex("^https://[^/]+"), local).replace(Regex("^wss://[^/]+"), local.replaceFirst("http", "ws")) }
+        servidor.enqueue(MockResponse().setBody("{\"login\":55}"))
+        servidor.enqueue(MockResponse().withWebSocketUpgrade(eco()))
+        val r = red()
+        assertEquals("{\"login\":55}", r.texto("https://play.roclassicidle.com.br/versao-do-cliente.json"))
+        assertEquals("/versao-do-cliente.json", servidor.takeRequest(5, TimeUnit.SECONDS)!!.path)
+        val id = r.abrir("wss://ws.roclassicidle.com.br/127.0.0.1:6900")
+        assertEquals("abrió $id en sesion", aviso())
+        assertEquals("/127.0.0.1:6900", servidor.takeRequest(5, TimeUnit.SECONDS)!!.path)
+        r.cerrar(id)
+        assertTrue(RedOkHttp.esperarCierres(5_000))
+    }
+
+    @Test fun `el desvío solo lleva a la propia máquina - hacia otro lado no sale nada`() {
+        for (otro in listOf("https://otro.example.com/x", "http://127.0.0.1@otro.example.com/x", "ws://10.0.0.5:80/x")) {
+            RedOkHttp.desvio = { otro }
+            assertFailsWith<IllegalArgumentException> { RedOkHttp.destino("https://play.roclassicidle.com.br/Config.local.js") }
+            assertFailsWith<IllegalArgumentException> { red().texto("https://play.roclassicidle.com.br/Config.local.js") }
+        }
+        RedOkHttp.desvio = null
+        assertEquals("wss://ws.roclassicidle.com.br/127.0.0.1:6900", RedOkHttp.destino("wss://ws.roclassicidle.com.br/127.0.0.1:6900"))
+        assertEquals(0, servidor.requestCount)
     }
 }
