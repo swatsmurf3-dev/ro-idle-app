@@ -12801,3 +12801,4 @@ farmeo de equipo ya no usan nada de Android. Solo queda el servicio (`ServicioCa
   - sus 140 pruebas pasan: las 134 de antes, sin tocarlas, y las 6 nuevas;
   - el APK final se arma;
   - la caza pasa sus 17 pruebas.
+- **En «Pruebas»**: el núcleo, la caza, la app (con las nuevas), las capturas y el APK final, todo bien a la primera.
