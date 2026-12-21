@@ -13198,4 +13198,6 @@ cosas a la vez:
   las Pociones Rojas en gef_fild10: muere unas 23 veces por hora y, muerto, no toma pociones, así que con la carta tomaba más, no menos.
   La prueba mira ahora lo que la carta cambia: con las Rojas muere menos, y con las Blancas, con las que no muere, toma menos.
 - `TiersDeBuildsV298Test` y `TiersDeBuildsV300Test`, con los tiers rehechos.
-- Núcleo: 257 archivos, 1.543 pruebas, todas bien.
+- **En esta sesión**, con `main` adentro: el núcleo entero (257 archivos de prueba, 1.543 pruebas) y la caza (21 pruebas), todo bien.
+- **En «Pruebas»** ([50709909308](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50709909308), sobre `096f6dd`, con `main`
+  adentro): el núcleo, la caza, la app, las capturas y el APK final, todo bien a la primera.
