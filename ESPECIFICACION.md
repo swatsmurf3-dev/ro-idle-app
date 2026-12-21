@@ -13181,3 +13181,5 @@ fallas a quien las atendía antes. Así también corre dentro de las pruebas. En
   - `adaptar.py --pruebas` (el núcleo, la caza y el servidor): 260 archivos de prueba y 1.578 pruebas, todas bien, en 2 min;
   - la app pasa sus 144 pruebas, sin tocarlas, y el APK final se arma;
   - una caza de 2 minutos contra el juego de mentira para contar lo que se le manda (el punto 6).
+- **En «Pruebas»:** el núcleo, la caza, el servidor (con la caza de las 4 cuentas y su medida en el resumen), la app, las capturas y el APK
+  final, todo bien a la primera.
