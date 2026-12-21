@@ -965,6 +965,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   demás dejan de repartir la EXP. No cuenta para el reparto de los demás y el registro ya no dice «renació» (`ApoyoAtrasado.arriba`).
   *Comprobar:* `ApoyoDesdeArribaV314Test`; en Actividad, «… pero solo apoyo: me quedo con el grupo». Detalle en `ESPECIFICACION.md`,
   sección v1.314.
+- ✓ v1.315 · **10.21 El que sube por su cuenta caza donde más EXP da** (Angel: «¿caza siempre los de su nivel?»). Lo hacen dos: el apoyo
+  atrasado y el que no entra al mapa del grupo. Antes tomaban el primer mapa seguro de una lista sin orden (con nivel 35, monstruos de
+  nivel 3); ahora, de los seguros, el que más EXP les da por hora (`ApoyoAtrasado.dondeSubir`). *Comprobar:* `SubirDondeMasExpV315Test`;
+  en Actividad, «Para alcanzar al grupo cazo en …» con un mapa de su nivel. Detalle en `ESPECIFICACION.md`, sección v1.315, con cómo
+  calcula el juego la EXP y cómo funciona su «Mapa de Caça».
 
 ## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
 

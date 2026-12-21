@@ -254,12 +254,23 @@ object ApoyoAtrasado {
     }
 
     /**
-     * Dónde caza para subir, de [candidatos] (los mapas de su nivel que le abren y son seguros, en su orden): con Curar ([curar]) el que más
-     * no muertos tiene, si al menos el 40 % lo son (ahí su bot usa Curar como ataque); si no, el primero.
+     * Dónde caza para subir, de [candidatos] (los mapas de su nivel que le abren y son seguros): con Curar ([curar]) el que más no muertos
+     * tiene, si al menos el 40 % lo son (ahí su bot usa Curar como ataque); si no, el que más EXP da por hora según [expHora] (v1.315: antes
+     * el primero, y los mapas no van en ningún orden: con nivel 35 le tocaban monstruos de nivel 3, con un 3 % de la EXP del mejor).
      */
-    fun mapaParaSubir(candidatos: List<String>, curar: Boolean, datos: DatosDelJuego): String? {
+    fun mapaParaSubir(candidatos: List<String>, curar: Boolean, datos: DatosDelJuego, expHora: (String) -> Double): String? {
         if (curar) candidatos.filter { parteNoMuertos(it, datos) >= 0.4 }.maxByOrNull { parteNoMuertos(it, datos) }?.let { return it }
-        return candidatos.firstOrNull()
+        return candidatos.maxByOrNull(expHora)
+    }
+
+    /**
+     * Dónde caza el que sube por su cuenta (v1.315): el apoyo atrasado y el que no entra al mapa del grupo. De [abren] (los mapas de su
+     * nivel que le abren), los seguros según [rinde] (riesgo hasta «con pociones»), con [mapaParaSubir]. Null si ninguno es seguro.
+     */
+    fun dondeSubir(abren: List<String>, curar: Boolean, datos: DatosDelJuego, rinde: (String) -> Rendimiento?): String? {
+        val r = abren.associateWith(rinde)
+        val seguros = abren.filter { m -> r[m]?.riesgo?.let { it.orden <= Riesgo.POCIONES.orden } == true }
+        return mapaParaSubir(seguros, curar, datos) { r[it]?.expHora ?: 0.0 }
     }
 }
 

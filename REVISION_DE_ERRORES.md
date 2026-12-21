@@ -58,10 +58,23 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 - **v1.314** (21-dic-2026, lo pidió Angel en la sesión): el acompañante que solo apoya ya no sale del grupo por ir a más de 30 niveles por
   encima de quien lo lleva (el Bardo de 60 con el personaje nuevo): se queda apoyando, salvo que con él adentro los demás dejen de repartir
   la EXP; no cuenta para el reparto de los demás y el registro ya no dice «renació».
+- **v1.315** (21-dic-2026, de lo que preguntó Angel sobre la ventana de caza y la EXP): el acompañante que sube por su cuenta (el apoyo
+  atrasado y el que no entra al mapa del grupo) caza en el mapa seguro que más EXP le da por hora. Antes tomaba el primero seguro de una
+  lista sin orden: con nivel 35, monstruos de nivel 3 y el 3 % de la EXP del mejor.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
+
+- **Los bonos de EXP: ¿se suman o se multiplican?** (`MotorDeCaza.pelea`, `expExtra`; v1.315, poca certeza). La app multiplica la carta
+  de raza por la Percepción Mental: con +10 % y +50 %, ×1,65. Los bonos personales del juego (VIP, manuales, Cofre) se suman; si estos
+  también, serían ×1,60. En rAthena, en el que se basa el servidor, la Percepción Mental va antes del reparto y las cartas al recibir, o
+  sea que se multiplican. El servidor no viene en la copia.
+- **El redondeo de la EXP por monstruo** (v1.315, muy poco). El juego redondea hacia abajo dos veces y da al menos 1; la app no
+  redondea. Solo se nota con monstruos de 1 a 3 de EXP.
+- **La tabla de la diferencia de nivel en `BotTest`** (v1.315, solo la prueba). Es la captura de noviembre (`de: -31`, del 95 % al 10 %
+  por debajo de tu nivel). El servidor de ahora manda la del parche 1.0.8, sin castigo por debajo. La app usa la que llega, así que no
+  cambia nada.
 
 - **Las letras de los tiers** (`TiersDeBuilds`, v1.311): la de cada build (Sola, En pareja, En grupo y sus variantes) sale de los puntos sin
   redondear y la de las combinaciones y las etapas, de los redondeados. Con 89,6 puntos una build dice «SS · 90 pts» y una combinación,

@@ -13274,3 +13274,117 @@ EXP de lo que mata el nuevo es toda suya.
 - **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas) y la caza (21 pruebas), todo bien.
 - **En «Pruebas»** ([50730323717](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50730323717), sobre `108db5d`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## Lo que preguntó Angel: la ventana de caza y la EXP; el que sube por su cuenta caza donde más EXP da (v1.315, 21-dic-2026)
+
+Angel: «indaga profundamente y comprende como funciona la ventana de caza, como calcula la exp por clase etc y todos sus filtros y también
+el como afecta la exp cuando es de nivel bajo el mapa etc», y después: «¿caza siempre los de su nivel?».
+
+### Cómo lo hace el juego (la copia del 20-dic)
+
+El servidor no viene en la copia y el motor (`motor.js`) no calcula EXP: lo de abajo sale del cliente (`taxaDaPenalidade`, `paraVoce$1`,
+`faixaDeExp`, `encaixeDeNivel`, `renderList$1`), de `wiki/tabelas.json`, de las guías y de las notas de parche.
+
+**La EXP de cada monstruo** (la de base y la de clase, igual): máx(1, ⌊⌊EXP del monstruo × tasa de nivel / 100⌋ × estágio / 100⌋).
+- **La tasa de nivel** (`penalidadeDeNivel`, la misma tabla que el catálogo del servidor manda como `taxaDeExpPorDiferenca`). Va por la
+  diferencia entre el nivel del monstruo y tu nivel base:
+
+  | Diferencia | EXP |
+  |---|---|
+  | +2 o menos, y todo lo de abajo | 100 % |
+  | +3 a +10 | 102, 105, 107, 110, 112, 115, 117 y 120 % |
+  | +11 a +15 | 100 % |
+  | +16 o más | 40 % |
+
+  Desde el parche 1.0.8 los mapas bajos no pierden EXP («Abaixo do seu nível, a EXP vem cheia»): solo rinden menos porque sus monstruos
+  dan poca EXP y no tienen el bono de +3 a +10. El MVP no lleva tasa.
+- **El estágio**, por tu nivel base: 300 % (1–10), 100 % (11–30), 80 % (31–49) y 40 % (50–99). También a la EXP de clase y al MVP.
+- **Élite:** 1 de cada 100 monstruos comunes, con el triple de EXP.
+- **En grupo:** con 15 niveles o menos entre el más bajo y el más alto, la EXP se divide igual entre los vivos del mismo mapa y canal, con
+  +26 % (2) a +100 % (10), y +25 % por cada atacante de más con al menos el 5 % del daño. Con más de 15, quien abate, lleva.
+- **Los bonos personales se suman:** VIP +30 %, manuales +50 %, voto +25 %, Twitch +10 %, Galleta +20 % (solo base) y el Cofre. El tope
+  es +150 % y solo recorta el Cofre.
+- **Dormido:** el 70 % de la EXP por hora de los últimos 10 min de caza en ese mapa, hasta 4 h (8 h con VIP).
+
+**La ventana «Mapa de Caça»** (botón «Caçar»):
+- **No calcula EXP por hora.** Muestra lo que el servidor midió mientras cazabas (`RAGIDLE_CACA_MEDIDA`, 4021): por mapa trae los
+  minutos, la EXP base y de clase por hora, el zeny, las pociones, las muertes y los monstruos por hora. Enseña la base, el zeny, las
+  pociones, las muertes y los minutos. Un mapa sale medido a los 10 min o con «Explorar» (hasta 3 mapas, 10 min cada uno).
+- **En cada mapa:**
+  - «EXP média por abate», de base y de clase: la media de los monstruos comunes por cuántos hay, sin el MVP, antes de la tasa, el estágio
+    y los bonos;
+  - «EXP aqui: X–Y %»: la tasa de nivel en el rango de niveles de sus monstruos, sin el estágio;
+  - el encaje: Bloqueado (no te abre), Covil, Fácil (pasas al monstruo más fuerte), Ideal (tu nivel dentro del rango de sus monstruos) o
+    Desafio (por debajo).
+- **Filtros:**
+  - el modo: «Para mim» (solo los ideales), «Seus mapas» (los medidos o los del Explorar), «Todos» o «Favoritos»;
+  - la región y «Somente liberados»;
+  - la búsqueda: sin tildes, por el comienzo de la palabra, en el mapa, sus monstruos y sus drops;
+  - «Classe»: los mapas que sueltan equipo de esa clase, no tiene que ver con la EXP.
+
+  Con búsqueda o clase, se ignoran la región, el modo y «Somente liberados».
+- **Orden:**
+  - por nivel (el que abre y después el nivel medio), o al revés;
+  - «Para meu nível» (la distancia del nivel medio al tuyo);
+  - por nombre;
+  - con caza medida, «Sua EXP/h» y «Seu zeny/h».
+
+### Lo que hace la app
+
+- **Coincide con el juego:**
+  - la tasa de nivel por monstruo, con la tabla que manda el servidor;
+  - el estágio por el nivel base;
+  - la EXP de clase con lo mismo;
+  - el MVP fuera y el Élite (×1,02 en promedio);
+  - el reparto del grupo y su bono.
+- **No modela** el VIP, los eventos, los manuales ni la Plaza: los absorbe lo que aprende de la EXP real.
+- **Para elegir mapa** mira los que les abren a todos, con monstruos de 45 niveles abajo a 20 arriba y riesgo hasta «con pociones». Entre
+  ellos, el que más rinde: por debajo del 99, la EXP, con el zeny por lo que compra. Las misiones, la Jornada, el Pase, el Edén, un mapa
+  fijado y las plazas mandan antes.
+
+### Lo que estaba mal
+
+El acompañante que sube por su cuenta no elegía por EXP. Son dos casos:
+- el apoyo atrasado (`cazarParaSubir`);
+- el que no entra al mapa del grupo (`cazarDondePueda`).
+
+Tomaba el primer mapa seguro de `PlanificadorDeRuta.mapasPara`, que sale de un `HashMap` y no va en ningún orden. El KDoc decía «el mapa
+de su nivel» y «el más seguro para su nivel».
+
+Medido con el motor de la app, el primer mapa seguro comparado con el que más EXP da:
+
+| Personaje | El primer mapa seguro da |
+|---|---|
+| Caballero 25 | 4 % |
+| Caballero 35 | 3 %, en el Campo de Geffen (07), con monstruos de nivel 3 |
+| Sacerdote 35 | 18 % |
+| Sacerdote 45 | 16 % |
+| Caballero 80 | casi nada |
+
+### Cómo queda
+
+- **`ApoyoAtrasado.dondeSubir`:** de los mapas de su nivel que le abren, toma los seguros (riesgo hasta «con pociones»). De ellos, el que
+  más EXP da por hora.
+- **Con Curar** sigue yendo donde al menos el 40 % son no muertos.
+- **Sin ninguno seguro**, como antes: el que abre más bajo, con su aviso.
+
+### Comprobado
+
+- **`SubirDondeMasExpV315Test`** (núcleo, 3 pruebas, nueva):
+  - entre los seguros, el que más EXP da (también «con pociones»); los que no tienen cálculo no cuentan;
+  - con Curar, donde hay no muertos;
+  - un Caballero 60 con el motor de verdad: antes el Campo de Lighthalzen (02) con 62 312 EXP/h, ahora la Fortaleza de Saint Darmain (sur)
+    con 66 996.
+- **`ApoyoAtrasadoTest`:** la de Curar, ahora con «sin Curar, el que más EXP da».
+- **Contra la elección de antes** fallan las 4 que tocan la elección.
+- **En esta sesión:** el núcleo entero (259 archivos de prueba, 1.552 pruebas) y la caza (21 pruebas), todo bien.
+
+### Para Angel (propuestas, sin tocar)
+
+1. **La medida del servidor.** El juego ya mide la EXP base y de clase por hora de cada mapa donde cazaste (`RAGIDLE_CACA_MEDIDA`). La app
+   no la lee: aprende la suya. Leerla daría la EXP de clase real de cada mapa.
+2. **Sin el catálogo del servidor** la app cuenta el 100 % en cualquier diferencia de nivel: no ve el +20 % ni el 40 % de +16. Pasa en los
+   tiers de las builds, que se arman sin conexión, y en los primeros segundos de cada conexión. Podría usar la tabla de la wiki
+   (`penalidadeDeNivel`).
+3. **Los estágios** (`combate.stages`) no los pasa ninguna herramienta de la adaptación. Hoy coinciden con los del juego; si el juego los
+   cambia, no se actualizan solos.

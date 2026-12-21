@@ -1239,9 +1239,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * El apoyo atrasado caza por su cuenta para subir: en el mapa de su nivel que le abre y es seguro, con Curar contra no muertos si lo
-     * tiene (su config es la de quien caza solo: el que solo apoya también ataca, y con no muertos usa Curar como ataque). Se elige de nuevo
-     * al subir de nivel.
+     * El apoyo atrasado caza por su cuenta para subir: en el mapa de su nivel que le abre y es seguro y más EXP le da por hora (v1.315; antes el
+     * primero seguro de la lista, que no va en ningún orden), con Curar contra no muertos si lo tiene (su config es la de quien caza solo: el
+     * que solo apoya también ataca, y con no muertos usa Curar como ataque). Se elige de nuevo al subir de nivel.
      */
     private fun cazarParaSubir(c: Companero) {
         val a = c.a; val s2 = c.sesion
@@ -1260,11 +1260,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // Sin los mapas donde murió dos veces en una hora (v1.200).
             val abren = roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat)
                 .filter { roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && Registro.esMapaDeCaza(it) == true && !vetado(c, it) }
-            val seguros = if (yo == null) emptyList() else abren
-                .filter { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat)?.riesgo?.let { it.orden <= roidle.nucleo.Riesgo.POCIONES.orden } == true }
+            // De los seguros, el que más EXP le da por hora (v1.315).
+            val elegido = if (yo == null) null else roidle.nucleo.ApoyoAtrasado.dondeSubir(abren, curar, d) { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat) }
             // Sin ninguno seguro (v1.200: antes se quedaba quieto donde estuviera, a veces en la ciudad tras revivir): el que abre más bajo,
             // con un aviso por nivel.
-            (roidle.nucleo.ApoyoAtrasado.mapaParaSubir(seguros, curar, d) ?: abren.minByOrNull { roidle.nucleo.AccesoDelGrupo.abre(it, d, cat) }?.also {
+            (elegido ?: abren.minByOrNull { roidle.nucleo.AccesoDelGrupo.abre(it, d, cat) }?.also {
                 if (c.avisoSinMapaParaSubir != nivel) {
                     c.avisoSinMapaParaSubir = nivel
                     Registro.anotar("[${a.quien()}] No encontré un mapa seguro para su nivel ($nivel): cazo en ${d.mapas[it]?.nombre ?: it}, el que abre más bajo.")
@@ -1302,7 +1302,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /**
      * El mapa del líder no le abre a [c]: caza por su cuenta. Si ya está en un mapa de caza que le abre, sigue ahí (su bot caza solo, con la
      * config de quien caza solo); si no (en la ciudad, tras revivir o un viaje que no llegó), va al último mapa de caza donde estuvo si le
-     * abre, o al más seguro para su nivel. Antes intentaba seguir al líder, no entraba y se quedaba parado (sin EXP: así se atrasaba más).
+     * abre, o al seguro de su nivel que más EXP le da por hora (v1.315; antes el primero seguro de una lista sin orden). Antes intentaba seguir
+     * al líder, no entraba y se quedaba parado (sin EXP: así se atrasaba más).
      */
     private fun cazarDondePueda(c: Companero, cerrado: String) {
         val a = c.a; val s2 = c.sesion
@@ -1321,8 +1322,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         c.ultimoSeguir = ahora
         val ir = c.ultimoMapaDeCaza?.takeIf { it != cerrado && roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && !vetado(c, it) }
             ?: a.luchador(d)?.let { yo ->
-                roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat).filter { roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && Registro.esMapaDeCaza(it) == true && !vetado(c, it) }
-                    .firstOrNull { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat)?.riesgo?.let { it.orden <= roidle.nucleo.Riesgo.POCIONES.orden } == true }
+                val abren = roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat)
+                    .filter { roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) && Registro.esMapaDeCaza(it) == true && !vetado(c, it) }
+                roidle.nucleo.ApoyoAtrasado.dondeSubir(abren, curar = false, datos = d) { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat) }
             } ?: return
         Registro.anotar("[${a.quien()}] Voy a cazar a ${d.mapas[ir]?.nombre ?: ir} mientras el grupo está en un mapa que no me abre.")
         s2.viajarYCazar(ir, null)
