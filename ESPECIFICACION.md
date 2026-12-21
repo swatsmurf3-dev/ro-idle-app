@@ -13310,3 +13310,5 @@ desde una sesión).
   - `desinstalar` lo quitó todo, el usuario también.
 - **En esta sesión:** `adaptar.py --pruebas` (el núcleo, la caza y el servidor): 261 archivos de prueba y 1.592 pruebas, todas bien. La app
   no cambia (sus pruebas, en «Pruebas»).
+- **En «Pruebas»:** el núcleo, la caza, el servidor (con la instalación en la máquina de mentira), la app, las capturas y el APK final,
+  todo bien a la primera. La medida de lo que ocupa sale ahora también en el registro del paso: con Java 17, 147 MB.
