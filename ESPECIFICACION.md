@@ -12942,3 +12942,5 @@ lo que conecta y juega tus cuentas.
   - la caza compila sola, sin el SDK de Android, y pasa sus 21 pruebas: las 17 de antes y las 4 nuevas;
   - la app compila con la caza mudada y sus 144 pruebas pasan, sin tocarlas;
   - el APK final se arma, con la caza adentro y sin otro org.json.
+- **En «Pruebas»**: el núcleo, la caza (con la caza entera y sus pruebas nuevas), la app, las capturas y el APK final, todo bien a la
+  primera.
