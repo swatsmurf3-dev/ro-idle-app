@@ -501,6 +501,12 @@ Con el próximo diagnóstico confirmar:
       *Comprobar:* `CodexPorConexionV308Test`, `ReconexionV308Test`, `TamanosDelClienteV308Test`, `EstiloSoloObjetosV308Test`; en
       Actividad, «Pido al Codex del servidor el botín de cada monstruo.» también después de cada reconexión. Detalle en `ESPECIFICACION.md`,
       sección v1.308.
+    - ✓ v1.313 · *El combate contra el motor* (la corrida de las 00:26 del 21-dic): las 5 balas de elemento; la Gran Cruz no hiere a los
+      sagrados 2 a 4; el Terror Ácido sin el % de las cartas y con el sobre-refino; el Doble Ataque antes que el crítico; la Investigación
+      de Armamento sin el HIT dos veces y con su acierto; lo que curan las hierbas y las frutas; una poción cada 0,8 s en el riesgo; la EXP
+      de clase con la Percepción Mental; la observación del combate no se llena. Con eso se rehicieron los tiers de las builds.
+      *Comprobar:* `CombateV313Test`, `TiersDeBuildsV298Test`; con un Pistolero, que compre y se ponga la bala de elemento que más hiere
+      en su mapa. Detalle en `ESPECIFICACION.md`, sección v1.313.
 
 ---
 

@@ -121,9 +121,15 @@ class RevisionV188Test {
         MotorDeCaza.olvidarCalculos()
         val rs = assertNotNull(MotorDeCaza.rendimiento("gef_fild10", sin, d, null, corregir = false))
         val rc = assertNotNull(MotorDeCaza.rendimiento("gef_fild10", con, d, null, corregir = false))
+        // v1.313: con una poción cada 0,8 s como mucho (el motor del juego), las Rojas no le alcanzan sin la carta (muere) y con ella sí.
         val roja = Pociones.de(listOf(501), d)
         val a = assertNotNull(SimuladorDeRiesgo.simular(rs, sin, d, roja, 50, horas = 10.0))
         val b = assertNotNull(SimuladorDeRiesgo.simular(rc, con, d, roja, 50, horas = 10.0))
-        assertTrue(b.pocionesHora < a.pocionesHora, "con la carta ${b.pocionesHora}, sin ella ${a.pocionesHora}")
+        assertTrue(b.muertesPorHora < a.muertesPorHora, "muertes con la carta ${b.muertesPorHora}, sin ella ${a.muertesPorHora}")
+        // Con las Blancas no muere ninguno: con la carta, menos pociones.
+        val blanca = Pociones.de(listOf(504), d)
+        val c = assertNotNull(SimuladorDeRiesgo.simular(rs, sin, d, blanca, 50, horas = 10.0))
+        val e = assertNotNull(SimuladorDeRiesgo.simular(rc, con, d, blanca, 50, horas = 10.0))
+        assertTrue(e.pocionesHora < c.pocionesHora, "con la carta ${e.pocionesHora}, sin ella ${c.pocionesHora}")
     }
 }

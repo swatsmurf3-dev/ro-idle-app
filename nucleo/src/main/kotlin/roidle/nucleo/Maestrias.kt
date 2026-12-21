@@ -169,6 +169,13 @@ object Maestrias {
     }
 
     /**
+     * Lo que suma el golpe del Doble Ataque con daga a la cuenta del acierto: 1 por nivel, 2 el Pícaro y el Perseguidor (v1.313; motor del
+     * juego, `Fc` con la tabla de `uc`).
+     */
+    fun aciertoDelDoble(niveles: Map<Int, Int>, clase: String): Int =
+        (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10) * (if (AjustesDelJuego.clave(clase) in DOBLE_DEL_PICARO) 2 else 1)
+
+    /**
      * [niveles]: id → nivel aprendido. [usaElBot]: ids que el bot lanza (los buffs solo cuentan si están). [datos]: para el Golpe
      * Trifecta Furiosa, con los números de su nivel (v1.303; sin datos no se cuenta).
      */
@@ -203,7 +210,14 @@ object Maestrias {
         if (nv(ODIO_FERAS) > 0) notas += "${nombre(ODIO_FERAS)} Nv ${nv(ODIO_FERAS)} (insectos y bestias)"
         val pocion = 10 * nv(RECUPERAR_HP) + 5 * nv(APRENDER_POCIONES)
         if (pocion > 0) notas += "pociones +$pocion% de cura"
-        if (nv(PERICIA_ARMAMENTO) > 0) { atk += 2 * nv(PERICIA_ARMAMENTO); hit += 2 * nv(PERICIA_ARMAMENTO); notas += "${nombre(PERICIA_ARMAMENTO)} +${2 * nv(PERICIA_ARMAMENTO)} ATQ/HIT" }
+        if (nv(PERICIA_ARMAMENTO) > 0) {
+            // Sus +2 de HIT por nivel ya vienen en el HIT del servidor (v1.313; motor del juego, `Pc`): solo se suman al estimado. Además
+            // acierta un 2 % más por nivel ([Luchador.nivelInvestigacion]).
+            val n = nv(PERICIA_ARMAMENTO)
+            atk += 2 * n
+            if (!yo.hitDelServidor) hit += 2 * n
+            notas += "${nombre(PERICIA_ARMAMENTO)} +${2 * n} ATQ" + (if (yo.hitDelServidor) "" else " y HIT") + ", acierta un ${2 * n}% más"
+        }
         val doble = dobleDeArma(arma, niveles, yo.clase)
         if (doble > 0) notas += (if (arma == "Revolver") "${nombre(ACCION_EN_CADENA)} (estimada)" else nombre(ATAQUE_DOBLE)) + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)
@@ -253,6 +267,7 @@ object Maestrias {
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
             katarExtra = max(yo.katarExtra, katar), nivelRecuperarSp = max(yo.nivelRecuperarSp, nv(RECUPERAR_SP)),
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
+            nivelInvestigacion = max(yo.nivelInvestigacion, nv(PERICIA_ARMAMENTO)),
             curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura,
             tripleAtaque = triple ?: yo.tripleAtaque, probTriple = pTriple,
         )

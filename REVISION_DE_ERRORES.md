@@ -7,8 +7,8 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 ## Hasta dónde llegó
 
 - **`main` revisado hasta:** `f3e1ed2` (v1.306, 20-dic-2026): los cambios de la v1.300 a la v1.306. El 21-dic no tenía commits nuevos.
-- **Próxima área de la rotación:** 4.
-- **Última corrida:** 21-dic-2026, la segunda (v1.308; Angel: «Da una pasada más»), con las áreas 2 y 3.
+- **Próxima área de la rotación:** 5.
+- **Última corrida:** 21-dic-2026, la de las 00:26 UTC (v1.313), con el área 4 (el combate).
 
 ## La rotación
 
@@ -19,7 +19,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta la línea 2200) | 20-dic-2026 (v1.307) |
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde la 2200) | 21-dic-2026 (v1.308) |
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 21-dic-2026 (v1.308) |
-| 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | — |
+| 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | — |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | — |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | — |
@@ -47,6 +47,12 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   el límite de 4 cuentas por persona; la tabla de tamaños trae los 9 paquetes nuevos del cliente (el resultado del Taller de Sombreros se
   tragaba lo que venía detrás) y su herramienta vuelve a encontrar la función del cliente; el diagnóstico cuenta solo los guardados de la
   config de la última hora; el estilo de misiones se llama «Solo objetos», como en el juego en español, no «Só itens».
+- **v1.313** (21-dic-2026): el combate, como el motor del juego. Las 5 balas de elemento (la app no las elegía y la puesta contaba neutra);
+  la Gran Cruz no hiere a los sagrados 2 a 4 (antes, dos negativos daban daño); el Terror Ácido sin el % de las cartas y con el
+  sobre-refino; el Doble Ataque se tira antes que el crítico y acierta más; la Investigación de Armamento no suma dos veces el HIT y
+  multiplica el acierto; la Hierba Blanca cura 95 (no 145), la Amarilla 48 y las frutas 19; el riesgo simulado toma una poción cada 0,8 s
+  (antes, cada 0,5 s); la EXP de clase lleva la Percepción Mental; la observación del combate, llena, deja lugar al mapa más viejo. Los
+  tiers de las builds se rehicieron.
 
 ## Sospechas (para Angel)
 
@@ -92,3 +98,33 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     se dan por saltados. El pase se consulta cada 60 s (el cliente, cada 300 s).
   - `reintentarConfigSinGuardar` no espera a estar en un mapa de caza, y al llegar a un mapa el bot se enciende aunque haya una config sin
     guardar.
+- **El tope de velocidad de ataque** (`AjustesDelJuego.AMOTION_MINIMA_MS`, `Luchador.armar`; v1.313, certeza media). En el motor, las clases
+  normales llegan a ASPD 195 (`Dm` da 195 porque `tetoDeAspdDaFonte` está apagado): la ventana de estado baja hasta 50 ms. Solo el retraso
+  de la acción (`tG`) se queda en 190. La app corta en 100 ms (ASPD 190) y descarta las lecturas del servidor por debajo de 100
+  (`sv("ASPD")?.takeIf { it in 100..2000 }`). Pasado ASPD 190, usa la estimación por AGI y DES, sin el equipo ni las pociones. El KDoc de
+  `amotionGolpeMs` ya dice «nunca por debajo de ASPD 195». Solo cambia para quien pasa de ASPD 190, y cambia los tiers.
+- **La suma de las tasas del retraso** (`Luchador.tasaDelRetraso`, y `yaRapido` en `Maestrias`; v1.313, certeza media). El motor también
+  suma:
+  - una pasiva del Maestro de Taekwon en el nivel de clase máximo (SG_DEVIL, −30 por nivel);
+  - las pociones de velocidad: la Poción de Concentración 100, la Poción para Despertar 150 y la Poción Berserk 200;
+  - el Estudio y la Acción Simple (`Dg`, `JC`);
+  - lo del Codex.
+
+  Sin ellas, en la cuenta de la app el golpe sale más lento. Con una Poción Berserk y sin la Rapidez a Dos Manos, `yaRapido` puede creer que
+  la Rapidez ya está puesta y no sumarla.
+- **El crítico** (`MotorDeCaza.pelea`; v1.313, poca diferencia). Tres detalles del motor:
+  - con arco, sube el máximo del arma como en el golpe normal (`Al`);
+  - con armas de fuego, el crítico no lleva el ATK de la bala (`C1`);
+  - el % de daño crítico (`Mm`) va solo sobre los atributos, el arma y el sobre-refino, no sobre el refino, las maestrías ni lo de contra
+    raza.
+- **El ATK de la Investigación de Armamento y de la Vinculación de Empuñadura** (`Maestrias`, `MotorDeCaza.golpe`; v1.313). El motor los
+  suma después del elemento y antes de las cartas (`lO`: `bl` y BS_HILTBINDING ×4). La app suma el de la Investigación con las maestrías,
+  antes del elemento, y no cuenta el de la Vinculación. Contra un fantasma con arma neutra, la Investigación 10 suma 5 en la app y 20 en el
+  juego. Solo afecta al Herrero.
+- **El Ojo de Buitre en el HIT estimado** (`Luchador.armar`; v1.313). El motor suma 1 de HIT por nivel con cualquier arma (`Pc`), y la
+  estimación no. Solo afecta a los personajes proyectados: el conectado trae el HIT del servidor.
+- **El nivel de los buffs que se leen del servidor** (`Buffs.activoNivel`, `Sesion` cerca de la línea 2506; v1.313, poca certeza). Toma el
+  `val1` de ZC_MSG_STATE_CHANGE2/3 como el nivel del buff, pero el servidor manda 1 en muchos (la Bendición, por ejemplo). No se vio un
+  paquete en vivo.
+- **Los promedios de las tiradas** (`MotorDeCaza`; v1.313, muy poco). La app promedia el ATK del arma y el MATQ como (mín + máx) / 2; el
+  motor tira entre el mínimo y el máximo − 1, medio punto menos.

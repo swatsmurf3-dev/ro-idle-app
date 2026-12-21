@@ -27,7 +27,11 @@ object Municion {
         Tipo(1755, 4, 30), Tipo(1756, 2, 30), Tipo(1757, 8, 30), Tipo(1762, 5, 30), Tipo(1763, 5, 1), Tipo(1767, 7, 30),
         Tipo(1758, 0, 1), Tipo(1760, 0, 1), Tipo(1761, 0, 1), Tipo(1768, 0, 1), Tipo(1769, 0, 1),
     ).associateBy { it.id }
-    val BALAS = listOf(Tipo(13200, 0, 10), Tipo(13201, 6, 15), Tipo(13202, 0, 30), Tipo(9000136, 0, 10), Tipo(9000137, 6, 15)).associateBy { it.id }
+    // Las de elemento (v1.313; motor del juego: ATK 20): la Bala de Fuego, la Relámpago (viento), la de hielo (agua), la Venenosa y la
+    // cegadora (sombra). Las vende la plaza de Prontera; sin ellas en la lista la app no las elegía aunque hirieran más, y la que tuviera
+    // puesta se contaba neutra y sin ATK.
+    val BALAS = listOf(Tipo(13200, 0, 10), Tipo(13201, 6, 15), Tipo(13202, 0, 30), Tipo(9000136, 0, 10), Tipo(9000137, 6, 15),
+        Tipo(13228, 3, 20), Tipo(13229, 4, 20), Tipo(13230, 1, 20), Tipo(13231, 5, 20), Tipo(13232, 7, 20)).associateBy { it.id }
 
     /** Toda la munición pesa 1 (0,1) en el motor del juego; los datos de la wiki decían 2 o 5 y la compra salía a la mitad. */
     const val PESO = 1

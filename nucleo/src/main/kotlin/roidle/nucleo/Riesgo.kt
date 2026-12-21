@@ -96,6 +96,10 @@ object SimuladorDeRiesgo {
         var muertes = 0
         var pociones = 0
         val limite = yo.hpMax * umbral / 100.0
+        // Un trago cada 0,8 s como mucho (v1.313): el motor del juego espera eso entre una poción y otra (`RECARGA_ENTRE_POCOES_MS`), como
+        // [Aguante]. Antes tomaba una en cada paso de 0,5 s: un 60 % más de cura que en el juego cuando la vida no se sostiene.
+        val trago = Aguante.TRAGO_MS / 1000.0
+        var proxTrago = 0.0
         // Siempre todas las horas: un corte temprano (probado en la v1.186: a las 2 h sin muertes) daba por seguras combinaciones que
         // mueren después, cuando aparece el agresivo fuerte que es raro, y la elección se quedaba con una poción mortal.
         while (t < fin) {
@@ -136,7 +140,10 @@ object SimuladorDeRiesgo {
                 }
                 hp = min(hpMax, hp + (regenSeg - pila) * paso)
                 if (hp <= 0) break
-                if (hp < limite) { hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++ }
+                if (hp < limite && t + s >= proxTrago) {
+                    hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++
+                    proxTrago = max(proxTrago, t + s - paso) + trago
+                }
             }
             t += s
             if (hp <= 0) { muertes++; hp = hpMax; t += 60; continue }
@@ -152,7 +159,10 @@ object SimuladorDeRiesgo {
                 b += paso
                 hp = min(hpMax, hp + (regenSeg - pila) * paso)
                 if (hp <= 0) break
-                if (hp < limite) { hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++ }
+                if (hp < limite && t + b >= proxTrago) {
+                    hp = min(hpMax, hp + cura * (0.8 + 0.4 * rnd.nextDouble())); pociones++
+                    proxTrago = max(proxTrago, t + b - paso) + trago
+                }
             }
             t += b
             if (hp <= 0) { muertes++; hp = hpMax; t += 60 }
