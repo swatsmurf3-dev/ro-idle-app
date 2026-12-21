@@ -1003,12 +1003,23 @@ dormem)». Es por persona: entre el celular y el servidor caben 4 cuentas, conta
   Claude (con el SDK de Android, ver `CLAUDE.md`).
 - Es la parte grande: varias versiones.
 
-### 11.2 El programa del servidor
+### 11.2 El programa del servidor · v1.311: el programa y sus órdenes (falta: las 4 cuentas con el juego de mentira, la memoria y el servicio del sistema)
 
 - *Qué:* `servidor/`, un programa de Java sin pantalla que usa `caza/`:
   - lee las cuentas y los grupos de un archivo, los mismos de «Cuentas y grupos» (`TusGrupos`);
   - guarda en archivos lo que el celular guarda en `Preferencias`;
   - escribe su registro en un archivo.
+- *Por partes:*
+  - ✓ v1.311: el programa, `roidle-servidor.jar` (en cada Release, junto al APK y con su número). Sus órdenes: `cuentas` (pega lo que
+    copias con «Guardar tus cuentas», hasta 4; juegan juntas en el grupo 1), `estado` (las cuentas sin las contraseñas, qué hace la caza y
+    lo último del registro) y, sin orden, caza hasta que se detiene. Todo queda en su carpeta, que solo lee su usuario: tus cuentas, lo
+    guardado, `registro.log` (con la fecha; a los 5 MB pasa a `registro.1.log`), `estado.txt` (la notificación fija) y las alertas de
+    tus cuentas, como en el celular. Al cerrarse, cada cuenta le avisa al juego que sale. Sale con 0 si la caza se detuvo, con 1 si algo
+    falló sin esperarlo (el sistema lo vuelve a arrancar, como Android a la caza del celular) y con 2 si falta algo;
+  - v1.312: el juego de mentira (en la propia máquina) con las 4 cuentas cazando juntas, la memoria que usan y las opciones de Java; el
+    servicio del sistema (`systemd`) y cómo instalarlo, con la zona horaria de Angel (los topes del día de la caza van con el día de la
+    máquina);
+  - v1.313, si Angel lo decide (decisión 19): que se actualice solo.
 - *Cómo:*
   - sale como un solo archivo, `roidle-servidor.jar`. En la máquina corre como servicio del sistema (`systemd`): arranca al prenderla y
     vuelve solo si se cae;
@@ -1141,6 +1152,8 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
     - a mano: copias tus cuentas con Cuentas › «Guardar tus cuentas» (v1.261) y las pegas en un archivo de la máquina;
     - cifradas por Firebase, con una clave que solo tienen tu celular y el servidor.
 
-    Recomiendo la primera para empezar: las contraseñas solo están en tu celular y en tu máquina.
-19. **Que el servidor se actualice solo** (fase 11.2). Necesita una llave de GitHub en la máquina, porque el repositorio es privado, y que el
-    workflow que publica el APK publique también el `.jar`. Recomiendo que sí: si no, cada versión la subes tú a mano.
+    Recomiendo la primera para empezar: las contraseñas solo están en tu celular y en tu máquina. La v1.311 va con esa (la orden
+    `cuentas` del programa); si prefieres la otra, se cambia.
+19. **Que el servidor se actualice solo** (fase 11.2). Necesita una llave de GitHub en la máquina, porque el repositorio es privado. Desde la
+    v1.311 el workflow que publica el APK publica también el `.jar`: sin la llave, cada versión la bajas tú de Releases y la subes a la
+    máquina. Recomiendo que sí.

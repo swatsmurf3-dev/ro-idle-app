@@ -65,6 +65,23 @@ class LaCazaEnLaJvmTest {
         assertFalse(Caza.hayCaza)
         caza.alCerrar("Se cerró el programa.")
         assertEquals(listOf("dormir", "terminó"), lado.pedido)
+        // Sin cuentas conectadas no hay despedidas que esperar (v1.311: el servidor las espera antes de salir).
+        assertTrue(caza.esperarDespedidas(0))
+    }
+
+    @Test fun `cada línea del registro le llega también a quien la guarda aparte - y si falla, el registro sigue`() {
+        // v1.311: el programa del servidor la escribe en su archivo, con la fecha.
+        val guardadas = ArrayList<String>()
+        try {
+            Registro.alAnotar = { guardadas += it }
+            Registro.anotar("Prueba: al archivo")
+            assertEquals(listOf("Prueba: al archivo"), guardadas)
+            Registro.alAnotar = { error("el disco está lleno") }
+            Registro.anotar("Prueba: sigue")
+            assertEquals(1, Registro.lineasCon("Prueba: sigue", 5).size)
+        } finally {
+            Registro.alAnotar = null
+        }
     }
 
     @Test fun `el registro le avisa a quien lo mira en el hilo de la pantalla - una vez, a los 400 ms`() {

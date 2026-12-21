@@ -13,6 +13,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -52,6 +53,21 @@ class RedOkHttpTest {
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(code, null)
+        }
+    }
+
+    /** Uno que anota lo que le llega y contesta el cierre, enseguida o a los [demoraMs] (un juego lento). */
+    private class Anota(val demoraMs: Long = 0L) : WebSocketListener() {
+        val llego = LinkedBlockingQueue<String>()
+
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            llego.add("mensaje ${bytes.toByteArray().toList()}")
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            llego.add("cierre $code")
+            if (demoraMs == 0L) webSocket.close(code, null)
+            else Thread({ Thread.sleep(demoraMs); webSocket.close(code, null) }, "juego-lento").start()
         }
     }
 
@@ -105,5 +121,44 @@ class RedOkHttpTest {
         Thread.sleep(300)
         r.cerrar(id)
         assertTrue(avisos.isEmpty())
+    }
+
+    @Test fun `al cerrar, lo último que se mandó llega antes que el cierre - y se puede esperar a que el juego conteste`() {
+        // v1.311: el programa del servidor, antes de salir, espera que el juego sepa que cada cuenta sale (así la suelta ya).
+        val juego = Anota()
+        servidor.enqueue(MockResponse().withWebSocketUpgrade(juego))
+        val r = red()
+        val id = r.abrir(servidor.url("/").toString().replaceFirst("http", "ws"))
+        assertEquals("abrió $id en sesion", aviso())
+        r.enviar(id, byteArrayOf(0x7d, 0x02))
+        r.cerrar(id)
+        assertTrue(RedOkHttp.esperarCierres(5_000))
+        assertEquals(listOf("mensaje [125, 2]", "cierre 1000"), listOf(juego.llego.poll(), juego.llego.poll()))
+    }
+
+    @Test fun `un juego que tarda en contestar el cierre - se lo espera solo lo que se dice`() {
+        val juego = Anota(demoraMs = 1_500L)
+        servidor.enqueue(MockResponse().withWebSocketUpgrade(juego))
+        val r = red()
+        val id = r.abrir(servidor.url("/").toString().replaceFirst("http", "ws"))
+        assertEquals("abrió $id en sesion", aviso())
+        r.cerrar(id)
+        assertEquals("cierre 1000", juego.llego.poll(5, TimeUnit.SECONDS))
+        val desde = System.nanoTime()
+        assertFalse(RedOkHttp.esperarCierres(300))
+        assertTrue((System.nanoTime() - desde) / 1_000_000 >= 250)
+        // Cuando contesta, ya no queda nada que esperar (y las pruebas que siguen no esperan por ella).
+        assertTrue(RedOkHttp.esperarCierres(5_000))
+    }
+
+    @Test fun `cerrar dos veces, o una conexión que no está, no deja nada que esperar`() {
+        servidor.enqueue(MockResponse().withWebSocketUpgrade(eco()))
+        val r = red()
+        val id = r.abrir(servidor.url("/").toString().replaceFirst("http", "ws"))
+        assertEquals("abrió $id en sesion", aviso())
+        r.cerrar(id)
+        r.cerrar(id)
+        r.cerrar(999)
+        assertTrue(RedOkHttp.esperarCierres(5_000))
     }
 }

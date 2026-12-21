@@ -14,6 +14,7 @@ import roidle.nucleo.SubidaDeTorre
 import roidle.nucleo.TablaDeTamanos
 import roidle.nucleo.VersionDelCliente
 import roidle.nucleo.VigilanciaAtaque
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -282,6 +283,21 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     fun alCerrar(motivo: String) {
         if (hilo != null) detenerTodo(motivo)
         calculoPropio.shutdownNow()
+    }
+
+    /** Se abre al terminar de despedirse del juego las cuentas de la última caza que se detuvo (v1.311). */
+    @Volatile private var despedidas: CountDownLatch? = null
+
+    /**
+     * Espera, como mucho [ms], a que las cuentas de la caza que se detuvo se despidan del juego: que cada una le avisó que sale (así el juego
+     * la suelta ya, sin esperar a que caduque) y el juego contestó el cierre. El programa del servidor lo espera antes de salir (v1.311); el
+     * celular no espera, Android sigue con lo suyo. true si ya se despidieron (o no había caza).
+     */
+    fun esperarDespedidas(ms: Long): Boolean {
+        val hasta = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms)
+        val listas = despedidas ?: return true
+        val avisaron = try { listas.await(ms, TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { false }
+        return avisaron && RedOkHttp.esperarCierres(maxOf(0L, TimeUnit.NANOSECONDS.toMillis(hasta - System.nanoTime())))
     }
 
     private fun arrancar() {
@@ -7230,7 +7246,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             Registro.paso = Paso.DETENIDO
         }
         if (instancia === this) instancia = null
-        h?.execute { h.shutdown() }
+        // La última tarea del hilo: las de antes (las despedidas) ya corrieron. Lo programado para más tarde no espera (v1.311).
+        if (h != null) {
+            val listas = CountDownLatch(1)
+            h.execute { h.shutdown(); listas.countDown() }
+            despedidas = listas
+        }
         lado.despierto(false)
         lado.termino()
     }

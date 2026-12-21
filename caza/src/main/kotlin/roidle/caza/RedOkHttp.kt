@@ -83,11 +83,13 @@ class RedOkHttp(
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 sockets.remove(id)
+                cerrandose.remove(webSocket)
                 pasar { alCerrar(id, code, reason) }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 sockets.remove(id)
+                cerrandose.remove(webSocket)
                 val http = response?.let { " · HTTP ${it.code}" } ?: ""
                 pasar { alCerrar(id, -1, (t.message ?: t.javaClass.simpleName) + http) }
             }
@@ -101,7 +103,10 @@ class RedOkHttp(
     }
 
     override fun cerrar(conexion: Int) {
-        sockets.remove(conexion)?.close(1000, null)
+        val ws = sockets.remove(conexion) ?: return
+        cerrandose += ws
+        // false: ya se estaba cerrando (lo cerró el juego) o ya se cortó; no hay nada que esperar.
+        if (!ws.close(1000, null)) cerrandose -= ws
     }
 
     fun texto(url: String): String {
@@ -118,6 +123,25 @@ class RedOkHttp(
         clienteBinario.newCall(pedido).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
             return r.body?.bytes() ?: ByteArray(0)
+        }
+    }
+
+    companion object {
+        /** Las conexiones que cerró la app y el juego todavía no contestó (v1.311). */
+        private val cerrandose: MutableSet<WebSocket> = ConcurrentHashMap.newKeySet()
+
+        /**
+         * Espera, como mucho [ms], a que el juego conteste el cierre de las conexiones que cerró la app: entonces ya le llegó lo último que
+         * se le mandó antes (que la cuenta sale del juego, para que la suelte ya). El programa del servidor lo espera antes de salir
+         * (v1.311); el celular no espera. true si ya no queda ninguna por contestar.
+         */
+        fun esperarCierres(ms: Long): Boolean {
+            val hasta = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms)
+            while (cerrandose.isNotEmpty()) {
+                if (System.nanoTime() >= hasta) return false
+                try { Thread.sleep(20) } catch (e: InterruptedException) { return false }
+            }
+            return true
         }
     }
 }

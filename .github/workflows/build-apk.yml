@@ -86,6 +86,11 @@ jobs:
         if: steps.ya.outputs.pasaron != 'si'
         run: gradle -p caza test --console=plain
 
+      # El programa del servidor (v1.311, fase 11.2 del plan).
+      - name: Pruebas del servidor
+        if: steps.ya.outputs.pasaron != 'si'
+        run: gradle -p servidor test --console=plain
+
       # Las pantallas y lo que hace la app (Robolectric): si fallan, no se publica un APK que se instala solo en los teléfonos
       # (desde la v1.204 la app se actualiza sola desde Releases). v1.206.
       - name: Pruebas de la app (pantallas y lo que hace)
@@ -120,11 +125,20 @@ jobs:
       - name: Ponerle nombre al APK
         run: cp app/build/outputs/apk/release/app-release.apk "ro-idle-v${{ github.run_number }}.apk"
 
+      # El programa del servidor (v1.311, fase 11.2 del plan), con el número del APK («RoIdleApp/1.NNN (Servidor)»): se baja de aquí para la
+      # máquina de Google Cloud. El celular sigue bajando solo el APK (VersionesPublicadas toma el .apk).
+      - name: Compilar el programa del servidor
+        run: |
+          gradle -p servidor jarDelServidor --console=plain
+          cp servidor/build/salida/roidle-servidor.jar "roidle-servidor-v${{ github.run_number }}.jar"
+
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: RO Idle v${{ github.run_number }}
           body: "Compilado del commit ${{ github.sha }}."
-          files: ro-idle-v${{ github.run_number }}.apk
+          files: |
+            ro-idle-v${{ github.run_number }}.apk
+            roidle-servidor-v${{ github.run_number }}.jar
       # v1.297: ya no se guarda además como artefacto: está en Releases (que no gasta el almacenamiento gratis de 500 MB).

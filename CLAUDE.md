@@ -50,7 +50,7 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos
-  del catálogo, con el resumen de `juego.json`), `--pruebas` (el núcleo y, desde la v1.310, la caza) e `--informe ARCHIVO`. Al
+  del catálogo, con el resumen de `juego.json`), `--pruebas` (el núcleo y, desde la v1.310, la caza; desde la v1.311, el servidor) e `--informe ARCHIVO`. Al
   terminar una adaptación, `--marcar` (deja la copia en `herramientas/adaptacion/`; `AdaptacionV273Test` falla si los datos son de otra
   copia).
 
@@ -83,14 +83,18 @@ terminar un punto, marcarlo ahí con su versión.
 
 - Cada versión: `ESPECIFICACION.md` con su sección, commit `v1.NNN: …`, push a `version-1` y a `main`. El merge a `main`
   compila el APK y lo publica en Releases (la versión es el número de la corrida) solo si pasan las pruebas del núcleo, las de la caza
-  (`caza/`, v1.307; desde la v1.310, la caza entera: lo que el celular y el servidor comparten, sin Android) y las de la app (pantallas,
-  Robolectric). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
+  (`caza/`, v1.307; desde la v1.310, la caza entera: lo que el celular y el servidor comparten, sin Android), las del servidor
+  (`servidor/`, v1.311) y las de la app (pantallas, Robolectric). En la misma Release va el programa del servidor,
+  `roidle-servidor-vNNN.jar` (el celular baja solo el `.apk`). Lo que solo cambia `.md` o la copia del cliente no compila APK. Si «Pruebas» ya pasó en la rama con
   el mismo código (después solo cambian `.md`), `main` no las repite (v1.297).
 - El repositorio es privado: GitHub da gratis 2.000 minutos y 500 MB de almacenamiento al mes. Al acabarse, no arranca ningún trabajo
   («recent account payments have failed or your spending limit needs to be increased») hasta el mes siguiente. Nada grande como
   artefacto: el APK va solo en Releases y las capturas se guardan un día.
 - La caza (`caza/`, v1.310: la conexión, el autopiloto, el registro, lo guardado y tus cuentas) se compila y se prueba sin el SDK de
-  Android: `gradle -p caza test`.
+  Android: `gradle -p caza test`. El programa del servidor (`servidor/`, v1.311) también: `gradle -p servidor test`, y su archivo,
+  `gradle -p servidor jarDelServidor` (sale en `servidor/build/salida/roidle-servidor.jar`). Sus pruebas salen a internet por un proxy
+  que no existe: ninguna llega al juego de verdad (una caza que arrancara por error en una prueba se conectaría con el juego, que desde
+  la sesión sí se alcanza).
 - La sesión no trae el SDK de Android, pero se puede bajar (v1.307, unos 2 minutos) y así compilar y probar la app aquí:
   ```
   SDK=<scratchpad>/android-sdk; mkdir -p $SDK && cd $SDK

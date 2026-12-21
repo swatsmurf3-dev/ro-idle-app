@@ -46,6 +46,11 @@ object SinPantalla : Pantalla {
     override fun enSuHilo(): Boolean = false
 
     override fun despues(ms: Long, accion: () -> Unit) {
-        hilo.schedule({ accion() }, ms, TimeUnit.MILLISECONDS)
+        hilo.schedule({
+            // Una falla aquí, en el celular, cierra la app (es su hilo de la pantalla). Aquí va a quien atiende las fallas que nadie atrapó
+            // (el programa del servidor la anota y se cierra, y el sistema lo vuelve a arrancar, v1.311), en vez de perderse sin que nadie
+            // se entere. Sin nadie que las atienda (las pruebas), sale por la consola.
+            try { accion() } catch (e: Throwable) { Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, e) } }
+        }, ms, TimeUnit.MILLISECONDS)
     }
 }

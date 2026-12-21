@@ -1,6 +1,6 @@
 name: Pruebas
 
-# Las pruebas del núcleo y de la app (pantallas y lo que hace, con Robolectric) en las ramas de trabajo, sin publicar el APK: para
+# Las pruebas del núcleo, de la caza, del servidor y de la app (pantallas y lo que hace, con Robolectric) en las ramas de trabajo, sin publicar el APK: para
 # saber si algo se rompió antes de pasarlo a main, que publica el APK y los teléfonos se actualizan solos (v1.206). Desde la v1.267
 # también arma el APK final, como main, para que un error al compilarlo no aparezca recién allí.
 on:
@@ -61,6 +61,10 @@ jobs:
       - name: Pruebas de la caza (sin Android)
         run: gradle -p caza test --console=plain
 
+      # El programa del servidor (v1.311, fase 11.2 del plan): sus órdenes, tus cuentas, el registro y el archivo que se corre con java -jar.
+      - name: Pruebas del servidor
+        run: gradle -p servidor test --console=plain
+
       - name: Pruebas de la app (pantallas y lo que hace)
         run: |
           gradle :app:testDebugUnitTest --console=plain && exit 0
@@ -98,5 +102,6 @@ jobs:
           path: |
             nucleo/build/reports/tests/test
             caza/build/reports/tests/test
+            servidor/build/reports/tests/test
             app/build/reports/tests/testDebugUnitTest
           retention-days: 7

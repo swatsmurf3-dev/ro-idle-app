@@ -3,6 +3,7 @@ package roidle.caza
 import org.junit.Test
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,6 +45,22 @@ class PlataformaTest {
         SinPantalla.despues(0) { dijo = SinPantalla.enSuHilo(); adentro.countDown() }
         assertTrue(adentro.await(5, TimeUnit.SECONDS))
         assertFalse(dijo)
+    }
+
+    @Test fun `una falla en el hilo de la pantalla va a quien atiende las fallas - y el hilo sigue`() {
+        // En el celular cerraría la app; el programa del servidor la anota y se cierra para que el sistema lo vuelva a arrancar (v1.311).
+        val antes = Thread.getDefaultUncaughtExceptionHandler()
+        val fallas = LinkedBlockingQueue<String>()
+        Thread.setDefaultUncaughtExceptionHandler { hilo, e -> fallas.add("${hilo.name}: ${e.message}") }
+        try {
+            SinPantalla.despues(0) { error("se rompió") }
+            assertEquals("pantalla: se rompió", fallas.poll(5, TimeUnit.SECONDS))
+            val sigue = CountDownLatch(1)
+            SinPantalla.despues(0) { sigue.countDown() }
+            assertTrue(sigue.await(5, TimeUnit.SECONDS))
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(antes)
+        }
     }
 
     @Test fun `por omisión, la del servidor - sin prioridad de fondo que poner`() {

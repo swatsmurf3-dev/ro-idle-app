@@ -12944,3 +12944,130 @@ lo que conecta y juega tus cuentas.
   - el APK final se arma, con la caza adentro y sin otro org.json.
 - **En «Pruebas»**: el núcleo, la caza (con la caza entera y sus pruebas nuevas), la app, las capturas y el APK final, todo bien a la
   primera.
+
+## El programa del servidor (v1.311, 21-dic-2026)
+
+**Pedido** (Angel): «Sí, sigue con la fase 11.2» (`PLAN_PROGRESION.md`, fase 11). Sigue a la v1.310, que terminó la 11.1.
+
+### Lo que pasaba
+
+- Desde la v1.310, la caza entera se compila sin Android (`caza/`), pero nada la corría fuera del celular.
+
+### Qué cambia
+
+Nada en el celular: la app se ve y juega igual.
+
+**1. El programa del servidor**, `servidor/`. Es un solo archivo, `roidle-servidor.jar` (8 MB), con la misma caza del celular, el núcleo
+con los datos del juego, OkHttp, org.json y Kotlin. Corre con Java 17 o más nuevo:
+```
+java -jar roidle-servidor.jar cuentas      # pegas lo que copiaste con «Guardar tus cuentas» y terminas con Ctrl+D
+java -jar roidle-servidor.jar estado
+java -jar roidle-servidor.jar              # caza hasta que se detenga
+```
+- **`cuentas [ARCHIVO]`:** lo que copias en el celular con Ajustes › Cuentas › «Guardar tus cuentas» (v1.261), como lista o como tabla,
+  pegado o en un archivo.
+  - Hasta 4. Con más, o sin ninguna, no cambia nada y dice por qué.
+  - Reemplazan a las de antes, en su orden, y juegan juntas en el grupo 1 (lo lleva la primera). Los demás lugares quedan apagados.
+  - Dice cuáles quedaron, sin las contraseñas y con el usuario tapado (como Seguridad).
+  - Recuerda que esas cuentas no se conectan también desde el celular, porque entre los dos el juego deja 4.
+  - Si llegaron en un archivo, recuerda borrarlo.
+- **`estado`:** la versión y la carpeta, las cuentas (sin las contraseñas), qué hace la caza y las últimas 15 líneas del registro.
+- **Sin orden:** caza con las cuentas guardadas hasta que la caza se detenga. Antes revisa que haya cuentas, alguna encendida y no más de 4.
+- **`ayuda` y `version`.**
+
+**2. Su carpeta.** Es la que se le dice (`--carpeta DIR` o `ROIDLE_CARPETA`), la del servicio del sistema (`STATE_DIRECTORY`, que pone
+systemd) o `~/roidle-servidor`. Solo la lee su usuario. Ahí quedan:
+- **tus cuentas**, en `secreto/cuentas.json`. Las contraseñas solo están en tu celular y en la máquina (decisión 18);
+- **lo guardado**, en archivos (`AlmacenesEnArchivos`, v1.307): lo mismo que el celular guarda en `Preferencias`;
+- **`registro.log`:** cada línea del registro de la caza, con su fecha.
+  - A los 5 MB pasa a `registro.1.log`, así que hay dos como mucho.
+  - También sale por la salida del programa, sin la fecha: como servicio la guarda el diario del sistema, que pone la suya.
+  - Si el disco falla, esa tanda se pierde y el programa sigue;
+- **`estado.txt`:** lo que en el celular dice la notificación fija, con la hora;
+- **las alertas de tus cuentas** (alguien entró desde otro lugar, la contraseña ya no sirve, el juego la bloqueó…), con las reglas de
+  Ajustes › Seguridad (v1.267): quedan las últimas 20 y lo mismo de la misma cuenta se avisa como mucho cada 6 h. Se guardan como en el
+  celular, para mostrarlas allá cuando llegue el puente (fase 11.3).
+
+**3. El lado de la caza en el servidor** (`LadoDelServidor`, la pieza de la v1.309):
+- la notificación fija va a `estado.txt` y los avisos, al registro;
+- mantenerse despierto no hace nada: la máquina no se duerme;
+- las versiones nuevas, todavía no (decisión 19).
+
+**4. Cómo termina.** El número con el que sale le dice al sistema si lo vuelve a arrancar:
+- **0:** la caza se detuvo (la contraseña ya no sirve, el juego la bloqueó, la jugaste a mano…). No se vuelve a arrancar, como el celular
+  no vuelve a conectar sin «Conectar».
+- **1:** algo falló sin esperarlo. Se anota en el registro y el sistema lo vuelve a arrancar, así que la caza sigue donde iba. Es lo mismo
+  que en el celular: una falla cierra la app y Android vuelve a arrancar la caza.
+- **2:** falta algo (las cuentas, una orden que no existe). Tampoco se vuelve a arrancar.
+
+Cuando el sistema lo cierra (al apagar la máquina o al actualizar), cada cuenta le avisa al juego que sale, para que la suelte ya sin
+esperar a que caduque. El programa espera hasta 5 s a que el juego conteste.
+
+**5. En la caza** (lo que comparte con el celular), tres cosas chicas:
+- **`Caza.esperarDespedidas(ms)`** espera dos cosas:
+  - que las cuentas de la caza que se detuvo terminen de despedirse (la última tarea de su hilo; lo programado para más tarde no se
+    espera);
+  - que el juego conteste el cierre de cada conexión (`RedOkHttp.esperarCierres`).
+
+  El celular no espera, como antes. `alCerrar` no cambia.
+- **`Registro.alAnotar`:** le pasa cada línea del registro a quien la guarda aparte (el servidor, en su archivo). En el celular no se usa.
+- **`SinPantalla`** (la pantalla que no hay, la del servidor): una falla en lo que corre ahí va a quien atiende las fallas que nadie atrapó,
+  en vez de perderse sin que nadie se entere. En el celular la pantalla es la de Android, que no cambia.
+
+**6. Cada Release trae el programa:** `roidle-servidor-vNNN.jar`, junto al APK y con su número.
+- Se presenta al juego como «RoIdleApp/1.NNN (Servidor)»; el celular, como «… (Android)».
+- El celular sigue bajando solo el APK: `VersionesPublicadas` toma el `.apk`. Una prueba nueva lo fija.
+
+**7. Las pruebas del servidor** corren en «Pruebas», en «Compilar APK» y en `adaptar.py --pruebas`. Salen a internet por un proxy que no
+existe, así que ninguna llega al juego de verdad.
+- Un error mío lo explica. Una prueba de las primeras guardó cinco cuentas inventadas sin decir en qué grupo jugaban.
+- Sin eso, la caza toma el reparto de antes, «Solo la principal»: queda una sola encendida y el programa arrancó la caza de verdad desde la
+  sesión, con «cuenta0», una cuenta que no existe.
+- Casi seguro intentó entrar una vez al juego, que no la dejó, y se detuvo sola.
+- Ahora la prueba pone su reparto, y una prueba comprueba que desde las pruebas no se llega al juego.
+
+### Lo que sigue (fase 11.2, v1.312)
+
+- **El juego de mentira** en la propia máquina, con las 4 cuentas cazando juntas y la memoria que usan. Hace falta una puerta en la
+  conexión, que en el celular no se usa. También las opciones de Java para el GB de la e2-micro.
+- **El servicio del sistema** (systemd) y cómo instalarlo:
+  - arranca con la máquina, vuelve si sale con 1 y no vuelve con 0 o 2;
+  - con la zona horaria de Angel: algunos topes del día de la caza (el farmeo de equipo, el progreso del día) van con el día de la máquina,
+    y Google Cloud viene en UTC.
+- **En vivo:** comprobar que el juego acepta la conexión desde Google Cloud (el juego está detrás de Cloudflare).
+
+### Lo que queda para Angel
+
+- **Nada en la máquina todavía.** El programa ya se puede bajar de Releases, pero conviene esperar a la v1.312, que trae el servicio y
+  cómo instalarlo.
+- **Decisión 18:** la v1.311 va con la manera recomendada, a mano con «Guardar tus cuentas». Si prefieres la otra (cifradas por Firebase),
+  se cambia.
+- **Decisión 19:** que se actualice solo, con una llave de GitHub en la máquina, sigue pendiente. Mientras tanto, el `.jar` de cada versión
+  se baja de Releases.
+
+### Comprobado
+
+- **El servidor**, 31 pruebas:
+  - `CuentasDelServidorTest` (8): la lista y la tabla del celular (también las contraseñas que una hoja de cálculo cambiaría); más de 4 o
+    ninguna no cambian nada; pegar otra vez reemplaza y no deja nada de las de antes; las contraseñas solo en el archivo secreto, que solo
+    lee su usuario; qué impide cazar; el resumen sin contraseñas;
+  - `ProgramaTest` (11): las órdenes y con qué sale cada una, la carpeta, las cuentas por la entrada y desde un archivo, el estado, lo que
+    anota al fallar y al cerrarse, y que las pruebas no llegan al juego;
+  - `LadoDelServidorTest` (5): el estado con la hora, los avisos en el registro, el final de la caza, las alertas cada 6 h y las últimas 20;
+  - `RegistroDelServidorTest` (5): la fecha y el eco; el paso a `registro.1.log`; las últimas líneas; el disco que falla; lo que anota la
+    caza;
+  - `ElArchivoDelProgramaTest` (2): el `.jar` trae todo y corre con `java -jar` en otro proceso.
+- **La caza**, 26 pruebas (5 nuevas):
+  - `RedOkHttpTest`: lo último que se manda llega antes que el cierre; un juego que tarda en contestar se espera solo lo que se dice;
+    cerrar dos veces no deja nada que esperar;
+  - `PlataformaTest`: una falla en el hilo de la pantalla va a quien atiende las fallas, y el hilo sigue;
+  - `LaCazaEnLaJvmTest`: el registro le pasa cada línea a quien la guarda aparte (y si falla, sigue); sin caza no hay despedidas que
+    esperar.
+- **El núcleo:** `VersionesPublicadasTest`, con el `.jar` en la misma versión: el celular baja el APK.
+- **En esta sesión:**
+  - el `.jar` con `java -jar` en una carpeta de prueba: la ayuda, las cuentas pegadas, el estado y la caza sin cuentas (sale con 2). Las
+    contraseñas quedaron solo en `secreto/`;
+  - `adaptar.py --pruebas` (el núcleo, la caza y el servidor): 259 archivos de prueba y 1.574 pruebas, todas bien, en 113 s;
+  - la app pasa sus 144 pruebas, sin tocarlas, y el APK final se arma.
+- **No probado todavía:** la caza entera corriendo en el programa. Sin el juego de mentira, arrancarla conectaría con el juego de verdad:
+  va con la v1.312.

@@ -1245,10 +1245,17 @@ object Registro {
 
     fun escuchar(o: (() -> Unit)?) { oyente = o }
 
+    /**
+     * Cada línea que se anota, para quien la guarda aparte (v1.311): el servidor la escribe en su archivo, con la fecha. En el celular no se
+     * usa (el registro se ve en la app y se copia).
+     */
+    @Volatile var alAnotar: ((String) -> Unit)? = null
+
     @Synchronized
     fun anotar(texto: String) {
         lineas.addLast(hora.format(Date()) + "  " + texto)
         while (lineas.size > MAX_LINEAS) lineas.removeFirst()
+        alAnotar?.let { try { it(texto) } catch (e: Exception) { } }
         automatismoDe(texto)?.let { (clave, quien, t) -> ultimas[clave] = Ultima(System.currentTimeMillis(), quien ?: nombrePersonaje, t) }
         avisar()
     }

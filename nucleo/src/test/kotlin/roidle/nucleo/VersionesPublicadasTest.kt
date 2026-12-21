@@ -40,4 +40,18 @@ class VersionesPublicadasTest {
         assertEquals(204, VersionesPublicadas.masNueva(json, 203)?.numero)
         assertNull(VersionesPublicadas.masNueva(json, 204))
     }
+
+    @Test
+    fun `con el programa del servidor en la misma version, el celular baja el apk`() {
+        // v1.311: cada versión trae también roidle-servidor-vNNN.jar, antes o después del APK.
+        val jar = """{"id":71,"name":"roidle-servidor-v295.jar","size":8079100,"state":"uploaded"}"""
+        val apk = """{"id":72,"name":"ro-idle-v295.apk","size":10058402,"state":"uploaded"}"""
+        for (archivos in listOf("$jar,$apk", "$apk,$jar")) {
+            val v = VersionesPublicadas.masNueva("""[{"tag_name":"v295","draft":false,"prerelease":false,"assets":[$archivos]}]""", 294)!!
+            assertEquals(72L, v.apkId)
+            assertEquals("ro-idle-v295.apk", v.archivo)
+        }
+        // Una versión que solo trajera el programa del servidor no es una versión para el celular.
+        assertNull(VersionesPublicadas.masNueva("""[{"tag_name":"v296","draft":false,"prerelease":false,"assets":[$jar]}]""", 294))
+    }
 }

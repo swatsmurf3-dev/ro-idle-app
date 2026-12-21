@@ -19,8 +19,8 @@ app se adaptó por última vez (herramientas/adaptacion/estado.json) y con lo qu
   --aplicar          pasa los datos de la copia a la app con las herramientas de siempre (wiki-oficial.py, datos-del-motor.py,
                      pesos-del-motor.py; y casos-del-catalogo.py si cambió la traducción), resume lo que cambió en juego.json y, si
                      los datos nuevos cambian cómo caza alguna build, calcula otra vez los tiers de las builds (v1.298, unos minutos).
-  --pruebas          corre las pruebas del núcleo y las de la caza (gradle -p nucleo test y gradle -p caza test; v1.310) y resume las
-                     que fallan.
+  --pruebas          corre las pruebas del núcleo, las de la caza (v1.310) y las del servidor (v1.311): gradle -p nucleo test,
+                     gradle -p caza test y gradle -p servidor test; y resume las que fallan.
   --informe ARCHIVO  todo en Markdown: el cuerpo del PR de la sesión automática (CLAUDE.md, «La sesión automática»).
   --marcar           deja estado.json con esta copia y motor-textos.json con los textos de su motor: la app queda adaptada a ella
                      (van en el mismo commit que la adaptación).
@@ -424,10 +424,11 @@ def aplicar(copia):
 # ── Pruebas ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def pruebas():
-    """Las pruebas del núcleo y, desde la v1.310, las de la caza (lo que se conecta y juega, que también se compila sin Android):
+    """Las pruebas del núcleo y, desde la v1.310, las de la caza (lo que se conecta y juega, que también se compila sin Android) y, desde la
+    v1.311, las del programa del servidor (que juega con esa misma caza):
     (archivos, pruebas, [(prueba, mensaje)] de las que fallan, salida de gradle si alguna de las dos no dio resultados)."""
     archivos, total, fallas, sin_resultados = [], 0, [], None
-    for modulo in ("nucleo", "caza"):
+    for modulo in ("nucleo", "caza", "servidor"):
         resultados = RAIZ / modulo / "build/test-results/test"
         if resultados.exists():
             shutil.rmtree(resultados)
@@ -608,7 +609,7 @@ def main():
         if args.pruebas:
             archivos, total, fallas, sin = pruebas()
             decir()
-            decir("## Pruebas del núcleo y de la caza")
+            decir("## Pruebas del núcleo, de la caza y del servidor")
             decir()
             if sin is not None:
                 salida = max(salida, ERROR)
