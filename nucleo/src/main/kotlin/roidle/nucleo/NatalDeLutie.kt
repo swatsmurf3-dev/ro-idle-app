@@ -16,7 +16,7 @@ import kotlin.random.Random
  *
  * Protocolo (como `enviar$21` y `aoReceber$4` del cliente): RAGIDLE_EVENTO, el mismo paquete de los otros eventos (CZ 4096 / ZC 4097),
  * con `{v: 1, evento: "natal-2026", acao, …}`.
- * - pedidos: `estado` (con `blocos: ["colecao"]` trae también la Colección), `resgatar {pedido, alvo, dia?}` (`alvo`: `diaria`,
+ * - pedidos: `estado` (con `blocos: ["colecao"]` trae también la Colección), `resgatar {pedido, alvo, dia?}` (`alvo`: `diaria`, `atrasado`,
  *   `semanal` o `extra`; `dia`, AAAAMMDD, para el de otro día y el extra) y `trocar {pedido, chave}` (un objeto de la Colección, una
  *   línea de la Tienda de Campanas o la Galleta: el mismo pedido, `obterComSinos` del cliente); `pedido` es «n» y 15 letras al azar;
  * - respuestas: `tipo: "estado"` (la fase, el saldo `sinos`, `diaria`, `semanal`, `contratoExtra`, `partes` —con `partes.loja.ligada`
@@ -58,12 +58,16 @@ object NatalDeLutie {
         return Armar.json(EventoDelJuego.CZ, p.toString())
     }
 
-    /** Un premio listo para reclamar: [alvo] `diaria`, `semanal` o `extra`; [dia] (AAAAMMDD) para el de otro día y el extra. */
+    /**
+     * Un premio listo para reclamar: [alvo] `diaria`, `semanal`, `extra` o `atrasado` (un día perdido recuperado gratis cazando, 1.2.3); [dia]
+     * (AAAAMMDD) para el de otro día, el extra y el atrasado.
+     */
     data class Premio(val alvo: String, val dia: Int?, val campanas: Int) {
         val clave get() = "$alvo:${dia ?: 0}"
         fun texto(): String = when (alvo) {
             "semanal" -> "el contrato de la semana"
             "extra" -> "el contrato extra"
+            "atrasado" -> "el día recuperado ${(dia ?: 0) % 100}/${(dia ?: 0) / 100 % 100}"
             else -> if (dia == null) "el Contrato del día" else "el contrato del ${dia % 100}/${dia / 100 % 100}"
         } + if (campanas > 0) " ($campanas Campanas)" else ""
     }
@@ -178,7 +182,11 @@ object NatalDeLutie {
         return Math.round(d.optDouble("sinos", 0.0)).toInt()
     }
 
-    /** Lo listo para reclamar (`todosOsPremiosProntos` del cliente): el de hoy, el semanal, el extra y los de días pasados. */
+    /**
+     * Lo listo para reclamar (`todosOsPremiosProntos` del cliente): el de hoy, el semanal, el extra, los de días pasados y (1.2.3,
+     * `atrasadosDoRetrato`) los días perdidos que la caza ya recuperó gratis (`atrasados.dias` con `estado: "pronta"`), del más nuevo al
+     * más viejo y, el mismo día, primero el contrato de ese día.
+     */
     private fun premios(o: JSONObject): List<Premio> {
         val l = ArrayList<Premio>()
         val diaria = o.optJSONObject("diaria")
@@ -191,8 +199,16 @@ object NatalDeLutie {
         val deAntes = (0 until (antes?.length() ?: 0)).mapNotNull { antes?.optJSONObject(it) }.mapNotNull { p ->
             val dia = p.optInt("dia"); val campanas = Math.round(p.optDouble("sinos", 0.0)).toInt()
             if (!diaValido(dia) || campanas <= 0 || !vistos.add(dia)) null else Premio("diaria", dia, campanas)
-        }.sortedByDescending { it.dia }
-        return l + deAntes
+        }
+        val hoy = diaria?.optInt("dia")
+        val dias = o.optJSONObject("atrasados")?.optJSONArray("dias")
+        val vistosAtrasados = HashSet<Int>()
+        val atrasados = (0 until (dias?.length() ?: 0)).mapNotNull { dias?.optJSONObject(it) }.mapNotNull { d ->
+            val dia = d.optInt("dia"); val campanas = maxOf(0, Math.round(d.optDouble("sinos", 0.0)).toInt())
+            if (!diaValido(dia) || !vistosAtrasados.add(dia) || d.optString("estado") != "pronta" || campanas <= 0 || dia == hoy) null
+            else Premio("atrasado", dia, campanas)
+        }
+        return l + (deAntes + atrasados).sortedWith(compareByDescending<Premio> { it.dia }.thenBy { if (it.alvo == "diaria") 0 else 1 })
     }
 }
 
