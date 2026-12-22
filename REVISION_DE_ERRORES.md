@@ -9,8 +9,8 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **`main` revisado hasta:** `1f7c108` (22-dic-2026, el merge del PR #23: la v1.319, la 1.2.3). La v1.307 a la v1.310 (la caza sin
   Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, sin regresiones.
-- **Próxima área de la rotación:** 10.
-- **Última corrida:** 22-dic-2026, la de las 06:26 UTC (v1.321), con el área 9 (el personaje) y la v1.319 de `main`.
+- **Próxima área de la rotación:** 11.
+- **Última corrida:** 22-dic-2026, la de las 12:26 UTC (v1.322), con el área 10 (los mapas); `main`, sin nada nuevo.
 
 ## La rotación
 
@@ -27,7 +27,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | 22-dic-2026 (v1.320) |
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | 22-dic-2026 (v1.321) |
-| 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | — |
+| 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | 22-dic-2026 (v1.322) |
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | — |
 | 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | — |
 | 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | — |
@@ -83,11 +83,29 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   motor, en vez de sumarse en puntos a la ya cortada. El Espíritu de Trascendente sube cada atributo hasta el nivel − 10 (50 como
   mucho), sin sumar a todos lo mismo. Ataque Generalizado va solo con escopeta y su área crece con el nivel (de 3×3 a 9×9). Los tiers
   se rehicieron.
+- **v1.322** (22-dic-2026): los mapas. La salida de farmeo ya no se termina cuando el mapa de ahora baja de una pieza cada 5 h
+  y otro mapa sí llega con menos de 1,5 veces lo suyo: va a ese (antes se terminaba, con un motivo que se contradecía, y volvía a salir
+  a los 15 min). La ruta del grupo separa en otro tramo lo que pasa a EXP repartida en el mismo mapa (decía «EXP por daño» en toda la
+  ruta). La Torre reconoce sus pisos como el cliente (`1@tower@…`, `.rsw`) y ya no junta como una misma línea de clase a los que no se
+  sabe su clase (no subía y el líder esperaba de 6 a 24 h).
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
 
+- **El objetivo de quien farmea en su zona puede ser un MVP** (`PlanDeFarmeo.enSuZona`; v1.322, hoy no pasa). El objetivo de la
+  salida (el del registro, «a cazar…», y el del pase) es el monstruo del mapa con más piezas por su cantidad y su chance, también los
+  MVP, que nadie ataca (en grupo, `juntos` cuenta lo que se mata y nunca los elige). Hoy solo pasaría con la Maligna Varita de Huesos
+  en el Cementerio de Glast Heim (el Dark Lord, uno al 8 %, contra los 10 Evil Druid al 0,02 %), y ninguna build la busca. Con `comun`
+  antes del `maxByOrNull` quedaría como dice su comentario.
+- **La regla de una clase por grupo, siempre** (`Torre.motivoParaNoSubir`; v1.322, cambia cómo juega si el juego la apaga). El cliente
+  revisa las líneas de clase solo si la ventana trae `umaClassePorGrupo` (la lista del servidor o, sin ella, la suya). La app las
+  revisa siempre. Hoy la regla está (la guía de la Torre, del 16-dic); si el juego la apagara, la app no subiría con dos de la misma
+  línea y esperaría de 6 a 24 h.
+- **El viaje a la Torre con cualquier mapa** (`MandadoDeTorre.mapaCambiado`; v1.322, poco). Mientras viaja a Alberta, cualquier cambio
+  de mapa cuenta como llegar, y en la espera y la confirmación se mira que sea Alberta. Si el personaje en pausa muere antes del viaje
+  y aparece en su punto de guardado, avisa que llegó y espera ahí: el líder termina a los 3 min y los demás a los 4, sin subir. Lo
+  mismo que terminar enseguida, con unos minutos perdidos.
 - **Las habilidades de misión en las builds** (`Sesion.rellenoParaElCambio`; v1.321, cambia cómo juega). En la última clase, los puntos
   que sobran solo se gastan con todas las habilidades de la build en su nivel (v1.200). 24 builds traen habilidades de misión, que no
   gastan puntos y el servidor no lista hasta hacer la misión (la wiki las marca `deMissao`: «Estas skills vêm de missão: não gastam

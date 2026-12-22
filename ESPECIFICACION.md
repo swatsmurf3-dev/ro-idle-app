@@ -13816,3 +13816,80 @@ Lo demás del área está como el juego:
 - **En esta sesión:** el núcleo entero (270 archivos de prueba, 1.587 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
 - **En «Pruebas»** ([51000164331](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51000164331), sobre `8f83bd5`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: los mapas (v1.322, 22-dic-2026)
+
+La corrida de las 12:26 UTC del 22-dic. `main` sigue en `1f7c108`, sin nada nuevo. Revisó el área 10 de la rotación, los mapas (`Torre`,
+`Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta`), contra el cliente, el motor y la wiki del juego de la copia
+del 21-dic.
+
+### Lo que estaba mal
+
+**La salida de farmeo que se terminaba con un mapa mejor a mano.** Cada 15 min la app vuelve a elegir el mapa de la salida
+(`PlanDeFarmeo.evaluar`): sigue en el de ahora mientras otro no dé 1,5 veces más, y no sale si el elegido no llega a una pieza cada 5 h
+(0,2 por hora). Con lo que ya cayó fuera de la lista, el mapa de ahora podía bajar de 0,2 mientras otro sí llegaba con menos de 1,5 veces
+lo suyo. Se quedaba en el de ahora, que no llegaba, y la salida se terminaba:
+- se cerraba el informe y el objetivo del pase, y el grupo volvía a cazar;
+- el motivo se contradecía («una cada 4,3 h… tiene que dar al menos una pieza cada 5 h»);
+- a los 15 min volvía a salir, al otro mapa.
+
+En la caza por su cuenta (`CazaPorSuCuenta`) las piezas dejaban su lugar al pase o a las cartas por 15 min. Su propia descripción decía
+«null si ninguno llega».
+
+**La ruta del grupo con la EXP de una sola forma en todo el tramo.** `RutaDeGrupo` junta en un tramo los pasos seguidos en el mismo mapa
+y le deja la forma de la EXP del primero. Un grupo que empieza a más de 15 niveles (EXP por daño) y se acerca hasta repartirla sin cambiar
+de mapa quedaba con «EXP por daño» en todo el tramo. Con un Knight 49 y un Herrero 33, la ruta al 60 era un solo tramo de 99,5 h «por
+daño», cuando a los 12 min ya se repartía. En «Ruta al 99 del grupo» se veía así.
+
+**Los pisos de la Torre sin Fin.** El cliente (`ehAndarDaTorre`) cuenta como la Torre a `1@tower` y `2@tower` también con lo que siga a
+otra «@» o con `.rsw`. La app no, y en cambio contaba `3@tower`, que el cliente no. Con un `1@tower@…`:
+- antes de entrar se habría cancelado la subida (el líder la cancela para los 4);
+- adentro, se habría dado por terminada al pasar al piso 26.
+
+Por lo que se ve en el cliente (el minimapa trata justo `1@tower` y `2@tower`), hoy el servidor manda los nombres sin nada detrás.
+
+**Los que no se sabe su clase, como una misma línea.** La Torre pide 4 líneas de clase distintas. La app junta a los del grupo por su
+línea (`Torre.linea`, que da null si no es una clase), y los que no traían clase caían todos en la misma. Decía «Alqui y Sombra son de la
+misma línea de clase» y no subía; el líder esperaba de 6 a 24 h para volver a probar. El cliente (`repeticoesDoGrupo`) no los cuenta. Lo
+mismo pasaba antes de preguntar (`motivoLocal`) con una cuenta recién conectada, que todavía tiene la clase en −1.
+
+### Cómo queda
+
+- **El farmeo** (`PlanDeFarmeo.evaluar`): el de ahora se queda si él mismo llega al mínimo y el mejor no da 1,5 veces más. Si no llega,
+  va al mejor, siempre que ese llegue.
+- **La ruta del grupo** (`RutaDeGrupo`): un tramo es un mapa con la EXP de una sola forma; si cambia en el mismo mapa, empieza otro tramo.
+  Las horas y cuándo llega cada uno no cambian.
+- **La Torre** (`Torre.esMapaDeLaTorre`): la expresión del cliente.
+- **Las líneas de clase** (`Torre.motivoParaNoSubir` y `Torre.motivoLocal`): sin los que no se sabe su clase. La lista del servidor
+  (`classesRepetidas`) va primero, como antes.
+- **Los tiers** no cambian: no usan ni la ruta del grupo ni la salida de farmeo.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- el objetivo de quien farmea en su zona puede ser un MVP. Hoy no pasa: solo pasaría con la Maligna Varita de Huesos, y ninguna build la
+  busca;
+- la app revisa las líneas de clase de la Torre siempre, y el cliente solo si la ventana trae `umaClassePorGrupo`. Hoy la regla está;
+- mientras viaja a Alberta, cualquier cambio de mapa cuenta como llegar. Si muere antes, espera unos minutos en vez de terminar enseguida.
+
+Lo demás del área está como el juego:
+- de la Torre: lo que lee (la ventana, los miembros, la trilha, los lugares, la confirmación, el rescate y el resumen), las líneas de clase
+  (`PPe` del cliente), la semana y la hora;
+- de la Plaza de EXP: el pedido, la espera de 30 s, salir de la fila, las plazas, las franjas y los menús;
+- la ruta, el recomendador (la Guarida a la mitad), los ignorados y la caza por su cuenta.
+
+### Comprobado
+
+- **`LosMapasV322Test`** (núcleo, 4 pruebas, nueva):
+  - la salida de farmeo: el Codex del servidor da las Sandalias a 4 de cada 10.000 y el grupo mata un 15 % más lento de lo calculado.
+    Desde el Campo de Ayothaya (01) (0,176 por hora) va al Infierno de hormigas 02 (0,232); desde los que llegan, sigue en ellos;
+  - la ruta de un Knight 49 y un Herrero 33: dos tramos en el Bosque de Payon (Spores), por daño los primeros 12 min y repartida hasta el
+    60;
+  - los pisos de la Torre, como el cliente;
+  - los que no se sabe su clase, en la ventana y antes de preguntar.
+- **Antes de las correcciones** fallan las cuatro:
+  - sin salida desde el Campo de Ayothaya (01) («una cada 4,3 h… tiene que dar al menos una pieza cada 5 h»);
+  - un solo tramo de 99,5 h «por daño»;
+  - `1@tower.rsw` no era la Torre;
+  - «Alqui y Sombra son de la misma línea de clase».
+- **En esta sesión:** el núcleo entero (271 archivos de prueba, 1.591 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.

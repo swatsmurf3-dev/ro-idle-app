@@ -533,6 +533,11 @@ Con el próximo diagnóstico confirmar:
       motor; el Espíritu de Trascendente sube cada atributo hasta el nivel − 10; Ataque Generalizado va solo con escopeta y su área crece
       con el nivel. Tiers rehechos. *Comprobar:* `ElPersonajeV321Test`; con Blandir Lanza apagada, que el Caballero no monte. Detalle en
       `ESPECIFICACION.md`, sección v1.321.
+    - ✓ v1.322 · *Los mapas* (la corrida de las 12:26 del 22-dic): la salida de farmeo ya no se termina cuando el mapa de ahora baja de
+      una pieza cada 5 h y otro sí llega (va a ese); la ruta del grupo separa en otro tramo lo que pasa a EXP repartida en el mismo mapa
+      (decía «EXP por daño» en toda la ruta); la Torre reconoce sus pisos como el cliente y ya no junta como una misma línea a los que
+      no se sabe su clase. *Comprobar:* `LosMapasV322Test`; en «Ruta al 99 del grupo», un grupo a más de 15 niveles muestra dos
+      tramos (por daño y repartida). Detalle en `ESPECIFICACION.md`, sección v1.322.
 
 ---
 

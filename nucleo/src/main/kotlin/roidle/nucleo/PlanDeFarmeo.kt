@@ -250,7 +250,8 @@ object PlanDeFarmeo {
     /**
      * La salida: de los mapas donde cae alguna pieza de la lista de alguien, abiertos para todos ([nivelMin]) y no [descartados] (la app deja
      * los mapas a los que no llega y, v1.248, donde se murió en la salida), el que más piezas útiles da por hora a los que las necesitan.
-     * Con [actual] se sigue en él mientras otro no dé [CAMBIO] veces más. Null si ninguno llega a [MINIMO_PIEZAS_HORA]. [grupo]: el mismo
+     * Con [actual] se sigue en él mientras llegue a [MINIMO_PIEZAS_HORA] y otro no dé [CAMBIO] veces más. Null si ninguno llega a
+     * [MINIMO_PIEZAS_HORA]. [grupo]: el mismo
      * grupo con que el autopiloto elige el mapa (el líder primero), con los mismos nombres que [integrantes]; [botinComun]: la regla del
      * botín que tienes elegida (vale para las salidas en grupo).
      */
@@ -298,7 +299,9 @@ object PlanDeFarmeo {
         opciones.forEach { porQue.remove(it.mapa) }
         val mejor = opciones.maxByOrNull { it.piezasHora } ?: return Evaluacion(null, opciones, listas, porQue)
         val sigue = actual?.let { a -> opciones.firstOrNull { it.mapa == a } }
-        val elegida = if (sigue != null && mejor.piezasHora < sigue.piezasHora * CAMBIO) sigue else mejor
+        // El de ahora se queda si él mismo llega al mínimo (v1.322): antes, ya por debajo, tapaba al mejor que sí llegaba (con menos de
+        // [CAMBIO] veces lo suyo) y la salida se terminaba, para volver a salir 15 min después.
+        val elegida = if (sigue != null && sigue.piezasHora >= MINIMO_PIEZAS_HORA && mejor.piezasHora < sigue.piezasHora * CAMBIO) sigue else mejor
         return Evaluacion(elegida.takeIf { it.piezasHora >= MINIMO_PIEZAS_HORA }, opciones, listas, porQue)
     }
 
