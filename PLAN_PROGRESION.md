@@ -527,6 +527,12 @@ Con el próximo diagnóstico confirmar:
       en el tope», «no acepta refino») se lee, queda en 0 % y la pieza ya no se planea (antes, un viaje a Prontera cada hora por ella); la
       Despensa del homúnculo casi llena ya no recibe 2 o 3 comidas cada media hora. *Comprobar:* `RechazoDeLaForjaV320Test`,
       `DespensaCasiLlenaV320Test`; con una pieza en su tope, que la forja no vuelva por ella. Detalle en `ESPECIFICACION.md`, sección v1.320.
+    - ✓ v1.321 · *El personaje* (la corrida de las 06:26 del 22-dic): el Codex dice «Precisión», como el juego; el Mestre que vuelve a abrir su
+      diálogo ya no se queda con el menú abierto; lo que usa el bot no cuenta lo apagado en «Por habilidad» (el Caballero con Blandir Lanza
+      apagada ya no sube al Peco Peco por ella); el bono de acierto de Golpe Fulminante, Perforar e Impacto Explosivo multiplica como en el
+      motor; el Espíritu de Trascendente sube cada atributo hasta el nivel − 10; Ataque Generalizado va solo con escopeta y su área crece
+      con el nivel. Tiers rehechos. *Comprobar:* `ElPersonajeV321Test`; con Blandir Lanza apagada, que el Caballero no monte. Detalle en
+      `ESPECIFICACION.md`, sección v1.321.
 
 ---
 

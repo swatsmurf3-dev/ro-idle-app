@@ -13706,3 +13706,111 @@ recetas), los fragmentos de catalizador y el `Fragmentador`.
 - **En esta sesión:** el núcleo entero (268 archivos de prueba, 1.578 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
 - **En «Pruebas»** ([50939447229](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50939447229), sobre `dfeeb5c`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el personaje (v1.321, 22-dic-2026)
+
+La corrida de las 06:26 UTC del 22-dic. `main` trajo la v1.319 (el PR #23, la adaptación a la 1.2.3), que se metió en la rama: los días
+perdidos de la Navidad se leyeron contra el cliente (`premiosDeAntes`, `atrasadosDoRetrato`) y están como él. Revisó el área 9 de la
+rotación, el personaje (`Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`,
+`VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex`), contra el cliente, el motor y la wiki del juego de la copia
+del 21-dic.
+
+### Lo que estaba mal
+
+**Un atributo del Codex con otro nombre.** El cliente llama «Acerto» al atributo `acerto` del Codex (`PN`), y el catálogo oficial lo
+traduce «Precisión». La app decía «Acierto» en el registro («Codex: subo Acierto a Nv 3…») y en la línea del Codex del diagnóstico. Los
+otros once ya eran los del juego, y la app misma dice «Precisión» en el álbum y en «Aumentar Precisión».
+
+**El Mestre que vuelve a abrir su diálogo.** Cuando el servidor cierra el diálogo, la visita al Mestre lo anota como cerrado. Si el mismo
+NPC abría otro diálogo después (cada paquete suyo pasa por `adoptar`), seguía «cerrado». Al terminar la visita no se cancelaba su menú
+(255, como el cliente): el menú se quedaba abierto en el servidor, con el personaje dentro del diálogo.
+
+**Lo que usa el bot, con las habilidades apagadas.** `Maestrias.queUsaElBot` contaba las que el jugador apagó en «Por habilidad»
+(`porSkill[id].ativa = false`), que el bot del juego salta (`listaEfetiva` del cliente las marca «desligada»). Un Caballero con Blandir
+Lanza apagada y Maestría de Caballería bajo 5 subía igual al Peco Peco (`Montura.porQue`), y pegaba más lento por una habilidad que su bot
+no usa. La misma lista va a las maestrías (`Maestrias.aplicar`), a los buffs que da (`Buffs.queDa`) y al acompañante.
+
+**El acierto de Golpe Fulminante, Perforar e Impacto Explosivo.** El bono de acierto de la habilidad es del 5 % por nivel (Impacto
+Explosivo, 10 %). En el motor del juego (`Ga`, con `ol` y `qt`) multiplica la probabilidad cruda (80 + HIT − esquiva). Después va la
+Investigación de Armamento (2 % por nivel) y al final el tope de 5 a 100; rAthena hace lo mismo. La app sumaba el bono en puntos a la
+probabilidad ya cortada. Con Golpe Fulminante 10:
+- contra un monstruo al que se acierta el 40 %, daba 90 % en vez de 60 %;
+- contra uno que esquiva casi todo, 55 % en vez de 5 %.
+
+Así sobrevaloraba esas tres habilidades contra los que esquivan: en lo que rinde cada mapa, en qué habilidad elige y en los tiers.
+
+**El Espíritu de Trascendente.** Es el espíritu del Espiritualista para una primera clase trascendida bajo el nivel 70. En el motor (`wP`
+y `bb`; status.cpp:11416) sube cada atributo de base hasta el nivel − 10, 50 como mucho: el que ya llega no sube. La app sumaba el nivel − 10
+a los seis. Un Espadachín T. de nivel 60 con FUE 50 quedaba con 100, y eso inflaba el ATQ, el HIT y la esquiva del grupo
+(`Buffs.deGrupo`, que usan `BuildsQueVanJuntas` y el autopiloto).
+
+**Ataque Generalizado con lanzagranadas.** El motor pide escopeta (`requisitos.armas: ["Shotgun"]`), la wiki dice «Apenas com
+Espingardas» y esta especificación ya decía que no sale con lanzagranadas (la build de granadas). `ReglasHabilidades.compatibleArma`
+aceptaba también el lanzagranadas, y las proyecciones contaban su daño en área para un Pistolero con lanzagranadas. El bot no la usaba: el
+servidor filtra por el arma.
+
+**El área de Ataque Generalizado.** La app la tomaba de 9×9 en todos los niveles (`RADIO_WIKI`, radio 4). El motor (`areaSplash`) y la
+wiki la hacen crecer con el nivel: 3×3 en los niveles 1 a 3, 5×5 en 4 a 6, 7×7 en 7 a 9 y 9×9 en el 10.
+
+### Cómo queda
+
+- **El Codex** (`PuntosDelCodex`): «Precisión».
+- **El Mestre** (`MandadoDeClase.adoptar`): un diálogo que llega del NPC está abierto. Al terminar se cancela su menú o se cierra, como el
+  cliente.
+- **Lo que usa el bot** (`Maestrias.queUsaElBot`): sin las apagadas (`EditarConfig.skillsApagadas`). La lista de apoyo, como antes.
+- **El acierto** (`MotorDeCaza.aciertoConBono`): la fórmula del motor. `Pelea.aciertoCrudo` lleva la probabilidad cruda y
+  `EstrategiaDeHabilidades.danoPorUso` la usa para las habilidades con bono. El golpe normal sale de la misma función, sin bono, y no cambia.
+- **El Espíritu de Trascendente** (`Actuaciones.espiritu`): cada atributo hasta el nivel − 10 (50 como mucho), mirando los de base sin los
+  buffs del grupo (`Buffs.deGrupo` se los pasa). Si ninguno sube, nada.
+- **Ataque Generalizado:** solo con escopeta (`ReglasHabilidades.compatibleArma`), y su área por nivel (`DanoEnArea`).
+- **`BuildPropiaTest`** fijaba el lanzagranadas para Ataque Generalizado: ahora fija la escopeta sola.
+- **Los tiers** (`tiers-de-builds.json`) se rehicieron con `gradle -p nucleo tiersDeBuilds` (21 minutos):
+  - la que más se mueve es la de granadas (`justiceiro-granadas`), que ya no cuenta Ataque Generalizado: sola, de F a D, y en pareja, de
+    B a A (9.233 horas en vez de 11.866);
+  - en grupo, otras 14 se mueven de 1 a 3 puntos, y dos cambian de letra: `bruxo-jupitel`, de SS a S, y `superaprendiz-mago`, de SSS a SS;
+  - las de Golpe Fulminante, Perforar e Impacto Explosivo cambian menos del 2 % en las horas: en los mapas de su nivel aciertan casi
+    siempre.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- las habilidades de misión en 24 de las 35 builds hacen que, en la última clase, los puntos que sobran no se gasten sin esas misiones;
+- el Espíritu del Cazador (FUE para Azote Bestial, en el motor) no se modela;
+- el acierto de Impacto Sónico con Aceleración Sónica (+50 %) y el de Impacto Rápido (+20 después del tope) no se cuentan.
+
+Lo demás del área está como el juego:
+- lo que cuesta cada punto de atributo (de 2 a 11, como `custoDoPonto` del cliente, con el tope de 99);
+- los niveles de las habilidades de las builds, dentro del máximo de la wiki;
+- los atributos guardados (`VagasDeAtributos`) y el Codex (la lectura, el gasto y los rechazos);
+- los perfiles;
+- las canciones, los dúos y los demás espíritus;
+- las maestrías y el retraso;
+- los ataques que gastan moneda, el tope de 6 pociones y los golpes de Perforar por tamaño.
+
+### Comprobado
+
+- **`ElPersonajeV321Test`** (núcleo, 7 pruebas, nueva):
+  - los doce atributos del Codex con la traducción oficial de los del cliente, y «Precisión Nv 3» en el resumen;
+  - el Mestre que vuelve a abrir su diálogo después de cerrarlo: al terminar se cancela su menú (255);
+  - Blandir Lanza apagada no cuenta y no sube al Peco Peco; encendida, sí;
+  - el acierto con bono:
+    - 60 % al 40 % con Golpe Fulminante y Perforar, y 80 % con Impacto Explosivo;
+    - 5 % contra uno que esquiva casi todo, y el tope al 90 %;
+    - 72 % con la Investigación de Armamento 10;
+    - el golpe normal, igual que antes;
+  - el Espíritu de Trascendente:
+    - hasta 50 en el nivel 60 y hasta 20 en el 30;
+    - nada si ya llegan;
+    - con la Bendición de un Sacerdote, la FUE de 45 queda en 60;
+  - Ataque Generalizado, solo con escopeta;
+  - su área: 9, 9, 9, 25, 25, 25, 49, 49, 49 y 81 casillas.
+- **Antes de las correcciones** fallan las siete:
+  - «expected:<[Precisión]> but was:<[Acierto]>»;
+  - 0 menús cancelados;
+  - Blandir Lanza contada;
+  - 0,9 en vez de 0,6;
+  - «[100, 80, 80, 51, 70, 51]» en vez de 50 en todos;
+  - el lanzagranadas aceptado;
+  - 81 casillas en todos los niveles.
+- **`BuildPropiaTest`**, **`TiersDeBuildsV298Test`** y **`TiersDeBuildsV300Test`**, con los tiers rehechos.
+- **En esta sesión:** el núcleo entero (270 archivos de prueba, 1.587 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.

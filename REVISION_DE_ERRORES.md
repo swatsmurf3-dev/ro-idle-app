@@ -6,10 +6,11 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `4068d86` (21-dic-2026, el merge del PR #21). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la
-  corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión.
-- **Próxima área de la rotación:** 9.
-- **Última corrida:** 22-dic-2026, la de las 00:26 UTC (v1.320), con el área 8 (la economía). `main` no tenía nada nuevo.
+- **`main` revisado hasta:** `1f7c108` (22-dic-2026, el merge del PR #23: la v1.319, la 1.2.3). La v1.307 a la v1.310 (la caza sin
+  Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los
+  días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, sin regresiones.
+- **Próxima área de la rotación:** 10.
+- **Última corrida:** 22-dic-2026, la de las 06:26 UTC (v1.321), con el área 9 (el personaje) y la v1.319 de `main`.
 
 ## La rotación
 
@@ -25,7 +26,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | 22-dic-2026 (v1.320) |
-| 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | — |
+| 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | 22-dic-2026 (v1.321) |
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | — |
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | — |
 | 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | — |
@@ -75,10 +76,28 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   refino») se lee: queda en 0 % y la pieza ya no se planea (antes se tiraba la ficha y volvía a Prontera por esa pieza cada hora), y la
   pieza que la app creía a otro refino se corrige. La Despensa del homúnculo casi llena ya no recibe 2 o 3 comidas cada media hora: el
   mínimo de 10 vale también para lo que entra.
+- **v1.321** (22-dic-2026): el personaje. El Codex llama «Precisión» al atributo que la app llamaba «Acierto», como el juego en español.
+  El Mestre que vuelve a abrir su diálogo después de cerrarlo ya no se queda con el menú abierto en el servidor al terminar la visita. Lo
+  que usa el bot ya no cuenta las habilidades apagadas en «Por habilidad» (el Caballero con Blandir Lanza apagada subía al Peco Peco y
+  pegaba más lento). El bono de acierto de Golpe Fulminante, Perforar e Impacto Explosivo multiplica la probabilidad cruda, como el
+  motor, en vez de sumarse en puntos a la ya cortada. El Espíritu de Trascendente sube cada atributo hasta el nivel − 10 (50 como
+  mucho), sin sumar a todos lo mismo. Ataque Generalizado va solo con escopeta y su área crece con el nivel (de 3×3 a 9×9). Los tiers
+  se rehicieron.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
+
+- **Las habilidades de misión en las builds** (`Sesion.rellenoParaElCambio`; v1.321, cambia cómo juega). En la última clase, los puntos
+  que sobran solo se gastan con todas las habilidades de la build en su nivel (v1.200). 24 builds traen habilidades de misión, que no
+  gastan puntos y el servidor no lista hasta hacer la misión (la wiki las marca `deMissao`: «Estas skills vêm de missão: não gastam
+  ponto»): `cavaleiro-tyr`, Golpe Fatal, Instinto de Supervivencia y Ataque Rápido. Sin esas misiones, los puntos que sobran no se gastan
+  nunca. Es a propósito (una habilidad que todavía no está en el árbol se quedaría sin sus puntos), y `juego.json` no trae la marca.
+- **El Espíritu del Cazador** (`Actuaciones`; v1.321, poco). La app dice que en este servidor no cambia nada; en el motor del juego le da
+  FUE a Azote Bestial (`strNaMaestria`). No se modela.
+- **El acierto de Impacto Sónico y de Impacto Rápido** (`EstrategiaDeHabilidades.danoPorUso`; v1.321, poco). En el motor, Impacto Sónico
+  acierta un 50 % más con Aceleración Sónica aprendida (una de misión), e Impacto Rápido suma 20 después del tope. La app no los cuenta:
+  los calcula como el golpe normal.
 
 - **La tienda que se abandona después de comprar** (`MandadoDeTienda.abandonar`; v1.320, poco). La lista de pociones del bot con lo que
   se compró (la poción nueva, las Compactas) se guarda al volver a cazar (`configDeVuelta`). Si el mandado se abandona después de comprar

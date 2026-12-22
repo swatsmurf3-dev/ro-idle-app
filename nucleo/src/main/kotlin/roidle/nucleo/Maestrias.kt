@@ -273,14 +273,19 @@ object Maestrias {
         )
     }
 
-    /** Lo que el bot lanza según su config: su lista de habilidades y la de apoyo. */
+    /**
+     * Lo que el bot lanza según su config: su lista de habilidades, sin las que el jugador apagó en «Por habilidad» (el bot las salta:
+     * `listaEfetiva` del cliente; v1.321), y la de apoyo. Antes contaba las apagadas: con Blandir Lanza apagada el Caballero subía al
+     * Peco Peco igual, y pegaba más lento por una habilidad que su bot no usa.
+     */
     fun queUsaElBot(config: org.json.JSONObject?): Set<Int> {
         config ?: return emptySet()
         val out = HashSet<Int>(EditarConfig.skillsDe(config))
+        config.optJSONObject("skills")?.optJSONObject("porSkill")?.keys()?.forEach { k -> k.toIntOrNull()?.let { out += it } }
+        out -= EditarConfig.skillsApagadas(config)
         config.optJSONObject("suporte")?.optJSONArray("lista")?.let { a ->
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> o.optInt("skillId", o.optInt("id", 0)).takeIf { it > 0 }?.let { out += it } }
         }
-        config.optJSONObject("skills")?.optJSONObject("porSkill")?.keys()?.forEach { k -> k.toIntOrNull()?.let { out += it } }
         return out
     }
 }

@@ -165,7 +165,7 @@ object Buffs {
             val puesto = Actuaciones.EFST_DUO[id]?.let { p.activos[it] } != null
             if (p.nombre != quien || id == Actuaciones.NJORD) Actuaciones.duo(l, id, nv, puesto)?.let { (nl, n) -> l = nl; notas += "$n (dúo del grupo)" }
         }
-        Actuaciones.espiritu(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
+        Actuaciones.espiritu(p.copy(yo = l), gente, p.yo.atributos)?.let { (nl, n) -> l = nl; notas += n }
         Actuaciones.kaahi(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
         return if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
     }

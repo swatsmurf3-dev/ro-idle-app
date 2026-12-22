@@ -31,7 +31,8 @@ object ReglasHabilidades {
         512, 513, 514 -> arma in setOf("Revolver", "Rifle")
         517 -> arma == "Gatling"
         518, 519 -> arma == "Shotgun"
-        520 -> arma in setOf("Shotgun", "Grenade")
+        // Ataque Generalizado, solo con escopeta (motor del juego, `requisitos.armas`, y la wiki: «Apenas com Espingardas»; v1.321).
+        520 -> arma == "Shotgun"
         521 -> arma == "Grenade"
         in 500..521 -> arma in fuego
         else -> true
