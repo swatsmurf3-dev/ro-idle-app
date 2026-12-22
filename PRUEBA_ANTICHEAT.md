@@ -21,6 +21,9 @@ Eso contesta dos preguntas sin disfrazar nada:
 
 Ojo: esa búsqueda muestra todas las cuentas que usan la app, no solo las de la prueba.
 
+Para que sirva, la app tiene que seguir presentándose con su nombre; lo fija `RedOkHttpTest`. La rama `claude/funny-knuth-qa9gfs`
+(`6882a35`, 22-dic) lo cambia por el de un Chrome y por eso falla esa prueba. No está en `main` ni publicada: no mergearla.
+
 ### Cómo se hace
 
 - **Personajes:** de 1 a 4, en cuentas que se puedan perder. El juego deja 4 cuentas por persona.
