@@ -74,7 +74,8 @@ class RiesgoConPocionesV247Test {
 
     @Test fun `Caballero 70 en la Raíz de Yggdrasil 1 ya no sale que te puede matar`() {
         val r = MotorDeCaza.rendimiento("nyd_dun01", caballero, datos, null, emptySet(), blanca, corregir = false)!!
-        assertEquals(Riesgo.POCIONES, r.riesgo)
+        // v1.325: desde la 1.2.4 los monstruos de ahí pegan 2,7 veces más: gasta muchas pociones (antes POCIONES), pero no lo matan.
+        assertEquals(Riesgo.ARRIESGADO, r.riesgo)
     }
 
     @Test fun `donde los golpes pasan lo que cura la poción sigue siendo mortal y dice por qué`() {
@@ -133,7 +134,8 @@ class RiesgoConPocionesV247Test {
     @Test fun `en grupo el tanque aguanta con sus pociones y lo que recupera`() {
         val g = listOf(CazaEnGrupo.Miembro("K", caballero, tanque = true, pocion = blanca), CazaEnGrupo.Miembro("H", cazador, pocion = blanca))
         // Antes: «te puede matar» en los dos (lo que recibía el Caballero en la peor pelea contra su vida).
-        assertEquals(Riesgo.POCIONES, CazaEnGrupo.rendimiento("nyd_dun01", g, datos, null, true)!!.riesgo)
+        // v1.325: la Raíz de Yggdrasil 1 pega 2,7 veces más desde la 1.2.4 (antes POCIONES).
+        assertEquals(Riesgo.ARRIESGADO, CazaEnGrupo.rendimiento("nyd_dun01", g, datos, null, true)!!.riesgo)
         assertEquals(Riesgo.ARRIESGADO, CazaEnGrupo.rendimiento("c_tower1", g, datos, null, true)!!.riesgo)
     }
 

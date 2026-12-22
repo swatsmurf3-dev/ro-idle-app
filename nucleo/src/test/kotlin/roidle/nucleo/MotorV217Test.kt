@@ -39,14 +39,14 @@ class MotorV217Test {
         val k = pj("Knight", 60, Atributos(70, 50, 41, 1, 30, 1), 4361, 185, 0, 111, 131, 1, listOf(1408 to 0), mapOf(5 to 10, 56 to 10, 55 to 10))
         assertEquals(91.0, pelea(k, driade).aciertoPct, 1.5)
         cerca(116.26, pelea(k, driade).danoPorGolpe, que = "golpe del caballero a la Dríade")
-        // Las variantes por mapa: la Banshee de abbey03 tiene la mitad de HP y pega el 15 % (corteDeDano).
+        // Las variantes por mapa: la Banshee de abbey03 tiene la mitad de HP y pega el 40 % (corteDeDano; el 15 % hasta la 1.2.4, v1.325).
         val banshee = assertNotNull(datos.monstruo(1867, "abbey03"))
-        assertEquals(14044, banshee.hp); assertEquals(0.15, banshee.corte, 1e-9)
+        assertEquals(14044, banshee.hp); assertEquals(0.4, banshee.corte, 1e-9)
         assertEquals(28088, datos.monstruo(1867, "abbey01")!!.hp)
         assertEquals(1.0, datos.monstruo(1867, "abbey01")!!.corte, 1e-9)
         val yo = Luchador.armar(90, Atributos(80, 60, 30, 10, 50, 10), 8000, emptyMap(), emptyList(), datos, "Knight")
         val base = datos.monstruo(1867, null)!!
-        assertEquals(0.15, MotorDeCaza.golpeSuyo(yo, banshee) / MotorDeCaza.golpeSuyo(yo, base.copy(hp = banshee.hp)), 0.01)
+        assertEquals(0.4, MotorDeCaza.golpeSuyo(yo, banshee) / MotorDeCaza.golpeSuyo(yo, base.copy(hp = banshee.hp)), 0.01)
         // El recorte de la escalera alta: Kasa en thor_v03 pega el 2,3 % (la app le contaba todo y salía 44 veces más peligroso).
         val kasa = datos.monstruo(1833, "thor_v03")!!
         assertEquals(0.0227, kasa.corte, 0.0001)
@@ -89,7 +89,8 @@ class MotorV217Test {
         val ase = pj("Assassin", 63, Atributos(74, 67, 12, 2, 34, 3), 2877, 254, 0, 119, 152, 4, listOf(1251 to 0), mapOf(134 to 10, 136 to 10, 48 to 10))
         cerca(288.45, pelea(ase, mob(1002)).danoPorGolpe, que = "golpe del asesino al Poring")
         val sonic = datos.habilidad(136, 10, "")!!
-        cerca(2344.5, EstrategiaDeHabilidades.danoPorUso(ase, pelea(ase, mob(1023)), sonic, t), que = "Lâminas Destruidoras 10")
+        // El motor daba 2.344,5 con 1.200 %; desde la 1.2.4 (v1.325) son 1.080 %: ×0,9.
+        cerca(2344.5 * 0.9, EstrategiaDeHabilidades.danoPorUso(ase, pelea(ase, mob(1023)), sonic, t), que = "Lâminas Destruidoras 10")
         val r = EstrategiaDeHabilidades.ritmo(ase, sonic)
         assertEquals(1.5, r.ciclo, 0.01); assertEquals(1, r.basicos)
     }

@@ -15,11 +15,11 @@ class BalanceV206Test {
     private val t = datos.combate!!
     private fun mob(id: Int) = datos.monstruos.getValue(id)
 
-    @Test fun losDatosSonDelMotorDelContenido283() {
+    @Test fun losDatosSonDelMotorDelContenido287() {
         val j = org.json.JSONObject(DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")!!.readBytes().toString(Charsets.UTF_8))
-        // v1.302: el contenido 283 (281 desde la v1.288; 279 desde la v1.286; 278 desde la v1.273; 276 desde la v1.264; 274 desde la v1.249; 273 desde la v1.229; 271 desde la v1.213; 267 desde la
+        // v1.325: el contenido 287 (283 desde la v1.302; 281 desde la v1.288; 279 desde la v1.286; 278 desde la v1.273; 276 desde la v1.264; 274 desde la v1.249; 273 desde la v1.229; 271 desde la v1.213; 267 desde la
         // v1.210).
-        assertEquals(283, j.getJSONObject("motor").getInt("contenido"))
+        assertEquals(287, j.getJSONObject("motor").getInt("contenido"))
     }
 
     @Test fun elContenido267SubeAtaqueTotalDelPistoleroYLasDelNinja() {

@@ -106,4 +106,16 @@ class ActuacionesTest {
         val sinRapidez = persona("Caballero", caballero.yo, niveles = mapOf(60 to 5))
         assertEquals(caballero.yo.amotionMs, Buffs.deGrupo(listOf(sl, sinRapidez)).getValue("Caballero").amotionMs)
     }
+
+    /** v1.325: desde la 1.2.4 el Espíritu de Asesino le suma 75 % al daño de Impacto Sónico (antes 100 %; motor 287, `bonusDeDano`). */
+    @Test fun `el Espiritu de Asesino suma 75 por ciento a Impacto Sonico`() {
+        val sl = persona("Espiritualista", luchador("Soul_Linker", 1601), niveles = mapOf(Actuaciones.ESP_MERCENARIO to 5))
+        val katar = d.objetos.first { it.equipo?.armaTipo == "Katar" }.id
+        val asesino = persona("Asesino", luchador("Assassin", katar), niveles = mapOf(136 to 10))
+        val r = Buffs.deGrupo(listOf(sl, asesino)).getValue("Asesino")
+        assertEquals(1.75, r.habExtra[136]!!, 1e-9)
+        assertEquals(0.5, r.habEspera[136])
+        // El Espiritualista no se lo pone a sí mismo ni el Asesino lo tiene solo.
+        assertEquals(null, Buffs.deGrupo(listOf(asesino)).getValue("Asesino").habExtra[136])
+    }
 }

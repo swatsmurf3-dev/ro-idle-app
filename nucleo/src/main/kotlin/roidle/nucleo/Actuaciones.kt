@@ -19,7 +19,7 @@ import kotlin.math.max
  *   EXP de los monstruos +(15+7·nv) % para todos (es del monstruo); Ritmo Caótico, la DEF de VIT de los monstruos en 0.
  * - **Espíritus** (uno por personaje de esa clase): Cavaleiro (con Rapidez con Duas Mãos 10, Rapidez con Uma Mão: +30 % con espada de una
  *   mano), Ferreiro (con Adrenalina 5: +30 % él y +20 % el grupo con cualquier arma menos arco), Sacerdote (Luz Divina ×5 de daño y de
- *   SP), Templário (Escudo Bumerangue ×2 y la mitad de espera), Mercenário (Lâminas Destruidoras ×2 y la mitad de espera), Monge (los
+ *   SP), Templário (Escudo Bumerangue ×2 y la mitad de espera), Mercenário (Lâminas Destruidoras +75 % de daño —+100 % hasta la 1.2.4— y la mitad de espera), Monge (los
  *   combos cuestan 2 de SP), Artistas (sus canciones les llegan enteras a ellos; sin el espíritu, el 10 %), Transcendentais (primera clase trascendida bajo el 70:
  *   cada atributo + (nivel − 10), hasta 50) y Kaahi al tanque (cura por golpe que recibe, pagada con su SP).
  *   Los que en este servidor no cambian nada (Bruxo, Caçador, Superaprendiz, Arruaceiro, Alquimista) o no se modelan (Sábio, Mestre
@@ -49,6 +49,8 @@ object Actuaciones {
     const val ESP_SACERDOTE = 454
     const val ESP_TEMPLARIO = 450
     const val ESP_MERCENARIO = 457
+    /** Lo que suma el Espíritu de Asesino al daño de Impacto Sónico (v1.325; juego 1.2.4 y motor 287: +75 %, antes +100 %). */
+    const val ESP_MERCENARIO_PCT = 75
     const val ESP_MONGE = 447
     const val ESP_ARTISTAS = 455
     const val ESP_TRANSCENDENTAIS = 494
@@ -296,7 +298,8 @@ object Actuaciones {
             c in setOf("Crusader", "Paladin") && sabe(ESP_TEMPLARIO) ->
                 l.copy(habExtra = l.habExtra + (251 to 2.0 * (l.habExtra[251] ?: 1.0)), habEspera = l.habEspera + (251 to 0.5)) to "${NOMBRES.getValue(ESP_TEMPLARIO)}: ${NOMBRES.getValue(ESCUDO_BUMERAN)} ×2"
             c in setOf("Assassin", "Assassin_Cross") && sabe(ESP_MERCENARIO) ->
-                l.copy(habExtra = l.habExtra + (136 to 2.0 * (l.habExtra[136] ?: 1.0)), habEspera = l.habEspera + (136 to 0.5)) to "${NOMBRES.getValue(ESP_MERCENARIO)}: ${NOMBRES.getValue(IMPACTO_SONICO)} ×2"
+                l.copy(habExtra = l.habExtra + (136 to (1 + ESP_MERCENARIO_PCT / 100.0) * (l.habExtra[136] ?: 1.0)), habEspera = l.habEspera + (136 to 0.5)) to
+                    "${NOMBRES.getValue(ESP_MERCENARIO)}: ${NOMBRES.getValue(IMPACTO_SONICO)} +$ESP_MERCENARIO_PCT% de daño"
             c in setOf("Monk", "Champion") && sabe(ESP_MONGE) ->
                 l.copy(habSpFijo = l.habSpFijo + COMBOS.associateWith { 2 }) to "${NOMBRES.getValue(ESP_MONGE)}: los combos cuestan 2 de SP"
             c in TRANS_PRIMERA && l.nivel < 70 && sabe(ESP_TRANSCENDENTAIS) && p.activos[EFST_ENLACE] == null -> {
