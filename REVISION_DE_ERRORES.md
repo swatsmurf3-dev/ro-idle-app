@@ -8,8 +8,8 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 - **`main` revisado hasta:** `4068d86` (21-dic-2026, el merge del PR #21). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la
   corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión.
-- **Próxima área de la rotación:** 8.
-- **Última corrida:** 21-dic-2026, la de las 18:26 UTC (v1.318), con el área 7 (el equipo). `main` no tenía nada nuevo.
+- **Próxima área de la rotación:** 9.
+- **Última corrida:** 22-dic-2026, la de las 00:26 UTC (v1.320), con el área 8 (la economía). `main` no tenía nada nuevo.
 
 ## La rotación
 
@@ -24,7 +24,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
-| 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | — |
+| 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | 22-dic-2026 (v1.320) |
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | — |
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | — |
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | — |
@@ -71,10 +71,26 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   comparaba con los dos accesorios a la vez). Con dos cartas distintas para los accesorios (la Siroma y la Diablillo del Superaprendiz
   de magia), cada una va en uno solo: la segunda Siroma ya no ocupa el lugar de la Diablillo. La firma de lo forjado, lo hecho por alguien
   y los huevos ya no suma como cartas (un arma forjada con dos estrellas traía el 10 % menos de daño neutro del Manto del Grupo del Edén I).
+- **v1.320** (22-dic-2026): la economía. La ficha de la forja con un rechazo y sin el paso siguiente («ya está en el tope», «no acepta
+  refino») se lee: queda en 0 % y la pieza ya no se planea (antes se tiraba la ficha y volvía a Prontera por esa pieza cada hora), y la
+  pieza que la app creía a otro refino se corrige. La Despensa del homúnculo casi llena ya no recibe 2 o 3 comidas cada media hora: el
+  mínimo de 10 vale también para lo que entra.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
+
+- **La tienda que se abandona después de comprar** (`MandadoDeTienda.abandonar`; v1.320, poco). La lista de pociones del bot con lo que
+  se compró (la poción nueva, las Compactas) se guarda al volver a cazar (`configDeVuelta`). Si el mandado se abandona después de comprar
+  (mientras se pone lo comprado o espera al grupo, hasta 90 s) por un viaje a mano, esa lista no se guarda: el bot no bebe la poción
+  nueva hasta la próxima tienda. Los viajes automáticos esperan al mandado. Guardarla al abandonar podría pisar la del viaje nuevo.
+- **El arma de la mano izquierda** (`PlanDeRefino.pasoDe`; v1.320, cambia cómo juega). Una daga en la mano izquierda (va en 2, puesta en
+  32) no se refina nunca; su comentario dice «toda pieza puesta que se refina». La app casi no usa dos armas.
+- **La cocina que se quema** (`Sesion.seguirCocinando`; v1.320, poco). Si a los 5 s falta cualquier ingrediente, cuenta como quemada. Si
+  el bot del juego bebe una poción que es ingrediente y el servidor no cocinó, la app gasta otro kit a los 30 s (hasta 3 seguidas y una
+  pausa de 1 h) en vez de la pausa de 10 min de «el servidor no la hizo».
+- **El orden del refino** (`PlanDeRefino.evaluar`; v1.320, casi nunca). El comentario dice «con igual refino, el arma primero»; el orden
+  pone antes la mayor probabilidad. Solo cambia algo con una tasa vista del servidor distinta para cada pieza.
 
 - **El equipo de las clases trascendidas** (`DirectorDeEquipo.claseValida`, `Build.CLASES`; v1.318, **confirmado**, no se corrigió porque
   toca muchas partes). En el motor del juego, 94 objetos son solo para la capa trascendida (`classes: ['Upper']`; `v6` mira la clase y

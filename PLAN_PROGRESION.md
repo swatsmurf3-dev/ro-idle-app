@@ -523,6 +523,10 @@ Con el próximo diagnóstico confirmar:
       `AccesorioEnSuManoV318Test`, `CartasDeLosAccesoriosV318Test`, `FirmaDeLaForjaV318Test`. *Pendiente de Angel:* el equipo de las clases
       trascendidas (94 objetos son solo para ellas en el juego, y la app le propone 65 a una clase normal). Detalle en `ESPECIFICACION.md`,
       sección v1.318.
+    - ✓ v1.320 · *La economía* (la corrida de las 00:26 del 22-dic): la ficha de la forja con un rechazo y sin el paso siguiente («ya está
+      en el tope», «no acepta refino») se lee, queda en 0 % y la pieza ya no se planea (antes, un viaje a Prontera cada hora por ella); la
+      Despensa del homúnculo casi llena ya no recibe 2 o 3 comidas cada media hora. *Comprobar:* `RechazoDeLaForjaV320Test`,
+      `DespensaCasiLlenaV320Test`; con una pieza en su tope, que la forja no vuelva por ella. Detalle en `ESPECIFICACION.md`, sección v1.320.
 
 ---
 

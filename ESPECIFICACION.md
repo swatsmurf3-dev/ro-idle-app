@@ -13587,3 +13587,64 @@ sus estrellas; la marca del equipo del mapa antes de que el servidor confirme.
 - **En esta sesión:** el núcleo entero (266 archivos de prueba, 1.573 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
 - **En «Pruebas»** ([50876736916](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50876736916), sobre `dc8027e`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: la economía (v1.320, 22-dic-2026)
+
+La corrida de las 00:26 UTC del 22-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 8 de la rotación,
+la economía (`Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`,
+`MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador`), contra el cliente, el motor y la
+wiki del juego de la copia del 21-dic.
+
+> **La versión.** La v1.319 es del PR #23 (la adaptación a la 1.2.3, abierto); a esta le toca la siguiente.
+
+### Lo que estaba mal
+
+**La forja que no refina una pieza.** Cuando la forja no refina una pieza, su ficha trae el rechazo: «Esta peça chegou ao topo» (`no-teto`)
+o «Esta peça não aceita refino» (`nao-refinavel`). En el cliente del juego la ficha puede venir sin el paso siguiente (`degrau`):
+`onFichaDeRefino` la toma igual y el rechazo se mira antes que el paso («A tabela não cobre o próximo degrau» si no hay rechazo). En el
+tope no hay paso siguiente. La app tiraba la ficha entera si no traía el paso. Así:
+- el rechazo no quedaba anotado como 0 % (la v1.172 lo hizo para que no se volviera por esa pieza), y la forja la planeaba otra vez cada
+  hora, con un viaje a Prontera cada vez;
+- la visita esperaba 10 s y salía con «la forja no mandó la ficha de la pieza»;
+- la pieza que la app creía a otro refino no se corregía.
+
+El servidor no viene en la copia: que mande el rechazo sin el paso sale del cliente, que lo espera así. Si lo manda con el paso, se lee
+como antes.
+
+**La Despensa del homúnculo casi llena.** No se guardan menos de 10 comidas (`MINIMO`: «no se pide cada media hora por 2 o 3 comidas»).
+La app miraba ese mínimo en lo que sobra de la mochila, no en lo que entra en la Despensa. Con 997 de 1.000 guardaba 3, y como el homúnculo
+come primero de la Despensa, en cada revisión (cada media hora) volvía a pedir 2 o 3.
+
+### Cómo queda
+
+- **La ficha de la forja** (`RefinoServidor.leer`): sin el paso, o con uno incompleto, la ficha de un rechazo se lee igual. Lleva la marca
+  `sinPaso`, y su material, cuántos, precio y tasa en 0. Con eso:
+  - «ya está en el tope» y «no acepta refino» quedan como 0 % y la pieza ya no se planea;
+  - un rechazo pasajero sin paso no deja ninguna tasa;
+  - la visita vuelve enseguida, sin gastar, y si la ficha trae otro refino, corrige la mochila.
+
+  Sin rechazo («pode») y sin paso no hay ficha, como antes: no autoriza nada.
+- **La Despensa** (`Despensa.aGuardar`): el mínimo vale también para lo que entra. Con menos de 10 lugares no guarda; cuando la Despensa
+  baja, guarda de a 10 o más.
+- **La compra de pociones**: el comentario decía del 10 % al 60 % del HP; el código usa del 12 % al 40 % (`Pociones.rango`). Solo el texto.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- la tienda que se abandona después de comprar no guarda la lista de pociones nueva;
+- el arma de la mano izquierda no se refina;
+- la cocina que cuenta como quemada una poción que bebió el bot;
+- el orden del refino, distinto de su comentario.
+
+Lo demás del área está como el cliente: la tienda y sus precios, el almacén y sus lotes, la Despensa, la purificación, la cocina (las 60
+recetas), los fragmentos de catalizador y el `Fragmentador`.
+
+### Comprobado
+
+- **`RechazoDeLaForjaV320Test`** (núcleo, 3 pruebas, nueva):
+  - «no acepta refino» sin el paso (con `degrau` en null y sin la clave) se lee, no autoriza nada, queda en 0 % y la pieza ya no se planea;
+  - «la pieza está puesta» sin el paso no deja tasa; «pode» sin el paso o con uno incompleto no da ficha, y con el paso se lee como siempre;
+  - en la forja, el rechazo sin paso termina la visita enseguida sin refinar, y «ya está en el tope» a +1 corrige la mochila.
+- **`DespensaCasiLlenaV320Test`** (núcleo, 2 pruebas, nueva): con 3 o 9 lugares no guarda; con 10, 50 o más, lo que entra.
+- **Antes de las correcciones** fallan las tres de la forja (la ficha llegaba null) y la primera de la Despensa («expected:<0> but was:<3>»).
+- **En esta sesión:** el núcleo entero (268 archivos de prueba, 1.578 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.

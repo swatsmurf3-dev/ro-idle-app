@@ -159,8 +159,10 @@ object Despensa {
         val comida = e.comida ?: return 0
         if (!e.tem || comida !in e.aceptadas || comida == RACAO_ALQUIMICA) return 0
         val sobra = enMochila.toLong() - DEJAR_EN_MOCHILA - paraMisiones.coerceAtLeast(0)
-        if (sobra < MINIMO) return 0
-        return minOf(sobra, e.libre.toLong()).toInt().coerceAtLeast(0)
+        // El mínimo, también en lo que entra (v1.320): con la Despensa casi llena se guardaban 2 o 3, y como el homúnculo come primero de
+        // ella, en cada revisión otra vez.
+        val n = minOf(sobra, e.libre.toLong())
+        return if (n < MINIMO) 0 else n.toInt()
     }
 
     /**

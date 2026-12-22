@@ -23,23 +23,37 @@ object RefinoServidor {
         return Lista(indice,materiales)
     }
 
+    /**
+     * [sinPaso] (v1.320): llegó sin el paso siguiente (`degrau`), como en un rechazo («ya está en el tope», «no acepta refino»); su
+     * material, cuántos, precio y tasa van en 0 y no se saben.
+     */
     data class Ficha(val indice: Int, val itemId: Int, val refino: Int, val motivo: String,
         val material: Int, val cantidad: Int, val disponibles: Int, val precio: Long,
-        val tasa: Int, val pierde: Int?, val retroceso: Int?, val zeny: Long?, val balcao: Boolean) {
-        fun texto(): String = "Refino servidor: #$itemId índice $indice +$refino · material #$material $disponibles/$cantidad · $precio z · tasa ${tasa / 100.0}% · $motivo"
+        val tasa: Int, val pierde: Int?, val retroceso: Int?, val zeny: Long?, val balcao: Boolean, val sinPaso: Boolean = false) {
+        fun texto(): String = if (sinPaso) "Refino servidor: #$itemId índice $indice +$refino · sin paso siguiente · $motivo"
+            else "Refino servidor: #$itemId índice $indice +$refino · material #$material $disponibles/$cantidad · $precio z · tasa ${tasa / 100.0}% · $motivo"
     }
     fun leer(texto: String): Ficha? = runCatching {
         val o = JSONObject(texto)
         if (o.getInt("v") != 1) return null
-        val p = o.getJSONObject("degrau")
-        val f = Ficha(o.getInt("indice"),o.getInt("itemId"),o.getInt("refino"),o.getString("motivo"),
-            p.getInt("materialId"),p.getInt("materialPrecisa"),p.getInt("materialTem"),p.getLong("preco"),
-            p.getInt("taxa"),if(p.has("niveisPerdidosNaFalha") && !p.isNull("niveisPerdidosNaFalha")) p.getInt("niveisPerdidosNaFalha") else null,
-            if(p.has("chanceDeRegredir") && !p.isNull("chanceDeRegredir")) p.getInt("chanceDeRegredir") else null,
-            if(o.has("zeny") && !o.isNull("zeny")) o.getLong("zeny") else null,
-            o.has("balcao") && !o.isNull("balcao"))
-        f.takeIf { it.indice in 0..65535 && it.itemId > 0 && it.refino >= 0 && it.material > 0 &&
+        val indice = o.getInt("indice"); val itemId = o.getInt("itemId"); val refino = o.getInt("refino"); val motivo = o.getString("motivo")
+        val zeny = if(o.has("zeny") && !o.isNull("zeny")) o.getLong("zeny") else null
+        val balcao = o.has("balcao") && !o.isNull("balcao")
+        val conPaso = o.optJSONObject("degrau")?.let { p -> runCatching {
+            Ficha(indice,itemId,refino,motivo,
+                p.getInt("materialId"),p.getInt("materialPrecisa"),p.getInt("materialTem"),p.getLong("preco"),
+                p.getInt("taxa"),if(p.has("niveisPerdidosNaFalha") && !p.isNull("niveisPerdidosNaFalha")) p.getInt("niveisPerdidosNaFalha") else null,
+                if(p.has("chanceDeRegredir") && !p.isNull("chanceDeRegredir")) p.getInt("chanceDeRegredir") else null,
+                zeny, balcao)
+        }.getOrNull() }?.takeIf { it.indice in 0..65535 && it.itemId > 0 && it.refino >= 0 && it.material > 0 &&
             it.cantidad > 0 && it.disponibles >= 0 && it.precio >= 0 && it.tasa in 0..10000 }
+        if (conPaso != null) return conPaso
+        // Sin el paso (o incompleto): el cliente la toma igual (`onFichaDeRefino`) y muestra el rechazo antes de mirar el paso
+        // (`recusaDoRefino`). Antes la app la descartaba y el rechazo no quedaba anotado: volvía a la forja por esa pieza cada hora (v1.320).
+        // Sin rechazo no autoriza nada, como antes.
+        if (motivo == "pode") return null
+        Ficha(indice, itemId, refino, motivo, 0, 0, 0, 0, 0, null, null, zeny, balcao, sinPaso = true)
+            .takeIf { it.indice in 0..65535 && it.itemId > 0 && it.refino >= 0 }
     }.getOrNull()
 
     /**
@@ -56,6 +70,8 @@ object RefinoServidor {
      */
     private val RECHAZO_FIJO = setOf("nao-refinavel", "no-teto")
     fun anotarTasa(f: Ficha) {
+        // Sin el paso no se sabe la tasa: solo se anotan los rechazos que no cambian (v1.320).
+        if (f.sinPaso && f.motivo !in RECHAZO_FIJO) return
         val tasa = if (f.motivo in RECHAZO_FIJO) 0 else f.tasa
         if (tasasVistas.put(f.itemId to f.refino, tasa) != tasa) alAnotar?.invoke()
         // Lo que cobra de verdad (material, cuántos y precio): si no cuadra con la guía, el plan usa lo del servidor (v1.200: antes cada hora
