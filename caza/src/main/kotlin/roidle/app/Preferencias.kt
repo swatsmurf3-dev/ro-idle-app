@@ -506,6 +506,17 @@ object Preferencias {
     }
 
     /**
+     * La cuenta del lugar [lugar] ya no está o entra otra (v1.324): que la jugaras a mano, y su nombre, se olvidan. Antes quedaba y la que
+     * ponías en su lugar no se conectaba.
+     */
+    fun olvidarAManoDelLugar(c: Almacenes, lugar: Int) {
+        val m = aMano(c)
+        if (lugar == 0) { if (m.principal.isNotBlank()) guardarAMano(c, m.copy(principal = "")); return }
+        if (nombreAMano(c, lugar - 1).isNotBlank()) guardarNombreAMano(c, lugar - 1, "")
+        if (lugar - 1 in m.acompanantes) guardarAMano(c, m.copy(acompanantes = m.acompanantes - (lugar - 1)))
+    }
+
+    /**
      * El grupo que lleva la app por dentro (v1.292): el de la cuenta del lugar 0, que al conectar es el líder de tu primer grupo armado
      * ([roidle.nucleo.TusGrupos.conductora]). [Grupo.activo]: ese grupo se arma (2 cuentas o más); el nombre y las reglas son las suyas. [Grupo.lider]
      * va vacío: lo lleva ella. Los otros personajes tuyos y la diferencia de nivel para entrar son de todos los grupos. Lo de cada grupo está

@@ -97,6 +97,7 @@ fun Preferencias.nombreAMano(c: Context, ranura: Int) = nombreAMano(c.almacenes,
 fun Preferencias.guardarNombreAMano(c: Context, ranura: Int, nombre: String) = guardarNombreAMano(c.almacenes, ranura, nombre)
 fun Preferencias.aMano(c: Context) = aMano(c.almacenes)
 fun Preferencias.guardarAMano(c: Context, m: AMano) = guardarAMano(c.almacenes, m)
+fun Preferencias.olvidarAManoDelLugar(c: Context, lugar: Int) = olvidarAManoDelLugar(c.almacenes, lugar)
 fun Preferencias.grupo(c: Context) = grupo(c.almacenes)
 fun Preferencias.reparto(c: Context) = reparto(c.almacenes)
 fun Preferencias.guardarReparto(c: Context, r: roidle.nucleo.TusGrupos.Reparto) = guardarReparto(c.almacenes, r)

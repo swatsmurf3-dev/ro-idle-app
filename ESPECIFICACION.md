@@ -13330,3 +13330,47 @@ revisión de errores.
 - `CombateV313Test`: la tienda de balas ya no vende las de elemento.
 - El núcleo y la caza en la sesión (`adaptar.py --pruebas`): 263 clases de prueba, 1.572 pruebas; fallaba solo la de la tienda de balas,
   corregida; después, las de la Navidad, el combate y los tiers, bien.
+
+## Seis errores de la automatización (v1.324, 22-dic-2026)
+
+Angel pidió investigar a fondo posibles errores y después que se corrigieran los seis que salieron. La v1.320 a la v1.323 las usa el PR de la
+revisión de errores.
+
+### Qué estaba mal y cómo queda
+
+1. **Cambiar quién lleva tu primer grupo apagaba la app.** Al elegir otro líder (o al apagar o quitar a la que lo llevaba, quedando otras), la
+   app desconecta todo y a los 4 s vuelve a conectar con cada cuenta en su lugar (v1.292). Al detenerse la que llevaba el grupo se detenía
+   todo, como si la hubieras desconectado tú, y no volvía. Ahora vuelve sola (`Caza.reiniciar`), y empieza de cero con quien lleva el grupo
+   ahora: el objetivo del pase, la carta, la salida del equipo y la munición eran de la de antes (`olvidarLaDeAntes`).
+2. **Se perdía la lista de monstruos que ignoras.** Al pasar directo de una caza a otra (del pase a una carta, del equipo al pase, de una
+   misión al pase), tu lista se borraba al pedirle al servidor que la pusiera, y como todavía no había contestado, la caza siguiente guardaba
+   como tuya la de la anterior: tu personaje quedaba ignorando a casi todo el mapa. Ahora se guarda hasta que el servidor la tiene
+   (`DevolverIgnorados`): se pide, se espera 15 s y se vuelve a pedir, hasta 3 veces; si después de pedirla quedó otra, vale esa.
+3. **El grupo olvidaba los mapas que ya había medido.** El historial guardaba 1.500 muestras de un minuto entre todos: con 4 cuentas, solo una
+   de cada 5 es del grupo y a las 5 h de caza un mapa medido parecía nuevo y se volvía a probar. Ahora son 1.500 del grupo y 1.500 de los
+   personajes (`HistorialRendimiento.recortar`): el grupo recuerda 25 h. En una simulación con 3, 6 y 12 mapas parecidos, lo que se perdía
+   probando baja de 3,3 %, 7,5 % y 12,7 % a 0,8 %, 1,8 % y 3,8 %. El archivo crece (con 4 cuentas, de unos 0,65 a 1,2 MB) y se sigue guardando
+   cada 5 min como mucho.
+4. **Los datos nuevos de quien lleva el grupo no se usaban.** Al cambiarle la contraseña o el personaje, el aviso decía «se vuelve a conectar
+   con los datos nuevos» y seguía con los de antes (las demás sí se reconectaban). Ahora se reconecta; con otro personaje, sin las misiones
+   en cola del de antes. Y al quitar la única cuenta se desconecta.
+5. **«Hoy» no sumaba para las que juegan solas.** Lo que se caza con el pase o una misión no cuenta como caza del mapa, y para decidirlo se
+   miraba solo al grupo de quien lleva el autopiloto. Ahora cada una con lo suyo (`Registro.cazaDirigida`): la que va con ese grupo, lo del
+   grupo; la que juega sola o lleva otro grupo, su piloto o lo que caza por su cuenta; la que sigue a otra, lo de su líder. Al revés también:
+   la que juega sola haciendo una misión ya no cuenta como si midiera el mapa.
+6. **Una cuenta nueva podía no conectarse nunca.** Si quitabas una que jugabas a mano, su lugar seguía marcado «a mano» y la que ponías ahí
+   no se conectaba hasta tocar «Conectar». Ahora se olvida al quitarla y al poner otra (`Preferencias.olvidarAManoDelLugar`), y la app
+   conectada lo lee al momento. Si quitas a la que lleva el grupo con otra a mano, siguen las demás sin tocar la que juegas.
+
+### Comprobado
+
+- `CambiarTusCuentasV324Test` (caza, 7 pruebas): la caza entera contra un intermediario mudo en la misma máquina, sin salir a internet:
+  conectar, cambiar y volver a conectar. `IgnoradosYProgresoV324Test` (caza, 5), `HistorialEIgnoradosV324Test` (núcleo, 4) y
+  `CuentaQuitadaV324Test` (app, 1).
+- Con el código de antes fallan todas menos «Detener» mientras espera (que ya iba bien) y las dos de `DevolverIgnorados` suelto.
+
+### Lo que queda
+
+Vistos en la misma investigación y sin tocar, porque no se pidieron: una cuenta que pasa a «Sola» en medio del pase pierde su lista de
+ignorados; la gente vista en cada canal no caduca; sin ningún mapa seguro, las cartas se vuelven a calcular sin esperar; al encender el
+teléfono la app no se conecta sola.
