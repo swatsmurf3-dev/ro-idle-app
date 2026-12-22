@@ -21,7 +21,7 @@ class ListaDeCuentasV261Test {
     @Test
     fun `la lista, para las notas`() {
         assertEquals("""
-            Ubaldo · 3 cuentas · copiadas el 17 dic 2026
+            RO Idle · 3 cuentas · copiadas el 17 dic 2026
 
             1. Cuenta 1 · Grupo 1
             Usuario: tomas_san4513
@@ -42,7 +42,7 @@ class ListaDeCuentasV261Test {
             Teléfono: +1 (212) 555-0142
             Creada con la app: 16 dic 2026
         """.trimIndent(), ListaDeCuentas.lista(todas, hoy, utc))
-        assertTrue(ListaDeCuentas.lista(listOf(principal), zona = utc).startsWith("Ubaldo · 1 cuenta\n\n1. Cuenta 1 · Grupo 1\n"))
+        assertTrue(ListaDeCuentas.lista(listOf(principal), zona = utc).startsWith("RO Idle · 1 cuenta\n\n1. Cuenta 1 · Grupo 1\n"))
     }
 
     @Test

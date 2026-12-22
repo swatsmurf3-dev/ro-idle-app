@@ -5,7 +5,7 @@ Trabaja solo dentro de `BUILDS/` (tus scripts y tu salida). No toques el reposit
 
 ## El juego y la app
 
-RO Classic Idle es un Ragnarok clásico (pre-renovación, con ajustes propios de balance) donde el personaje caza solo durante horas con el bot del servidor. La app «Ubaldo» decide por el jugador:
+RO Classic Idle es un Ragnarok clásico (pre-renovación, con ajustes propios de balance) donde el personaje caza solo durante horas con el bot del servidor. La app «RO Idle» decide por el jugador:
 - reparte los puntos de atributo hacia las metas de la **fase** de su nivel (nunca baja nada: lo gastado no se devuelve);
 - aprende habilidades en el **orden** de la build (primero las «etapas» parciales, luego la lista);
 - compra y se pone el **equipo de la build** por fase y ranura (compra solo en tiendas del mapa `prontera`, la plaza; lo demás lo usa si lo tiene o queda como objetivo);

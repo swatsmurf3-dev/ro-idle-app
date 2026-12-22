@@ -1467,7 +1467,7 @@ object Registro {
     /** Resumen para compartir; la exportación técnica conserva los datos detallados. */
     @Synchronized
     fun todo(detallado: Boolean = false): String = buildString {
-        appendLine("Ubaldo · versión ${BuildConfigLite.version} · " + if (detallado) "diagnóstico técnico" else "resumen")
+        appendLine("RO Idle · versión ${BuildConfigLite.version} · " + if (detallado) "diagnóstico técnico" else "resumen")
         if (seguridad.isNotBlank()) appendLine(seguridad)
         appendLine("── Cuenta 1 · lleva el autopiloto ──")
         appendLine("${nombrePersonaje.ifBlank { "Sin personaje" }} · Base ${parametros["Nivel base"] ?: "—"} / Job ${parametros["Nivel de clase"] ?: "—"} · ${claseNombre() ?: "clase no informada"}")

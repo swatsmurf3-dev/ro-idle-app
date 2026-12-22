@@ -1,4 +1,4 @@
-# Ubaldo · Especificación
+# RO Idle App · Especificación
 
 > Estado: **borrador para revisar**. Nada de código hasta que esto quede cerrado.
 > Juego: RO Classic Idle (`play.roclassicidle.com.br`), servidor que abrió de cero el 20-nov-2026.
@@ -13274,49 +13274,3 @@ EXP de lo que mata el nuevo es toda suya.
 - **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas) y la caza (21 pruebas), todo bien.
 - **En «Pruebas»** ([50730323717](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50730323717), sobre `108db5d`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
-
-## Lo que pidió Angel: la app se llama Ubaldo y tiene su icono (v1.321, 22-dic-2026)
-
-**Lo que pidió Angel:** «Cambia el nombre completo de la aplicación, a Ubaldo» y «también cambia el icono».
-
-### Cómo queda
-
-1. **El nombre.** «Ubaldo», en vez de «RO Idle», en todo lo que se ve:
-   - en Android: el lanzador, las apps recientes, Ajustes › Apps y la ventana de instalar;
-   - en la app: la pantalla de inicio, la versión (al final de Ajustes y en Actualizaciones) y «‹ Volver a Ubaldo» al crear una cuenta;
-   - los avisos: el fijo mientras caza, «Ubaldo se detuvo», «Ubaldo: la v… lista» y «Ubaldo se actualizó a la v…»;
-   - lo que se copia: la primera línea del informe del registro y la de la lista de cuentas;
-   - en Releases: la publicación, «Ubaldo vN», y su archivo, `ubaldo-vN.apk`.
-
-   Los textos que mandan a los ajustes de Android («Instalar apps desconocidas» para Ubaldo) dicen el nombre que Android muestra ahí.
-2. **El icono.** La app no tenía uno propio: usaba la brújula de Android (`ic_menu_compass`). Ahora es la U de Ubaldo como un escudo, con una
-   gema de oro, sobre una noche violeta: los colores de la app (el violeta de lo elegido y el oro de los premios). Es un icono adaptable: el
-   teléfono lo recorta con su forma (círculo, cuadrado redondeado…) y, desde Android 13, con los iconos con tema usa el de un color. Va en
-   vectores (`res/mipmap-anydpi/icono.xml` y sus capas en `res/drawable/`), nítido a cualquier tamaño.
-3. **El aviso fijo** mientras caza lleva la silueta del mismo escudo en la barra de estado (antes, la misma brújula). Los demás avisos siguen con
-   el suyo (la flecha de lo bajado, la «i» de los avisos).
-
-### Lo que no cambia, a propósito
-
-- **El paquete (`roidle.app`) y la firma:** para Android es la misma app y se instala encima de la de ahora, con las cuentas y los ajustes. Con otro
-  paquete, la instalada rechazaría la versión nueva («el APK es de otra app») y habría que instalarla aparte y poner las cuentas otra vez.
-- **El repositorio (`ro-idle-app`):** de ahí se actualiza la app, y la llave de GitHub del teléfono es solo para ese.
-- **Cómo se presenta al juego:** cada conexión sigue llevando `User-Agent: RoIdleApp/…`. El servidor del juego no nota el cambio.
-- **Los grupos «RO Idle Nombre»** que la app creó hasta la v1.267: los tuyos los siguen aceptando.
-
-### Comprobado
-
-- `NombreEIconoV321Test` (app, 4 pruebas, nueva):
-  - el nombre que muestra Android, con el paquete y la pantalla de siempre;
-  - el icono: el fondo cubre todo, y el dibujo y el de un color caben en el círculo de 66 dp que ningún teléfono recorta;
-  - el aviso fijo, con su nombre y su icono, y «Ubaldo se actualizó a la v…»;
-  - ningún texto de la app dice «RO Idle» (salvo los grupos de antes de la v1.268).
-
-  Con un texto viejo puesto a propósito, o con una punta del escudo fuera del círculo, avisan.
-- **El APK final**, armado en esta sesión: se llama Ubaldo, lleva el icono nuevo y tiene el mismo paquete y la misma firma que el publicado en
-  la v295 (comparado con ese APK).
-- `VersionesPublicadasTest`, con `ubaldo-vN.apk`: la app instalada toma el .apk de la publicación, se llame como se llame.
-- `ListaDeCuentasV261Test` y `AppRealTest`, con el nombre nuevo. Una lista copiada antes, con «RO Idle» arriba, se pega igual: esa línea no se lee.
-- **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas), la caza (21) y la app (151, con las capturas), todo bien.
-- **En «Pruebas»** ([50948185630](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50948185630), sobre `25994a2`): el núcleo, la
-  caza, la app, las capturas y el APK final, todo bien a la primera.

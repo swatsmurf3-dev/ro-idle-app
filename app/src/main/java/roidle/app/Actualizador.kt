@@ -308,7 +308,7 @@ object Actualizador {
                     estado = "Confirma en la ventana de Android la instalación de $v."
                 } else {
                     estado = "Lista $v: toca el aviso para instalarla (Android pide que lo confirmes)."
-                    notificar(c, AVISO_LISTA, "Ubaldo: $v lista", "Toca para instalarla: Android pide que lo confirmes.",
+                    notificar(c, AVISO_LISTA, "RO Idle: $v lista", "Toca para instalarla: Android pide que lo confirmes.",
                         PendingIntent.getActivity(c, AVISO_LISTA, confirmar, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 }
                 // Mientras espera tu confirmación no se vuelve a pasar sola.
@@ -321,7 +321,7 @@ object Actualizador {
                 val mensaje = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 estado = when (st) {
                     PackageInstaller.STATUS_FAILURE_ABORTED -> "Instalación cancelada; cuando quieras, toca «Actualizar»."
-                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android bloqueó la instalación: permite «Instalar apps desconocidas» para Ubaldo (o lo impide una política del teléfono)."
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android bloqueó la instalación: permite «Instalar apps desconocidas» para RO Idle (o lo impide una política del teléfono)."
                     PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
                         "Android no deja instalar $v encima de esta (otra firma u otra versión): bájala a mano desde Releases."
                     PackageInstaller.STATUS_FAILURE_STORAGE -> "No hay espacio para instalar $v: libera espacio y toca «Actualizar»."
@@ -377,7 +377,7 @@ object Actualizador {
                 false
             }
         }
-        notificar(c, AVISO_HECHA, "Ubaldo se actualizó a la v$version", if (conectada) "Se volvió a conectar sola." else "Toca para abrirla.",
+        notificar(c, AVISO_HECHA, "RO Idle se actualizó a la v$version", if (conectada) "Se volvió a conectar sola." else "Toca para abrirla.",
             PendingIntent.getActivity(c, AVISO_HECHA, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
     }
 

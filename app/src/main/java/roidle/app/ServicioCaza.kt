@@ -44,8 +44,8 @@ class ServicioCaza : Service(), LadoDeLaCaza {
             // Android la reinició sola con la app en segundo plano y (desde Android 12, sin la batería «sin restricciones») no deja
             // ponerla en primer plano: un aviso para volver a conectar en vez de que la app se cierre con error (v1.211).
             Registro.activo = false
-            Registro.anotar("Aviso: Ubaldo se detuvo")
-            avisar(Caza.AVISO_REINICIO, "Ubaldo se detuvo", "Android cerró la app y no la dejó volver a conectarse sola. Tócala para abrirla y toca «Conectar». " +
+            Registro.anotar("Aviso: RO Idle se detuvo")
+            avisar(Caza.AVISO_REINICIO, "RO Idle se detuvo", "Android cerró la app y no la dejó volver a conectarse sola. Tócala para abrirla y toca «Conectar». " +
                 "Para que vuelva sola, deja su batería «Sin restricciones».")
             stopSelf()
             return START_NOT_STICKY
@@ -86,8 +86,8 @@ class ServicioCaza : Service(), LadoDeLaCaza {
             this, 1, Intent(this, ServicioCaza::class.java).setAction(ACCION_DETENER), PendingIntent.FLAG_IMMUTABLE,
         )
         val n = Notification.Builder(this, CANAL)
-            .setSmallIcon(R.drawable.icono_aviso)
-            .setContentTitle("Ubaldo")
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setContentTitle("RO Idle")
             .setContentText(texto)
             .setOngoing(true)
             .setContentIntent(abrir)

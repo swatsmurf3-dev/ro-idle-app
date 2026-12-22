@@ -4,8 +4,8 @@ import org.json.JSONArray
 
 /**
  * Las versiones de la app publicadas en Releases del repositorio (v1.204), para que se actualice sola. Cada merge a main compila el APK
- * y lo publica con la etiqueta «vN» y el archivo «ubaldo-vN.apk» (hasta la v1.320, «ro-idle-vN.apk»; sirve cualquier .apk): N es el
- * número de la corrida, el mismo `versionCode` del APK (su nombre es «1.N»).
+ * y lo publica con la etiqueta «vN» y el archivo «ro-idle-vN.apk»: N es el número de la corrida, el mismo `versionCode` del APK (su
+ * nombre es «1.N»).
  */
 object VersionesPublicadas {
     /** Una versión publicada: su número, el id de su APK en GitHub (para bajarlo), el nombre y el tamaño del archivo. */

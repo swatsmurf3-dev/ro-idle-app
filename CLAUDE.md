@@ -1,4 +1,4 @@
-# Notas para Claude · Ubaldo (antes RO Idle)
+# Notas para Claude · RO Idle
 
 ## La información nueva del juego
 
@@ -56,14 +56,6 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 
 La herramienta que la arma: `herramientas/cliente-del-juego.py`. Desde una sesión también se puede bajar directo:
 `python3 herramientas/cliente-del-juego.py <carpeta-vacía> <carpeta-nueva>`.
-
-## El nombre de la app
-
-Desde la v1.321 la app se llama **Ubaldo** (antes, RO Idle): así va en todo lo que ve el jugador. `NombreEIconoV321Test` avisa si un texto
-vuelve a decir «RO Idle». Por dentro no cambia: el paquete `roidle.app` (con otro, Android la instala aparte, sin sus cuentas, y las
-instaladas dejan de actualizarse), `MainActivity` (el acceso directo del inicio), el repositorio `ro-idle-app` (de ahí se actualiza), cómo
-se presenta al juego (`RoIdleApp/…`, el User-Agent) y los grupos «RO Idle Nombre» de antes de la v1.268, que siguen sirviendo. El icono: la U
-como un escudo con una gema de oro (`app/src/main/res/mipmap-anydpi/icono.xml` y sus capas en `drawable/`; el del aviso fijo, `icono_aviso`).
 
 ## Los nombres del juego
 
