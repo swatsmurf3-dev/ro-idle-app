@@ -13942,6 +13942,8 @@ salen en las runas.
 - **La prueba:** `LosPlanesV323Test` (3 pruebas). Sin las correcciones fallaban las tres: 112.949 de EXP de más, «Incomún», y «SP máx.»
   donde va «SP máx. %».
 - **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.594 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51142330054](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51142330054), sobre `67dd09c`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
