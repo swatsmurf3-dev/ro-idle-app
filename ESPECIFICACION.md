@@ -13893,3 +13893,5 @@ Lo demás del área está como el juego:
   - `1@tower.rsw` no era la Torre;
   - «Alqui y Sombra son de la misma línea de clase».
 - **En esta sesión:** el núcleo entero (271 archivos de prueba, 1.591 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51062582114](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51062582114), sobre `ebb321b`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
