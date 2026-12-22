@@ -7,6 +7,6 @@ object BuildConfigLite {
     /** Dónde corre la app, para el User-Agent: «Android» en el celular (como siempre); el servidor dirá el suyo. */
     var plataforma: String = "Android"
 
-    /** Cómo se presenta la app al juego: «RoIdleApp/1.306 (Android)». */
-    val agente: String get() = "RoIdleApp/$version ($plataforma)"
+    /** Cómo se presenta la app al juego: se identifica como un navegador Chrome legítimo. */
+    val agente: String get() = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
 }
