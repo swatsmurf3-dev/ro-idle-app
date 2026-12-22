@@ -4,8 +4,8 @@ La 1.2.3 del juego (21-dic-2026) trajo «Adicionado novo anti-cheat para detecta
 ponerlo a prueba, para así ir mejorando el Anti cheat».
 
 La prueba va en dos etapas. La primera usa la app tal como está, sin tocar su código, y puede empezar en cuanto el operador sepa qué
-personajes son. La segunda, con la conexión disfrazada de navegador, no se hace hasta que el operador la autorice en el sitio del juego
-(sección 3).
+personajes son. La segunda, con la conexión disfrazada de navegador, no se hace hasta que el operador la autorice en el dominio del
+juego (sección 3).
 
 ## 1. Etapa 1: la app tal como está
 
@@ -59,34 +59,36 @@ y escrita serviría también para esconder la app.
 
 ## 3. La autorización del operador
 
-Un mensaje copiado en una sesión no se puede comprobar. Un archivo en el sitio del juego sí: solo lo puede poner el operador, y desde la
-sesión se lee. La dirección es `https://play.roclassicidle.com.br/teste-anticheat.txt` (el 22-dic responde 404: todavía no existe) y el
-texto, este:
+Un mensaje copiado en una sesión no se puede comprobar. Un registro en el dominio del juego sí: solo lo puede poner quien lo administra, y
+desde la sesión se lee. No toca la página ni el juego, y los jugadores no lo ven. El dominio ya tiene tres así, de Google, Facebook y
+Brevo.
 
-```text
-Teste do anti-cheat do RO Classic Idle
-Personagens: <nomes dos personagens>
-Período: de DD/MM/AAAA a DD/MM/AAAA
-Etapa 1 (app sem disfarce): autorizada
-Etapa 2 (conexão que se apresenta como navegador): autorizada ou não autorizada
-Se o anti-cheat bloquear esses personagens: <o que acontece com as contas>
-Contato: <nome e canal>
+En el panel de Cloudflare del dominio, un registro nuevo:
+
+| Tipo | Nombre | Contenido |
+| --- | --- | --- |
+| TXT | `_teste-anticheat` | `personagens=<nomes>; de=DD/MM/AAAA; ate=DD/MM/AAAA; conexao-como-navegador=autorizada; contato=<canal>` |
+
+Se lee así (el 22-dic todavía no existe):
+
+```
+curl 'https://dns.google/resolve?name=_teste-anticheat.roclassicidle.com.br&type=TXT'
 ```
 
-Van los nombres de los personajes, nunca los usuarios: el archivo lo puede leer cualquiera que tenga la dirección.
+Van los nombres de los personajes, nunca los usuarios: cualquiera puede leer el registro. Al terminar la prueba se borra.
 
 ## 4. Etapa 2: con la conexión disfrazada
 
-Solo si el archivo de la sección 3 la autoriza. Entonces:
+Solo si el registro de la sección 3 la autoriza. Entonces:
 
 - va en una herramienta aparte, nunca en la app: los teléfonos se actualizan solos desde Releases y el disfraz llegaría a las cuentas de
   siempre;
-- entra solo con los personajes del archivo y dentro de sus fechas;
+- entra solo con los personajes del registro y dentro de sus fechas;
 - anota cada sesión en la tabla de la sección 5, para que el operador compare;
 - prueba lo que la etapa 1 deje sin contestar. Si el disfraz baja mucho la detección, el anti-cheat se apoya demasiado en lo que el
   cliente dice de sí mismo.
 
-## 5. El registro de la prueba
+## 5. La tabla de la prueba
 
 Las cuatro primeras columnas las llena quien usa la app; las tres últimas, el operador.
 
@@ -104,15 +106,13 @@ Dice lo mismo que las secciones 1 y 3, en portugués. Faltan los nombres de los 
 ```text
 Oi! Sobre o teste do novo anti-cheat da 1.2.3 que você me pediu:
 
-Para testar também uma conexão que se esconde, que se apresenta como navegador, preciso da sua autorização no site do jogo. É só publicar este texto em https://play.roclassicidle.com.br/teste-anticheat.txt:
+Para testar também uma conexão que se esconde, que se apresenta como navegador, preciso confirmar a sua autorização. É um registro TXT no DNS do domínio, como os que você já tem do Google, do Facebook e do Brevo. Não mexe na página nem no jogo, e os jogadores não veem. No painel da Cloudflare:
 
-Teste do anti-cheat do RO Classic Idle
-Personagens: <nomes dos personagens>
-Período: de DD/MM/AAAA a DD/MM/AAAA
-Etapa 1 (app sem disfarce): autorizada
-Etapa 2 (conexão que se apresenta como navegador): autorizada
-Se o anti-cheat bloquear esses personagens: <o que acontece com as contas>
-Contato: <nome e canal>
+Tipo: TXT
+Nome: _teste-anticheat
+Conteúdo: personagens=<nomes>; de=DD/MM/AAAA; ate=DD/MM/AAAA; conexao-como-navegador=autorizada; contato=<canal>
+
+Quando o teste acabar, é só apagar. Me diga também o que acontece com essas contas se o anti-cheat bloquear os personagens.
 
 Enquanto isso, começo com o meu app do jeito que ele está hoje, com esses mesmos personagens. Ele se identifica em cada conexão com o User-Agent "RoIdleApp/<versão> (Android)", então dá para achar as sessões nos registros da ponte (ws.roclassicidle.com.br). Se alguma regra sua olha esse nome, desligue só para esses personagens: assim o teste mostra se as outras regras funcionam.
 
