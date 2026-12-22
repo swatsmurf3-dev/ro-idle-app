@@ -32,7 +32,9 @@ class CombateV313Test {
             assertEquals(elemento, b.elemento, "elemento de $id"); assertEquals(20, b.atk, "ATK de $id")
         }
         val tienda = assertNotNull(Municion.tienda("Revolver", datos))
-        assertTrue(esperadas.keys.all { it in tienda.items.keys }, "la tienda de balas (${tienda.nombre}) las vende")
+        // v1.319: desde la wiki del 21-dic (juego 1.2.3) la tienda de Flechas y Balas de Prontera ya no vende las de elemento: la app
+        // elige solo entre lo que vende la tienda, así que el Pistolero vuelve a comprar las de siempre.
+        assertTrue(esperadas.keys.none { it in tienda.items.keys }, "la tienda de balas (${tienda.nombre}) ya no las vende")
         // El Pistolero con la Bala de Fuego puesta: ATK 20 y fuego (antes, neutro y sin el ATK de la bala).
         val yo = Luchador.armar(50, Atributos(20, 30, 20, 1, 60, 10), 1500, emptyMap(),
             listOf(EnMochila(1, 13102, 4, 1, 0x02, 0), EnMochila(2, 13228, 10, 500, Municion.RANURA.toLong(), 0)), datos, "Gunslinger")

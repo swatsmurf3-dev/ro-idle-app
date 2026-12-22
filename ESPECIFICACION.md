@@ -13588,6 +13588,62 @@ sus estrellas; la marca del equipo del mapa antes de que el servidor confirme.
 - **En «Pruebas»** ([50876736916](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50876736916), sobre `dc8027e`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
 
+## La 1.2.3: los días perdidos de la Navidad y la tienda de balas (v1.319, 21-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 21-dic-2026 a las 15:52 UTC (cliente 2.0.0-20261221122313, wiki
+97b9d15f2d, motor contenido 283 sin cambios, código 5d7d21c79e, nota de parche 1.2.3). La v1.315 a la v1.318 las usa el PR de la
+revisión de errores.
+
+### Qué cambió en el juego (1.2.3)
+
+- **Navidad: los días perdidos, gratis.** Después de cerrar el contrato de hoy (y el extra, si hay uno abierto), la caza cuenta sola
+  para recuperar el día perdido más viejo, hasta 4 días gratis en el evento, con las Campanas de ese día. En el estado llegan en
+  `atrasados` (`recuperados`, `gratisMax` y `dias`, cada uno con `dia`, `estado`, `sinos`…) y, listos, se reclaman con
+  `resgatar {alvo: "atrasado", dia}` (`atrasadosDoRetrato` y `camposDoPremio` del cliente). El protocolo que ya usaba la app sigue igual.
+- **Temporada 2, Primavera de Alfheim** (desde el 21-dic a las 09:00): cajas nuevas por RO Cash, Pase de 28 días hasta el 18-ene y la
+  garantía de la caja 80 con una Legendaria que la cuenta no tenga. La app no paga: nada que hacer.
+- **MVP**: vuelve el aviso global de MVP vivo y hay un aviso 5 min antes de que nazca; en el Codex, «Ir a cazar» de los MVP queda siempre
+  libre y lleva al mapa (canal 1) sin decir si está vivo; la Plaza de MVP cambia sus MVP una vez por semana. La app no caza MVP de campo
+  por esos avisos ni lee si el jefe está vivo: no le cambia nada.
+- **El bot del juego**: Canto de Batalla (Paladín) funciona entero fuera de pelea; con «Preferir la habilidad que hace más daño» el bot
+  abre cada pelea con **Enlouquecedor** antes de las magias (el juego dice que en monstruos débiles tarda más: 30,4 s contra 23,2 s para 6
+  monstruos); **Eska** (Espiritualista) entra a la lista de habilidades del bot, apagada; y el bot deja un monstruo que se esconde.
+- **Visuales de los Paquetes de Navidad** pasan por el almacén de la cuenta y el de la Familia; entra la **Gorra del 1.er Mes de RO
+  Classic Idle** (9004100), solo visual.
+- **Seguridad**: «Adicionado novo anti-cheat para detectar automações».
+- **La wiki**: la tienda de Flechas y Balas de Prontera ya no vende las cinco balas de elemento (Fuego, Relámpago, hielo, Venenosa y
+  cegadora) y la de Comida de Mascota ya no vende la Flor Vital Azul ni la Gema de Llamas; la wiki cuenta 1.815 objetos (antes 1.821) y 279
+  mapas (antes 287). La traducción: 30 textos y 5 modelos nuevos.
+
+### Qué cambia en la app
+
+- **Los días recuperados de la Navidad se reclaman solos** (`NatalDeLutie`): lo listo de `atrasados.dias` (`estado: "pronta"`, con
+  Campanas, un día de verdad y que no sea hoy, sin repetir) entra con lo demás como `atrasado` con su día, del más nuevo al más viejo y,
+  el mismo día, después del contrato de ese día, como el cliente. En Actividad: «Navidad: reclamo el día recuperado 18/12 (350
+  Campanas).».
+- **Las balas de elemento**: la app elige la munición solo entre lo que vende la tienda (`Municion.elegir`), así que con la tienda nueva el
+  Pistolero vuelve a comprar las balas de siempre. `CombateV313Test` fija ahora que la tienda ya no las vende.
+- `juego.json` con la Gorra del 1.er Mes y las dos tiendas al día; `catalogo-es.json` con la traducción nueva y los casos de
+  `CatalogoOficialV242Test` rehechos; `tiers-de-builds.json` rehecho por `adaptar.py --aplicar` (cambiaron los datos).
+
+### Lo que queda para Angel
+
+- **El anti-trampas nuevo** («para detectar automações»): la nota no dice qué mira. La app maneja el bot del propio juego y manda los
+  mismos pedidos que el cliente, pero conviene vigilar si alguna cuenta recibe un aviso o un bloqueo.
+- **Propuesta: Enlouquecedor.** La app enciende «Preferir la habilidad que hace más daño» con dos o más ataques (`Roles`). Desde la 1.2.3
+  eso hace que el Erudito abra cada pelea con Enlouquecedor, y el juego dice que con monstruos débiles caza más lento. Se podría dejar
+  apagada esa opción para quien tenga Enlouquecedor y cace monstruos débiles. No lo hace todavía.
+- Eska queda apagada en el bot del juego y la app no la usa.
+
+### Comprobado
+
+- `NatalAtrasadosV319Test` (núcleo, 2 pruebas): los días recuperados listos, del más nuevo al más viejo y después del contrato del mismo
+  día (sin los que siguen cazando, los sin Campanas, los repetidos, el de hoy ni un día que no existe); el pedido con `alvo: "atrasado"` y
+  el día.
+- `CombateV313Test`: la tienda de balas ya no vende las de elemento.
+- El núcleo y la caza en la sesión (`adaptar.py --pruebas`): 263 clases de prueba, 1.572 pruebas; fallaba solo la de la tienda de balas,
+  corregida; después, las de la Navidad, el combate y los tiers, bien.
+
 ## La revisión de errores: la economía (v1.320, 22-dic-2026)
 
 La corrida de las 00:26 UTC del 22-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 8 de la rotación,
