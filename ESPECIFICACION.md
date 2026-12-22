@@ -13648,3 +13648,5 @@ recetas), los fragmentos de catalizador y el `Fragmentador`.
 - **`DespensaCasiLlenaV320Test`** (núcleo, 2 pruebas, nueva): con 3 o 9 lugares no guarda; con 10, 50 o más, lo que entra.
 - **Antes de las correcciones** fallan las tres de la forja (la ficha llegaba null) y la primera de la Despensa («expected:<0> but was:<3>»).
 - **En esta sesión:** el núcleo entero (268 archivos de prueba, 1.578 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([50939447229](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50939447229), sobre `dfeeb5c`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
