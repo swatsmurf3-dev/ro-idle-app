@@ -13372,3 +13372,37 @@ Adaptación de la sesión automática a la copia del cliente del 22-dic-2026 a l
   `AdaptacionV273Test` (motor 287).
 - `ActuacionesTest`: el Espíritu de Asesino suma 75 % a Impacto Sónico, y solo si se lo pone un Espiritualista.
 - El núcleo y la caza en la sesión, bien. Los tiers de las builds, calculados otra vez con el Espíritu de Asesino nuevo, salen iguales.
+
+## El Taller de la Navidad: los regalos se fabrican solos (v1.326, 22-dic-2026)
+
+Angel: «Sí, haz lo del Taller».
+
+### Cómo es en el juego
+
+- Cazando se recuperan los materiales del evento (Papel de Regalo, Lazo de Regalo, Calcetín Agujereado y Cristal Cantor). Son contadores de
+  la cuenta (`materiais` del estado), no objetos de la mochila.
+- Desde la fase 2 y con el evento activo, la **Fábrica de Regalos** los convierte en **Regalos Restaurados** (el contador `presente`). La
+  receta llega en el bloque `fabrica` (`receitas`: `custo`, `produz`, `maximo`) y se pide con `fabricar {chave: "presente-restaurado",
+  quantidade}`. No cuesta zeny, Campanas ni RO Cash.
+- Los regalos cuentan para las metas de la semana («Fabrica N Regalos Restaurados») y desde el 25-dic se entregan al Árbol de Lutie. En el
+  cliente, los materiales no sirven para otra cosa.
+
+### Qué hace la app
+
+- Con la Fábrica abierta (`fase: "ativo"`, `etapa` 2 o más y `versoes.fabrica`), pide la receta, y otra vez si cambia de versión.
+- Con cada estado (cada 30 min) fabrica todos los que alcancen, sin pasar del máximo del servidor: el «Fabricar tudo» del cliente. Un pedido
+  a la vez. La meta de la semana, cumplida, ya la reclamaba.
+- Si el servidor no quiere, espera 30 min; con la Fábrica en pausa, 6 h. Si la receta pide algo que no es un material del evento, no fabrica.
+- En Actividad: «Navidad: fabrico 4 Regalos Restaurados en la Fábrica de Regalos (12 Papel de Regalo, …).», «Navidad: fabriqué 4 Regalos
+  Restaurados (la cuenta tiene 4).» o «Navidad: no pude fabricar …».
+
+### Lo que queda
+
+- Comprobar en vivo que fabrica: el protocolo sale del cliente.
+- El Árbol de Lutie (desde el 25-dic): el cliente de hoy todavía no trae cómo se entregan los regalos.
+
+### Comprobado
+
+- `FabricaDeRegalosV326Test` (núcleo, 5 pruebas): la receta se pide una vez; fabrica lo que alcanza y lo dice; el máximo y el material que
+  falta; cerrada, nada; una receta que no entiende, nada; el rechazo, la pausa y la receta nueva.
+- El núcleo (1.557 pruebas) y la caza (21) en la sesión, todas bien.

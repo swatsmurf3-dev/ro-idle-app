@@ -34,6 +34,13 @@ object NatalDeLutie {
     val FASES_ABIERTAS = setOf("ativo", "so-resgate")
     /** El mineral de refino de la Tienda de Campanas: el Oridecon y el Elunium de la Cuenta (y sus paquetes, y los comunes). */
     val MINERALES = setOf(984, 985, 9000124, 9000125, 9000126, 9000127, 9000128, 9000129)
+    /** La receta de la Fábrica de Regalos (`eNe` del cliente) y el contador donde quedan los hechos (`uR`). */
+    const val REGALO = "presente-restaurado"
+    const val REGALOS = "presente"
+    /** Los materiales del evento (`LL` del cliente), con su nombre en el juego. Son contadores de la cuenta, no objetos de la mochila. */
+    val MATERIALES = linkedMapOf("papel" to "Papel de Regalo", "laco" to "Lazo de Regalo", "meia" to "Calcetín Agujereado", "cristal" to "Cristal Cantor")
+    /** Desde qué fase del evento abre la Fábrica (`VF` del cliente). */
+    const val ETAPA_DE_LA_FABRICA = 2
     private const val BRASILIA_MS = -3 * 3_600_000L
     private const val DIA_MS = 86_400_000L
     private const val LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
@@ -46,6 +53,13 @@ object NatalDeLutie {
 
     fun pedirEstado(conColeccion: Boolean = false): ByteArray =
         pedido(JSONObject().put("acao", "estado").apply { if (conColeccion) put("blocos", org.json.JSONArray().put("colecao")) })
+
+    /** El estado con la receta de la Fábrica de Regalos. */
+    fun pedirFabrica(): ByteArray = pedido(JSONObject().put("acao", "estado").put("blocos", org.json.JSONArray().put("fabrica")))
+
+    /** Fabricar [cantidad] Regalos Restaurados (`fabricar` del cliente): gasta solo materiales del evento. */
+    fun fabricar(cantidad: Int, pedido: String): ByteArray =
+        pedido(JSONObject().put("acao", "fabricar").put("pedido", pedido).put("chave", REGALO).put("quantidade", cantidad))
 
     fun reclamar(premio: Premio, pedido: String): ByteArray =
         pedido(JSONObject().put("acao", "resgatar").put("pedido", pedido).put("alvo", premio.alvo).apply { premio.dia?.let { put("dia", it) } })
@@ -96,8 +110,20 @@ object NatalDeLutie {
 
     data class Estado(val fase: String, val campanas: Int?, val premios: List<Premio>, val respuesta: Respuesta?,
                       /** `partes.loja.ligada` false (`lojaEmPausa` del cliente): no se compra nada, ni en la Colección. */
-                      val tiendaEnPausa: Boolean = false) : Mensaje {
+                      val tiendaEnPausa: Boolean = false,
+                      /** Los materiales y los Regalos Restaurados de la cuenta (`materiais`), y la fase del evento, de 1 a 4 (`etapa`). */
+                      val materiales: Map<String, Int> = emptyMap(), val etapa: Int = 1,
+                      /** La versión de la receta de la Fábrica (`versoes.fabrica`); null = el servidor no la ofrece. */
+                      val versionDeLaFabrica: String? = null) : Mensaje {
         val abierto get() = fase in FASES_ABIERTAS
+        /** La Fábrica solo trabaja con el evento activo (con `so-resgate` está cerrada) y desde su fase. */
+        val fabricaAbierta get() = fase == "ativo" && etapa >= ETAPA_DE_LA_FABRICA && versionDeLaFabrica != null
+    }
+
+    /** La receta de la Fábrica (`receitaDoBloco` del cliente): lo que gasta y da cada una, y cuántas deja hacer el servidor. */
+    data class Fabrica(val costo: Map<String, Int>, val da: Int, val maximo: Int) : Mensaje {
+        /** Cuántas salen con [tengo] (`vistaDaFabrica` del cliente). */
+        fun alcanza(tengo: Map<String, Int>): Int = minOf(maximo, costo.minOf { (k, n) -> (tengo[k] ?: 0) / n }).coerceAtLeast(0)
     }
 
     data class Coleccion(val objetos: List<Objeto>, val tienda: List<Oferta> = emptyList(), val galleta: Galleta? = null) : Mensaje
@@ -111,12 +137,19 @@ object NatalDeLutie {
     fun leer(o: JSONObject): Mensaje? {
         if (!esDelNatal(o)) return null
         return when (o.optString("tipo")) {
-            "bloco" -> if (o.optString("bloco") != "colecao") null else Coleccion(objetos(o), tienda(o), galleta(o))
+            "bloco" -> when (o.optString("bloco")) {
+                "colecao" -> Coleccion(objetos(o), tienda(o), galleta(o))
+                "fabrica" -> fabrica(o)
+                else -> null
+            }
             "estado" -> {
                 val fase = o.optString("fase").ifEmpty { "ativo" }
                 val r = o.optJSONObject("r")?.let { Respuesta(it.optString("pedido"), it.optBoolean("ok"), it.optString("codigo"), it.optString("texto")) }
                 Estado(fase, if (o.has("sinos") && !o.isNull("sinos")) o.optInt("sinos") else null, if (fase in FASES_ABIERTAS) premios(o) else emptyList(), r,
-                    tiendaEnPausa = o.optJSONObject("partes")?.optJSONObject("loja")?.opt("ligada") == false)
+                    tiendaEnPausa = o.optJSONObject("partes")?.optJSONObject("loja")?.opt("ligada") == false,
+                    materiales = o.optJSONObject("materiais")?.let { m -> (MATERIALES.keys + REGALOS).associateWith { sinDecimales(m.opt(it)) } } ?: emptyMap(),
+                    etapa = entero(o.opt("etapa")).coerceIn(1, 4),
+                    versionDeLaFabrica = o.optJSONObject("versoes")?.opt("fabrica")?.takeIf { it != JSONObject.NULL }?.toString())
             }
             else -> null
         }
@@ -136,6 +169,23 @@ object NatalDeLutie {
     private fun entero(v: Any?): Int {
         val d = when (v) { is Number -> v.toDouble(); is String -> v.trim().toDoubleOrNull() ?: 0.0; is Boolean -> if (v) 1.0 else 0.0; else -> 0.0 }
         return if (d.isFinite()) Math.round(d).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt() else 0
+    }
+
+    /** `inteiroOuZero` del cliente: como [entero], pero sin redondear hacia arriba (medio material no es uno). */
+    private fun sinDecimales(v: Any?): Int {
+        val d = when (v) { is Number -> v.toDouble(); is String -> v.trim().toDoubleOrNull() ?: 0.0; else -> 0.0 }
+        return if (d.isFinite() && d > 0) Math.floor(d).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt() else 0
+    }
+
+    /** Null si no trae la receta del regalo o pide algo que no es un material del evento: ahí el cliente tampoco deja fabricar. */
+    private fun fabrica(o: JSONObject): Fabrica? {
+        val a = o.optJSONArray("receitas") ?: return null
+        val x = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("chave") == REGALO } ?: return null
+        val c = x.optJSONObject("custo") ?: return null
+        val costo = c.keys().asSequence().associateWith { sinDecimales(c.opt(it)) }
+        val da = sinDecimales(x.optJSONObject("produz")?.opt(REGALOS))
+        return if (costo.isEmpty() || da == 0 || costo.any { (k, n) -> k !in MATERIALES || n == 0 }) null
+        else Fabrica(costo, da, sinDecimales(x.opt("maximo")))
     }
 
     private fun texto(v: Any?): String? = (v as? String)?.takeIf { it.isNotBlank() }
@@ -224,6 +274,10 @@ object NatalDeLutie {
  * Con la tienda en pausa no se compra nada. Lo rechazado se deja: lo que ya es suyo, no se vende o llegó a su límite del evento, para
  * siempre; la Galleta que llegó a las de hoy, hasta la medianoche de Brasilia; lo trabado o en pausa, 6 h; sin Campanas, hasta que cambie
  * el saldo; lo demás (el correo lleno…), 30 min.
+ *
+ * La Fábrica de Regalos (v1.326, Angel: «haz lo del Taller»): con el evento activo y desde la fase 2, pide la receta y hace todos los
+ * Regalos Restaurados que alcancen, un pedido a la vez. Gasta solo materiales del evento, que no sirven para otra cosa; los regalos cuentan
+ * para la meta de la semana y, desde el 25-dic, para el Árbol de Lutie.
  */
 class CampanasDeLutie(private val azar: Random = Random.Default) {
     /** Lo último que hizo, en palabras (para el diagnóstico, que lo lee desde otro hilo). */
@@ -247,6 +301,15 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
     /** El saldo con que se dijo que se guardan las Campanas para el mineral (para decirlo una vez por saldo). */
     private var guardandoCon: Int? = null
 
+    /** La Fábrica de Regalos: la receta y su versión, cuándo se pidió, lo que hay para gastar y desde cuándo se puede volver a fabricar. */
+    private var receta: NatalDeLutie.Fabrica? = null
+    private var versionDeLaReceta: String? = null
+    private var versionPedida: String? = null
+    private var recetaPedidaEn = NUNCA
+    private var materiales: Map<String, Int> = emptyMap()
+    private var fabricaAbierta = false
+    private var fabricaNoAntes = NUNCA
+
     fun tocaPedir(ahora: Long) = ahora - estadoPedidoEn >= CADA_MS
     fun pedido(ahora: Long) { estadoPedidoEn = ahora }
 
@@ -257,6 +320,8 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
         val pedidos = ArrayList<ByteArray>(); val lineas = ArrayList<String>()
         abierto = e.abierto
         tiendaEnPausa = e.tiendaEnPausa
+        materiales = e.materiales
+        fabricaAbierta = e.fabricaAbierta
         e.respuesta?.let { r -> enCurso.remove(r.pedido)?.let { p -> alResponder(p, r, ahora, lineas) } }
         if (e.campanas != null) campanas = e.campanas
         if (!e.abierto) return Paso(pedidos, lineas)
@@ -276,8 +341,41 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
             coleccionPedidaEn = ahora
             pedidos += NatalDeLutie.pedirEstado(conColeccion = true)
         }
+        // La Fábrica: la receta (si es otra versión, o si no llegó, cada 30 min) y, con ella, lo que alcance.
+        if (fabricaAbierta && e.versionDeLaFabrica != versionDeLaReceta) {
+            receta = null
+            if (versionPedida != e.versionDeLaFabrica || ahora - recetaPedidaEn >= CADA_MS) {
+                versionPedida = e.versionDeLaFabrica; recetaPedidaEn = ahora
+                pedidos += NatalDeLutie.pedirFabrica()
+            }
+        } else fabricar(ahora).let { pedidos += it.pedidos; lineas += it.lineas }
         return Paso(pedidos, lineas)
     }
+
+    /** Llegó la receta de la Fábrica de Regalos. */
+    fun alFabrica(f: NatalDeLutie.Fabrica, ahora: Long): Paso {
+        receta = f; versionDeLaReceta = versionPedida
+        return fabricar(ahora)
+    }
+
+    private fun fabricar(ahora: Long): Paso {
+        val nada = Paso(emptyList(), emptyList())
+        val f = receta ?: return nada
+        if (!fabricaAbierta || ahora < fabricaNoAntes) return nada
+        val n = f.alcanza(materiales)
+        if (n <= 0) return nada
+        // Hasta que conteste (o 10 s, como el cliente) no se manda otro: el saldo de materiales todavía es el de antes.
+        fabricaNoAntes = ahora + SOLTURA_MS
+        val pedido = NatalDeLutie.nuevoPedido(azar)
+        val que = regalos(n * f.da)
+        enCurso[pedido] = Pedido(FABRICA, que)
+        val gasto = NatalDeLutie.MATERIALES.filterKeys { it in f.costo }.map { (k, nombre) -> "${f.costo.getValue(k) * n} $nombre" }.joinToString(", ")
+        val linea = "Navidad: fabrico $que en la Fábrica de Regalos ($gasto)."
+        ultimo = linea
+        return Paso(listOf(NatalDeLutie.fabricar(n, pedido)), listOf(linea))
+    }
+
+    private fun regalos(n: Int) = if (n == 1) "1 Regalo Restaurado" else "$n Regalos Restaurados"
 
     /**
      * Llegó la Colección (con la Tienda de Campanas): compra lo primero del orden que alcance. [galletas]: las Galletas de jengibre sin comer
@@ -334,6 +432,13 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
             if (!r.ok) lineas += "Navidad: no pude reclamar ${p.nombre}${porque(r, p)}."
             return
         }
+        if (p.que == FABRICA) {
+            // El estado que trae la respuesta ya tiene los materiales gastados; aun así, el siguiente espera al otro estado.
+            fabricaNoAntes = ahora + if (r.ok) SOLTURA_MS else if (r.codigo == "parte-desligada") 6 * 3_600_000L else CADA_MS
+            lineas += (if (r.ok) "Navidad: fabriqué ${p.nombre} (la cuenta tiene ${materiales[NatalDeLutie.REGALOS] ?: 0})."
+                else "Navidad: no pude fabricar ${p.nombre}${porque(r, p)}.").also { ultimo = it }
+            return
+        }
         canjeEnCursoDesde = NUNCA
         if (r.ok) {
             lineas += (if (p.tienda) "Navidad: compré ${p.nombre}; llega por el correo." else "Navidad: ${p.nombre} es tuyo; llega por el correo.").also { ultimo = it }
@@ -359,7 +464,7 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
             "sem-sinos" -> "faltan Campanas"
             "correio-cheio" -> "el correo está lleno"
             "ocupado" -> "el servidor está ocupado"
-            "parte-desligada" -> "la tienda está en pausa"
+            "parte-desligada" -> if (p.que == FABRICA) "la Fábrica está en pausa" else "la tienda está en pausa"
             "teto" -> if (p.galleta) "ya compré las de hoy" else if (p.tienda) "ya compré todas las del evento" else Recogidas.comoEnElJuego(r.texto).ifBlank { r.codigo }
             else -> Recogidas.comoEnElJuego(r.texto).ifBlank { r.codigo }
         }
@@ -369,6 +474,8 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
     companion object {
         private const val NUNCA = Long.MIN_VALUE / 4
         private const val HASTA_QUE_CAMBIE = Long.MIN_VALUE
+        /** El [Pedido.que] de la Fábrica (ninguna clave de la Colección se llama así). */
+        private const val FABRICA = "fábrica"
         const val CADA_MS = 30 * 60_000L
         const val REPETIR_MS = 120_000L
         /** Lo que espera una respuesta antes de volver a intentar (`Zje` y `gMe` del cliente: 10 s). */
