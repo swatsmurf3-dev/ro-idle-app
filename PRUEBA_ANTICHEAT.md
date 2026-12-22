@@ -21,7 +21,7 @@ Eso contesta dos preguntas sin disfrazar nada:
 
 Lo que esta etapa no prueba es si el anti-cheat aguanta a alguien que se esconde. Eso es la etapa 2.
 
-Ojo: esa búsqueda muestra todas las cuentas que usan la app, no solo las de la prueba.
+Ojo: buscar `RoIdleApp/` en los registros muestra todas las cuentas que usan la app, no solo las de la prueba.
 
 Para que sirva, la app tiene que seguir presentándose con su nombre; lo fija `RedOkHttpTest`. La rama `claude/funny-knuth-qa9gfs`
 (`6882a35`, 22-dic) lo cambia por el de un Chrome y por eso falla esa prueba. No está en `main` ni publicada: no mergearla.
