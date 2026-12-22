@@ -1827,7 +1827,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (!encender) return "Ya no se instala sola: cuando haya una versión nueva, aquí sale «Actualizar a v…»."
         if (!Actualizador.conLlave(act)) { act.dialogoLlaveGitHub(); return "Para ver las versiones nuevas falta la llave de GitHub." }
         Actualizador.buscar(act, aMano = true)
-        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle: así se instala sola."
+        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para Ubaldo: así se instala sola."
         return if (android.os.Build.VERSION.SDK_INT >= 31) "Se actualiza sola: busca cada 3 h y se instala cuando nadie está comprando, en la forja " +
             "ni en una plaza, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
             else "Se actualiza sola, pero en este Android cada instalación pide que la confirmes: te aviso con una notificación."
@@ -1843,7 +1843,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun instalarActualizacion(): String? {
         val v = Actualizador.nueva ?: return "No hay una versión nueva: toca «Buscar ahora»."
         if (Actualizador.ocupada) return "Un momento: todavía la estoy bajando."
-        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle y vuelve a tocar «Actualizar a v${v.nombre}»."
+        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para Ubaldo y vuelve a tocar «Actualizar a v${v.nombre}»."
         Actualizador.instalar(act, aMano = true)
         refrescarYa()
         return "Instalando la v${v.nombre}: la app se cierra un momento" + (if (Registro.activo) " y se vuelve a conectar sola." else "; después ábrela de nuevo.")
@@ -1943,7 +1943,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun copiarRegistro(): String? {
         val pp = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        pp.setPrimaryClip(ClipData.newPlainText("RO Idle", deUnVistazo() + Registro.todo()))
+        pp.setPrimaryClip(ClipData.newPlainText("Ubaldo", deUnVistazo() + Registro.todo()))
         return "Copiado. Pégalo en el chat."
     }
 

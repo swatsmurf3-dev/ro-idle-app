@@ -1386,7 +1386,7 @@ class MainActivity : ComponentActivity() {
         val acc = k.fila(8)
         k.poner(acc, k.botonLinea("Copiar diagnóstico", alto = 44) {
             val pp = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            pp.setPrimaryClip(ClipData.newPlainText("RO Idle diagnóstico", Registro.todo(detallado = true)))
+            pp.setPrimaryClip(ClipData.newPlainText("Ubaldo diagnóstico", Registro.todo(detallado = true)))
             aviso("Diagnóstico técnico copiado.")
         }, peso = 1f)
         k.poner(acc, k.botonLinea("Motor matemático", alto = 44) { startActivity(Intent(this, MotorWikiActivity::class.java)) }, peso = 1f)
@@ -1493,7 +1493,7 @@ class MainActivity : ComponentActivity() {
         val col = k.columna(8).apply { setPadding(k.dp(20), k.dp(8), k.dp(20), 0) }
         k.poner(col, k.texto("El repositorio de la app es privado: para ver las versiones nuevas hace falta una llave de GitHub de solo " +
             "lectura. Se guarda cifrada en el teléfono y solo viaja a GitHub.", Hud.TENUE, 12.5f))
-        k.poner(col, k.texto("En GitHub (con tu cuenta, la dueña del repositorio): «Abrir GitHub» › Token name: RO Idle › Expiration: la " +
+        k.poner(col, k.texto("En GitHub (con tu cuenta, la dueña del repositorio): «Abrir GitHub» › Token name: Ubaldo › Expiration: la " +
             "más larga › Repository access: «Only select repositories» › ${Actualizador.REPO.substringAfter('/')} › Permissions › Contents: " +
             "«Read-only» › Generate token. Copia la llave (empieza con github_pat_) y pégala aquí.", Hud.TINTA, 12.5f))
         val campo = k.campo("github_pat_…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
@@ -1513,9 +1513,9 @@ class MainActivity : ComponentActivity() {
                 else -> {
                     dialogo.dismiss()
                     Actualizador.guardarLlave(this, llave)
-                    // Para que después se instale sin preguntar: «Instalar apps desconocidas» para RO Idle, una vez.
+                    // Para que después se instale sin preguntar: «Instalar apps desconocidas» para Ubaldo, una vez.
                     val pidio = Preferencias.actualizarSola(this) && pedirPermisoDeInstalar()
-                    aviso(if (pidio) "Llave guardada. Ahora permite «Instalar apps desconocidas» para RO Idle: así se actualiza sola."
+                    aviso(if (pidio) "Llave guardada. Ahora permite «Instalar apps desconocidas» para Ubaldo: así se actualiza sola."
                         else "Llave guardada: busco la versión nueva (míralo en Ajustes › App).")
                     repintar()
                 }
@@ -1524,13 +1524,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * «Instalar apps desconocidas» para RO Idle (una vez): sin ese permiso Android no deja que la app se instale su versión nueva. Si
+     * «Instalar apps desconocidas» para Ubaldo (una vez): sin ese permiso Android no deja que la app se instale su versión nueva. Si
      * falta, abre la pantalla de Android donde se da y devuelve true.
      */
     internal fun pedirPermisoDeInstalar(): Boolean {
         if (packageManager.canRequestPackageInstalls()) return false
         try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
-        catch (e: Exception) { aviso("Ábrelo a mano: Ajustes › Apps › RO Idle › Instalar apps desconocidas.") }
+        catch (e: Exception) { aviso("Ábrelo a mano: Ajustes › Apps › Ubaldo › Instalar apps desconocidas.") }
         return true
     }
 

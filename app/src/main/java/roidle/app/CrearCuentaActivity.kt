@@ -63,7 +63,7 @@ class CrearCuentaActivity : Activity() {
         if (cuenta != null) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt() }
         val volver = TextView(this).apply {
-            text = "‹  Volver a RO Idle"
+            text = "‹  Volver a Ubaldo"
             setTextColor(Color.rgb(0xE8, 0xBE, 0x6A)); textSize = 16f
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16f), 0, dp(16f), 0)

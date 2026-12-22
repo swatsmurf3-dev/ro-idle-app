@@ -165,7 +165,7 @@ fun BotonDesconectar(v: VistaApp, control: ControlUi, nav: EstadoNav) {
             nav.aviso.mostrar(control.desconectar())
         }
     }
-    if (v.version.isNotBlank()) Centrado { Texto("RO Idle · v${v.version}", letra(12f, 500, c.apagado), lineas = 1) }
+    if (v.version.isNotBlank()) Centrado { Texto("Ubaldo · v${v.version}", letra(12f, 500, c.apagado), lineas = 1) }
 }
 
 /**
@@ -183,7 +183,7 @@ fun Actualizaciones(v: VistaApp, control: ControlUi, nav: EstadoNav) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icono(if (u.nueva != null) "arrow-up" else "refresh-cw", if (u.nueva != null) c.verde else c.tinta2, 21f)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Texto(if (u.nueva != null) "Hay una nueva: v${u.nueva}" else "RO Idle" + (if (v.version.isNotBlank()) " v${v.version}" else ""),
+                    Texto(if (u.nueva != null) "Hay una nueva: v${u.nueva}" else "Ubaldo" + (if (v.version.isNotBlank()) " v${v.version}" else ""),
                         letra(15f, 600, if (u.nueva != null) c.verde else c.tinta), lineas = 1)
                     if (u.estado.isNotBlank()) Texto(u.estado, letra(12f, 500, c.tinta3, alto = 1.35f))
                 }

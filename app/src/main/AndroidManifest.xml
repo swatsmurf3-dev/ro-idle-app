@@ -15,8 +15,8 @@
         android:name=".AppRoIdle"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/reglas_de_copia"
-        android:icon="@android:drawable/ic_menu_compass"
-        android:label="RO Idle"
+        android:icon="@mipmap/icono"
+        android:label="Ubaldo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 

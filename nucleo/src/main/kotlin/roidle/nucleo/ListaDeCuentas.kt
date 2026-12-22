@@ -55,7 +55,7 @@ object ListaDeCuentas {
      * y, si la creó la app, su correo, su nombre, su teléfono y el día.
      */
     fun lista(cuentas: List<Fila>, hoy: Long = 0L, zona: ZoneId = ZoneId.systemDefault()): String = buildString {
-        append("RO Idle · ").append(if (cuentas.size == 1) "1 cuenta" else "${cuentas.size} cuentas")
+        append("Ubaldo · ").append(if (cuentas.size == 1) "1 cuenta" else "${cuentas.size} cuentas")
         if (hoy > 0L) append(" · copiadas el ").append(dia(hoy, zona))
         cuentas.forEachIndexed { i, f ->
             append("\n\n").append(i + 1).append('.')

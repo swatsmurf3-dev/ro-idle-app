@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class VersionesPublicadasTest {
-    private fun release(tag: String, apk: String? = "ro-idle-$tag.apk", id: Long = 900L, draft: Boolean = false, pre: Boolean = false,
+    private fun release(tag: String, apk: String? = "ubaldo-$tag.apk", id: Long = 900L, draft: Boolean = false, pre: Boolean = false,
         estado: String = "uploaded") =
         """{"tag_name":"$tag","draft":$draft,"prerelease":$pre,"assets":[""" +
             (if (apk == null) "" else """{"id":$id,"name":"$apk","size":10463663,"state":"$estado"}""") + "]}"
@@ -25,7 +25,7 @@ class VersionesPublicadasTest {
         val v = VersionesPublicadas.masNueva(json, 203)!!
         assertEquals(205, v.numero)
         assertEquals(5L, v.apkId)
-        assertEquals("ro-idle-v205.apk", v.archivo)
+        assertEquals("ubaldo-v205.apk", v.archivo)
         assertEquals(10463663L, v.tamano)
         assertEquals("1.205", v.nombre)
         // Ya instalada la última: nada que hacer.

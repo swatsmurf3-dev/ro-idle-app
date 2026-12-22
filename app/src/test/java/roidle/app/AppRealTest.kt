@@ -1695,7 +1695,7 @@ class AppRealTest {
             assertEquals("Copiadas tus 5 cuentas en lista: pégalas en tus notas.", ctl.copiarCuentas(tabla = false))
             assertTrue(sensible())
             val lista = copiado()
-            assertTrue(lista, lista.startsWith("RO Idle · 5 cuentas · copiadas el "))
+            assertTrue(lista, lista.startsWith("Ubaldo · 5 cuentas · copiadas el "))
             val bloques = lista.split("\n\n").drop(1)
             assertEquals(listOf("1. Cuenta 1 · Grupo 1", "2. Cuenta 2 · Grupo 1", "3. Cuenta 4 · Grupo 1", "4. Falta su personaje", "5. En el perfil «Noche»"),
                 bloques.map { it.lines().first() })

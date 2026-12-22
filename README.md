@@ -1,7 +1,7 @@
-# RO Idle App
+# Ubaldo
 
-App Android que mantiene conectado un personaje de RO Classic Idle con la pantalla apagada, para que
-el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dónde va:
+App Android (antes «RO Idle») que mantiene conectado un personaje de RO Classic Idle con la pantalla
+apagada, para que el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dónde va:
 [`ESPECIFICACION.md`](ESPECIFICACION.md).
 
 > Los Términos de Uso del juego prohíben herramientas que automaticen más allá de lo que el juego

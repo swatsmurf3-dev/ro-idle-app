@@ -118,13 +118,13 @@ jobs:
         run: keytool -list -v -keystore app/debug.keystore -storepass android | grep SHA256
 
       - name: Ponerle nombre al APK
-        run: cp app/build/outputs/apk/release/app-release.apk "ro-idle-v${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "ubaldo-v${{ github.run_number }}.apk"
 
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: RO Idle v${{ github.run_number }}
+          name: Ubaldo v${{ github.run_number }}
           body: "Compilado del commit ${{ github.sha }}."
-          files: ro-idle-v${{ github.run_number }}.apk
+          files: ubaldo-v${{ github.run_number }}.apk
       # v1.297: ya no se guarda además como artefacto: está en Releases (que no gasta el almacenamiento gratis de 500 MB).

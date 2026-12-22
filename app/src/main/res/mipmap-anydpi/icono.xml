@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  El icono de la app (v1.321; antes, la brújula de Android): la U de Ubaldo como un escudo, con una gema de oro. Es adaptable: el
+  teléfono lo recorta con su forma (círculo, cuadrado redondeado…) y desde Android 13, con los iconos con tema, usa el de un color.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icono_fondo" />
+    <foreground android:drawable="@drawable/icono_frente" />
+    <monochrome android:drawable="@drawable/icono_mono" />
+</adaptive-icon>

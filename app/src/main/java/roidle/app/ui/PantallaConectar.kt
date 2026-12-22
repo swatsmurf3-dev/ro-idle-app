@@ -97,7 +97,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                 }
             }
             Column(Modifier.padding(top = 18.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                TituloOrnamental("RO Idle", 32f)
+                TituloOrnamental("Ubaldo", 32f)
                 Texto(if (t == null) "Conecta tu cuenta y caza sola." else "Conecta tus cuentas y cada grupo caza solo.", letra(14f, 500, c.tinta2),
                     Modifier.padding(horizontal = 4.dp))
             }

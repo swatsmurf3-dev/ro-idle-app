@@ -71,7 +71,7 @@ object CuentasEnTexto {
 
     /** Pone [texto] en el portapapeles; con [sensible] (lleva una contraseña), marcado como tal. */
     fun copiar(contexto: Context, texto: String, sensible: Boolean) {
-        val clip = ClipData.newPlainText("RO Idle", texto)
+        val clip = ClipData.newPlainText("Ubaldo", texto)
         if (sensible && Build.VERSION.SDK_INT >= 33) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
