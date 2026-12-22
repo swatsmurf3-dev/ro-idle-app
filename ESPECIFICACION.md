@@ -13814,3 +13814,5 @@ Lo demás del área está como el juego:
   - 81 casillas en todos los niveles.
 - **`BuildPropiaTest`**, **`TiersDeBuildsV298Test`** y **`TiersDeBuildsV300Test`**, con los tiers rehechos.
 - **En esta sesión:** el núcleo entero (270 archivos de prueba, 1.587 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51000164331](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51000164331), sobre `8f83bd5`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
