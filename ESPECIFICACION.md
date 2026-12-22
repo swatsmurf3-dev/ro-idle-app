@@ -13330,3 +13330,45 @@ revisión de errores.
 - `CombateV313Test`: la tienda de balas ya no vende las de elemento.
 - El núcleo y la caza en la sesión (`adaptar.py --pruebas`): 263 clases de prueba, 1.572 pruebas; fallaba solo la de la tienda de balas,
   corregida; después, las de la Navidad, el combate y los tiers, bien.
+
+## La 1.2.4: el balance, los MVP y los mapas altos (v1.325, 22-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 22-dic-2026 a las 14:25 UTC (cliente 2.0.0-20261222115507, wiki
+8fd430e30d, motor contenido 287, código 196a05d24e, nota de parche 1.2.4). De la v1.315 a la v1.324 las usan los PR #22 y #25.
+
+### Qué cambió en el juego (1.2.4)
+
+- **Los monstruos de seis mapas altos pegan 2,7 veces más**: Cueva subterránea del Lago del abismo (F3), Raíz de Yggdrasil (1),
+  Centro de Juperos, Mazmorra de gremio subterránea, Monasterio maldito (3) y Biolaboratorio (2). En el motor, su recorte de daño pasa de 0,15 a 0,40. La vida, igual.
+- **Clases**: Impacto Sónico baja (Asesino, 1.200 % → 1.080 %; Asesino Cruzado, 1.040 % → 920 %) y el Espíritu de Asesino le suma 75 % y
+  no 100 %; Esma sube 41 % y la Bomba Ácida 18 %; con dos armas el Asesino pega más rápido; la Maestría de Katar Avanzada suma crítico; la
+  Unión del Maestro de Taekwon ignora el 50 % de la DEF; el Espíritu de Espiritualista ya no se usa en uno mismo.
+- **MVP de campo**: 33 con mucha más vida (Osiris, de 1.000.000 a 17.968.750). La Plaza de MVP cambia sus 5 MVP cada lunes a las 09:00 de
+  Brasilia.
+- **Navidad**: abre el **Taller** (Oficina), donde los materiales del evento se convierten en regalos (`fabricar {chave, quantidade}`).
+- Las armas forjadas nacen con 1 a 4 runas; en el Mercado se cancela un anuncio en el momento.
+- La wiki vuelve a poner en Prontera las cinco balas de elemento, la Flor Vital Azul y la Gema de Llamas, que faltaban en la del 21-dic.
+- En el protocolo, nada de lo que usa la app cambió. `resgatar-colecao` y los tipos `solta` y `tema` son de otras ventanas.
+
+### Qué cambia en la app
+
+- **El riesgo de los mapas altos**: con los datos nuevos, la app cuenta el daño de 2,7 veces en esos seis mapas. Al Caballero 70 de las
+  pruebas, la Raíz de Yggdrasil 1 (`nyd_dun01`) le pasa de «gasta pociones» a «arriesgado».
+- **El Espíritu de Asesino** (`Actuaciones.ESP_MERCENARIO_PCT`): +75 % a Impacto Sónico. Estaba escrito a mano en ×2.
+- **Las balas de elemento**: el Pistolero las vuelve a comprar cuando convienen.
+- `juego.json` con el motor 287 (Impacto Sónico, Esma, la vida de los MVP, el recorte de los mapas altos y las tiendas), la traducción
+  nueva y los casos de `CatalogoOficialV242Test`, y los tiers de las builds rehechos con todo esto.
+
+### Lo que queda para Angel
+
+- **Propuesta: el Taller de la Navidad.** La app podría fabricar sola los regalos: gasta solo materiales del evento, ni zeny ni RO Cash.
+- **Propuesta: la Maestría de Katar Avanzada.** La app no la cuenta (ni lo de antes, +10 % y +2 % de daño por nivel con katar, ni el crítico
+  nuevo), así que calcula de menos al Asesino Cruzado con katar. Tampoco calcula la segunda arma ni el Golpe Sombrío.
+
+### Comprobado
+
+- Los números de las pruebas que fijan el balance salen de la nota: `MotorRealTest` y `MotorV217Test` (Impacto Sónico, ×0,9; el recorte,
+  0,40), `Motor276V264Test` (la vida de los MVP), `RiesgoConPocionesV247Test`, `CombateV313Test` (las balas), `BalanceV206Test` y
+  `AdaptacionV273Test` (motor 287).
+- `ActuacionesTest`: el Espíritu de Asesino suma 75 % a Impacto Sónico, y solo si se lo pone un Espiritualista.
+- El núcleo y la caza en la sesión, bien. Los tiers de las builds, calculados otra vez con el Espíritu de Asesino nuevo, salen iguales.

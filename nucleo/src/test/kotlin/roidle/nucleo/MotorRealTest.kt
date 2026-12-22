@@ -101,7 +101,8 @@ class MotorRealTest {
         // Sin el ×2,05 de la wiki del 28-nov (v1.217): el motor del contenido 271 da 288,45 con Maestría en Katar 10 y Ataque Doble 10.
         cerca(210.13, p.danoPorGolpe, que = "golpe del asesino al Poring")
         // Lâminas Destruidoras: ×1,5 con Asesino en el contenido 265 (en el 246, ×3; la calculadora dio 3.360 con ×2).
-        cerca(3360.0 * 1.5 / 2, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Lâminas Destruidoras 10 (×1,5 con Asesino)")
+        // v1.325: la 1.2.4 la baja de ×1,5 a ×1,35 (1.200 % → 1.080 % en el nivel 10).
+        cerca(3360.0 * 1.35 / 2, EstrategiaDeHabilidades.danoPorUso(a, p, datos.habilidad(136, 10, "")!!, t), que = "Lâminas Destruidoras 10 (×1,35 con Asesino)")
     }
 
     @Test fun aDistanciaCuentaLaMunicionYElArmaVariaMas() {
