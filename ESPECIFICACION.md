@@ -13318,3 +13318,5 @@ EXP de lo que mata el nuevo es toda suya.
 - `VersionesPublicadasTest`, con `ubaldo-vN.apk`: la app instalada toma el .apk de la publicación, se llame como se llame.
 - `ListaDeCuentasV261Test` y `AppRealTest`, con el nombre nuevo. Una lista copiada antes, con «RO Idle» arriba, se pega igual: esa línea no se lee.
 - **En esta sesión:** el núcleo entero (258 archivos de prueba, 1.549 pruebas), la caza (21) y la app (151, con las capturas), todo bien.
+- **En «Pruebas»** ([50948185630](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50948185630), sobre `25994a2`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
