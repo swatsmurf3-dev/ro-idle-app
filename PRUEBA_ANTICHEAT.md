@@ -19,6 +19,8 @@ Eso contesta dos preguntas sin disfrazar nada:
 2. **¿Qué reglas la detectan sin mirar el nombre?** El operador ya sabe qué sesiones son de la app, así que puede medir cada regla contra
    una respuesta conocida. Con la app disfrazada, esa referencia se pierde.
 
+Lo que esta etapa no prueba es si el anti-cheat aguanta a alguien que se esconde. Eso es la etapa 2.
+
 Ojo: esa búsqueda muestra todas las cuentas que usan la app, no solo las de la prueba.
 
 Para que sirva, la app tiene que seguir presentándose con su nombre; lo fija `RedOkHttpTest`. La rama `claude/funny-knuth-qa9gfs`
@@ -29,6 +31,8 @@ Para que sirva, la app tiene que seguir presentándose con su nombre; lo fija `R
 - **Personajes:** de 1 a 4, en cuentas que se puedan perder. El juego deja 4 cuentas por persona.
 - **Comparación:** otros tantos jugadores que cacen con el bot del juego en el navegador. Ese bot corre en el servidor: muchas horas
   conectado y un ritmo de caza constante son normales. Sin esa comparación no se sabe a cuánta gente honesta marcaría el anti-cheat.
+- **Sin la regla del nombre:** si el anti-cheat mira el `User-Agent`, esa regla se apaga para los personajes de la prueba. Encendida, los
+  detecta al instante y no se ve si las demás funcionan.
 - **Duración:** una semana, para que entren días de trabajo, fin de semana y madrugadas.
 - **Sin bloquear:** si se puede, el anti-cheat solo anota durante la prueba. Así se ve todo lo que detecta y no solo lo primero.
 
@@ -95,21 +99,12 @@ desconectó a…» (expulsión 15). El rechazo 6 no: en este juego es el manteni
 
 ## 6. El mensaje para el operador
 
-Dice lo mismo que las secciones 1 y 3, en portugués. Faltan los nombres de los personajes y las fechas.
+Dice lo mismo que las secciones 1 y 3, en portugués. Faltan los nombres de los personajes, las fechas y el contacto.
 
 ```text
 Oi! Sobre o teste do novo anti-cheat da 1.2.3 que você me pediu:
 
-Começo com o meu app do jeito que ele está hoje. Ele se identifica em cada conexão com o User-Agent "RoIdleApp/<versão> (Android)". Procurando "RoIdleApp/" nos registros da ponte (ws.roclassicidle.com.br), você acha todas as sessões dele e pode ver quais das suas regras pegam essas sessões sem olhar o nome.
-
-Personagens do teste: <nomes>
-Período: de <data> a <data>
-
-Para comparar, separe também alguns jogadores que caçam com o Bot do jogo no navegador. O Bot roda no servidor, então muitas horas online e um ritmo constante são normais. Essa comparação mostra quantos jogadores honestos o anti-cheat marcaria por engano.
-
-Se puder, deixe o anti-cheat só registrando durante o teste, sem bloquear. No fim, me mande de cada sessão: se foi detectada, por qual regra e em quanto tempo.
-
-Se você também quiser testar uma conexão que se apresenta como navegador, preciso da sua autorização no site do jogo, em https://play.roclassicidle.com.br/teste-anticheat.txt, com este texto:
+Para testar também uma conexão que se esconde, que se apresenta como navegador, preciso da sua autorização no site do jogo. É só publicar este texto em https://play.roclassicidle.com.br/teste-anticheat.txt:
 
 Teste do anti-cheat do RO Classic Idle
 Personagens: <nomes dos personagens>
@@ -118,4 +113,10 @@ Etapa 1 (app sem disfarce): autorizada
 Etapa 2 (conexão que se apresenta como navegador): autorizada
 Se o anti-cheat bloquear esses personagens: <o que acontece com as contas>
 Contato: <nome e canal>
+
+Enquanto isso, começo com o meu app do jeito que ele está hoje, com esses mesmos personagens. Ele se identifica em cada conexão com o User-Agent "RoIdleApp/<versão> (Android)", então dá para achar as sessões nos registros da ponte (ws.roclassicidle.com.br). Se alguma regra sua olha esse nome, desligue só para esses personagens: assim o teste mostra se as outras regras funcionam.
+
+Para comparar, separe também alguns jogadores que caçam com o Bot do jogo no navegador. O Bot roda no servidor, então muitas horas online e um ritmo constante são normais. Essa comparação mostra quantos jogadores honestos o anti-cheat marcaria por engano.
+
+Se puder, deixe o anti-cheat só registrando durante o teste, sem bloquear. No fim, me mande de cada sessão: se foi detectada, por qual regra e em quanto tempo.
 ```
