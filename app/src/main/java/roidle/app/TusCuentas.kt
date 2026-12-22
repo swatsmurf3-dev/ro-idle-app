@@ -36,6 +36,8 @@ object TusCuentas {
         val l = lugarLibre(c) ?: return null
         // El lugar libre, sin lo de la cuenta que estuvo ahí (v1.311): si no, la nueva quedaba de líder elegido de su grupo.
         val r = Preferencias.reparto(c).sinCuenta(l)
+        // Ni a mano (v1.324): si quitaste una que jugabas a mano, la nueva en su lugar no se conectaba.
+        Preferencias.olvidarAManoDelLugar(c, l)
         val antes = Credenciales.lugaresGuardados(c)
         Credenciales.guardarCuenta(c, l, cuenta)
         Preferencias.guardarReparto(c, r.conLugar(l, grupoParaNueva(r, antes)))
@@ -44,13 +46,14 @@ object TusCuentas {
 
     /**
      * Quita la cuenta del lugar [lugar] (sus datos y lo suyo); su lugar queda libre para otra, fuera de los grupos y sin ser el líder elegido de
-     * ninguno (v1.311, [TusGrupos.Reparto.sinCuenta]).
+     * ninguno (v1.311, [TusGrupos.Reparto.sinCuenta]) ni a mano (v1.324).
      */
     fun quitar(c: Context, lugar: Int) {
         if (lugar !in 0 until TusGrupos.CUENTAS) return
         val r = Preferencias.reparto(c)
         Credenciales.borrarCuenta(c, lugar)
         Preferencias.guardarReparto(c, r.sinCuenta(lugar))
+        Preferencias.olvidarAManoDelLugar(c, lugar)
         if (lugar == 0) Preferencias.olvidarMapaFijadoPrincipal(c)
     }
 

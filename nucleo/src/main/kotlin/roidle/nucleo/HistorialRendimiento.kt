@@ -33,8 +33,18 @@ class HistorialRendimiento {
         fun delta(n:Long?,v:Long?)=if(n!=null&&v!=null)n-v else null
         muestras+=Muestra(perfil,nombre,m,(ahora-previo.tiempo)/1000.0,c.dano-a.dano,c.cura-a.cura,c.inicios-a.inicios,c.efectos-a.efectos,
             delta(c.abates,a.abates),delta(c.zeny,a.zeny),c.botin-a.botin,delta(c.sp,a.sp))
-        while(muestras.size>1500)muestras.removeAt(0)
+        recortar()
         return true
+    }
+    /**
+     * Las [MAXIMO] últimas del grupo y las [MAXIMO] últimas de los personajes, cada tope aparte (v1.324). Antes era uno para todas: con 4
+     * cuentas, de cada 5 muestras una es del grupo, y los mapas que el grupo ya había medido se olvidaban a las 5 h de caza (y se volvían a probar).
+     */
+    private fun recortar() {
+        for(delGrupo in listOf(true,false)) {
+            var sobran=muestras.count { (it.nombre==GRUPO)==delGrupo }-MAXIMO
+            if(sobran>0)muestras.removeAll { (it.nombre==GRUPO)==delGrupo && sobran-- > 0 }
+        }
     }
     /** Ajuste prudente solo con muestras del mismo equipo/grupo y mapa; no extrapola entre builds. */
     @Synchronized fun factor(perfil:String,mapa:String,calculado:Double):Double {
@@ -50,7 +60,7 @@ class HistorialRendimiento {
     /**
      * Confianza de este perfil, no de otro personaje o de una sesión en solitario. Con [corriente] (el nombre de las muestras, p. ej.
      * [GRUPO]), las ventanas medidas —lo que decide si el mapa ya se probó— son las de esa corriente en el mapa con cualquier perfil,
-     * entre las que quedan en el historial (las últimas 1500); el ajuste ([factor]) sigue siendo solo del perfil exacto. Antes
+     * entre las que quedan en el historial (las últimas [MAXIMO] del grupo); el ajuste ([factor]) sigue siendo solo del perfil exacto. Antes
      * contaban solo las del perfil exacto, que cambia al subir de nivel o al pasar a un mapa con otros ataques por monstruo: los
      * demás mapas quedaban «sin medir», parecían rendir un 42 % más (contra un margen de 10 %) y el grupo exploraba otro mapa cada
      * 30 min (A y B se exploraban uno al otro).
@@ -80,7 +90,7 @@ class HistorialRendimiento {
         if(texto.isNullOrBlank())return
         runCatching {
             val a=JSONArray(texto)
-            for(i in maxOf(0,a.length()-1500) until a.length()) {
+            for(i in 0 until a.length()) {
                 val o=a.optJSONObject(i) ?: continue
                 fun n(k:String)=if(o.isNull(k)||!o.has(k))null else o.optLong(k)
                 val s=o.optDouble("s",0.0)
@@ -88,10 +98,13 @@ class HistorialRendimiento {
                 muestras+=Muestra(o.getString("p"),o.getString("n"),o.getString("m"),s,o.optLong("d"),o.optLong("c"),o.optLong("i"),o.optLong("e"),n("a"),n("z"),o.optLong("b"),n("sp"))
             }
         }
+        recortar()
     }
     companion object {
         /** El nombre de las muestras del grupo cazando junto (la suma de todos). */
         const val GRUPO = "Grupo"
+        /** Cuántas muestras (de un minuto) se guardan del grupo y cuántas de los personajes ([recortar]). */
+        const val MAXIMO = 1500
         private fun normalizarMapa(mapa:String) = mapa.substringBefore('@').removeSuffix(".gat")
         fun perfil(nombre:String,nivel:Long?,build:String?,atr:Atributos?,cfg:JSONObject?,skills:List<SkillDelBot>,eq:List<EnMochila>):String {
             val h=skills.filter{it.nivel>0}.sortedBy{it.id}.joinToString(","){"${it.id}:${it.nivel}"}
