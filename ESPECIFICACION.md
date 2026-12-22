@@ -13895,3 +13895,60 @@ Lo demás del área está como el juego:
 - **En esta sesión:** el núcleo entero (271 archivos de prueba, 1.591 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
 - **En «Pruebas»** ([51062582114](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51062582114), sobre `ebb321b`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: los planes y los bonos (v1.323, 22-dic-2026)
+
+La corrida de las 18:26 UTC del 22-dic. `main` sigue en `1f7c108`, sin nada nuevo. Revisó el área 11 de la rotación, los planes y los
+bonos (`PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`,
+`HistorialRendimiento`, `TiersDeBuilds`), contra el cliente, el motor, la wiki y la traducción del juego. La copia de las 14:25 del 22-dic
+trae la 1.2.4 y el motor 287 (issue #24): eso le toca a la sesión de adaptación. Aquí solo se corrigió lo que ya estaba mal antes, con el
+cliente anterior.
+
+### Lo que estaba mal
+
+**Morir en el nivel 50 contaba como subir de nivel.** La app cuenta la EXP ganada entre dos lecturas de la EXP base (`ExpGanada.entre`).
+Si la EXP baja, es una de dos:
+- murió: el juego quita el 1 % de lo que pide el nivel, y la app lo acepta hasta el 2 %;
+- subió de nivel: baja casi todo.
+
+Medía ese 2 % con lo que pedía el nivel anterior (`curva[nivel - 1]`; la wiki: `curva[n]` es la EXP para pasar del nivel n al n + 1). En
+el 50 la curva más que se duplica (102.468 → 230.508; trascendido, 174.196 → 852.880), y el 1 % del 50 pasa del 2 % del 49. La muerte
+contaba como subir de nivel: con 150.000 de EXP en el 50, sumaba 147.695 que nunca se ganó (trascendido, con 400.000, 391.472). Se
+veía en:
+- la EXP por hora y en cuánto falta para el nivel;
+- el informe del farmeo;
+- lo que la app recuerda de cada mapa (la EXP de la ventana de 5 min).
+
+**Las runas con nombres que no son del juego.** La traducción del juego dice «Poco común», «Regeneración de SP» y «Lanzamiento»; la app
+decía «Incomún» (que no es una palabra), «recuperación de SP» y «conjuración». Salían en:
+- la razón del cambio de arma;
+- el equipo;
+- el registro;
+- la pantalla de las runas.
+
+Y «espera tras lanzar», que el motor no tira, en vez de «Retraso tras el lanzamiento».
+
+**El SP máx. fijo y el SP máx. % se leían igual.** En la pantalla de las runas (`RegistroDeRunas.nombre`), el nombre de cada efecto perdía
+el valor y también el %. «SP máx. +80» y «SP máx. +11 %» salían los dos como «SP máx.», en «Efectos…» y en «Legendarias vistas», y las dos
+salen en las runas.
+
+### Cómo queda
+
+- **La EXP ganada:** la muerte se mide con lo que pide el nivel de ahora (`curva[nivel]`, o lo del anterior si es más). La subida de
+  nivel suma lo mismo que antes.
+- **Las runas:** «Poco común», «regeneración de SP», «lanzamiento» y «retraso tras el lanzamiento», como la traducción del juego.
+- **El nombre corto de cada efecto** se queda con el %: «SP máx.» y «SP máx. %», «regeneración de SP %», como en
+  `EquipoDeBuild.nombreDeBono`.
+- **La prueba:** `LosPlanesV323Test` (3 pruebas). Sin las correcciones fallaban las tres: 112.949 de EXP de más, «Incomún», y «SP máx.»
+  donde va «SP máx. %».
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.594 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- el asesor de equipo calcula el farmeo de un drop a golpe normal, sin las habilidades;
+- un objeto de EXP en pausa sigue llevando al mapa de más EXP;
+- la EXP de una subida de nivel si la EXP llega antes que el nivel;
+- los accesorios en el asesor de equipo;
+- el perfil del equipo con cartas vacías;
+- el reclamo de la Navidad fuera de fase.

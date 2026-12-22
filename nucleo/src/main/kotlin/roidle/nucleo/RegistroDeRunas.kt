@@ -107,8 +107,11 @@ class RegistroDeRunas(private val tope: Int = TOPE) {
         /** Unas 500 horas en el Laboratorio: el tope de lo que se guarda (las más viejas se van). */
         const val TOPE = 8000
 
-        /** El nombre corto de un efecto («Recuperación de SP»), sin el valor. */
-        fun nombre(id: Int): String = Runas.texto(Runa(id, 0, 0)).replace(Regex("""\s*[+−-]?0\s*%?$"""), "").trim()
+        /**
+         * El nombre corto de un efecto («regeneración de SP %»), sin el valor y con el % si va en porcentaje, como [EquipoDeBuild.nombreDeBono].
+         * v1.323: antes se iba también el %, y el SP máx. fijo (2) y el SP máx. % (10), que salen los dos en las runas, se leían igual.
+         */
+        fun nombre(id: Int): String = Runas.texto(Runa(id, 0, 0)).replace(Regex("""\s*[+−-]?0(?=\s*%?$)"""), "").trim()
 
         /** La pieza [itemId] recogida por [quien], si es equipo (con o sin runas): null si no lo es. */
         fun pieza(itemId: Int, runas: List<Runa>, datos: DatosDelJuego, quien: String, clase: String, mapa: String, cuando: Long): Pieza? {

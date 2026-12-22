@@ -9,8 +9,10 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **`main` revisado hasta:** `1f7c108` (22-dic-2026, el merge del PR #23: la v1.319, la 1.2.3). La v1.307 a la v1.310 (la caza sin
   Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, sin regresiones.
-- **Próxima área de la rotación:** 11.
-- **Última corrida:** 22-dic-2026, la de las 12:26 UTC (v1.322), con el área 10 (los mapas); `main`, sin nada nuevo.
+- **Próxima área de la rotación:** 12.
+- **Última corrida:** 22-dic-2026, la de las 18:26 UTC (v1.323), con el área 11 (los planes y los bonos); `main`, sin nada nuevo. La
+  copia del cliente de las 14:25 del 22-dic trae la 1.2.4 y el motor 287 (issue #24): eso le toca a la sesión de adaptación; aquí solo se
+  corrigió lo que ya estaba mal antes.
 
 ## La rotación
 
@@ -28,7 +30,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | 22-dic-2026 (v1.320) |
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | 22-dic-2026 (v1.321) |
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | 22-dic-2026 (v1.322) |
-| 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | — |
+| 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | 22-dic-2026 (v1.323) |
 | 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | — |
 | 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | — |
 | 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | — |
@@ -88,11 +90,41 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   a los 15 min). La ruta del grupo separa en otro tramo lo que pasa a EXP repartida en el mismo mapa (decía «EXP por daño» en toda la
   ruta). La Torre reconoce sus pisos como el cliente (`1@tower@…`, `.rsw`) y ya no junta como una misma línea de clase a los que no se
   sabe su clase (no subía y el líder esperaba de 6 a 24 h).
+- **v1.323** (22-dic-2026): los planes y los bonos. Morir en el nivel 50 ya no cuenta como subir de nivel: la muerte se medía con lo
+  que pedía el nivel anterior, y en el 50, donde la curva más que se duplica, sumaba de 100.000 a 228.000 de EXP que nunca se ganó
+  (trascendido, de 165.000 a 844.000) en la EXP por hora, en cuánto falta para el nivel y en lo que recuerda de cada mapa. Las runas
+  van con los nombres del juego («Poco común», «regeneración de SP», «lanzamiento»; antes «Incomún», «recuperación de SP» y
+  «conjuración»), y en la pantalla de las runas el SP máx. fijo y el SP máx. % ya no se leen igual.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
 
+- **El asesor de equipo calcula el farmeo de un drop a golpe normal** (`AsesorDeEquipo.recomendar`; v1.323, cambia qué farmea). Para
+  una pieza que solo cae, el mapa y las horas de farmeo salen de `MotorDeCaza.rendimiento` sin `habilidades` ni `spMax`. El resto de
+  la misma función (lo de antes y lo de después) y la ruta (v1.186) van con las habilidades. Un mago se calcula a bastonazos:
+  - más horas, o el mapa descartado por el riesgo;
+  - el costo (el zeny que deja de ganar) inflado, porque compara lo de antes con habilidades contra el farmeo sin ellas.
+
+  El autopiloto farmea la primera de esas (`Accion.Farmear`), y caza con las habilidades. Con `habilidades, spMax` en esa llamada
+  quedaría como dice su descripción. No se tocó porque cambia qué piezas se farmean: con un Caballero 60, un Mago 50 y un Espadachín 40
+  no salió ninguna de drop, así que hoy no se pudo medir el cambio.
+- **Un objeto de EXP en pausa sigue llevando al mapa de más EXP** (`BonoDeExp.quiereMasExp`; v1.323, cambia dónde caza). Cuando el bono
+  de un objeto no aparece (el pedido se perdió, o el servidor no lo usa fuera de su evento), `BonoDeExp.Uso` lo pausa 30 min, o 6 h
+  desde la segunda vez. `quiereMasExp` no ve esas pausas (llama a `queUsar` sin `pausados`). Mientras siga en la bolsa, el autopiloto y
+  la elección del mapa (`Autopiloto.quienQuiereExp`, `Caza`) siguen eligiendo por la EXP sin el bono, en vez del farmeo de la build y
+  del precio del plan. Haría falta que cada sesión diga sus pausas (desde otro hilo) y que los tres lugares las pasen.
+- **La subida de nivel si la EXP llega antes que el nivel** (`ExpGanada.entre`; v1.323, poco). La subida suma lo que faltaba de
+  `curva[nivel - 1]`, lo que vale si el servidor manda el «Nivel base» antes que la «EXP base» (como rAthena). Si llegara al revés, se
+  perdería lo que faltaba del nivel (un monstruo). Guardar la «EXP base siguiente» que llegó con la lectura de antes lo haría exacto.
+- **Los accesorios en el asesor de equipo** (`AsesorDeEquipo.recomendar`; v1.323, casi nada). Para un accesorio (136, las dos
+  ranuras), lo que sale y la DEF de ahora son los dos accesorios, pero `Proyeccion.conPieza` cambia uno solo. Es lo mismo que se
+  corrigió en `EquipoDeBuild` (v1.318); hoy hay 13 accesorios con DEF que solo caen.
+- **El perfil del equipo con cartas vacías** (`HistorialRendimiento.perfil`; v1.323, poco). `[]` y `[0,0,0,0]` dan perfiles
+  distintos con el mismo equipo (como la sospecha de `DirectorDeEquipo`), y la comparación de antes y ahora se parte en dos.
+- **El reclamo de la Navidad fuera de fase** (`NatalDeLutie`; v1.323, poco). Si el servidor rechaza un reclamo con `fora-da-fase`, el
+  cliente no lo intenta más; la app lo vuelve a intentar cada 30 min hasta que termina el canje. Y la app no mira `rev`: un estado
+  viejo puede mostrar un rato un saldo de Campanas de antes, hasta el estado siguiente.
 - **El objetivo de quien farmea en su zona puede ser un MVP** (`PlanDeFarmeo.enSuZona`; v1.322, hoy no pasa). El objetivo de la
   salida (el del registro, «a cazar…», y el del pase) es el monstruo del mapa con más piezas por su cantidad y su chance, también los
   MVP, que nadie ataca (en grupo, `juntos` cuenta lo que se mata y nunca los elige). Hoy solo pasaría con la Maligna Varita de Huesos

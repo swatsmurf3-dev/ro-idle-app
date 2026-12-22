@@ -32,7 +32,7 @@ class RegistroDeRunasTest {
         val lineas = res.lineas()
         println(lineas.joinToString("\n"))
         assertTrue(lineas.any { it.startsWith("Rareza: Común 67 %") }, lineas.toString())
-        assertTrue(lineas.any { "recuperación de SP 50–55" in it }, lineas.toString())
+        assertTrue(lineas.any { "regeneración de SP % 50–55" in it }, lineas.toString())
 
         // Se guarda y se vuelve a cargar igual.
         val otra = RegistroDeRunas().apply { cargar(r.aTexto()) }
@@ -45,10 +45,10 @@ class RegistroDeRunasTest {
     @Test
     fun `sin piezas lo dice y el nombre de cada efecto va sin numero`() {
         assertEquals(listOf("Todavía no cayó ninguna pieza de equipo desde que la app las anota."), RegistroDeRunas().resumen().lineas())
-        assertEquals("recuperación de SP", RegistroDeRunas.nombre(12))
-        assertEquals("costo de SP", RegistroDeRunas.nombre(172))
+        assertEquals("regeneración de SP %", RegistroDeRunas.nombre(12))
+        assertEquals("costo de SP %", RegistroDeRunas.nombre(172))
         assertEquals("HP máx.", RegistroDeRunas.nombre(1))
-        assertEquals("menos daño de jefes", RegistroDeRunas.nombre(150))
+        assertEquals("menos daño de jefes %", RegistroDeRunas.nombre(150))
         assertEquals("efecto 999:", RegistroDeRunas.nombre(999)) // uno que la app no conoce: el número del efecto se queda
     }
 }

@@ -71,7 +71,7 @@ class RunasTest {
         assertEquals(2.5, Runas.valor(listOf(Runa(1, 250, 3))), 1e-9)              // HP +250
         assertEquals(6.0, Runas.valor(listOf(Runa(14, 10, 3)), magia = true), 1e-9) // ATK mágico +10 % para el mago
         assertEquals(0.0, Runas.valor(listOf(Runa(14, 10, 3))), 1e-9)              // y nada para el que pega con el arma
-        assertEquals(4.0, Runas.valor(listOf(Runa(170, 10, 3)), magia = true), 1e-9) // conjuración −10 %
+        assertEquals(4.0, Runas.valor(listOf(Runa(170, 10, 3)), magia = true), 1e-9) // lanzamiento −10 %
         assertEquals(-10, Runas.bono(listOf(Runa(170, 10, 3)), "conjuracao%"))     // en negativo, como en los datos
         assertEquals(5.0, Runas.valor(listOf(Runa(166, 10, 3)), distancia = true), 1e-9)
         assertEquals(0.0, Runas.valor(emptyList()), 1e-9)

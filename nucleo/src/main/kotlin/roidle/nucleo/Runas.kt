@@ -9,14 +9,17 @@ data class Runa(val id: Int, val valor: Int, val rareza: Int)
 
 /**
  * Las runas (v1.185; wiki «Runas» del 27-nov-2026): todo equipo que cae de monstruos nace con 1 a 4, el de tienda con ninguna. Cada
- * una tiene rareza (Común, Incomún, Rara, Legendaria) y, cuanto más rara, más bono (HP +10–30 en Común, +220–400 en Legendaria). La
+ * una tiene rareza (Común, Poco común, Rara, Legendaria) y, cuanto más rara, más bono (HP +10–30 en Común, +220–400 en Legendaria). La
  * app las lee, las muestra y las cuenta en lo que vale cada pieza, con las mismas unidades que [EquipoDeBuild.valor]: una pieza que
  * cayó con buenas runas le gana a la misma de tienda. Nunca las resortea (el Mestre das Runas cobra 2.000.000 de zeny por giro;
  * Angel: «que no gaste en runas»).
  */
 object Runas {
-    /** Los nombres de las rarezas, en el orden del `param` del paquete (el cliente: Comum, Incomum, Raro, Lendário). */
-    val RAREZAS = listOf("Común", "Incomún", "Rara", "Legendaria")
+    /**
+     * Los nombres de las rarezas, en el orden del `param` del paquete (el cliente: Comum, Incomum, Rara, Lendária), como los dice el juego
+     * en español (su catálogo; v1.323: antes «Incomún», que no es una palabra).
+     */
+    val RAREZAS = listOf("Común", "Poco común", "Rara", "Legendaria")
 
     fun rareza(r: Int): String = RAREZAS[r.coerceIn(0, 3)]
 
@@ -28,11 +31,13 @@ object Runas {
 
     /**
      * Los nombres de los efectos (la tabla `ar` del cliente del juego, 28-nov-2026), en español los que la wiki dice que salen en las
-     * runas y los de atributos; %d = valor. Los demás, como los escribe el cliente.
+     * runas y los de atributos; %d = valor. Los demás, como los escribe el cliente. v1.323: la regeneración de SP (12), el lanzamiento (170)
+     * y el retraso tras el lanzamiento (171), como los dice el juego en español (su catálogo); antes «recuperación de SP», «conjuración» y
+     * «espera tras lanzar».
      */
     private val NOMBRES: Map<Int, String> = mapOf(
         1 to "HP máx. +%d", 2 to "SP máx. +%d", 3 to "FUE +%d", 4 to "AGI +%d", 5 to "VIT +%d", 6 to "INT +%d", 7 to "DES +%d", 8 to "SUE +%d",
-        9 to "HP máx. +%d %", 10 to "SP máx. +%d %", 11 to "regeneración de HP +%d %", 12 to "recuperación de SP +%d %", 13 to "ATQ +%d %",
+        9 to "HP máx. +%d %", 10 to "SP máx. +%d %", 11 to "regeneración de HP +%d %", 12 to "regeneración de SP +%d %", 13 to "ATQ +%d %",
         14 to "MATQ +%d %", 15 to "velocidad de ataque +%d", 16 to "velocidad de ataque +%d %", 17 to "ATQ +%d", 18 to "precisión +%d",
         19 to "MATQ +%d", 20 to "DEF +%d", 21 to "MDEF +%d", 22 to "esquiva +%d", 23 to "esquiva perfecta +%d", 24 to "crítico +%d",
         25 to "menos daño neutro %d %", 26 to "menos daño de agua %d %", 27 to "menos daño de tierra %d %", 28 to "menos daño de fuego %d %",
@@ -43,7 +48,7 @@ object Runas {
         160 to "menos daño de pequeños %d %", 161 to "menos daño de medianos %d %", 162 to "menos daño de grandes %d %",
         163 to "sin castigo de tamaño del arma", 164 to "daño crítico +%d %", 165 to "menos daño crítico recibido %d %",
         166 to "daño físico a distancia +%d %", 167 to "menos daño físico a distancia %d %", 168 to "habilidades de curación +%d %",
-        169 to "curación recibida +%d %", 170 to "conjuración −%d %", 171 to "espera tras lanzar −%d %", 172 to "costo de SP −%d %",
+        169 to "curación recibida +%d %", 170 to "lanzamiento −%d %", 171 to "retraso tras el lanzamiento −%d %", 172 to "costo de SP −%d %",
         185 to "indestructible en combate", 186 to "indestructible en combate",
     )
 

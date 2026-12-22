@@ -538,6 +538,11 @@ Con el próximo diagnóstico confirmar:
       (decía «EXP por daño» en toda la ruta); la Torre reconoce sus pisos como el cliente y ya no junta como una misma línea a los que
       no se sabe su clase. *Comprobar:* `LosMapasV322Test`; en «Ruta al 99 del grupo», un grupo a más de 15 niveles muestra dos
       tramos (por daño y repartida). Detalle en `ESPECIFICACION.md`, sección v1.322.
+    - ✓ v1.323 · *Los planes y los bonos* (la corrida de las 18:26 del 22-dic): morir en el nivel 50 ya no cuenta como subir de nivel
+      (sumaba de 100.000 a 228.000 de EXP que nunca se ganó, y de 165.000 a 844.000 trascendido, en la EXP por hora y en lo que recuerda de
+      cada mapa); las runas con los nombres del juego («Poco común», «regeneración de SP», «lanzamiento»); el SP máx. fijo y el SP máx. %
+      ya no se leen igual en la pantalla de las runas. *Comprobar:* `LosPlanesV323Test`; en RUNAS, «Poco común» y «SP máx. %». Detalle en
+      `ESPECIFICACION.md`, sección v1.323.
 
 ---
 
