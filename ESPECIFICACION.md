@@ -13409,3 +13409,4 @@ motor contenido 287 sin cambios, código 62d8ee43b7, nota de parche 1.2.5). Hast
 ### Comprobado
 
 - `ClasesDeLa125V331Test` (núcleo, 4 pruebas), con los números de la nota: el Ataque Doble, el SP, las esperas y el daño del Ninja.
+- El núcleo (1.556 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos.
