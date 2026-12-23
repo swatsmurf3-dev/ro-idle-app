@@ -11,9 +11,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
   Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras
   sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 13.
-- **Última corrida:** 23-dic-2026, la de las 00:26 UTC (v1.327), con el área 12 (la caza, hasta la línea 2600 de `Caza.kt`); `main`, con
-  la v1.325 adentro, y los tiers calculados otra vez con ella y las correcciones de la v1.321.
+- **Próxima área de la rotación:** 14.
+- **Última corrida:** 23-dic-2026, la de las 06:26 UTC (v1.328), con el área 13 (la caza, de la línea 2600 a la 5200 de `Caza.kt`); `main`
+  no tenía nada nuevo.
 
 ## La rotación
 
@@ -33,7 +33,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | 22-dic-2026 (v1.322) |
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | 22-dic-2026 (v1.323) |
 | 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | 23-dic-2026 (v1.327) |
-| 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | — |
+| 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | 23-dic-2026 (v1.328) |
 | 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | — |
 | 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | — |
 | 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | — |
@@ -100,11 +100,40 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   cazando aparte del grupo, ignoraba lo de su misión de antes, y las demás de tus cuentas la contaban en el mapa de la misión). La que pasa
   al lugar 0 para llevar el grupo conserva su mapa fijado (se guardaba y se borraba enseguida). Sin saber aún el nivel de la principal, la
   acompañante que mata ya no sale del grupo por ir «59 niveles por encima» de un nivel 1 que no es.
+- **v1.328** (23-dic-2026): la caza (2). La salida a farmear el equipo que pasa a otro mapa junta a todos en «Seguir al líder» hasta que el
+  líder llega al nuevo (antes, los que farmeaban en su zona podían quedarse en el de antes). Apagar el pase, o las cartas con el pase
+  apagado, ya no corta la salida. La que pasa a jugar sola en medio del pase del grupo recupera enseguida lo que ignoraba antes, y eso es
+  lo que se le guarda como de siempre al empezar lo suyo (antes, el filtro del pase, que se le podía quedar). El aviso de lo que cayó, la
+  vuelta de una Plaza de EXP a medias y el bot de la principal que se apagó solo dicen el nombre del mapa, no su código.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
 
+- **La reserva de SP de la forja y las que apoyan** (`revisarForja`, 4948–4952; v1.328). Su comentario dice «para la reserva de SP,
+  cualquiera que cure o dé buffs». Con la principal es así (`ConfigDeRol.apoya`), pero con una acompañante solo cuenta la de apoyo puro.
+  La mejora del equipo (`progresarEquipo`, 4802) mira las dos cosas. A una acompañante que ataca y además cura o da buffs se le revisan
+  las pociones de SP como a quien no apoya, antes de forjar. No se tocó: la prueba pide la forja entera (el plan de refino listo, el bot
+  encendido, la vida, el SP), y cambia cuándo forja.
+- **«Espera 0 min entre mejoras»** (`progresarEquipo`, 4823; v1.328, texto). Con un paso de la mejora a medias la espera es de 30 s, y el
+  motivo dice «0 min». Con `Textos.duracion` diría los segundos.
+- **La que caza aparte del grupo en medio del pase sigue con su filtro** (`configurarAcompanante`, 3185; `Autopiloto.calcularAcompanante`,
+  389–391; v1.328, cambia cómo caza). La que se aparta por su nivel o porque el mapa no le abre (sin jugar sola) no recupera lo que
+  ignoraba antes del pase hasta que vuelve con el grupo o termina el pase: su config se arma con lo que ignora la que tiene puesta, la del
+  pase. Al volver, el filtro se pone otra vez (y se guarda lo de antes otra vez), así que devolvérselo mientras está aparte también
+  funcionaría. Y devolver lo de antes del pase no tiene tope: si el servidor no lo deja igual, se manda cada 15 s, y su config no se vuelve
+  a armar mientras tanto (el `return` va antes).
+- **Los tres viajes sin llegar de la salida a farmear el equipo** (`cazarObjetivo`, 4311; v1.328, cambia qué caza). La salida caza con
+  lo del pase, y al no llegar a su mapa pone a su monstruo en los descartes del pase (`paseDescartados`): el pase y las cartas también lo
+  apartan, hasta que esa lista se limpia. La salida ya descarta su mapa (`farmeoMapasDescartados`).
+- **La munición con turno en la Plaza de EXP** (`revisarPraca`, 2730–2752; v1.328, poco). Quien usa munición entra solo con munición
+  para toda la visita, pero eso se mira al ponerse en la fila. Con el turno, entra sin mirarlo otra vez.
+- **La principal que sueltas para jugarla a mano antes de saber su nombre** (`soltarPrincipal`, 3415; v1.328, poco). Se guarda como
+  «La que lleva el grupo», y al volver a conectar se toma como el nombre de la líder en el navegador (`liderExterno`, 350–359): no es el
+  de nadie.
+- **Volver al automático a una acompañante apagada** (`retomarAcompanante`, 3471–3484; v1.328). Al arrancar (356) y al reconectar
+  (875) se salta la cuenta que en tus grupos está apagada; al volver al automático, no se mira. Y «vuelvo a…» de la Plaza de EXP a medias
+  (`retomarPracaPendiente`, 2645) se anota aunque ya hubiera una vuelta pendiente y no haga nada (`Sesion.retomarVuelta`).
 - **Detener la caza mientras arranca** (`Caza.arrancar` e `iniciarPrincipal`, líneas 317–470; v1.327, una carrera entre hilos). La única
   mirada a «¿la detuviste?» está después de leer la config. Si la detienes mientras carga lo guardado (el historial, el autopiloto; de
   cientos de ms a 1 s en un teléfono), `detenerTodo` no ve una sesión que detener, y el arranque sigue: `sesion = s; s.iniciar(…)` abre una
@@ -124,10 +153,12 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
 - **El mapa fijado de la principal va con el nombre escrito en la ranura** (`ponerConductoraEnSuLugar` 388, 397; `recuperarMapaFijado`
   662; v1.327). Se compara y se guarda con `Cuenta.personaje`, que puede estar vacío o ser un número de ranura («1», «2»): entonces no
   coincide con el nombre del juego y el mapa fijado se pierde. Arreglarlo pide el nombre real, que no se sabe antes de conectar.
-- **Textos** (v1.327, para el área 13). En el registro, «ignora al recoger lo que sueltan los monstruos de ${a.mapa}» (2421) y
-  `porQueNoSigo` (1534) dicen el código del mapa y no su nombre. «Vuelve al automático: reconecto a la cuenta N» (`retomarAcompanante`,
-  3470) usa `ranura + 1`; el resto de la app, `ranura + 2`: dice una cuenta de menos. «Para alcanzar al grupo cazo en…» (1284) sale
-  también cuando salió por ir muy por encima de quien lo lleva.
+- **Textos** (v1.327; los del área 13 que tenían prueba barata se corrigieron en la v1.328). En el registro, «ignora al recoger lo que
+  sueltan los monstruos de ${a.mapa}» (2429), `porQueNoSigo` (1548), la munición («que hieran a los monstruos de $mapa», 3090) y, en la
+  sesión, «Vuelvo a cazar a $base» (`Sesion` 3944) dicen el código del mapa y no su nombre (con `nombreDelMapa`, v1.328, quedarían como
+  los demás). «Vuelve al automático: reconecto a la cuenta N» (`retomarAcompanante`, 3479; confirmado en la v1.328) usa `ranura + 1`; el
+  resto de la app, `ranura + 2`: dice una cuenta de menos. Su prueba pide leer la config por internet. «Para alcanzar al grupo cazo en…»
+  (1288) sale también cuando salió por ir muy por encima de quien lo lleva.
 - **La caza que se vuelve a usar** (`arrancarSiNoAnda` 280–283; v1.327). `ranurasExternas` y `liderExterno` se ponen solo con el líder en
   el navegador y nada los borra al detener: una caza que se vuelve a arrancar seguiría en ese modo. En Android hay una caza por servicio;
   importa para el servidor.

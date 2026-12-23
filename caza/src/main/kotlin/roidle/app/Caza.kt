@@ -1472,6 +1472,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         return todas.takeIf { it.size >= 2 && todas.any { it === c } }
     }
 
+    /**
+     * Lo que [a] ignora de siempre, para devolvérselo al terminar lo de su piloto o lo suyo: con lo de una salida del pase o del equipo con el
+     * grupo todavía por devolver, lo de antes de la salida (v1.328, como la principal: «con el pase a medias, lo tuyo es lo de antes del
+     * pase»). Antes se guardaba el filtro de la salida, y al terminar se le quedaba como suyo.
+     */
+    private fun evitadosDeSiempre(a: Acompanante, cfg: org.json.JSONObject): List<Int> =
+        a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this, it) } ?: EditarConfig.evitadosDe(cfg)
+
     /** Lo que ignora el grupo que lleva [l] (v1.292): lo de su misión si caza una; si no, lo de su config (como la cuenta del lugar 0 para el suyo). */
     private fun ignoradosDelGrupo(l: Companero): List<Int>? = l.ignorarMision ?: l.a.config?.let { EditarConfig.evitadosDe(it) }
 
@@ -2006,7 +2014,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val enGrupo = c.firmaDeSuObjetivo.isNotEmpty()
         // Lo que ignora cazándolo (todos menos el suyo): lo suyo de siempre se guarda para devolverlo al terminar (lo mismo que su piloto).
         if (a.nombre.isNotBlank() && Preferencias.evitarAntesDelPiloto(this, a.nombre) == null)
-            a.config?.let { cfg -> Preferencias.guardarEvitarAntesDelPiloto(this, a.nombre, EditarConfig.evitadosDe(cfg)) }
+            a.config?.let { cfg -> Preferencias.guardarEvitarAntesDelPiloto(this, a.nombre, evitadosDeSiempre(a, cfg)) }
         if (o.mapa.ignorar != c.ignorarMision) {
             c.ignorarMision = o.mapa.ignorar; c.configurarPronto = true
             // Las que la siguen toman lo que ignora ella: su config, enseguida.
@@ -2641,7 +2649,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Preferencias.guardarPracaPendiente(this, nombre, null)
         if (System.currentTimeMillis() - p.desde > 3 * 60 * 60_000L) return
         val cfg = p.config?.let { try { org.json.JSONObject(it) } catch (e: Exception) { null } }
-        Registro.anotar("${quien}La última visita a la plaza quedó a medias (se cerró la app o lo jugaste a mano): vuelvo a ${roidle.nucleo.Lugar.base(p.regreso)}" +
+        Registro.anotar("${quien}La última visita a la plaza quedó a medias (se cerró la app o lo jugaste a mano): vuelvo a ${nombreDelMapa(p.regreso)}" +
             (if (cfg != null) " con la config de antes de entrar." else "."))
         s.retomarVuelta(p.regreso, cfg)
     }
@@ -2814,7 +2822,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (botPrincipalApagadoDesde == 0L) { botPrincipalApagadoDesde = ahora; return }
         if (ahora - botPrincipalApagadoDesde < 45_000 || ahora - ultimoEncenderPrincipal < 60_000) return
         ultimoEncenderPrincipal = ahora
-        Registro.anotar("El bot de ${Registro.nombrePersonaje.ifBlank { "la que lleva el grupo" }} quedó apagado en ${roidle.nucleo.Lugar.base(Registro.mapaActual)} sin que lo apagaras: lo enciendo.")
+        Registro.anotar("El bot de ${Registro.nombrePersonaje.ifBlank { "la que lleva el grupo" }} quedó apagado en ${nombreDelMapa(Registro.mapaActual)} sin que lo apagaras: lo enciendo.")
         s.encenderBot()
     }
 
@@ -3172,8 +3180,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 " (los que sueltan sus piezas); lo demás del mapa, ignorado.")
         }
         val original = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPase(this,it) }
-        // Quien juega por su cuenta (v1.269) también recupera aquí lo que ignoraba antes de una salida del pase o del equipo con el grupo.
-        if (!paseActivo && filtroZona == null && original != null && a.config != null && (!solo || (a.independiente && !enPrueba))) {
+        // Quien juega por su cuenta (v1.269) también recupera aquí lo que ignoraba antes de una salida del pase o del equipo con el grupo. Aunque
+        // la salida del grupo siga (v1.328): ya no es suya. Antes esperaba a que terminara, y cazaba sola con el filtro del pase del grupo.
+        if ((!paseActivo || a.independiente) && filtroZona == null && original != null && a.config != null && (!solo || (a.independiente && !enPrueba))) {
             if (EditarConfig.evitadosDe(a.config!!).toSet() == original.toSet()) {
                 Preferencias.guardarEvitarAntesDelPase(this,a.nombre,null)
                 c.configurarPronto = true
@@ -4049,7 +4058,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         reelegirLoSuyo()
         if (Preferencias.farmearCartas(this)) Registro.anotar("Cartas: farmeo con el grupo las comunes del Álbum que le faltan a alguno, aparte de las " +
             "misiones: cuando ni el pase ni el piloto de misiones tienen nada que cazar.")
-        else { paseMob = null; paseMapa = null; paseMapaDe = null; if (!Preferencias.paseActivo(this) && s != null) terminarPase(s, null) }
+        // Con la salida a farmear el equipo, lo que caza es de la salida (v1.328): apagar las cartas no lo corta; al terminar la salida, se termina.
+        else if (FarmeoDeEquipo.salida == null) { paseMob = null; paseMapa = null; paseMapaDe = null; if (!Preferencias.paseActivo(this) && s != null) terminarPase(s, null) }
         companeros.forEach { it.configurarPronto = true }
         s?.let { pasear(it) }
         Registro.avisarPantalla()
@@ -4065,8 +4075,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         companeros.forEach { it.configurarPronto = true }
         paseDescartados.clear()
         if (si) { if (!Registro.objetivoDeCarta) Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.anotar("Pase: hago las misiones de cazar del pase de batalla con el grupo.") }
-        // Con el farmeo de cartas cazando su carta, apagar el pase no lo interrumpe; si cazaba una misión del pase, las cartas siguen ya.
-        else if (s != null && !(Preferencias.farmearCartas(this) && Registro.objetivoDeCarta && Registro.paseObjetivo != null)) { terminarPase(s, null); if (Preferencias.farmearCartas(this)) pasear(s) }
+        // Con el farmeo de cartas cazando su carta, apagar el pase no lo interrumpe; si cazaba una misión del pase, las cartas siguen ya. Con
+        // la salida a farmear el equipo tampoco (v1.328: antes lo de relleno del piloto tomaba el mapa hasta que la salida lo retomaba).
+        else if (s != null && FarmeoDeEquipo.salida == null && !(Preferencias.farmearCartas(this) && Registro.objetivoDeCarta && Registro.paseObjetivo != null)) {
+            terminarPase(s, null); if (Preferencias.farmearCartas(this)) pasear(s)
+        }
         Registro.avisarPantalla()
     }
 
@@ -4407,6 +4420,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
     /** Desde cuándo el líder está fuera del mapa de la salida (0 = está). */
     private var farmeoFueraDesde = 0L
+    /** El mapa de la salida con el que se marcó [FarmeoDeEquipo.enElMapa] (v1.328). */
+    private var enElMapaDe: String? = null
 
     /**
      * El líder está en el mapa de la salida: hasta que llega, todos lo siguen. Si sale más de 3 min (la Torre, una praça, el final de la
@@ -4416,6 +4431,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun marcarEnElMapa(s: Sesion) {
         val salida = FarmeoDeEquipo.salida
         val ahora = System.currentTimeMillis()
+        // La salida pasó a otro mapa (v1.328): estar en el de antes no cuenta, y hasta que el líder llega al nuevo todos lo siguen. Antes
+        // valían los 3 min de un mandado: seguía «en el mapa», y los que farmean por su cuenta se quedaban en el de antes.
+        if (salida?.mapa != enElMapaDe) {
+            enElMapaDe = salida?.mapa; farmeoFueraDesde = 0L
+            if (FarmeoDeEquipo.enElMapa) { FarmeoDeEquipo.enElMapa = false; companeros.forEach { it.configurarPronto = true } }
+        }
         val aqui = salida != null && Registro.mapaActual == salida.mapa
         if (aqui) farmeoFueraDesde = 0L else if (FarmeoDeEquipo.enElMapa && farmeoFueraDesde == 0L) farmeoFueraDesde = ahora
         // En la tienda, también lo que espera a los demás para volver juntos (v1.255: hasta 90 s más).
@@ -5423,7 +5444,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 if (ahoraO - (avisoObjetoEn[it] ?: 0L) < 5 * 60_000L) return@let
                 avisoObjetoEn[it] = ahoraO
                 val nombre = Registro.datos.objeto(it)?.nombre ?: "el objeto"
-                avisar(AVISO_OBJETO, "¡Cayó $nombre!", "Lo recogió el bot en ${Registro.mapaActual}. Llevas ${Registro.lineasBotin().firstOrNull { l -> l.itemId == it }?.cantidad ?: e.cantidad}.")
+                avisar(AVISO_OBJETO, "¡Cayó $nombre!", "Lo recogió el bot en ${nombreDelMapa(Registro.mapaActual)}. Llevas ${Registro.lineasBotin().firstOrNull { l -> l.itemId == it }?.cantidad ?: e.cantidad}.")
             }
             is Evento.Parametro -> {
                 vigilarParametros()
@@ -6514,7 +6535,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 c.mapaDelPiloto = paso.mapa
                 // Lo que ignora siempre, para devolverlo al terminar (como la principal): se guarda antes de la primera caza.
                 if (a.nombre.isNotBlank() && Preferencias.evitarAntesDelPiloto(this, a.nombre) == null)
-                    a.config?.let { cfg -> Preferencias.guardarEvitarAntesDelPiloto(this, a.nombre, EditarConfig.evitadosDe(cfg)) }
+                    a.config?.let { cfg -> Preferencias.guardarEvitarAntesDelPiloto(this, a.nombre, evitadosDeSiempre(a, cfg)) }
                 val suyos = a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) } ?: a.config?.let { EditarConfig.evitadosDe(it) }.orEmpty()
                 // Sin saber quién hay en el mapa, lo que ignora se queda, menos el monstruo de la misión. Su config ([configurarAcompanante]) lo usa.
                 val ignorar = paso.ignorar ?: suyos.filter { it != paso.objetivo.monstruo }
@@ -7352,6 +7373,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Registro.anotar("Aviso: $titulo")
         lado.avisar(id, titulo, texto)
     }
+
+    /** El nombre del mapa como en el juego, sin su canal (v1.328: el registro y los avisos decían su código, «prt_fild08»); si no está, el código. */
+    private fun nombreDelMapa(mapa: String): String = roidle.nucleo.Lugar.base(mapa).let { Registro.datos.mapas[it]?.nombre ?: it }
 
     companion object {
         @Volatile private var instancia: Caza? = null

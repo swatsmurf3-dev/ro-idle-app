@@ -548,6 +548,11 @@ Con el próximo diagnóstico confirmar:
       conserva su mapa fijado; sin saber aún el nivel de la principal, la que mata no sale del grupo. *Comprobar:* `LaCaza1V327Test`; con un
       mapa fijado en la cuenta que lleva tu primer grupo, al conectar sigue fijado («Mapa: sigue fijado…»). Detalle en `ESPECIFICACION.md`,
       sección v1.327.
+    - ✓ v1.328 · *La caza (2)* (la corrida de las 06:26 del 23-dic): la salida a farmear el equipo que cambia de mapa junta a todos hasta
+      que el líder llega al nuevo; apagar el pase o las cartas no corta la salida; la que pasa a jugar sola en medio del pase del grupo
+      recupera lo suyo enseguida, y lo de antes del pase es lo que se le guarda como de siempre; tres textos con el nombre del mapa.
+      *Comprobar:* `LaCaza2V328Test`; con «Farmear el equipo» cada uno en su zona, al pasar la salida a otro mapa, «Seguir al líder» en
+      los que farmean hasta que llega el líder. Detalle en `ESPECIFICACION.md`, sección v1.328.
 
 ---
 

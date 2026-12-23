@@ -14059,3 +14059,72 @@ Detalle en `REVISION_DE_ERRORES.md`:
 - el mapa fijado de la principal se guarda con el nombre escrito en la ranura y no con el del juego;
 - un mapa con su código en el registro, y «la cuenta N» con un número de menos al volver al automático;
 - dos cosas del PR #25 (v1.324), que todavía no está en `main`.
+
+## La revisión de errores: la caza (2) (v1.328, 23-dic-2026)
+
+La corrida de las 06:26 UTC del 23-dic. `main` sigue en la v1.325, como en la corrida anterior; el PR #22 no tiene comentarios, no hay
+issues, y «Pruebas» está en verde en `main` y en la rama. Revisó el área 13 de la rotación: la caza de la línea 2600 a la 5200 de
+`Caza.kt` (la config de cada acompañante, el pase y su filtro, el farmeo de cartas, la salida a farmear el equipo, la forja y la mejora del
+equipo, las Plazas de EXP y la munición).
+
+### Lo que estaba mal
+
+**La salida a farmear el equipo que cambiaba de mapa dejaba en el de antes a los que farmean en su zona.** La salida se vuelve a elegir
+cada 15 min, y puede pasar a otro mapa («Equipo: salgo a…»). Cada uno en su zona, el que farmea pasa a «Farmear por mi cuenta» solo con
+el líder ya en el mapa de la salida; hasta que llega, todos van en «Seguir al líder» (`PlanDeFarmeo.modoDe`). Al cambiar de mapa, la app
+seguía contando al líder en el mapa porque estaba en el de antes: le daba los 3 min de un mandado (`marcarEnElMapa`). Los que farmeaban
+seguían en «Farmear por mi cuenta» en el mapa de antes. Si el líder llegaba al nuevo antes de esos 3 min, nunca pasaban a «Seguir al
+líder», y no lo seguían.
+
+**Apagar el pase, o las cartas con el pase apagado, cortaba la salida a farmear el equipo.** La salida caza su monstruo con lo del pase
+(el viaje y el filtro). Al apagar el pase (`aplicarPase`), o el farmeo de cartas con el pase apagado (`aplicarCartas`), la app terminaba
+lo que cazaba el pase aunque fuera de la salida. Devolvía lo que ignoraba cada uno, y lo de relleno del piloto podía tomar el mapa hasta
+que la salida lo retomaba (otra vez el filtro en todas).
+
+**La que pasaba a jugar sola en medio del pase del grupo seguía con el filtro del pase.** Durante el pase del grupo de la cuenta del lugar
+0, las acompañantes que van con él ignoran todo menos el monstruo del pase. Lo que ignoraban antes queda guardado para devolvérselo
+(`configurarAcompanante`). Si una pasaba a jugar sola, o a llevar otro de tus grupos, con el pase todavía en curso, lo suyo no volvía
+hasta que terminara el pase del grupo, que ya no era suyo: cazaba sola con lo que ignoraba el grupo por el pase. Si en ese rato empezaba
+lo suyo (su misión con su piloto, sus cartas o sus piezas), guardaba como «lo de siempre» el filtro del pase
+(`cazarSuObjetivoYa`, su piloto). Al terminar lo suyo se le devolvía ese filtro, y si el pase del grupo ya había terminado, le quedaba como
+suyo.
+
+**Tres textos con el código del mapa.** El aviso de lo que cayó («¡Cayó…! Lo recogió el bot en prt_fild08»), la vuelta de una Plaza de
+EXP a medias («vuelvo a prt_fild08») y el bot de la principal que se apagó solo («quedó apagado en prt_fild08») decían el código del mapa
+y no su nombre en el juego.
+
+### Cómo queda
+
+- **La salida que cambia de mapa:** estar en el mapa de antes ya no cuenta. Hasta que el líder llega al nuevo, todos van en «Seguir al
+  líder»; ya ahí, cada uno a su zona. Un mandado corto en la misma salida sigue sin juntarlos (los 3 min de siempre).
+- **Apagar el pase o las cartas** con la salida en curso no la corta: lo que caza es de la salida, y se termina con ella
+  (`terminarSalida`, como siempre).
+- **La que pasa a jugar sola** recupera enseguida lo que ignoraba antes del pase del grupo, aunque el pase siga. Con eso todavía por
+  devolver, lo que se guarda como suyo al empezar su misión o lo suyo es lo de antes del pase, como con la principal.
+- **Los textos**, con el nombre del mapa en el juego («Campo de Prontera»), sin su canal (`nombreDelMapa`).
+- **La prueba:** `LaCaza2V328Test` (7 pruebas, en la caza; lo de adentro de la caza es privado y se llama por reflexión). Sin las
+  correcciones fallaban las siete:
+  - con la salida ya en el mapa nuevo, el que farmea seguía en «Farmear por mi cuenta»;
+  - al apagar el pase, la salida dejaba de cazar su monstruo;
+  - lo de antes del pase no volvía;
+  - lo de siempre guardado era el filtro del pase;
+  - los tres textos decían «prt_fild08».
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas; no cambió) y la caza (31 pruebas), todo bien. La app no
+  cambió.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- la reserva de SP de la forja cuenta como apoyo solo a la acompañante de apoyo puro; la mejora del equipo, también a la que cura o da
+  buffs, como dice su comentario;
+- «espera 0 min entre mejoras»;
+- la que caza aparte del grupo en medio del pase (por su nivel o un mapa cerrado) sigue con el filtro del pase, y devolver lo de antes
+  del pase no tiene tope de intentos;
+- los tres viajes sin llegar de la salida a farmear el equipo ponen a su monstruo en los descartes del pase, y el pase y las cartas
+  también lo apartan;
+- con turno en la fila de la Plaza de EXP se entra sin volver a mirar la munición;
+- la principal que sueltas para jugarla a mano antes de que llegue su nombre queda guardada como «La que lleva el grupo», y al volver a
+  conectar se busca a una líder con ese nombre;
+- volver al automático a una acompañante no mira si está apagada, y «la cuenta N» sale con un número de menos;
+- más textos con el código del mapa: la munición, `porQueNoSigo`, lo que se ignora al recoger y, en la sesión, «Vuelvo a cazar a…».
+
