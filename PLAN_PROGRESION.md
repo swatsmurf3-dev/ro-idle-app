@@ -553,6 +553,10 @@ Con el próximo diagnóstico confirmar:
       recupera lo suyo enseguida, y lo de antes del pase es lo que se le guarda como de siempre; tres textos con el nombre del mapa.
       *Comprobar:* `LaCaza2V328Test`; con «Farmear el equipo» cada uno en su zona, al pasar la salida a otro mapa, «Seguir al líder» en
       los que farmean hasta que llega el líder. Detalle en `ESPECIFICACION.md`, sección v1.328.
+    - ✓ v1.329 · *La caza (3)* (la corrida de las 12:26 del 23-dic): las muertes del piloto de una acompañante, por mapa (y lo de relleno
+      aparte), como las de la principal; las órdenes de la pantalla sin la principal en la app dicen que no; la notificación y tres avisos
+      con el nombre del mapa; la compra sin precio ya no culpa a la reserva. *Comprobar:* `LaCaza3V329Test`; con la principal suelta para
+      jugarla a mano, «Ir de compras» dice «Conéctate primero.». Detalle en `ESPECIFICACION.md`, sección v1.329.
 
 ---
 

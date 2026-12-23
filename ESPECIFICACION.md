@@ -14130,3 +14130,76 @@ Detalle en `REVISION_DE_ERRORES.md`:
 - volver al automático a una acompañante no mira si está apagada, y «la cuenta N» sale con un número de menos;
 - más textos con el código del mapa: la munición, `porQueNoSigo`, lo que se ignora al recoger y, en la sesión, «Vuelvo a cazar a…».
 
+
+## La revisión de errores: la caza (3) (v1.329, 23-dic-2026)
+
+La corrida de las 12:26 UTC del 23-dic. `main` sigue en la v1.325, como en las dos corridas anteriores; el PR #22 no tiene comentarios,
+no hay issues, y «Pruebas» está en verde en `main` y en la rama. Revisó el área 14 de la rotación: la caza desde la línea 5200 de
+`Caza.kt` (la compra de piezas, el Maestro de la clase, las misiones del grupo, el piloto de las acompañantes, las muertes, los avisos y
+las órdenes de la pantalla) y `ServicioCaza.kt`, el servicio de Android que la lleva.
+
+### Lo que estaba mal
+
+**Las muertes del piloto de una acompañante se contaban en todos los mapas juntos.** La que juega por su cuenta con su piloto de
+misiones tiene dos topes (`muertePorSuCuenta`):
+- a la tercera muerte en una hora en el mapa de una misión, su piloto se pausa y ese mapa queda 6 h fuera;
+- a la segunda en el mapa de lo de relleno (su Jornada, un contrato repetido), deja ese mapa.
+
+La app llevaba una sola lista para todos los mapas, y para la misión y lo de relleno a la vez. Una muerte en el mapa de la misión de antes
+y dos en el de la siguiente pausaban su piloto, y ese mapa quedaba 6 h fuera con solo dos muertes. Una en el de la misión y una en el de
+lo de relleno le quitaban el de relleno. Con la principal ya se contaban por mapa, y lo de relleno aparte (`alMorir`).
+
+**Las órdenes de la pantalla decían que sí sin la principal en la app.** «Ir de compras» («Voy a la tienda; lo ves en el Registro»),
+«Hazlo» del autopiloto, lo del piloto de misiones y la vista previa de «Farmear el equipo» se mandan a la sesión de la principal, en el
+hilo de la caza (`Caza.orden`). Sin esa sesión (la sueltas para jugarla a mano y las acompañantes siguen) o sin el hilo (arrancando, o en
+los 4 s en que se reacomodan tus grupos), no las hacía nadie y la pantalla decía que sí. Su comentario dice «Devuelve false si no hay».
+Canjear un cupón en todas fallaba igual sin el hilo.
+
+**La notificación de la caza y tres avisos con el código del mapa.** Decían el código del mapa y no su nombre en el juego:
+- la notificación fija («… · prt_fild08 · 120 monstruos»);
+- los dos avisos de que murió tu personaje («En prt_fild08. …»);
+- «El bot lleva 3 min sin objetivo».
+
+**La compra de una pieza sin precio culpaba a la reserva de zeny.** Sin el precio de la tienda (`comprarPieza` con precio 0), decía
+«no compro …: tocaría su reserva de zeny», aunque tuviera zeny de sobra.
+
+**El comentario de la espera del Maestro de la clase** decía «30 min, 1 h, 2 h; tras tres, 6 h». El código espera 10, 30 y 60 min, y 6 h
+desde el cuarto intento fallido seguido. Solo cambió el comentario.
+
+### Cómo queda
+
+- **Las muertes del piloto de una acompañante** se cuentan por mapa, y lo de relleno aparte, como las de la principal. Tres en una hora en
+  el mapa de una misión pausan su piloto; dos en el de lo de relleno le quitan ese mapa.
+- **Las órdenes** sin la principal en la app o sin el hilo dicen que no. La pantalla avisa («Conéctate primero.», «No está conectada.»)
+  en vez de dar por hecho algo que no llegó a nadie. Con la principal conectada, todo sigue igual.
+- **Los textos** dicen el nombre del mapa en el juego («Campo de Prontera», `nombreDelMapa`).
+- **La compra sin precio** dice «no sé cuánto cuesta en» y el nombre de la tienda.
+- **El comentario** del Maestro dice lo que hace el código.
+- **La prueba:** `LaCaza3V329Test` (5 pruebas, en la caza; lo de adentro de la caza es privado y se llama por reflexión). Sin las
+  correcciones fallaban las cinco:
+  - una muerte en el mapa de la misión de antes y dos en el de ahora pausaban su piloto;
+  - una en el de la misión y una en el de lo de relleno le quitaban ese mapa;
+  - «Ir de compras», el piloto y el cupón decían que sí sin el hilo, y las órdenes decían que sí sin la principal;
+  - la notificación y los tres avisos decían «prt_fild08»;
+  - la compra sin precio decía «tocaría su reserva de zeny» con 50.000 zeny.
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas; no cambió) y la caza (36 pruebas), todo bien. La app no
+  cambió.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Reacomodar tus grupos apaga la caza** (confirmado; lo arregla el PR #25). Al cambiar quién lleva tu primer grupo, la app detiene la
+  sesión de la principal para volver a conectar a los 4 s (`reiniciar`). Pero la caza toma esa parada como si la hubieras detenido tú: se
+  apaga y no vuelve. Está en `main` desde la v1.292. No se tocó para no chocar con el PR #25, que lo arregla (`reconectando`).
+- Lo que impide ir al almacén solo por un rato (la plaza, la config sin confirmar, el turno en la fila, la vuelta tras reconectar) cuenta
+  como visita fallida. A la segunda, el piloto deja de sacar eso de la Kafra. Pasa lo mismo al comprar sin saber aún el zeny o el peso.
+- La lista de monstruos que se ignoraban antes del piloto se olvida apenas se manda, aunque el juego no la guarde.
+- La cola del piloto de una acompañante puede caerse con su prueba de clase si la pantalla quita algo al mismo tiempo, como la de la
+  v1.317.
+- Más textos: el título del paso de la Historia sin traducir; «Me quedan pocas pociones» también cuando solo falta SP.
+- De la revisión de la primera mitad:
+  - la preferencia de grupo de la principal se guarda antes de mandarse;
+  - el nivel de la principal vale 1 hasta que llega;
+  - la revisión del autopiloto a los 45 s se repite;
+  - la tienda para todas no se suelta si falla;
+  - las desconexiones alargan lo que mide el viaje a la tienda.

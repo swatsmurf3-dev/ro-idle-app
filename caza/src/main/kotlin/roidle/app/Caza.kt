@@ -185,8 +185,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         var cazaPilotoEn = 0L
         /** Los monstruos que ignora cazando lo de su piloto (todos menos el de la misión) o, al terminar, los suyos de antes. */
         @Volatile var ignorarMision: List<Int>? = null
-        /** Sus muertes en el mapa de una misión (hora de cada una): a las 3 en una hora, su piloto se pausa. */
-        val muertesMision = ArrayList<Long>()
+        /**
+         * Sus muertes cazando lo de su piloto (la hora de cada una), por mapa y lo de relleno aparte, como las de la principal ([alMorir]:
+         * «piloto|mapa», «relleno|mapa»): a las 3 en una hora en el mapa de una misión, su piloto se pausa; a las 2 en el de lo de relleno,
+         * deja ese mapa. Así desde la v1.329: antes era una sola lista para todo, y una muerte en el mapa de antes contaba en el de ahora.
+         */
+        val muertesMision = HashMap<String, ArrayList<Long>>()
         /** Los cursos del Eden que la app le puso en su piloto (al volver con el grupo, salen). */
         val edenEnSuPiloto = HashSet<String>()
         /** La propuesta de mapa de la que ya se avisó (un aviso por mapa). */
@@ -5219,7 +5223,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         }
         val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: run { no("sin datos de su zeny"); return }
         val reserva = roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva)
-        if (precio <= 0 || zeny - precio < reserva) { no("tocaría su reserva de zeny"); return }
+        // Sin precio, eso (v1.329: decía «tocaría su reserva de zeny»).
+        if (precio <= 0) { no("no sé cuánto cuesta en ${t.nombre}"); return }
+        if (zeny - precio < reserva) { no("tocaría su reserva de zeny"); return }
         val peso = if (a != null) a.parametro("Peso") else Registro.parametro("Peso")
         val pesoMax = if (a != null) a.parametro("Peso máximo") else Registro.parametro("Peso máximo")
         if (peso == null || pesoMax == null || pesoMax <= 0) { no("sin datos de su peso"); return }
@@ -5581,7 +5587,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * Empieza la visita al Mestre (tras un intento fallido espera 30 min, 1 h, 2 h; tras tres seguidos, 6 h). Devuelve false
+     * Empieza la visita al Mestre (tras un intento fallido espera 10 min, luego 30 y 60; desde el cuarto seguido, 6 h). Devuelve false
      * mientras espera por un fallo (el acompañante vuelve con el grupo mientras tanto).
      */
     private fun irAlMestre(s: Sesion, nombre: String, paso: roidle.nucleo.PasoDeClase.IrAlMestre): Boolean {
@@ -7209,9 +7215,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (c.mapaDelPiloto == mapa && a.piloto.activo && a.piloto.enRelleno) {
             // Lo de relleno (v1.276: su Jornada, un contrato repetido): a la segunda muerte en una hora deja ese mapa 6 h y sigue en otro; su
             // piloto no se pausa.
-            c.muertesMision.removeAll { ahora - it > 60 * 60_000L }
-            c.muertesMision += ahora
-            if (c.muertesMision.size < 2) return
+            val l = c.muertesMision.getOrPut("relleno|$mapa") { ArrayList() }
+            l.removeAll { ahora - it > 60 * 60_000L }
+            l += ahora
+            if (l.size < 2) return
             c.muertesMision.clear()
             a.piloto.vetarRelleno(mapa, ahora, a.misiones)
             c.mapasVetados[mapa] = ahora + 6 * 60 * 60_000L
@@ -7221,9 +7228,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             return
         }
         if (c.mapaDelPiloto == mapa && a.piloto.activo) {
-            c.muertesMision.removeAll { ahora - it > 60 * 60_000L }
-            c.muertesMision += ahora
-            if (c.muertesMision.size < 3) return
+            val l = c.muertesMision.getOrPut("piloto|$mapa") { ArrayList() }
+            l.removeAll { ahora - it > 60 * 60_000L }
+            l += ahora
+            if (l.size < 3) return
             c.muertesMision.clear()
             a.piloto.pausado = true
             c.mapasVetados[mapa] = ahora + 6 * 60 * 60_000L
@@ -7272,7 +7280,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         ranurasExternas?.let { return "${Acompanantes.conectados().size}/${it.size} cuentas conectadas · líder: $liderExterno" }
         val paso = Registro.paso
         if (paso != Paso.CAZANDO) return paso.texto
-        return listOfNotNull(Registro.bot?.frase(), Registro.mapaActual.ifBlank { null }, Registro.abatesSesion?.let { "$it monstruos" }).joinToString(" · ")
+        return listOfNotNull(Registro.bot?.frase(), Registro.mapaActual.ifBlank { null }?.let { nombreDelMapa(it) }, Registro.abatesSesion?.let { "$it monstruos" }).joinToString(" · ")
     }
 
     /** [motivo] null = la sesión ya avisó por qué se detuvo. */
@@ -7325,7 +7333,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun vigilarBot(b: roidle.nucleo.EstadoBot) {
         if (b.estado == "morto" && !murio) {
             murio = true
-            avisar(AVISO_MUERTE, "Spacing murió".replace("Spacing", Registro.ficha.substringBefore(" ·").ifBlank { "Tu personaje" }), "En ${Registro.mapaActual}. El juego lo regresa a la ciudad: revisa el mapa y las pociones.")
+            avisar(AVISO_MUERTE, "Spacing murió".replace("Spacing", Registro.ficha.substringBefore(" ·").ifBlank { "Tu personaje" }), "En ${nombreDelMapa(Registro.mapaActual)}. El juego lo regresa a la ciudad: revisa el mapa y las pociones.")
         }
         if (b.estado != null && b.estado != "morto") murio = false
         if (b.estado == "sem-alvo-valido") {
@@ -7333,7 +7341,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (sinObjetivoDesde == 0L) sinObjetivoDesde = ahora
             if (!sinObjetivoAvisado && ahora - sinObjetivoDesde > 3 * 60_000) {
                 sinObjetivoAvisado = true
-                avisar(AVISO_SIN_OBJETIVO, "El bot lleva 3 min sin objetivo", "En ${Registro.mapaActual}. Puede que ignores a casi todos los monstruos o que el mapa esté lleno: elige otro mapa en «Cazar».")
+                avisar(AVISO_SIN_OBJETIVO, "El bot lleva 3 min sin objetivo", "En ${nombreDelMapa(Registro.mapaActual)}. Puede que ignores a casi todos los monstruos o que el mapa esté lleno: elige otro mapa en «Cazar».")
             }
         } else if (b.estado != null) { sinObjetivoDesde = 0L; sinObjetivoAvisado = false }
     }
@@ -7349,7 +7357,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         } else if (pct < 65) pesoAvisado = false
         if (Registro.parametro("HP") == 0L && !murio) {
             murio = true
-            avisar(AVISO_MUERTE, "Tu personaje murió", "En ${Registro.mapaActual}. Revisa el mapa y las pociones.")
+            avisar(AVISO_MUERTE, "Tu personaje murió", "En ${nombreDelMapa(Registro.mapaActual)}. Revisa el mapa y las pociones.")
         }
     }
 
@@ -7472,10 +7480,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         /** Desde la pantalla: canjear un cupón en la principal y en cada acompañante conectado (uno cada 2 s). */
         fun canjearCuponEnTodas(codigo: String): Boolean {
             val i = instancia ?: return false
+            // Sin el hilo (arrancando o reconectando) no se canjea en ninguna (v1.329: antes decía que sí).
+            val h = i.hilo ?: return false
             Registro.cupones.clear()
             val sesiones = listOfNotNull(i.sesion) + i.companeros.map { it.sesion }
             sesiones.forEachIndexed { n, s ->
-                try { i.hilo?.schedule({ try { s.canjearCupon(codigo)?.let { Registro.anotar("Cupón: no lo canjeé en una cuenta: $it.") } } catch (e: Exception) { } }, n * 2L, TimeUnit.SECONDS) }
+                try { h.schedule({ try { s.canjearCupon(codigo)?.let { Registro.anotar("Cupón: no lo canjeé en una cuenta: $it.") } } catch (e: Exception) { } }, n * 2L, TimeUnit.SECONDS) }
                 catch (e: java.util.concurrent.RejectedExecutionException) { return false }
             }
             return true
@@ -7627,7 +7637,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         fun orden(accion: (Sesion) -> Unit): Boolean {
             val s = instancia ?: return false
-            if (s.ranurasExternas != null) return false
+            // Sin la principal en la app (la juegas a mano, arranca o reconecta) no la hace nadie (v1.329): antes decía que sí («Voy a la
+            // tienda…») y no pasaba nada.
+            if (s.ranurasExternas != null || s.sesion == null || s.hilo == null) return false
             s.ejecutar(accion)
             return true
         }

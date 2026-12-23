@@ -11,9 +11,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
   Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras
   sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 14.
-- **Última corrida:** 23-dic-2026, la de las 06:26 UTC (v1.328), con el área 13 (la caza, de la línea 2600 a la 5200 de `Caza.kt`); `main`
-  no tenía nada nuevo.
+- **Próxima área de la rotación:** 15.
+- **Última corrida:** 23-dic-2026, la de las 12:26 UTC (v1.329), con el área 14 (la caza desde la línea 5200 de `Caza.kt`, y
+  `ServicioCaza.kt`); `main` no tenía nada nuevo.
 
 ## La rotación
 
@@ -34,7 +34,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | 22-dic-2026 (v1.323) |
 | 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | 23-dic-2026 (v1.327) |
 | 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | 23-dic-2026 (v1.328) |
-| 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | — |
+| 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | 23-dic-2026 (v1.329) |
 | 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | — |
 | 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | — |
 | 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | — |
@@ -105,11 +105,53 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   apagado, ya no corta la salida. La que pasa a jugar sola en medio del pase del grupo recupera enseguida lo que ignoraba antes, y eso es
   lo que se le guarda como de siempre al empezar lo suyo (antes, el filtro del pase, que se le podía quedar). El aviso de lo que cayó, la
   vuelta de una Plaza de EXP a medias y el bot de la principal que se apagó solo dicen el nombre del mapa, no su código.
+- **v1.329** (23-dic-2026): la caza (3). Las muertes del piloto de una acompañante que juega por su cuenta se cuentan por mapa, y lo de
+  relleno aparte, como las de la principal. Antes iban en una sola lista: una muerte en el mapa de la misión de antes y dos en el de ahora
+  pausaban su piloto. Las órdenes de la pantalla («Ir de compras», «Hazlo», el piloto, la vista previa de «Farmear el equipo», el cupón)
+  dicen que no sin la principal en la app o sin el hilo de la caza (antes decían que sí y no las hacía nadie). La notificación de la caza
+  y los avisos de muerte y de «3 min sin objetivo» dicen el nombre del mapa. La compra de una pieza sin precio ya no culpa a la reserva de
+  zeny.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
 
+- **Reacomodar tus grupos apaga la caza** (`reiniciar`, 417–435, y la rama `Evento.Detenida` de `alEvento`, 5480; v1.329, confirmado;
+  lo arregla el PR #25). Al cambiar quién lleva tu primer grupo, `reiniciar` pone `sesion = null` y detiene la sesión de la principal para
+  volver a conectar a los 4 s. La sesión avisa «Detenida» en el mismo hilo. `alEvento`, sin nadie jugado a mano ni una expulsión, llama a
+  `detenerTodo(null)`: `Registro.activo = false`, `instancia = null` y `lado.termino()`. La vuelta de los 4 s pide
+  `instancia === this && Registro.activo`, así que no arranca: la app se apaga. Está en `main` desde la v1.292 (`254d3ef`). El PR #25
+  (v1.324, de otra sesión) lo arregla con `reconectando`. No se tocó aquí para no chocar con él: conviene mergear el PR #25.
+- **Lo que se toma por un retiro o una compra fallidos** (`retirarParaMision`, 6776–6806; `comprarParaMision`, 6819 y 6822; `pilotear`,
+  7024–7034; v1.329, cambia qué hace el piloto). Según su comentario, «» quiere decir «ahora no puede: se intenta en la vuelta siguiente»,
+  y otro texto, «por qué no (cuenta como visita fallida)». Pero casi todo lo que devuelve `porQueNoVaAlArmazem` dura solo un rato: está en
+  su plaza, vuelve tras la reconexión, su config aún no se confirma, hace una prueba del pase, tiene turno en la fila, su bot está apagado.
+  «Todavía no sé cuánto peso lleva», lo mismo. Todo eso cuenta como visita fallida (`retiroFallido`), con 6 min de espera. A la segunda, el
+  piloto deja de sacar eso de la Kafra (`retiroBloqueado`) y lo compra o lo caza. En `comprarParaMision`, «todavía no sé» el zeny o el peso
+  cuenta igual. Arreglo posible: devolver «» con lo que dura un rato.
+- **Lo que ignoraba antes del piloto se olvida apenas se manda** (`devolverEvitadosDelPiloto`, 7264–7274; v1.329). Se borra lo guardado
+  justo después de `s.guardarConfig`, aunque el servidor no la guarde o la pise otra config: entonces lo de antes del piloto ya no
+  vuelve. Arreglo posible: olvidarlo solo cuando la config ya lo tiene (`EditarConfig.evitadosDe(Registro.config)`), como hace el PR #25
+  con lo del pase.
+- **La cola del piloto de una acompañante con su prueba de clase** (`pilotear`, 6876; v1.329, una carrera entre hilos). Con
+  `p.cola.add(minOf(i, p.cola.size), m.id)`, si la pantalla quita algo de la cola entre que se mide y se inserta, `add` se cae
+  (IndexOutOfBounds). Es como la que se arregló en la v1.317 (`PilotoDeMisiones.trasLoQueNoEsRelleno`). La ventana es muy corta y no se
+  pudo probar sin cambiar el piloto.
+- **Más textos** (v1.329). El título del paso de la Historia y de la prueba de clase sale sin traducir en 6159, 6394, 6568 y 6926
+  (`«${paso.titulo}»`), mientras que 5983 y 6148 usan `Registro.tr.texto`. «Me quedan pocas pociones…» (5386) sale también cuando solo
+  falta SP.
+- **De la primera mitad del área 14** (5200–6500; v1.329, poco cada una):
+  - `firmaPreferenciaPrincipal` (5473) se guarda antes de `s.preferenciaDeGrupo`, que no hace nada fuera de «cazando», y no se borra:
+    esa preferencia no se vuelve a mandar.
+  - `nivelPrincipal()` (6061) vale 1 hasta que llega «Nivel base». `planDeMisionesConElGrupo` soltaría con ese nivel lo que las
+    acompañantes ya no pueden hacer. Es poco probable, porque `grupoAyudaPruebas` pide al grupo cazando y para entonces el nivel ya llegó.
+  - Cada vuelta de la config de una acompañante agenda otra revisión del autopiloto a los 45 s, sin mirar si ya hay una.
+  - `tiendaATodosHasta` (5397) se pone antes de ir de compras y no se borra si falla.
+  - Lo que mide el viaje a la tienda sale más largo si hubo desconexiones; `viajeDesde` y `pocionesMaxPrincipal` no se reponen.
+  - `solasPedidas` usa `identityHashCode` como clave y nunca se limpia.
+  - `comprarPieza` vuelve sin decir nada si no está la principal.
+  - Las simulaciones corren en el hilo de la red.
+  - `Registro.faltanEnGrupo` puede quedar viejo.
 - **La reserva de SP de la forja y las que apoyan** (`revisarForja`, 4948–4952; v1.328). Su comentario dice «para la reserva de SP,
   cualquiera que cure o dé buffs». Con la principal es así (`ConfigDeRol.apoya`), pero con una acompañante solo cuenta la de apoyo puro.
   La mejora del equipo (`progresarEquipo`, 4802) mira las dos cosas. A una acompañante que ataca y además cura o da buffs se le revisan
@@ -162,10 +204,14 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
 - **La caza que se vuelve a usar** (`arrancarSiNoAnda` 280–283; v1.327). `ranurasExternas` y `liderExterno` se ponen solo con el líder en
   el navegador y nada los borra al detener: una caza que se vuelve a arrancar seguiría en ese modo. En Android hay una caza por servicio;
   importa para el servidor.
-- **Del PR #25 (v1.324), que todavía no está en `main`** (v1.327). Con su reconexión al cambiar quién lleva el grupo, en los 4 s sin hilo
-  `alCerrar` no detiene todo: `instancia` y `Registro.activo` siguen puestos, y el arranque de después correría sobre un lado ya cerrado.
-  Y suelta el `wake lock` mientras la reconexión espera un `postDelayed`: con la pantalla apagada puede esperar hasta que se despierte el
-  teléfono.
+- **La reconexión al cambiar quién lleva tu primer grupo** (`reiniciar`, 417–435; v1.327. En la corrida de las 12:26 del 23-dic se vio
+  que no es solo del PR #25: está en `main` desde la v1.292, y el PR #25 le suma otro motivo; que la reconexión apaga la caza está
+  arriba, en «Reacomodar tus grupos apaga la caza»). En los 4 s sin hilo `alCerrar` no detiene todo: `instancia` y
+  `Registro.activo` siguen puestos, y el arranque de después correría sobre un lado ya cerrado. Suelta el `wake lock` mientras la
+  reconexión espera un `postDelayed`: con la pantalla apagada puede esperar hasta que se despierte el teléfono. Y suelta el `wake lock`
+  desde el hilo de la caza unas líneas después de `hilo = null`: si en ese rato llega un «Conectar» (`arrancarSiNoAnda`, en el hilo
+  principal), el `despierto(false)` suelta el que acaba de tomar el arranque nuevo, y la caza sigue sin él (`ServicioCaza.despierto`
+  pisa la referencia sin soltar la de antes).
 - **El asesor de equipo calcula el farmeo de un drop a golpe normal** (`AsesorDeEquipo.recomendar`; v1.323, cambia qué farmea). Para
   una pieza que solo cae, el mapa y las horas de farmeo salen de `MotorDeCaza.rendimiento` sin `habilidades` ni `spMax`. El resto de
   la misma función (lo de antes y lo de después) y la ruta (v1.186) van con las habilidades. Un mago se calcula a bastonazos:
