@@ -14111,6 +14111,8 @@ y no su nombre en el juego.
   - los tres textos decían «prt_fild08».
 - **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas; no cambió) y la caza (31 pruebas), todo bien. La app no
   cambió.
+- **En «Pruebas»** ([51272272966](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51272272966), sobre `d0b2220`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
