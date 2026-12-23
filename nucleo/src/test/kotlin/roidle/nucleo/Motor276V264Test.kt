@@ -13,13 +13,13 @@ class Motor276V264Test {
     private val datos = DatosDelJuego.delRecurso()
     private fun mob(id: Int) = datos.monstruos.getValue(id)
 
-    @Test fun `los MVP tienen 1 millon de vida como minimo`() {
-        assertEquals(1_000_000, mob(1038).hp)   // Osiris: antes 623.100
-        assertEquals(1_000_000, mob(1150).hp)   // Moonlight Flower: antes 180.000
-        assertEquals(1_000_000, mob(1373).hp)   // Lord of the Dead: antes 905.074
-        // Los que ya pasaban del millón, un 20 % más.
-        assertEquals(1_202_400, mob(1039).hp)   // Baphomet: antes 1.002.000
-        assertEquals(13_860_000, mob(1832).hp)  // Ifrit: antes 11.550.000
+    @Test fun `los MVP de campo tienen la vida de la 1_2_4`() {
+        // v1.325 (nota 1.2.4): mucha más vida que el millón de la v1.264.
+        assertEquals(17_968_750, mob(1038).hp)  // Osiris
+        assertEquals(18_687_500, mob(1150).hp)  // Moonlight Flower
+        assertEquals(11_500_000, mob(1373).hp)  // Lord of the Dead
+        assertEquals(4_140_000, mob(1039).hp)   // Baphomet: antes 1.202.400
+        assertEquals(13_860_000, mob(1832).hp)  // Ifrit: la nota dice que no cambia
     }
 
     @Test fun `el Heirozoist vive en el Campo de Niflheim 1`() {
