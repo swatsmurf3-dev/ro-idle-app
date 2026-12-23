@@ -384,10 +384,12 @@ class Acompanante(val ranura: Int) {
         Registro.avisarPantalla()
     }
 
+    /** Su línea en su ficha: el mapa con su nombre en el juego (v1.330: antes, su código, «prt_fild08»). */
     fun resumen(): String = when {
         paso == Paso.DETENIDO -> if (motivo.isNotEmpty()) "Detenido: $motivo" else "Sin conectar"
         paso != Paso.CAZANDO -> paso.texto
-        else -> listOfNotNull(nombre.ifBlank { null }, nivel?.let { "Nv $it" }, mapa.ifBlank { null },
+        else -> listOfNotNull(nombre.ifBlank { null }, nivel?.let { "Nv $it" },
+            mapa.ifBlank { null }?.let { m -> roidle.nucleo.Lugar.base(m).let { Registro.datos.mapas[it]?.nombre ?: it } },
             if (hp != null && hpMax != null) "HP $hp/$hpMax" else null, when (botLigado) { true -> "bot encendido"; false -> "bot apagado"; null -> null }).joinToString(" · ")
     }
 }

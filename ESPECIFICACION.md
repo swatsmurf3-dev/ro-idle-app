@@ -14205,3 +14205,76 @@ Detalle en `REVISION_DE_ERRORES.md`:
   - la revisión del autopiloto a los 45 s se repite;
   - la tienda para todas no se suelta si falla;
   - las desconexiones alargan lo que mide el viaje a la tienda.
+
+## La revisión de errores: el autopiloto y las acompañantes (v1.330, 23-dic-2026)
+
+La corrida de las 18:26 UTC del 23-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. Del juego llegó una copia nueva (la 1.2.5, del 23-dic: el Algoz y otras clases más fuertes, ayudar en
+la Torre sin Fin, el menú nuevo en el celular y el aviso en pantalla de la carta de MVP); adaptarla le toca a la sesión de la adaptación.
+Revisó el área 15 de la rotación: `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp` y `CasillasDelJuego` (en `caza/`).
+
+### Lo que estaba mal
+
+**Lo que curan las pociones, con la VIT sola.** En el juego, una poción de HP cura un 2 % más por punto de VIT, un 10 % más por nivel de
+Aumentar Recuperación de HP y un 5 % más por nivel de Aprender Pociones (motor del juego: `100 + 2·VIT + 10·nivel + 5·nivel`). La app lo
+cuenta así desde la v1.217 (`Luchador.multPocion`) en el riesgo y en la config de los roles, pero tres lugares seguían con la VIT sola:
+- **Las pociones que el autopiloto le da a elegir a la simulación del riesgo** (`pocionesPosibles`). Deja fuera las «muy chicas» para su
+  HP (menos de la mitad del 12 % de su HP máximo). Con VIT 20, Aumentar Recuperación de HP Nv 10 y 4.000 de HP, la Poción Naranja cura 300
+  y la contaba como 175: quedaba fuera, y el autopiloto elegía entre pociones más caras.
+- **El orden de la lista al aplicar el cambio de pociones** (`hacer`), con el mismo bono a medias.
+- **La compra de pociones** (`Registro.comprasDePociones`). Lo que cura por hora (las pociones que toma por hora por lo que cura cada
+  una) contaba la VIT sola, y lo dividía por lo que cura cada candidata con el bono entero. Con VIT 20 y Aumentar Recuperación de HP Nv 10
+  la compra salía al 58 % (1,4 / 2,4) de lo que debía.
+
+**Textos con el nombre en portugués o con el código del mapa**, en lo que ve el jugador:
+- **«Farmear el equipo».** Cuando el que aguanta solo caza su zona del mapa del líder, el Registro decía «[Bea] Equipo: farmea su zona
+  del mapa («Farmar por conta própria»).» y, al volver, «(«Seguir o líder»)». La ayuda de «Farmear el equipo» decía «Farmar por conta
+  própria» y «Quem pega, fica». En el juego en español: «Farmear por mi cuenta», «Seguir al líder» y «Quien recoge, gana».
+- **El aviso del Ala de mosca.** En la salida en que cada uno caza su zona, decía «la Asa de Mosca automática» y «la Asa del líder». En
+  el juego: «Ala de mosca automática».
+- **El panel del homúnculo** decía «para evolucionar le falta … la Pedra do Sábio en la mochila». En el juego: «Piedra de Sabio».
+- **La ficha de cada acompañante** (en «Avanzado › Grupo») decía el código de su mapa: «Bea · Nv 50 · prt_fild08 · bot encendido».
+- **La razón del cambio de mapa** del autopiloto decía el código: «pruebo prt_fild08: podría rendir…», «el mejor con lo medido:
+  prt_fild08 (+20% contra el actual)». Sale en la propuesta «Cambiar de mapa» del modo «Me pregunta», en el panel del autopiloto y en el
+  Registro.
+
+### Cómo queda
+
+- **Las pociones** se cuentan con el bono entero en los tres lugares (`bonoDePociones` en el autopiloto, `multPocion` en la compra), como
+  en el riesgo y los roles. Con Aumentar Recuperación de HP, la Poción Naranja vuelve a estar entre las que elige el autopiloto, y la compra
+  es para lo que se gasta. Sin esas habilidades no cambia nada.
+- **Los textos** dicen los nombres del juego en español: «Farmear por mi cuenta», «Seguir al líder», «Quien recoge, gana», «Ala de
+  mosca automática», «Piedra de Sabio».
+- **La ficha de la acompañante y la razón del cambio de mapa** dicen el nombre del mapa en el juego («Campo de Prontera»).
+  `EleccionDeMapa.decidir` recibe cómo se llama cada mapa, y el autopiloto le pasa el nombre del juego. Sin nombres, como lo usa el resto
+  del núcleo, dice el código, como antes.
+- **La prueba:** `ElAutopilotoV330Test` (6 pruebas, en la caza):
+  - las pociones que prueba el autopiloto: con Aumentar Recuperación de HP Nv 10 entra la Poción Naranja (antes quedaba fuera);
+  - la compra: en la Cueva de Payon, las pociones por hora de la que compra son las que gasta (antes, 75 en vez de 129);
+  - el Registro dice «Farmear por mi cuenta» y «Seguir al líder» (antes, «Farmar por conta própria»);
+  - las ayudas de «Lo que hace solo» citan los nombres del juego (compara cada «…» con la traducción oficial del juego);
+  - la ficha de la acompañante dice «Campo de Prontera»;
+  - la razón del cambio de mapa dice el nombre (sin la corrección no compilaba: `decidir` no recibía los nombres).
+
+  Las cinco primeras fallaban sin la corrección. En el núcleo, `ZonaV228Test` (el aviso del Ala de mosca) y `DespensaTest` (el homúnculo
+  sin la piedra) también fallaban sin ella.
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas) y la caza (42 pruebas), todo bien. La app no cambió.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **El plan de zeny de una acompañante de apoyo se rehace cada 3 min.** En el grupo, la que hace de apoyo no tiene plan a largo plazo
+  (`planDe` lo suelta), pero después `precioSolo` se lo calcula de cero si su propio rol no dice apoyo, como en la prueba de clase. Lo
+  pesado, que debía rehacerse cada 30 min, va en cada vuelta, y la pantalla le muestra lo que vale su zeny.
+- **La línea «Mapa:» no siempre dice lo que va a hacer:**
+  - con el mapa fijado y alguien que no entra en él, dice «se queda» hasta que el automático se va;
+  - en una ciudad dice «estoy midiendo este mapa (15 min)»;
+  - en una ciudad con el bot apagado dice «en ~N min» y se va enseguida.
+
+  Casi siempre dura segundos. Va al área 16, con la pantalla.
+- **«· farmeo de la build: …»** se suma a la razón del cambio de mapa también cuando el mapa se eligió por la EXP, donde no contó.
+- **Más textos con el código del mapa** (para el área 16, la del Registro): «Moriste en prt_fild08.» y, en una acompañante, también
+  «[Bea] murió en prt_fild08.» (la misma muerte en dos líneas); «Grupo: llamo al grupo a prt_fild08.». El aviso de una acompañante de
+  apoyo sin habilidades de apoyo cita el tipo que manda el servidor («[ressurreicao]»).
+- **Poco:** «Farmear» con «Hazlo» no suelta la medición del mapa de antes ni el objeto buscado; `Acompanante.reiniciar` no borra sus
+  misiones, su pase ni su álbum de la sesión anterior; pedir una casilla después de apagar se cae.

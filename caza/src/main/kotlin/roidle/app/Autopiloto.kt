@@ -827,13 +827,20 @@ object Autopiloto {
     /** Precio de una poción (0 la de la cuenta; si no se sabe, null). */
     private val precioPocion: (Int) -> Int? = { id -> if (id >= 9_000_000) 0 else Registro.datos.objeto(id)?.precioCompra?.takeIf { it > 0 } }
 
+    /**
+     * Cuánto curan sus pociones de HP respecto de lo que dice cada una: lo de la VIT y lo de sus habilidades (Aumentar Recuperación de HP,
+     * Aprender Pociones: [roidle.nucleo.Luchador.multPocion], como el motor del juego). v1.330: aquí contaba solo la VIT (lo que la v1.217
+     * ya había corregido en el riesgo y en los roles), y dejaba fuera pociones que con la habilidad curan lo justo.
+     */
+    private fun bonoDePociones(yo: roidle.nucleo.Luchador?): Double = yo?.multPocion ?: Pociones.bono(1)
+
     private fun pocionesPosibles(): List<Pocion> {
         val d = Registro.datos
         val ids = (Registro.tiendaDelMandado()?.items?.keys.orEmpty().filter { it in Pociones.CURA && it < 9_000_000 } +
             Registro.mochila.map { it.itemId }.filter { it in Pociones.CURA }).distinct()
         // Sin las muy chicas para su HP (una roja casi no cura a quien tiene mucha vida), si hay de otras.
         val yo = Registro.luchador()
-        val bono = 1 + (yo?.atributos?.vit ?: 1) * 0.02
+        val bono = bonoDePociones(yo)
         val todas = ids.map { Pociones.de(listOf(it), d) }
         val justas = todas.filter { p -> yo == null || !Pociones.muyChica(p.curaProm * bono, yo.hpMax) }
         return justas.ifEmpty { todas }.ifEmpty { listOf(Registro.pocion()) }
@@ -1174,7 +1181,8 @@ object Autopiloto {
                 EleccionDeMapa.Opcion(r.mapa, valorSolo(r, porExp), creencia, jugadores(r.mapa), memoria.muertesParaElegir(r.mapa, sim))
             }
         }
-        val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
+        // La razón con el nombre del mapa en el juego (v1.330: antes, su código).
+        val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null }, nombre = { m -> d.mapas[m]?.nombre ?: m })
         decisionMapa = dm
         expPorZenyElegido = if (porExp) null else if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP
         // Donde se usan los objetos de EXP (v1.264): el mapa que eligió la EXP (no uno que solo se está probando). La sesión los usa al cazar ahí.
@@ -1458,7 +1466,7 @@ object Autopiloto {
                 Registro.anotar("Autopiloto: ${a.texto}.")
                 // En el orden del tamaño justo para su HP (el bot toma la primera que tenga).
                 val yo = Registro.luchador()
-                val bono = 1 + (yo?.atributos?.vit ?: 1) * 0.02
+                val bono = bonoDePociones(yo)
                 val orden = roidle.nucleo.Pociones.ordenar((act + a.pocion.id).distinct(), yo?.hpMax ?: 0, { (roidle.nucleo.Pociones.CURA[it] ?: 0) * bono }, precio = precioPocion)
                 s.guardarConfig(roidle.nucleo.EditarConfig.pociones(cfg, "pocoesHp", orden, a.umbral))
             }

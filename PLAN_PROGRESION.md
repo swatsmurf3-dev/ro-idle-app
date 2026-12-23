@@ -557,6 +557,11 @@ Con el próximo diagnóstico confirmar:
       aparte), como las de la principal; las órdenes de la pantalla sin la principal en la app dicen que no; la notificación y tres avisos
       con el nombre del mapa; la compra sin precio ya no culpa a la reserva. *Comprobar:* `LaCaza3V329Test`; con la principal suelta para
       jugarla a mano, «Ir de compras» dice «Conéctate primero.». Detalle en `ESPECIFICACION.md`, sección v1.329.
+    - ✓ v1.330 · *El autopiloto y las acompañantes* (la corrida de las 18:26 del 23-dic): las pociones del autopiloto y la compra cuentan
+      lo que suman Aumentar Recuperación de HP y Aprender Pociones (antes, la VIT sola: dejaba fuera pociones que curan lo justo y compraba
+      menos de lo que se gasta); los textos de «Farmear el equipo», el aviso del Ala de mosca y el homúnculo con los nombres del juego en
+      español; la ficha de la acompañante y la razón del cambio de mapa con el nombre del mapa. *Comprobar:* `ElAutopilotoV330Test`; un
+      Espadachín con Aumentar Recuperación de HP compra pociones para lo que gasta. Detalle en `ESPECIFICACION.md`, sección v1.330.
 
 ---
 

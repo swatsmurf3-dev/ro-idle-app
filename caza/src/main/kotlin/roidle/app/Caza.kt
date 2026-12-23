@@ -3328,13 +3328,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // cambie lo que se quiere o lo tome).
         if (c.vecesModoNoGrupo >= 3) {
             if (c.vecesModoNoGrupo == 3) { c.vecesModoNoGrupo++; Registro.anotar("[${a.quien()}] Equipo: su bot no se queda con «" +
-                (if (quiere == EditarConfig.FARMAR) "Farmar por conta própria" else "Seguir o líder") + "» (lo pedí 3 veces); dejo de insistir.") }
+                (if (quiere == EditarConfig.FARMAR) "Farmear por mi cuenta" else "Seguir al líder") + "» (lo pedí 3 veces); dejo de insistir.") }
             return false
         }
         c.vecesModoNoGrupo++
         c.ultimoModoNoGrupo = ahora
-        Registro.anotar("[${a.quien()}] Equipo: " + if (quiere == EditarConfig.FARMAR) "farmea su zona del mapa («Farmar por conta própria»)."
-            else "vuelve a seguir al líder («Seguir o líder»).")
+        Registro.anotar("[${a.quien()}] Equipo: " + if (quiere == EditarConfig.FARMAR) "farmea su zona del mapa («Farmear por mi cuenta»)."
+            else "vuelve a seguir al líder («Seguir al líder»).")
         c.sesion.guardarConfig(EditarConfig.modoNoGrupo(cfg, quiere == EditarConfig.FARMAR))
         return true
     }

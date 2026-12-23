@@ -205,8 +205,8 @@ object LoQueHaceLaApp {
         "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
         "para todos donde más de esas piezas les caen por hora a los que las necesitan. «En grupo»: van todos juntos y cazan solo a " +
         "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa común la pieza le toca a cualquiera por " +
-        "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmar por " +
-        "conta própria» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quem pega, fica» mientras dura: lo que cae " +
+        "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmear por " +
+        "mi cuenta» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quien recoge, gana» mientras dura: lo que cae " +
         "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
         "sube mucho menos): por eso tienen un tope por día y «Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras " +

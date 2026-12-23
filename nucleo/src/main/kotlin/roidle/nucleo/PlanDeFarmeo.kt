@@ -491,7 +491,8 @@ object PlanDeFarmeo {
         if (salida == null || salida.modo != Modo.SOLO || salida.farmean.isEmpty() || !asa.encendida || vip == false) return null
         val siVip = if (vip == null) ", si su cuenta tiene VIP (sin VIP el bot no la usa)" else ""
         val espera = if (asa.sinMonstruoSeg > 0) ": la de «sin monstruos» espera hasta 30 s si están peleando y después se los lleva igual, a media pelea" else ""
-        return "Ojo: el Bot de $lider tiene encendida la Asa de Mosca automática (${asa.texto()})$siVip, y en el juego la Asa del líder se lleva " +
+        // El Ala de mosca, como en el juego en español (v1.330: decía «la Asa de Mosca», como en portugués).
+        return "Ojo: el Bot de $lider tiene encendida el Ala de mosca automática (${asa.texto()})$siVip, y en el juego el Ala de mosca del líder se lleva " +
             "a todos los del grupo que están en su mapa, también a los que farmean su zona (${salida.farmean.joinToString(", ")})$espera. " +
             "La guía del juego dice que el líder la apague. Para que farmeen sin cortes, apágala en el Bot de $lider mientras dura la salida " +
             "(la app no la toca)."

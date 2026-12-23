@@ -11,9 +11,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
   Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras
   sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 15.
-- **Última corrida:** 23-dic-2026, la de las 12:26 UTC (v1.329), con el área 14 (la caza desde la línea 5200 de `Caza.kt`, y
-  `ServicioCaza.kt`); `main` no tenía nada nuevo.
+- **Próxima área de la rotación:** 16.
+- **Última corrida:** 23-dic-2026, la de las 18:26 UTC (v1.330), con el área 15 (`Autopiloto`, `Acompanante`, `FarmeoDeEquipo`,
+  `LoQueHaceLaApp` y `CasillasDelJuego`); `main` no tenía nada nuevo.
 
 ## La rotación
 
@@ -35,7 +35,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | 23-dic-2026 (v1.327) |
 | 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | 23-dic-2026 (v1.328) |
 | 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | 23-dic-2026 (v1.329) |
-| 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | — |
+| 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | 23-dic-2026 (v1.330) |
 | 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | — |
 | 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | — |
 | 18 | Las pantallas | `ui/*` | — |
@@ -111,6 +111,13 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   dicen que no sin la principal en la app o sin el hilo de la caza (antes decían que sí y no las hacía nadie). La notificación de la caza
   y los avisos de muerte y de «3 min sin objetivo» dicen el nombre del mapa. La compra de una pieza sin precio ya no culpa a la reserva de
   zeny.
+- **v1.330** (23-dic-2026): el autopiloto y las acompañantes. Las pociones que el autopiloto le da a elegir a la simulación del riesgo, el
+  orden de la lista y la compra cuentan lo que suman Aumentar Recuperación de HP y Aprender Pociones, como el motor (antes, la VIT sola:
+  dejaba fuera la Poción Naranja de quien con la habilidad le alcanza, y la compra salía al 58 %). Los textos con los nombres del juego en
+  español: «Farmear por mi cuenta», «Seguir al líder» y «Quien recoge, gana» en el Registro y la ayuda de «Farmear el equipo» (decían
+  «Farmar por conta própria», «Seguir o líder», «Quem pega, fica»); «Ala de mosca automática» en el aviso de la salida de cada uno en su
+  zona; «Piedra de Sabio» en el panel del homúnculo. La ficha de cada acompañante y la razón del cambio de mapa del autopiloto dicen el
+  nombre del mapa (decían «prt_fild08»).
 
 ## Sospechas (para Angel)
 
@@ -122,6 +129,42 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   `detenerTodo(null)`: `Registro.activo = false`, `instancia = null` y `lado.termino()`. La vuelta de los 4 s pide
   `instancia === this && Registro.activo`, así que no arranca: la app se apaga. Está en `main` desde la v1.292 (`254d3ef`). El PR #25
   (v1.324, de otra sesión) lo arregla con `reconectando`. No se tocó aquí para no chocar con él: conviene mergear el PR #25.
+- **El plan de zeny de una acompañante de apoyo se rehace cada 3 min** (`Autopiloto.calcularYa`, 1139–1145 y 1223; `precioSolo`, 931;
+  v1.330, poco en el juego y bastante en la CPU). En el grupo, la que hace de apoyo según los roles (`roles[...] == Rol.APOYO`) no tiene
+  plan a largo plazo: `planDe` suelta su base y no deja precio. Después, `precioSolo` corre para todas las que cazan; como no tiene precio,
+  la calcula de cero con `esApoyoPuro()`, que lee el rol de la acompañante (`acomp.rol`). Los dos no coinciden en la prueba de clase (el
+  apoyo pasa a apoyo y ataque), con una build de apoyo sin config o sin la principal en el cálculo. Entonces lo pesado (la ruta al 99 y las
+  inversiones), que `planDe` promete cada 30 min, va en cada vuelta, y la pantalla y el diagnóstico le muestran lo que vale su zeny. Según
+  su comentario, ese bucle es para «los que no entraron con el grupo». Arreglo posible: saltar en él a las del grupo (`comps`). No se
+  pudo probar sin armar el cálculo entero.
+- **La línea «Mapa:» no siempre dice lo que va a hacer** (`Autopiloto.textoMapa`, 637–655; `estadoMapa`, 1218;
+  `ControladorUi.siguienteMapa`, 2278; v1.330, textos que casi siempre duran segundos; para el área 16):
+  - Con el mapa fijado («Cazar aquí» o en Mapas) y alguien del grupo que no entra en él, «Automático» lo suelta y se va (el cambio
+    urgente). Hasta que viaja, las dos dicen «se queda en … hasta que lo sueltes» y «el autopiloto no los mueve».
+  - En una ciudad (v1.305), `estadoMapa` dice «estoy midiendo este mapa (15 min)», aunque el cambio ya está en la lista: le falta
+    `&& !enCiudad`.
+  - Parada en una ciudad con el bot apagado, dicen «en ~N min» y se va en la vuelta siguiente (`paradaEnCiudad`).
+
+  Casi siempre el cambio va en la misma revisión; dura minutos si una acompañante está ocupada.
+- **«· farmeo de la build: …» cuando el mapa se eligió por la EXP** (`calcularYa`, 1205–1207; v1.330, solo el texto). Con un objeto de
+  EXP, el valor de cada mapa no cuenta el farmeo de la build (`valorSolo(r, porExp = true)`), pero la razón del cambio de mapa lo suma
+  igual. Su comentario dice que el farmeo solo sale donde contó. Arreglo posible: `rends.takeIf { miembrosGrupo == null && !porExp }`.
+- **Más textos con el código del mapa** (v1.330; para el área 16, la del Registro):
+  - «Moriste en prt_fild08.» (`Sesion`, 2436: la sesión no tiene los nombres de los mapas). En una acompañante, también «[Bea] murió en
+    prt_fild08.» (`Acompanante`, 370): la misma muerte en dos líneas.
+  - «Grupo: llamo al grupo a prt_fild08.» (`Sesion`, 1617).
+  - «Bajo el mapa de casillas de …» (`CasillasDelJuego`).
+
+  Además, el aviso de una acompañante de apoyo sin habilidades de apoyo (`calcularAcompanante`, 451–454) cita el tipo que manda el
+  servidor («[cura]», «[ressurreicao]», «[limpeza]»), y las líneas del bono de drop dicen «Goma de Mascar» (en el juego, «Goma de
+  mascar»).
+- **Poco** (v1.330):
+  - «Farmear» con «Hazlo» (`hacer`, 1501) no suelta la medición del mapa de antes (`explorandoDesde`) y deja el objeto buscado sin fijar el
+    mapa: al irse, `soltarFijado` no lo borra.
+  - `Acompanante.reiniciar` no borra sus misiones, su pase ni su álbum de la sesión anterior (se pisan cuando llegan los nuevos).
+  - Pedir una casilla después de `CasillasDelJuego.cerrar()` (al apagar) tira `RejectedExecutionException`.
+  - En la prueba de clase sola, el piso de la poción de una acompañante es el del grupo (`pociones(…, true, …)`, 439). Solo la hace más
+    prudente.
 - **Lo que se toma por un retiro o una compra fallidos** (`retirarParaMision`, 6776–6806; `comprarParaMision`, 6819 y 6822; `pilotear`,
   7024–7034; v1.329, cambia qué hace el piloto). Según su comentario, «» quiere decir «ahora no puede: se intenta en la vuelta siguiente»,
   y otro texto, «por qué no (cuenta como visita fallida)». Pero casi todo lo que devuelve `porQueNoVaAlArmazem` dura solo un rato: está en

@@ -186,7 +186,8 @@ object Despensa {
         }
         e.horasDeComida?.let { partes += if (it > 0) "comida para ~${horasEnTexto(it)} h" else "sin comida para la alimentación automática" }
         if (!e.evolucionado) {
-            val falta = listOfNotNull("ser Leal".takeIf { !e.leal }, "la Pedra do Sábio en la mochila".takeIf { !e.piedra })
+            // La Piedra de Sabio, como en el juego en español (v1.330: decía «la Pedra do Sábio», como en portugués).
+            val falta = listOfNotNull("ser Leal".takeIf { !e.leal }, "la Piedra de Sabio en la mochila".takeIf { !e.piedra })
             partes += if (falta.isEmpty()) "ya puede evolucionar" else "para evolucionar le falta " + falta.joinToString(" y ")
         }
         return partes.joinToString(", ").ifBlank { "sin datos del homúnculo" }

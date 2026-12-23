@@ -999,7 +999,10 @@ object Registro {
     fun comprasDePociones(tienda: roidle.nucleo.Tienda): List<roidle.nucleo.CompraDePociones.Compra> {
         val yo = luchador()
         val r = rendimientoActual()
-        val curaActual = pocion().curaProm * (1 + (yo?.atributos?.vit ?: 1) * 0.02)
+        // Lo que cura cada una con su bono entero: la VIT y sus habilidades (v1.330, [roidle.nucleo.Luchador.multPocion], como el motor; antes solo
+        // la VIT, mientras que la compra divide por lo que cura cada candidata con el bono entero: a quien tiene Aumentar Recuperación de HP le
+        // compraba menos de lo que gasta).
+        val curaActual = pocion().curaProm * (yo?.multPocion ?: roidle.nucleo.Pociones.bono(1))
         val hpPorHora = (r?.pocionesHora ?: 0.0) * curaActual
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
