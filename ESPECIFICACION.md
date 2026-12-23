@@ -13996,3 +13996,64 @@ Adaptación de la sesión automática a la copia del cliente del 22-dic-2026 a l
   `AdaptacionV273Test` (motor 287).
 - `ActuacionesTest`: el Espíritu de Asesino suma 75 % a Impacto Sónico, y solo si se lo pone un Espiritualista.
 - El núcleo y la caza en la sesión, bien. Los tiers de las builds, calculados otra vez con el Espíritu de Asesino nuevo, salen iguales.
+
+## La revisión de errores: la caza (1) (v1.327, 23-dic-2026)
+
+La corrida de las 00:26 UTC del 23-dic. Primero metió `main` en la rama: la v1.325 (la 1.2.4, PR #26). Su cambio en el código, el
+Espíritu de Asesino que suma un 75 % al Impacto Sónico (antes lo duplicaba), se leyó contra el motor 287 (`SL_ASSASIN`: `bonusDeDano`
+`AS_SONICBLOW` 75 %, `atrasoDividido` 2): sin regresiones. Con la v1.325 y las correcciones de la v1.321 juntas, los tiers se calcularon
+otra vez (`gradle -p nucleo tiersDeBuilds`). Contra los de `main` cambian cinco letras, las de la v1.321:
+- la de granadas (`justiceiro-granadas`), que ya no cuenta Ataque Generalizado: sola y en grupo, de F a D; en pareja, de C a A;
+- el Sacerdote de batalla crítica en grupo, de SS a S (de 75 a 74 puntos);
+- el Sacerdote de apoyo en grupo, de D a F.
+
+Después revisó el área 12 de la rotación: la caza hasta la línea 2600 de `Caza.kt` (conectar, quién lleva el autopiloto, tus grupos, las
+acompañantes que juegan solas o en otro de tus grupos, su mapa y lo suyo).
+
+### Lo que estaba mal
+
+**La que pasaba a seguir a otra se quedaba con lo de su misión.** La acompañante que juega sola, o lleva otro de tus grupos, hace sus
+misiones con su piloto: va al mapa de la misión e ignora lo que no le sirve para ella. Si la ponías a seguir a la que lleva su grupo (o a
+una que juegas a mano), la app soltaba su mapa, su objetivo y lo del grupo de antes (`cambioDeGrupo`). No soltaba lo de su piloto: el mapa
+de la misión, lo que ignoraba por ella y adónde iba. Se notaba en dos cosas:
+- cuando cazaba aparte del grupo (por el nivel, o en un mapa que no le abre al grupo), su config se armaba con lo que ignoraba por su
+  misión de antes;
+- las demás de tus cuentas, al elegir su mapa, la contaban en el mapa de su misión.
+
+Al volver con el grupo de la cuenta del lugar 0 (`cambioPorSuCuenta`) sí se soltaba.
+
+**La que pasaba al lugar 0 para llevar el grupo perdía su mapa fijado.** Al conectar, la cuenta que lleva tu primer grupo pasa al lugar 0
+con lo suyo (`ponerConductoraEnSuLugar`), y su mapa fijado se guarda como el de la principal. Enseguida la app soltaba el mapa fijado que
+tenía, y al soltarlo guarda «sin mapa fijado» (`Autopiloto.alCambiarFijado`): borraba el que acababa de guardar. La que llevaba el grupo
+cazaba donde eligiera el autopiloto.
+
+**Sin saber aún el nivel de la principal, contaba como nivel 1.** Al conectarse, hasta que el juego dice el nivel de la principal, la app
+lo tomaba como 1 (`atrasadoParaElReparto`). Una acompañante que mata y ya estaba cazando salía del grupo («Su líder, que lleva el grupo,
+está 59 niveles por debajo (Nv 1)… Salgo del grupo y cazo en mi nivel»). Iba a su mapa y volvía en cuanto llegaba el nivel. Con la
+acompañante que lleva otro de tus grupos, y en `ApoyoAtrasado`, un nivel que no se sabe no cambia nada.
+
+### Cómo queda
+
+- **La que pasa a seguir a otra** suelta lo de su piloto de cuando elegía su mapa, como al volver con el grupo de la cuenta del lugar 0.
+  Lo que ignoraba antes de su primera misión sigue guardado: vuelve cuando otra vez elige su mapa. La que pasa a llevar su grupo sigue
+  con su piloto.
+- **El mapa fijado de la que llega al lugar 0:** primero se suelta el de la app, y después se guarda el suyo.
+- **El nivel de la principal:** mientras no se sabe, nada cambia; con él, la regla de siempre.
+- **La prueba:** `LaCaza1V327Test` (3 pruebas, en la caza; lo de adentro de la caza es privado y se llama por reflexión). Sin las
+  correcciones fallaban las tres:
+  - lo que ignoraba por su misión seguía ahí;
+  - el mapa fijado no estaba;
+  - la acompañante salía del grupo.
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas) y la caza (24 pruebas), todo bien. La app no cambió.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- detener la caza mientras arranca puede dejar abierta la conexión de la principal;
+- lo último de las runas y del equipo de los mapas (los últimos 15 s) no se guarda al detener;
+- el mapa propio y lo suyo se miran con «juega aparte» y no con «elige su mapa»;
+- los objetos de EXP y la regla de la Plaza de EXP en los grupos que lleva una acompañante;
+- el tiempo de farmeo del equipo se escribe cada segundo;
+- el mapa fijado de la principal se guarda con el nombre escrito en la ranura y no con el del juego;
+- un mapa con su código en el registro, y «la cuenta N» con un número de menos al volver al automático;
+- dos cosas del PR #25 (v1.324), que todavía no está en `main`.

@@ -543,6 +543,11 @@ Con el próximo diagnóstico confirmar:
       cada mapa); las runas con los nombres del juego («Poco común», «regeneración de SP», «lanzamiento»); el SP máx. fijo y el SP máx. %
       ya no se leen igual en la pantalla de las runas. *Comprobar:* `LosPlanesV323Test`; en RUNAS, «Poco común» y «SP máx. %». Detalle en
       `ESPECIFICACION.md`, sección v1.323.
+    - ✓ v1.327 · *La caza (1)* (la corrida de las 00:26 del 23-dic, con la v1.325 de `main` adentro y los tiers calculados otra vez): la
+      acompañante que pasa a seguir a otra suelta lo de su piloto de cuando elegía su mapa; la que pasa al lugar 0 para llevar el grupo
+      conserva su mapa fijado; sin saber aún el nivel de la principal, la que mata no sale del grupo. *Comprobar:* `LaCaza1V327Test`; con un
+      mapa fijado en la cuenta que lleva tu primer grupo, al conectar sigue fijado («Mapa: sigue fijado…»). Detalle en `ESPECIFICACION.md`,
+      sección v1.327.
 
 ---
 

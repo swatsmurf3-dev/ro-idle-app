@@ -394,8 +394,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // El mapa fijado de la que pasa al lugar 0 queda como el de ese lugar; el de la otra, en su nuevo lugar.
         Credenciales.guardarMapaFijadoDelLugar(this, 0, null)
         if (fijado0 != null) { Credenciales.guardarMapaFijadoDelLugar(this, x, fijado0); mapasFijados[x - 1] = fijado0 } else mapasFijados.remove(x - 1)
-        if (fijadoX != null && nueva.personaje.isNotBlank()) Preferencias.ponerMapaFijadoPrincipal(this, nueva.personaje, fijadoX) else Preferencias.olvidarMapaFijadoPrincipal(this)
+        // Primero se suelta el de la app: al soltarlo se guarda «sin mapa fijado» ([Autopiloto.alCambiarFijado]). Hasta la v1.327 iba después y
+        // borraba el que se acababa de guardar: la que pasaba al lugar 0 perdía su mapa fijado.
         Autopiloto.mapaFijado = null; Registro.objetoBuscado = null; fijadoMiradoDe = ""
+        if (fijadoX != null && nueva.personaje.isNotBlank()) Preferencias.ponerMapaFijadoPrincipal(this, nueva.personaje, fijadoX) else Preferencias.olvidarMapaFijadoPrincipal(this)
         // Los pilotos de misiones: el del lugar 0 pasa a su nuevo lugar y el de la que llega, al lugar 0.
         pilotosGuardados[x - 1] = clave(antes) to roidle.nucleo.PilotoDeMisiones().also { it.copiarDe(Registro.piloto) }
         Registro.piloto.copiarDe(pilotoX ?: roidle.nucleo.PilotoDeMisiones())
@@ -1135,7 +1137,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (l == null) {
             val g = Preferencias.grupo(this)
             if (sesion == null || ranurasExternas != null || !g.activo || Registro.grupoMiembro) { c.arriba = roidle.nucleo.ApoyoAtrasado.Arriba.NO; c.apoyoAparte = false; return false }
-            principal = nivelPrincipal()
+            // Sin saber aún su nivel (se está conectando), nada cambia, como con la acompañante que lleva su grupo ([l]) y en
+            // [roidle.nucleo.ApoyoAtrasado]. Hasta la v1.327 contaba como Nv 1: el que mata salía del grupo «59 niveles por encima» al conectarse.
+            principal = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel ?: return c.atrasado
             // Solo los que van con el grupo del juego (v1.287): sin el que juega por su cuenta ni el desconectado. Antes, con uno por su cuenta
             // 18 niveles arriba, la Acólita que solo apoya salía del grupo y cazaba sola, atacando, a 6 niveles de la principal.
             delGrupo = roidle.nucleo.ApoyoAtrasado.nivelesDelReparto(principal, companeros.filter { it !== c }.map {
@@ -1488,6 +1492,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Goma de Mascar, apagada (la que pasa a seguir a otra ya no pasa por [cazarPorSuCuenta], que la apagaba).
         soltarObjetivo(c, null); c.firmaDeSuObjetivo = ""
         c.sesion.quiereBonoDeDrop = false
+        // La que ahora sigue a otra (a la que lleva su grupo o a la que juegas a mano) ya no elige su mapa: lo de su piloto de cuando lo elegía (el
+        // mapa de su misión, lo que ignoraba por ella, adónde iba) se suelta, como al volver con el grupo de la cuenta del lugar 0
+        // ([cambioPorSuCuenta]). Hasta la v1.327 se quedaba: cazando aparte (por el nivel, en un mapa que no le abre al grupo) ignoraba lo de su
+        // misión de antes, y las demás de tus cuentas la contaban en el mapa adonde iba ([otrosMios]).
+        if (!a.eligeSuMapa) { c.mapaDelPiloto = null; c.cazaPiloto = ""; c.destinoPropio = null; c.ignorarMision = null; c.muertesMision.clear() }
         Registro.anotar("[${a.quien()}] " + queHaceAhora(c) + ".")
         aplicarGrupo()
         companeros.forEach { it.misionesRevisadasEn = 0L }

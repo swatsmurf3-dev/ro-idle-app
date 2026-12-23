@@ -6,13 +6,14 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `1f7c108` (22-dic-2026, el merge del PR #23: la v1.319, la 1.2.3). La v1.307 a la v1.310 (la caza sin
+- **`main` revisado hasta:** `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin
   Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los
-  días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, sin regresiones.
-- **Próxima área de la rotación:** 12.
-- **Última corrida:** 22-dic-2026, la de las 18:26 UTC (v1.323), con el área 11 (los planes y los bonos); `main`, sin nada nuevo. La
-  copia del cliente de las 14:25 del 22-dic trae la 1.2.4 y el motor 287 (issue #24): eso le toca a la sesión de adaptación; aquí solo se
-  corrigió lo que ya estaba mal antes.
+  días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
+  Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras
+  sesiones y siguen abiertas.
+- **Próxima área de la rotación:** 13.
+- **Última corrida:** 23-dic-2026, la de las 00:26 UTC (v1.327), con el área 12 (la caza, hasta la línea 2600 de `Caza.kt`); `main`, con
+  la v1.325 adentro, y los tiers calculados otra vez con ella y las correcciones de la v1.321.
 
 ## La rotación
 
@@ -31,7 +32,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | 22-dic-2026 (v1.321) |
 | 10 | Los mapas | `Torre`, `Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta` | 22-dic-2026 (v1.322) |
 | 11 | Los planes y los bonos | `PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`, `HistorialRendimiento`, `TiersDeBuilds` | 22-dic-2026 (v1.323) |
-| 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | — |
+| 12 | La caza (1) | `caza/…/Caza.kt` (hasta la línea 2600; era `ServicioCaza.kt`) | 23-dic-2026 (v1.327) |
 | 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | — |
 | 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | — |
 | 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | — |
@@ -95,11 +96,45 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   (trascendido, de 165.000 a 844.000) en la EXP por hora, en cuánto falta para el nivel y en lo que recuerda de cada mapa. Las runas
   van con los nombres del juego («Poco común», «regeneración de SP», «lanzamiento»; antes «Incomún», «recuperación de SP» y
   «conjuración»), y en la pantalla de las runas el SP máx. fijo y el SP máx. % ya no se leen igual.
+- **v1.327** (23-dic-2026): la caza (1). La acompañante que pasa a seguir a otra suelta lo de su piloto de cuando elegía su mapa (antes,
+  cazando aparte del grupo, ignoraba lo de su misión de antes, y las demás de tus cuentas la contaban en el mapa de la misión). La que pasa
+  al lugar 0 para llevar el grupo conserva su mapa fijado (se guardaba y se borraba enseguida). Sin saber aún el nivel de la principal, la
+  acompañante que mata ya no sale del grupo por ir «59 niveles por encima» de un nivel 1 que no es.
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
 
+- **Detener la caza mientras arranca** (`Caza.arrancar` e `iniciarPrincipal`, líneas 317–470; v1.327, una carrera entre hilos). La única
+  mirada a «¿la detuviste?» está después de leer la config. Si la detienes mientras carga lo guardado (el historial, el autopiloto; de
+  cientos de ms a 1 s en un teléfono), `detenerTodo` no ve una sesión que detener, y el arranque sigue: `sesion = s; s.iniciar(…)` abre una
+  conexión que nada cierra (y puede mandar el login). Arreglo posible: mirar `hilo !== h` antes de armar la sesión y después de
+  `s.iniciar`. La prueba necesita frenar el arranque a mitad y la lectura de la config por internet.
+- **Lo último de las runas y del equipo de los mapas no se guarda al detener** (`Caza` 497–507, 416 y `detenerTodo`; v1.327). Al detener o
+  reconectar se guarda solo si `historialSinGuardar`, y eso lo prende el reloj cada 15 s. Una pieza de runa o un cambio del equipo de un
+  mapa de los últimos 15 s no se escribe, y el arranque siguiente en el mismo proceso carga lo guardado encima. Arreglo posible: guardar
+  también si cambió su versión, solo en una caza que cargó lo guardado (si no, uno que nunca arrancó escribiría un historial vacío).
+- **El mapa propio y lo suyo se miran con `independiente`, no con `eligeSuMapa`** (`aplicarMapaPropio` 1852, `aplicarObjetivo` 2291;
+  v1.327). La que sigue a otra también es `independiente`. Hoy no se llaman para ella, pero si alguna vez se llaman, actuaría como si
+  eligiera su mapa.
+- **Los objetos de EXP y la Plaza de EXP en los grupos que lleva una acompañante** (`Caza` 1237, 2494, 2761; v1.327, cambia cómo juega). Los
+  objetos de EXP no se usan nunca en esos grupos, y la regla de la diferencia de niveles para entrar a la Plaza de EXP no los mira.
+- **El tiempo de farmeo del equipo se escribe cada segundo** (`cazarSuObjetivoYa`, 2031–2034; v1.327, rendimiento). Cada tic en el mapa
+  guarda `farmeo_dia`/`farmeo_usado_ms` en las preferencias: una escritura a disco por segundo y por acompañante.
+- **El mapa fijado de la principal va con el nombre escrito en la ranura** (`ponerConductoraEnSuLugar` 388, 397; `recuperarMapaFijado`
+  662; v1.327). Se compara y se guarda con `Cuenta.personaje`, que puede estar vacío o ser un número de ranura («1», «2»): entonces no
+  coincide con el nombre del juego y el mapa fijado se pierde. Arreglarlo pide el nombre real, que no se sabe antes de conectar.
+- **Textos** (v1.327, para el área 13). En el registro, «ignora al recoger lo que sueltan los monstruos de ${a.mapa}» (2421) y
+  `porQueNoSigo` (1534) dicen el código del mapa y no su nombre. «Vuelve al automático: reconecto a la cuenta N» (`retomarAcompanante`,
+  3470) usa `ranura + 1`; el resto de la app, `ranura + 2`: dice una cuenta de menos. «Para alcanzar al grupo cazo en…» (1284) sale
+  también cuando salió por ir muy por encima de quien lo lleva.
+- **La caza que se vuelve a usar** (`arrancarSiNoAnda` 280–283; v1.327). `ranurasExternas` y `liderExterno` se ponen solo con el líder en
+  el navegador y nada los borra al detener: una caza que se vuelve a arrancar seguiría en ese modo. En Android hay una caza por servicio;
+  importa para el servidor.
+- **Del PR #25 (v1.324), que todavía no está en `main`** (v1.327). Con su reconexión al cambiar quién lleva el grupo, en los 4 s sin hilo
+  `alCerrar` no detiene todo: `instancia` y `Registro.activo` siguen puestos, y el arranque de después correría sobre un lado ya cerrado.
+  Y suelta el `wake lock` mientras la reconexión espera un `postDelayed`: con la pantalla apagada puede esperar hasta que se despierte el
+  teléfono.
 - **El asesor de equipo calcula el farmeo de un drop a golpe normal** (`AsesorDeEquipo.recomendar`; v1.323, cambia qué farmea). Para
   una pieza que solo cae, el mapa y las horas de farmeo salen de `MotorDeCaza.rendimiento` sin `habilidades` ni `spMax`. El resto de
   la misma función (lo de antes y lo de después) y la ruta (v1.186) van con las habilidades. Un mago se calcula a bastonazos:
