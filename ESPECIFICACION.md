@@ -14259,6 +14259,8 @@ cuenta así desde la v1.217 (`Luchador.multPocion`) en el riesgo y en la config 
   Las cinco primeras fallaban sin la corrección. En el núcleo, `ZonaV228Test` (el aviso del Ala de mosca) y `DespensaTest` (el homúnculo
   sin la piedra) también fallaban sin ella.
 - **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas) y la caza (42 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51414709221](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51414709221), sobre `a651ebb`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
