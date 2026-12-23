@@ -14045,6 +14045,8 @@ acompañante que lleva otro de tus grupos, y en `ApoyoAtrasado`, un nivel que no
   - el mapa fijado no estaba;
   - la acompañante salía del grupo.
 - **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas) y la caza (24 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51214721265](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51214721265), sobre `b77c417`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
