@@ -13372,3 +13372,40 @@ Adaptación de la sesión automática a la copia del cliente del 22-dic-2026 a l
   `AdaptacionV273Test` (motor 287).
 - `ActuacionesTest`: el Espíritu de Asesino suma 75 % a Impacto Sónico, y solo si se lo pone un Espiritualista.
 - El núcleo y la caza en la sesión, bien. Los tiers de las builds, calculados otra vez con el Espíritu de Asesino nuevo, salen iguales.
+
+## La 1.2.5: las clases y lo que los datos del motor no traen (v1.331, 23-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 23-dic-2026 a las 14:07 UTC (cliente 2.0.0-20261223121648, wiki 8ea49237ed,
+motor contenido 287 sin cambios, código 62d8ee43b7, nota de parche 1.2.5). Hasta la v1.330 las usan los PR abiertos (#22, #25 y #27).
+
+### Qué cambió en el juego (1.2.5)
+
+- **Clases** (contra monstruos): Ataque Doble del Asesino Cruzado con daga, de 25 a 35 de ATQ y de 50 % a 60 % en el nivel 10; el Golpe
+  Sombrío pega el doble; el Lord Caballero gasta 30 % menos de SP con Golpe Expansivo y Espiral Perforante, y Golpe Expansivo espera 0,2 s
+  (era 0,3) y pega en 5×5; Secuencia Frenética espera 0,3 s (era 1); Arrojar Kunai pega 60 % más y no espera (era 0,25 s); Huuma Shuriken no
+  espera (eran 2 s); Arrojar Shuriken pega el doble.
+- **Torre sin Fin**: «Ayudar (sin premio)», otra forma de entrar (`sem-premio`). La nota corrige la 1.1.18: 4 entradas por semana y
+  personaje, 1 de ellas gratis.
+- Aviso en pantalla de carta de MVP (`carta-mvp`), historial del almacén de la Familia, builds de la comunidad en la wiki (`comunidade`) y
+  premios del Pase VIP de la Temporada 1 hasta el 4-ene. En el protocolo, nada de lo que usa la app cambió.
+
+### Qué cambia en la app
+
+- **Lo que `--aplicar` no trae**: los datos del motor son los mismos de la 1.2.4; las esperas, el SP y el Ataque Doble nuevos están en su
+  código. Van a mano:
+  - `AjustesDelJuego.espera`: Secuencia Frenética, Kunai, Huuma y, del Lord Caballero, Golpe Expansivo. También Puñalada por la Espalda, que
+    el motor deja en 0,3 s desde antes y la app contaba en 0,5.
+  - `AjustesDelJuego.sp`: el 70 % para el Lord Caballero en Golpe Expansivo y Espiral Perforante.
+  - `Maestrias`: 6 % de golpe doble y 3,5 de ATQ por nivel para el Asesino Cruzado con daga (estaba escrito en dos lugares; ahora, en uno).
+- El daño de Kunai y Shuriken, la traducción nueva y los tiers de las builds rehechos.
+- La Torre: nada. La app ya cuenta la entrada gratis por semana (v1.293) y solo acepta una confirmación con la entrada `gratis`.
+
+### Lo que queda para Angel
+
+- El Golpe Sombrío (Asesino con el Espíritu de Asesino) no se cuenta, como desde la 1.2.4; tampoco el área de 5×5 de Golpe Expansivo: la app
+  ya lo trata como un golpe de área, sin distinguir el tamaño.
+- Cuando cambia solo el código del motor, `adaptar.py` avisa, pero estos números hay que buscarlos a mano.
+
+### Comprobado
+
+- `ClasesDeLa125V331Test` (núcleo, 4 pruebas), con los números de la nota: el Ataque Doble, el SP, las esperas y el daño del Ninja.

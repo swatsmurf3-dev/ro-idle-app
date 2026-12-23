@@ -324,7 +324,7 @@ object EstrategiaDeHabilidades {
     fun spDe(yo: Luchador, h: HabilidadOfensiva): Double {
         yo.habSpFijo[h.id]?.let { return it.toDouble() }
         val pct = (100 + yo.spUsoPct + yo.efectos.spUsoPct).coerceAtLeast(0) / 100.0
-        return h.sp * pct * (yo.habSp[h.id] ?: 1.0)
+        return AjustesDelJuego.sp(h.id, yo.clase, h.sp) * pct * (yo.habSp[h.id] ?: 1.0)
     }
 
     /** Cómo se reparte el tiempo al usar una habilidad una y otra vez: [basicos] golpes normales caben en cada [ciclo]. */
@@ -347,7 +347,7 @@ object EstrategiaDeHabilidades {
         val lanza = h.lanzamiento * max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) * AjustesDelJuego.factorLanzamiento(yo.clase) * lanzaPct + h.fijo
         val accion = yo.accionSeg
         // Una unidad que no se repite en la misma celda (la Demostración) no se vuelve a poner mientras arde (v1.217).
-        val lista = max(max(lanza + h.espera * AjustesDelJuego.factorEspera(yo.clase) * esperaPct, h.recarga * AjustesDelJuego.FACTOR_RECARGA), max(accion, lanza + Oleadas.duracion(h)))
+        val lista = max(max(lanza + AjustesDelJuego.espera(h.id, yo.clase, h.espera) * AjustesDelJuego.factorEspera(yo.clase) * esperaPct, h.recarga * AjustesDelJuego.FACTOR_RECARGA), max(accion, lanza + Oleadas.duracion(h)))
         val i = max(0.05, yo.intervaloSeg)
         // El primer golpe normal, al cumplirse el intervalo del ataque y no antes de terminar de lanzar.
         val margen = min(accion, i)
