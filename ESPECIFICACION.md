@@ -14184,6 +14184,8 @@ desde el cuarto intento fallido seguido. Solo cambió el comentario.
   - la compra sin precio decía «tocaría su reserva de zeny» con 50.000 zeny.
 - **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas; no cambió) y la caza (36 pruebas), todo bien. La app no
   cambió.
+- **En «Pruebas»** ([51338852406](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51338852406), sobre `e767e29`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
