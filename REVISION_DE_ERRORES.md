@@ -14,6 +14,8 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **Próxima área de la rotación:** 18.
 - **Última corrida:** 24-dic-2026, la de las 06:26 UTC (v1.333), con el área 17 (lo que rodea a la caza y a las pantallas: la
   actualización, crear cuenta, tus cuentas y lo guardado); `main` no tenía nada nuevo.
+- **La descripción del PR #22** va por unos 57.700 caracteres de los 65.536 que deja GitHub: la próxima corrida que la actualice resume
+  las secciones más viejas (de la v1.315 a la v1.322) en una lista que remite a su sección de `ESPECIFICACION.md`.
 
 ## La rotación
 

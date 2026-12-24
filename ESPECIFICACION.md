@@ -14427,6 +14427,8 @@ La corrida de las 06:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no 
   - `TodasLasMisionesTest` (en el núcleo): «Sin cupo para aceptar».
 - **En esta sesión:** el núcleo entero (273 archivos de prueba, 1.596 pruebas), la caza (10 archivos, 51 pruebas) y la app (15 archivos,
   163 pruebas, con las capturas), todo bien. La app, con el espejo de Maven de Google, como en la v1.332 (Maven Central contestaba 429).
+- **En «Pruebas»** ([51533860233](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51533860233), sobre `be5bd7f`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
