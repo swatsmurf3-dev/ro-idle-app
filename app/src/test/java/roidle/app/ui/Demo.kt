@@ -265,6 +265,8 @@ object Demo {
         ParteAutomatica("codex", "Gastar puntos del Codex", true, roidle.app.LoQueHaceLaApp.EXPLICA_CODEX,
             ultimo = "Encendido · todavía nada en esta sesión"),
         ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", false, roidle.app.LoQueHaceLaApp.EXPLICA_PRACAS, ultimo = "Apagado"),
+        ParteAutomatica("monedas", "Usar las Monedas de MVP", true, roidle.app.LoQueHaceLaApp.EXPLICA_MONEDAS,
+            ultimo = "Hace 1 día · Arkan: Vencí a Eddga en 6 min 20 s y el juego me devolvió a prontera."),
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
             ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
         ParteAutomatica("misiones", "Hacer las misiones solas", true, roidle.app.LoQueHaceLaApp.EXPLICA_MISIONES,

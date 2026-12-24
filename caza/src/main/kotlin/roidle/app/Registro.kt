@@ -1294,6 +1294,8 @@ object Registro {
             ?: sin("Codex:", "codex")
             // La plaza va con su nombre («Plaza de EXP: adentro …»): son dos (o tres) y la línea sola no dice cuál.
             ?: (if (t.startsWith("Plaza de ")) Triple("pracas", quien, t) else null)
+            // La Moneda de MVP (v1.335): «Sala de MVP: elijo a …».
+            ?: sin("Sala de MVP:", "monedas")
             ?: sin("Torre sin Fin:", "torre") ?: sin("Torre:", "torre")
             // Lo que el piloto toma solo (v1.275): «Misiones solas: el contrato «…» va al piloto de misiones.».
             ?: sin("Misiones solas:", "misiones")
@@ -1516,6 +1518,7 @@ object Registro {
         // La Culinária de cada conectado (v1.209): lo que comió y cocinó.
         Caza.estadoCulinaria().forEach { (n, t) -> appendLine("Cocina · $n: $t") }
         Caza.estadoPracas().forEach { (n, t) -> appendLine("Plazas · $n: $t") }
+        Caza.estadoMvp().forEach { (n, t) -> appendLine("MVP · $n: $t") }
         Caza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
         Caza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
         Caza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }

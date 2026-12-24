@@ -344,7 +344,7 @@ class Sesion(
 
     val enMandado: Boolean get() = mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
         pracaActiva?.terminado == false || claseActiva?.terminado == false || encajeActivo?.terminado == false || armazemActivo?.terminado == false ||
-        torreActiva?.terminado == false || vagaActiva?.terminado == false
+        torreActiva?.terminado == false || vagaActiva?.terminado == false || monedaActiva?.terminado == false
 
     // ── Cartas de la build (v1.185) ─────────────────────────────────────────────────────────────
     /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
@@ -444,7 +444,7 @@ class Sesion(
         contarVisitaDeClase()
         val ir = claseEsperada ?: return
         if (paso != Paso.CAZANDO || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-            pracaActiva?.terminado == false || armazemActivo?.terminado == false) return
+            pracaActiva?.terminado == false || armazemActivo?.terminado == false || monedaActiva?.terminado == false) return
         // Solo el Mestre: en su mapa, o un NPC con su nombre (otro diálogo que abra el servidor no se contesta).
         val aqui = mapaSinExtension()
         val nombres = listOfNotNull(ir.nombreMestre) + (ir.mestre?.nombres ?: emptyList())
@@ -524,14 +524,17 @@ class Sesion(
      * Va a [p] (con el botón «Viajar» de la pestaña Praças, como el jugador) y caza adentro hasta que el servidor termine su
      * tiempo de hoy; después vuelve a cazar aquí. [mortosVivos]: la variante con mortos-vivos (línea del Acólito);
      * [configAdentro]: la config para adentro; [configAlVolver]: la de ahora, para volver con ella. Nunca con una vuelta a
-     * cazar pendiente ni fuera de un mapa de caza (al salir volvería a la ciudad y se quedaría ahí).
+     * cazar pendiente ni fuera de un mapa de caza (al salir volvería a la ciudad y se quedaría ahí). [conBoleto] (v1.334): se acabó el
+     * tiempo de hoy y entra con un boleto que ya tiene ([Praca.conBoleto]); sin él, la Guardiana no la deja pasar y la visita no gasta nada.
      */
     fun irAPraca(p: Praca, mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
-                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false, vagaAdentro: Int? = null): Boolean {
+                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false, vagaAdentro: Int? = null,
+                 conBoleto: Boolean = false): Boolean {
         // Con turno de la fila (dura 1 min) basta estar conectada: la red «asentada» pide 60 s y el lugar se perdía.
         if (paso != Paso.CAZANDO || !(protocoloEstable || (conTurno && conectada)) || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
         if (regresoPendiente != null || esMapaDeCaza?.invoke(mapaSinExtension()) == false || pausadoPorTi) return false
-        if (!p.libre && !aunqueNoEsteLibre) return false
+        if (conBoleto && !p.conBoleto) return false
+        if (!p.libre && !aunqueNoEsteLibre && !conBoleto) return false
         val regreso = mapaParaVolver.ifBlank { return false }
         // Con otro espacio de las builds de puntos para adentro (v1.244: el de pelea del apoyo puro, que adentro caza sola): primero cambia,
         // con el bot ya apagado, y entra apenas el juego lo confirme. Si ahora no se puede cambiar, no entra (la app lo vuelve a intentar).
@@ -539,31 +542,64 @@ class Sesion(
             val r = vagas ?: return false
             if (!VagaDePelea.puedeManejar(r) || ahora < vagaFallidaHasta || esperaDeVaga() > 0) return false
             vagaActiva = MandadoDeVaga(vagaAdentro, regreso, "para entrar a la ${p.nombre} con los atributos de pelea") {
-                irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre, romano, conTurno)
+                irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre, romano, conTurno, conBoleto = conBoleto)
             }.also { it.tic(manos, botLigado) }
             return true
         }
-        pracaActiva = MandadoDePraca(p, regreso, mortosVivos, configAdentro, configAlVolver, romano)
+        pracaActiva = MandadoDePraca(p, regreso, mortosVivos, configAdentro, configAlVolver, romano, conBoleto)
         pracaActiva?.tic(manos, botLigado, pausadoPorTi)
+        return true
+    }
+
+    /** La visita a la Sala de MVP con una Moneda de MVP (v1.335); la última, mientras no empiece otra. */
+    var monedaActiva: MandadoDeMoneda? = null
+        private set
+
+    /**
+     * A dónde vuelve si está en una visita a solas (su plaza o la Sala de MVP, v1.335): el grupo no entra y sigue cazando allí. null si no
+     * está en una.
+     */
+    val regresoDeLaVisita: String? get() = pracaActiva?.takeIf { !it.terminado }?.regreso ?: monedaActiva?.takeIf { !it.terminado }?.regreso
+
+    /** La config con la que vuelve de esa visita (adentro la suya no tiene tus ignorados); null si no está en una o no se la cambió. */
+    val configAlVolverDeLaVisita: org.json.JSONObject? get() =
+        pracaActiva?.takeIf { !it.terminado }?.configAlVolver ?: monedaActiva?.takeIf { !it.terminado }?.configAlVolver
+
+    /**
+     * Usa una Moneda de MVP (v1.335, [MandadoDeMoneda]): va a Prontera, la usa, elige en su menú el MVP que [juzgar] da por más fácil (si
+     * ninguno sirve cancela y la moneda queda), pelea adentro con [configAdentro] y vuelve a cazar aquí con [configAlVolver]. Como la plaza:
+     * nunca con una vuelta a cazar pendiente ni fuera de un mapa de caza. false si ahora no puede o no tiene moneda.
+     */
+    fun irALaSalaDeMvp(datos: DatosDelJuego, juzgar: (MonstruoInfo) -> SalaDeMvp.Juicio, configAdentro: org.json.JSONObject? = null,
+                       configAlVolver: org.json.JSONObject? = null): Boolean {
+        val aid = login?.aid ?: return false
+        if (paso != Paso.CAZANDO || !protocoloEstable || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
+        if (regresoPendiente != null || esMapaDeCaza?.invoke(mapaSinExtension()) == false || pausadoPorTi || turnoDePraca != null) return false
+        if (mochila.cantidad(Praca.MONEDA_DE_MVP) <= 0) return false
+        val regreso = mapaParaVolver.ifBlank { return false }
+        monedaActiva = MandadoDeMoneda(regreso, aid, datos, juzgar, configAdentro, configAlVolver)
+        monedaActiva?.tic(manos, botLigado, pausadoPorTi)
         return true
     }
 
     /**
      * Entra con el turno de la fila (la app ya revisó que puede ir). La praça es la de EXP del último catálogo, con el piso
-     * del turno; si ese catálogo dice que se acabó su tiempo, no va (entraría con ticket) y suelta el lugar.
+     * del turno; si ese catálogo dice que se acabó su tiempo, no va y suelta el lugar, salvo que tenga un boleto y la app deje usarlo
+     * ([conBoleto], v1.334: la fila a la que entró con boleto).
      */
     fun irAPracaConTurno(mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
-                         vagaAdentro: Int? = null): Boolean {
+                         vagaAdentro: Int? = null, conBoleto: Boolean = false): Boolean {
         val (faixa, hasta) = turnoDePraca ?: return false
         if (ahora > hasta) return false
         // Al terminar una visita se borra [pracas] hasta que llegue el catálogo nuevo; el turno no lo espera (dura 1 min).
         val p = (pracas ?: pracasConocidas)?.firstOrNull { it.id == "exp" } ?: return false
-        if (p.motivo in SIN_TIEMPO_DE_PRACA) {
-            linea("Plaza de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro (sería con ticket) y suelto el lugar.")
+        val boleto = conBoleto && p.conBoleto
+        if (p.motivo in SIN_TIEMPO_DE_PRACA && !boleto) {
+            linea("Plaza de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro y suelto el lugar.")
             salirDeLaFilaDePraca(); return false
         }
         if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa), conTurno = true,
-                vagaAdentro = vagaAdentro)) return false
+                vagaAdentro = vagaAdentro, conBoleto = boleto)) return false
         turnoDePraca = null
         return true
     }
@@ -617,8 +653,11 @@ class Sesion(
     }
 
     /** Cómo están sus praças, en una línea (se arma en el hilo de la sesión; la pantalla lee [resumenDePracas]). */
-    fun resumenPracas(): String = ResumenDePracas.texto(pracas, pracaActiva, filaDePraca, ahora)
+    fun resumenPracas(): String = ResumenDePracas.texto(pracas, pracaActiva, filaDePraca, ahora, mochila.cantidad(Praca.MONEDA_DE_MVP))
     @Volatile var resumenDePracas: String = ""
+        private set
+    /** Lo de los MVP (v1.334: la Plaza de MVP con los jefes de la semana, sus boletos y sus Monedas de MVP), para el diagnóstico. */
+    @Volatile var resumenDeMvp: String = ""
         private set
 
     /** ZC_RAGIDLE_FILA_DA_PRACA (4124): la fila de la Praça de EXP (lugar, tu turno o fuera). */
@@ -673,6 +712,8 @@ class Sesion(
         val texto = o.optString("texto").ifBlank { "Confirma?" }
         val m = claseActiva?.takeIf { it.hablando }
         if (m != null) { enviar(Armar.czConfirmar(id, m.pregunta(manos, texto))); return }
+        // La confirmación de la invocación ya elegida con la Moneda de MVP (v1.335); cualquier otra pregunta sigue sin contestarse.
+        monedaActiva?.takeIf { !it.terminado }?.pregunta(manos, texto)?.let { enviar(Armar.czConfirmar(id, it)); return }
         if (preguntasVistas.add(id)) {
             if (preguntasVistas.size > 50) preguntasVistas.remove(preguntasVistas.first())
             linea("El juego pregunta «${MandadoDeClase.limpiar(texto)}» (no es de nada que haga la app; no contesto).")
@@ -708,6 +749,7 @@ class Sesion(
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
         if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
         if (pracaActiva?.terminado == false) return "está en su plaza"
+        if (monedaActiva?.terminado == false) return "está en la Sala de MVP"
         if (regresoPendiente != null) return "vuelve a su mapa tras la reconexión"
         if (enMandado || viajando) return "está en otro mandado o viajando"
         if (muerto) return "está muerto"
@@ -735,6 +777,7 @@ class Sesion(
         if (paso != Paso.CAZANDO || !conectada) return "no está conectado en el mapa"
         if (!protocoloEstable) return "la conexión lleva menos de 60 s estable"
         if (pracaActiva?.terminado == false) return "está en su plaza"
+        if (monedaActiva?.terminado == false) return "está en la Sala de MVP"
         if (regresoPendiente != null) return "vuelve a su mapa tras la reconexión"
         if (enMandado || viajando) return "está en otro mandado o viajando"
         if (muerto) return "está muerto"
@@ -1402,6 +1445,7 @@ class Sesion(
     fun ocupacion(): String? = when {
         torreActiva?.terminado == false -> if (torreActiva?.adentro == true) "en la Torre sin Fin" else "yendo a la Torre sin Fin"
         pracaActiva?.terminado == false -> "en la ${pracaActiva?.praca?.nombre ?: "plaza"}"
+        monedaActiva?.terminado == false -> if (monedaActiva?.adentro == true) "en la Sala de MVP" else "yendo a la Sala de MVP"
         refinoActivo?.terminado == false -> "en el refinador"
         purificacionActiva?.terminado == false -> "purificando minerales"
         armazemActivo?.terminado == false -> "en el almacén de la Kafra"
@@ -1650,6 +1694,7 @@ class Sesion(
     private var muerteEn = 0L
     private var reinicioEnviado = false
     private var reinicioEn = 0L
+    private var reinicios = 0
     private var volverEn = 0L
 
     private fun revisarMuerte() {
@@ -1666,8 +1711,16 @@ class Sesion(
             // El pedido se repite cada 30 s: si se perdió (la conexión callada), quedaba caído para siempre.
             if ((!reinicioEnviado && ahora - muerteEn > (if (conQuienMeReviva) 25_000 else 8_000)) || (reinicioEnviado && ahora - reinicioEn > 30_000)) {
                 reinicioEnviado = true; reinicioEn = ahora
-                linea("Sigo caído: pido volver al punto de guardado.")
-                enviar(Escritor(3).u16(0x00b2).u8(0).bytes())
+                reinicios++
+                // En la Sala de MVP (v1.335) la ventana del juego ofrece revivir pagando o «Sair da sala» (CZ_RAGIDLE_RENASCER): se pide salir
+                // con ese botón y, si sigue adentro, se alterna con el pedido de siempre. Nunca se contesta la confirmación de pagar.
+                if (monedaActiva?.adentro == true && reinicios % 2 == 1) {
+                    linea("Sala de MVP: sigo caído; pido salir de la sala (no pago por revivir).")
+                    enviar(Armar.czRenascer())
+                } else {
+                    linea("Sigo caído: pido volver al punto de guardado.")
+                    enviar(Escritor(3).u16(0x00b2).u8(0).bytes())
+                }
             }
             return
         }
@@ -2142,13 +2195,17 @@ class Sesion(
                 ticMontura()
                 mandado?.takeIf { !it.terminado }?.tic(manos)
                 pracaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
+                monedaActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, pausadoPorTi)
                 torreActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, muerto, pausadoPorTi)
                 claseActiva?.takeIf { !it.terminado }?.tic(manos, botLigado, claseActual)
                 contarVisitaDeClase()
                 // Desde que sale hacia la Guardiã (no solo adentro): si no, el grupo podía seguirla a la ciudad de la Guardiã.
-                CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.let { !it.terminado && it.fase != MandadoDePraca.Fase.PAUSAR } == true)
+                // Igual con la Moneda de MVP (v1.335): la Sala es de uno solo; el grupo no lo sigue a Prontera ni lo llama.
+                CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.let { !it.terminado && it.fase != MandadoDePraca.Fase.PAUSAR } == true ||
+                    monedaActiva?.let { !it.terminado && it.fase != MandadoDeMoneda.Fase.PAUSAR } == true)
                 turnoDePraca?.let { (_, hasta) -> if (ahora > hasta) { turnoDePraca = null; linea("Plaza de EXP: se me pasó el turno de la fila (no pude ir a tiempo); el lugar pasó al siguiente.") } }
                 resumenDePracas = resumenPracas()
+                resumenDeMvp = ResumenDePracas.mvp(pracas ?: pracasConocidas, mochila.cantidad(Praca.MONEDA_DE_MVP))
                 // Terminó una visita: lo que se sabía de las praças quedó viejo (el tiempo de hoy cambió); se pide de nuevo
                 // y, mientras no llegue, no se intenta otra (si no, volvía a ir con el tiempo ya gastado).
                 pracaActiva?.takeIf { it.terminado && it !== pracaAtendida }?.let { pracaAtendida = it; pracas = null; ultimoPedidoDeCatalogo = ahora; enviar(Armar.czPedirCatalogo()) }
@@ -2156,9 +2213,9 @@ class Sesion(
                 if (!enMandado && ahora - ultimoPedidoDeCatalogo > 30 * 60_000) { ultimoPedidoDeCatalogo = ahora; enviar(Armar.czPedirCatalogo()) }
                 revisarMuerte()
                 // Adentro de una praça (solo suya) no hay grupo: ni seguir, ni llamar, ni invitar.
-                if (configDeGrupo.activo && pracaActiva?.terminado != false) { ticGrupo(); guardarDistancia() }
+                if (configDeGrupo.activo && pracaActiva?.terminado != false && monedaActiva?.terminado != false) { ticGrupo(); guardarDistancia() }
                 // Por su cuenta (v1.269): solo mira si quedó en un grupo con otro de tus personajes, para salir.
-                else if (configDeGrupo.independiente && pracaActiva?.terminado != false) ticGrupo()
+                else if (configDeGrupo.independiente && pracaActiva?.terminado != false && monedaActiva?.terminado != false) ticGrupo()
                 invitacionPendiente?.takeIf { ahora - it.desde > 5_000 }?.let {
                     contestarInvitacion(it, false, "no acepto: no es el grupo de ${configDeGrupo.lider} (en la lista de grupos del juego no aparece con ese nombre).")
                 }
@@ -2353,6 +2410,7 @@ class Sesion(
                 enviar(Armar.czPedirCatalogo()); ultimoPedidoDeCatalogo = ahora
                 pedirMisiones()
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
+                monedaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
                 torreMapaCambiado()
                 entradaSolaDesdeLaFila()
                 llegue()
@@ -2384,6 +2442,7 @@ class Sesion(
                 if (medidorPedidoEn != 0L) { medidorPedidoEn = ahora; enviar(Medidor.pedir("abrir")) }
                 alEvento(Evento.MapaActual(mapaSinExtension()))
                 pracaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
+                monedaActiva?.takeIf { !it.terminado }?.mapaCambiado(manos, mapaSinExtension())
                 torreMapaCambiado()
                 entradaSolaDesdeLaFila()
                 llegue()
@@ -2428,8 +2487,9 @@ class Sesion(
                     5 -> {
                         val antes = hp; hp = par.valor
                         if (hp <= 0 && antes != 0L && paso == Paso.CAZANDO && muerteMapa == null) {
-                            muerteMapa = mapaSinExtension(); muerteEn = ahora; reinicioEnviado = false; volverEn = 0
+                            muerteMapa = mapaSinExtension(); muerteEn = ahora; reinicioEnviado = false; reinicios = 0; volverEn = 0
                             pracaActiva?.takeIf { !it.terminado }?.alMorir()
+                            monedaActiva?.takeIf { !it.terminado }?.alMorir(manos)
                             // A mitad de un encaje (la pieza quitada): al revivir lo que queda es volver a ponérsela (v1.200; muerto, el
                             // servidor no atiende quitar ni poner).
                             encajeActivo?.takeIf { !it.terminado }?.interrumpir(manos)
@@ -2493,6 +2553,8 @@ class Sesion(
                 if (a.mobId > 0) {
                     entidades.remove(a.gid)
                     if (a.compartido) abatesCompartidos++ else { abatesPropios++; pracaActiva?.alAbate() }
+                    // En la arena de la Sala de MVP (v1.335): cuenta el MVP, no los monstruos que invoca.
+                    monedaActiva?.takeIf { !it.terminado }?.alAbate(manos, a.mobId)
                     torreActiva?.alAbate(ahora)
                     abates++
                     alEvento(Evento.Abate(a.mobId, abates, a.compartido))
@@ -2727,6 +2789,7 @@ class Sesion(
             TiendaPaquetes.ZC_SAY_DIALOG -> {
                 mandado?.alDialogo(manos)
                 pracaActiva?.takeIf { !it.terminado }?.let { pr -> try { val r = p.lector(true); val gid = r.u32(); pr.dialogo(manos, gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
+                monedaActiva?.takeIf { !it.terminado }?.let { mo -> try { val r = p.lector(true); val gid = r.u32(); mo.dialogo(manos, gid, r.restoNombre()) } catch (e: FaltanBytes) {} }
                 try { val r = p.lector(true); val gid = r.u32(); val texto = r.restoNombre()
                     dialogoSinPedir(gid); claseActiva?.takeIf { !it.terminado }?.dialogoTexto(gid, texto) } catch (e: FaltanBytes) {}
             }
@@ -2738,13 +2801,16 @@ class Sesion(
                 purificacionActiva?.menu(manos,gid,texto)
                 armazemActivo?.takeIf { !it.terminado }?.menu(manos, gid, texto)
                 pracaActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
+                monedaActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
                 dialogoSinPedir(gid)
                 claseActiva?.takeIf { !it.terminado }?.menu(manos, gid, texto)
             }
             0x00b5 -> p.lector(false).u32().let { gid -> purificacionActiva?.siguiente(manos,gid); refinoActivo?.siguiente(manos,gid); pracaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid)
+                monedaActiva?.takeIf { !it.terminado }?.siguiente(manos, gid)
                 armazemActivo?.takeIf { !it.terminado }?.siguiente(manos, gid)
                 dialogoSinPedir(gid); claseActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
             0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
+                monedaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 armazemActivo?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
             // ZC_SPRITE_CHANGE2 (y ZC_SPRITE_CHANGE, con el valor en un byte; v1.284): el tipo 0 es la clase. La propia (cuenta o personaje) = el
@@ -3228,7 +3294,7 @@ class Sesion(
     fun viajarYCazar(mapa: String, config: org.json.JSONObject? = null) {
         // Tampoco a mitad de encajar una carta (v1.185: la pieza está quitada unos segundos; el viaje se pide de nuevo en la vuelta siguiente).
         if (paso != Paso.CAZANDO || refinoActivo?.terminado == false || purificacionActiva?.terminado == false || pracaActiva?.terminado == false ||
-            encajeActivo?.terminado == false) return
+            encajeActivo?.terminado == false || monedaActiva?.terminado == false) return
         // Tampoco en una visita a la Kafra o al Mestre (v1.211): la visita volvía a su ciudad a los 20 s con el bot encendido por la
         // llegada y, al terminar, volvía al mapa de antes (deshacía tu viaje); la del Mestre además contaba como fallida.
         (armazemActivo?.takeIf { !it.terminado }?.let { "guardando en el almacén de la Kafra" }
@@ -3852,6 +3918,7 @@ class Sesion(
         val antes = HashMap(estadosActivos)
         if (on) estadosActivos[idx] = v else estadosActivos.remove(idx)
         if (antes != estadosActivos) alEvento(Evento.Estados(HashMap(estadosActivos)))
+        if (idx == SalaDeMvp.ESTADO) monedaActiva?.takeIf { !it.terminado }?.estado(manos, on)
     }
     private fun mapaSinExtension(): String = mapa.removeSuffix(".gat").substringBefore('@')
     /**
@@ -4151,6 +4218,7 @@ class Sesion(
         // Lo que iba a hacer al terminar el mandado o el viaje: se retoma al reconectar.
         val regreso = mandado?.takeIf { !it.terminado }?.regreso
             ?: pracaActiva?.takeIf { !it.terminado }?.let { it.regreso to it.configAlVolver }
+            ?: monedaActiva?.takeIf { !it.terminado }?.let { it.regreso to it.configAlVolver }
             // De la Torre, solo antes de entrar o reclamando: adentro, al volver aparece en el piso del grupo (la subida sigue).
             ?: torreActiva?.takeIf { !it.terminado && !it.adentro && it.regreso.isNotBlank() }?.let { it.regreso to it.configAlVolver }
             ?: refinoActivo?.takeIf { !it.terminado }?.let { it.regreso to null }
@@ -4183,6 +4251,7 @@ class Sesion(
         // La visita al Mestre se corta sin contar como fallida: antes seguía y, al reconectar, vencía y sumaba un fallo.
         claseActiva?.interrumpir()
         pracaActiva?.interrumpir(); CoordinadorDeGrupo.anotarEnPraca(miNombre, false); filaDePraca = null; turnoDePraca = null
+        monedaActiva?.interrumpir()
         torreActiva?.interrumpir(); torrePedidaEn = 0L; SubidaDeTorre.quitar(miNombre)
         // El cambio de espacio de las builds de puntos no sigue en otra conexión; el retrato se pide de nuevo (v1.244).
         vagaActiva?.interrumpir("se cortó la conexión"); vagas = null; vagasPedidasEn = 0L; vagasSinRespuesta = 0
@@ -4257,7 +4326,7 @@ class Sesion(
         const val VIAJES_SIN_LLEGAR_MAX = 3
         const val SIN_VIAJE_MS = 30 * 60_000L
 
-        /** Lo que el catálogo dice cuando no se puede entrar gratis (con el turno de la fila tampoco: sería con ticket). */
+        /** Lo que el catálogo dice cuando no se puede entrar gratis (con el turno de la fila tampoco, salvo con un boleto: [irAPracaConTurno]). */
         val SIN_TIEMPO_DE_PRACA = setOf("sem-saldo", "pedir-bilhete", "nivel", "ja-dentro-com-outro", "teto")
     }
 }

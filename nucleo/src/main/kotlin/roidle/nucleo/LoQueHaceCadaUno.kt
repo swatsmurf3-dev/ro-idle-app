@@ -25,6 +25,7 @@ object LoQueHaceCadaUno {
         Parte("cartas", "Farmear cartas del álbum"),
         Parte("misiones", "Hacer las misiones solas"),
         Parte("pracas", "Usar las plazas de EXP y Zeny"),
+        Parte("monedas", "Usar las Monedas de MVP"),
         Parte("armazem", "Guardar en el almacén de la Kafra"),
         Parte("culinaria", "Comer y cocinar (la Cocina del juego)"),
         Parte("montura", "Subirse al Peco Peco"),
