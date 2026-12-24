@@ -524,14 +524,17 @@ class Sesion(
      * Va a [p] (con el botón «Viajar» de la pestaña Praças, como el jugador) y caza adentro hasta que el servidor termine su
      * tiempo de hoy; después vuelve a cazar aquí. [mortosVivos]: la variante con mortos-vivos (línea del Acólito);
      * [configAdentro]: la config para adentro; [configAlVolver]: la de ahora, para volver con ella. Nunca con una vuelta a
-     * cazar pendiente ni fuera de un mapa de caza (al salir volvería a la ciudad y se quedaría ahí).
+     * cazar pendiente ni fuera de un mapa de caza (al salir volvería a la ciudad y se quedaría ahí). [conBoleto] (v1.334): se acabó el
+     * tiempo de hoy y entra con un boleto que ya tiene ([Praca.conBoleto]); sin él, la Guardiana no la deja pasar y la visita no gasta nada.
      */
     fun irAPraca(p: Praca, mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
-                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false, vagaAdentro: Int? = null): Boolean {
+                 aunqueNoEsteLibre: Boolean = false, romano: String? = null, conTurno: Boolean = false, vagaAdentro: Int? = null,
+                 conBoleto: Boolean = false): Boolean {
         // Con turno de la fila (dura 1 min) basta estar conectada: la red «asentada» pide 60 s y el lugar se perdía.
         if (paso != Paso.CAZANDO || !(protocoloEstable || (conTurno && conectada)) || enMandado || muerto || viajando || configuracionPendiente || pruebaCanalPase) return false
         if (regresoPendiente != null || esMapaDeCaza?.invoke(mapaSinExtension()) == false || pausadoPorTi) return false
-        if (!p.libre && !aunqueNoEsteLibre) return false
+        if (conBoleto && !p.conBoleto) return false
+        if (!p.libre && !aunqueNoEsteLibre && !conBoleto) return false
         val regreso = mapaParaVolver.ifBlank { return false }
         // Con otro espacio de las builds de puntos para adentro (v1.244: el de pelea del apoyo puro, que adentro caza sola): primero cambia,
         // con el bot ya apagado, y entra apenas el juego lo confirme. Si ahora no se puede cambiar, no entra (la app lo vuelve a intentar).
@@ -539,31 +542,33 @@ class Sesion(
             val r = vagas ?: return false
             if (!VagaDePelea.puedeManejar(r) || ahora < vagaFallidaHasta || esperaDeVaga() > 0) return false
             vagaActiva = MandadoDeVaga(vagaAdentro, regreso, "para entrar a la ${p.nombre} con los atributos de pelea") {
-                irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre, romano, conTurno)
+                irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre, romano, conTurno, conBoleto = conBoleto)
             }.also { it.tic(manos, botLigado) }
             return true
         }
-        pracaActiva = MandadoDePraca(p, regreso, mortosVivos, configAdentro, configAlVolver, romano)
+        pracaActiva = MandadoDePraca(p, regreso, mortosVivos, configAdentro, configAlVolver, romano, conBoleto)
         pracaActiva?.tic(manos, botLigado, pausadoPorTi)
         return true
     }
 
     /**
      * Entra con el turno de la fila (la app ya revisó que puede ir). La praça es la de EXP del último catálogo, con el piso
-     * del turno; si ese catálogo dice que se acabó su tiempo, no va (entraría con ticket) y suelta el lugar.
+     * del turno; si ese catálogo dice que se acabó su tiempo, no va y suelta el lugar, salvo que tenga un boleto y la app deje usarlo
+     * ([conBoleto], v1.334: la fila a la que entró con boleto).
      */
     fun irAPracaConTurno(mortosVivos: Boolean = false, configAdentro: org.json.JSONObject? = null, configAlVolver: org.json.JSONObject? = null,
-                         vagaAdentro: Int? = null): Boolean {
+                         vagaAdentro: Int? = null, conBoleto: Boolean = false): Boolean {
         val (faixa, hasta) = turnoDePraca ?: return false
         if (ahora > hasta) return false
         // Al terminar una visita se borra [pracas] hasta que llegue el catálogo nuevo; el turno no lo espera (dura 1 min).
         val p = (pracas ?: pracasConocidas)?.firstOrNull { it.id == "exp" } ?: return false
-        if (p.motivo in SIN_TIEMPO_DE_PRACA) {
-            linea("Plaza de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro (sería con ticket) y suelto el lugar.")
+        val boleto = conBoleto && p.conBoleto
+        if (p.motivo in SIN_TIEMPO_DE_PRACA && !boleto) {
+            linea("Plaza de EXP: me tocó en la fila, pero ${Praca.motivoTexto(p.motivo)}: no entro y suelto el lugar.")
             salirDeLaFilaDePraca(); return false
         }
         if (!irAPraca(p, mortosVivos, configAdentro, configAlVolver, aunqueNoEsteLibre = true, romano = MandadoDePraca.romano(faixa), conTurno = true,
-                vagaAdentro = vagaAdentro)) return false
+                vagaAdentro = vagaAdentro, conBoleto = boleto)) return false
         turnoDePraca = null
         return true
     }
@@ -617,8 +622,11 @@ class Sesion(
     }
 
     /** Cómo están sus praças, en una línea (se arma en el hilo de la sesión; la pantalla lee [resumenDePracas]). */
-    fun resumenPracas(): String = ResumenDePracas.texto(pracas, pracaActiva, filaDePraca, ahora)
+    fun resumenPracas(): String = ResumenDePracas.texto(pracas, pracaActiva, filaDePraca, ahora, mochila.cantidad(Praca.MONEDA_DE_MVP))
     @Volatile var resumenDePracas: String = ""
+        private set
+    /** Lo de los MVP (v1.334: la Plaza de MVP con los jefes de la semana, sus boletos y sus Monedas de MVP), para el diagnóstico. */
+    @Volatile var resumenDeMvp: String = ""
         private set
 
     /** ZC_RAGIDLE_FILA_DA_PRACA (4124): la fila de la Praça de EXP (lugar, tu turno o fuera). */
@@ -2149,6 +2157,7 @@ class Sesion(
                 CoordinadorDeGrupo.anotarEnPraca(miNombre, pracaActiva?.let { !it.terminado && it.fase != MandadoDePraca.Fase.PAUSAR } == true)
                 turnoDePraca?.let { (_, hasta) -> if (ahora > hasta) { turnoDePraca = null; linea("Plaza de EXP: se me pasó el turno de la fila (no pude ir a tiempo); el lugar pasó al siguiente.") } }
                 resumenDePracas = resumenPracas()
+                resumenDeMvp = ResumenDePracas.mvp(pracas ?: pracasConocidas, mochila.cantidad(Praca.MONEDA_DE_MVP))
                 // Terminó una visita: lo que se sabía de las praças quedó viejo (el tiempo de hoy cambió); se pide de nuevo
                 // y, mientras no llegue, no se intenta otra (si no, volvía a ir con el tiempo ya gastado).
                 pracaActiva?.takeIf { it.terminado && it !== pracaAtendida }?.let { pracaAtendida = it; pracas = null; ultimoPedidoDeCatalogo = ahora; enviar(Armar.czPedirCatalogo()) }
@@ -4257,7 +4266,7 @@ class Sesion(
         const val VIAJES_SIN_LLEGAR_MAX = 3
         const val SIN_VIAJE_MS = 30 * 60_000L
 
-        /** Lo que el catálogo dice cuando no se puede entrar gratis (con el turno de la fila tampoco: sería con ticket). */
+        /** Lo que el catálogo dice cuando no se puede entrar gratis (con el turno de la fila tampoco, salvo con un boleto: [irAPracaConTurno]). */
         val SIN_TIEMPO_DE_PRACA = setOf("sem-saldo", "pedir-bilhete", "nivel", "ja-dentro-com-outro", "teto")
     }
 }

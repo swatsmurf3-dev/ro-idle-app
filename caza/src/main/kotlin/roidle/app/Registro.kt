@@ -1516,6 +1516,7 @@ object Registro {
         // La Culinária de cada conectado (v1.209): lo que comió y cocinó.
         Caza.estadoCulinaria().forEach { (n, t) -> appendLine("Cocina · $n: $t") }
         Caza.estadoPracas().forEach { (n, t) -> appendLine("Plazas · $n: $t") }
+        Caza.estadoMvp().forEach { (n, t) -> appendLine("MVP · $n: $t") }
         Caza.estadoCodex().forEach { (n, t) -> appendLine("Codex · $n: $t") }
         Caza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
         Caza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }

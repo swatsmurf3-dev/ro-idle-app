@@ -13372,3 +13372,80 @@ Adaptación de la sesión automática a la copia del cliente del 22-dic-2026 a l
   `AdaptacionV273Test` (motor 287).
 - `ActuacionesTest`: el Espíritu de Asesino suma 75 % a Impacto Sónico, y solo si se lo pone un Espiritualista.
 - El núcleo y la caza en la sesión, bien. Los tiers de las builds, calculados otra vez con el Espíritu de Asesino nuevo, salen iguales.
+
+## Lo que pidió Angel: los MVP y las plazas con las Campanas (v1.334, 24-dic-2026)
+
+Angel pidió ideas para que sus personajes mejoren más y más rápido, y de las ocho eligió una: «La número 6 me interesa». La idea: las
+Campanas de la Navidad que sobran, en vez de ir a la Colección (objetos de adorno), que compren lo que hace subir al personaje, y que la
+app lo use. Esta versión es la primera parte: comprar, usar los Boletos de la Plaza de EXP y mostrar lo de los MVP. Pelear con los MVP
+queda para la siguiente (abajo, «Lo que queda»). De la v1.326 a la v1.333 las usan los PR #22, #27 y #28.
+
+### Lo que dice el juego (copia del 23-dic, cliente 2.0.0-20261223121648, nota 1.2.5)
+
+- **La Tienda de Campanas**, por cuenta y en todo el evento: 100 Oridecon de la Cuenta (150 Campanas, 5 veces), 100 Elunium de la Cuenta
+  (150, 5), Sello de Runa (100, 5), **Boleto de la Plaza de EXP (250, 3)**, **Boleto de la Plaza de MVP (350, 2)** y **Moneda de MVP
+  (675, 2)**; la Galleta, 15 (3 por día). Lo comprado llega por el correo. Las Campanas se gastan hasta el 10-ene; los contratos dan
+  hasta 350 por día hasta el 3-ene. Los boletos y las Monedas juntos cuestan 2.800 Campanas.
+- **El Boleto de la Plaza de EXP** (objeto 9003011): suma 30 minutos cuando se acaba el tiempo de hoy; sus minutos no vencen. Cada
+  personaje usa hasta 2 por día (la nota: «Tickets das Praças por personagem: 2 Tickets de EXP e 2 de Zeny por dia»). El catálogo
+  de mapas dice cuántos tiene el personaje (`pracas[].bilhetes`) y, con el tiempo acabado y boletos, `motivo: "pedir-bilhete"`. El texto
+  del cliente: «Você tem N tickets: o NPC Praças EXP, Zeny e MVP oferece usar um (soma 30 minutos)». Se usa hablando con la Guardiana:
+  no hay un paquete para eso.
+- **La Moneda de MVP** (9004000): se usa en Prontera y abre un menú con los 5 MVP de la semana; pone uno a solas, ajustado para un solo
+  personaje, 30 minutos. Solo se gasta cuando aparece el jefe. Desde el nivel 31 siempre hay alguno; el juego la recomienda desde el 70.
+  No vence. También cae 1 de cada 20.000 monstruos.
+- **La Plaza de MVP** (boleto 9003012): nivel 70; los 5 MVP de la semana, con su vida entera, vuelven al minuto de morir; morir ahí no
+  quita EXP. Sin VIP, solo con boleto (30 minutos). Para la plaza `mvp` el catálogo trae `chefes`: los nombres de los jefes de la semana.
+
+### Qué cambia en la app
+
+- **Las Campanas** (`CampanasDeLutie.alColeccion`): el orden pasa a ser
+  1. el mineral (igual que desde la v1.293);
+  2. la Galleta de jengibre que se va a comer (igual);
+  3. **nuevo:** los Boletos de la Plaza de EXP, después las Monedas de MVP y después los Boletos de la Plaza de MVP
+     (`NatalDeLutie.Oferta.ordenDeMvp`, por el número del objeto o por su nombre). Mientras quede alguno por comprar y no alcance para el
+     que sigue, las Campanas se guardan para él y lo dice una vez por saldo: «Navidad: guardo las Campanas para la Moneda de MVP de la
+     Tienda de Campanas (tengo 400; cuesta 675).» La Galleta se sigue comprando;
+  4. la Colección, con lo que sobre.
+  El Sello de Runa sigue sin comprarse. En los **últimos 3 días** (`ULTIMOS_DIAS_MS`, desde el 8-ene) ya no se guarda nada, ni para el
+  mineral: de cada paso se compra lo que alcance, porque no llegan más Campanas y las que sobren se pierden.
+- **Los Boletos de la Plaza de EXP se usan** (decisión 15). Cuando ninguna plaza está libre, en la de EXP se acabó el tiempo de hoy y
+  el personaje tiene boletos, va con uno (`VisitasConBoleto.plaza`, `Caza.revisarPraca`): «Plaza de EXP: se acabó el tiempo de hoy y
+  tiene 2 boletos; voy sola con uno (30 min más)». Con las reglas de siempre: el interruptor «Usar las plazas de EXP y Zeny», el grupo
+  (no entra quien va 10 niveles arriba del de menor nivel), el apoyo puro, la munición para 30 minutos. Primero van las plazas libres:
+  el boleto solo cuando no hay ninguna.
+  - Con la Guardiana (`MandadoDePraca`, `Praca.opcionDeBoleto`): la conversación la escribe el servidor y la app no la conoce de
+    antemano. Elige la única opción que nombra el boleto («ticket», «bilhete») y no es la de no usarlo, comprarlo o salir; con una por
+    piso, la de su piso. Si ninguna lo nombra, un «Sim» o «Usar» solo cuando la Guardiana preguntó por usar uno y no habló de comprar,
+    de la tienda ni de RO Cash. Después sigue como cualquier visita (elige su piso). **Un boleto por visita.** Si la Guardiana no lo
+    ofrece, no entra y lo deja escrito con las opciones que vio: «no encuentro la opción para usar el boleto (opciones: …)».
+  - Una visita que no pide boleto se porta como antes: con el tiempo acabado no elige nada.
+  - Con el turno de la fila y el tiempo acabado: con boleto entra; sin boleto suelta el lugar, como antes.
+  - Hasta 2 visitas con boleto por personaje y por día (`Praca.VISITAS_CON_BOLETO_POR_DIA`), las que deja el juego. Si la Guardiana
+    no ofrece el boleto, ese día no lo vuelve a intentar (diría lo mismo); si lo usó y no llegó a entrar, sus 30 minutos quedan en la
+    cuenta y entra a los 2 minutos, ya sin boleto.
+  - La app nunca compra boletos con dinero real, y no usa los de la Plaza de Zeny ni los de la Plaza de MVP.
+- **Se ve lo de los MVP**:
+  - `Praca.leer` lee `chefes`; `Praca.texto()` dice los boletos y, de la de MVP, el nivel que la abre y los jefes de la semana con su
+    nombre del juego en español: «Plaza de MVP: abre en el nivel 70 · 2 boletos · esta semana: Osiris, Baphomet, …».
+  - En «Sus objetivos», la línea PLAZAS suma los boletos de cada plaza, la Plaza de MVP cuando el personaje tiene con qué entrar (tiempo
+    o boletos) y sus Monedas de MVP: «… · 2 Monedas de MVP».
+  - El diagnóstico trae una línea «MVP · personaje: …» con la Plaza de MVP (siempre) y las Monedas.
+- El texto del interruptor de las plazas (`EXPLICA_PRACAS`) cuenta lo del boleto. «Solo con ticket» pasa a «solo con boleto», que es
+  como lo llama el juego en español.
+
+### Lo que queda (para la versión siguiente)
+
+- **Pelear con la Moneda de MVP y entrar a la Plaza de MVP.** Falta: leer en vivo el menú de la Moneda (lo escribe el servidor), elegir
+  con el motor a qué MVP de la semana le gana cada personaje, y qué hacer si muere o se acaban los 30 minutos. El primer paso puede ser
+  sin gasto: que la app abra el menú de la Moneda en Prontera, lo anote y lo cancele (cancelar no la gasta).
+- La conversación del boleto de la Plaza de EXP no se pudo ver en vivo: las reglas de arriba son prudentes, y la primera visita deja en
+  el registro lo que dijo la Guardiana. Si no encuentra la opción, no gasta nada y se ajusta con ese texto.
+
+### Comprobado
+
+- `CampanasParaLosMvpV334Test`: el orden nuevo, que el mineral sigue primero, cuándo guarda y cuándo no, la Galleta mientras guarda, el
+  Sello, lo rechazado por el servidor y los últimos 3 días.
+- `BoletosDeLaPlazaV334Test`: lo que se lee del catálogo, los textos, la opción del boleto, la visita entera con boleto (y que nunca usa
+  dos), la visita sin boleto como antes, el turno de la fila y cuándo toca.
+- `NatalDeLutieV293Test`: la prueba que decía que los boletos y la Moneda no se compraban ahora dice que el Sello no se compra.

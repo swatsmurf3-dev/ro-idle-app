@@ -2603,7 +2603,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             roidle.nucleo.MandadoDePraca.Resultado.SIN_VARIANTE -> 24 * 60 * 60_000L
             // Salió por el grupo (v1.244): vuelve a entrar cuando el de menor nivel lo alcance (la regla de la entrada lo espera).
             roidle.nucleo.MandadoDePraca.Resultado.GRUPO -> 0L
-            roidle.nucleo.MandadoDePraca.Resultado.NO_ENTRO -> 2 * 60 * 60_000L
+            roidle.nucleo.MandadoDePraca.Resultado.NO_ENTRO -> when {
+                // Usó el boleto y no llegó a entrar (v1.334): sus 30 min ya están en la cuenta; entra en cuanto llegue el catálogo nuevo.
+                v.boletoUsado -> 2 * 60_000L
+                // La Guardiana no ofreció usarlo: hoy no se intenta otra con boleto (diría lo mismo); la visita gratis de mañana, sí.
+                else -> { if (v.boletoSinOferta) pracaConBoleto.noMasHoy(nombre, System.currentTimeMillis()); 2 * 60 * 60_000L }
+            }
             roidle.nucleo.MandadoDePraca.Resultado.NO_CAZA -> {
                 val n = (pracaSinCazar[k] ?: 0) + 1
                 pracaSinCazar[k] = n
@@ -2632,9 +2637,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
     /**
      * Cada minuto: si [s] tiene libre hoy su Praça de EXP (primero) o la de Zeny, va sola (cada personaje la suya: el grupo
-     * no entra). Nunca con ticket. El apoyo puro solo si es de la línea del Acólito y tiene Curar (la de mortos-vivos, con
+     * no entra). El apoyo puro solo si es de la línea del Acólito y tiene Curar (la de mortos-vivos, con
      * Curar como ataque); si no, no caza solo y no va. Con turno en la fila de la de EXP se revisa cada segundo (el lugar se
      * guarda poco tiempo) con las mismas reglas y la config de ahora; si apagaste las praças o el bot, sale de la fila.
+     *
+     * Con boleto (v1.334, Angel: «La número 6 me interesa»): sin ninguna libre, si en la de EXP se acabó el tiempo de hoy y el personaje
+     * tiene Boletos de la Plaza de EXP (los de la Tienda de Campanas llegan por el correo), entra con uno: 30 min más, con las mismas
+     * reglas (el grupo, el apoyo puro, la munición). Hasta [roidle.nucleo.Praca.VISITAS_CON_BOLETO_POR_DIA] visitas con boleto por día, las que deja el juego.
      */
     private fun revisarPraca(s: Sesion, nombre: String, quien: String, claseId: Int?, config: org.json.JSONObject?, apoyoPuro: Boolean, tieneCurar: Boolean, hp: Long?, hpMax: Long?,
                              apoyoLibre: Boolean = true, nivel: Int? = null, pelea: Boolean = false, municion: ((Long) -> String?)? = null) {
@@ -2704,7 +2713,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             s.salirDeLaFilaDePraca(); return
         }
         if (turno) {
-            if (s.irAPracaConTurno(acolito, adentroPara("exp"), alVolver, vagaAdentro = if (pelea) roidle.nucleo.VagasDeAtributos.PELEA else null)) {
+            // Con boleto también (v1.334): la fila a la que entró con uno, si el juego todavía no se lo cobró.
+            if (s.irAPracaConTurno(acolito, adentroPara("exp"), alVolver, vagaAdentro = if (pelea) roidle.nucleo.VagasDeAtributos.PELEA else null, conBoleto = true)) {
                 guardarVisita()
                 Registro.anotar("${quien}Plaza de EXP: me tocó en la fila; entro${if (acolito) " (la de no muertos, con Curar)" else if (pelea) " (con el espacio de pelea de las builds de puntos)" else ""}.")
             }
@@ -2718,20 +2728,26 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             pracaAvisoGrupo[nombre] = esperaExp
             Registro.anotar("${quien}Plaza de EXP: espero, $esperaExp; adentro cada uno caza solo y lo dejaría fuera del reparto de EXP. La de Zeny sí.")
         }
-        val p = cuales.mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
+        val libre = cuales.mapNotNull { id -> lista.firstOrNull { it.id == id } }.firstOrNull { p ->
             p.libre && (p.restanteMs ?: Long.MAX_VALUE) > 120_000 && ahora >= (pracaEsperaHasta["$nombre:${p.id}"] ?: 0L) &&
                 (p.tesouro?.let { (v, t) -> v < t } ?: true)
-        } ?: return
+        }
+        // Sin ninguna libre, la de EXP con un boleto que ya tiene (v1.334).
+        val conBoleto = libre == null
+        val p = libre ?: pracaConBoleto.plaza(lista, nombre, "exp" in cuales, ahora, pracaEsperaHasta["$nombre:exp"] ?: 0L) ?: return
         // Quien usa munición entra solo con munición para toda la visita: adentro no se compra.
-        municion?.invoke(((p.restanteMs ?: 30 * 60_000L) / 60_000L).coerceIn(1L, 60L))?.let { motivo ->
+        municion?.invoke(if (conBoleto) 30L else ((p.restanteMs ?: 30 * 60_000L) / 60_000L).coerceIn(1L, 60L))?.let { motivo ->
             if (pracaAvisoMunicion[nombre] != motivo.substringBefore(':')) { pracaAvisoMunicion[nombre] = motivo.substringBefore(':'); Registro.anotar("${quien}${p.nombre}: $motivo.") }
             return
         }
         pracaAvisoMunicion.remove(nombre)
         val mortos = acolito && p.id == "exp"
-        if (s.irAPraca(p, mortosVivos = mortos, configAdentro = adentroPara(p.id), configAlVolver = alVolver, vagaAdentro = if (pelea) roidle.nucleo.VagasDeAtributos.PELEA else null)) {
+        if (s.irAPraca(p, mortosVivos = mortos, configAdentro = adentroPara(p.id), configAlVolver = alVolver, vagaAdentro = if (pelea) roidle.nucleo.VagasDeAtributos.PELEA else null,
+                conBoleto = conBoleto)) {
             guardarVisita()
-            Registro.anotar("${quien}${p.nombre}: tiene tiempo libre hoy (${p.texto()}); voy sola" +
+            if (conBoleto) pracaConBoleto.anotar(nombre, ahora)
+            Registro.anotar("${quien}${p.nombre}: " + (if (conBoleto) "se acabó el tiempo de hoy y tiene ${p.bilhetes} ${if (p.bilhetes == 1) "boleto" else "boletos"}; voy sola con uno (30 min más)"
+                else "tiene tiempo libre hoy (${p.texto()}); voy sola") +
                 (if (mortos) " (la de no muertos, con Curar)" else if (pelea) " (con el espacio de pelea de las builds de puntos: FUE, DES y AGI, a golpes)"
                 else if (apoyoPuro) " (como apoyo puro, a golpes contra los Porings)" else "") +
                 ". El grupo no entra: los demás siguen cazando.")
@@ -2739,6 +2755,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     private val pracaAvisoMunicion = HashMap<String, String>()
+    /** Las visitas con boleto de cada personaje en el día (v1.334). */
+    private val pracaConBoleto = roidle.nucleo.VisitasConBoleto()
     /** Muertes adentro de cada praça por personaje (nombre:praça), para no volver a morir el mismo día (v1.192). */
     private val pracaMuertes = HashMap<String, Int>()
     /** La espera por la diferencia de niveles de la que ya se avisó (por personaje). */
@@ -7686,6 +7704,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (i == null) emptyList() else
                 (listOf(Registro.nombrePersonaje.ifBlank { "Tu cuenta" } to i.municionPrincipal.estado) +
                     i.companeros.toList().map { c -> c.a.quien() to c.municion.estado }).filter { it.second.isNotBlank() }
+        } catch (e: Exception) { emptyList() }
+
+        /** Lo de los MVP de cada conectado (v1.334): la Plaza de MVP con los jefes de la semana, sus boletos y sus Monedas de MVP. */
+        fun estadoMvp(): List<Pair<String, String>> = try {
+            val i = instancia
+            if (i == null) emptyList() else
+                (listOfNotNull(i.sesion?.let { Registro.nombrePersonaje.ifBlank { "Tu cuenta" } to it.resumenDeMvp }) +
+                    i.companeros.toList().map { c -> c.a.quien() to c.sesion.resumenDeMvp }).filter { it.second.isNotBlank() }
         } catch (e: Exception) { emptyList() }
 
         fun estadoPracas(): List<Pair<String, String>> = try {

@@ -153,8 +153,10 @@ object LoQueHaceLaApp {
     const val EXPLICA_PRACAS = "Cuando un personaje tiene tiempo libre hoy en su Plaza de EXP (primero) o en la de Zeny, va solo (cada " +
         "uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás " +
         "siguen cazando. Con el piloto de misiones cazando, va igual y la misión sigue al volver; solo una prueba de cambio de clase va " +
-        "primero. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de no muertos, curando como " +
-        "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
+        "primero. Cuando se acaba el tiempo de hoy y el personaje tiene Boletos de la Plaza de EXP (los de la Tienda de Campanas llegan " +
+        "por el correo), entra con uno: 30 minutos más, hasta 2 por día. Nunca compra boletos con dinero real. Un apoyo puro va solo si es de la línea " +
+        "del Acólito (a la de no muertos, curando como ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro " +
+        "termina su tiempo."
 
     const val EXPLICA_TORRE = "Una vez por día sube la Torre sin Fin con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
         "Brasilia; si el juego vuelve a darla por semana, una vez por semana). Tienen que estar " +
