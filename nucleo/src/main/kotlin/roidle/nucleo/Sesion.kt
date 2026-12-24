@@ -430,7 +430,8 @@ class Sesion(
         // La del arma la elige el motor (v1.342): la que nombra la build no se encaja en ella.
         val (deArma, calculando) = elegidaParaElArma(bolsa, datos)
         val armaPuesta = if (deArma != null || calculando) bolsa.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }?.indice else null
-        val clase = SeguirBuild.CLASES[claseActual]
+        // Con la clase que tiene de verdad (v1.346): la guía se revisa igual que al ponerse lo de la mochila (lo de trascendidas).
+        val clase = DirectorDeEquipo.claseDe(claseActual)
         val reserva = DirectorDeEquipo.reservaReal(zeny, 0)
         val conMotor = CartasDeArma.siguiente(deArma, build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada, ::fallo)
         val plan = conMotor ?: Encaje.siguiente(build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada) { carta, pieza ->
@@ -779,6 +780,8 @@ class Sesion(
     private fun claseCambiada(job: Int) {
         val antes = claseActual
         claseActual = job; nivelClase = 1
+        // Con otra clase, lo que el servidor no dejó ponerse puede servir (v1.346).
+        rechazadasAlPonerse.clear()
         linea("Clase nueva: ${Trascendidas.nombre(job) ?: job} (antes ${Trascendidas.nombre(antes) ?: antes}).")
         elegido = elegido?.copy(clase = job, nivelClase = 1)
         elegido?.let { alEvento(Evento.Ficha(it, mapaSinExtension())) }
@@ -1821,6 +1824,35 @@ class Sesion(
         // Una pieza rota no entra hasta repararla (v1.218): el pedido se perdería y la revisión del equipo lo repetiría.
         mochila.objeto(indice)?.takeIf { it.danada }?.let { avisarRota(it); return }
         if (paso == Paso.CAZANDO && refinoActivo?.terminado != false && encajeActivo?.terminado != false) enviar(TiendaPaquetes.ponerse(indice, donde))
+    }
+
+    /**
+     * Lo que el servidor no dejó ponerse (objeto → cuántas veces seguidas y cuándo la última; v1.346). La app solo pide ponerse lo que los
+     * datos del juego dicen que su clase y su nivel pueden usar; si aun así el servidor dice que no, puede ser algo pasajero (un estado que
+     * no deja cambiarse de equipo) o algo que los datos no saben. Por lo primero, las primeras negativas no frenan nada: la caza reintenta
+     * como siempre. Por lo segundo, desde la tercera seguida se espera cada vez más ([esperaTrasRechazos]) en lugar de pedirlo cada hora
+     * para siempre. Se olvida al ponérselo y al cambiar de clase.
+     */
+    private val rechazadasAlPonerse = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Long>>()
+
+    /** ¿Hay que esperar para volver a pedir ponerse [itemId], por las negativas seguidas del servidor ([esperaTrasRechazos])? */
+    fun rechazadoAlPonerse(itemId: Int, ahoraMs: Long): Boolean =
+        rechazadasAlPonerse[itemId]?.let { (veces, cuando) -> ahoraMs - cuando < esperaTrasRechazos(veces) } == true
+
+    /** El servidor puso lo del [indice] de la mochila en [ranura]. */
+    private fun sePuso(indice: Int, ranura: Long) {
+        mochila.objeto(indice)?.let { rechazadasAlPonerse.remove(it.itemId) }
+        mochila.puesto(indice, ranura); avisarMochila()
+    }
+
+    /**
+     * El servidor contestó que no a ponerse lo del [indice] de la mochila: se dice con su nombre (antes, su número) y se recuerda.
+     * [resultado], el del paquete: 1, no se puede; 2, le falta nivel.
+     */
+    private fun noSePudoPoner(indice: Int, resultado: Int) {
+        val id = mochila.objeto(indice)?.itemId
+        if (id != null) rechazadasAlPonerse.merge(id, 1 to ahora) { antes, _ -> (antes.first + 1) to ahora }
+        linea(DirectorDeEquipo.avisoDeRechazo(id, datosDelJuego, DirectorDeEquipo.claseDe(claseActual), nivelBase, porNivel = resultado == 2))
     }
 
     /** Las piezas rotas ya avisadas (por índice; v1.218): se dice una vez, y otra si se repara y se vuelve a romper. */
@@ -2970,7 +3002,7 @@ class Sesion(
             Id.ZC_ITEM_THROW_ACK -> p.lector(variable = false).let { r -> mochila.quitar(r.u16(), r.u16()); avisarMochila() }
             Id.ZC_REQ_WEAR_EQUIP_ACK2 -> p.lector(variable = false).let { r ->
                 val i = r.u16(); val ranura = r.u16().toLong(); r.saltar(2)
-                if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() }
+                when (val resultado = r.u8()) { 0 -> sePuso(i, ranura); else -> noSePudoPoner(i, resultado) }
             }
             // Algo cayó al suelo a la vista (ZC_ITEM_FALL_ENTRY, 2 y 3): para saber si el botín cae o le llega directo al que mata.
             158, 2123, 2781 -> caidosAlSuelo++
@@ -2979,7 +3011,7 @@ class Sesion(
             }
             0x0999 -> p.lector(variable = false).let { r -> // ZC_ACK_WEAR_EQUIP_V5
                 val i = r.u16(); val ranura = r.u32(); r.saltar(2)
-                if (r.u8() == 0) { mochila.puesto(i, ranura); avisarMochila() } else linea("El servidor no dejó ponerse el objeto ${mochila.objeto(i)?.itemId ?: "?"}.")
+                when (val resultado = r.u8()) { 0 -> sePuso(i, ranura); else -> noSePudoPoner(i, resultado) }
             }
             0x099a -> p.lector(variable = false).let { r -> // ZC_ACK_TAKEOFF_EQUIP_V5
                 val i = r.u16(); r.saltar(4)
@@ -2994,11 +3026,11 @@ class Sesion(
                 refinoActivo?.abierta(manos)
             }
             RefinoServidor.LISTA -> RefinoServidor.lista(p)?.let { l ->
-                linea("Refino: materiales del servidor para índice ${l.indice}: " + l.materiales.joinToString(" · ") { "#${it.id}: ${it.zeny} z" })
+                linea(l.texto(mochila.objeto(l.indice)?.itemId, datosDelJuego))
             }
             RefinoServidor.FICHA -> {
                 val f = RefinoServidor.leer(Leer.json(p))
-                if (f != null) { RefinoServidor.anotarTasa(f); linea(f.texto()); refinoActivo?.ficha(manos,f) }
+                if (f != null) { RefinoServidor.anotarTasa(f); linea(f.texto(datosDelJuego)); refinoActivo?.ficha(manos,f) }
                 else linea("Refino: ficha no completa o incompatible; no autoriza una operación.")
             }
             Id.ZC_ACK_ITEMREFINING -> p.lector(variable = false).let { r ->
@@ -4440,6 +4472,18 @@ class Sesion(
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
         /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante menos gente (ver [revisarCanales]). */
         const val REVISAR_CANAL_MS = 15 * 60_000L
+        /** Lo más que se espera para volver a pedir ponerse una pieza que el servidor no deja (v1.346): un día. */
+        const val RECHAZO_AL_PONERSE_MS = 24 * 3_600_000L
+        /** Desde cuántas negativas seguidas del servidor a ponerse la misma pieza se empieza a esperar (v1.346). */
+        const val RECHAZOS_PARA_ESPERAR = 3
+        /**
+         * Cuánto se espera tras [veces] negativas seguidas del servidor a ponerse la misma pieza (v1.346): nada con menos de
+         * [RECHAZOS_PARA_ESPERAR] (la caza reintenta a los 2 minutos, como siempre: un «no» puede ser pasajero); con la tercera, 1 h, y el
+         * doble con cada una más (2 h, 4 h, 8 h, 16 h) hasta [RECHAZO_AL_PONERSE_MS]. Antes se pedía cada hora para siempre.
+         */
+        fun esperaTrasRechazos(veces: Int): Long =
+            if (veces < RECHAZOS_PARA_ESPERAR) 0L
+            else (3_600_000L shl (veces - RECHAZOS_PARA_ESPERAR).coerceAtMost(5)).coerceAtMost(RECHAZO_AL_PONERSE_MS)
         /** Desde cuántos guardados de config en una hora se avisa qué campo cambia (v1.185). */
         const val GUARDADOS_PARA_AVISAR = 12
 

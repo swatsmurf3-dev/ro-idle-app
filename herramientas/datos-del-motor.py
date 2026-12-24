@@ -25,6 +25,9 @@ De ahí salen:
     Grand Peco»…). Con todas sus piezas puestas suman lo suyo, con el mismo formato que objetos[i][11]: {"p": [ids], "e": {…}}. Los que
     el motor da por «depende-da-classe» se leen de su script: lo que suma siempre en "e" y lo que suma según la clase en "c"
     ({"Swordman": {…}}: la 1ª clase, BaseClass, o la clase misma, BaseJob). Lo que depende del refino o de otra cosa queda fuera.
+  · objetos[i][6], quién se pone cada pieza (v1.346): de la tabla de objetos del motor, los trabajos que la usan (jobs), el nivel
+    mínimo, el género, dónde va (locationMask) y a quiénes de esos trabajos les toca (classes): con «Upper» y sin «Normal», solo a las
+    clases trascendidas (la Malla Mejorada, lo de Valquiria, lo de Diabolus). Va en [11] del equipo: 1 solo trascendidas, 2 solo normales.
   · motor: la versión del motor de donde salió todo (contenido y rev), para saber con qué versión del juego calcula la app.
   · expBaseTrans: la EXP de cada nivel de base de la transclase, de la tabla oficial de la wiki (tabelas.json, curvaDeExp.transclasse):
     desde el 50 pide 4 veces la curva original (la normal, el doble). Solo si se pasa tabelas.json.
@@ -168,6 +171,46 @@ for o in juego["objetos"]:
     elif es.get("estado") in ("depende-do-refino", "depende-da-arma"):
         o[11] = {"ef?": es.get("estado")}
         dinamicos += 1
+
+# ── Quién se pone cada pieza (v1.346) ───────────────────────────────────────────────────────────────────────────────
+# El equipo es objetos[i][6]: [grupo, nivel, refinable, atk, def, tipo de arma, dónde, clases, encajes, nivel mínimo, género] y, desde
+# ahora, [11] quiénes. De la tabla de objetos del motor (la del servidor) salen los trabajos (`jobs`: Hunter, BardDancer…), el nivel
+# mínimo, el género, dónde va y la marca de `classes`: con «Upper» y sin «Normal», solo las clases trascendidas. Antes los trabajos se
+# copiaban una sola vez, al agregar el objeto, y esa marca no se leía: la app le ponía al Cazador la malla del Francotirador («El
+# servidor no dejó ponerse el objeto 2390») y lo que la wiki agregó con su lista de trascendidas («Lord_Knight», «Sniper») no se lo
+# ponía a nadie, porque la app trata a la trascendida como su clase base. Con cada adaptación queda como diga el motor.
+GENERO = {"Male": "M", "Female": "F"}
+quien = {"piezas": 0, "trascendidas": 0, "normales": 0, "clases": 0, "lugar": 0, "nivel": 0, "genero": 0}
+for o in juego["objetos"]:
+    eq = o[6] if len(o) > 6 else None
+    x = por_id.get(o[0])
+    if not isinstance(eq, list) or not eq or not x or x.get("type") not in ("Weapon", "Armor"):
+        continue
+    while len(eq) < 11:
+        eq.append([] if len(eq) == 7 else "" if len(eq) in (5, 10) else 0)
+    quien["piezas"] += 1
+    trabajos = [str(j) for j in x.get("jobs") or []]
+    if set(trabajos) != set(eq[7]):
+        quien["clases"] += 1
+    eq[7] = trabajos
+    lugar = int(x.get("locationMask") or 0)
+    if lugar and lugar != eq[6]:
+        quien["lugar"] += 1
+        eq[6] = lugar
+    nivel = int(x.get("equipLevelMin") or 0)
+    if nivel != eq[9]:
+        quien["nivel"] += 1
+        eq[9] = nivel
+    genero = GENERO.get(x.get("gender") or "", "")
+    if genero != eq[10]:
+        quien["genero"] += 1
+        eq[10] = genero
+    a_quienes = x.get("classes") or []
+    marca = 1 if "Upper" in a_quienes and "Normal" not in a_quienes else 2 if "Normal" in a_quienes and "Upper" not in a_quienes else 0
+    del eq[11:]
+    if marca:
+        eq.append(marca)
+        quien["trascendidas" if marca == 1 else "normales"] += 1
 
 # ── Conjuntos (combos) del juego (v1.229) ───────────────────────────────────────────────────────────────
 # Las piezas van por su nombre del motor (aegis): se pasan a ids. Los «aceito» traen los efectos ya leídos; los «depende-da-classe», solo
@@ -336,4 +379,6 @@ destino.write_text(json.dumps(juego, ensure_ascii=False, separators=(",", ":")),
 print(f"Clases: {len(clases)} · objetos con efectos: {con} (dependen del refino o del arma: {dinamicos}) · conjuntos: {len(conjuntos)} · "
       f"monstruos: {len(mon_motor)} ({sum(1 for f in mon_motor.values() if len(f) > 3)} con variantes por mapa) · "
       f"mapas medidos: {medidos} de {len(juego['mapas'])} · curva trascendida: {'sí' if trans else 'no'} · "
+      f"quién se pone cada pieza: {quien['piezas']} piezas, {quien['trascendidas']} solo para trascendidas y {quien['normales']} solo para normales "
+      f"(cambiaron las clases de {quien['clases']}, el lugar de {quien['lugar']}, el nivel de {quien['nivel']} y el género de {quien['genero']}) · "
       f"contenido del motor {motor.get('conteudoVersion')} (rev {motor.get('rev')}).")
