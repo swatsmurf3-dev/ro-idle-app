@@ -113,9 +113,11 @@ class NatalDeLutieV293Test {
         assertEquals("gorro", cuerpo(conCampanas(60).alColeccion(bloque(agotado, biscoito(valeAte = ahora), item("gorro", 45)), ahora).pedidos.single()).getString("chave"))
     }
 
-    @Test fun losBoletosLaMonedaYElSelloNoSeCompran() {
+    /** Desde la v1.334 los boletos y la Moneda de MVP sí se compran (después del mineral y la Galleta): `CampanasParaLosMvpV334Test`. */
+    @Test fun elSelloNoSeCompra() {
         val c = conCampanas(2_000)
-        assertTrue(c.alColeccion(bloque(listOf(oridecon(restantes = 0), elunium(restantes = 0), selo, boleto, moeda), biscoito(hoje = 3)), ahora).pedidos.isEmpty())
+        assertTrue(c.alColeccion(bloque(listOf(oridecon(restantes = 0), elunium(restantes = 0), selo), biscoito(hoje = 3)), ahora).pedidos.isEmpty())
+        assertEquals("ticket-praca-exp", cuerpo(conCampanas(2_000).alColeccion(bloque(listOf(oridecon(restantes = 0), selo, moeda, boleto), biscoito(hoje = 3)), ahora).pedidos.single()).getString("chave"))
     }
 
     @Test fun laGalletaDeHoyAgotadaVuelveManana() {

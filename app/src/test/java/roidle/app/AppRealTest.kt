@@ -201,7 +201,8 @@ class AppRealTest {
         // Once interruptores (v1.204; v1.207, el del armazém; v1.209, el de la Culinária; v1.222, el de la Torre; v1.223, el de farmear el
         // equipo; v1.275, el de las misiones solas; v1.279, el del Peco Peco): el mapa y las pociones van con el modo, ya no con un interruptor
         // que era el mismo modo.
-        assertEquals(listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
+        // v1.335: el de las Monedas de MVP.
+        assertEquals(listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "monedas", "torre", "misiones", "pase", "cartas", "farmeo"), v.botApp.partes.map { it.clave })
         assertTrue(v.botApp.partes.all { it.explicacion.isNotBlank() })
         capturar(act, "20-real-conectar")
         assertEquals(emptyList<String>(), erroresDePantalla())

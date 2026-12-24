@@ -921,7 +921,7 @@ class SesionTest {
         llega(menu(9001, "Usar um Ticket da Praça de EXP:Agora não"))
         assertEquals(2, menuElegido())
         assertTrue(!sesion.enMandado)
-        assertTrue(sesion.pracaActiva!!.fallo!!.contains("sin ticket"), sesion.pracaActiva!!.fallo)
+        assertTrue(sesion.pracaActiva!!.fallo!!.contains("sin boleto"), sesion.pracaActiva!!.fallo)
     }
 
     // ── Las builds de puntos: el espacio de pelea del apoyo puro (v1.244) ──────────────────────────────

@@ -302,6 +302,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         "cartas" -> "sus cartas del álbum no cuentan al elegir qué farmear (con el grupo sigue yendo)"
         "misiones" -> "su piloto ya no toma misiones por su cuenta: lo que tomó sale de su cola; lo que elegiste tú sigue"
         "pracas" -> "no hace fila en las plazas; si ya está adentro, termina su tiempo"
+        "monedas" -> "guarda sus Monedas de MVP; si ya está en la Sala de MVP, termina la pelea"
         "armazem" -> "no va al almacén de la Kafra"
         "culinaria" -> "no come ni cocina"
         "montura" -> "no se sube al Peco Peco (si ya va montado, sigue así)"
@@ -1580,6 +1581,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("album", "Registrar cartas del álbum", Preferencias.albumAutomatico(act), LoQueHaceLaApp.EXPLICA_ALBUM),
         ParteAutomatica("codex", "Gastar puntos del Codex", Preferencias.codexAutomatico(act), LoQueHaceLaApp.EXPLICA_CODEX),
         ParteAutomatica("pracas", "Usar las plazas de EXP y Zeny", Preferencias.usarPracas(act), LoQueHaceLaApp.EXPLICA_PRACAS),
+        // v1.335: la Moneda de MVP (Angel: «que usen las monedas y seleccionen el mvp»).
+        ParteAutomatica("monedas", "Usar las Monedas de MVP", Preferencias.usarMonedas(act), LoQueHaceLaApp.EXPLICA_MONEDAS),
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
         // v1.275: la Historia, el Prólogo, los contratos del tablero y las misiones de habilidad que el piloto puede hacer, sin elegirlas.
         ParteAutomatica("misiones", "Hacer las misiones solas", Preferencias.misionesSolas(act), LoQueHaceLaApp.EXPLICA_MISIONES),
@@ -1761,6 +1764,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             "montura" -> if (encender) "Quien sabe Montar Peco Peco se sube solo cuando montado no pega más lento (Maestría de Caballería 5) o su bot usa Blandir Lanza."
                 else "Ya no se sube al Peco Peco solo; quien ya va montado sigue montado."
             "pracas" -> if (encender) null else "Plazas apagadas: quien esté en la fila la deja; quien ya está adentro termina su tiempo y vuelve."
+            "monedas" -> if (encender) "Quien tenga una Moneda de MVP la usa con el MVP de la semana que más fácil le resulte (desde el nivel 70; nunca paga por revivir)."
+                else "Monedas de MVP guardadas: nadie va a la Sala de MVP; quien ya está adentro termina la pelea."
             "torre" -> if (encender) "Sube sola la Torre sin Fin una vez por día con la entrada gratis de los 4 (nunca paga)."
                 else "Torre apagada: quien va de camino vuelve a cazar; quien ya está adentro termina la subida."
             "misiones" -> if (encender) "El piloto toma solo la Historia, los contratos del Tablón y lo demás que puede hacer" +

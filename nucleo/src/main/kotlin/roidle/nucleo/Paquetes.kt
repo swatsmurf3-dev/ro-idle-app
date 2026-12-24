@@ -123,6 +123,8 @@ object Id {
      */
     const val ZC_RAGIDLE_CONFIRMAR = 4049
     const val CZ_RAGIDLE_CONFIRMAR = 4050
+    /** El botón de la ventana de la muerte del cliente («Voltar para a cidade»; en la Sala de MVP, «Sair da sala»): 2 bytes (v1.335). */
+    const val CZ_RAGIDLE_RENASCER = 4093
     /** ZC_SPRITE_CHANGE (el aspecto, con el valor en un byte): el tipo 0 es la clase, como en ZC_SPRITE_CHANGE2 (0x01d7). */
     const val ZC_SPRITE_CHANGE = 0x00c3
     const val ZC_SPRITE_CHANGE2 = 0x01d7
@@ -212,6 +214,9 @@ object Armar {
     fun czPedirCatalogo(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_PEDIR_CATALOGO).bytes()
     /** La respuesta a la ventana de confirmación del juego [id] (v1.284). */
     fun czConfirmar(id: Long, si: Boolean): ByteArray = Escritor(7).u16(Id.CZ_RAGIDLE_CONFIRMAR).u32(id).u8(if (si) 1 else 0).bytes()
+
+    /** CZ_RAGIDLE_RENASCER (2 bytes): caído, volver sin revivir donde está; en la Sala de MVP es «Sair da sala» (v1.335). */
+    fun czRenascer(): ByteArray = Escritor(2).u16(Id.CZ_RAGIDLE_RENASCER).bytes()
 
     /** CZ_RAGIDLE_CACA_ACAO (4058): un pedido JSON de la pestaña de caza (p. ej. `{acao:"praca", praca, passo}`). */
     fun czCacaAcao(json: String): ByteArray = json(Id.CZ_RAGIDLE_CACA_ACAO, json)

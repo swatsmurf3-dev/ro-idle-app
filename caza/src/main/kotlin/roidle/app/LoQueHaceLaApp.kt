@@ -18,7 +18,7 @@ object LoQueHaceLaApp {
      * Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP; v1.275,
      * «Hacer las misiones solas»; v1.279, «Subirse al Peco Peco»).
      */
-    val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "torre", "misiones", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "monedas", "torre", "misiones", "pase", "cartas")
 
     fun encendida(c: Almacenes, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
@@ -28,6 +28,7 @@ object LoQueHaceLaApp {
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
         "pracas" -> Preferencias.usarPracas(c)
+        "monedas" -> Preferencias.usarMonedas(c)
         "torre" -> Preferencias.usarTorre(c)
         "misiones" -> Preferencias.misionesSolas(c)
         "pase" -> Preferencias.paseActivo(c)
@@ -66,6 +67,7 @@ object LoQueHaceLaApp {
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
             "pracas" -> Preferencias.guardarUsarPracas(c, encender)
+            "monedas" -> Preferencias.guardarUsarMonedas(c, encender)
             "torre" -> Preferencias.guardarUsarTorre(c, encender)
             "misiones" -> Preferencias.guardarMisionesSolas(c, encender)
             "pase" -> Preferencias.guardarPaseActivo(c, encender)
@@ -88,7 +90,7 @@ object LoQueHaceLaApp {
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
             "culinaria" -> { Registro.culinariaActiva = encender; Caza.aplicarCulinariaYa() }
-            // El equipo, el armazém, las praças y el Peco Peco se leen en vivo en cada revisión.
+            // El equipo, el armazém, las praças, las Monedas de MVP y el Peco Peco se leen en vivo en cada revisión.
         }
     }
 
@@ -153,8 +155,20 @@ object LoQueHaceLaApp {
     const val EXPLICA_PRACAS = "Cuando un personaje tiene tiempo libre hoy en su Plaza de EXP (primero) o en la de Zeny, va solo (cada " +
         "uno a la suya: el grupo no puede entrar), caza adentro hasta que el servidor termine su tiempo y vuelve a su mapa; los demás " +
         "siguen cazando. Con el piloto de misiones cazando, va igual y la misión sigue al volver; solo una prueba de cambio de clase va " +
-        "primero. Nunca usa tickets. Un apoyo puro va solo si es de la línea del Acólito (a la de no muertos, curando como " +
-        "ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro termina su tiempo."
+        "primero. Cuando se acaba el tiempo de hoy y el personaje tiene Boletos de la Plaza de EXP (los de la Tienda de Campanas llegan " +
+        "por el correo), entra con uno: 30 minutos más, hasta 2 por día. Nunca compra boletos con dinero real. Un apoyo puro va solo si es de la línea " +
+        "del Acólito (a la de no muertos, curando como ataque). Al apagarlo, quien está en la fila la deja; quien ya está adentro " +
+        "termina su tiempo."
+
+    const val EXPLICA_MONEDAS = "Cuando un personaje tiene una Moneda de MVP en la mochila, la app mira los 5 MVP de la semana (los de la " +
+        "Plaza de MVP; cambian los lunes) y calcula con el motor de combate a cuál le gana más fácil. Va solo con uno que el juego indica " +
+        "para su nivel (70, o el nivel que abre el mapa de ese MVP), nunca con uno al que sus ataques no hieren (los de elemento " +
+        "Fantasma con golpe neutro) o al que casi no le acierta, ni con uno que ya le ganó en la Sala (o uno más difícil que ese) " +
+        "hasta subir 5 niveles; con menos nivel, solo si lo vence hasta con su fuerza del campo. Si esta semana ninguno sirve, guarda la moneda (no vence) y lo dice. Para ir pausa el bot, " +
+        "viaja a Prontera, usa la moneda, elige ese MVP en el menú del juego (si el menú no lo ofrece, cancela y la moneda queda), " +
+        "pelea en su arena con el bot hasta 30 minutos y vuelve a su mapa. Lleva al menos 20 pociones y munición para la pelea. Si " +
+        "muere adentro, sale: nunca paga el millón de zeny por revivir, y nunca compra monedas. Los demás siguen cazando. Apagado, " +
+        "guarda las monedas."
 
     const val EXPLICA_TORRE = "Una vez por día sube la Torre sin Fin con la entrada gratis de tus 4 personajes (vuelve a medianoche de " +
         "Brasilia; si el juego vuelve a darla por semana, una vez por semana). Tienen que estar " +

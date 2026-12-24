@@ -87,6 +87,18 @@ object NatalDeLutie {
     data class Oferta(val chave: String, val itemId: Int, val nombre: String, val cantidad: Int, val precio: Int, val limite: Int, val restantes: Int) {
         /** El Oridecon o el Elunium (de la Cuenta): lo primero que se compra (v1.293). */
         val esMineral get() = itemId in MINERALES || sinAcentos(nombre).let { "oridecon" in it || "elunium" in it }
+        /**
+         * Lo de las plazas y los MVP (v1.334), en el orden en que se compra después del mineral y la Galleta: 0, el Boleto de la Plaza de
+         * EXP; 1, la Moneda de MVP; 2, el Boleto de la Plaza de MVP. null = otra cosa (el Sello de Runa no se compra).
+         */
+        val ordenDeMvp: Int? get() = sinAcentos(nombre).let { n ->
+            when {
+                itemId == Praca.BOLETO_DE_EXP || "praca de exp" in n -> 0
+                itemId == Praca.MONEDA_DE_MVP || "moeda de mvp" in n -> 1
+                itemId == Praca.BOLETO_DE_MVP || "praca de mvp" in n -> 2
+                else -> null
+            }
+        }
     }
 
     /** La Galleta de jengibre de la tienda (`biscoitoDaLoja` del cliente): [hoy] de las [limite] de hoy ya compradas; se come hasta [valeHastaMs]. */
@@ -220,7 +232,11 @@ object NatalDeLutie {
  *    no alcancen las Campanas, se guardan para él (no si el servidor lo rechazó por otra cosa que el saldo: no traba lo demás);
  * 2. la Galleta de jengibre, si se va a comer: la EXP de base todavía sube, hay menos de [GALLETAS_DE_RESERVA] en la mochila y todavía se
  *    come (hasta el 10-ene); 3 por día;
- * 3. el objeto más barato de la Colección (lo de antes de la v1.293).
+ * 3. lo de las plazas y los MVP (v1.334, Angel: «La número 6 me interesa»): los Boletos de la Plaza de EXP, después las Monedas de MVP
+ *    y después los Boletos de la Plaza de MVP ([NatalDeLutie.Oferta.ordenDeMvp]); mientras quede alguno y no alcancen las Campanas, se
+ *    guardan para el que sigue (la Galleta se sigue comprando). El Sello de Runa no se compra;
+ * 4. el objeto más barato de la Colección (lo de antes de la v1.293).
+ * En los últimos [ULTIMOS_DIAS_MS] ya no se guarda nada (no van a llegar más Campanas): de cada paso, lo que alcance.
  * Con la tienda en pausa no se compra nada. Lo rechazado se deja: lo que ya es suyo, no se vende o llegó a su límite del evento, para
  * siempre; la Galleta que llegó a las de hoy, hasta la medianoche de Brasilia; lo trabado o en pausa, 6 h; sin Campanas, hasta que cambie
  * el saldo; lo demás (el correo lleno…), 30 min.
@@ -244,7 +260,7 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
     /** Los objetos rechazados: clave → hasta cuándo no se intentan ([Long.MAX_VALUE], nunca; [HASTA_QUE_CAMBIE], hasta otro saldo). */
     private val rechazados = HashMap<String, Long>()
     private val rechazadosConSaldo = HashMap<String, Int?>()
-    /** El saldo con que se dijo que se guardan las Campanas para el mineral (para decirlo una vez por saldo). */
+    /** El saldo con que se dijo que se guardan las Campanas (para el mineral o lo de los MVP; para decirlo una vez por saldo). */
     private var guardandoCon: Int? = null
 
     fun tocaPedir(ahora: Long) = ahora - estadoPedidoEn >= CADA_MS
@@ -290,13 +306,15 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
         rechazados.entries.removeAll { (k, hasta) -> if (hasta == HASTA_QUE_CAMBIE) rechazadosConSaldo[k] != c else ahora >= hasta }
         // 1. El mineral (Angel: «compra primero el mineral»): el que más quede por comprar; si no alcanza, las Campanas se guardan para él.
         // Una línea rechazada por otra cosa que el saldo (el correo lleno, la pausa…) no frena lo demás mientras espera.
+        // En los últimos días ya no se guarda (v1.334): no llegan más Campanas y las que sobren se pierden el 10-ene.
+        val seGuarda = ahora < NatalDeLutie.CANJE_HASTA_MS - ULTIMOS_DIAS_MS
         val minerales = col.tienda.filter { it.esMineral && it.restantes > 0 && rechazados[it.chave].let { r -> r == null || r == HASTA_QUE_CAMBIE } }
         minerales.filter { it.precio <= c && it.chave !in rechazados }.maxByOrNull { it.restantes }?.let { o ->
             val nombre = (if (o.cantidad > 1) "${o.cantidad} " else "") + Recogidas.comoEnElJuego(o.nombre)
             return comprar(o.chave, Pedido(o.chave, nombre, tienda = true), ahora,
                 "Navidad: compro $nombre por ${o.precio} Campanas en la Tienda de Campanas (tengo $c; van ${o.limite - o.restantes + 1} de ${o.limite}).")
         }
-        if (minerales.isNotEmpty()) {
+        if (minerales.isNotEmpty() && seGuarda) {
             val proximo = minerales.minOf { it.precio }
             if (guardandoCon == c) return Paso(emptyList(), emptyList())
             guardandoCon = c
@@ -313,7 +331,24 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
             return comprar(g.chave, Pedido(g.chave, nombre, tienda = true, galleta = true), ahora,
                 "Navidad: compro una $nombre por ${g.precio} Campanas en la Tienda de Campanas (tengo $c; hoy van ${g.hoy + 1} de ${g.limite}).")
         }
-        // 3. La Colección: el más barato que alcance.
+        // 3. Lo de las plazas y los MVP (v1.334): los Boletos de la Plaza de EXP, las Monedas de MVP y los Boletos de la Plaza de MVP, en ese
+        // orden; si para el que sigue no alcanza, las Campanas se guardan para él (en los últimos días, el primero que alcance).
+        val deMvp = col.tienda.filter { it.ordenDeMvp != null && !it.esMineral && it.restantes > 0 && rechazados[it.chave].let { r -> r == null || r == HASTA_QUE_CAMBIE } }
+            .sortedBy { it.ordenDeMvp }
+        (if (seGuarda) deMvp.firstOrNull() else deMvp.firstOrNull { it.precio <= c && it.chave !in rechazados })?.let { o ->
+            val suyo = Recogidas.comoEnElJuego(o.nombre)
+            if (o.precio <= c && o.chave !in rechazados) {
+                val nombre = if (o.cantidad > 1) "${o.cantidad} $suyo" else (if (o.ordenDeMvp == 1) "una " else "un ") + suyo
+                return comprar(o.chave, Pedido(o.chave, nombre, tienda = true), ahora,
+                    "Navidad: compro $nombre por ${o.precio} Campanas en la Tienda de Campanas (tengo $c; van ${o.limite - o.restantes + 1} de ${o.limite}).")
+            }
+            if (guardandoCon == c) return Paso(emptyList(), emptyList())
+            guardandoCon = c
+            val linea = "Navidad: guardo las Campanas para ${if (o.ordenDeMvp == 1) "la" else "el"} $suyo de la Tienda de Campanas (tengo $c; cuesta ${o.precio})."
+            ultimo = linea
+            return Paso(emptyList(), listOf(linea))
+        }
+        // 4. La Colección: el más barato que alcance.
         val o = col.objetos.filter { it.disponible && it.precio <= c && it.chave !in rechazados && (it.abreEnMs <= 0 || it.abreEnMs <= ahora) }
             .minByOrNull { it.precio } ?: return Paso(emptyList(), emptyList())
         val nombre = Recogidas.comoEnElJuego(o.nombre)
@@ -375,5 +410,7 @@ class CampanasDeLutie(private val azar: Random = Random.Default) {
         const val SOLTURA_MS = 10_000L
         /** Con estas Galletas sin comer en la mochila no se compran más (v1.293): las de un día de la tienda. */
         const val GALLETAS_DE_RESERVA = 3
+        /** Los últimos días antes del [NatalDeLutie.CANJE_HASTA_MS] (v1.334): ya no se guardan Campanas para lo que no alcanza. */
+        const val ULTIMOS_DIAS_MS = 3 * 86_400_000L
     }
 }

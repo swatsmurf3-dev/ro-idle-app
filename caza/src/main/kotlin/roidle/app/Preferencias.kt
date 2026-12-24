@@ -402,6 +402,20 @@ object Preferencias {
     fun guardarUsarTorre(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("usar_torre", v).apply() }
 
     /**
+     * Usar solas las Monedas de MVP (v1.335; Angel: «que usen las monedas y seleccionen el mvp»): por omisión, sí. Nunca paga por revivir
+     * adentro ni compra monedas.
+     */
+    fun usarMonedas(c: Almacenes): Boolean = p(c).getBoolean("usar_monedas_mvp", true)
+    fun guardarUsarMonedas(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("usar_monedas_mvp", v).apply() }
+
+    /** Lo que ya le pasó a [personaje] con cada MVP en la Sala (v1.335, [roidle.nucleo.SalaDeMvp.Memoria]): no repite con el que le ganó. */
+    fun salaDeMvp(c: Almacenes, personaje: String): roidle.nucleo.SalaDeMvp.Memoria =
+        roidle.nucleo.SalaDeMvp.Memoria.leer(if (personaje.isBlank()) null else p(c).getString("sala_de_mvp:" + personaje.lowercase(), null))
+    fun guardarSalaDeMvp(c: Almacenes, personaje: String, m: roidle.nucleo.SalaDeMvp.Memoria) {
+        if (personaje.isNotBlank()) p(c).edit().putString("sala_de_mvp:" + personaje.lowercase(), m.texto()).apply()
+    }
+
+    /**
      * Las misiones que el piloto toma solo (v1.275, [roidle.nucleo.PlanDeMisiones]): la Historia, el Prólogo, los contratos del tablero y las
      * misiones de habilidad que puede hacer (por omisión, sí). Apagado, solo lo que eliges tú (y los cursos del Eden y la prueba de clase).
      */

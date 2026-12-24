@@ -183,7 +183,8 @@ class LaCaza2V328Test {
         val s = cazando()
         Preferencias.guardarPracaPendiente(alm, "Ana", Preferencias.PracaPendiente("prt_fild08", null, System.currentTimeMillis()))
         llamar(caza, "retomarPracaPendiente", s, "Ana", "[Ana] ")
-        val linea = Registro.lineasCon("[Ana] La última visita a la plaza quedó a medias", 1).single()
+        // v1.335 (en main): «a la plaza o a la Sala de MVP».
+        val linea = Registro.lineasCon("[Ana] La última visita a la plaza o a la Sala de MVP quedó a medias", 1).single()
         // Antes: «vuelvo a prt_fild08».
         assertTrue(linea, "vuelvo a Campo de Prontera." in linea)
     }
