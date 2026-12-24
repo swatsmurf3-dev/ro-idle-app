@@ -14347,6 +14347,8 @@ rotación: `Registro` (en `caza/`), `ControladorUi` y `ui/Modelo`.
 - **En esta sesión:** el núcleo entero (273 archivos de prueba, 1.596 pruebas), la caza (45 pruebas) y la app (14 archivos, 156
   pruebas, con las capturas), todo bien. Maven Central contestaba 429 (demasiados pedidos): la app se probó con su espejo de Google, con
   un script de inicio de Gradle fuera del repositorio.
+- **En «Pruebas»** ([51481228658](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51481228658), sobre `a1fbb9f`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
