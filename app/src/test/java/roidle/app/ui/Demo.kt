@@ -258,6 +258,8 @@ object Demo {
             ultimo = "Hace 40 min · Bruma: Guardé 14 objetos (la mochila quedó al 38 %)."),
         ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", true, roidle.app.LoQueHaceLaApp.EXPLICA_CULINARIA,
             ultimo = "Hace 12 min · Arkan: Como Ensalada de Fuerza (FUE +1 por 20 min)."),
+        ParteAutomatica("velocidad", "Pociones de velocidad de ataque", true, roidle.app.LoQueHaceLaApp.EXPLICA_VELOCIDAD,
+            ultimo = "Hace 9 min · Arkan: Poción Berserk puesta (+20 % de velocidad de ataque; me quedan 5)."),
         ParteAutomatica("montura", "Subirse al Peco Peco", true, roidle.app.LoQueHaceLaApp.EXPLICA_MONTURA,
             ultimo = "Hace 2 h · Arkan: Me subo (con Maestría de Caballería 5 pega igual de rápido, carga 1.000 más y camina más rápido)."),
         ParteAutomatica("album", "Registrar cartas del álbum", true, roidle.app.LoQueHaceLaApp.EXPLICA_ALBUM,

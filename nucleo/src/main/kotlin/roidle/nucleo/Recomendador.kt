@@ -35,6 +35,8 @@ class DatosDelJuego(
     val recetas: List<Culinaria.Receta> = emptyList(),
     /** Los conjuntos del juego (v1.229; los «combos» de su motor): con todas sus piezas o cartas puestas suman algo más ([Conjuntos]). */
     val conjuntos: List<Conjunto> = emptyList(),
+    /** Las cartas que encajan en un arma (v1.342; herramientas/wiki-oficial.py, «encaixaEm» de la wiki; [CartasDeArma]). */
+    val cartasDeArma: Set<Int> = emptySet(),
 ) {
     /** Las piezas y cartas que son parte de algún conjunto (para no buscar conjuntos donde no hay). */
     val piezasDeConjuntos: Set<Int> by lazy { conjuntos.flatMap { it.piezas }.toSet() }
@@ -262,7 +264,8 @@ class DatosDelJuego(
                 clases,
                 j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 Culinaria.leer(j.optJSONArray("culinaria")),
-                Conjuntos.leer(j.optJSONArray("conjuntos")))
+                Conjuntos.leer(j.optJSONArray("conjuntos")),
+                j.optJSONArray("cartasDeArma")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
         }
     }
 }

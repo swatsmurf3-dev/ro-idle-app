@@ -377,6 +377,14 @@ if recetas:
     juego["culinaria"] = sorted(recetas)
     cambios.append(f"culinaria: {len(recetas)} recetas")
 
+# ── Las cartas que van en el arma (v1.342) ─────────────────────────────────────────────────────
+# Los ids de las cartas que encajan en un arma («encaixaEmChaves» de la wiki): con ellas la app compara con el motor cuál le conviene a cada
+# personaje (CartasDeArma.kt).
+de_arma = sorted(i["id"] for i in o_itens if "arma" in (i.get("encaixaEmChaves") or []))
+if de_arma:
+    juego["cartasDeArma"] = de_arma
+    cambios.append(f"cartasDeArma: {len(de_arma)}")
+
 # ── Las tiendas de NPC (v1.213) ─────────────────────────────────────────────────────────────────
 # Lo que vende cada tienda según la wiki oficial (fontes.lojas de cada objeto: la tienda, su mapa, su casilla y el precio). La
 # lista de armar-juego.py salía del volcado de la comunidad: le faltaban objetos (Garleta, Scell y Zargonio en la plaza de

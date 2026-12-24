@@ -27,7 +27,7 @@ object Registro {
         private set
     val historial = roidle.nucleo.HistorialRendimiento()
     /** Las runas de cada pieza de equipo que cae, de todos (v1.223; se guarda con el historial). */
-    val runasCaidas = roidle.nucleo.RegistroDeRunas()
+    val runasCaidas = roidle.nucleo.RegistroDeRunas().also { roidle.nucleo.RunasQueCaen.registro = it }
 
     /** Anota la pieza de equipo que recogió [quien] cazando (con sus runas, aunque no traiga). */
     fun anotarPieza(itemId: Int, runas: List<roidle.nucleo.Runa>, quien: String, claseId: Int?, mapa: String) {
@@ -192,10 +192,16 @@ object Registro {
             roidle.nucleo.MotorDeCaza.viajes?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) },
             roidle.nucleo.DropsDelServidor.version)
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
-        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val r = roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
+        val r = rendimientoCon(yo)
         cacheRend = clave to r
         return r
+    }
+
+    /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad); no se guarda. */
+    fun rendimientoCon(yo: roidle.nucleo.Luchador): roidle.nucleo.Rendimiento? {
+        val mapa = mapaActual.ifBlank { return null }
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
     }
 
     @Volatile private var cacheRend: Pair<List<Any?>, roidle.nucleo.Rendimiento?>? = null
@@ -243,9 +249,10 @@ object Registro {
         val hp = parametro("HP máximo")?.toInt() ?: return null
         val extra = roidle.nucleo.Atributos.NOMBRES.map { parametro("$it extra")?.toInt() ?: 0 }
         val atr = roidle.nucleo.Atributos(base.str + extra[0], base.agi + extra[1], base.vit + extra[2], base.int + extra[3], base.dex + extra[4], base.luk + extra[5])
-        // Montado en el Peco Peco (v1.240): el ícono de estado «Riding» que manda el juego.
-        val base0 = roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
-            .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados)
+        // Montado en el Peco Peco (v1.240): el ícono de estado «Riding» que manda el juego. Y su poción de velocidad (v1.341), si lleva una.
+        val base0 = roidle.nucleo.PocionesDeVelocidad.conLaPuesta(
+            roidle.nucleo.Luchador.armar(nivel, atr, hp, parametrosCopia(), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(clase))
+                .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados), estados.keys)
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
         return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos)
             .conAlbum(albumPrincipal)
@@ -457,6 +464,50 @@ object Registro {
     @Volatile var reglasDeVenta = ReglasDeVenta()
     /** El interruptor de la Culinária (v1.209): encendido, lo de la cocina no se vende ni va al armazém ([sePuedeVender]). */
     @Volatile var culinariaActiva = true
+
+    /** Las cartas que el motor eligió para el arma de cada uno (v1.342; por nombre, [roidle.nucleo.CartasDeArma]): no se venden. */
+    val cartasDeArma = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.CartasDeArma.Eleccion>()
+    fun cartasDeArmaDe(nombre: String): Set<Int> = cartasDeArma[nombre.trim().lowercase()]?.cartas.orEmpty()
+
+    /** Las pociones de velocidad de cada personaje (v1.341; por nombre en minúsculas): las que le convienen en su mapa. Las pone [Caza]. */
+    val velocidades = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.PocionesDeVelocidad.Eleccion>()
+    fun velocidadDe(nombre: String): roidle.nucleo.PocionesDeVelocidad.Eleccion? = velocidades[nombre.trim().lowercase()]
+    /** Las que [nombre] guarda en la mochila porque las toma. */
+    fun pocionesDeVelocidadDe(nombre: String): Set<Int> = velocidadDe(nombre)?.sirven?.map { it.id }?.toSet().orEmpty()
+    /** Lo que [nombre] no vende porque es para él: sus pociones de velocidad y las cartas para su arma. */
+    fun paraEl(nombre: String): Set<Int> = pocionesDeVelocidadDe(nombre) + cartasDeArmaDe(nombre)
+
+    /**
+     * Lo de velocidad de su viaje a [tienda]: (la poción, cuántas tener) o null si no toma ninguna, la tienda no la vende, ya lleva o no le
+     * alcanza sin tocar la reserva. [gastoExtra]: lo que gasta el mismo viaje en una pieza.
+     */
+    fun compraDeVelocidad(nombre: String, tienda: roidle.nucleo.Tienda, zeny: Long, mochilaDe: List<roidle.nucleo.EnMochila>, gastoExtra: Long = 0): Pair<Int, Int>? {
+        val e = velocidadDe(nombre) ?: return null
+        val libre = zeny - gastoExtra - roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva)
+        val n = roidle.nucleo.PocionesDeVelocidad.cuantoTener(e, tienda.items[e.comprar.id], libre, mochilaDe)
+        return if (n > 0) e.comprar.id to n else null
+    }
+
+    /**
+     * [rapida] con lo demás de la lista de compra: primero si queda lugar de sobra (son 8 como mucho, y las de HP se llevan todo el peso libre);
+     * con la mochila casi llena, después de las de HP (con menos de una tanda volvería a la tienda a los 10 min).
+     */
+    private fun conLaRapida(rapida: Pair<Int, Int>?, pociones: List<Pair<Int, Int>>, libre: Long): List<Pair<Int, Int>> {
+        rapida ?: return pociones
+        val pesa = (datos.objeto(rapida.first)?.peso ?: 0).toLong() * rapida.second
+        return if (libre - pesa >= 2 * tandaMinima(pociones.firstOrNull()?.first)) listOf(rapida) + pociones else pociones + rapida
+    }
+
+    /**
+     * ¿Va a la tienda solo por sus pociones de velocidad? Si no le queda ninguna de las que le sirven, no lleva una puesta que dure y le alcanza
+     * para 2 h o más. Cuándo se puede ir lo mira quien pregunta ([roidle.nucleo.PocionesDeVelocidad.PAUSA_DEL_VIAJE_MS]).
+     */
+    fun faltaVelocidad(nombre: String, zeny: Long?, mochilaDe: List<roidle.nucleo.EnMochila>, puestos: Set<Int>): Boolean {
+        val e = velocidadDe(nombre) ?: return false
+        if (zeny == null || mochilaDe.isEmpty() || roidle.nucleo.PocionesDeVelocidad.puesta(puestos) > 0 || roidle.nucleo.PocionesDeVelocidad.cuantas(e, mochilaDe) > 0) return false
+        val tienda = tiendaDelMandado() ?: return false
+        return (compraDeVelocidad(nombre, tienda, zeny, mochilaDe)?.second ?: 0) >= 2 * roidle.nucleo.PocionesDeVelocidad.POR_HORA
+    }
     /** Los tuyos que el líder quiere en el grupo y no están, cada uno con por qué (lo pone la sesión del líder; v1.210). */
     @Volatile var faltanEnGrupo: List<String> = emptyList()
     /** Por qué el líder todavía no tiene grupo: con qué nombre lo pide y qué contestó el juego (lo pone la sesión del líder; v1.285). Vacío = tiene. */
@@ -661,7 +712,8 @@ object Registro {
 
     /** Por qué la principal guarda [o] (null = lo vende): lo que dice su mochila (v1.265). */
     fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String? = motivoParaGuardar(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila,
-        Autopiloto.build, cocinero = cocinero(parametro("Nivel base"), atributos), guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")))
+        Autopiloto.build, cocinero = cocinero(parametro("Nivel base"), atributos), guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")),
+        paraEl = paraEl(nombrePersonaje))
 
     /** Quien cocina, para la chance de la Culinária (v1.211); null sin sus atributos. */
     fun cocinero(nivelBase: Long?, a: roidle.nucleo.Atributos?): roidle.nucleo.Culinaria.Cocinero? =
@@ -843,8 +895,8 @@ object Registro {
                       clases: Collection<String> = emptyList(),
                       mochilaDe: List<roidle.nucleo.EnMochila>? = null, build: roidle.nucleo.Build? = null,
                       reglas: ReglasDeVenta = reglasDeVenta, conPrecio: Boolean = true,
-                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet()): Boolean =
-        motivoParaGuardar(o, config, misiones, album, clases, mochilaDe, build, reglas, conPrecio, cocinero, guardadas) == null
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet(), paraEl: Set<Int> = emptySet()): Boolean =
+        motivoParaGuardar(o, config, misiones, album, clases, mochilaDe, build, reglas, conPrecio, cocinero, guardadas, paraEl) == null
 
     /**
      * Por qué se guarda [o] en vez de venderlo en la tienda; null = se vende (v1.265: lo dice la mochila de cada uno; antes solo «guardar»).
@@ -872,7 +924,9 @@ object Registro {
                       /** Quien cocina: la Culinária guarda solo los ingredientes de lo que cocinaría (v1.211). */
                       cocinero: roidle.nucleo.Culinaria.Cocinero? = null,
                       /** Lo que guarda para sus mapas (v1.236; [guardadasPorMapa]): no se vende. */
-                      guardadas: Set<Int> = emptySet()): String? {
+                      guardadas: Set<Int> = emptySet(),
+                      /** Las pociones de velocidad que toma (v1.341) y las cartas para su arma (v1.342; [Registro.paraEl]). */
+                      paraEl: Set<Int> = emptySet()): String? {
         val id = o.itemId
         val r = reglas
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
@@ -902,6 +956,7 @@ object Registro {
         // Lo que usa su bot.
         val delBot = objetosDelBot(config)
         if (id in delBot) return "lo usa su bot"
+        if (id in paraEl) return if (esCarta) "es para su arma" else "la toma para pegar más rápido"
         // La Culinária (v1.209): los kits y los libros de cocina, las comidas que come (las de los libros 1 a 6 de los atributos de su
         // build) y los ingredientes de lo que tiene completo para cocinar (con la reserva de lo que usa su bot, como la sesión). Desde
         // la v1.206 la app los conocía y las reglas los vendían.
@@ -974,20 +1029,20 @@ object Registro {
      */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas?,
                       clases: Collection<String>, mochilaDe: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, usa: Set<Int>,
-                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet()): Int {
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet(), paraEl: Set<Int> = emptySet()): Int {
         val id = o.itemId
         if (o.equipado || o.cantidad <= 0 || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || id in roidle.nucleo.Praca.MONEDAS) return 0
         datos.objeto(id) ?: return 0
-        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, cocinero = cocinero, guardadas = guardadas)) return 0
+        if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, cocinero = cocinero, guardadas = guardadas, paraEl = paraEl)) return 0
         if (id in MATERIALES_REFINO || id in roidle.nucleo.PlanDeRefino.protegidos) return roidle.nucleo.RefinoDelArmazem.sobrante(o, mochilaDe, usa, datos)
-        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false, cocinero = cocinero, guardadas = guardadas)) return 0
+        if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false, cocinero = cocinero, guardadas = guardadas, paraEl = paraEl)) return 0
         return cuantoVender(o, misiones)
     }
 
     /** Lo de la principal que va al armazém (ver la de arriba); [mochilaDe]: su mochila (la de la sesión, ya en la Kafra). */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
         paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa, cocinero(parametro("Nivel base"), atributos),
-            guardadasPorMapa(nombrePersonaje, mochilaDe, parametro("Peso máximo")))
+            guardadasPorMapa(nombrePersonaje, mochilaDe, parametro("Peso máximo")), paraEl(nombrePersonaje))
 
     /** Cuánto pesa lo que iría al armazém de [mochila] con [cuanto] (de cada pila). */
     fun pesoParaElArmazem(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int): Long =
@@ -1053,7 +1108,10 @@ object Registro {
         // Con lo que vende primero en el mismo viaje (antes, con 200 z vendía 20.000 y gastaba 500: 2 pociones de 30).
         val dinero = zeny + valorVendible(mochila, { cuantoVender(it, misiones) }) { sePuedeVender(it) }
         val pocionesTope = if (extra == null) maxOf(500L, dinero / 2) else maxOf(0L, minOf(zeny / 2, zeny - Autopiloto.reserva - gastoExtra))
-        val lista = (if (extra != null) listOf(extra.second to 1) else emptyList()) + compras.map { it.id to it.cantidad }
+        // Las de velocidad (v1.341).
+        val rapida = compraDeVelocidad(nombrePersonaje, tienda, zeny, mochila, gastoExtra)
+        rapida?.let { anotar("Tienda: llevaré ${it.second} × ${datos.objeto(it.first)?.nombre} para pegar más rápido: ${velocidadDe(nombrePersonaje)?.texto}.") }
+        val lista = (if (extra != null) listOf(extra.second to 1) else emptyList()) + conLaRapida(rapida, compras.map { it.id to it.cantidad }, libre)
         return roidle.nucleo.MandadoDeTienda(tienda, { sePuedeVender(it) }, lista, pocionesTope + gastoExtra, mapa, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> comprasDePociones(real).firstOrNull { it.id in roidle.nucleo.Pociones.CURA } },
@@ -1144,7 +1202,9 @@ object Registro {
         val peso = acomp.parametro("Peso"); val pesoMax = acomp.parametro("Peso máximo")
         val libre = libreParaPociones(peso, pesoMax, compras.firstOrNull()?.id)
         val dinero = zeny + valorVendible(acomp.mochila, { cuantoVender(it, acomp.misiones) }) { acomp.sePuedeVender(it) }
-        return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, compras.map { it.id to it.cantidad }, maxOf(500L, dinero / 2), volverA, c,
+        val rapida = compraDeVelocidad(acomp.nombre, t, zeny, acomp.mochila)
+        rapida?.let { anotar("[${acomp.quien()}] Tienda: llevará ${it.second} × ${nombre(it.first)} para pegar más rápido: ${velocidadDe(acomp.nombre)?.texto}.") }
+        return roidle.nucleo.MandadoDeTienda(t, { acomp.sePuedeVender(it) }, conLaRapida(rapida, compras.map { it.id to it.cantidad }, libre), maxOf(500L, dinero / 2), volverA, c,
             { id -> datos.objeto(id)?.peso ?: 0 }, libre,
             elegirHp = { real -> roidle.nucleo.CompraDePociones.hp(real, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre) },
             nombreDe = nombre, reservaZeny = roidle.nucleo.DirectorDeEquipo.reservaOperativa(zeny),
@@ -1288,6 +1348,8 @@ object Registro {
         // Los comienzos con el nombre del juego en español (v1.252): «Almacén», «Cocina», «Plaza de …», «Torre sin Fin».
         return (conNombre("Almacén", "armazem") ?: sin("Almacén:", "armazem")
             ?: sin("Cocina:", "culinaria")
+            // Las pociones de velocidad (v1.341): «Velocidad: Poción Berserk puesta (…).».
+            ?: sin("Velocidad:", "velocidad")
             // El Peco Peco (v1.279): «Peco Peco: me subo (…).».
             ?: sin("Peco Peco:", "montura")
             ?: sin("Álbum de Cartas:", "album")
@@ -1308,6 +1370,8 @@ object Registro {
             ?: sin("Cartas: espero", "cartas")?.let { Triple(it.first, it.second, "Espero" + it.third) }
             ?: conNombre("Compra", "equipo") ?: conNombre("Forja", "equipo") ?: conNombre("Progresión", "equipo")
             ?: sin("Cartas: encaj", "equipo")?.let { Triple(it.first, it.second, "Encaj" + it.third) }
+            // La carta del arma, elegida con el motor (v1.342): «[Ana] Cartas: para su Alabarda [1], …».
+            ?: sin("Cartas: para su", "equipo")?.let { Triple(it.first, it.second, "Para su " + it.third) }
             ?: sin("Cartas: no encaj", "equipo")?.let { Triple(it.first, it.second, "No encaj" + it.third) }
             ?: sin("Autopiloto: compro", "equipo")?.let { Triple(it.first, it.second, "Compro " + it.third) }
             ?: sin("Equipo:", "farmeo"))

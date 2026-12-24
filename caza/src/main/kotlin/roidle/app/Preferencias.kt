@@ -438,6 +438,9 @@ object Preferencias {
     /** La Culinária: comer las comidas de atributo de su build y cocinarlas con lo que lleva (v1.209; encendido de entrada). */
     fun culinariaAutomatica(c: Almacenes): Boolean = p(c).getBoolean("culinaria_automatica", true)
     fun guardarCulinariaAutomatica(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("culinaria_automatica", v).apply() }
+    /** Comprar y tomar las pociones de velocidad de ataque que se pagan solas (v1.341; encendido de entrada). */
+    fun velocidadAutomatica(c: Almacenes): Boolean = p(c).getBoolean("velocidad_automatica", true)
+    fun guardarVelocidadAutomatica(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("velocidad_automatica", v).apply() }
     /** Subirse solo al Peco Peco cuando conviene (v1.279; encendido de entrada). */
     fun montarSolo(c: Almacenes): Boolean = p(c).getBoolean("montar_solo", true)
     fun guardarMontarSolo(c: Almacenes, v: Boolean) { p(c).edit().putBoolean("montar_solo", v).apply() }

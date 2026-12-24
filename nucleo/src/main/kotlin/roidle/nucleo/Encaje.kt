@@ -57,12 +57,13 @@ object Encaje {
     /**
      * Cuántas de cada carta guarda la build para encajar: las de su configuración final (la última fase que pide cada ranura), menos las
      * ya encajadas en lo puesto. Esas no se registran en el álbum (registrar gasta la carta); las de una fase de paso que después se
-     * cambian, sí.
+     * cambian, sí. [sinArma] (v1.342): sin las del arma, que elige el motor ([CartasDeArma.reservadas]).
      */
-    fun reservadas(build: Build?, nivel: Int, mochila: List<EnMochila>): Map<Int, Int> {
+    fun reservadas(build: Build?, nivel: Int, mochila: List<EnMochila>, sinArma: Boolean = false): Map<Int, Int> {
         build ?: return emptyMap()
         val pide = HashMap<Int, Int>()
         for (r in RanuraDeBuild.values()) {
+            if (sinArma && r == RanuraDeBuild.ARMA) continue
             val ultima = conRanura(build, nivel, r).lastOrNull() ?: continue
             ultima.cartas.filter { it.ranura == r }.groupingBy { it.item }.eachCount().forEach { (id, n) -> pide[id] = (pide[id] ?: 0) + n }
         }
