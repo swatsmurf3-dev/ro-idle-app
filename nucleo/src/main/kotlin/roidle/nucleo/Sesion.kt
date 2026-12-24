@@ -1827,14 +1827,17 @@ class Sesion(
     }
 
     /**
-     * Lo que el servidor no dejó ponerse (objeto → cuándo; v1.346). La app solo pide ponerse lo que los datos del juego dicen que su clase
-     * y su nivel pueden usar; si aun así el servidor dice que no, hay algo que los datos no saben, y pedirlo otra vez a los 2 minutos da lo
-     * mismo: la caza no lo reintenta en [RECHAZO_AL_PONERSE_MS] ([rechazadoAlPonerse]). Se olvida al ponérselo y al cambiar de clase.
+     * Lo que el servidor no dejó ponerse (objeto → cuántas veces seguidas y cuándo la última; v1.346). La app solo pide ponerse lo que los
+     * datos del juego dicen que su clase y su nivel pueden usar; si aun así el servidor dice que no, puede ser algo pasajero (un estado que
+     * no deja cambiarse de equipo) o algo que los datos no saben. Por lo primero, las primeras negativas no frenan nada: la caza reintenta
+     * como siempre. Por lo segundo, desde la tercera seguida se espera cada vez más ([esperaTrasRechazos]) en lugar de pedirlo cada hora
+     * para siempre. Se olvida al ponérselo y al cambiar de clase.
      */
-    private val rechazadasAlPonerse = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    private val rechazadasAlPonerse = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Long>>()
 
-    /** ¿El servidor no dejó ponerse [itemId] hace menos de [RECHAZO_AL_PONERSE_MS]? */
-    fun rechazadoAlPonerse(itemId: Int, ahoraMs: Long): Boolean = rechazadasAlPonerse[itemId]?.let { ahoraMs - it < RECHAZO_AL_PONERSE_MS } == true
+    /** ¿Hay que esperar para volver a pedir ponerse [itemId], por las negativas seguidas del servidor ([esperaTrasRechazos])? */
+    fun rechazadoAlPonerse(itemId: Int, ahoraMs: Long): Boolean =
+        rechazadasAlPonerse[itemId]?.let { (veces, cuando) -> ahoraMs - cuando < esperaTrasRechazos(veces) } == true
 
     /** El servidor puso lo del [indice] de la mochila en [ranura]. */
     private fun sePuso(indice: Int, ranura: Long) {
@@ -1848,7 +1851,7 @@ class Sesion(
      */
     private fun noSePudoPoner(indice: Int, resultado: Int) {
         val id = mochila.objeto(indice)?.itemId
-        if (id != null) rechazadasAlPonerse[id] = ahora
+        if (id != null) rechazadasAlPonerse.merge(id, 1 to ahora) { antes, _ -> (antes.first + 1) to ahora }
         linea(DirectorDeEquipo.avisoDeRechazo(id, datosDelJuego, DirectorDeEquipo.claseDe(claseActual), nivelBase, porNivel = resultado == 2))
     }
 
@@ -4469,8 +4472,18 @@ class Sesion(
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
         /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante menos gente (ver [revisarCanales]). */
         const val REVISAR_CANAL_MS = 15 * 60_000L
-        /** Cuánto se espera para volver a pedir ponerse una pieza que el servidor no dejó (v1.346): un día. */
+        /** Lo más que se espera para volver a pedir ponerse una pieza que el servidor no deja (v1.346): un día. */
         const val RECHAZO_AL_PONERSE_MS = 24 * 3_600_000L
+        /** Desde cuántas negativas seguidas del servidor a ponerse la misma pieza se empieza a esperar (v1.346). */
+        const val RECHAZOS_PARA_ESPERAR = 3
+        /**
+         * Cuánto se espera tras [veces] negativas seguidas del servidor a ponerse la misma pieza (v1.346): nada con menos de
+         * [RECHAZOS_PARA_ESPERAR] (la caza reintenta a los 2 minutos, como siempre: un «no» puede ser pasajero); con la tercera, 1 h, y el
+         * doble con cada una más (2 h, 4 h, 8 h, 16 h) hasta [RECHAZO_AL_PONERSE_MS]. Antes se pedía cada hora para siempre.
+         */
+        fun esperaTrasRechazos(veces: Int): Long =
+            if (veces < RECHAZOS_PARA_ESPERAR) 0L
+            else (3_600_000L shl (veces - RECHAZOS_PARA_ESPERAR).coerceAtMost(5)).coerceAtMost(RECHAZO_AL_PONERSE_MS)
         /** Desde cuántos guardados de config en una hora se avisa qué campo cambia (v1.185). */
         const val GUARDADOS_PARA_AVISAR = 12
 

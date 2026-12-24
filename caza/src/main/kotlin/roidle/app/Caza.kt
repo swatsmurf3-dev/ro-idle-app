@@ -3023,7 +3023,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * Lo que ya está en la mochila y rinde más que lo puesto se lo pone en el momento, también en plena misión o con el pase:
      * ponérselo no lo mueve ni interrumpe la caza. Cada 8 s por personaje (antes pasaba por la vuelta de 3 min del autopiloto, que
      * se posponía con cada cambio de mapa, viaje, HP bajo o compañero ocupado). La misma pieza se reintenta a los 2 min si el
-     * servidor no la puso, y tras 3 intentos, a la hora; si el servidor contestó que no (v1.346), al día siguiente.
+     * servidor no la puso, y tras 3 intentos, a la hora; si el servidor sigue contestando que no (v1.346), cada vez más tarde: 2 h, 4 h…
+     * hasta una vez al día ([Sesion.esperaTrasRechazos]).
      */
     private fun ponerseDeLaMochila(s: Sesion, a: Acompanante?) {
         // Con el interruptor del equipo, con cualquier modo del autopiloto (v1.204: antes solo en «Automático»).
@@ -3049,7 +3050,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val puestos = mo.filter { it.equipado }.map { it.itemId }.toSet()
         intentosDePonerse.keys.removeAll { k -> k.startsWith("$nombre:") && k.split(':').getOrNull(1)?.toIntOrNull() in puestos }
         fun reciente(id: Int, ponerEn: Int): Boolean {
-            // Lo que el servidor contestó que no (v1.346) no se vuelve a pedir hoy: se pasa a la siguiente pieza.
+            // Lo que el servidor ya contestó que no tres veces seguidas o más (v1.346) espera cada vez más: se pasa a la siguiente pieza.
             if (s.rechazadoAlPonerse(id, ahora)) return true
             val (n, en) = intentosDePonerse["$nombre:$id:$ponerEn"] ?: return false
             return ahora - en < (if (n >= 3) 3_600_000L else 120_000L)

@@ -796,7 +796,8 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
     motor en cada adaptación (`datos-del-motor.py`).
   - Las guías, sin lo que nadie de su clase puede ponerse (el Manto del Hechicero, el Yelmo del Herrero…).
   - El aviso dice el nombre y el motivo («El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas)»), los del
-    refinado también van con nombres, y lo rechazado no se vuelve a pedir en un día.
+    refinado también van con nombres, y si el servidor sigue diciendo que no la app insiste cada vez menos (1 h, 2 h, 4 h… hasta una vez
+    al día; antes, cada hora para siempre).
   - Para Angel: lo de trascendidas que cae antes de renacer y no es de su build se vende como cualquier otra pieza; se puede guardar
     lo que le rendiría más al renacer, si lo pide.
 

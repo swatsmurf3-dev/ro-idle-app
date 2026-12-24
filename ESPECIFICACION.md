@@ -13908,8 +13908,9 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
   queda (el Ala de Ixion del Cazador). Si la pieza de una ranura no le sirve a nadie, pasa a ser su primera alternativa que sí.
 - **El aviso**: «El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas).» Dice el nombre y, si los datos lo saben, el motivo (no
   es para su clase, pide nivel N); si el servidor contesta que es por el nivel, «(le falta nivel)».
-- **No insiste**: lo que el servidor rechazó no se vuelve a pedir en un día (`Sesion.rechazadoAlPonerse`). Se olvida si después se lo pone o si
-  cambia de clase.
+- **Insiste cada vez menos** (`Sesion.rechazadoAlPonerse`, `esperaTrasRechazos`): las primeras negativas siguen como antes, a los 2 minutos, porque
+  un «no» puede ser pasajero (un estado que no deja cambiarse de equipo). Desde la tercera seguida a la misma pieza espera 1 h, y el doble con cada
+  una más (2 h, 4 h, 8 h, 16 h) hasta una vez al día, en lugar de cada hora para siempre. Se olvida si después se la pone o si cambia de clase.
 - **En Builds**, al abrir una pieza: «SOLO CLASES TRASCENDIDAS».
 - **Los avisos del refinado**, que también salían con números («Refino servidor: #2390 índice 2 +4 · material #985 3/1…»), dicen la pieza y el
   material por su nombre: «Refino servidor: Malla Mejorada índice 2 +4 · material Elunium 3/1…».
@@ -13924,9 +13925,9 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
   cambia al renacer; ninguna lista con nombres de trascendidas y las 25 que venían así ya tienen quién se las ponga; el Bardo y la Bailarina, cada uno
   con lo suyo, y el asesor de compras; lo que se guarda para cuando renazca y lo que no guarda el que no renace; el caso de la captura; el texto del
   aviso; ninguna guía pide lo que nadie de su camino podrá ponerse; la limpieza de una guía.
-- `RechazoAlPonerseV346Test` (7), con la sesión entera y los paquetes del servidor: el aviso con el nombre y el motivo; recordado un día, y solo esa
-  pieza; olvidado al ponérsela y al cambiar de clase; «le falta nivel»; la respuesta de antes (0x08d0) y sin los datos del juego (el número, como
-  antes); los avisos del refinado.
+- `RechazoAlPonerseV346Test` (8), con la sesión entera y los paquetes del servidor: el aviso con el nombre y el motivo; las dos primeras negativas
+  no frenan el reintento de siempre; desde la tercera, 1 h, 2 h, 4 h… hasta un día, y solo esa pieza; olvidado al ponérsela y al cambiar de clase;
+  «le falta nivel»; la respuesta de antes (0x08d0) y sin los datos del juego (el número, como antes); los avisos del refinado.
 - Las tres herramientas, corridas otra vez sobre la misma copia del juego, dejan `juego.json`, el catálogo, las armas de referencia y los tiers
   idénticos.
 - **Los tiers de las builds se recalcularon** (`gradle -p nucleo tiersDeBuilds`, 22 minutos). Cambió de verdad una sola build, «Superprincipiante —
@@ -13936,7 +13937,7 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
   builds** sin que ninguna cace distinto («Caballero — AGI», de SSS a A; «Superprincipiante — AGI/STR», de SSS a S). Las etapas 49–79 y 80–99 no
   cambian. En Sola, En pareja y En grupo cambia una letra: «Pistolero — Gatling Fever» en pareja, de A a B con los mismos 45 puntos. Entre las
   mejores combinaciones, la primera pareja pasa a ser «Monje — Combo» con «Superprincipiante — Mago» (432,0 h; antes iba segunda con 432,3 h).
-- Núcleo: 1.681 pruebas; caza: 32; app: 147. Todas pasan.
+- Núcleo: 1.682 pruebas; caza: 32; app: 147. Todas pasan.
 
 ### Lo que queda para Angel
 
@@ -13945,4 +13946,4 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
   pero no es de su build: se vende. Si lo pides, la app guarda lo que es solo para trascendidas y le rendiría más al renacer.
 - **La letra de la etapa 10–48 en la Guía de builds** bajó en 43 builds por el reescalado de arriba. Es lo que da la medición con el equipo que cada
   build puede ponerse; si prefieres que una sola build muy rápida en una etapa no mueva las letras de las demás, se puede medir contra otra referencia.
-- En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y la app no insista.
+- En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y cada vez más espaciado.

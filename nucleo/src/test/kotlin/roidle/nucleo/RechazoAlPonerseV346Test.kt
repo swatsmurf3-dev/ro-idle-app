@@ -8,8 +8,8 @@ import kotlin.test.assertTrue
 
 /**
  * v1.346 (Angel, con la captura: «El servidor no dejó ponerse el objeto 2390»; «no dice nombre, salen como números»): cuando el
- * servidor contesta que no a ponerse algo, el aviso dice el nombre de la pieza y, si se sabe, por qué; y la app lo recuerda un día para
- * no pedirlo otra vez cada 2 minutos.
+ * servidor contesta que no a ponerse algo, el aviso dice el nombre de la pieza y, si se sabe, por qué; y si sigue diciendo que no, la
+ * app espera cada vez más (1 h, 2 h, 4 h… hasta un día) en lugar de pedirlo cada hora para siempre.
  */
 class RechazoAlPonerseV346Test {
     private val red = RedFalsa()
@@ -63,32 +63,58 @@ class RechazoAlPonerseV346Test {
         assertEquals(listOf(UNIFORME_IV), sesion.mochila.todo().filter { it.equipado }.map { it.itemId })
     }
 
-    @Test fun `lo que el servidor rechazo no se vuelve a pedir en un dia`() {
+    /** El servidor dice que no [veces] veces seguidas a la malla. */
+    private fun rechaza(veces: Int) = repeat(veces) { llega(respuesta(2, 16, 1)) }
+
+    @Test fun `un no puede ser pasajero, las dos primeras negativas no frenan el reintento de siempre`() {
         entrar(SNIPER)
         assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj))
-        llega(respuesta(2, 16, 1))
+        rechaza(1)
         // Para el Francotirador los datos dicen que sí puede: el aviso va sin motivo, con su nombre.
         assertEquals(listOf("El servidor no dejó ponerse Malla Mejorada."), avisos())
+        assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj), "la caza reintenta a los 2 minutos, como antes")
+        rechaza(1)
+        assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj))
+    }
+
+    @Test fun `si el servidor sigue diciendo que no, se espera cada vez mas, hasta un dia`() {
+        entrar(SNIPER)
+        val hora = 3_600_000L
+        rechaza(3)
         assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj))
         assertFalse(sesion.rechazadoAlPonerse(UNIFORME_IV, reloj), "solo esa pieza")
+        assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj + hora - 60_000))
+        assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj + hora + 60_000), "a la hora se prueba otra vez, como antes")
+        // Cada negativa más, el doble: 2 h, 4 h, 8 h, 16 h… y como mucho un día.
+        for ((veces, horas) in listOf(4 to 2, 5 to 4, 6 to 8, 7 to 16, 8 to 24, 9 to 24, 40 to 24)) {
+            assertEquals(horas * hora, Sesion.esperaTrasRechazos(veces), "tras $veces negativas")
+        }
+        assertEquals(0L, Sesion.esperaTrasRechazos(2)); assertEquals(hora, Sesion.esperaTrasRechazos(3))
+        rechaza(1)
+        assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj + 2 * hora - 60_000))
+        assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj + 2 * hora + 60_000))
+        rechaza(4)
         assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj + Sesion.RECHAZO_AL_PONERSE_MS - 60_000))
         assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj + Sesion.RECHAZO_AL_PONERSE_MS + 60_000), "al día siguiente se prueba otra vez")
     }
 
     @Test fun `si despues el servidor la pone, se olvida el rechazo`() {
         entrar(SNIPER)
-        llega(respuesta(2, 16, 1))
+        rechaza(3)
         assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj))
         llega(respuesta(2, 16, 0))
         assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj))
         // Y quedó puesta en lugar del uniforme.
         assertEquals(listOf(MALLA), sesion.mochila.todo().filter { it.equipado }.map { it.itemId })
-        assertEquals(1, avisos().size)
+        assertEquals(3, avisos().size)
+        // Las negativas se cuentan de nuevo desde cero.
+        rechaza(2)
+        assertFalse(sesion.rechazadoAlPonerse(MALLA, reloj))
     }
 
     @Test fun `al cambiar de clase se olvida lo rechazado`() {
         entrar(HUNTER)
-        llega(respuesta(2, 16, 1))
+        rechaza(3)
         assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj))
         // Renace y llega a Francotirador: el servidor avisa el cambio de clase.
         llega(ServidorFalso.fijo(Id.ZC_SPRITE_CHANGE2, Escritor(13).u32(gid).u8(0).u32(SNIPER.toLong()).u32(0).bytes()))
@@ -106,7 +132,8 @@ class RechazoAlPonerseV346Test {
         llega(respuestaVieja(2, 16, 1))
         // Sin los datos no hay nombre que decir: el número, como antes.
         assertEquals(listOf("El servidor no dejó ponerse el objeto 2390."), avisos())
-        assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj))
+        llega(respuestaVieja(2, 16, 1), respuestaVieja(2, 16, 1))
+        assertTrue(sesion.rechazadoAlPonerse(MALLA, reloj), "a la tercera negativa seguida")
         // Algo que no está en la mochila: avisa sin romperse.
         llega(respuesta(77, 16, 1))
         assertEquals("El servidor no dejó ponerse ese objeto.", avisos().last())
