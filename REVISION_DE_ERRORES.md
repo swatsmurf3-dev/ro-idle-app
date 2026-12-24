@@ -15,8 +15,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **Última corrida:** 24-dic-2026, la de las 12:26 UTC (v1.336), con el área 18 (las pantallas, `ui/*`). `main` no tenía nada nuevo.
   La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la corre no encontró github.com al bajar el código. No es de la
   app, y la copia siguiente lo vuelve a intentar.
-- **La descripción del PR #22** va por unos 57.700 caracteres de los 65.536 que deja GitHub: la próxima corrida que la actualice resume
-  las secciones más viejas (de la v1.315 a la v1.322) en una lista que remite a su sección de `ESPECIFICACION.md`.
+- **La descripción del PR #22** va por unos 37.700 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
+  v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
+  así las siguientes más viejas.
 
 ## La rotación
 

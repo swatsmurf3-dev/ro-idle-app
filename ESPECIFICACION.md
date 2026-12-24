@@ -14511,6 +14511,8 @@ las pantallas (`ui/*`, con lo que llaman de `ControladorUi`). Es la v1.336 porqu
   - el núcleo: 273 archivos de prueba, 1.596 pruebas, sin cambios;
   - la caza: 10 archivos, 51 pruebas;
   - la app: 16 archivos, 174 pruebas, con las capturas.
+- **En «Pruebas»** ([51590837841](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51590837841), sobre `9cfd3de`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
