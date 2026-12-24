@@ -13606,3 +13606,33 @@ otras.
 - `RefinoYEquipoV337Test` (caza, 2): la línea en el informe, corta y detallada, de la principal y de un acompañante; el límite por la carta y
   el que eliges tú.
 - `AppRealTest`: el límite y el aviso en la hoja de la pieza, y que elegir el tope se guarda aunque una carta la deje antes.
+
+## Mejorar a los personajes: las piezas por sus runas (v1.340, 24-dic-2026)
+
+Angel: «Que faltaría mejorar o implementar enfocándonos en el mejoramiento de personajes?, no solo de su nivel, también sus mejores
+equipamientos etc», y de lo propuesto, «La 1 2 y 3». Esta es la 1; la v1.341, la 2; la v1.342, la 3.
+
+### Lo que estaba mal
+
+Todo equipo que cae de un monstruo trae de 1 a 4 runas, y las runas no dependen de lo que sea la pieza: un Anillo de plata, que no da nada, con
+runas buenas rinde más que muchas piezas de build. La app sabía cuánto vale cada runa para cada uno, pero:
+
+- los accesorios de la mochila que no son de la build no se ponían nunca, ni con la ranura vacía (y se vendían);
+- al buscar qué farmear, una pieza valía lo que vale sin runas: el anillo valía 0 y no se buscaba.
+
+### Cómo queda
+
+- **Lo que ya tiene** (`EquipoDeBuild`). El accesorio de la mochila que por sus runas rinde más que lo puesto va al lugar que menos rinde, como ya
+  se hacía en las demás ranuras. No saca uno con carta ni uno de la build que rinda más.
+- **Lo que busca** (`RunasQueCaen`). Lo que valen las runas de una pieza que todavía no cayó es la del medio de las que ya cayeron (el registro de
+  runas: las últimas 600, con 40 como mínimo). Con eso, «Farmear el equipo» busca también la pieza que más da por monstruo en los accesorios y en
+  las ranuras que la fase no pide (el casco de abajo). En las demás ranuras sigue la de la build, que es la que recibe el refino y la carta.
+- Solo con «Lo que rinda más»; con «Solo la build», como antes. No gasta en resortear runas.
+
+Medido con el motor de la app (nivel 80, arma +4), tres ranuras vacías llenas con piezas que solo valen por sus runas: +9 a +11 % de EXP por hora con
+runas típicas, +17 a +18 % con raras y +26 a +29 % con legendarias.
+
+### Comprobado
+
+`PiezasPorSusRunasV340Test` (núcleo, 7): el anillo con runas va a la ranura vacía; puesto, no se cambia por uno peor; no saca una carta ni lo de la
+build que rinde más; sin runas no se pone; lo que valen las runas sale de lo que cayó; se buscan las que caen, y con las manos llenas ya no.

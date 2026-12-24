@@ -27,7 +27,7 @@ object Registro {
         private set
     val historial = roidle.nucleo.HistorialRendimiento()
     /** Las runas de cada pieza de equipo que cae, de todos (v1.223; se guarda con el historial). */
-    val runasCaidas = roidle.nucleo.RegistroDeRunas()
+    val runasCaidas = roidle.nucleo.RegistroDeRunas().also { roidle.nucleo.RunasQueCaen.registro = it }
 
     /** Anota la pieza de equipo que recogió [quien] cazando (con sus runas, aunque no traiga). */
     fun anotarPieza(itemId: Int, runas: List<roidle.nucleo.Runa>, quien: String, claseId: Int?, mapa: String) {
