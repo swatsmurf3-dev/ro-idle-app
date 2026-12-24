@@ -13644,3 +13644,38 @@ motor contenido 287 sin cambios, código 62d8ee43b7, nota de parche 1.2.5). Hast
 
 - `ClasesDeLa125V331Test` (núcleo, 4 pruebas), con los números de la nota: el Ataque Doble, el SP, las esperas y el daño del Ninja.
 - El núcleo (1.556 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos.
+
+## La 1.2.6: Estin, y lo que marcaste en Curar no se borra (v1.340, 24-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 24-dic-2026 a las 19:00 UTC (cliente 2.0.0-20261224115506, wiki 7848f748c0,
+motor contenido 288, código 42e298abc4, nota de parche 1.2.6). Va en el mismo PR que la v1.331. Hasta la v1.339 las usan `main` y el
+PR #22.
+
+### Qué cambió en el juego (1.2.6)
+
+- **Clases** (contra monstruos): Estin hace a los medianos y grandes el mismo daño que Estun (era casi nada); Estun aturde a los de cualquier
+  tamaño; Esma se puede usar durante 6 s (eran 3); el Canto de Batalla del Paladín alcanza a todo el grupo; la Mina nunca falla.
+- **Bot**: condiciones por habilidad (raza, tamaño y propiedad del monstruo), «Alternar golpe y Curar» para Curar 1 a 3, y la Barrera de
+  Protección y Pneuma en el líder o en quien esté recibiendo los golpes.
+- **EXP y MVP**: el tanque también gana EXP durmiendo; un MVP cuenta para los diez que más daño le hicieron; los eventos pagan entero aunque el
+  monstruo dé poca EXP.
+- **Navidad**: con RO Cash se recupera en el momento un día perdido y se compra un contrato extra. Los 4 días perdidos gratis siguen.
+- Carta Poring Noel, de la Caja de regalo y del Álbum Antiguo de Cartas. En el protocolo, nada de lo que usa la app cambió; los tipos nuevos
+  (`AJUSTE`, `COMPRA`, `TROCA`, `VENDA`) son del Mercado.
+
+### Qué cambia en la app
+
+- **Los datos del motor 288**: Estin, la Carta Poring Noel, la traducción nueva y los tiers de las builds rehechos.
+- **«Alternar golpe y Curar» se queda**: al rehacer los apoyos, la app escribía Curar de nuevo sin esa marca. Ahora la conserva
+  (`ConfigDeRol.conservarEleccion`), como los campos del Sabio desde la v1.303. No la marca sola.
+- Las condiciones por habilidad ya se conservaban: la app edita la configuración sin tocarlas. Queda con su prueba.
+
+### Lo que queda para Angel
+
+- Lo de RO Cash de la Navidad no se usa: la app no gasta RO Cash.
+- El aturdimiento de Estun, la ventana de Esma y el alcance del Canto de Batalla no entran en la cuenta de daño de la app.
+
+### Comprobado
+
+- `LoDeLa126V340Test` (núcleo, 3 pruebas) y la de Estin de `BalanceV206Test`, con su daño nuevo.
+- El núcleo (1.626 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos sobre la v1.337 de `main`.

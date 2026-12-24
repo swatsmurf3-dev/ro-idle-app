@@ -77,7 +77,7 @@ data class HabilidadOfensiva(
  * Lo que la wiki del juego suma a la % de cada golpe de una habilidad (en puntos de %, antes del factor de la clase) según el blanco
  * o tu nivel (juego.json, 9º dato de cada nivel): [impuro] contra el elemento Muerto viviente o la raza Demonio y [puro] contra
  * los demás (Magnus +30 / −50), [muertoVivo] contra el elemento Muerto viviente (Alma Espiritual +5 por nivel), [porNivelBase]
- * por cada nivel de base (Esoterismo +1) y [porTamano] por tamaño [pequeño, mediano, grande] (Estin +10 por nivel / −99). v1.206.
+ * por cada nivel de base (Esoterismo +1) y [porTamano] por tamaño [pequeño, mediano, grande] (Estin +10 por nivel y la mitad a los demás). v1.206.
  */
 data class SumasDeRazon(val impuro: Int? = null, val puro: Int? = null, val muertoVivo: Int = 0, val porNivelBase: Double = 0.0, val porTamano: List<Int>? = null) {
     fun puntos(m: MonstruoInfo, nivelBase: Int): Double {

@@ -589,8 +589,8 @@ object ConfigDeRol {
 
     /**
      * Lo que elegiste en el menú del juego para [o] y la app no decide (v1.303): cuándo va un campo del Sabio (y «solo con el elemento
-     * correcto»), cuándo el sigilo («solo entre objetivos» o «siempre que falte») y los % del intercambio de SP. La app los pone como el
-     * menú al agregarlos y después no los toca.
+     * correcto»), cuándo el sigilo («solo entre objetivos» o «siempre que falte»), los % del intercambio de SP y, desde el juego 1.2.6
+     * (v1.340), «Alternar golpe y Curar». La app los pone como el menú al agregarlos y después no los toca.
      */
     private fun conservarEleccion(o: JSONObject, antes: JSONObject) {
         val g = o.optString("gatilho")
@@ -605,6 +605,8 @@ object ConfigDeRol {
                 o.put("limiar", antes.optInt("limiar", o.optInt("limiar")))
                 if (antes.has("meuSpAcima")) o.put("meuSpAcima", antes.optInt("meuSpAcima", 80))
             }
+            // El juego solo lo usa con Curar 1 a 3 y solo existe en «por HP»; si lo marcaste, sigue marcado.
+            g == "hp" && gAntes == "hp" && antes.optBoolean("intercalarGolpe") -> o.put("intercalarGolpe", true)
         }
     }
 

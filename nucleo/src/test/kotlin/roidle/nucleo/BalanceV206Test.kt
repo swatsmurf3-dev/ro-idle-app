@@ -15,11 +15,11 @@ class BalanceV206Test {
     private val t = datos.combate!!
     private fun mob(id: Int) = datos.monstruos.getValue(id)
 
-    @Test fun losDatosSonDelMotorDelContenido287() {
+    @Test fun losDatosSonDelMotorDelContenido288() {
         val j = org.json.JSONObject(DatosDelJuego::class.java.getResourceAsStream("/roidle/nucleo/juego.json")!!.readBytes().toString(Charsets.UTF_8))
-        // v1.325: el contenido 287 (283 desde la v1.302; 281 desde la v1.288; 279 desde la v1.286; 278 desde la v1.273; 276 desde la v1.264; 274 desde la v1.249; 273 desde la v1.229; 271 desde la v1.213; 267 desde la
+        // v1.340: el contenido 288 (287 desde la v1.325; 283 desde la v1.302; 281 desde la v1.288; 279 desde la v1.286; 278 desde la v1.273; 276 desde la v1.264; 274 desde la v1.249; 273 desde la v1.229; 271 desde la v1.213; 267 desde la
         // v1.210).
-        assertEquals(287, j.getJSONObject("motor").getInt("contenido"))
+        assertEquals(288, j.getJSONObject("motor").getInt("contenido"))
     }
 
     @Test fun elContenido267SubeAtaqueTotalDelPistoleroYLasDelNinja() {
@@ -70,10 +70,10 @@ class BalanceV206Test {
         val sma = datos.habilidad(469, 10, "")!!
         // 40 % + 1 % por nivel de base por golpe (antes del ×0,85 del Espiritualista): a nivel 60, 100 %.
         assertEquals(100.0 / 40, sma.factorContra(mob(1002), 60), 1e-9)
-        // Estin: +70 % contra pequeños en el nivel 7; contra los demás, 1 %.
+        // Estin: +70 % contra pequeños en el nivel 7; contra los demás, +35 % (hasta la 1.2.5, 1 %).
         val estin = datos.habilidad(467, 7, "")!!
         assertEquals(1.7, estin.factorContra(mob(1109), 60), 1e-9)
-        assertEquals(0.01, estin.factorContra(mob(1002), 60), 1e-9)
+        assertEquals(1.35, estin.factorContra(mob(1002), 60), 1e-9)
         // Sin sumas, nada cambia.
         assertNull(datos.habilidad(19, 10, "")!!.sumas)
         assertEquals(1.0, datos.habilidad(19, 10, "")!!.factorContra(mob(1015), 99), 1e-9)
