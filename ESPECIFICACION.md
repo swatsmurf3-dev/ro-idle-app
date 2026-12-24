@@ -13406,3 +13406,181 @@ Angel: «Sí, haz lo del Taller».
 - `FabricaDeRegalosV326Test` (núcleo, 5 pruebas): la receta se pide una vez; fabrica lo que alcanza y lo dice; el máximo y el material que
   falta; cerrada, nada; una receta que no entiende, nada; el rechazo, la pausa y la receta nueva.
 - El núcleo (1.557 pruebas) y la caza (21) en la sesión, todas bien.
+
+## Lo que pidió Angel: los MVP y las plazas con las Campanas (v1.334, 24-dic-2026)
+
+Angel pidió ideas para que sus personajes mejoren más y más rápido, y de las ocho eligió una: «La número 6 me interesa». La idea: las
+Campanas de la Navidad que sobran, en vez de ir a la Colección (objetos de adorno), que compren lo que hace subir al personaje, y que la
+app lo use. Esta versión es la primera parte: comprar, usar los Boletos de la Plaza de EXP y mostrar lo de los MVP. Pelear con los MVP
+queda para la siguiente (abajo, «Lo que queda»). De la v1.326 a la v1.333 las usan los PR #22, #27 y #28.
+
+### Lo que dice el juego (copia del 23-dic, cliente 2.0.0-20261223121648, nota 1.2.5)
+
+- **La Tienda de Campanas**, por cuenta y en todo el evento: 100 Oridecon de la Cuenta (150 Campanas, 5 veces), 100 Elunium de la Cuenta
+  (150, 5), Sello de Runa (100, 5), **Boleto de la Plaza de EXP (250, 3)**, **Boleto de la Plaza de MVP (350, 2)** y **Moneda de MVP
+  (675, 2)**; la Galleta, 15 (3 por día). Lo comprado llega por el correo. Las Campanas se gastan hasta el 10-ene; los contratos dan
+  hasta 350 por día hasta el 3-ene. Los boletos y las Monedas juntos cuestan 2.800 Campanas.
+- **El Boleto de la Plaza de EXP** (objeto 9003011): suma 30 minutos cuando se acaba el tiempo de hoy; sus minutos no vencen. Cada
+  personaje usa hasta 2 por día (la nota: «Tickets das Praças por personagem: 2 Tickets de EXP e 2 de Zeny por dia»). El catálogo
+  de mapas dice cuántos tiene el personaje (`pracas[].bilhetes`) y, con el tiempo acabado y boletos, `motivo: "pedir-bilhete"`. El texto
+  del cliente: «Você tem N tickets: o NPC Praças EXP, Zeny e MVP oferece usar um (soma 30 minutos)». Se usa hablando con la Guardiana:
+  no hay un paquete para eso.
+- **La Moneda de MVP** (9004000): se usa en Prontera y abre un menú con los 5 MVP de la semana; pone uno a solas, ajustado para un solo
+  personaje, 30 minutos. Solo se gasta cuando aparece el jefe. Desde el nivel 31 siempre hay alguno; el juego la recomienda desde el 70.
+  No vence. También cae 1 de cada 20.000 monstruos.
+- **La Plaza de MVP** (boleto 9003012): nivel 70; los 5 MVP de la semana, con su vida entera, vuelven al minuto de morir; morir ahí no
+  quita EXP. Sin VIP, solo con boleto (30 minutos). Para la plaza `mvp` el catálogo trae `chefes`: los nombres de los jefes de la semana.
+
+### Qué cambia en la app
+
+- **Las Campanas** (`CampanasDeLutie.alColeccion`): el orden pasa a ser
+  1. el mineral (igual que desde la v1.293);
+  2. la Galleta de jengibre que se va a comer (igual);
+  3. **nuevo:** los Boletos de la Plaza de EXP, después las Monedas de MVP y después los Boletos de la Plaza de MVP
+     (`NatalDeLutie.Oferta.ordenDeMvp`, por el número del objeto o por su nombre). Mientras quede alguno por comprar y no alcance para el
+     que sigue, las Campanas se guardan para él y lo dice una vez por saldo: «Navidad: guardo las Campanas para la Moneda de MVP de la
+     Tienda de Campanas (tengo 400; cuesta 675).» La Galleta se sigue comprando;
+  4. la Colección, con lo que sobre.
+  El Sello de Runa sigue sin comprarse. En los **últimos 3 días** (`ULTIMOS_DIAS_MS`, desde el 8-ene) ya no se guarda nada, ni para el
+  mineral: de cada paso se compra lo que alcance, porque no llegan más Campanas y las que sobren se pierden.
+- **Los Boletos de la Plaza de EXP se usan** (decisión 15). Cuando ninguna plaza está libre, en la de EXP se acabó el tiempo de hoy y
+  el personaje tiene boletos, va con uno (`VisitasConBoleto.plaza`, `Caza.revisarPraca`): «Plaza de EXP: se acabó el tiempo de hoy y
+  tiene 2 boletos; voy sola con uno (30 min más)». Con las reglas de siempre: el interruptor «Usar las plazas de EXP y Zeny», el grupo
+  (no entra quien va 10 niveles arriba del de menor nivel), el apoyo puro, la munición para 30 minutos. Primero van las plazas libres:
+  el boleto solo cuando no hay ninguna.
+  - Con la Guardiana (`MandadoDePraca`, `Praca.opcionDeBoleto`): la conversación la escribe el servidor y la app no la conoce de
+    antemano. Elige la única opción que nombra el boleto («ticket», «bilhete») y no es la de no usarlo, comprarlo o salir; con una por
+    piso, la de su piso. Si ninguna lo nombra, un «Sim» o «Usar» solo cuando la Guardiana preguntó por usar uno y no habló de comprar,
+    de la tienda ni de RO Cash. Después sigue como cualquier visita (elige su piso). **Un boleto por visita.** Si la Guardiana no lo
+    ofrece, no entra y lo deja escrito con las opciones que vio: «no encuentro la opción para usar el boleto (opciones: …)».
+  - Una visita que no pide boleto se porta como antes: con el tiempo acabado no elige nada.
+  - Con el turno de la fila y el tiempo acabado: con boleto entra; sin boleto suelta el lugar, como antes.
+  - Hasta 2 visitas con boleto por personaje y por día (`Praca.VISITAS_CON_BOLETO_POR_DIA`), las que deja el juego. Si la Guardiana
+    no ofrece el boleto, ese día no lo vuelve a intentar (diría lo mismo); si lo usó y no llegó a entrar, sus 30 minutos quedan en la
+    cuenta y entra a los 2 minutos, ya sin boleto.
+  - La app nunca compra boletos con dinero real, y no usa los de la Plaza de Zeny ni los de la Plaza de MVP.
+- **Se ve lo de los MVP**:
+  - `Praca.leer` lee `chefes`; `Praca.texto()` dice los boletos y, de la de MVP, el nivel que la abre y los jefes de la semana con su
+    nombre del juego en español: «Plaza de MVP: abre en el nivel 70 · 2 boletos · esta semana: Osiris, Baphomet, …».
+  - En «Sus objetivos», la línea PLAZAS suma los boletos de cada plaza, la Plaza de MVP cuando el personaje tiene con qué entrar (tiempo
+    o boletos) y sus Monedas de MVP: «… · 2 Monedas de MVP».
+  - El diagnóstico trae una línea «MVP · personaje: …» con la Plaza de MVP (siempre) y las Monedas.
+- El texto del interruptor de las plazas (`EXPLICA_PRACAS`) cuenta lo del boleto. «Solo con ticket» pasa a «solo con boleto», que es
+  como lo llama el juego en español.
+
+### Lo que queda (para la versión siguiente)
+
+- **Pelear con la Moneda de MVP y entrar a la Plaza de MVP.** Falta: leer en vivo el menú de la Moneda (lo escribe el servidor), elegir
+  con el motor a qué MVP de la semana le gana cada personaje, y qué hacer si muere o se acaban los 30 minutos. El primer paso puede ser
+  sin gasto: que la app abra el menú de la Moneda en Prontera, lo anote y lo cancele (cancelar no la gasta).
+- La conversación del boleto de la Plaza de EXP no se pudo ver en vivo: las reglas de arriba son prudentes, y la primera visita deja en
+  el registro lo que dijo la Guardiana. Si no encuentra la opción, no gasta nada y se ajusta con ese texto.
+
+### Comprobado
+
+- `CampanasParaLosMvpV334Test`: el orden nuevo, que el mineral sigue primero, cuándo guarda y cuándo no, la Galleta mientras guarda, el
+  Sello, lo rechazado por el servidor y los últimos 3 días.
+- `BoletosDeLaPlazaV334Test`: lo que se lee del catálogo, los textos, la opción del boleto, la visita entera con boleto (y que nunca usa
+  dos), la visita sin boleto como antes, el turno de la fila y cuándo toca.
+- `NatalDeLutieV293Test`: la prueba que decía que los boletos y la Moneda no se compraban ahora dice que el Sello no se compra.
+
+## Lo que pidió Angel: las Monedas de MVP se usan solas y eligen al MVP (v1.335, 24-dic-2026)
+
+Angel, después de la v1.334: «Quiero que hagas el siguiente paso, que usen las monedas y seleccionen el mvp». Desde esta versión cada
+personaje que tiene una Moneda de MVP decide con el motor de combate con cuál de los MVP de la semana pelear, va a Prontera, la usa,
+elige ese MVP en el menú del juego, pelea en su arena y vuelve a cazar. Si esta semana ninguno le sirve, guarda la moneda (no vence).
+
+### Lo que dice el juego (guía «Sala de MVP» de la wiki, notas 1.1.1 y 1.2.5, cliente del 23-dic)
+
+- La Moneda de MVP (objeto 9004000) se usa en Prontera como cualquier objeto. Abre un menú que escribe el servidor con los 5 MVP de la
+  semana (los mismos de la Plaza de MVP; cambian los lunes a las 9:00 de Brasilia, 12:00 UTC) y «Ver quem ainda vai sair». Los que
+  el personaje no tiene abiertos salen como «Abre no nível X.», sin botón: solo se ofrece el MVP cuyo mapa de caza ya abrió su nivel.
+  Si no hay ninguno: «O próximo MVP do seu nível chega em N semanas.» y la moneda queda.
+- **La moneda solo se gasta cuando aparece el jefe.** Cancelar el menú no cuesta nada.
+- La arena es de uno solo, 30 minutos. El jefe viene «com vida e força ajustadas para uma luta solo: ele bate bem menos em você e, nos
+  mais fortes, o seu dano nele é maior». Esos números no están en los datos del juego: la app solo conoce al MVP como está en el campo.
+- Nivel recomendado: 70, o el nivel que abre el mapa del MVP si es mayor (Tao Gunka 79, General Tartaruga 73, Ifrit 91…).
+- A los tres de elemento Fantasma (Serpente Suprema, Pesar Noturno, Memória de Thanatos) el golpe neutro no los hiere.
+- Al vencer, «você volta sozinho alguns segundos depois». Si el servidor se cae en plena pelea, la moneda vuelve por el correo.
+- Morir adentro: la ventana del juego ofrece **revivir ahí por 1.000.000 de zeny** (hasta 2 veces; es una confirmación,
+  `reviverNaSalaMvp` + CZ_RAGIDLE_CONFIRMAR) o «Sair da sala» (CZ_RAGIDLE_RENASCER, paquete 4093, 2 bytes), con la moneda ya gastada.
+- Adentro el personaje lleva el estado 1912 («Sala de MVP — Tempo restante na sala de MVP»).
+
+### Qué cambia en la app
+
+- **Cuándo va** (`Caza.revisarMoneda`, cada minuto, la principal y cada acompañante con las suyas): con el interruptor encendido, una
+  moneda en la mochila, cazando y sin otro mandado, con el 80 % de la vida o más, al menos 20 pociones de curación (`SalaDeMvp.POCIONES`)
+  y munición para 30 minutos. Va después de las plazas (su tiempo es del día; la moneda no vence) y con sus mismas esperas: no a mitad
+  de una prueba de clase, ni en una salida arriesgada, y con el pase del grupo, de a uno. Si le falta algo lo dice una vez: «Sala de
+  MVP: tengo 2 Monedas de MVP y pienso usarla con Eddga; espero a tener al menos 20 pociones (llevo 6).»
+- **Cómo elige** (`SalaDeMvp.juzgar` y `elegir`). De cada MVP de la semana (`Praca.jefes`, del catálogo de las plazas) calcula, con el
+  motor de combate y los números del campo, cuánto le quita por segundo con su mejor ataque sostenido (a golpes o con la habilidad que
+  su SP aguanta 30 minutos), cuánto le quita el MVP y cuánto se sostiene con su regeneración y sus pociones. Con eso:
+  - **no va** con uno al que sus ataques no hieren («es de elemento Fantasma y sus ataques no lo hieren») ni con uno al que le acierta
+    menos del 40 % de los golpes (`ACIERTO_MINIMO`: la esquiva del MVP no depende de la Sala);
+  - **no va** sin el nivel que indica el juego (70 o el que abre su mapa: `SalaDeMvp.nivelIndicado`). Con menos nivel solo si lo vence
+    hasta con su fuerza del campo en 18 minutos y aguantando de sobra, y lo dice: «sí (lo vence hasta con su fuerza del campo)»;
+  - **el apoyo puro no va**: no pelea solo con un MVP;
+  - **no repite** con el MVP que ya le ganó en la Sala (lo mató o se acabaron los 30 minutos), ni con otro que le resulte igual o más
+    difícil, hasta subir 5 niveles (`SalaDeMvp.Memoria`, guardada por personaje);
+  - entre los que quedan, **el más fácil**: el que menos tardaría en caer, pesando cuánto le quita mientras tanto y su golpe más
+    fuerte (`Juicio.dificultad`). Como la Sala baja la vida y el daño de todos, la app no dice cuánto va a durar la pelea: los ordena.
+  Si ninguno sirve: «Sala de MVP: tengo 1 Moneda de MVP y esta semana la guardo (no vence): Osiris: no (el juego lo indica desde el
+  nivel 70 y tiene 62); …», una vez mientras siga igual. Sin la lista de la semana solo va quien ya tiene el nivel 70.
+- **La visita** (`MandadoDeMoneda`, por `Sesion.irALaSalaDeMvp`): pausa el bot, viaja a Prontera, usa la moneda (`CZ_USE_ITEM2`, como
+  el cliente) y lee el menú. De las opciones solo cuenta como oferta la que nombra a un solo MVP conocido (en portugués o en español,
+  sin colores ni acentos) y no dice «Abre no nível», «Ver quem…», cancelar ni comprar (`SalaDeMvp.ofertas`). Juzga los ofrecidos y
+  elige el más fácil; **si ninguno sirve cancela el menú y la moneda queda**. Si después de elegir el juego pide confirmar, confirma
+  solo un «Sim/Confirmar/Invocar…» único, o su ventana de confirmación cuando nombra al MVP elegido, la moneda o la Sala; nunca algo que
+  hable de comprar, de RO Cash o de zeny. Al cambiar a un mapa que no es ciudad ni mapa de caza conocido, está adentro: guarda la
+  config de adentro (a cazar, sin monstruos ignorados, con sus habilidades) y enciende el bot (hasta 3 intentos).
+- **Adentro**: nadie lo saca (ni el autopiloto ni el grupo). Cuenta como victoria el aviso de derrota del MVP elegido, no el de los
+  monstruos comunes que invoca. Al vencer espera a que el juego lo devuelva (1 minuto; si no, vuelve por su cuenta). Vuelve a su mapa
+  con la config de antes.
+- **Si muere adentro no paga por revivir**: la app nunca contesta esa confirmación. Pide salir con el botón del juego («Sair da sala»,
+  `Armar.czRenascer`, nuevo) y, si a los 30 segundos sigue adentro, con el pedido de siempre (volver al punto de guardado), alternando.
+  Si nada lo saca, a los 33 minutos vuelve sola.
+- **Lo que deja escrito** (el menú exacto no está en el cliente, así que la primera visita de verdad es la que lo muestra): cada línea
+  del diálogo («Sala de MVP — el juego: «…»»), cada menú («Sala de MVP — menú del juego: «Osíris» / «Eddga» / …»), lo que calculó de
+  cada MVP ofrecido, a cuál eligió y por qué, y al final si gastó la moneda, cuánto duró la pelea y cuánto calculaba con la vida del
+  campo: «Sala de MVP: vencí a Eddga en 6 min 20 s y el juego me devolvió a prontera. Gasté una Moneda de MVP (queda 1). La pelea con
+  Eddga duró 6 min 20 s; con su vida del campo la app calculaba 16 h 12 min.» Con ese último dato se puede afinar la elección.
+- **Después**: si venció, a los 5 minutos mira si usa otra; si perdió, espera 1 hora (y ya no elige a ese); si el menú no ofreció nada
+  que sirva, hasta que cambien los MVP (o 6 horas, por si sube de nivel); si no se abrió o no entró, 6 horas.
+- **El grupo**: no entra. Para los demás es una visita a solas como la de la plaza (`Sesion.regresoDeLaVisita`): siguen cazando en el
+  mapa al que vuelve, los papeles se reparten entre los que quedan y nadie lo sigue a Prontera.
+- **El interruptor**: «Usar las Monedas de MVP», en Bot › Lo que hace la app, después de las plazas. Viene **encendido** (Angel lo
+  pidió) y se puede apagar para todos o por personaje; apagado, guarda las monedas. «Sus objetivos» ya no dice «la app las guarda».
+- La app nunca compra monedas, ni con zeny ni con dinero real.
+
+### Lo que no se sabe todavía (se ve en la primera visita de verdad)
+
+- El texto exacto del menú y el nombre del mapa de la arena. Si el menú no nombra a los MVP como la app espera, cancela, no gasta, y
+  queda escrito lo que dijo el juego para ajustarlo.
+- Cuánto baja la Sala la vida y el daño de cada MVP. Por eso la regla es prudente: el nivel que indica el juego, nada inmune, nada
+  que esquive casi todo, y aprender de cada pelea.
+- Si el juego avisa la derrota del MVP con el aviso de siempre. Si no, la visita termina igual cuando el juego lo devuelve y queda
+  como «el juego me sacó de la arena…» (no cuenta como derrota).
+- Tus personajes: el 19-dic iban por los niveles 39 a 60. Con esos niveles guardan las monedas hasta el 70, salvo que el motor diga
+  que le ganan a alguno hasta con su fuerza del campo.
+
+### Lo que queda (para Angel)
+
+- **¿Pagar 1.000.000 de zeny por revivir** cuando al MVP le queda poca vida? Hoy nunca. Se puede añadir con un tope que tú pongas.
+- **La Plaza de MVP** (con boleto, desde el 70): ahí los MVP tienen su vida entera. Sigue pendiente (Fase 6, punto 5).
+- La opción VIP del bot del juego «huir de los MVP» no se toca: si la tienes encendida, apágala para la Sala.
+
+### Comprobado
+
+- `SalaDeMvpV335Test` (24): reconocer a los 37 MVP por su nombre sin confundirlos, las ofertas del menú (la cerrada, la repetida, la
+  compra), el nivel indicado (Osíris 70, Tao Gunka 79, Ifrit 91), a cuál le gana y a cuál no (nivel, Fantasma, puntería, apoyo), el más
+  fácil, con menos nivel solo si lo vence como está en el campo, el cambio de los lunes, la memoria, y la visita entera con manos de
+  mentira: usa la moneda, elige, pelea y vuelve; cancela si ninguno sirve; el menú sin MVP; la muerte sin pagar; la confirmación sí y
+  la compra no; el menú que no se abre; el mapa que no es la arena; los 30 minutos y el corte.
+- `SalaDeMvpEnLaSesionV335Test` (4): lo mismo por la sesión, con lo que manda y recibe del servidor: el viaje, el uso de la moneda con
+  su índice, el menú, que adentro nadie la saca, el monstruo invocado que no cuenta, la victoria y la vuelta; la muerte con «Sair da
+  sala» y sin contestar la confirmación de pagar; la pregunta de la invocación; sin moneda o sin MVP que sirva no gasta nada.
+- `MonedasDeMvpV335Test` (caza, 4): el interruptor (encendido, apagarlo, que quede guardado), la memoria por personaje, las líneas del
+  registro y el texto de la explicación.
+- Ajustadas: `BoletosDeLaPlazaV334Test` (el texto de las Monedas), `LoQueHaceCadaUnoV281Test` y `AppRealTest` (el interruptor nuevo en
+  la lista).

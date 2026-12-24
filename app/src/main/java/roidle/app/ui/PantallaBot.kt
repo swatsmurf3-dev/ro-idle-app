@@ -51,7 +51,7 @@ fun textoDelModo(modo: Int): String = when (modo) {
 }
 
 /** El orden de los interruptores (v1.258: por grupos). Uno que no esté aquí va al final. */
-private val ORDEN_DE_PARTES = listOf("equipo", "armazem", "album", "codex", "culinaria", "montura", "pracas", "torre", "pase", "cartas", "farmeo")
+private val ORDEN_DE_PARTES = listOf("equipo", "armazem", "album", "codex", "culinaria", "montura", "pracas", "monedas", "torre", "pase", "cartas", "farmeo")
 
 /** El autopiloto: el modo del mapa, las pociones y las habilidades; dónde cazan y qué hará con el mapa; y lo que espera tu OK (en Grupo). */
 @Composable
