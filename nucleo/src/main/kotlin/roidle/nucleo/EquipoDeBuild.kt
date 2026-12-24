@@ -415,9 +415,12 @@ object EquipoDeBuild {
         "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %",
         "esquivaPerfeita" to "esquiva perfecta", "cura%" to "curación %", "regenSp%" to "regeneración de SP %", "regenHp%" to "regeneración de HP %",
         "reducaoDistancia%" to "menos daño a distancia %", "aspd" to "velocidad de ataque", "conjuracao%" to "tiempo de lanzamiento %",
-        "custoSp%" to "costo de SP %")
+        "custoSp%" to "costo de SP %", "danoCritico%" to "daño crítico %", "distancia%" to "daño físico a distancia %")
 
-    /** El nombre de un bono para la pantalla («des» → «DES», como en el juego en español). */
+    /**
+     * El nombre de un bono para la pantalla («des» → «DES», como en el juego en español). v1.332: con el daño crítico y el daño a distancia
+     * (antes salían como la clave, «danoCritico% +10»); `NombresDeBonosV332Test` revisa que todos los de los datos tengan el suyo.
+     */
     fun nombreDeBono(k: String): String = NOMBRES_DE_BONOS[k] ?: k
 
     /** Los bonos en palabras («DES +2 · SUE +2»), para la pantalla. */

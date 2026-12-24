@@ -14280,3 +14280,86 @@ Detalle en `REVISION_DE_ERRORES.md`:
   apoyo sin habilidades de apoyo cita el tipo que manda el servidor («[ressurreicao]»).
 - **Poco:** «Farmear» con «Hazlo» no suelta la medición del mapa de antes ni el objeto buscado; `Acompanante.reiniciar` no borra sus
   misiones, su pase ni su álbum de la sesión anterior; pedir una casilla después de apagar se cae.
+
+## La revisión de errores: el registro y la pantalla (v1.332, 24-dic-2026)
+
+La corrida de las 00:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. La adaptación a la 1.2.5 (el PR #28, de la otra sesión) ya usa la v1.331. Revisó el área 16 de la
+rotación: `Registro` (en `caza/`), `ControladorUi` y `ui/Modelo`.
+
+### Lo que estaba mal
+
+**En el registro** (`caza/`):
+- **«Volver a la config de la primera conexión» podía ser de otro personaje.** La app guardaba una sola config «de antes», la primera que
+  veía, y nada la borraba. Al cambiar la principal sin cerrar la app (otro perfil, o en tus grupos otra cuenta que pasa al lugar 0), el
+  botón seguía en BOT y le mandaba al personaje nuevo la config del anterior: sus habilidades, sus pociones y los monstruos que ignoraba.
+- **Las horas cazando en grupo contaban el rato sin conexión.** En grupo, la app suma las horas que caza en cada mapa para que las
+  muertes se olviden con el tiempo (la mitad cada 6 h cazando, en todos los mapas). Esa cuenta no se cortaba al perder la conexión, al
+  cambiar de mapa ni con una sesión nueva: al volver a cazar en el mismo mapa sumaba todo el rato de afuera. Tras 3 h sin conexión
+  contaba 3 h en ese mapa, y las muertes de todos los mapas bajaban al 71 % (tras una noche, al 40 %): un mapa descartado por morir
+  volvía antes de tiempo. Cazando solo no pasaba: esa medida sí se corta.
+- **La venta no seguía a la Cocina.** Lo que se vende se guarda por objeto mientras no cambien tus reglas, y encender o apagar la Cocina
+  no contaba como un cambio. Al apagarla, sus kits, libros y comidas seguían «guardados» en el zeny por hora de los mapas (y al revés)
+  hasta la conexión siguiente.
+
+**En la pantalla** (`ControladorUi`):
+- **Lo que Mapas calculaba para otra de tus cuentas pisaba lo de la principal.** Se guardaba solo por mapa. Después de mirar los mapas de
+  una acompañante que juega por su cuenta, «Ir a cazar», «Fijar» y «Cazar aquí» de la principal en ese mapa le ponían el modo de ataque y
+  la habilidad que la app había elegido para la otra, y «Ahora» en Mapas mostraba el zeny por hora de la otra.
+- **Si la orden de viajar no llegaba a la caza, el mapa fijado quedaba cambiado.** Decía «No está conectada.», pero «Cazar aquí» del
+  buscador de objetos dejaba fijado el otro mapa y «buscando» el objeto, sin que nadie fuera, y «Fijar» e «Ir a cazar» soltaban el que
+  tenías.
+- **La tarjeta de quien ya puede cambiar de clase** decía «no tiene build: elige una para que reparta sus puntos», y tiene build: lo que
+  pide es que la confirmes (el cambio de clase es definitivo y solo sigue la que elijas tú).
+- **«Ahora», con un mapa fijado,** decía el mapa de ahora: de camino al que fijaste, o en la ciudad por un mandado, «Se quedan en Bosque
+  de Payon…».
+- **Mapas, en la salida a farmear el equipo,** decía «Se quedan mientras cazan el monstruo del pase.».
+- **«El grupo gana … de EXP por hora aquí.»**, en «Ahora», sumaba a todas tus cuentas, también las que juegan por su cuenta o llevan otro
+  grupo en otro mapa (en Mapas, desde la v1.269, solo cuentan los de su grupo en su mapa).
+- **La fila del equipo** decía los bonos con otra lista que la de las builds: lo que no tenía salía con la clave de los datos en
+  mayúsculas («MATK% +15», «CONJURACAO% +20»), y la esquiva, la precisión y el crítico como «FLEE», «HIT» y «CRIT». En las builds
+  faltaban dos: «danoCritico% +10» y «distancia% +…» (12 objetos).
+- **La cuenta que juegas a mano, sin su nombre guardado,** salía «Cuenta 1», como la principal: la primera acompañante es la del lugar 2.
+
+### Cómo queda
+
+- **La config de antes** es la de cada personaje: la primera que la app vio de él. Hasta que llega la suya, no hay botón.
+- **Las horas en grupo** vuelven a empezar cuando empieza la medida de cazar solo: al dejar de cazar, al cambiar de mapa y con una sesión
+  nueva.
+- **La venta** se vuelve a calcular al encender o apagar la Cocina.
+- **Lo que calcula Mapas** se guarda por cuenta y por mapa.
+- **Sin la orden,** el mapa fijado y el objeto buscado quedan como estaban.
+- **La tarjeta:** «Prueba ya puede ser Hechicero: confirma su build en BOT (…)», con «Elegir build».
+- **«Ahora»** dice el mapa que fijaste, y la EXP del grupo es la de los que cazan con la principal en su mapa, como en Mapas. **Mapas:**
+  «Se quedan mientras farmean el equipo.».
+- **La fila del equipo** usa los nombres de las builds (`EquipoDeBuild.nombreDeBono`): «MATQ % +15», «tiempo de lanzamiento % +20»,
+  «esquiva +10». Con el daño crítico y el daño físico a distancia, ya no queda ningún bono con la clave.
+- **«Cuenta 2»,** como en tus grupos.
+- **Las pruebas** (todas fallaban sin la corrección):
+  - `ElRegistroV332Test` (3, en la caza): la config de antes de Ana y la de Beto; 3 h sin conexión no suman horas (antes, 3,0) y 10 min
+    cazando sí; el Kit de cocina profesional se guarda con la Cocina y se vende sin ella;
+  - `NombresDeBonosV332Test` (en el núcleo): cada bono de los objetos del juego tiene su nombre (faltaban `danoCritico%` y `distancia%`;
+    también con el `juego.json` de la 1.2.5 del PR #28);
+  - `LaPantallaV332Test` (8, en la app): la tarjeta de la que confirma su build; la fila del Báculo de Arco («ATQ 60 · MATQ % +15 · INT
+    +3»; antes, «MATK% +15»); «Ahora» con el mapa fijado; Mapas en la salida de farmeo; la orden que no llega, con «Cazar aquí», «Fijar»
+    e «Ir a cazar»; «Cuenta 2»; la EXP del grupo (100 k y no 150 k); y lo que Mapas calcula para Bea, que ya no le da a la principal su
+    zeny por hora (antes, «+23 k zeny/h»).
+- **En esta sesión:** el núcleo entero (273 archivos de prueba, 1.596 pruebas), la caza (45 pruebas) y la app (14 archivos, 156
+  pruebas, con las capturas), todo bien. Maven Central contestaba 429 (demasiados pedidos): la app se probó con su espejo de Google, con
+  un script de inicio de Gradle fuera del repositorio.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Las líneas del Registro con el código del mapa** («Viajo a prt_fild08.», «Llegué a…», «Entré al mapa…», «Cambio de mapa: …»,
+  «Moriste en…», las del grupo, las runas por mapa y el diagnóstico). Son una docena de líneas de la sesión, que no tiene los nombres de
+  los mapas: conviene cambiarlas todas juntas (que la sesión reciba los nombres de la caza), no de a una. Propuesta para Angel.
+- **La línea «Mapa:»** sigue como estaba: arreglar «estoy midiendo» en la ciudad deja a la vista el «en ~N min» de la parada. Van juntos.
+- **Las builds de tu grupo** (`buildsConSuGrupo`) leen la build dos veces: si cambia en el medio, la hoja del objeto se cae (raro).
+- **El ranking de Mapas guardado** no se rehace al cambiar el reparto de EXP, lo ignorado, la poción, las habilidades de ataque, el SP
+  ni quién te sigue.
+- **El mapa fijado y el pase, las cartas o el farmeo:** «Fijar» promete que se quedan hasta que lo sueltes, y ese piloto los lleva al
+  mapa de su monstruo. Para Angel: ¿manda el mapa fijado o el pase?
+- **Poco:** el aviso de la caza con «la cuenta N» (`Caza`, 3483) tiene el corrimiento que tenía «Cuenta 1»; «Soltar» de una acompañante
+  borra lo guardado antes de saber si llegó la orden, y «Hazlo» dice «Vamos a…» aunque no llegue; un nombre con «%» en el diagnóstico
+  del grupo; en BOT, la séptima poción y el borrador sin guardar se pierden sin aviso.

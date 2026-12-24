@@ -9,11 +9,11 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **`main` revisado hasta:** `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin
   Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
-  Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras
-  sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 16.
-- **Última corrida:** 23-dic-2026, la de las 18:26 UTC (v1.330), con el área 15 (`Autopiloto`, `Acompanante`, `FarmeoDeEquipo`,
-  `LoQueHaceLaApp` y `CasillasDelJuego`); `main` no tenía nada nuevo.
+  Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25), la v1.326 (PR #27) y la v1.331
+  (PR #28, la adaptación a la 1.2.5) son de otras sesiones y siguen abiertas.
+- **Próxima área de la rotación:** 17.
+- **Última corrida:** 24-dic-2026, la de las 00:26 UTC (v1.332), con el área 16 (`Registro`, `ControladorUi` y `ui/Modelo`); `main` no
+  tenía nada nuevo.
 
 ## La rotación
 
@@ -36,7 +36,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 13 | La caza (2) | `Caza.kt` (de la 2600 a la 5200) | 23-dic-2026 (v1.328) |
 | 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | 23-dic-2026 (v1.329) |
 | 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | 23-dic-2026 (v1.330) |
-| 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | — |
+| 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | 24-dic-2026 (v1.332) |
 | 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | — |
 | 18 | Las pantallas | `ui/*` | — |
 
@@ -118,6 +118,14 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   «Farmar por conta própria», «Seguir o líder», «Quem pega, fica»); «Ala de mosca automática» en el aviso de la salida de cada uno en su
   zona; «Piedra de Sabio» en el panel del homúnculo. La ficha de cada acompañante y la razón del cambio de mapa del autopiloto dicen el
   nombre del mapa (decían «prt_fild08»).
+- **v1.332** (24-dic-2026): el registro y la pantalla. «Volver a la config de la primera conexión» es la de cada personaje (al cambiar la
+  principal sin cerrar la app le mandaba al nuevo la del anterior). Las horas cazando en grupo ya no cuentan el rato sin conexión (tras 3 h
+  afuera, las muertes de todos los mapas se olvidaban como tras 3 h de caza). La venta se recalcula al encender o apagar la Cocina. Lo que
+  Mapas calcula para otra de tus cuentas ya no le pone a la principal su modo de ataque ni su zeny por hora. Si la orden de viajar no
+  llega, el mapa fijado y el objeto buscado quedan como estaban. La tarjeta de la que puede cambiar de clase pide que confirmes su build
+  (decía que no tenía); «Ahora» dice el mapa que fijaste y la EXP de los que cazan con la principal; Mapas dice que farmean el equipo; la
+  fila del equipo dice los bonos como las builds («MATQ % +15», no «MATK% +15»), que ya tienen todos su nombre; lo que juegas a mano sin su
+  nombre es «Cuenta 2».
 
 ## Sospechas (para Angel)
 
@@ -138,26 +146,55 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   su comentario, ese bucle es para «los que no entraron con el grupo». Arreglo posible: saltar en él a las del grupo (`comps`). No se
   pudo probar sin armar el cálculo entero.
 - **La línea «Mapa:» no siempre dice lo que va a hacer** (`Autopiloto.textoMapa`, 637–655; `estadoMapa`, 1218;
-  `ControladorUi.siguienteMapa`, 2278; v1.330, textos que casi siempre duran segundos; para el área 16):
+  `ControladorUi.siguienteMapa`, 2288; v1.330, textos que casi siempre duran segundos; revisada en el área 16, v1.332):
   - Con el mapa fijado («Cazar aquí» o en Mapas) y alguien del grupo que no entra en él, «Automático» lo suelta y se va (el cambio
     urgente). Hasta que viaja, las dos dicen «se queda en … hasta que lo sueltes» y «el autopiloto no los mueve».
   - En una ciudad (v1.305), `estadoMapa` dice «estoy midiendo este mapa (15 min)», aunque el cambio ya está en la lista: le falta
     `&& !enCiudad`.
   - Parada en una ciudad con el bot apagado, dicen «en ~N min» y se va en la vuelta siguiente (`paradaEnCiudad`).
 
-  Casi siempre el cambio va en la misma revisión; dura minutos si una acompañante está ocupada.
+  Casi siempre el cambio va en la misma revisión; dura minutos si una acompañante está ocupada. En el área 16 (v1.332) quedó sin tocar:
+  con `&& !enCiudad`, la ciudad deja de decir «estoy midiendo» y pasa a decir el «en ~N min» de la parada, que tampoco es. Conviene
+  arreglar los tres juntos, con `paradaEnCiudad`.
 - **«· farmeo de la build: …» cuando el mapa se eligió por la EXP** (`calcularYa`, 1205–1207; v1.330, solo el texto). Con un objeto de
   EXP, el valor de cada mapa no cuenta el farmeo de la build (`valorSolo(r, porExp = true)`), pero la razón del cambio de mapa lo suma
   igual. Su comentario dice que el farmeo solo sale donde contó. Arreglo posible: `rends.takeIf { miembrosGrupo == null && !porExp }`.
-- **Más textos con el código del mapa** (v1.330; para el área 16, la del Registro):
-  - «Moriste en prt_fild08.» (`Sesion`, 2436: la sesión no tiene los nombres de los mapas). En una acompañante, también «[Bea] murió en
-    prt_fild08.» (`Acompanante`, 370): la misma muerte en dos líneas.
-  - «Grupo: llamo al grupo a prt_fild08.» (`Sesion`, 1617).
-  - «Bajo el mapa de casillas de …» (`CasillasDelJuego`).
+- **Más textos con el código del mapa** (v1.330 y v1.332; revisado en el área 16: una propuesta para Angel). Casi todos son de la sesión
+  (`Sesion`), que no tiene los nombres de los mapas, y van al Registro tal cual:
+  - «Viajo a prt_fild08.» (1228), «Grupo: voy con el líder a …» (1423), «Grupo: llamo al grupo a …» (1617), «Personaje listo. Va al
+    mapa …» (2320), «Entré al mapa …» (2334), «Cambio de mapa: …» (2380) y «Cambio de mapa a otro servidor: …» (2397), «Moriste en …»
+    (2436), «Ya estoy en …» (3259), «Llegué a … con el grupo.» (3968) y «Llegué a …. Enciendo el bot.» (3981). En una acompañante, la
+    muerte sale además como «[Bea] murió en prt_fild08.» (`Acompanante`, 370): la misma muerte en dos líneas.
+  - «Bajo el mapa de casillas de …» (`CasillasDelJuego`) y «Por mapa: …» (`RegistroDeRunas`, 78).
+  - En el diagnóstico que se copia (`Registro.todo`): «· mapa …» (1478), «EXP del grupo calculada (…)» (1556), «· mapa …» de cada
+    acompañante (1573) y el historial de rendimiento (`HistorialRendimiento`, 71).
+
+  Arreglo posible, de una vez: que la sesión reciba de la caza cómo se llama cada mapa (`datos.mapas[Lugar.base(…)]?.nombre`, con el
+  canal aparte) y lo use en todas; `SesionTest` cita varias («Llegué a prt_fild01. Enciendo el bot.»). De a una quedaría a medias.
 
   Además, el aviso de una acompañante de apoyo sin habilidades de apoyo (`calcularAcompanante`, 451–454) cita el tipo que manda el
   servidor («[cura]», «[ressurreicao]», «[limpeza]»), y las líneas del bono de drop dicen «Goma de Mascar» (en el juego, «Goma de
   mascar»).
+- **Las builds de tu grupo pueden caerse si la build cambia en el medio** (`ControladorUi.buildsConSuGrupo`, 2775–2787; v1.332, raro).
+  Mira `it.build != null` y después usa `it.build!!`; `build` es un getter que vuelve a leer lo guardado y `Autopiloto.build` (que
+  cambia el servicio). Si cambia entre las dos lecturas, `!!` tira en la hoja del objeto (`HojaObjeto`, 269), que no lo atrapa. Arreglo:
+  leerla una vez. No hay una prueba que lo haga pasar a propósito.
+- **El ranking de Mapas guardado no ve todo lo que lo cambia** (`firmaCalculo`, 2018; v1.332, dudoso). La clave tiene la cuenta, el
+  catálogo, el nivel, lo equipado, la calibración y los drops del servidor, pero no el reparto de EXP del grupo, los monstruos ignorados,
+  la poción, las habilidades de ataque ni el SP, ni quién te sigue: después de cambiar eso en BOT o en Grupo, Mapas muestra el ranking
+  de antes hasta que cambie otra cosa. Puede ser a propósito, para no recalcular tanto.
+- **El mapa fijado y el pase, las cartas o el farmeo** (`Caza.cazarObjetivo`, 4306–4320; v1.332, de diseño). «Fijar» promete que se
+  quedan hasta que lo sueltes, y el piloto del pase, del álbum o de «Farmear el equipo» los lleva al mapa de su monstruo («Ahora» y Mapas
+  sí lo dicen). Para Angel: ¿manda el mapa fijado o el pase?
+- **Poco** (v1.332):
+  - El aviso de la caza que cita «la cuenta ${ranura + 1}» (`Caza`, 3483) tiene el corrimiento que tenía «Cuenta 1» en lo que juegas a
+    mano (la primera acompañante es la del lugar 2). No se pudo probar sin la conexión.
+  - «Soltar» de una acompañante (`soltarMapa(clave)`) borra el mapa fijado guardado antes de saber si llegó la orden; «Hazlo»
+    (`hacerPropuesta`) dice «Vamos a…» aunque la orden no llegue.
+  - En el diagnóstico, la EXP del grupo de cada uno (`Registro.todo`, 1556) pone el nombre del personaje dentro del formato de `format`:
+    un nombre con «%» lo tiraría al copiar el diagnóstico. No se sabe si el juego deja poner «%» en un nombre.
+  - En BOT, la séptima poción se descarta sin aviso (`EditarConfig.pociones` toma 6) y el borrador sin guardar se pierde cuando llega
+    una config nueva.
 - **Poco** (v1.330):
   - «Farmear» con «Hazlo» (`hacer`, 1501) no suelta la medición del mapa de antes (`explorandoDesde`) y deja el objeto buscado sin fijar el
     mapa: al irse, `soltarFijado` no lo borra.

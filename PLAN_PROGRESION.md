@@ -562,6 +562,12 @@ Con el próximo diagnóstico confirmar:
       menos de lo que se gasta); los textos de «Farmear el equipo», el aviso del Ala de mosca y el homúnculo con los nombres del juego en
       español; la ficha de la acompañante y la razón del cambio de mapa con el nombre del mapa. *Comprobar:* `ElAutopilotoV330Test`; un
       Espadachín con Aumentar Recuperación de HP compra pociones para lo que gasta. Detalle en `ESPECIFICACION.md`, sección v1.330.
+    - ✓ v1.332 · *El registro y la pantalla* (la corrida de las 00:26 del 24-dic): la config «de antes» es la de cada personaje; las horas
+      cazando en grupo ya no cuentan el rato sin conexión (las muertes se olvidaban antes de tiempo); la venta sigue a la Cocina; lo que
+      Mapas calcula para otra cuenta ya no le cambia a la principal el modo de ataque ni el zeny por hora; sin la orden de viajar, el mapa
+      fijado queda como estaba; y la tarjeta del cambio de clase, «Ahora», Mapas, la fila del equipo y lo que juegas a mano dicen lo que
+      es. *Comprobar:* `ElRegistroV332Test`, `LaPantallaV332Test`; con un mapa fijado lejos, «Ahora» dice ese mapa. Detalle en
+      `ESPECIFICACION.md`, sección v1.332.
 
 ---
 
