@@ -426,10 +426,18 @@ data class Luchador(
      * en este juego es +4 para todo), cada nivel sube el tope del sorteo 3, 5, 8 o 13 según
      * el nivel del arma (+7 en un arma de nivel 4: entre 1 y 39, unos 20 de ATK que la % de la habilidad también multiplica).
      */
-    val sobreRefinoProm: Double get() {
-        val (seguro, porNivel) = when (armaNivel) { 1 -> 7 to 3; 2 -> 6 to 5; 3 -> 5 to 8; 4 -> 4 to 13; else -> return 0.0 }
-        val tope = (refinoDelArma - seguro).coerceAtLeast(0) * porNivel
-        return if (tope <= 0) 0.0 else (1 + tope) / 2.0
+    val sobreRefinoProm: Double get() = topeSobreRefino(armaNivel, refinoDelArma).let { if (it <= 0) 0.0 else (1 + it) / 2.0 }
+
+    /**
+     * Con el arma puesta de +[de] a +[a] (v1.337): su ATQ de refino y su MATQ ([matkDeRefino]), con el MATQ % de lo puesto por encima, como el
+     * motor del juego.
+     */
+    fun conRefinoDelArma(de: Int, a: Int): Luchador {
+        val (minAntes, maxAntes) = matkDeRefino(armaTipo, armaNivel, de)
+        val (minAhora, maxAhora) = matkDeRefino(armaTipo, armaNivel, a)
+        fun mas(v: Int, d: Int) = if (v <= 0) v else max(0, v + d * (100 + efectos.matkPct) / 100)
+        return copy(atkRefino = max(0, atkRefino + (a - de) * refinoArma(armaNivel)),
+            matkMin = mas(matkMin, minAhora - minAntes), matkMax = mas(matkMax, maxAhora - maxAntes))
     }
 
     companion object {
@@ -501,6 +509,29 @@ data class Luchador(
         /** ATK que da cada refino del arma (pre-renovación, por nivel de arma). */
         fun refinoArma(nivel: Int): Int = when (nivel) { 1 -> 2; 2 -> 3; 3 -> 5; 4 -> 7; else -> 0 }
 
+        /** El tope del sorteo del sobre-refino de un arma de [nivel] a +[refino] ([sobreRefinoProm]); 0 si todavía no tiene. */
+        fun topeSobreRefino(nivel: Int, refino: Int): Int {
+            val (seguro, porNivel) = when (nivel) { 1 -> 7 to 3; 2 -> 6 to 5; 3 -> 5 to 8; 4 -> 4 to 13; else -> return 0 }
+            return (refino - seguro).coerceAtLeast(0) * porNivel
+        }
+
+        /** El MATQ fijo que da cada refino de un arma de [tipo] (v1.337): lo mismo que de ATQ; el arco, nada (motor del juego, `matkDoRefino`). */
+        fun matkPorRefino(tipo: String, nivel: Int): Int = if (tipo == "Bow") 0 else refinoArma(nivel)
+
+        /**
+         * El MATQ mínimo y máximo que suma el refino del arma (v1.337; motor del juego): el fijo de cada nivel ([matkPorRefino]) y, con
+         * sobre-refino, 1 al mínimo y su tope menos 1 al máximo. Va antes del MATQ %. Un bastón de nivel 3 a +10: entre 51 y 89.
+         */
+        fun matkDeRefino(tipo: String, nivel: Int, refino: Int): Pair<Int, Int> {
+            val fijo = refino.coerceAtLeast(0) * matkPorRefino(tipo, nivel)
+            val sobre = topeSobreRefino(nivel, refino)
+            return if (sobre <= 0) fijo to fijo else fijo + 1 to fijo + sobre - 1
+        }
+
+        /** [matkDeRefino], el promedio. */
+        fun matkDeRefinoProm(e: DatosDelJuego.Equipo?, refino: Int): Double =
+            if (e == null || e.grupo != "Weapon") 0.0 else matkDeRefino(e.armaTipo, e.nivel, refino).let { (it.first + it.second) / 2.0 }
+
         /**
          * Arma los números: usa lo que mandó el servidor ([servidor]: ATK, ATK refino, DEF, DEF VIT,
          * HIT, FLEE, Crítico, ASPD — nombres de [Textos.parametro]) y estima lo que falte con tus
@@ -511,8 +542,8 @@ data class Luchador(
          * cartas (atributos, ATK, MATK, HIT, FLEE, crítico, velocidad, DEF y HP); el de un personaje conectado ya viene en los números
          * del servidor. Lo que el juego aplica al pegar (el % contra raza, tamaño, elemento…) va siempre.
          */
-        /** El MATK con lo del equipo (proyectado): el fijo y luego el %. */
-        private fun matkConEquipo(base: Int, ef: Efectos, sumar: Boolean): Int = if (!sumar) base else (base + ef.matk) * (100 + ef.matkPct) / 100
+        /** El MATK con lo del equipo (proyectado): el fijo, el del refino del arma (v1.337) y luego el %. */
+        private fun matkConEquipo(base: Int, ef: Efectos, refino: Int, sumar: Boolean): Int = if (!sumar) base else (base + ef.matk + refino) * (100 + ef.matkPct) / 100
 
         fun armar(nivel: Int, atr0: Atributos, hpMax0: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego, clase: String = "",
                   sumarEquipo: Boolean = false): Luchador {
@@ -528,6 +559,7 @@ data class Luchador(
             val atkStatusEst = (if (distancia) s.dex + (s.dex / 10) * (s.dex / 10) + s.str / 5 + s.luk / 5
                 else s.str + (s.str / 10) * (s.str / 10) + s.dex / 5 + s.luk / 5) + if (sumarEquipo) ef.atk else 0
             val refinoEst = (arma?.refino ?: 0) * refinoArma(wlv)
+            val (matkRefMin, matkRefMax) = matkDeRefino(tipo, wlv, arma?.refino ?: 0)
             val armaEst = infoArma?.atk ?: 0
             // DEF del equipo: cada pieza puesta (que no sea arma) más ~0,7 por refino de armadura.
             var defEst = 0.0
@@ -572,8 +604,8 @@ data class Luchador(
                 amotionMs = sv("ASPD")?.takeIf { it in 100..2000 } ?: amotionEst,
                 aDistancia = distancia,
                 fuente = (if (delServidor) "servidor" else "estimado") + if (arma != null && datos.armaEsReferencia(arma.itemId)) " · arma de referencia" else "",
-                matkMin = sv("MATK mín") ?: matkConEquipo(s.int + (s.int / 7) * (s.int / 7), ef, sumarEquipo),
-                matkMax = sv("MATK máx") ?: matkConEquipo(s.int + (s.int / 5) * (s.int / 5), ef, sumarEquipo),
+                matkMin = sv("MATK mín") ?: matkConEquipo(s.int + (s.int / 7) * (s.int / 7), ef, matkRefMin, sumarEquipo),
+                matkMax = sv("MATK máx") ?: matkConEquipo(s.int + (s.int / 5) * (s.int / 5), ef, matkRefMax, sumarEquipo),
                 clase = clase,
                 atkMunicion = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.atk } } ?: 0 else 0,
                 // El de la flecha o bala; si no, el que da el arma (v1.188: Cruz Divina, sagrada; antes todo arma salía neutra).

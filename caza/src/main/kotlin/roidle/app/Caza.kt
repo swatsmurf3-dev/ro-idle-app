@@ -5076,8 +5076,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // Lo puesto por el mapa que no es de su build no se refina (v1.236): es de un solo mapa, y en la forja ya no está en ese mapa.
             val prep = prep0.copy(reemplazar = prep0.reemplazar or
                 Registro.equipoDelMapa.sinRefinar(nombre, mo, Registro.piezasDeLaBuild(if (ac != null) ac.build else Autopiloto.build)))
-            // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope.
-            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
+            // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope o lo que aguantan sus cartas (v1.337).
+            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.hastaQueRefino(this, nombre, p) }
             // El turno del refino arriesgado (v1.233): el arma y lo definitivo de su build primero, salvo «Refino: todo por igual».
             val primero = if (Autopiloto.refinoPorIgual) null
                 else nivelB?.let { roidle.nucleo.EquipoDeBuild.refinoPrimero(if (ac != null) ac.build else Autopiloto.build, it, apoyoPuro, d) }
@@ -5231,7 +5231,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val mo = ac?.mochila ?: Registro.mochila
             // Para la tarifa de la Kafra (la dice al abrir; sin zeny no abre y la visita se pierde).
             if (mo.isEmpty() || zeny < 1_000) continue
-            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.limiteRefino(this, nombre, p.itemId) ?: Int.MAX_VALUE }
+            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.hastaQueRefino(this, nombre, p) }
             val usa = forjaUsa[nombre].orEmpty() + roidle.nucleo.RefinoDelArmazem.enUso(mo, d, limite)
             val noGuardan = if (ahora - pref.getLong("noGuardablesEn:$nombre", 0) < 24 * 3_600_000L)
                 pref.getString("noGuardables:$nombre", "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.toSet() else emptySet()

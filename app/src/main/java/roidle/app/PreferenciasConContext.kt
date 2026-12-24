@@ -22,6 +22,7 @@ fun Preferencias.guardarReglasDeVenta(c: Context, r: Registro.ReglasDeVenta) = g
 fun Preferencias.pausado(c: Context, nombre: String) = pausado(c.almacenes, nombre)
 fun Preferencias.guardarPausado(c: Context, nombre: String, v: Boolean) = guardarPausado(c.almacenes, nombre, v)
 fun Preferencias.limiteRefino(c: Context, nombre: String, itemId: Int) = limiteRefino(c.almacenes, nombre, itemId)
+fun Preferencias.hastaQueRefino(c: Context, nombre: String, pieza: roidle.nucleo.EnMochila) = hastaQueRefino(c.almacenes, nombre, pieza)
 fun Preferencias.guardarLimiteRefino(c: Context, nombre: String, itemId: Int, hasta: Int?) = guardarLimiteRefino(c.almacenes, nombre, itemId, hasta)
 fun Preferencias.paseActivo(c: Context) = paseActivo(c.almacenes)
 fun Preferencias.guardarPaseActivo(c: Context, si: Boolean) = guardarPaseActivo(c.almacenes, si)

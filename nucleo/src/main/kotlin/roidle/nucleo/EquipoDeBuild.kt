@@ -161,7 +161,7 @@ object EquipoDeBuild {
     /**
      * Lo que vale una pieza para él (v1.225), con lo que vale cada bono para él ([perfil]: medido con el motor, [PesosDeRunas]), en puntos de
      * su DEF: la DEF de la pieza, su refino y sus encajes valen lo que un punto de DEF para él ([PerfilDeRunas.unidad]: lo de siempre para
-     * quien recibe los golpes, la cuarta parte para los demás); cada bono, lo medido ([valorDeBonos]); el refino de un arma, el ATK que da.
+     * quien recibe los golpes, la cuarta parte para los demás); cada bono, lo medido ([valorDeBonos]); el refino de un arma, el ATK y el MATQ que da (v1.337).
      * Sin pesos medidos, lo de siempre ([valor]). Antes un atributo valía 1, como un punto de DEF, para todos: al Cazador de DEX la Carta
      * Zerom (DEX +3) en el Cinturón [1] le valía lo mismo que el Rosario (SOR +2 y DEF mágica +5) y se quedaba con los dos Rosarios.
      */
@@ -170,7 +170,8 @@ object EquipoDeBuild {
         o ?: return 0.0
         val e = o.equipo
         val u = perfil.unidad
-        val refinado = if (e != null && e.donde and 2 != 0) refino * Luchador.refinoArma(e.nivel) * perfil.peso("atk") else refino * 0.7 * u
+        val refinado = if (e != null && e.donde and 2 != 0)
+            refino * (Luchador.refinoArma(e.nivel) * perfil.peso("atk") + Luchador.matkPorRefino(e.armaTipo, e.nivel) * perfil.peso("matk")) else refino * 0.7 * u
         return ((e?.def ?: 0) + (e?.huecos ?: 0) * 0.5) * u + refinado + valorDeBonos(o.bonus, perfil)
     }
 
@@ -1193,10 +1194,10 @@ object EquipoDeBuild {
      * - [texto]: qué, y en lugar de qué;
      * - [gana]: lo que rinde de más para él, en las unidades de [valor] (con lo medido con el motor, 1 ≈ 1 % de EXP por hora; la defensa,
      *   lo que vale para él);
-     * - [costo]: el zeny; en el refino, lo que cuesta un nivel en promedio (el intento entre la probabilidad, con el material a lo que
-     *   paga el NPC por él);
+     * - [costo]: el zeny; en el refino, lo que cuesta un nivel en promedio (los intentos que se esperan y lo de recuperar cada nivel que
+     *   baja, v1.337; el material, a lo que paga el NPC por él);
      * - [cuando]: «ya» o lo que falta; [ya]: alcanza con lo que tiene;
-     * - [relacion]: lo que rinde por cada 10.000 z (en el refino arriesgado, descontando lo que se pierde si falla y baja); 0 en lo que
+     * - [relacion]: lo que rinde por cada 10.000 z (en el refino arriesgado, con lo que cuesta recuperar lo que baja si falla); 0 en lo que
      *   cae (no cuesta zeny).
      */
     data class Mejora(val texto: String, val gana: Double, val costo: Long, val cuando: String, val ya: Boolean, val relacion: Double) {
@@ -1291,8 +1292,10 @@ object EquipoDeBuild {
             if (g <= 0.001) continue
             val chance = ((RefinoServidor.tasaVista(p.itemId, p.paso.de)?.div(100.0)) ?: p.paso.chancePct).coerceIn(1.0, 100.0) / 100.0
             val material = datos.objeto(p.paso.material)
-            val intento = p.paso.zeny.toLong() + p.paso.porIntento.toLong() * (material?.ventaNpc ?: 0)
-            val neto = g * (chance - (1 - chance) * p.paso.bajaPct / 100.0)
+            // Lo que se espera gastar, con lo que cuesta recuperar cada nivel que baja (v1.337; [TablaDeRefino.esperado]).
+            val venta = material?.ventaNpc ?: 0
+            val gasto = o.equipo?.let { datos.refino?.esperado(it, p.itemId, p.paso.de) }?.let { it.zeny + it.material * venta }
+                ?: ((p.paso.zeny.toLong() + p.paso.porIntento.toLong() * venta) / chance)
             val (cuando, ya) = when (p.estado) {
                 PlanDeRefino.Estado.LISTO -> "ya" to true
                 PlanDeRefino.Estado.PURIFICAR -> "al purificar los minerales" to false
@@ -1300,8 +1303,8 @@ object EquipoDeBuild {
                 PlanDeRefino.Estado.FALTA_ZENY -> cuando(maxOf(p.paso.zeny.toLong() * 4, p.paso.zeny + reserva)).let { (c, _) -> c.ifBlank { "falta zeny" } to false }
             }
             val probabilidad = if (chance >= 1.0) "seguro" else "${Math.round(chance * 100)} %"
-            mejoras += Mejora("${conRefino(pieza)} → +${p.paso.a} (refino, $probabilidad)", g, Math.round(intento / chance), cuando, ya,
-                if (intento > 0) neto * 10_000.0 / intento else 0.0)
+            mejoras += Mejora("${conRefino(pieza)} → +${p.paso.a} (refino, $probabilidad)", g, Math.round(gasto), cuando, ya,
+                if (gasto > 0) g * 10_000.0 / gasto else 0.0)
         }
         return mejoras.sortedWith(compareBy({ if (it.costo <= 0) 1 else 0 }, { -it.relacion }, { -it.gana }))
     }

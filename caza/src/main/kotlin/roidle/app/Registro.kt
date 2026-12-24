@@ -706,7 +706,7 @@ object Registro {
             z != null && Autopiloto.progresionEquipo && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 }
         val prep = roidle.nucleo.EquipoDeBuild.preparacion(r, datos, compraria)
         val primero = if (Autopiloto.refinoPorIgual) null else roidle.nucleo.EquipoDeBuild.refinoPrimero(r.build, nivel, apoyo, datos)
-        val limite: (roidle.nucleo.EnMochila) -> Int = { p -> c?.let { Preferencias.limiteRefino(it, x.nombre, p.itemId) } ?: Int.MAX_VALUE }
+        val limite: (roidle.nucleo.EnMochila) -> Int = { p -> c?.let { Preferencias.hastaQueRefino(it, x.nombre, p) } ?: roidle.nucleo.CartasQuePierden.limite(p) }
         // Lo puesto por el mapa que no es de su build no se refina (v1.236), como en la forja.
         val sinRefinar = equipoDelMapa.sinRefinar(x.nombre, x.mochila, piezasDeLaBuild(r.build))
         val pasos = roidle.nucleo.PlanDeRefino.evaluar(x.mochila, datos, z ?: 0L, res, apoyo, prep.piezas, prep.reemplazar or sinRefinar, limite, primero)
@@ -1503,6 +1503,8 @@ object Registro {
         if (detallado) Autopiloto.precioZeny?.compras?.takeIf { it.isNotEmpty() }?.let { l ->
             appendLine("Plan · por el camino: " + l.take(12).joinToString(", ") { "${it.inversion.nombre} (Nv %.0f)".format(it.nivel) } + (if (l.size > 12) " y ${l.size - 12} más" else ""))
         }
+        // Todo lo puesto, pieza por pieza (v1.337); las runas, en la línea siguiente.
+        roidle.nucleo.EquipoPuesto.texto(mochila, datos).takeIf { it.isNotBlank() }?.let { appendLine("Equipo puesto · $it") }
         textoRunas(mochila) { sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
         run {
             val p = parametro("Peso"); val pm = parametro("Peso máximo")
@@ -1582,6 +1584,7 @@ object Registro {
             // El espacio de las builds de puntos que usa y el que pide la app (v1.290): el apoyo, el de pelea cuando caza sola.
             Caza.sesionDe(a.nombre)?.textoDeEspacios?.let { appendLine(it) }
             if (a.medidor.texto.isNotBlank()) appendLine("Daño medido: ${a.medidor.texto}")
+            roidle.nucleo.EquipoPuesto.texto(a.mochila, datos).takeIf { it.isNotBlank() }?.let { appendLine("Equipo puesto · $it") }
             textoRunas(a.mochila) { a.sePuedeVender(it) }.takeIf { it.isNotBlank() }?.let { appendLine("Runas · $it") }
             a.luchador(datos)?.armaTipo?.let { arma -> roidle.nucleo.Maestrias.inutilesConArma(a.skills.filter { it.nivel > 0 }.associate { it.id to it.nivel }, arma) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" }
                 .takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con $arma: ${it.joinToString(", ")} (se quedan; el reset nunca lo hago solo).") } }

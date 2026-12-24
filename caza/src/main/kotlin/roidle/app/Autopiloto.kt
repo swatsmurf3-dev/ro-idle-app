@@ -1412,7 +1412,7 @@ object Autopiloto {
                 topeHorasCompra = topeHoras, evaluarCompras = false, habilidades = hab, spMax = spMax, evitar = evitar, trans = trans)
             val mapas = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
             val ahoraRinde = roidle.nucleo.PlanALargoPlazo.mejor(yo, mapas, d, cat, evitar, pocion, cal, hab, spMax)
-            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> limiteDeRefino?.invoke(nombre, p.itemId) ?: Int.MAX_VALUE }
+            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> limiteDeRefino?.invoke(nombre, p.itemId) ?: roidle.nucleo.CartasQuePierden.limite(p) }
             val inv = roidle.nucleo.PlanALargoPlazo.inversiones(yo, mapas, build, clase, mochila, d, cat, evitar, pocion, cal, hab, spMax,
                 recomendaciones = recs, limiteRefino = limite, progresion = progresionEquipo)
             BaseDelPlan(firma, ahora, roidle.nucleo.PlanALargoPlazo.tramos(r), inv, ahoraRinde?.expHora ?: 0.0, ahoraRinde?.zenyHora ?: 0.0)

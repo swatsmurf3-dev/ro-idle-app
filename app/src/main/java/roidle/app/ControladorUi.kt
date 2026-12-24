@@ -530,11 +530,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (!eq.refinable) return null
         val paso = tabla.siguiente(eq, o.refino)
         val seguro = paso?.seguroHasta ?: tabla.siguiente(eq, 0)?.seguroHasta ?: 0
-        val limite = (Preferencias.limiteRefino(act, x.nombre, o.itemId) ?: tabla.tope).coerceIn(0, tabla.tope)
+        val limite = Preferencias.hastaQueRefino(act, x.nombre, o).coerceIn(0, tabla.tope)
         return RefinoVista(seguro, tabla.tope, limite, paso?.let { p ->
             val tengo = cantidad(x.mochila, p.material) + (roidle.nucleo.PlanDeRefino.deLaCuenta(p.material)?.let { cantidad(x.mochila, it) } ?: 0)
             PasoRefinoVista(p.a, p.chancePct, p.bajaPct, p.material, Registro.datos.objeto(p.material)?.nombre ?: "Material", p.porIntento, p.zeny.toLong(), tengo)
-        })
+        }, roidle.nucleo.CartasQuePierden.aviso(o, Registro.datos)?.replaceFirstChar { it.uppercase() }?.plus("."))
     }
 
     private fun sugerenciaDe(ln: roidle.nucleo.EquipoDeBuild.Linea): SugerenciaVista {
@@ -2360,7 +2360,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             if (tabla != null) for (o in x.mochila.filter { it.equipado }) {
                 val eq = d.objeto(o.itemId)?.equipo ?: continue
                 val p = tabla.siguiente(eq, o.refino) ?: continue
-                val limite = Preferencias.limiteRefino(act, x.nombre, o.itemId) ?: tabla.tope
+                val limite = Preferencias.hastaQueRefino(act, x.nombre, o)
                 if (o.refino >= limite) continue
                 val tengo = cantidad(x.mochila, p.material) + (roidle.nucleo.PlanDeRefino.deLaCuenta(p.material)?.let { cantidad(x.mochila, it) } ?: 0)
                 if (tengo >= p.porIntento) continue
@@ -2518,7 +2518,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val x = personaje(clave) ?: return
         val itemId = fila.itemId ?: return
         val tope = fila.forja?.tope ?: Registro.datos.refino?.tope ?: 10
-        Preferencias.guardarLimiteRefino(act, x.nombre, itemId, if (limite >= tope) null else limite.coerceAtLeast(0))
+        // Lo de siempre (hasta el tope, o hasta lo que aguantan sus cartas: v1.337) no se guarda; lo demás, sí: también el tope si una carta
+        // la dejaba antes.
+        val deSiempre = x.mochila.firstOrNull { it.indice == fila.indice && it.itemId == itemId }?.let { roidle.nucleo.CartasQuePierden.limite(it) }?.coerceAtMost(tope) ?: tope
+        Preferencias.guardarLimiteRefino(act, x.nombre, itemId, limite.coerceIn(0, tope).takeIf { it != deSiempre })
         refrescarYa()
     }
 

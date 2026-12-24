@@ -868,6 +868,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   - se compran primero las piezas que más suben la EXP por zeny;
   - el Pase de Batalla mide si una misión compensa.
   La ruta al 99 muestra lo que se compra por el camino y las horas con eso.
+  ✓ v1.337 · un refino arriesgado cuesta también lo de recuperar cada nivel que baja (de +8 a +9, 25 veces más), y el del arma da MATQ.
 - ✓ v1.273 · **10.2 La app se adapta sola cuando cambia el juego** (`herramientas/adaptar.py`, `CLAUDE.md` «La sesión
   automática»). Cada 6 h una sesión de Claude mira la copia nueva del cliente. Si cambió algo, pasa los datos, corrige las pruebas,
   adapta la app a las reglas nuevas y deja un PR para que lo apruebes. Nunca publica sola. La primera adaptación: el motor 278 y la
@@ -944,7 +945,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
      termine el efecto» y «Objetos que quitan estados»;
   8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad, los hitos del Codex, lo que el
-     servidor ya mide, lo que cuesta de verdad el refino +8 a +10 y los votos (el VIP).
+     servidor ya mide, lo que cuesta de verdad el refino +8 a +10 (✓ v1.337) y los votos (el VIP).
 - ✓ v1.294 · **10.14 El pase, las cartas y el equipo de cada grupo** (decisión 11; Angel: «Se supone que la app es para que todo se
   automatice»): la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su
   grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,

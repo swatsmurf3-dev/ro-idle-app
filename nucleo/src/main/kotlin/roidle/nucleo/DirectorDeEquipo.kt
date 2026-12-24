@@ -131,7 +131,7 @@ object DirectorDeEquipo {
         copiaMejor(nueva, puesta) || copiaMejor(nueva, puesta, magia = true) || copiaMejor(nueva, puesta, distancia = true)
 
     /**
-     * Lo que vale una copia de una pieza para quien la usa (v1.223): su refino (el ATK que da en un arma, la DEF en lo demás) y sus runas,
+     * Lo que vale una copia de una pieza para quien la usa (v1.223): su refino (el ATK y, v1.337, el MATQ que da en un arma, la DEF en lo demás) y sus runas,
      * con los pesos de [perfil] (los medidos con el motor, [PesosDeRunas]). Con esto se elige qué copia probar; el motor decide después
      * si se la pone (con la pieza entera: base, refino y runas).
      */
@@ -139,7 +139,7 @@ object DirectorDeEquipo {
         val e = datos.objeto(m.itemId)?.equipo
         val refino = when {
             e == null || m.refino <= 0 -> 0.0
-            e.donde and 2 != 0 -> m.refino * Luchador.refinoArma(e.nivel) * perfil.peso("atk")
+            e.donde and 2 != 0 -> m.refino * (Luchador.refinoArma(e.nivel) * perfil.peso("atk") + Luchador.matkPorRefino(e.armaTipo, e.nivel) * perfil.peso("matk"))
             else -> m.refino * 0.7 * perfil.peso("def")
         }
         return refino + Runas.valor(m.runas, perfil)
@@ -241,9 +241,10 @@ object DirectorDeEquipo {
      * atributos ([baseMatk]). Por separado, el bastón de la tienda «ganaba» siempre en el porcentaje y el del Eden nunca se ponía.
      * v1.219: desde el juego 1.0.8 los cajados del Éden y del Valhalla también dan +15 % en vez del fijo (+125 a +195), y con el
      * motor 271 el diccionario, las dagas y la shuriken del Éden no traen ATQ mágico; entre cajados decide la INT (y la DEX).
+     * v1.337: también lo de su [refino], que da tanto MATQ como ATQ (menos en el arco).
      */
-    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int): Double =
-        (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0
+    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int, refino: Int = 0): Double =
+        (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0 + Luchador.matkDeRefinoProm(o?.equipo, refino)
 
     /**
      * El arma de la mochila que rinde igual o más en todo que la puesta (ATK con refino, ATK mágico, atributos, HP, SP…) y más en
@@ -269,7 +270,7 @@ object DirectorDeEquipo {
         // Con las runas de cada copia (v1.185): las de ATK y ATK mágico, sumadas a lo que da el arma; las demás, como un solo valor
         // que puede ganar (y perder hasta una runa chica: casi toda arma que cae trae alguna; si no, el bastón del Eden no se ponía
         // nunca por un HP +20 del que se lleva).
-        fun magia(m: EnMochila?, o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk) + Runas.bono(m?.runas, "matk") +
+        fun magia(m: EnMochila?, o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk, m?.refino ?: 0) + Runas.bono(m?.runas, "matk") +
             Runas.bono(m?.runas, "matk%") * baseMatk.coerceAtLeast(0) / 100.0
         fun atk(m: EnMochila?, o: DatosDelJuego.Objeto) = atkCon(o, m?.refino ?: 0) + Runas.bono(m?.runas, "atk")
         fun runas(m: EnMochila?) = Runas.valor(m?.runas?.filter { it.id !in RUNAS_DEL_ARMA }, magia, yo.aDistancia)
@@ -494,7 +495,8 @@ object DirectorDeEquipo {
         // Lo que la build prepara en la mochila se refina ahí; lo puesto que se va a cambiar, ya no (v1.184).
         val preparacion = EquipoDeBuild.preparacion(revision, datos)
         val primero = if (refinoPorIgual) null else EquipoDeBuild.refinoPrimero(build, yo.nivel, apoyo, datos)
-        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar, primero = primero)
+        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar,
+            limite = CartasQuePierden::limite, primero = primero)
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
@@ -547,7 +549,7 @@ object DirectorDeEquipo {
         // Con las runas de esa copia (ATK mágico fijo y %, INT): v1.185.
         fun magiaDe(o: DatosDelJuego.Objeto?, m: EnMochila?): Double {
             val base = (yo.matkMin + yo.matkMax) / 2
-            return magiaDeArma(o, base) + Runas.bono(m?.runas, "matk") + Runas.bono(m?.runas, "matk%") * base.coerceAtLeast(0) / 100.0 +
+            return magiaDeArma(o, base, m?.refino ?: 0) + Runas.bono(m?.runas, "matk") + Runas.bono(m?.runas, "matk%") * base.coerceAtLeast(0) / 100.0 +
                 ((o?.bonus?.get("int") ?: 0) + Runas.bono(m?.runas, "int")) * 5
         }
         for (o in opciones) {
@@ -572,7 +574,7 @@ object DirectorDeEquipo {
             // que entra (la de la mochila; la de tienda no trae) se suman.
             val l0 = Proyeccion.conPieza(yo,mochila,o,datos,propia?.runas.orEmpty()) ?: continue
             val ref = propia?.refino ?: 0
-            val l = if (e.donde and 2 != 0) l0.copy(atkRefino = ref * Luchador.refinoArma(e.nivel))
+            val l = if (e.donde and 2 != 0) l0.conRefinoDelArma(0, ref)
                 else l0.copy(defEquipo = l0.defEquipo + (ref * 0.7).toInt())
             // Menos DEF solo si es el arma de dos manos que pide la build (sale el escudo; «VIT compensa») y el riesgo no sube
             // (eso se mira abajo). Antes nunca: un espadachín de build de dos manos no dejaba el escudo nunca.

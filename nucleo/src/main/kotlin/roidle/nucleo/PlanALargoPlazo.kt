@@ -320,8 +320,9 @@ object PlanALargoPlazo {
      * Los refinos del arma puesta que se pagan con zeny, en orden hasta el tope (o el límite que elegiste): con el material de la mochila
      * (los puros, los de la cuenta y los brutos, 5 por 1) mientras alcance para los intentos que se esperan, o con el que vende un NPC
      * (Phracon, Emveretarcon). El primero que espera material que no se compra (Oridecon) corta la cadena: ese y los de después no los
-     * apura el zeny. El costo es lo que se espera gastar: K = (c + (1 − p)·b·K anterior) / p, con c lo de un intento, p la probabilidad y b
-     * la de bajar un nivel al fallar.
+     * apura el zeny. El costo y el material son los que se esperan gastar, con lo que cuesta recuperar cada nivel que baja
+     * ([TablaDeRefino.esperado]). v1.337: antes el primer paso no contaba esa recuperación (de +8 a +9, 212.500 z en vez de 5,4 millones) y
+     * el material, nunca; y lo que sube el refino, sin su MATQ ([Luchador.conRefinoDelArma]).
      */
     private fun refinosDelArma(yo: Luchador, base: Rendimiento, mochila: List<EnMochila>, datos: DatosDelJuego, limite: (EnMochila) -> Int,
                                rinde: (Luchador) -> Rendimiento?): List<Inversion> {
@@ -329,8 +330,7 @@ object PlanALargoPlazo {
         val arma = mochila.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 } ?: return emptyList()
         val e = datos.objeto(arma.itemId)?.equipo ?: return emptyList()
         if (arma.cantidad != 1 || datos.armaEsReferencia(arma.itemId)) return emptyList()
-        val porNivel = Luchador.refinoArma(e.nivel)
-        if (porNivel <= 0) return emptyList()
+        if (Luchador.refinoArma(e.nivel) <= 0) return emptyList()
         val hasta = min(tabla.tope, limite(arma))
         val nombre = datos.objeto(arma.itemId)?.nombre ?: "el arma"
         val material = HashMap<Int, Double>()
@@ -343,28 +343,24 @@ object PlanALargoPlazo {
         var ref = arma.refino
         var lu = yo
         var r = base
-        var kAntes = 0.0
         while (ref < hasta) {
-            val p0 = tabla.siguiente(e, ref) ?: break
-            val p = if (ref == arma.refino) RefinoServidor.conCostoVisto(arma.itemId, p0) else p0
-            val chance = ((RefinoServidor.tasaVista(arma.itemId, ref)?.let { it / 100.0 }) ?: p.chancePct) / 100.0
-            if (chance <= 0.0 || !chance.isFinite() || p.porIntento <= 0 || p.zeny < 0) break
-            val necesita = p.porIntento / chance
+            val p = tabla.siguiente(e, ref)?.let { RefinoServidor.conCostoVisto(arma.itemId, it) } ?: break
+            val gasto = tabla.esperado(e, arma.itemId, ref) ?: break
+            val necesita = gasto.material
             val tengo = enMano(p.material)
             val precioMaterial = AsesorDeEquipo.dondeComprar(p.material, datos)?.second
-            val intento = when {
-                tengo >= necesita -> { material[p.material] = tengo - necesita; p.zeny.toDouble() }
-                precioMaterial != null && precioMaterial > 0 -> p.zeny + precioMaterial.toDouble() * p.porIntento
+            // Lo de un intento y lo que se espera gastar en total.
+            val (intento, k) = when {
+                tengo >= necesita -> { material[p.material] = tengo - necesita; p.zeny.toDouble() to gasto.zeny }
+                precioMaterial != null && precioMaterial > 0 -> p.zeny + precioMaterial.toDouble() * p.porIntento to gasto.zeny + precioMaterial * necesita
                 else -> break
             }
-            val k = (intento + (1 - chance) * (p.bajaPct / 100.0) * kAntes) / chance
-            val nuevo = lu.copy(atkRefino = lu.atkRefino + porNivel)
+            val nuevo = lu.conRefinoDelArma(ref, ref + 1)
             val r2 = rinde(nuevo)
             val g = if (r2 == null || r.expHora <= 0) 0.0 else (r2.expHora / r.expHora - 1).coerceAtLeast(0.0)
             out += Inversion("$nombre +$ref → +${ref + 1}", Tipo.REFINO, max(1L, k.toLong()), if (g.isFinite()) g else 0.0, 0,
                 saldoMinimo = (intento * PARTES_POR_INTENTO).toLong(), cadena = "arma", paso = ref)
             if (r2 != null && r2.expHora > 0) { lu = nuevo; r = r2 }
-            kAntes = k
             ref++
         }
         return out

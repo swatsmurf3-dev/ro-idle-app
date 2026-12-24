@@ -169,6 +169,33 @@ object PlanDeRefino {
 }
 
 /**
+ * Las cartas que pierden su bono, o la mitad, al pasar de un refino la pieza que las lleva (v1.337; los scripts del motor del juego:
+ * «if (getrefine()<6) { bonus bDef,2; bonus bMdef,5; }» es la Carta Cabra). La forja que refina sola se para antes: un paso arriesgado no
+ * se paga para perder la carta. Si para esa pieza elegiste tú hasta dónde refinar, manda lo tuyo; y «Intentar» a mano no lo mira.
+ */
+object CartasQuePierden {
+    /** Carta → el último refino con su bono entero. */
+    private val HASTA = mapOf(
+        // Sin nada desde +6: Cabra (DEF +2 y MDEF +5), Arclouze (DEF +2 y MDEF +3), Horca (MDEF +5), Kapha (MDEF +8) y Megalith (MDEF +7).
+        4150 to 5, 4240 to 5, 4278 to 5, 4287 to 5, 4200 to 5,
+        // La mitad desde +5: Acidus Dorado (HP y SP +8 %), Ácido azul (SP +80) y Kavach Icarus (FLEE +20).
+        4378 to 4, 4379 to 4, 4351 to 4,
+    )
+
+    /** La carta de [pieza] que primero pierde y hasta qué refino la conserva entera; null si no lleva ninguna o ya la perdió. */
+    fun de(pieza: EnMochila): Pair<Int, Int>? =
+        pieza.cartasPuestas.mapNotNull { c -> HASTA[c]?.takeIf { it >= pieza.refino }?.let { c to it } }.minByOrNull { it.second }
+
+    /** Hasta qué refino lleva sola la forja [pieza] por sus cartas; sin ninguna de estas, sin límite. */
+    fun limite(pieza: EnMochila): Int = de(pieza)?.second ?: Int.MAX_VALUE
+
+    /** «desde +6, la Carta Cabra pierde su bono»; null si no lleva ninguna de estas o ya la perdió. */
+    fun aviso(pieza: EnMochila, datos: DatosDelJuego): String? = de(pieza)?.let { (carta, hasta) ->
+        "desde +${hasta + 1}, la ${datos.objeto(carta)?.nombre ?: "carta $carta"} " + if (hasta == 4) "da la mitad o menos" else "pierde su bono"
+    }
+}
+
+/**
  * Cuándo se vuelve a intentar purificar con el NPC Purificar Minério (Dietrich hasta el 07-dic; v1.181). Antes, una vez cada 24 h pasara lo que pasara: si la visita fallaba
  * (no llegó, no vio al NPC, el menú no salió), el refino que esperaba ese mineral quedaba un día entero sin hacerse (la Lanza +4
  * de KnightSkuner, toda la noche con 11 Oridecon brutos). Ahora, en 1 h; tras 3 intentos seguidos que no purificaron, en 24 h.
