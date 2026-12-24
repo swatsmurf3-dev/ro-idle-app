@@ -586,6 +586,12 @@ Con el próximo diagnóstico confirmar:
       - «Medido aquí» es de los que cazan ahí;
       - en «Buscar», los chips de para quién siguen al volver a Mapas.
       *Comprobar:* `LasPantallasV336Test`. Detalle en `ESPECIFICACION.md`, sección v1.336.
+    - ✓ v1.339 · *La sesión y lo nuevo de `main`* (la corrida de las 18:26 del 24-dic):
+      - adentro de la Plaza de EXP se usa la Bonificación de EXP (1 hora);
+      - quien muere en la Sala de MVP vuelve a su mapa con su config, sin pedir un viaje a la arena;
+      - el viaje a la Valquiria con la cuenta en la fila de la plaza no cuenta como entrar.
+      *Comprobar:* `LaSesionV339Test`; en la plaza, «Bonificación de EXP (1 hora): lo uso en la Plaza de EXP». Detalle en
+      `ESPECIFICACION.md`, sección v1.339.
 
 ---
 

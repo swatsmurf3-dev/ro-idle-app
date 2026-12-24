@@ -14712,3 +14712,71 @@ Detalle en `REVISION_DE_ERRORES.md`:
   - el rombo y el número de «Refina sola hasta» pueden decir límites distintos;
   - textos en singular o en plural que no tocan: «1 piezas», «1 cosas esperan tu atención», «Sin contar a Arkan, Vesper: conéctala»;
   - la hoja de la cuenta se cierra al cambiarle el usuario o el personaje.
+
+## La revisión de errores: la sesión y lo nuevo de `main` (v1.339, 24-dic-2026)
+
+La corrida de las 18:26 UTC del 24-dic. A `main` llegó el PR #29 (la v1.334 y la v1.335: las Campanas para los MVP, los Boletos de la
+Plaza de EXP y las Monedas de MVP que eligen al MVP). Está en la rama; una prueba de la v1.328 busca el texto nuevo de la vuelta a medias
+(«a la plaza o a la Sala de MVP»). «Pruebas» y «Compilar APK» de `main`, en verde. Revisó lo nuevo de `main` y el área 1 de la rotación,
+que volvió a empezar: la sesión, con la conexión, el mapa y los viajes (`Sesion.kt` hasta `procesar`). Es la v1.339 porque otras sesiones
+ya usan la v1.337 y la v1.338. La «Copia del cliente del juego» no corrió a las 12:23 ni a las 18:23, después del fallo de las 06:26:
+GitHub no la arrancó, y el workflow sigue activo.
+
+### Lo que estaba mal
+
+**Los objetos de EXP en la Plaza de EXP** (`Sesion.ticBonoDeExp`, `usarObjeto`):
+- **La Bonificación de EXP (1 hora) no se usaba nunca adentro de la plaza.** Desde la v1.264 (Angel: «que se usen en el mapa que más les
+  da exp»), la app usa los objetos de EXP adentro de la Plaza de EXP, primero esa bonificación, que dura lo que la visita, o en el mapa
+  que más EXP da. `ticBonoDeExp` la elegía para la plaza, pero `usarObjeto` no usa nada durante un mandado, y la visita a la plaza cuenta
+  como uno: no se mandaba nada y no se anotaba nada. Con el autopiloto apagado la plaza es el único lugar donde se usan, así que no se
+  usaban nunca.
+
+**La Sala de MVP** (v1.335, de `main`; `Sesion.revisarMuerte`):
+- **Morir en la arena terminaba en un viaje a la arena.** Al caer, la app pide salir sin pagar; el juego la deja en Prontera, revivida,
+  y la visita termina y la manda a su mapa con la config de antes de entrar. Pero lo que revisa las muertes no conocía la Sala: a los 5
+  s de revivir anotaba «Reviví: vuelvo a cazar en sala_mvp.» y pedía el viaje a la arena.
+  - Pasaba hasta 60 s «viajando»: el grupo no la seguía y no empezaba ningún mandado, y terminaba con «No llegué a sala_mvp en 60 s».
+  - Si la vuelta a su mapa todavía no había llegado, la pisaba: llegaba sin encender el bot ni devolver su config, con los monstruos
+    que ignoras.
+  - La plaza ya tenía esta guarda; la Sala, no.
+
+**La fila de la Plaza de EXP** (`Sesion.entradaSolaDesdeLaFila`):
+- **El viaje a la Valquiria con la cuenta en la fila contaba como entrar a la plaza.** Con la plaza llena, la cuenta espera en la fila
+  (hasta 90 min) y sigue cazando. Si mientras tanto le toca renacer o pasar a una clase trascendida, va con la Valquiria (`valkyrie`),
+  que no es un mapa de caza ni una ciudad, y la app lo tomaba por «el servidor me metió desde la fila»:
+  - olvidaba la fila, y el servidor le seguía guardando el lugar;
+  - encendía el bot con la config de adentro, en medio de la visita al Maestro;
+  - a los 3 min sin monstruos daba la plaza por «no caza», y no volvía a ella en 2 h (6, 18 y 24 h si se repetía), aunque nunca entró;
+  - las dos vueltas a cazar, la de la plaza y la del cambio de clase, chocaban: una de las dos se rechazaba, y se podía perder la config
+    de antes de la fila, o renacer y volver a un mapa de su nivel de antes.
+
+### Cómo queda
+
+- **En la plaza,** el objeto de EXP se usa como en el cliente (CZ_USE_ITEM2 con su lugar en la mochila). En los demás mandados sigue sin
+  usar nada.
+- **La muerte en la Sala de MVP** se trata como la de la plaza: la visita ya la manda de vuelta, y lo que revisa las muertes no pide nada
+  más.
+- **La entrada sola desde la fila** no cuenta durante los mandados que viajan solos: el cambio de clase, la Sala de MVP y la Torre. El
+  cambio del espacio de la build no viaja y puede ir con el turno de la fila, así que ese no la frena.
+- **Las pruebas:** `LaSesionV339Test`, 3 en el núcleo, que fallan las tres sin la corrección:
+  - con una Bonificación de EXP (1 hora) adentro de la plaza, la usa con su lugar y anota «lo uso en la Plaza de EXP»;
+  - en la fila, el viaje a la Valquiria para renacer deja la visita en la fila, sin «me metió desde la fila»;
+  - tras morir en la Sala de MVP, en 30 s no pide la arena, ni el viaje ni sus canales, y el último viaje sigue siendo a su mapa.
+- **`LaCaza2V328Test`** busca el texto nuevo de `main`.
+- **En esta sesión,** todo bien: el núcleo entero (278 archivos, 1.652 pruebas), la caza (11 archivos, 55) y la app (16 archivos, 174,
+  con las capturas).
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Los boletos de la Plaza de EXP** (v1.334): la visita con boleto cuenta para las 2 del día al empezar, aunque no entre; y la que
+  entra con boleto desde el turno de la fila no cuenta.
+- **El diagnóstico de los MVP** dice «la app elige el más fácil de la semana» también con «Usar las Monedas de MVP» apagado.
+- **Poco:**
+  - en la Sala de MVP, a los 30 s de elegir con el estado ya visto, la visita cuenta como adentro esté donde esté;
+  - el cambio de semana con el menú abierto la da por no entrada, con 6 h de espera;
+  - las esperas de la Sala de MVP solo viven en memoria;
+  - el turno de la fila que se pierde tras un cambio del espacio de la build sin soltarse;
+  - la Torre que terminó sin procesarse y se reemplaza al reconectar en un piso;
+  - una invitación o el grupo de la conexión anterior;
+  - los cupones sin respuesta.

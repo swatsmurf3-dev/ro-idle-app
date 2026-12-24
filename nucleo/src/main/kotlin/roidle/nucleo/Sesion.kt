@@ -629,8 +629,12 @@ class Sesion(
     private fun entradaSolaDesdeLaFila() {
         val v = pracaActiva ?: return
         if (v.fase != MandadoDePraca.Fase.FILA || (filaDePraca == null && turnoDePraca == null)) return
+        // Tampoco en los mandados que viajan solos (v1.339: el cambio de clase, la Sala de MVP y la Torre). Antes, con la cuenta en la fila,
+        // el viaje a la Valquiria (renacer y las clases trascendidas), que no es de caza ni una ciudad, contaba como entrar a la plaza. El
+        // cambio del espacio de la build no viaja y puede ir con el turno de la fila: ese no frena.
         if (muerto || viajando || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-            armazemActivo?.terminado == false) return
+            armazemActivo?.terminado == false || claseActiva?.terminado == false || monedaActiva?.terminado == false ||
+            torreActiva?.terminado == false) return
         val m = mapaSinExtension()
         // Ni de caza ni una ciudad (si el servidor la manda a la ciudad estando en fila, no es la praça).
         if (esMapaDeCaza?.invoke(m) != false || Lugar.base(m) in Praca.CIUDADES) return
@@ -1731,6 +1735,9 @@ class Sesion(
         if (!volverTrasMorir || enMandado) { muerteMapa = null; return }
         // Murió adentro de su praça: la visita ya la manda de vuelta a su mapa de caza (no a la praça).
         if (pracaActiva?.mapaPraca?.let { Lugar.base(it) == Lugar.base(m) } == true) { muerteMapa = null; volverEn = 0; return }
+        // Lo mismo en la Sala de MVP (v1.339): al salir de la arena la visita ya la manda a su mapa, con la config de antes de entrar. Antes,
+        // a los 5 s de revivir pedía también un viaje a la arena («Reviví: vuelvo a cazar en sala_mvp»), que pisaba esa vuelta.
+        if (monedaActiva?.mapaSala?.let { Lugar.base(it) == Lugar.base(m) } == true) { muerteMapa = null; volverEn = 0; return }
         if (volverEn == 0L) { volverEn = ahora + 5_000; return }
         if (ahora < volverEn) return
         muerteMapa = null; volverEn = 0
@@ -1845,7 +1852,8 @@ class Sesion(
             else -> null
         }
         val donde = if (lugar == BonoDeExp.Lugar.PLAZA) "en la Plaza de EXP" else "en ${mapa ?: "este mapa"}, el que más EXP da"
-        if (bonoExp.tic(ahora, lugar, donde, expBaseSirve, expClaseSirve, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) })
+        if (bonoExp.tic(ahora, lugar, donde, expBaseSirve, expClaseSirve, mochila.todo(), estadosActivos.keys,
+                { usarObjetoDeExp(it.indice, enPlaza = lugar == BonoDeExp.Lugar.PLAZA) }) { linea(it) })
             cocina.ultimoUso = ahora
     }
 
@@ -1907,9 +1915,15 @@ class Sesion(
     }
 
     /** Usa el objeto de la mochila [indice] (CZ_USE_ITEM2, como el cliente: índice y el id del personaje), p. ej. abrir un baú. */
-    fun usarObjeto(indice: Int): Boolean {
+    fun usarObjeto(indice: Int): Boolean = usarObjetoDeExp(indice, enPlaza = false)
+
+    /**
+     * [usarObjeto], también adentro de la Plaza de EXP con [enPlaza] (v1.339): ahí la visita cuenta como mandado, y es justo donde
+     * [ticBonoDeExp] usa primero la Bonificación de EXP (1 hora). Antes no se usaba nunca: con el mandado, aquí no se mandaba nada.
+     */
+    private fun usarObjetoDeExp(indice: Int, enPlaza: Boolean): Boolean {
         val aid = login?.aid ?: return false
-        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando) return false
+        if (paso != Paso.CAZANDO || !conectada || (enMandado && !enPlaza) || muerto || viajando) return false
         enviar(TiendaPaquetes.usarObjeto(indice, aid))
         return true
     }

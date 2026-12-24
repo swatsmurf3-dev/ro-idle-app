@@ -6,15 +6,18 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin
-  Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los
-  días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
-  Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25), la v1.326 (PR #27) y la v1.331
-  (PR #28, la adaptación a la 1.2.5) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 1. La 18 era la última, así que la rotación vuelve a empezar.
-- **Última corrida:** 24-dic-2026, la de las 12:26 UTC (v1.336), con el área 18 (las pantallas, `ui/*`). `main` no tenía nada nuevo.
-  La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la corre no encontró github.com al bajar el código. No es de la
-  app, y la copia siguiente lo vuelve a intentar.
+- **`main` revisado hasta:** `6fd0f47` (24-dic-2026, el merge del PR #29: la v1.334 y la v1.335, las Campanas para los MVP, los Boletos de
+  la Plaza de EXP y las Monedas de MVP). Se revisó en la corrida de las 18:26 del 24-dic: su muerte en la Sala de MVP se corrigió en la
+  v1.339, y lo dudoso quedó en «Sospechas». Antes, `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la
+  v1.310 (la caza sin Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta
+  revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325
+  (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25), la v1.326
+  (PR #27) y la v1.331 (PR #28, la adaptación a la 1.2.5) son de otras sesiones y siguen abiertas.
+- **Próxima área de la rotación:** 2.
+- **Última corrida:** 24-dic-2026, la de las 18:26 UTC (v1.339), con lo nuevo de `main` (el PR #29) y el área 1 (la sesión: la conexión,
+  el mapa y los viajes), con la que la rotación volvió a empezar. La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la
+  corre no encontró github.com al bajar el código. Después no corrió ni a las 12:23 ni a las 18:23: GitHub no la arrancó, y el workflow
+  sigue activo. Si sigue así, Angel la puede correr a mano desde Actions.
 - **La descripción del PR #22** va por unos 37.700 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
   así las siguientes más viejas.
@@ -25,7 +28,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 
 | # | Área | Archivos | Revisada |
 |---|---|---|---|
-| 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta la línea 2200) | 20-dic-2026 (v1.311) |
+| 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta `procesar`, la línea 2300) | 24-dic-2026 (v1.339) |
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde la 2200) | 21-dic-2026 (v1.312) |
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 21-dic-2026 (v1.312) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
@@ -149,6 +152,10 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - El resumen de tus cuentas se rehace al borrar o cambiar un perfil.
   - «Medido aquí» cuenta las muertes de los que cazan ahí, no las de todos los personajes de la app.
   - En «Buscar», los chips de para quién siguen al volver a Mapas.
+- **v1.339** (24-dic-2026): la sesión y lo nuevo de `main`.
+  - Adentro de la Plaza de EXP se usa la Bonificación de EXP (1 hora), como dice la v1.264; antes no se usaba nunca.
+  - Quien muere en la Sala de MVP vuelve a su mapa con su config, sin pedir después un viaje a la arena.
+  - El viaje a la Valquiria (renacer, las clases trascendidas) con la cuenta en la fila de la plaza ya no cuenta como entrar a la plaza.
 
 ## Sospechas (para Angel)
 
@@ -222,6 +229,31 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     olvida, así que puede ser a propósito.
   - Si la pieza abierta en su hoja desaparece (su personaje se detiene), `nav.detalle` sigue puesto: el primer «atrás» no hace nada
     visible, y la hoja se vuelve a abrir sola si el personaje vuelve.
+- **Los boletos de la Plaza de EXP se cuentan al empezar la visita** (`Caza`, `pracaConBoleto.anotar`, cerca de la línea 2794; v1.334, de
+  `main`). La app deja 2 visitas con boleto por día, como el servidor («Você já usou 2 Tickets da Praça de EXP hoje»). La anota al salir,
+  aunque termine sin entrar y sin gastar el boleto: ese día le queda 1. Y la que entra con boleto desde el turno de la fila
+  (`irAPracaConTurno(…, conBoleto = true)`) no se anota. Las dos son de poco, y cuándo gasta el boleto el servidor no está en la copia.
+- **El diagnóstico de los MVP dice que la app elige el MVP también con las monedas apagadas** (`ResumenDePracas.mvp`, en `Plazas.kt`;
+  v1.335). Con «Usar las Monedas de MVP» apagado, el diagnóstico sigue diciendo «(se usan en Prontera…; la app elige el más fácil de la
+  semana, desde el nivel 70)». La sesión no conoce ese interruptor, que está en la caza: para decirlo bien hay que pasárselo.
+- **Poco** (v1.339):
+  - En la Sala de MVP (`SalaDeMvp.kt`, 411–413), a los 30 s de elegir con el estado de la sala ya visto (1912), la visita cuenta como
+    adentro esté donde esté. Si el servidor marcara el estado antes del viaje, encendería el bot en Prontera y saldría a los 3 min sin
+    cazar, con la moneda gastada.
+  - Al elegir (`SalaDeMvp.kt`, 469), un mapa que la app conoce cuenta como «no entré». Si la arena se llamara como el mapa de su MVP,
+    se iría con la moneda gastada y esperaría 6 h. Depende de cómo nombre el servidor la arena: en la copia es `sala_mvp`.
+  - El cambio de semana (los lunes a las 12:00 UTC) con el menú abierto: la wiki dice que se abre otro menú y que la elección de antes
+    no gasta la moneda; la app lo da por no entrado y espera 6 h.
+  - Las esperas de la Sala de MVP y la cuenta de las visitas con boleto solo viven en memoria: al reiniciar la app se olvidan.
+  - `irAPracaConTurno` (603) suelta el turno aunque solo haya empezado el cambio del espacio de la build; si después la entrada no sale,
+    el lugar no se le devuelve al servidor (CZ 4125). El servidor lo suelta solo al vencer el turno.
+  - `torreMapaCambiado` (1104): una subida a la Torre que terminó y no se procesó (cortada por la conexión) se reemplaza si al
+    reconectar aparece en un piso; la espera de 10 min del líder no corre, y la nueva sale con `lider = false`.
+  - El álbum que abre «oi» (877) queda abierto en el servidor si después se apaga el álbum o empieza un mandado.
+  - El aviso de la fila (4124): un turno sin `prazoMs` se toma con 60 s (el cliente no lo toma), y el piso no se mira que sea de 1 a 4.
+  - Al reconectar, una invitación pendiente de la conexión anterior se rechaza a los 5 s con un motivo que no es; y hasta el primer 4044,
+    lo del grupo (quién te puede revivir, el líder) es el de la conexión anterior.
+  - Un cupón sin respuesta queda en `cuponesPedidos` (no se reintenta).
 - **El plan de zeny de una acompañante de apoyo se rehace cada 3 min** (`Autopiloto.calcularYa`, 1139–1145 y 1223; `precioSolo`, 931;
   v1.330, poco en el juego y bastante en la CPU). En el grupo, la que hace de apoyo según los roles (`roles[...] == Rol.APOYO`) no tiene
   plan a largo plazo: `planDe` suelta su base y no deja precio. Después, `precioSolo` corre para todas las que cazan; como no tiene precio,
