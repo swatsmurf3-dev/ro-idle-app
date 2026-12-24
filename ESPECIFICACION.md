@@ -13636,3 +13636,69 @@ runas típicas, +17 a +18 % con raras y +26 a +29 % con legendarias.
 
 `PiezasPorSusRunasV340Test` (núcleo, 7): el anillo con runas va a la ranura vacía; puesto, no se cambia por uno peor; no saca una carta ni lo de la
 build que rinde más; sin runas no se pone; lo que valen las runas sale de lo que cayó; se buscan las que caen, y con las manos llenas ya no.
+
+## Mejorar a los personajes: las pociones de velocidad de ataque (v1.341, 24-dic-2026)
+
+### Lo que faltaba
+
+La Poción de Concentración (+10 % de velocidad de ataque, desde el nivel 1), la Poción para Despertar (+15 %, desde el 40) y la Poción Berserk (+20 %, desde
+el 85) se venden en la tienda, y la app no las compraba ni las usaba. Cada una la toman solo algunas clases, según el motor.
+
+### Cómo queda (`PocionesDeVelocidad`)
+
+- **Cuál.** Para cada uno, en su mapa, mide con el motor cuánto sube la EXP y el zeny por hora con cada una que puede tomar, contando que se suma con
+  Mandoble Acelerado y las demás (una sola suma, v1.243). La que más deja después de pagarla con lo que vale su zeny (el plan a largo plazo, v1.272).
+  Si ninguna se paga sola o suma menos de un 1 %, ninguna. Quien solo apoya, ninguna.
+- **Comprarlas.** Van en el viaje a la tienda, hasta 8, sin tocar la reserva y con a lo sumo el 20 % de lo que sobra. Va a la tienda solo por
+  ellas si no le queda ninguna, cada 2 h como mucho y nunca en una salida del grupo.
+- **Tomarlas.** Una cuando no tiene el efecto; como mínimo 10 min entre una y otra (si muere seguido no gasta una por muerte). Si se gasta y no se ve
+  el efecto, espera 30 min, y a la segunda, 6 h. También adentro de las plazas.
+- No se venden ni van al almacén las que toma.
+- «Pociones de velocidad de ataque» en Ajustes y en la ficha de cada uno, encendido.
+
+Medido (nivel 80, arma +4; Caballero de lanza, Caballero a golpes y Cazador): Concentración +6 a +10 % de EXP por hora; Despertar, +10 a +15 %; Berserk,
++14 a +22 %.
+
+**Falta verlo en vivo**: cuánto dura el efecto. El cálculo del costo usa 30 min, como en el juego original; la app toma la siguiente cuando el
+servidor dice que terminó, así que si dura otra cosa lo que cambia es el gasto, no el uso.
+
+### Comprobado
+
+`PocionesDeVelocidadV341Test` (núcleo): qué toma cada clase, la suma con las habilidades, la elección, cuántas, y en la sesión que toma una sola, que no
+gasta una por muerte y que deja de intentar si no ve el efecto. `PocionesYCartasV342Test` (caza): el interruptor, la compra con lo que sobra de la
+reserva, cuándo va por ellas y que no las vende.
+
+## Mejorar a los personajes: la carta del arma, elegida con el motor (v1.342, 24-dic-2026)
+
+### Lo que estaba mal
+
+- La app encajaba en el arma solo la carta que nombra la build, y solo si la piden esta fase y todas las que siguen (encajada no sale). El Caballero de
+  lanza lleva la Alabarda [1] del 46 al 99, pero su build pide el Esqueleto trabajador hasta el 70 y la Hidra desde el 71: entre el 46 y el 70 no
+  encajaba ninguna, con las dos en la mochila.
+- Una carta que el álbum ya tenía no se buscaba otra vez para el arma.
+
+### Cómo queda (`CartasDeArma`)
+
+- **Cuál.** Prueba con el motor cada carta de arma que suelta un monstruo común (las 109 de arma salen de la wiki, `cartasDeArma` en `juego.json`; las de
+  MVP y mini jefe no se gastan solas) en los 12 mapas donde más EXP saca, con sus números. Con 3 o 6 mapas la elegida cambiaba según los
+  monstruos que tocaran; con 12, las buenas quedan juntas.
+- **Encajarla.** Solo en el arma que la build ya no cambia, con un encaje libre y si la guía no la va a cambiar. La mejor de la mochila, si llega al 60 % de
+  lo que da la mejor que puede conseguir a su nivel: una floja le cerraría el lugar a la buena. Si al encajarla hay un corte, espera y reintenta
+  con la misma; no pone otra.
+- **Mientras se calcula** (recién conectado) o con esa arma guardada por ahora (otra para este mapa, o al quitarla para encajar) no encaja nada en ella ni registra una carta de arma en el álbum: ninguna de las dos
+  cosas se deshace. Lo elegido se guarda del álbum y de la venta.
+- **Buscarla.** «Farmear cartas del álbum» (viene apagado) la busca aunque el álbum ya la tenga y cuenta como cinco: una del álbum suma un poco a la cuenta; la del arma,
+  un % de EXP mientras lleve esa arma. El registro dice «es para su arma». Cae 1 en 20.000: puede tardar.
+- Con «Solo la build», o si ninguna común le suma, siguen las de la build. La línea «Cartas: para su Alabarda [1], las que más le suman…» dice cuáles y
+  cuánto.
+
+Medido en el Caballero de lanza, en el promedio de sus 12 mejores mapas: de +4 a +9 % de EXP por hora según el nivel y la carta. En un solo mapa la buena
+puede dar +12 % o nada: por eso el promedio.
+
+### Comprobado
+
+- `CartasDeArmaV342Test` (núcleo, 8): las cartas de la wiki; lo que suma una, igual que llevarla encajada; la elección del Caballero de lanza donde la
+  build no encajaba ninguna; en un arma de paso, llena o distinta, nada; lo que guarda y lo que busca; el peso al farmear; y en la sesión, que espera
+  mientras se calcula, encaja la mejor y con «ninguna» sigue la build.
+- `PocionesYCartasV342Test` (caza): que no se venda la elegida y que las líneas salgan en «Mejorar el equipo».
+- Los tiers no cambian (`TiersDeBuildsV298Test`): se miden con los personajes proyectados, sin nada de esto.

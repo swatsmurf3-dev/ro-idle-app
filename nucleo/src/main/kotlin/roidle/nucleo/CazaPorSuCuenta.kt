@@ -84,12 +84,14 @@ object CazaPorSuCuenta {
         calibracion: Double = 1.0,
         proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
         valor: ((mapa: String, ignorar: Set<Int>) -> Double?)? = null, valorMejor: Double? = null,
+        /** Las que cada uno quiere para su arma (v1.342; [PilotoDeCartas.vale]). */
+        deArma: (String) -> Set<Int> = { emptySet() },
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion = elegirPara(false, nivel, datos, catalogo,
         // Él solo, como un grupo de uno: lo que cae es suyo.
         equipo?.let { EquipoDelGrupo(listOf(it.integrante), listOf(it.miembro), botinComun = false, quedaMs = it.quedaMs) },
         cartas?.let { mapOf(quien to it) }, pase?.let { mapOf(quien to it) }, expRepartida = false,
-        actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, simular)
+        actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, deArma, simular)
 
     /**
      * Lo que caza el grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.294; Angel: «Se supone que la app es para que todo
@@ -107,9 +109,10 @@ object CazaPorSuCuenta {
         calibracion: Double = 1.0,
         proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
         valor: ((mapa: String, ignorar: Set<Int>) -> Double?)? = null, valorMejor: Double? = null,
+        deArma: (String) -> Set<Int> = { emptySet() },
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion = elegirPara(true, nivelMin, datos, catalogo, equipo, cartas?.takeIf { it.isNotEmpty() }, pases?.takeIf { it.isNotEmpty() },
-        expRepartida, actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, simular)
+        expRepartida, actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, deArma, simular)
 
     /** [elegir] (una cuenta sola) y [elegirEnGrupo] ([enGrupo]): lo mismo, con los textos de cada uno. */
     private fun elegirPara(
@@ -117,7 +120,7 @@ object CazaPorSuCuenta {
         equipo: EquipoDelGrupo?, cartas: Map<String, Set<Int>>?, pases: Map<String, EstadoDelPase?>?, expRepartida: Boolean,
         actual: Objetivo?, descartados: Set<Int>, mapasDescartados: Set<String>, calibracion: Double,
         proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)?,
-        valor: ((mapa: String, ignorar: Set<Int>) -> Double?)?, valorMejor: Double?,
+        valor: ((mapa: String, ignorar: Set<Int>) -> Double?)?, valorMejor: Double?, deArma: (String) -> Set<Int>,
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion {
         val motivos = ArrayList<String>()
@@ -192,15 +195,16 @@ object CazaPorSuCuenta {
             if (conFalta.isEmpty()) motivos += if (enGrupo) "Cartas: a ninguna de su grupo le falta una carta común." else "Cartas: ya no le falta ninguna carta común."
             else {
                 // La que cae le toca a una: de lo que mata el grupo, cuenta la parte de las que la necesitan (sola, todo).
-                val evaluadas = PilotoDeCartas.candidatos(conFalta, nivel, datos, catalogo, descartados).mapNotNull { o ->
-                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, sim)?.let { m -> Triple(o, m, PilotoDeCartas.rinde(o, m.abatesHora, cartas.size)) }
+                val evaluadas = PilotoDeCartas.candidatos(conFalta, nivel, datos, catalogo, descartados, deArma).mapNotNull { o ->
+                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, sim)?.let { m -> Triple(o, m, PilotoDeCartas.vale(o, m.abatesHora, cartas.size)) }
                 }
                 val mejor = evaluadas.maxByOrNull { it.third }
                 if (mejor != null) {
                     val sigue = actual?.takeIf { it.tipo == Tipo.CARTAS }?.let { a -> evaluadas.firstOrNull { it.first.carta == a.carta } }
-                    val (o, m, r) = if (sigue != null && mejor.third < sigue.third * CAMBIO_CARTA) sigue else mejor
+                    val (o, m) = if (sigue != null && mejor.third < sigue.third * CAMBIO_CARTA) sigue else mejor
+                    val r = PilotoDeCartas.rinde(o, m.abatesHora, cartas.size)
                     val texto = "Cartas: busca ${datos.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${mob(o.mobId)} en ${mapa(m.mapa)}" +
-                        " (una cada ${PlanDeFarmeo.cada(r)})" + (if (enGrupo) " · la necesitan: ${o.quienes.joinToString(", ")}" else "")
+                        " (una cada ${PlanDeFarmeo.cada(r)}" + (if (o.paraArma > 0) "; es para ${if (enGrupo) "un arma" else "su arma"}" else "") + ")" + (if (enGrupo) " · la necesitan: ${o.quienes.joinToString(", ")}" else "")
                     return Eleccion(Objetivo(Tipo.CARTAS, o.mobId, m, texto, carta = o.carta, rinde = r), "", descartes)
                 }
                 motivos += if (enGrupo) "Cartas: ninguna de las que les faltan tiene un mapa abierto para el nivel $nivel donde su grupo la cace sin riesgo."

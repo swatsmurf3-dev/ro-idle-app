@@ -314,6 +314,9 @@ class Sesion(
      */
     @Volatile var quiereBonoDeDrop = false
     private val goma = BonoDeDrop.Uso()
+    /** Las pociones de velocidad de ataque que le convienen en su mapa (v1.341; las elige el servicio, [PocionesDeVelocidad]); null = ninguna. */
+    @Volatile var velocidad: PocionesDeVelocidad.Eleccion? = null
+    private val pocionVelocidad = PocionesDeVelocidad.Uso()
     /** Los Fragmentos de Catalizador de Runa (v1.291): cada 20, 1 Catalizador. */
     private val fragmentos = FragmentosDeCatalizador.Cambio()
     /**
@@ -356,6 +359,21 @@ class Sesion(
     @Volatile var encajarSolo: () -> Boolean = { true }
     /** Los datos del juego (los encajes de cada pieza y los nombres); los pone la app. Sin ellos no se encaja. */
     @Volatile var datosDelJuego: DatosDelJuego? = null
+    /** Las cartas que le convienen a su arma según el motor (v1.342; las calcula el servicio, [CartasDeArma]); null = todavía ninguna. */
+    @Volatile var cartasDeArma: CartasDeArma.Eleccion? = null
+    /** ¿La carta del arma la elige el motor? (v1.342: con «Lo que rinda más»). Si no, las que nombra la build. */
+    @Volatile var armaConMotor: () -> Boolean = { false }
+
+    /**
+     * Lo elegido para el arma puesta y si todavía falta (recién conectado, o con esa arma guardada por ahora): entretanto no se encaja nada en ella ni
+     * se registra una carta de arma en el álbum, que no se deshace. Sin ninguna que sirva, las de la build.
+     */
+    private fun elegidaParaElArma(bolsa: List<EnMochila>, datos: DatosDelJuego?): Pair<CartasDeArma.Eleccion?, Boolean> {
+        if (datos == null || !armaConMotor()) return null to false
+        val e = cartasDeArma
+        if (CartasDeArma.vigente(e, bolsa) != null) return e?.takeIf { it.sirven.isNotEmpty() } to false
+        return null to CartasDeArma.tiene(build, nivelBase, bolsa, datos)
+    }
     private var encajeActivo: MandadoDeCarta? = null
     /** El último encaje terminado: su confirmación puede llegar tarde y también se toma. */
     private var encajeAnterior: MandadoDeCarta? = null
@@ -381,9 +399,17 @@ class Sesion(
         if (hpMax > 0 && hp >= 0 && hp * 100 < hpMax * 70) return
         // Con la guía de la build (v1.224): también en una alternativa que la guía deja puesta, con su clase, su zeny y la reserva más baja
         // que usa la app (así ve todo lo que la guía podría preparar para cambiarla: con la duda, no se encaja).
-        val plan = Encaje.siguiente(build, nivelBase, mochila.todo(), datos, SeguirBuild.CLASES[claseActual], zeny, DirectorDeEquipo.reservaReal(zeny, 0),
-            DirectorDeEquipo.forjaAutomaticaValidada) { carta, pieza -> (encajesFallidos["$carta:$pieza"] ?: 0L) > ahora } ?: return
-        linea("Cartas: encajo ${plan.texto} (la build la pide y la guía se queda con esa pieza; encajada no sale).")
+        val bolsa = mochila.todo()
+        fun fallo(carta: Int, pieza: Int) = (encajesFallidos["$carta:$pieza"] ?: 0L) > ahora
+        // La del arma la elige el motor (v1.342): la que nombra la build no se encaja en ella.
+        val (deArma, calculando) = elegidaParaElArma(bolsa, datos)
+        val armaPuesta = if (deArma != null || calculando) bolsa.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }?.indice else null
+        val clase = SeguirBuild.CLASES[claseActual]
+        val reserva = DirectorDeEquipo.reservaReal(zeny, 0)
+        val conMotor = CartasDeArma.siguiente(deArma, build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada, ::fallo)
+        val plan = conMotor ?: Encaje.siguiente(build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada) { carta, pieza ->
+            pieza == armaPuesta || fallo(carta, pieza) } ?: return
+        linea("Cartas: encajo ${plan.texto} (${if (conMotor != null) "el arma ya no cambia" else "la build la pide y la guía se queda con esa pieza"}; encajada no sale).")
         encajeActivo = MandadoDeCarta(plan).also { it.tic(manos) }
     }
 
@@ -923,7 +949,13 @@ class Sesion(
         if (!albumAutomatico || enMandado || muerto || viajando || configuracionPendiente || ahora < albumEsperaHasta) return
         val mo = mochila.todo()
         // Las que la build va a encajar no se registran (v1.185: registrar gasta la carta).
-        val cartas = album.paraRegistrar(mo, if (encajarCartas()) Encaje.reservadas(build, nivelBase, mo) else emptyMap()).take(AlbumDeCartas.POR_PEDIDO)
+        // Las del arma, las que elige el motor (v1.342).
+        val (deArma, calculando) = elegidaParaElArma(mo, datosDelJuego)
+        val reservadas = if (!encajarCartas()) emptyMap() else Encaje.reservadas(build, nivelBase, mo, sinArma = deArma != null).toMutableMap().also { r ->
+            CartasDeArma.reservadas(deArma, mo).forEach { (id, n) -> r[id] = (r[id] ?: 0) + n }
+            if (calculando) datosDelJuego?.cartasDeArma?.forEach { r[it] = Int.MAX_VALUE }
+        }
+        val cartas = album.paraRegistrar(mo, reservadas).take(AlbumDeCartas.POR_PEDIDO)
         if (cartas.isNotEmpty()) {
             albumPedidos++
             val id = "rv-${(ahora / 1000).toString(36)}-$albumPedidos"
@@ -1849,6 +1881,24 @@ class Sesion(
             cocina.ultimoUso = ahora
     }
 
+    /**
+     * Las pociones de velocidad (v1.341), en cada tic de caza: con el bot cazando, en su mapa o adentro de la Plaza de EXP. Comparte los 3 s de
+     * espera entre un uso y otro con la Cocina, la Goma y los objetos de EXP.
+     */
+    private fun ticVelocidad() {
+        if (!protocoloEstable || ahora - cocina.ultimoUso < 3_000) return
+        val enPlaza = pracaActiva?.let { !it.terminado && it.fase == MandadoDePraca.Fase.DENTRO } == true
+        val puede = botLigado == true && !pausadoPorTi && !muerto && !viajando && (!enMandado || enPlaza)
+        // Adentro de la plaza la visita cuenta como mandado y [usarObjeto] no manda nada: lo que hace falta ya lo miró [puede].
+        fun tomar(o: EnMochila): Boolean {
+            val aid = login?.aid ?: return false
+            if (paso != Paso.CAZANDO || !conectada) return false
+            enviar(TiendaPaquetes.usarObjeto(o.indice, aid))
+            return true
+        }
+        if (pocionVelocidad.tic(ahora, velocidad, puede, mochila.todo(), estadosActivos.keys, ::tomar) { linea(it) }) cocina.ultimoUso = ahora
+    }
+
     /** Llegó la lista de la cocina: se elige la receta del plan; si no está, se cancela (el kit ya se gastó) y no cocina en 1 h. */
     private fun listaDeCocina(ids: List<Int>) {
         val p = cocina.cocinando?.takeIf { it.elegidaEn == 0L } ?: return
@@ -2190,6 +2240,7 @@ class Sesion(
                 }
                 ticBonoDeDrop()
                 ticBonoDeExp()
+                ticVelocidad()
                 ticFragmentos()
                 ticCocina()
                 ticMontura()

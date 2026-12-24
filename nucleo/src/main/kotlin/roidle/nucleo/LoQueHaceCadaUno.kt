@@ -28,6 +28,7 @@ object LoQueHaceCadaUno {
         Parte("monedas", "Usar las Monedas de MVP"),
         Parte("armazem", "Guardar en el almacén de la Kafra"),
         Parte("culinaria", "Comer y cocinar (la Cocina del juego)"),
+        Parte("velocidad", "Pociones de velocidad de ataque"),
         Parte("montura", "Subirse al Peco Peco"),
         Parte("album", "Registrar cartas del álbum"),
         Parte("codex", "Gastar puntos del Codex"),
