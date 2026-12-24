@@ -643,9 +643,13 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
    de las plazas. Falta verlo en vivo: la conversación de la Guardiana no se conoce; si no encuentra la opción, no gasta y lo deja escrito.
 3. ✓ v1.334 · **Que se vea.** La línea PLAZAS con los boletos y las Monedas de MVP; el diagnóstico, con la Plaza de MVP y los 5 jefes
    de la semana.
-4. **La Moneda de MVP.** Primero, sin gasto: abrir su menú en Prontera, anotarlo y cancelar (solo se gasta cuando aparece el jefe).
-   Después: elegir con el motor a qué MVP de la semana le gana cada personaje (el de la Moneda viene ajustado para uno solo), ir, pelear
-   y volver; qué hacer si muere o pasan los 30 min.
+4. ✓ v1.335 · **La Moneda de MVP** (Angel, 24-dic: «que usen las monedas y seleccionen el mvp»). Cada personaje con una moneda elige con
+   el motor al MVP de la semana que más fácil le resulta (nunca sin el nivel que indica el juego, ni uno al que no hiere o casi no le
+   acierta, ni el que ya le ganó), va a Prontera, la usa, lo elige en el menú (si no sirve ninguno cancela y la moneda queda), pelea y
+   vuelve. Si muere no paga por revivir. Interruptor «Usar las Monedas de MVP», encendido.
+   - *Falta verlo en vivo:* el menú lo escribe el servidor; la primera visita deja en el registro lo que dijo el juego, y cuánto duró
+     la pelea contra lo que la app calculaba con la vida del campo (la Sala la baja y esos números no están en los datos).
+   - *Queda por decidir:* ¿pagar el millón de zeny por revivir cuando al MVP le queda poco? Hoy nunca.
 5. **La Plaza de MVP** (nivel 70, con boleto): los MVP ahí tienen su vida entera. Solo si el motor dice que el personaje los mata y
    aguanta; si no, guardar los boletos.
 
@@ -1166,9 +1170,9 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
     builds de dos clases piden de 94 a 98. ¿Que espere al 50 cuando la build pide más de 88? Recomiendo que sí: son unos 20 niveles de
     base más como 1.ª clase, a cambio de 10 niveles de habilidad durante el resto del juego, y el renacer no se atrasa. Le toca ya al
     Arquero y a la Acólita.
-14. **Las Monedas de MVP** (`ESTUDIO_DEL_JUEGO.md`, 2.3). ✓ v1.334, en parte (Angel, 24-dic: «La número 6 me interesa»): la app las
-    muestra y compra 2 por cuenta con Campanas. Usarlas, en la Fase 6. Queda por decidir: ¿la primera la usas tú, con la app registrando
-    el menú, o que la app lo abra sola y lo cancele para leerlo?
+14. **Las Monedas de MVP** (`ESTUDIO_DEL_JUEGO.md`, 2.3). ✓ v1.334 (Angel, 24-dic: «La número 6 me interesa»): la app las muestra y
+    compra 2 por cuenta con Campanas. ✓ v1.335 (Angel: «que usen las monedas y seleccionen el mvp»): las usa sola y elige al MVP. Queda
+    por decidir: ¿pagar 1.000.000 de zeny por revivir adentro cuando falta poco? Hoy nunca.
 15. **Los boletos ya pagados** (`ESTUDIO_DEL_JUEGO.md`, 2.4). ✓ v1.334 los de la Plaza de EXP: los compra con Campanas y los usa. Queda
     el de la Torre del piso 10 (una subida más con los cuatro): ¿lo uso?
 16. **Desconectar** (`ESTUDIO_DEL_JUEGO.md`, 2.1). ¿Que «Desconectar» mande a dormir (70 % de la EXP del mapa, hasta 4 h) en vez de

@@ -651,8 +651,9 @@ object ResumenDePracas {
 
     /**
      * Lo de los MVP de un personaje, para el diagnóstico (v1.334): la Plaza de MVP (su nivel, sus boletos y los jefes de la semana) y sus
-     * Monedas de MVP. La app las junta y las muestra; todavía no pelea con ellas. "" = el servidor no mandó la plaza y no tiene Monedas.
+     * Monedas de MVP. Desde la v1.335 la app las usa sola ([SalaDeMvp]); a la Plaza de MVP todavía no entra. "" = el servidor no mandó la
+     * plaza y no tiene Monedas.
      */
     fun mvp(pracas: List<Praca>?, monedas: Int): String = listOfNotNull(pracas?.firstOrNull { it.id == "mvp" }?.texto(),
-        if (monedas > 0) monedasDeMvp(monedas) + " (se usan en Prontera, cada una para un MVP a solas; la app las guarda)" else null).joinToString(" · ")
+        if (monedas > 0) monedasDeMvp(monedas) + " (se usan en Prontera, cada una para un MVP a solas; la app elige el más fácil de la semana, desde el nivel 70)" else null).joinToString(" · ")
 }

@@ -112,9 +112,9 @@ class BoletosDeLaPlazaV334Test {
         assertTrue(ResumenDePracas.texto(l, null, null, 0L, monedas = 1).endsWith(" · 1 Moneda de MVP"))
         // El diagnóstico: la de MVP siempre, y las Monedas.
         assertTrue(ResumenDePracas.mvp(l.map { if (it.id == "mvp") it.copy(bilhetes = 0) else it }, 0).startsWith("Plaza de MVP: abre en el nivel 70 · esta semana: "))
-        assertTrue(ResumenDePracas.mvp(l, 2).endsWith(" · 2 Monedas de MVP (se usan en Prontera, cada una para un MVP a solas; la app las guarda)"))
+        assertTrue(ResumenDePracas.mvp(l, 2).endsWith(" · 2 Monedas de MVP (se usan en Prontera, cada una para un MVP a solas; la app elige el más fácil de la semana, desde el nivel 70)"))
         assertEquals("", ResumenDePracas.mvp(null, 0))
-        assertEquals("1 Moneda de MVP (se usan en Prontera, cada una para un MVP a solas; la app las guarda)", ResumenDePracas.mvp(null, 1))
+        assertEquals("1 Moneda de MVP (se usan en Prontera, cada una para un MVP a solas; la app elige el más fácil de la semana, desde el nivel 70)", ResumenDePracas.mvp(null, 1))
     }
 
     // ── La opción del boleto ───────────────────────────────────────────────────────────────────

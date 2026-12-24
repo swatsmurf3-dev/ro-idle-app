@@ -1294,6 +1294,8 @@ object Registro {
             ?: sin("Codex:", "codex")
             // La plaza va con su nombre («Plaza de EXP: adentro …»): son dos (o tres) y la línea sola no dice cuál.
             ?: (if (t.startsWith("Plaza de ")) Triple("pracas", quien, t) else null)
+            // La Moneda de MVP (v1.335): «Sala de MVP: elijo a …».
+            ?: sin("Sala de MVP:", "monedas")
             ?: sin("Torre sin Fin:", "torre") ?: sin("Torre:", "torre")
             // Lo que el piloto toma solo (v1.275): «Misiones solas: el contrato «…» va al piloto de misiones.».
             ?: sin("Misiones solas:", "misiones")

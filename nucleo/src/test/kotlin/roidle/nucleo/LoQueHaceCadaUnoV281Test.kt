@@ -50,7 +50,8 @@ class LoQueHaceCadaUnoV281Test {
 
     @Test fun losInterruptoresDeCadaUnoSonLosDeAjustesMenosLaTorre() {
         // En el orden de Ajustes › Lo que hace solo, con sus nombres (el aviso y el registro los citan).
-        assertEquals(listOf("equipo", "farmeo", "pase", "cartas", "misiones", "pracas", "armazem", "culinaria", "montura", "album", "codex"),
+        // v1.335: el de las Monedas de MVP, por personaje (cada uno usa las suyas).
+        assertEquals(listOf("equipo", "farmeo", "pase", "cartas", "misiones", "pracas", "monedas", "armazem", "culinaria", "montura", "album", "codex"),
             LoQueHaceCadaUno.PARTES.map { it.clave })
         assertEquals("Usar las plazas de EXP y Zeny", LoQueHaceCadaUno.texto("pracas"))
         assertEquals("Subirse al Peco Peco", LoQueHaceCadaUno.texto("montura"))

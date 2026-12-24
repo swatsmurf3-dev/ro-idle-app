@@ -1089,7 +1089,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Con el líder en su praça (30–60 min; el grupo no entra), los acompañantes siguen con lo suyo: tienda, munición y
         // volver a cazar adonde vuelve el líder (antes todo esto esperaba a que saliera, y uno que fue a comprar se quedaba
         // en la ciudad con el bot apagado).
-        val liderEnPraca = s.pracaActiva?.takeIf { !it.terminado }
+        val liderEnPraca = s.regresoDeLaVisita
         if (s2.enMandado || s2.muerto || s2.viajando) return
         // Con el líder ocupado (tienda, refino, viaje), los acompañantes igual reponen: si el refino del líder quedaba trabado,
         // no iban nunca.
@@ -1098,7 +1098,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val ahora = System.currentTimeMillis()
         if (irATiendaSiHaceFalta(c)) return
         // Mismo mapa y mismo canal: la EXP del grupo solo se reparte así.
-        val lugar = liderEnPraca?.regreso ?: s.mapaConCanal
+        val lugar = liderEnPraca ?: s.mapaConCanal
         val destino = roidle.nucleo.Lugar.base(lugar)
         if (destino.isBlank() || lugar == s2.mapaConCanal || '@' !in lugar && roidle.nucleo.Lugar.base(s2.mapaConCanal) == destino) { c.intentosSeguir = 0; return }
         // Solo a un mapa de caza: en una ciudad su bot no se puede encender.
@@ -1192,7 +1192,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun soloApoyaConElGrupo(c: Companero, l: Companero?): Boolean? {
         if (apoyaConElGrupo(c)) return true
         if (c.atrasado) return false
-        val liderEnSuPlaza = if (l != null) l.sesion.pracaActiva?.let { !it.terminado } == true else principalEnPracaAhora()
+        val liderEnSuPlaza = if (l != null) l.sesion.regresoDeLaVisita != null else principalEnPracaAhora()
         val pruebaSola = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
         return if (c.a.rol == null || liderEnSuPlaza || pruebaSola) null else false
     }
@@ -1293,7 +1293,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             s0
         }
         val nivel = c.a.nivel?.toInt() ?: return null
-        val lugar = s.pracaActiva?.takeIf { !it.terminado }?.regreso ?: s.mapaConCanal
+        val lugar = s.regresoDeLaVisita ?: s.mapaConCanal
         val base = roidle.nucleo.Lugar.base(lugar)
         if (base.isBlank() || Registro.esMapaDeCaza(base) != true) return null
         return base.takeIf { roidle.nucleo.AccesoDelGrupo.abre(it, Registro.datos, Registro.catalogo) > nivel }
@@ -1535,13 +1535,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val libre = !s2.enMandado && !s2.muerto && !s2.viajando
         if (c.atrasado) { if (libre && !irATiendaSiHaceFalta(c)) cazarParaSubir(c); return }
         c.mapaCerrado?.let { cerrado -> if (libre && !irATiendaSiHaceFalta(c)) cazarDondePueda(c, cerrado); return }
-        if (enSuPrueba || s2.claseActiva?.terminado == false || s2.pracaActiva?.terminado == false) { if (libre) irATiendaSiHaceFalta(c); return }
+        if (enSuPrueba || s2.claseActiva?.terminado == false || s2.regresoDeLaVisita != null) { if (libre) irATiendaSiHaceFalta(c); return }
         if (!libre) return
         // Su líder reconectando, muerta, de viaje o en un mandado (fuera de su plaza): repone si hace falta y espera.
-        val liderEnPraca = ls.pracaActiva?.takeIf { !it.terminado }
+        val liderEnPraca = ls.regresoDeLaVisita
         if (l.a.paso != Paso.CAZANDO || (liderEnPraca == null && (ls.enMandado || ls.muerto || ls.viajando))) { irATiendaSiHaceFalta(c); return }
         if (irATiendaSiHaceFalta(c)) return
-        val lugar = liderEnPraca?.regreso ?: ls.mapaConCanal
+        val lugar = liderEnPraca ?: ls.mapaConCanal
         val destino = roidle.nucleo.Lugar.base(lugar)
         if (destino.isBlank() || lugar == s2.mapaConCanal || '@' !in lugar && roidle.nucleo.Lugar.base(s2.mapaConCanal) == destino) { c.intentosSeguir = 0; return }
         if (Registro.esMapaDeCaza(destino) == false) return
@@ -1613,7 +1613,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (buscando == null || buscando.tipo != roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO || a.paso != Paso.CAZANDO ||
             roidle.nucleo.Lugar.base(s2.mapaConCanal) != buscando.mapa.mapa) { s2.quiereBonoDeDrop = false; c.equipoUltimoTic = 0L }
         if (a.paso != Paso.CAZANDO || s2.enMandado || s2.muerto || s2.viajando || s2.pruebaCanalPase || s2.turnoDePraca != null) return
-        if (s2.pracaActiva?.terminado == false || s2.claseActiva?.terminado == false) return
+        if (s2.regresoDeLaVisita != null || s2.claseActiva?.terminado == false) return
         if (irATiendaSiHaceFalta(c)) { pausarObjetivo(c); return }
         val d = Registro.datos
         fun nombre(m: String) = d.mapas[m]?.nombre ?: m
@@ -2393,7 +2393,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Su grupo (v1.292): el de la cuenta del lugar 0 o el que lleva otra de tus cuentas, con la regla de ese grupo (antes, la del primero
         // para todas, y la que seguía a otra líder recogía igual).
         val suya = suLider(c)
-        val conSuGrupo = if (suya != null) conSuLider(c) && suya.a.paso == Paso.CAZANDO && suya.sesion.pracaActiva?.terminado != false
+        val conSuGrupo = if (suya != null) conSuLider(c) && suya.a.paso == Paso.CAZANDO && suya.sesion.regresoDeLaVisita == null
             else conElGrupo(c) && sesion?.paso == Paso.CAZANDO && ranurasExternas == null && !principalEnPracaAhora()
         val comun = if (suya != null) suya.a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it).botinComun } ?: true else Preferencias.botinComunCache
         val recoge = suya?.a?.quien() ?: nombrePrincipal.ifBlank { "quien lleva el grupo" }
@@ -2433,8 +2433,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun pracaPrincipal(s: Sesion) {
         val nombre = Registro.nombrePersonaje
         alTerminarPraca(s, nombre, "")
-        retomarPracaPendiente(s, nombre, "")
         val nivelPropio = Registro.parametro("Nivel base")?.toInt() ?: Registro.luchador()?.nivel
+        alTerminarMoneda(s, nombre, "", nivelPropio, Registro.mochila)
+        retomarPracaPendiente(s, nombre, "")
         salirDeLaPracaSiSeAleja(s, nivelPropio)
         // La principal de apoyo puro de la línea del Acólito (v1.244): con el grupo, su espacio de apoyo; a su praça entra con el de pelea.
         // Por su build también cuando su papel de ahora es el de quien caza sola (v1.290): si no, entraba con sus atributos de apoyo.
@@ -2463,6 +2464,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val apoya = apoyoPuro
         revisarPraca(s, nombre, "", Registro.clase, Registro.config, apoya, Registro.habilidades().orEmpty().any { it.id == 28 } || (Registro.skills.firstOrNull { it.id == 28 }?.nivel ?: 0) > 0,
             Registro.parametro("HP"), Registro.parametro("HP máximo"), nivel = nivelPropio, pelea = conPelea(s, Registro.clase, apoya)) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
+        // La Moneda de MVP (v1.335): después de la plaza (su tiempo es del día; la moneda no vence), con las mismas esperas por el grupo.
+        revisarMoneda(s, nombre, "", Registro.config, Registro.luchador(), nivelPropio, Registro.habilidades(), Registro.spMax(), Registro.pocion(), Registro.mochila, apoya,
+            Registro.parametro("HP"), Registro.parametro("HP máximo")) { min -> municionParaPraca(municionPrincipal, Registro.luchador(), Registro.mochila, Registro.config, apoya, min) }
     }
 
     /**
@@ -2478,6 +2482,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun pracaAcompanante(c: Companero) {
         val a = c.a
         alTerminarPraca(c.sesion, a.nombre, "[${a.quien()}] ")
+        alTerminarMoneda(c.sesion, a.nombre, "[${a.quien()}] ", a.nivel?.toInt(), a.mochila)
         retomarPracaPendiente(c.sesion, a.nombre, "[${a.quien()}] ")
         // Quien juega por su cuenta (v1.269) no espera a nadie ni lo esperan: entra a la suya cuando la tiene libre, como cazando solo.
         val indep = a.independiente
@@ -2512,7 +2517,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // atrasado sigue entrando a la de mortos-vivos con Curar (en la común no hace daño), aunque al cazar solo su papel cambie.
         // En un grupo que lleva otra de tus acompañantes (v1.292), lo mismo con ella: con su líder en su plaza o desconectada.
         val suyo = suLider(c)
-        val apoyoLibre = if (suyo != null) suyo.sesion.pracaActiva?.terminado == false || suyo.a.paso != Paso.CAZANDO || c.atrasado || c.mapaCerrado != null
+        val apoyoLibre = if (suyo != null) suyo.sesion.regresoDeLaVisita != null || suyo.a.paso != Paso.CAZANDO || c.atrasado || c.mapaCerrado != null
             else principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
                 c.atrasado || c.mapaCerrado != null || indep
         // El apoyo, aunque su papel de ahora sea el de quien caza sola (v1.290: así entraba a su plaza con sus atributos de apoyo, sin el espacio
@@ -2520,6 +2525,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val apoyo = apoyaConElGrupo(c)
         revisarPraca(c.sesion, a.nombre, "[${a.quien()}] ", a.claseId, a.config, apoyo, a.skills.any { it.id == 28 && it.nivel > 0 },
             a.parametro("HP"), a.parametro("HP máximo"), apoyoLibre, nivel = nivelConElGrupo, pelea = conPelea(c.sesion, a.claseId, apoyo)) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
+        // La Moneda de MVP (v1.335): cada uno las suyas. El apoyo no va (no pelea solo con un MVP).
+        revisarMoneda(c.sesion, a.nombre, "[${a.quien()}] ", a.config, a.luchador(Registro.datos), a.nivel?.toInt(), a.habilidades(Registro.datos), a.spMax(),
+            roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), Registro.datos), a.mochila, apoyo,
+            a.parametro("HP"), a.parametro("HP máximo")) { min -> municionParaPraca(c.municion, a.luchador(Registro.datos), a.mochila, a.config, a.esApoyoPuro(), min) }
     }
 
     /**
@@ -2527,10 +2536,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * tu pausa o una muerte: 10 min; no entró: 2 h; el bot no cazó adentro: 2 h, 6 h, 18 h y luego 24 h, para no gastar
      * 3 min del tiempo de hoy en cada intento), y la visita a medias guardada se borra.
      */
-    private fun principalEnPracaAhora(): Boolean = sesion?.pracaActiva?.let { !it.terminado } == true
+    private fun principalEnPracaAhora(): Boolean = sesion?.regresoDeLaVisita != null
 
-    /** Si [o] está en su praça, en la fila o con el turno. */
-    private fun enSuPraca(o: Companero): Boolean = o.sesion.pracaActiva?.let { !it.terminado } == true || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null
+    /** Si [o] está en su praça (o en la Sala de MVP, v1.335), en la fila o con el turno. */
+    private fun enSuPraca(o: Companero): Boolean = o.sesion.regresoDeLaVisita != null || o.sesion.filaDePraca != null || o.sesion.turnoDePraca != null
 
     /**
      * Si [o] cuenta para «de a uno» con el pase del grupo: el que caza con el grupo o está en su praça (que lo saca un rato). El que juega por
@@ -2624,13 +2633,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * antes de entrar y vuelve a su mapa (una vez por conexión nueva; lo de más de 3 h ya no vale).
      */
     private fun retomarPracaPendiente(s: Sesion, nombre: String, quien: String) {
-        if (nombre.isBlank() || s.paso != Paso.CAZANDO || !s.protocoloEstable || s.pracaActiva != null) return
+        if (nombre.isBlank() || s.paso != Paso.CAZANDO || !s.protocoloEstable || s.pracaActiva != null || s.monedaActiva != null) return
         if (!pracaRetomada.add(nombre.lowercase() + "@" + System.identityHashCode(s))) return
         val p = Preferencias.pracaPendiente(this, nombre) ?: return
         Preferencias.guardarPracaPendiente(this, nombre, null)
         if (System.currentTimeMillis() - p.desde > 3 * 60 * 60_000L) return
         val cfg = p.config?.let { try { org.json.JSONObject(it) } catch (e: Exception) { null } }
-        Registro.anotar("${quien}La última visita a la plaza quedó a medias (se cerró la app o lo jugaste a mano): vuelvo a ${roidle.nucleo.Lugar.base(p.regreso)}" +
+        Registro.anotar("${quien}La última visita a la plaza o a la Sala de MVP quedó a medias (se cerró la app o lo jugaste a mano): vuelvo a ${roidle.nucleo.Lugar.base(p.regreso)}" +
             (if (cfg != null) " con la config de antes de entrar." else "."))
         s.retomarVuelta(p.regreso, cfg)
     }
@@ -2751,6 +2760,123 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 (if (mortos) " (la de no muertos, con Curar)" else if (pelea) " (con el espacio de pelea de las builds de puntos: FUE, DES y AGI, a golpes)"
                 else if (apoyoPuro) " (como apoyo puro, a golpes contra los Porings)" else "") +
                 ". El grupo no entra: los demás siguen cazando.")
+        }
+    }
+
+
+    // ── La Moneda de MVP (v1.335) ───────────────────────────────────────────────────────────────────────────────────────────
+    private val monedaRevisada = HashMap<String, Long>()
+    private val monedaEsperaHasta = HashMap<String, Long>()
+    /** El último aviso de por qué guarda la moneda (para no repetirlo mientras siga igual). */
+    private val monedaAviso = HashMap<String, String>()
+    /** La última visita a la Sala ya anotada de cada uno. */
+    private val monedaVista = HashMap<String, roidle.nucleo.MandadoDeMoneda>()
+
+    private fun avisoDeMoneda(nombre: String, quien: String, texto: String) {
+        if (monedaAviso[nombre] == texto) return
+        monedaAviso[nombre] = texto
+        Registro.anotar("${quien}Sala de MVP: $texto")
+    }
+
+    /**
+     * Lo que pasó en la última visita a la Sala de MVP (una vez): queda en la memoria del personaje (con el MVP que lo mató o que no alcanzó
+     * a vencer, y con los que le resultan más difíciles, no vuelve a gastar una moneda hasta subir 5 niveles) y decide cuándo se mira de nuevo.
+     */
+    private fun alTerminarMoneda(s: Sesion, nombre: String, quien: String, nivel: Int?, mochila: List<roidle.nucleo.EnMochila>) {
+        if (nombre.isBlank()) return
+        val v = s.monedaActiva?.takeIf { it.terminado && it !== monedaVista[nombre] } ?: return
+        monedaVista[nombre] = v
+        val monedas = mochila.filter { it.itemId == roidle.nucleo.Praca.MONEDA_DE_MVP }.sumOf { it.cantidad }
+        Preferencias.guardarPracaPendiente(this, nombre, null)
+        val ahora = System.currentTimeMillis()
+        val r = v.resultado
+        val jefe = v.elegido?.jefe
+        if (jefe != null && r != null && r != roidle.nucleo.MandadoDeMoneda.Resultado.NO_ENTRO && r != roidle.nucleo.MandadoDeMoneda.Resultado.CORTE) {
+            val m = Preferencias.salaDeMvp(this, nombre)
+            m.anotar(jefe.id, roidle.nucleo.SalaDeMvp.Memoria.Paso(r.name, nivel ?: 0, v.segundosAdentro, ahora, v.elegido?.dificultad ?: 0.0, jefe.nombre))
+            Preferencias.guardarSalaDeMvp(this, nombre, m)
+        }
+        monedaEsperaHasta[nombre] = ahora + when (r) {
+            roidle.nucleo.MandadoDeMoneda.Resultado.VENCIO, roidle.nucleo.MandadoDeMoneda.Resultado.SALIO -> 5 * 60_000L
+            roidle.nucleo.MandadoDeMoneda.Resultado.MUERTE, roidle.nucleo.MandadoDeMoneda.Resultado.TIEMPO -> 60 * 60_000L
+            roidle.nucleo.MandadoDeMoneda.Resultado.CORTE -> 10 * 60_000L
+            // El menú no ofreció ninguno que sirva: hasta que cambien los MVP de la semana (o 6 h, por si sube de nivel).
+            roidle.nucleo.MandadoDeMoneda.Resultado.SIN_JEFE -> minOf(6 * 60 * 60_000L, roidle.nucleo.SalaDeMvp.proximoCambio(ahora) - ahora + 5 * 60_000L)
+            roidle.nucleo.MandadoDeMoneda.Resultado.NO_ABRIO, roidle.nucleo.MandadoDeMoneda.Resultado.NO_ENTRO,
+            roidle.nucleo.MandadoDeMoneda.Resultado.NO_CAZA, null -> 6 * 60 * 60_000L
+        }
+        monedaAviso.remove(nombre)
+        val gastada = monedas < v.monedasAntes
+        Registro.anotar("${quien}Sala de MVP: ${v.detalle ?: "terminó"}. " + (if (gastada) "Gasté una Moneda de MVP" else "No gasté la moneda") +
+            " (${if (monedas == 1) "queda 1" else "quedan $monedas"})." +
+            (if (v.adentroDesde > 0 && jefe != null) " La pelea con ${jefe.nombre} duró ${roidle.nucleo.SalaDeMvp.duracion(v.segundosAdentro.toDouble())}; con su vida del campo la app" +
+                " calculaba ${roidle.nucleo.SalaDeMvp.duracion(v.elegido?.segundosCampo ?: Double.NaN)}." else ""))
+    }
+
+    /**
+     * Cada minuto: si [nombre] tiene una Moneda de MVP y le conviene usarla esta semana, va a la Sala de MVP (v1.335, Angel: «que usen las
+     * monedas y seleccionen el mvp»). Elige con el motor de combate ([roidle.nucleo.SalaDeMvp.juzgar]) entre los 5 MVP de la semana; si
+     * ninguno sirve, guarda la moneda (no vence) y lo dice una vez. Con las reglas de la plaza para el grupo: los demás siguen cazando.
+     */
+    private fun revisarMoneda(s: Sesion, nombre: String, quien: String, config: org.json.JSONObject?, yo: roidle.nucleo.Luchador?, nivel: Int?,
+                              habilidades: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int, pocion: roidle.nucleo.Pocion, mochila: List<roidle.nucleo.EnMochila>,
+                              apoyo: Boolean, hp: Long?, hpMax: Long?, municion: ((Long) -> String?)? = null) {
+        if (nombre.isBlank()) return
+        val monedas = mochila.filter { it.itemId == roidle.nucleo.Praca.MONEDA_DE_MVP }.sumOf { it.cantidad }
+        if (!haceSolo("monedas", nombre) || s.pausadoPorTi) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - (monedaRevisada[nombre] ?: 0L) < 60_000) return
+        monedaRevisada[nombre] = ahora
+        if (monedas <= 0) { monedaAviso.remove(nombre); return }
+        if (ahora < (monedaEsperaHasta[nombre] ?: 0L)) return
+        if (s.paso != Paso.CAZANDO || !s.protocoloEstable || s.enMandado || s.viajando || s.muerto || s.configuracionPendiente || s.pruebaCanalPase) return
+        if (s.filaDePraca != null || s.turnoDePraca != null) return
+        yo ?: return
+        nivel ?: return
+        val datos = Registro.datos
+        val cuantas = if (monedas == 1) "1 Moneda de MVP" else "$monedas Monedas de MVP"
+        val memoria = Preferencias.salaDeMvp(this, nombre)
+        val juzgar: (roidle.nucleo.MonstruoInfo) -> roidle.nucleo.SalaDeMvp.Juicio = { m ->
+            roidle.nucleo.SalaDeMvp.juzgar(yo, nivel, m, datos, Registro.catalogo, habilidades, spMax, pocion, apoyo).let { j ->
+                if (!j.puede) j else memoria.motivo(m.id, nivel, j.dificultad)?.let { j.copy(porque = it) } ?: j
+            }
+        }
+        // Los MVP de esta semana (los manda el catálogo de las plazas): si ninguno sirve, no viaja.
+        val semana = roidle.nucleo.SalaDeMvp.deLaSemana(s.pracas?.firstOrNull { it.id == "mvp" }?.jefes.orEmpty(), datos)
+        val pienso = if (semana.isEmpty()) null else {
+            val juicios = semana.map(juzgar)
+            val mejor = roidle.nucleo.SalaDeMvp.elegir(juicios)
+            if (mejor == null) {
+                avisoDeMoneda(nombre, quien, "tengo $cuantas y esta semana la guardo (no vence): ${juicios.joinToString("; ") { it.texto() }}.")
+                return
+            }
+            mejor
+        }
+        // Sin la lista de la semana solo va quien ya tiene el nivel de la Sala: el menú dirá cuáles hay.
+        if (pienso == null && (nivel < roidle.nucleo.SalaDeMvp.NIVEL || apoyo)) return
+        if (hp != null && hpMax != null && hpMax > 0 && hp * 100 < hpMax * 80) return
+        val pociones = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && !it.equipado }.sumOf { it.cantidad }
+        if (pociones < roidle.nucleo.SalaDeMvp.POCIONES) {
+            avisoDeMoneda(nombre, quien, "tengo $cuantas${pienso?.let { " y pienso usarla con ${it.nombre}" } ?: ""}; espero a tener al menos ${roidle.nucleo.SalaDeMvp.POCIONES} pociones (llevo $pociones).")
+            return
+        }
+        municion?.invoke(30L)?.let { motivo -> avisoDeMoneda(nombre, quien, "tengo $cuantas; $motivo."); return }
+        // Adentro: a cazar, sin monstruos ignorados (el MVP no puede quedar entre ellos) y con sus habilidades si las tenía en pausa.
+        val adentro = config?.let { c ->
+            roidle.nucleo.EditarConfig.evitar(roidle.nucleo.EditarConfig.copiar(c), emptyList()).put("cacar", true).also { x ->
+                if (roidle.nucleo.EditarConfig.modo(x) == "apenas-basico" && roidle.nucleo.LecturaCombate.ataques(x, incluirPausados = true).isNotEmpty())
+                    x.put("modoDeAtaque", "skills-e-basico")
+            }
+        }
+        val alVolver = config?.let { roidle.nucleo.EditarConfig.copiar(it) }
+        if (s.irALaSalaDeMvp(datos, juzgar, adentro, alVolver)) {
+            s.monedaActiva?.let { v -> Preferencias.guardarPracaPendiente(this, nombre, Preferencias.PracaPendiente(v.regreso, alVolver?.toString(), ahora)) }
+            monedaAviso.remove(nombre)
+            Registro.anotar("${quien}Sala de MVP: tengo $cuantas y voy a usar una" +
+                (if (pienso != null) ". De los MVP de esta semana, ${semana.map(juzgar).joinToString("; ") { it.texto() }}; pienso elegir a ${pienso.nombre}" +
+                    " (le quito unos ${pienso.dps.toLong()} por segundo${pienso.con?.let { " con $it" } ?: " a golpes"})"
+                else " (el menú de la moneda dirá qué MVP hay esta semana)") +
+                ". Llevo $pociones pociones. El grupo no entra: los demás siguen cazando.")
         }
     }
 
@@ -6005,7 +6131,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /** Si [c] está cazando con su grupo: en el mapa (o fuera hace poco) y no en su plaza, en su prueba sola, aparte por el nivel o por el mapa. */
     private fun estaConSuGrupo(c: Companero): Boolean {
         val enElMapa = c.a.paso == Paso.CAZANDO || (c.a.paso != Paso.DETENIDO && System.currentTimeMillis() - c.vistoCazandoEn < TOLERANCIA_FUERA_MS)
-        val fuera = c.sesion.pracaActiva?.terminado == false || c.sesion.claseActiva?.terminado == false ||
+        val fuera = c.sesion.regresoDeLaVisita != null || c.sesion.claseActiva?.terminado == false ||
             (c.pruebaDeClase != null && c.pruebaDeClase != "mestre" && c.pruebaEnGrupo == null) || c.mapaCerrado != null || c.atrasado
         return enElMapa && !fuera
     }
@@ -7671,10 +7797,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         /** La config de la principal de antes de entrar a su praça (adentro la suya no tiene tus ignorados); null = no está en una. */
         fun configDeAntesDePraca(): org.json.JSONObject? = try {
             // También la de una visita que cortó una caída, mientras su vuelta siga pendiente (v1.200).
-            instancia?.sesion?.let { s -> s.pracaActiva?.takeIf { !it.terminado }?.configAlVolver ?: s.configDeLaVueltaPendiente() }
+            instancia?.sesion?.let { s -> s.configAlVolverDeLaVisita ?: s.configDeLaVueltaPendiente() }
         } catch (e: Exception) { null }
-        /** La principal está adentro (o yendo) a su praça: el grupo sigue sin ella. */
-        fun principalEnPraca(): Boolean = try { instancia?.sesion?.pracaActiva?.let { !it.terminado } == true } catch (e: Exception) { false }
+        /** La principal está adentro (o yendo) a su praça o a la Sala de MVP (v1.335): el grupo sigue sin ella. */
+        fun principalEnPraca(): Boolean = try { instancia?.sesion?.regresoDeLaVisita != null } catch (e: Exception) { false }
 
         /** Lo último del correo, de la Presença y de los eventos de cada conectado (v1.211, para el diagnóstico). */
         fun estadoRecogidas(): List<Pair<String, String>> = try {
@@ -7746,7 +7872,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         /** El acompañante de [ranura] está fuera del grupo: adentro (o yendo) a su praça, haciendo su prueba de clase solo o jugando por su cuenta. */
         fun acompananteFuera(ranura: Int): Boolean = try {
             instancia?.companeros?.firstOrNull { it.a.ranura == ranura }?.let { c ->
-                c.sesion.pracaActiva?.let { !it.terminado } == true || c.mapaCerrado != null || c.atrasado || c.a.independiente ||
+                c.sesion.regresoDeLaVisita != null || c.mapaCerrado != null || c.atrasado || c.a.independiente ||
                     (c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null)
             } == true
         } catch (e: Exception) { false }
