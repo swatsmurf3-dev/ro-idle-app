@@ -63,6 +63,11 @@ data class MiembroDelBot(val personajeId: Long, val nombre: String, val yo: Bool
 data class FaltaDelBot(val skillId: Int, val itemId: Int, val cantidad: Int, val nivelUsado: Int? = null, val nivelQuerido: Int? = null)
 data class PocionDelBot(val id: Int, val nombre: String, val hp: Boolean, val sp: Boolean, val cantidad: Int)
 data class MonstruoDelBot(val especie: Int, val nombre: String, val enElMapa: Boolean)
+/**
+ * Una poción de velocidad (o Agua Maldita) de su mochila según el juego (`consumiveis.buffs` del estado del bot, lo que muestra «Consumibles» en el
+ * menú del bot; v1.345): si a este personaje le sirve y, si no, por qué (`classe`: su clase no la usa; `nivel`: todavía no le alcanza).
+ */
+data class BuffDelBot(val itemId: Int, val cantidad: Int, val sirve: Boolean, val motivo: String? = null, val activo: Boolean = false)
 
 data class EstadoBot(
     val tipo: String,
@@ -101,6 +106,8 @@ data class EstadoBot(
      * ([EditarConfig.asaAutomatica]). Sin VIP, el menú del juego dice «Só funciona com VIP». Null = no vino el campo.
      */
     val asaVip: Boolean? = null,
+    /** Las pociones de velocidad que lleva y si le sirven (v1.345; null = no vino en este mensaje). */
+    val buffs: List<BuffDelBot>? = null,
 ) {
     /** Una línea para la pantalla: «Atacando Lunático», «Buscando objetivo»… */
     fun frase(): String {
@@ -122,6 +129,7 @@ data class EstadoBot(
             "patrulhando" -> "Recorriendo el mapa"
             "recuperando-hp" -> "Tomando poción de HP"
             "recuperando-sp" -> "Tomando poción de SP"
+            "mantendo-pocao-de-velocidade" -> "Tomando poción de velocidad"
             "caca-desligada" -> "Caza apagada en la config"
             "alvo-inalcancavel" -> "Objetivo fuera de alcance"
             "mapa-sem-bot" -> "Ciudad: aquí no hay bot"
@@ -195,6 +203,13 @@ data class EstadoBot(
                 limites = j.optJSONObject("capacidades")?.optJSONObject("limites")?.let { l -> l.keys().asSequence().filter { k -> l.opt(k) is Number }.associateWith { k -> l.optInt(k) } },
                 farmarPorConta = j.optJSONObject("capacidades")?.takeIf { it.has("farmarPorConta") }?.optBoolean("farmarPorConta"),
                 asaVip = j.optJSONObject("consumiveis")?.optJSONObject("asa")?.takeIf { it.has("vip") }?.optBoolean("vip"),
+                buffs = j.optJSONObject("consumiveis")?.optJSONArray("buffs")?.let { a ->
+                    // Sin «serve» no se sabe: no cuenta como que no le sirve.
+                    (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optInt("itemId") > 0 && it.opt("serve") is Boolean }.map {
+                        BuffDelBot(it.optInt("itemId"), it.optInt("quantidade"), it.optBoolean("serve"),
+                            it.optString("motivo").takeIf { m -> m.isNotBlank() && !it.isNull("motivo") }, it.optBoolean("ativo"))
+                    }
+                },
             )
         }
 

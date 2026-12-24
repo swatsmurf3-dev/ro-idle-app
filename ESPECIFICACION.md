@@ -13808,3 +13808,40 @@ Carretera Nogg (2), cazaría ahí y a la tercera vez no lo pediría por 30 min; 
 `MapaConTerrenoDeOtroV344Test` (núcleo, 9): llega por otro servidor de mapa y por el mismo; el que sigue al líder se queda; la reconexión; abrir la app
 estando en Profundidades; ir de uno al otro en los dos sentidos; el juego la dejó en el otro; las ciudades no se confunden; las casillas. Sin
 el arreglo fallan 8; la que pasa es la de las ciudades.
+
+## Las pociones de velocidad: el juego dice quién puede tomarlas (v1.345, 24-dic-2026)
+
+Angel: «También revisa a fondo lo de las pociones, el monje creo compro la de berserkes y el sacerdote y evoluciones (monje) no pueden usarla,
+también si hay pociónes para moverse más rápido sería de mucha ayuda».
+
+### Lo que se revisó
+
+- **El Monje no compró la Berserk.** En el informe, Draus (Monje, nivel 76) y GrinSluner (Cazador) compraron la Poción para Despertar; SandSliner
+  (Bardo), la de Concentración; MordeSlime (Sacerdote, solo apoyo), ninguna. La ficha de cada una en el juego y la lista del motor dicen lo mismo:
+
+  | Poción | Desde el nivel | No la pueden tomar |
+  |---|---|---|
+  | Concentración (+10 %) | 1 | todas pueden |
+  | Despertar (+15 %) | 40 | Acólito, Sacerdote, Bardo, Bailarina (el Monje sí) |
+  | Berserk (+20 %) | 85 | Acólito, Sacerdote, Monje, Ladrón, Asesino, Arquero, Cazador, Bardo, Bailarina, Sabio, Principiante, Superprincipiante, Ninja |
+
+- **Las de HP y SP** no dependen de la clase, y en el informe las compras salen bien.
+- **Moverse más rápido.** Ninguna tienda del juego vende una poción para eso. Lo que hay: Aumentar AGI, que los cuatro llevan casi siempre (del 90 al
+  97 % del tiempo en el informe); el Emblema Oficial, que sueltan Sohee y Greatest General y la app no usa (en el juego original dura 3 min y no
+  se suma a Aumentar AGI; aquí no se probó); y piezas y cartas de MVP.
+
+### Cómo queda
+
+- **El juego manda.** El menú del bot muestra, de cada poción de velocidad de la mochila, si ese personaje la puede tomar («Não serve: sua classe não
+  usa»). La app ahora lo lee (`consumiveis.buffs`, `EstadoBot.buffs`) y lo dice una vez en el registro: «Velocidad: el juego confirma que puedo tomar la
+  Poción para Despertar.». Si dijera que no, no la compra ni la toma más, vende las que le quedan y elige entre las otras
+  (`PocionesDeVelocidad.SegunElJuego`). Si es por el nivel, hasta que suba.
+- **En el informe**, una línea para cada uno: «Velocidad · Draus: Poción para Despertar (+10 % de EXP por hora, 3.000 z por hora) · lleva 7 · puesta
+  (+15 % de velocidad de ataque) · el juego confirma que la puede tomar».
+- La explicación del interruptor dice quién toma cada una, y que el efecto sigue si muere (nota 1.1.19 del juego; decía que se perdía).
+
+### Comprobado
+
+- `PocionesSegunElJuegoV345Test` (núcleo, 6): el Monje y el Campeón, la de Despertar y nunca la Berserk; el Sacerdote, solo la de Concentración; lo que se
+  lee del juego; la que no puede tomar no se elige; la línea del informe; y en la sesión, que no toma la que el juego dijo que no y sigue con la otra.
+- `PocionesYCartasV342Test` (caza): la que no puede tomar no la compra más, no va por ella y la vende.

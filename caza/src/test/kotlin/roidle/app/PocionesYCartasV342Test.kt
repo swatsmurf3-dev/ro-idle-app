@@ -75,7 +75,24 @@ class PocionesYCartasV342Test {
         assertFalse(a.sePuedeVender(suelto(trabajador)))
     }
 
+    // v1.345: el juego dice de cada una que lleva si su clase la puede tomar.
+    @Test fun `la que el juego dice que no puede tomar no la compra mas ni va por ella, y la vende`() {
+        val tienda = Registro.datos.tiendas.first { despertar in it.items && 501 in it.items }
+        val a = Acompanante(0).apply { nombre = "Eva"; mochila = listOf(suelto(despertar, 3)) }
+        Registro.velocidades["eva"] = PocionesDeVelocidad.Eleccion(pocion(despertar), listOf(pocion(despertar), pocion(concentracion)), 12.0, 3000)
+        assertFalse("otra que no toma", Registro.quitarVelocidadQueNoPuede("Eva", setOf(657)))
+        assertFalse(Registro.quitarVelocidadQueNoPuede("Eva", emptySet()))
+        assertEquals(despertar to PocionesDeVelocidad.TANDA, Registro.compraDeVelocidad("Eva", tienda, 5_000_000, emptyList()))
+        assertFalse(a.sePuedeVender(suelto(despertar, 3)))
+        assertTrue(Registro.quitarVelocidadQueNoPuede("Eva", setOf(despertar)))
+        assertNull(Registro.compraDeVelocidad("Eva", tienda, 5_000_000, emptyList()))
+        assertFalse(Registro.faltaVelocidad("Eva", 5_000_000, listOf(suelto(501, 50)), emptySet()))
+        assertTrue(a.sePuedeVender(suelto(despertar, 3)))
+    }
+
     @Test fun `las lineas van a su automatismo`() {
+        assertEquals(Triple("velocidad", "Draus", "El juego confirma que puedo tomar la Poción para Despertar."),
+            Registro.automatismoDe("[Draus] Velocidad: el juego confirma que puedo tomar la Poción para Despertar."))
         assertEquals(Triple("velocidad", "Eva", "Poción Berserk puesta (+20 % de velocidad de ataque; me quedan 1)."),
             Registro.automatismoDe("[Eva] Velocidad: Poción Berserk puesta (+20 % de velocidad de ataque; me quedan 1)."))
         val l = Registro.automatismoDe("[Eva] Cartas: para su Alabarda [1], las que más le suman a la EXP por hora en sus mapas son Carta Hidra (+7 %).")!!

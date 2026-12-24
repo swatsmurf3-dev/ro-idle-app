@@ -337,6 +337,12 @@ class Sesion(
     /** Las pociones de velocidad de ataque que le convienen en su mapa (v1.341; las elige el servicio, [PocionesDeVelocidad]); null = ninguna. */
     @Volatile var velocidad: PocionesDeVelocidad.Eleccion? = null
     private val pocionVelocidad = PocionesDeVelocidad.Uso()
+    /** Lo que el juego dice de las que lleva (v1.345): si a este personaje le sirven. */
+    private val velocidadSegunElJuego = PocionesDeVelocidad.SegunElJuego()
+    /** Las que el juego dijo que no le sirven (su clase no las usa o no le alcanza el nivel): no se compran ni se toman. */
+    val velocidadQueNoSirve: Set<Int> get() = velocidadSegunElJuego.noSirven(claseActual, nivelBase)
+    /** ¿El juego dijo que [id] le sirve? null = todavía no la vio en su mochila. */
+    fun velocidadSirve(id: Int): Boolean? = velocidadSegunElJuego.sirve(id, claseActual)
     /** Los Fragmentos de Catalizador de Runa (v1.291): cada 20, 1 Catalizador. */
     private val fragmentos = FragmentosDeCatalizador.Cambio()
     /**
@@ -1918,7 +1924,7 @@ class Sesion(
             enviar(TiendaPaquetes.usarObjeto(o.indice, aid))
             return true
         }
-        if (pocionVelocidad.tic(ahora, velocidad, puede, mochila.todo(), estadosActivos.keys, ::tomar) { linea(it) }) cocina.ultimoUso = ahora
+        if (pocionVelocidad.tic(ahora, velocidad?.sin(velocidadQueNoSirve), puede, mochila.todo(), estadosActivos.keys, ::tomar) { linea(it) }) cocina.ultimoUso = ahora
     }
 
     /** Llegó la lista de la cocina: se elige la receta del plan; si no está, se cancela (el kit ya se gastó) y no cocina en 1 h. */
@@ -4193,6 +4199,7 @@ class Sesion(
         if (e.tipo == "resposta" && e.requestId != null && verbo == null) return
         if (verbo == "aplicar" && e.requestId != aplicarId) return
         e.ligado?.let { botLigado = it }
+        e.buffs?.let { b -> velocidadSegunElJuego.alEstado(b, claseActual, nivelBase) { linea(it) } }
         e.config?.let { ultimaConfigDelBot = it }
         e.revision?.let { if (e.config != null || e.tipo == "resposta") revisionConfig = it }
         if (e.tipo == "resposta") {
