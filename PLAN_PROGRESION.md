@@ -787,6 +787,18 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   medido con el motor (+3 % de EXP por hora o, para quien recibe los golpes, menos riesgo o un 15 % menos de pociones), se lo pone y se
   recuerda para ese mapa: ahí la revisión de la build no se lo quita; en otro mapa vuelve lo de la build. Lo que rinde más en sus mapas
   de siempre se guarda (no se vende ni va al armazém) mientras quepa en el 10 % del peso máximo; la forja no lo refina.
+- ✓ v1.346 · **8.8 Quién se pone qué, como en el juego.** Angel, con la captura de GrinSluner («El servidor no dejó ponerse el objeto
+  2390»): «Revisa a fondo que no haya conflictos con los objetos que pueden ponerse las clases».
+  - Las 90 piezas que el juego deja solo a las clases trascendidas (la Malla Mejorada, el Ala de Ixion, lo de Diabolus) ya no se las
+    pone, compra ni farmea una clase normal, y sí la trascendida. Para guardar y vender cuentan como de su clase si va a renacer (las
+    reglas de venta no cambian).
+  - Las 845 piezas, contra la tabla del motor: trabajos, nivel, género, lugar, encajes, arma, ataque y defensa. Queda como diga el
+    motor en cada adaptación (`datos-del-motor.py`).
+  - Las guías, sin lo que nadie de su clase puede ponerse (el Manto del Hechicero, el Yelmo del Herrero…).
+  - El aviso dice el nombre y el motivo («El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas)»), los del
+    refinado también van con nombres, y lo rechazado no se vuelve a pedir en un día.
+  - Para Angel: lo de trascendidas que cae antes de renacer y no es de su build se vende como cualquier otra pieza; se puede guardar
+    lo que le rendiría más al renacer, si lo pide.
 
 ---
 

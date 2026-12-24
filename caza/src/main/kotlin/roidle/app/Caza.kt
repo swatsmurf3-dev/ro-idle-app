@@ -2141,7 +2141,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val hab = a.habilidades(d)
         val sp = a.spMax()
         val quien = a.quien()
-        val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        // La clase que tiene de verdad (v1.346): lo que es solo para trascendidas no se farmea para la clase normal.
+        val clase = roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId)
         // Él solo, como un grupo de uno que ataca: lo que cae es suyo (su build, su mochila, sus pociones, su zeny y el peso que le queda).
         val equipo = if (!conEquipo) null else roidle.nucleo.CazaPorSuCuenta.Equipo(
             roidle.nucleo.PlanDeFarmeo.Integrante(quien, yo, clase, a.build, a.mochila, lider = true,
@@ -3022,7 +3023,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * Lo que ya está en la mochila y rinde más que lo puesto se lo pone en el momento, también en plena misión o con el pase:
      * ponérselo no lo mueve ni interrumpe la caza. Cada 8 s por personaje (antes pasaba por la vuelta de 3 min del autopiloto, que
      * se posponía con cada cambio de mapa, viaje, HP bajo o compañero ocupado). La misma pieza se reintenta a los 2 min si el
-     * servidor no la puso, y tras 3 intentos, a la hora.
+     * servidor no la puso, y tras 3 intentos, a la hora; si el servidor contestó que no (v1.346), al día siguiente.
      */
     private fun ponerseDeLaMochila(s: Sesion, a: Acompanante?) {
         // Con el interruptor del equipo, con cualquier modo del autopiloto (v1.204: antes solo en «Automático»).
@@ -3039,13 +3040,17 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val mo = a?.mochila ?: Registro.mochila
         if (mo.isEmpty()) return
         val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: return
-        val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        // La clase que tiene de verdad, con la trascendida por su nombre (v1.346): lo que es solo para trascendidas (la Malla Mejorada)
+        // no se lo pone un Cazador, y sí un Francotirador.
+        val clase = roidle.nucleo.DirectorDeEquipo.claseDe(if (a != null) a.claseId else Registro.clase)
         val build = if (a != null) a.build else Autopiloto.build
         val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: 0L
         // Lo que ya quedó puesto deja de contar como intento.
         val puestos = mo.filter { it.equipado }.map { it.itemId }.toSet()
         intentosDePonerse.keys.removeAll { k -> k.startsWith("$nombre:") && k.split(':').getOrNull(1)?.toIntOrNull() in puestos }
         fun reciente(id: Int, ponerEn: Int): Boolean {
+            // Lo que el servidor contestó que no (v1.346) no se vuelve a pedir hoy: se pasa a la siguiente pieza.
+            if (s.rechazadoAlPonerse(id, ahora)) return true
             val (n, en) = intentosDePonerse["$nombre:$id:$ponerEn"] ?: return false
             return ahora - en < (if (n >= 3) 3_600_000L else 120_000L)
         }
@@ -4934,7 +4939,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (plan.precio > 0 && roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,sp,spMax,mo)) { motivos += "${plan.personaje}: primero repone pociones de SP"; continue }
             if (plan.precio > 0 && a?.necesitaTienda() != null) { motivos += "${plan.personaje}: primero va a la tienda"; continue }
             val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: continue
-            val clase = (if (a != null) a.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val clase = roidle.nucleo.DirectorDeEquipo.claseDe(if (a != null) a.claseId else Registro.clase)
             val build = if (a != null) a.build else Autopiloto.build
             val mapa = a?.mapa ?: Registro.mapaActual
             val d = Registro.datos
@@ -5084,7 +5089,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // La pieza de la build que rinde menos que la puesta pero la supera refinada se prepara en la mochila (pasos seguros) y,
             // al superarla, se pone; lo puesto en esa ranura ya no se refina (se va a cambiar) (v1.184).
             val nivelB = (if (ac != null) ac.nivel else Registro.parametro("Nivel base"))?.toInt()
-            val claseB = (if (ac != null) ac.claseId else Registro.clase)?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val claseB = roidle.nucleo.DirectorDeEquipo.claseDe(if (ac != null) ac.claseId else Registro.clase)
             // Lo que una compra de la build va a cambiar pronto tampoco se refina (v1.200): con la progresión en automático, si le alcanza
             // (las mismas reglas de la compra), no se intentó en las últimas 24 h y puede ir a comprar (un acompañante, contigo y con su bot).
             val intentadas = Autopiloto.intentadasDe(nombre)
@@ -6192,7 +6197,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         eden.firstOrNull { it.lista && !rechazado(it.id) }?.let { m ->
             if (m.armas.size > 1) {
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(m.armas, a.build, s.nivelBaseActual, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build), a.mochila)
+                    roidle.nucleo.ArmaDeRecompensa.clases(roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build), a.mochila)
                 if (arma != null) {
                     if (una("e:${m.id}")) {
                         Registro.anotar("[${a.quien()}] Eden: entrego «${m.nombre}» con ${m.armas.firstOrNull { it.first == arma }?.second ?: arma} (el tipo de arma de su build).")
@@ -6527,7 +6532,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             is roidle.nucleo.PasoPiloto.ElegirArma -> {
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, a.build, s.nivelBaseActual, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build), a.mochila)
+                    roidle.nucleo.ArmaDeRecompensa.clases(roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build), a.mochila)
                 if (arma != null) una("ea:${paso.mision}", 60_000) {
                     Registro.anotar("[${a.quien()}] Prueba de clase: la entrego con ${paso.armas.firstOrNull { it.first == arma }?.second ?: arma}.")
                     s.misionV2("receber", paso.mision, arma)
@@ -6673,7 +6678,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             is roidle.nucleo.PasoPiloto.ElegirArma -> {
                 // El arma del tipo de su build; si ninguna lo es, la eliges tú (un aviso por misión).
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, a.build, s.nivelBaseActual, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build), a.mochila)
+                    roidle.nucleo.ArmaDeRecompensa.clases(roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build), a.mochila)
                 if (arma != null) {
                     val cual = paso.armas.firstOrNull { it.first == arma }?.second ?: "el arma $arma"
                     una("ea:${paso.mision}") {
@@ -6847,7 +6852,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             is roidle.nucleo.PasoPiloto.ElegirArma -> {
                 // El arma del tipo de su build; si ninguna lo es, la eliges tú (un aviso por misión).
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, a.build, s.nivelBaseActual, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build), a.mochila)
+                    roidle.nucleo.ArmaDeRecompensa.clases(roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build), a.mochila)
                 if (arma != null) {
                     val cual = paso.armas.firstOrNull { it.first == arma }?.second ?: "el arma $arma"
                     una("ea:${paso.mision}") {
@@ -7187,7 +7192,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 // El arma del tipo de su build (Eden, misiones de arma); si ninguna lo es, la eliges tú.
                 val nivel = Registro.parametro("Nivel base")?.toInt() ?: 1
                 val arma = roidle.nucleo.ArmaDeRecompensa.elegir(paso.armas, Autopiloto.build, nivel, Registro.datos,
-                    roidle.nucleo.ArmaDeRecompensa.clases(Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, Autopiloto.build), Registro.mochila)
+                    roidle.nucleo.ArmaDeRecompensa.clases(roidle.nucleo.DirectorDeEquipo.claseDe(Registro.clase), Autopiloto.build), Registro.mochila)
                 if (arma != null) {
                     val cual = paso.armas.firstOrNull { it.first == arma }?.second ?: "el arma $arma"
                     una("ea:${paso.mision}", 20_000) { Registro.anotar("«${nombre(paso.mision)}»: elijo $cual (el tipo de arma de su build)."); s.misionV2("receber", paso.mision, arma) }

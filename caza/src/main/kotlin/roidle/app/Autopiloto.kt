@@ -206,7 +206,8 @@ object Autopiloto {
         if (comps.isEmpty()) return null
         val grupo = miembrosDelGrupo(yo) ?: return null
         val principal = grupo.first()
-        val claseP = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        // La clase que cada uno tiene de verdad (v1.346), para lo que se farmea: lo que es solo para trascendidas, solo para ellas.
+        val claseP = roidle.nucleo.DirectorDeEquipo.claseDe(Registro.clase)
         fun evitados(c: org.json.JSONObject?) = c?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
         val lista = listOf(roidle.nucleo.PlanDeFarmeo.Integrante(principal.nombre, yo, claseP, build, Registro.mochila, lider = true,
             apoyo = !principal.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(claseP), tanque = principal.tanque,
@@ -218,7 +219,7 @@ object Autopiloto {
             buscaPiezas = buscaSusPiezas(principal.nombre))) +
             comps.mapNotNull { (a, pa, la) ->
                 val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
-                val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+                val clase = roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId)
                 val pocion = roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
                 roidle.nucleo.PlanDeFarmeo.Integrante(pa.nombre, la, clase, a.build, a.mochila,
                     apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
@@ -243,7 +244,7 @@ object Autopiloto {
         fun evitados(c: org.json.JSONObject?) = c?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
         val lista = grupo.mapNotNull { m ->
             val a = todas.firstOrNull { it.quien() == m.nombre } ?: return@mapNotNull null
-            val clase = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val clase = roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId)
             roidle.nucleo.PlanDeFarmeo.Integrante(m.nombre, a.luchador(d) ?: return@mapNotNull null, clase, a.build, a.mochila, lider = a === lider,
                 apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
                 habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocionDe(a, d), evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
@@ -926,7 +927,7 @@ object Autopiloto {
         val la = a.luchador(d) ?: return
         val cfgA = a.config
         val hab = a.habilidades(d).let { todas -> cfgA?.let { c -> todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(c) } } ?: todas }
-        planDe(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.build, a.mochila, a.parametro("Zeny") ?: 0,
+        planDe(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build, a.mochila, a.parametro("Zeny") ?: 0,
             cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(), pocionDe(a, d), cal, hab, a.spMax(), a.parametro("EXP base") ?: 0,
             a.claseId?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true, a.esApoyoPuro(), emptyList(), null, ahora)
             ?.let { precios[a.nombre.lowercase()] = it }
@@ -941,7 +942,7 @@ object Autopiloto {
         val cfgPropia = a.config
         if (cfgPropia == null || a.botLigado != true || a.nombre.isBlank() || a.nombre in planes) return
         val la = a.luchador(d) ?: return
-        val clasePropia = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        val clasePropia = roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId)
         val evitarPropio = roidle.nucleo.EditarConfig.evitadosDe(cfgPropia).toSet()
         val pc = Pociones.de(roidle.nucleo.EditarConfig.pocionesDe(cfgPropia,"pocoesHp").first,d)
         val todas = a.habilidades(d)
@@ -967,6 +968,9 @@ object Autopiloto {
         val evitar = cfg?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val cal = Registro.calibracion
         val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        // La que tiene de verdad, con la trascendida por su nombre (v1.346): con ella se decide el equipo (lo que es solo para
+        // trascendidas no entra para la clase normal); [clase], la base, sigue para la ruta y las tablas.
+        val claseEq = roidle.nucleo.DirectorDeEquipo.claseDe(Registro.clase)
         val zeny = Registro.parametro("Zeny") ?: 0
         val nuevas = ArrayList<Accion>()
 
@@ -1063,7 +1067,7 @@ object Autopiloto {
         // 1d) El plan a largo plazo de la principal (v1.272): lo que vale su zeny en EXP, con su ruta y lo que falta pagar.
         val nombreP = Registro.nombrePersonaje
         val precios = HashMap<String, roidle.nucleo.PlanALargoPlazo.Precio>()
-        val planP = planDe(nombreP, yo, clase, build, Registro.mochila, zeny, evitar, pocion0, cal, habRuta, Registro.spMax(), Registro.parametro("EXP base") ?: 0,
+        val planP = planDe(nombreP, yo, clase, claseEq, build, Registro.mochila, zeny, evitar, pocion0, cal, habRuta, Registro.spMax(), Registro.parametro("EXP base") ?: 0,
             Registro.clase?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true, roles[perfilPrincipal(yo).nombre]?.rol == roidle.nucleo.Rol.APOYO,
             recomendaciones, ruta.takeIf { progresionEquipo }, ahoraRuta)
         planP?.let { precios[nombreP.lowercase()] = it }
@@ -1086,7 +1090,7 @@ object Autopiloto {
         // Las piezas de la build que solo caen de monstruos (v1.185, con la progresión de equipo): en los mapas donde caen suman lo que
         // valen (media hora de la EXP de ese mapa por pieza, hasta 2 por hora), para ir a buscarlas cuando los mapas rinden parejo. Solo
         // de los monstruos que caza (los que ignora o los jefes no las sueltan para él).
-        val faltanQueCaen = if (!progresionEquipo) emptyList() else roidle.nucleo.EquipoDeBuild.revisar(build, yo.nivel, clase, Registro.mochila, d)
+        val faltanQueCaen = if (!progresionEquipo) emptyList() else roidle.nucleo.EquipoDeBuild.revisar(build, yo.nivel, claseEq, Registro.mochila, d)
             ?.lineas?.filter { it.estado == roidle.nucleo.EquipoDeBuild.Estado.CAE }.orEmpty()
         fun piezasPorHora(m: String, abates: Double): List<Pair<String, Double>> {
             if (faltanQueCaen.isEmpty()) return emptyList()
@@ -1132,7 +1136,7 @@ object Autopiloto {
         for ((a, pa, la) in comps) {
             val cfgA = a.config
             val hab = a.habilidades(d).let { todas -> cfgA?.let { c -> todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(c) } } ?: todas }
-            planDe(a.nombre, la, pa.clase, a.build, a.mochila, a.parametro("Zeny") ?: 0, cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(),
+            planDe(a.nombre, la, pa.clase, roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build, a.mochila, a.parametro("Zeny") ?: 0, cfgA?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet(),
                 pocionDe(a, d), cal, hab, a.spMax(), a.parametro("EXP base") ?: 0, a.claseId?.let { c -> roidle.nucleo.Trascendidas.CLASES.containsKey(c) } == true,
                 a.esApoyoPuro() || roles[pa.nombre]?.rol == roidle.nucleo.Rol.APOYO, emptyList(), null, ahoraRuta)?.let { precios[a.nombre.lowercase()] = it }
         }
@@ -1220,7 +1224,7 @@ object Autopiloto {
         // 3) Equipo: probado en tus mejores mapas de hoy.
         val mejoresMapas = rends.take(6).map { it.mapa }.ifEmpty { listOfNotNull(mapa.ifBlank { null }) }
         val preferidas = roidle.nucleo.LecturaCombate.armasPreferidas(build,false)
-        val recs = AsesorDeEquipo.recomendar(yo, Registro.mochila, d, cat, clase, null, zeny, reserva, mejoresMapas, evitar, pocion, cal, topeHoras, descartadas,
+        val recs = AsesorDeEquipo.recomendar(yo, Registro.mochila, d, cat, claseEq, null, zeny, reserva, mejoresMapas, evitar, pocion, cal, topeHoras, descartadas,
             habilidades = Registro.habilidades(), spMax = Registro.spMax(), armasPreferidas = preferidas)
         recomendaciones = recs
         val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
@@ -1240,7 +1244,7 @@ object Autopiloto {
             fun curarDe(skills: List<roidle.nucleo.SkillDelBot>) = skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0
             fun necesidad(quien: String, nivel: Int, enMapa: String) = if (nivel <= 0 || enMapa.isBlank()) null
                 else miembrosGrupo?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(enMapa, it, quien, nivel, d, cat, cal, evitar) }
-            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,clase,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
+            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,claseEq,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
                 recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
                 nivelCurar = curarDe(Registro.skills), necesidadDeCura = necesidad(perfilPrincipal(yo).nombre, curarDe(Registro.skills), mapa),
@@ -1250,7 +1254,7 @@ object Autopiloto {
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val todas = a.habilidades(d)
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
-                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] },a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
+                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId),a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
                     recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes, guardarPesos = true,
                     fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
@@ -1259,14 +1263,14 @@ object Autopiloto {
             // El equipo según el mapa (v1.236): lo de la mochila que en su mapa rinde más que lo puesto (lo pone el servicio). El que solo
             // apoya no (el motor no mide sus curas).
             if (cfg != null && Registro.bot?.ligado == true && roles[nombre]?.rol != roidle.nucleo.Rol.APOYO)
-                elegirPorMapa(nombre, yo, clase, Registro.mochila, mapa, Registro.misiones, evitar, pocion, cal, Registro.habilidadesConfiguradas(),
+                elegirPorMapa(nombre, yo, claseEq, Registro.mochila, mapa, Registro.misiones, evitar, pocion, cal, Registro.habilidadesConfiguradas(),
                     Registro.spMax(), recibeGolpes(nombre))
             else equipoDelMapa.remove(nombre)
             for ((a,_,la) in comps) {
                 if (a.config == null || a.botLigado != true || a.esApoyoPuro()) { equipoDelMapa.remove(a.nombre); continue }
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
-                elegirPorMapa(a.nombre, la, a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, a.mochila, a.mapa, a.misiones,
+                elegirPorMapa(a.nombre, la, roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.mochila, a.mapa, a.misiones,
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
             }
             // Quien juega por su cuenta (v1.269), el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba de clase) y todos sin el
@@ -1378,14 +1382,14 @@ object Autopiloto {
      * poción, habilidades o la progresión de equipo, o cada 30 min; lo que vale el zeny, en cada vuelta. null para el que solo apoya, en el 99
      * o sin ruta. Si algo falla al calcularlo (v1.273), null también: ese personaje sigue con la tasa de antes y la vuelta no se pierde.
      */
-    private fun planDe(nombre: String, yo: roidle.nucleo.Luchador, clase: String?, build: roidle.nucleo.Build?, mochila: List<roidle.nucleo.EnMochila>,
+    private fun planDe(nombre: String, yo: roidle.nucleo.Luchador, clase: String?, claseEq: String?, build: roidle.nucleo.Build?, mochila: List<roidle.nucleo.EnMochila>,
                        zeny: Long, evitar: Set<Int>, pocion: roidle.nucleo.Pocion, cal: Double, hab: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int,
                        expAhora: Long, trans: Boolean, apoyo: Boolean, recs: List<AsesorDeEquipo.Recomendacion>, rutaHecha: PlanificadorDeRuta.Ruta?,
                        ahora: Long): roidle.nucleo.PlanALargoPlazo.Precio? {
         val clave = nombre.lowercase()
         if (apoyo || yo.nivel >= 99) { basesDelPlan.remove(clave); return null }
         return try {
-            planDeSinCuidar(clave, nombre, yo, clase, build, mochila, zeny, evitar, pocion, cal, hab, spMax, expAhora, trans, recs, rutaHecha, ahora)
+            planDeSinCuidar(clave, nombre, yo, clase, claseEq, build, mochila, zeny, evitar, pocion, cal, hab, spMax, expAhora, trans, recs, rutaHecha, ahora)
                 .also { erroresDelPlan.remove(clave) }
         } catch (e: Exception) {
             basesDelPlan.remove(clave)
@@ -1396,7 +1400,7 @@ object Autopiloto {
         }
     }
 
-    private fun planDeSinCuidar(clave: String, nombre: String, yo: roidle.nucleo.Luchador, clase: String?, build: roidle.nucleo.Build?,
+    private fun planDeSinCuidar(clave: String, nombre: String, yo: roidle.nucleo.Luchador, clase: String?, claseEq: String?, build: roidle.nucleo.Build?,
                                 mochila: List<roidle.nucleo.EnMochila>, zeny: Long, evitar: Set<Int>, pocion: roidle.nucleo.Pocion, cal: Double,
                                 hab: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int, expAhora: Long, trans: Boolean,
                                 recs: List<AsesorDeEquipo.Recomendacion>, rutaHecha: PlanificadorDeRuta.Ruta?,
@@ -1413,7 +1417,7 @@ object Autopiloto {
             val mapas = PlanificadorDeRuta.mapasPara(yo.nivel, d, cat)
             val ahoraRinde = roidle.nucleo.PlanALargoPlazo.mejor(yo, mapas, d, cat, evitar, pocion, cal, hab, spMax)
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> limiteDeRefino?.invoke(nombre, p.itemId) ?: roidle.nucleo.CartasQuePierden.limite(p) }
-            val inv = roidle.nucleo.PlanALargoPlazo.inversiones(yo, mapas, build, clase, mochila, d, cat, evitar, pocion, cal, hab, spMax,
+            val inv = roidle.nucleo.PlanALargoPlazo.inversiones(yo, mapas, build, claseEq, mochila, d, cat, evitar, pocion, cal, hab, spMax,
                 recomendaciones = recs, limiteRefino = limite, progresion = progresionEquipo)
             BaseDelPlan(firma, ahora, roidle.nucleo.PlanALargoPlazo.tramos(r), inv, ahoraRinde?.expHora ?: 0.0, ahoraRinde?.zenyHora ?: 0.0)
                 .also { basesDelPlan[clave] = it }

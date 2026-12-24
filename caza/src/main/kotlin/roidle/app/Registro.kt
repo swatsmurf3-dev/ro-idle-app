@@ -789,7 +789,8 @@ object Registro {
         progresionCache[x.nombre]?.let { (cuando, k, l) -> if (k == clave && System.currentTimeMillis() - cuando < 5_000) return l }
         val l = ArrayList<Pair<String, String>>()
         val nombre = x.nombre
-        val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+        // La clase que tiene de verdad (v1.346): con ella se revisa el equipo (lo que es solo para trascendidas).
+        val clase = roidle.nucleo.DirectorDeEquipo.claseDe(x.claseId)
         val nivel = x.nivel?.toInt() ?: 0
         val s = Caza.sesionDe(nombre)
         // La clase: lo que dice el cambio de clase; con la 2ª clase, cuándo renace.
@@ -995,7 +996,7 @@ object Registro {
             // rinde más que lo puesto se lo pone el bot al caer, antes de ir a la tienda.
             if (suBuild == null) {
                 if (roidle.nucleo.Runas.buenas(o.runas) && leSirve) return "runas buenas y se lo puede poner"
-                if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.claseValida(equipo, c, 99) }) && !sobra) return "equipo de su clase"
+                if (Autopiloto.progresionEquipo && (clases.isEmpty() || clases.any { c -> roidle.nucleo.DirectorDeEquipo.algunaVez(equipo, c) }) && !sobra) return "equipo de su clase"
             }
         }
         // Lo que se marque en «Reglas de venta».

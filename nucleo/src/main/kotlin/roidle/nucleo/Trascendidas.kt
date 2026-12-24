@@ -23,6 +23,15 @@ object Trascendidas {
     /** La clase base de [clase] (ella misma si no es trascendida). */
     fun base(clase: String): String = BASE[clase] ?: clase
 
+    /** ¿[clase] es una trascendida (por su nombre: «Sniper», «Archer_High», «Novice_High»)? */
+    fun es(clase: String): Boolean = clase in BASE
+
+    /**
+     * ¿[clase] es trascendida o lo será al renacer? Las que no tienen trascendida en el juego (Superprincipiante, Pistolero, Ninja,
+     * Taekwon, Maestro de Taekwon y Vinculador de Almas) no: una pieza solo para trascendidas nunca les sirve.
+     */
+    fun renace(clase: String): Boolean = clase in BASE || clase in BASE.values
+
     /** La clase real del número [job] del juego (con las trascendidas por su nombre): la que usa el cambio de clase. */
     fun nombre(job: Int): String? = CLASES[job] ?: SeguirBuild.CLASES[job]
 

@@ -193,7 +193,7 @@ object PlanDeFarmeo {
     /** Las clases del Sacerdote: siempre acompaña a alguien, aunque también ataque. */
     val SACERDOTES = setOf("Acolyte", "Priest", "High Priest")
 
-    fun esSacerdote(clase: String?): Boolean = clase in SACERDOTES
+    fun esSacerdote(clase: String?): Boolean = clase != null && Trascendidas.base(clase) in SACERDOTES
 
     /** «Una cada 3,5 h» o «una cada 40 min». */
     fun cada(porHora: Double): String {

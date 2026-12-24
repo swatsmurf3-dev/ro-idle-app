@@ -13,10 +13,11 @@ object Sobrante {
      * nivel (el nivel lo alcanza). Sin saber sus clases (o un Aprendiz sin build: no se sabe a qué clase va), sin dato de qué
      * clases la usan o si no es equipo: sí (se guarda como antes). Una pieza que ninguna de sus clases usa es peso muerto aunque
      * traiga runas buenas: las runas no se pasan a otra pieza (solo se resortean en la misma) y la app no usa el almacén de la
-     * Kafra para dársela a otro personaje.
+     * Kafra para dársela a otro personaje. Lo que es solo para clases trascendidas (v1.346) le sirve a la clase normal: se lo pone
+     * al renacer ([DirectorDeEquipo.algunaVez]); hasta entonces se guarda, pero no se lo pone.
      */
     fun leSirve(e: DatosDelJuego.Equipo?, clases: Collection<String>): Boolean =
-        e == null || clases.isEmpty() || clases.all { it == "Novice" } || e.clases.isEmpty() || clases.any { DirectorDeEquipo.claseValida(e, it, 99) }
+        e == null || clases.isEmpty() || clases.all { it == "Novice" } || e.clases.isEmpty() || clases.any { DirectorDeEquipo.algunaVez(e, it) }
 
     /** Lo de la última build vista (por identidad: el hash de la build entera es caro): sus piezas y cómo pega. */
     @Volatile private var ultima: Triple<Build, Set<Int>, Pair<Boolean, Boolean>>? = null
@@ -54,7 +55,7 @@ object Sobrante {
             if (mochila.count { it.indice != o.indice && it.itemId == o.itemId && it.cantidad > 0 } < maxOf(1, pide)) return false
             return cuentas.all { v -> copiaQueSobra(o, e, puestos, v) { Runas.valor(it.runas, perfil) } }
         }
-        fun sirveDespues(x: EnMochila) = datos.objeto(x.itemId)?.equipo?.let { eq -> clases.all { c -> DirectorDeEquipo.claseValida(eq, c, 99) } } ?: false
+        fun sirveDespues(x: EnMochila) = datos.objeto(x.itemId)?.equipo?.let { eq -> clases.all { c -> DirectorDeEquipo.algunaVez(eq, c) } } ?: false
         // Accesorio: va en cualquiera de las dos; se compara con el que menos rinde (con una libre, se pondría ahí).
         val acc = puestos.filter { it.puesto.toInt() and 136 != 0 }
         val ocupan = puestos.filter { it.puesto.toInt() and e.donde != 0 }

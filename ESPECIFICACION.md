@@ -13845,3 +13845,104 @@ también si hay pociónes para moverse más rápido sería de mucha ayuda».
 - `PocionesSegunElJuegoV345Test` (núcleo, 6): el Monje y el Campeón, la de Despertar y nunca la Berserk; el Sacerdote, solo la de Concentración; lo que se
   lee del juego; la que no puede tomar no se elige; la línea del informe; y en la sesión, que no toma la que el juego dijo que no y sigue con la otra.
 - `PocionesYCartasV342Test` (caza): la que no puede tomar no la compra más, no va por ella y la vende.
+
+## Quién se pone qué: lo que el juego deja solo a las clases trascendidas (v1.346, 24-dic-2026)
+
+Angel, con una captura de GrinSluner (Cazador, nivel 91): «Equipo: me pongo Malla Mejorada — Malla Mejorada [1] (runas: recuperación de SP +54 %
+(Legendaria) · ATQ +1 (Común)): la tienes en la mochila y rinde más que Uniforme del Edén IV; me la pongo (no es de la build)» y, en rojo, «El
+servidor no dejó ponerse el objeto 2390». «Revisa a fondo que no haya conflictos con los objetos que pueden ponerse las clases». Y después: «No sé
+si sea la malla, no dice nombre, salen como numeros».
+
+### Qué pasaba
+
+- **El 2390 es la Malla Mejorada [1], y en el juego es solo para clases trascendidas**: Arquero T., Francotirador, Ministril y Gitana. La tabla de
+  objetos del motor del juego dice de cada pieza qué trabajos la usan (`jobs`: Archer, Hunter, BardDancer) y a quiénes de esos trabajos les toca
+  (`classes`): con «Upper» y nada más, solo a las trascendidas. La app copiaba los trabajos una sola vez, al agregar el objeto, y esa segunda marca no
+  la leía.
+- **Son 90 piezas** (el Ala de Ixion, el Hacha gigante, lo de Valquiria, las Botas de Cuero Negro, lo de Diabolus, lo de Orleans…):
+  - a **65** la app las daba por buenas para la clase normal: se las quería poner (el servidor contesta que no), las contaba entre el equipo de
+    cada mapa y, si su build las pedía, las farmeaba para quien todavía no puede usarlas;
+  - a **25**, que la wiki agregó con los nombres de las trascendidas («Lord_Knight», «Sniper»), **no se las ponía nadie**: la app trata a la
+    trascendida como su clase base (el Francotirador pregunta como Cazador) y «Hunter» no estaba en la lista.
+- **El aviso decía el número** porque se armaba sin mirar los datos del juego.
+- **Insistía**: la misma pieza a los 2 minutos y, tras 3 intentos, cada hora, para siempre.
+- **El asesor de compras usaba otra regla** (el nombre de la clase tal cual en la lista): al Bardo, a la Bailarina, al Superprincipiante, al Maestro de
+  Taekwon y al Vinculador de Almas, que el juego anota «BardDancer», «SuperNovice», «StarGladiator» y «SoulLinker», no les encontraba ninguna pieza.
+- **Las guías que vinieron de la wiki** pedían piezas que su clase no puede ponerse: el Manto para el Hechicero, el Sabio, el Cazador, el Sacerdote y
+  el Monje; la Celada con gemas para el Hechicero y el Sabio; el Yelmo para el Herrero y el Alquimista; la Ropa de Ladrón para el Monje y el Taekwon; el
+  Gladius y el Báculo de Arco para el Superprincipiante… (28 piezas en 19 guías). La revisión del equipo ya las saltaba, pero seguían en la guía: no
+  se vendían «porque la build las pide» y salían entre lo que falta.
+
+### Lo que se revisó
+
+Las 845 piezas de equipo de la app, una por una, contra la tabla de objetos del motor (la del servidor), contra la lista de clases de la wiki del juego
+y contra el archivo con que el cliente arma su filtro «por clase»:
+
+| Qué | Distintas |
+|---|---|
+| Trabajos que la usan | 42 (las listas con nombres de trascendidas) |
+| Solo para trascendidas | 90 sin marcar |
+| Dónde va | 1: el Yelmo de Diabolus ocupa arriba, medio y abajo (estaba solo arriba) |
+| Nivel mínimo, género, encajes, tipo y nivel de arma, ataque, defensa | 0 |
+| Refinable | 2, a propósito (los Sombreros del Edén I y II) |
+
+- Las tres fuentes del juego dicen lo mismo entre sí. Con la regla nueva, lo que la app deja a cada una de las 46 clases es lo que deja el juego: 0
+  diferencias en 666 piezas contra la wiki y en 773 contra el filtro del cliente (antes, 90 contra cada una: las 65 que daba de más y las 25 que no
+  le daba a nadie).
+- Las piezas con género son 44: los instrumentos (Bardo) y los látigos (Bailarina). Ninguna otra.
+- Las builds calculadas con el motor y sus partes trascendidas no pedían nada que su clase no pueda ponerse.
+
+### Cómo queda
+
+- **Los datos.** Cada pieza de `juego.json` lleva, al final de su equipo, a quiénes les toca: 1, solo trascendidas (2, solo normales: hoy el juego no
+  trae ninguna). `herramientas/datos-del-motor.py` lo deja como diga el motor en cada adaptación, junto con los trabajos, el nivel, el género y el
+  lugar, y dice cuántas cambiaron. `herramientas/wiki-oficial.py` agrega los objetos nuevos con los trabajos y esa marca, no con los nombres de las
+  trascendidas.
+- **La regla, una sola** (`DirectorDeEquipo.claseValida`), con la clase que el personaje tiene de verdad (`DirectorDeEquipo.claseDe`): el Cazador no
+  entra en lo de trascendidas y el Francotirador sí. La usan ponerse lo de la mochila, la revisión de la build, lo que rinde más fuera de la build, el
+  plan de compras, la forja, el equipo según el mapa, el farmeo de piezas, el arma de las recompensas, el encaje de cartas y el asesor de compras.
+- **Guardar y vender** (`DirectorDeEquipo.algunaVez`): lo de trascendidas cuenta como «de su clase» para quien va a renacer (la malla del Cazador le
+  servirá de Francotirador) y no para quien no renace (Ninja, Pistolero, Taekwon, Maestro de Taekwon, Vinculador de Almas, Superprincipiante). Las
+  reglas de venta no cambian.
+- **Las guías** se limpian al cargarse (`DirectorDeEquipo.sinLoAjeno`): fuera lo que nadie de su camino podrá ponerse nunca; lo de cuando renazca se
+  queda (el Ala de Ixion del Cazador). Si la pieza de una ranura no le sirve a nadie, pasa a ser su primera alternativa que sí.
+- **El aviso**: «El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas).» Dice el nombre y, si los datos lo saben, el motivo (no
+  es para su clase, pide nivel N); si el servidor contesta que es por el nivel, «(le falta nivel)».
+- **No insiste**: lo que el servidor rechazó no se vuelve a pedir en un día (`Sesion.rechazadoAlPonerse`). Se olvida si después se lo pone o si
+  cambia de clase.
+- **En Builds**, al abrir una pieza: «SOLO CLASES TRASCENDIDAS».
+- **Los avisos del refinado**, que también salían con números («Refino servidor: #2390 índice 2 +4 · material #985 3/1…»), dicen la pieza y el
+  material por su nombre: «Refino servidor: Malla Mejorada índice 2 +4 · material Elunium 3/1…».
+
+### Comprobado
+
+- **Con el código y los datos de antes** (`main`) las seis comprobaciones fallan: al Cazador de nivel 91 con el Uniforme del Edén IV puesto y la malla
+  con esas runas en la mochila se le propone ponérsela, con el mismo texto de la captura; la malla le «vale» al Cazador; hay listas con nombres de
+  trascendidas; el asesor no le encuentra instrumento al Bardo; el Yelmo de Diabolus va solo arriba; y las guías piden piezas ajenas. Con esta
+  versión pasan.
+- `QuienSePoneQueV346Test` (9): la malla (el Cazador no, el Francotirador sí); la clase con que se decide el equipo y la firma del plan, que no
+  cambia al renacer; ninguna lista con nombres de trascendidas y las 25 que venían así ya tienen quién se las ponga; el Bardo y la Bailarina, cada uno
+  con lo suyo, y el asesor de compras; lo que se guarda para cuando renazca y lo que no guarda el que no renace; el caso de la captura; el texto del
+  aviso; ninguna guía pide lo que nadie de su camino podrá ponerse; la limpieza de una guía.
+- `RechazoAlPonerseV346Test` (7), con la sesión entera y los paquetes del servidor: el aviso con el nombre y el motivo; recordado un día, y solo esa
+  pieza; olvidado al ponérsela y al cambiar de clase; «le falta nivel»; la respuesta de antes (0x08d0) y sin los datos del juego (el número, como
+  antes); los avisos del refinado.
+- Las tres herramientas, corridas otra vez sobre la misma copia del juego, dejan `juego.json`, el catálogo, las armas de referencia y los tiers
+  idénticos.
+- **Los tiers de las builds se recalcularon** (`gradle -p nucleo tiersDeBuilds`, 22 minutos). Cambió de verdad una sola build, «Superprincipiante —
+  Mago (INT)»: su guía llevaba el Báculo de Arco, que el Superprincipiante no puede ponerse, y con él se le quitaba la daga de su build oficial del
+  nivel 1 al 40, así que en la medición iba esos niveles a manos vacías. Con la daga, sola baja de 2.268 a 2.256 horas y su etapa del 10 al 48 pasa
+  de B a SSS: ahora es la más rápida de esa etapa. Como los puntos de cada etapa se miden contra la mejor, **la letra de la etapa 10–48 baja en 43
+  builds** sin que ninguna cace distinto («Caballero — AGI», de SSS a A; «Superprincipiante — AGI/STR», de SSS a S). Las etapas 49–79 y 80–99 no
+  cambian. En Sola, En pareja y En grupo cambia una letra: «Pistolero — Gatling Fever» en pareja, de A a B con los mismos 45 puntos. Entre las
+  mejores combinaciones, la primera pareja pasa a ser «Monje — Combo» con «Superprincipiante — Mago» (432,0 h; antes iba segunda con 432,3 h).
+- Núcleo: 1.681 pruebas; caza: 32; app: 147. Todas pasan.
+
+### Lo que queda para Angel
+
+- **Lo de trascendidas que cae antes de renacer.** Sigue las reglas de venta de siempre: con build elegida, lo que no es de la build se vende (salvo lo
+  que guarden «Raros» o «Equipo sin build»). La Malla Mejorada de GrinSluner le rendiría más que el Uniforme del Edén IV cuando sea Francotirador,
+  pero no es de su build: se vende. Si lo pides, la app guarda lo que es solo para trascendidas y le rendiría más al renacer.
+- **La letra de la etapa 10–48 en la Guía de builds** bajó en 43 builds por el reescalado de arriba. Es lo que da la medición con el equipo que cada
+  build puede ponerse; si prefieres que una sola build muy rápida en una etapa no mueva las letras de las demás, se puede medir contra otra referencia.
+- En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y la app no insista.

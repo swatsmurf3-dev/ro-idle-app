@@ -335,9 +335,14 @@ object AsesorDeEquipo {
         val deltaZeny: Double get() = despues.zenyHora - antes.zenyHora
     }
 
-    /** Quién puede usarla: su clase en la lista (si la lista viene), nivel y género. */
+    /**
+     * Quién puede usarla: su clase (si la lista viene y se sabe su clase), nivel y género. La clase, con la regla de siempre
+     * ([DirectorDeEquipo.claseValida], v1.346): antes se buscaba tal cual en la lista y al Bardo, la Bailarina, el Superprincipiante, el
+     * Maestro de Taekwon y el Vinculador de Almas (que el juego anota «BardDancer», «SuperNovice»…) no les encontraba ninguna pieza; y lo
+     * que es solo para clases trascendidas se le ofrecía a la normal.
+     */
     fun puedeUsar(e: DatosDelJuego.Equipo, clase: String?, nivel: Int, genero: String?): Boolean =
-        (e.clases.isEmpty() || clase == null || clase in e.clases) && e.nivelMinimo <= nivel &&
+        (e.clases.isEmpty() || clase == null || DirectorDeEquipo.claseValida(e, clase, nivel)) && e.nivelMinimo <= nivel &&
             (e.genero.isEmpty() || genero == null || e.genero == genero)
 
     /**

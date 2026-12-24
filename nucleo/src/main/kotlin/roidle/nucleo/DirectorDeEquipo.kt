@@ -94,19 +94,105 @@ object DirectorDeEquipo {
     /** Consumibles esenciales pueden usar parte de la reserva de equipo, pero nunca todo el saldo. */
     fun reservaOperativa(zeny: Long): Long = zeny.coerceAtLeast(0) / 10
     fun firma(nombre: String, nivel: Int, clase: String?, build: Build?, mapa: String, mochila: List<EnMochila>): String =
-        listOf(nombre, nivel, clase, build?.id, mapa, mochila.filter { it.equipado }.sortedBy { it.indice }
+        listOf(nombre, nivel, clase?.let { Trascendidas.base(it) }, build?.id, mapa, mochila.filter { it.equipado }.sortedBy { it.indice }
             .joinToString(";") { "${it.indice}:${it.itemId}:${it.puesto}:${it.refino}:${it.cartas.joinToString(",")}" }).joinToString("|")
-    fun claseValida(e: DatosDelJuego.Equipo, clase: String?, nivel: Int): Boolean {
-        if (clase == null || e.clases.isEmpty() || e.nivelMinimo > nivel) return false
-        val equivalente = when (clase) {
+
+    /**
+     * La clase con la que se decide el equipo del número [job] del juego (v1.346): la que tiene de verdad, con las trascendidas por su
+     * nombre («Sniper», no «Hunter»). Es la que hay que darle a [claseValida] y a todo lo que decide qué se pone, compra o farmea
+     * ([EquipoDeBuild.revisar], [DeLaMochila.siguiente], [evaluar], [EquipoDelMapa.candidatas]…): con la clase base una trascendida
+     * cuenta como normal, y lo que es solo para trascendidas no entra.
+     */
+    fun claseDe(job: Int?): String? = job?.let { Trascendidas.nombre(it) }
+
+    /**
+     * El trabajo y el género: [clase] (o su clase base, si es trascendida) está entre los trabajos de la pieza. La lista trae los
+     * trabajos como el motor («Hunter», «BardDancer»); si trajera la clase tal cual («Sniper»), también vale. El género solo separa
+     * los instrumentos (Bardo) de los látigos (Bailarina): el juego no tiene otra pieza con género.
+     */
+    private fun deSuTrabajo(e: DatosDelJuego.Equipo, clase: String): Boolean {
+        if (e.clases.isEmpty()) return false
+        val base = Trascendidas.base(clase)
+        val equivalente = when (base) {
             "Bard", "Dancer" -> "BardDancer"
             "Supernovice" -> "SuperNovice"
             "Star_Gladiator" -> "StarGladiator"
             "Soul_Linker" -> "SoulLinker"
-            else -> clase
+            else -> base
         }
-        if (clase !in e.clases && equivalente !in e.clases) return false
-        return e.genero.isEmpty() || (clase == "Bard" && e.genero == "M") || (clase == "Dancer" && e.genero == "F")
+        if (clase !in e.clases && base !in e.clases && equivalente !in e.clases) return false
+        return e.genero.isEmpty() || (base == "Bard" && e.genero == "M") || (base == "Dancer" && e.genero == "F")
+    }
+
+    /**
+     * ¿[clase] se la puede poner ahora, con [nivel]? Como lo decide el servidor: su trabajo, su nivel, el género y, desde la v1.346, si
+     * la pieza es solo para las clases trascendidas (o solo para las normales). [clase] es la que tiene de verdad ([claseDe]); con el
+     * nombre de la clase base cuenta como normal. Antes la app no sabía de esa marca y trataba a la trascendida como su clase base:
+     * a un Cazador le ponía la Malla Mejorada del Francotirador y el servidor contestaba «no dejó ponerse».
+     */
+    fun claseValida(e: DatosDelJuego.Equipo, clase: String?, nivel: Int): Boolean {
+        if (clase == null || e.nivelMinimo > nivel || !deSuTrabajo(e, clase)) return false
+        return if (Trascendidas.es(clase)) !e.soloNormales else !e.soloTrascendidas
+    }
+
+    /**
+     * ¿[clase] se la podrá poner alguna vez? (v1.346) Para guardar, vender y contar lo puesto, no para ponérsela: a cualquier nivel
+     * (el nivel lo alcanza) y contando con que renace. Lo que es solo para trascendidas le sirve a la clase normal cuando renazca
+     * (al renacer el equipo va a la mochila), salvo a las que no tienen trascendida; lo que fuera solo para normales no le sirve
+     * a la que ya renació.
+     */
+    fun algunaVez(e: DatosDelJuego.Equipo, clase: String?): Boolean {
+        if (clase == null || !deSuTrabajo(e, clase)) return false
+        if (Trascendidas.es(clase)) return !e.soloNormales
+        return !e.soloTrascendidas || Trascendidas.renace(clase)
+    }
+
+    /**
+     * [b] sin las piezas que nadie de su camino podrá ponerse nunca (v1.346). Las guías que vinieron de la wiki traían el Manto para
+     * el Hechicero, el Sabio, el Cazador, el Sacerdote y el Monje, la Celada con gemas para el Hechicero y el Sabio, el Yelmo para el
+     * Herrero y el Alquimista, la Ropa de Ladrón para el Monje y el Taekwon, el Gladius para el Superprincipiante… (28 piezas en 19 guías). La
+     * revisión del equipo ya las saltaba (el servidor no deja ponérselas), pero seguían en la guía: salían en su pantalla y entre lo que
+     * falta, y no se vendían «porque la build las pide». Lo que es solo para trascendidas se queda si alguien de su camino renace (el
+     * Ala de Ixion del Cazador: para cuando sea Francotirador). En el equipo completo, si la pieza de una ranura no le sirve a nadie,
+     * pasa a ser su primera alternativa que sí; sin ninguna, la ranura queda libre para lo que rinda más.
+     */
+    fun sinLoAjeno(b: Build, objeto: (Int) -> DatosDelJuego.Objeto?): Build {
+        fun cabe(id: Int): Boolean {
+            val e = objeto(id)?.equipo ?: return true
+            return e.clases.isEmpty() || b.camino.any { algunaVez(e, it) }
+        }
+        val equipo = b.equipo.mapNotNull { f ->
+            if (f.objetos.all(::cabe)) f else f.objetos.filter(::cabe).takeIf { it.isNotEmpty() }?.let { f.copy(objetos = it) }
+        }
+        val completo = b.equipoCompleto.map { f ->
+            if (f.piezas.all { p -> p.todas.all(::cabe) }) f
+            else f.copy(piezas = f.piezas.mapNotNull { p ->
+                val sirven = p.todas.filter(::cabe)
+                if (sirven.isEmpty()) null else p.copy(item = sirven.first(), alternativas = sirven.drop(1))
+            })
+        }
+        return if (equipo == b.equipo && completo == b.equipoCompleto) b else b.copy(equipo = equipo, equipoCompleto = completo)
+    }
+
+    /** Por qué [clase] no se la puede poner con [nivel], para decirlo; null si los datos dicen que sí puede (o no traen sus clases). */
+    fun porQueNo(e: DatosDelJuego.Equipo, clase: String?, nivel: Int): String? = when {
+        clase == null || e.clases.isEmpty() -> null
+        !deSuTrabajo(e, clase) -> "no es para su clase"
+        e.soloTrascendidas && !Trascendidas.es(clase) -> "es solo para clases trascendidas"
+        e.soloNormales && Trascendidas.es(clase) -> "no es para clases trascendidas"
+        e.nivelMinimo > nivel -> "pide nivel ${e.nivelMinimo}"
+        else -> null
+    }
+
+    /**
+     * Lo que se dice cuando el servidor no deja ponerse [itemId] (v1.346): con el nombre de la pieza (antes salía su número: «el objeto
+     * 2390») y, si los datos del juego lo saben, el motivo. [porNivel]: el servidor contestó que es por el nivel (su respuesta 2).
+     */
+    fun avisoDeRechazo(itemId: Int?, datos: DatosDelJuego?, clase: String?, nivel: Int, porNivel: Boolean = false): String {
+        val o = itemId?.let { datos?.objeto(it) }
+        val nombre = o?.nombre?.takeIf { it.isNotBlank() } ?: itemId?.let { "el objeto $it" } ?: "ese objeto"
+        val motivo = o?.equipo?.let { porQueNo(it, clase, nivel) } ?: "le falta nivel".takeIf { porNivel }
+        return "El servidor no dejó ponerse $nombre" + (motivo?.let { " ($it)" } ?: "") + "."
     }
     private val ranuras = setOf(1,2,4,16,32,34,64,256,512)
     /**
