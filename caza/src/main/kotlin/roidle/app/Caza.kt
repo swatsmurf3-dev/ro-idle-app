@@ -5390,17 +5390,20 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val ahora = System.currentTimeMillis()
         val d = Registro.datos
         val precios = Registro.tiendaDelMandado()?.items.orEmpty()
-        fun elegir(nombre: String, mapa: String, clase: Int?, apoya: Boolean, luchador: () -> roidle.nucleo.Luchador?,
+        fun elegir(s: Sesion, nombre: String, mapa: String, clase: Int?, apoya: Boolean, luchador: () -> roidle.nucleo.Luchador?,
                    medir: (roidle.nucleo.Luchador) -> roidle.nucleo.Rendimiento?): roidle.nucleo.PocionesDeVelocidad.Eleccion? {
             val k = nombre.trim().lowercase()
             if (k.isEmpty()) return null
             if (apoya || !haceSolo("velocidad", nombre)) { Registro.velocidades.remove(k); velocidadCalculada.remove(k); return null }
+            // La que el juego dijo que no puede tomar (v1.345) no cuenta más: se elige otra vez en su mapa y, hasta entonces, no compra ninguna.
+            val noSirven = s.velocidadQueNoSirve
+            if (Registro.quitarVelocidadQueNoPuede(nombre, noSirven)) velocidadCalculada.remove(k)
             val antes = velocidadCalculada[k]
             if (Registro.esMapaDeCaza(mapa) != true) return antes?.third
             val l = luchador() ?: return antes?.third
-            val clave = listOf<Any?>(mapa.substringBefore('@'), l.nivel, l.armaTipo, l.clase)
+            val clave = listOf<Any?>(mapa.substringBefore('@'), l.nivel, l.armaTipo, l.clase, noSirven)
             if (antes != null && antes.first == clave && ahora - antes.second in 0L until 600_000L) return antes.third
-            val e = roidle.nucleo.PocionesDeVelocidad.elegir(l, roidle.nucleo.AjustesDelJuego.clase(clase), Autopiloto.precioZenyDe(nombre), { precios[it] }, medir)
+            val e = roidle.nucleo.PocionesDeVelocidad.elegir(l, roidle.nucleo.AjustesDelJuego.clase(clase), Autopiloto.precioZenyDe(nombre), { precios[it] }, noSirven, medir)
             velocidadCalculada[k] = Triple(clave, ahora, e)
             if (e != null) Registro.velocidades[k] = e else Registro.velocidades.remove(k)
             if (e?.comprar?.id != antes?.third?.comprar?.id) Registro.anotar("[$nombre] Velocidad: " +
@@ -5408,10 +5411,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             return e
         }
         sesion?.let { s ->
-            s.velocidad = if (ranurasExternas != null) null else elegir(Registro.nombrePersonaje, Registro.mapaActual, Registro.clase,
+            s.velocidad = if (ranurasExternas != null) null else elegir(s, Registro.nombrePersonaje, Registro.mapaActual, Registro.clase,
                 Autopiloto.roles[Registro.nombrePersonaje]?.rol == roidle.nucleo.Rol.APOYO, { Registro.luchador() }, { Registro.rendimientoCon(it) })
         }
-        companeros.forEach { c -> c.sesion.velocidad = elegir(c.a.nombre, c.a.mapa, c.a.claseId, c.a.esApoyoPuro(), { c.a.luchador(d) }, { c.a.rendimientoCon(it, d) }) }
+        companeros.forEach { c -> c.sesion.velocidad = elegir(c.sesion, c.a.nombre, c.a.mapa, c.a.claseId, c.a.esApoyoPuro(), { c.a.luchador(d) }, { c.a.rendimientoCon(it, d) }) }
     }
 
     /** Cuándo fue cada uno a la tienda solo por las pociones de velocidad (v1.341; por nombre). */
@@ -7972,6 +7975,16 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 else -> i.companeros.toList().firstOrNull { it.a.ranura == ranura }?.municion?.bloqueo
             }
         } catch (e: Exception) { null }
+
+        /** La poción de velocidad de cada uno (v1.345): la que toma, cuántas lleva, si la tiene puesta y lo que el juego dijo de ella. */
+        fun estadoVelocidad(): List<Pair<String, String>> = try {
+            val i = instancia
+            fun de(nombre: String, s: Sesion, mochila: List<roidle.nucleo.EnMochila>, estados: Set<Int>) =
+                roidle.nucleo.PocionesDeVelocidad.resumen(Registro.velocidadDe(nombre), mochila, estados) { s.velocidadSirve(it) }
+            if (i == null) emptyList() else
+                (listOfNotNull(i.sesion?.let { Registro.nombrePersonaje.ifBlank { "Tu cuenta" } to de(Registro.nombrePersonaje, it, Registro.mochila, Registro.estados.keys) }) +
+                    i.companeros.toList().map { c -> c.a.quien() to de(c.a.nombre, c.sesion, c.a.mochila, c.a.estados.keys) }).filter { it.second.isNotBlank() }
+        } catch (e: Exception) { emptyList() }
 
         /** La munición de quien la usa (principal y acompañantes), en una frase cada uno. */
         fun estadoMunicion(): List<Pair<String, String>> = try {

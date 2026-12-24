@@ -141,12 +141,13 @@ object LoQueHaceLaApp {
         "consigues tú) ni junta ingredientes. Apagado, no come, no cocina y vende según las reglas."
 
     const val EXPLICA_VELOCIDAD = "Toma la Poción de Concentración (10 % más de velocidad de ataque, desde el nivel 1), la Poción para " +
-        "Despertar (15 %, nivel 40) o la Poción Berserk (20 %, nivel 85), según su clase, mientras caza en su mapa o adentro de las plazas. " +
+        "Despertar (15 %, nivel 40; el Monje sí, el Sacerdote y el Bardo no) o la Poción Berserk (20 %, nivel 85; ni Sacerdote, ni Monje, ni Cazador, " +
+        "ni Asesino), según su clase, mientras caza en su mapa o adentro de las plazas. Si el juego dice que no la puede tomar, no la compra más. " +
         "Cada 10 min el motor calcula cuál le conviene ahí: lo que sube su EXP y su zeny por hora, menos lo que cuestan 2 por hora. Si ninguna " +
         "lo paga (quien pega con magia, un nivel muy bajo o quien solo apoya), no toma. Las compra en la plaza de Prontera, hasta 8, en el mismo " +
         "viaje de las pociones de HP, con el 20 % de lo que le sobra de la reserva como mucho; si se queda sin ninguna va solo por ellas, " +
-        "cada 2 h como mucho. Toma también las que le caen, si le sirven, y esas no las vende. Al morir se pierde el efecto: espera 10 min " +
-        "entre una y otra. Apagado, no compra ni toma, y las que lleve se venden según las reglas."
+        "cada 2 h como mucho. Toma también las que le caen, si le sirven, y esas no las vende. Duran 30 min, también si muere; espera al " +
+        "menos 10 min entre una y otra. Apagado, no compra ni toma, y las que lleve se venden según las reglas."
 
     const val EXPLICA_MONTURA = "Para el Caballero, el Cruzado, el Lord Caballero y el Paladín. El Peco Peco no se alquila: viene con " +
         "la habilidad Montar Peco Peco (pide Aguante 1) y se sube gratis, como con el botón «Montar» de la mochila del juego. Montado carga " +

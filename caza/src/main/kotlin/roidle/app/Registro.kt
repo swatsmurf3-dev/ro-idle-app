@@ -472,6 +472,15 @@ object Registro {
     /** Las pociones de velocidad de cada personaje (v1.341; por nombre en minúsculas): las que le convienen en su mapa. Las pone [Caza]. */
     val velocidades = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.PocionesDeVelocidad.Eleccion>()
     fun velocidadDe(nombre: String): roidle.nucleo.PocionesDeVelocidad.Eleccion? = velocidades[nombre.trim().lowercase()]
+    /**
+     * El juego dijo que [nombre] no puede tomar [noPuede] (v1.345): si alguna era de las suyas, no compra ni guarda más ninguna hasta que se elija
+     * otra vez en su mapa, ya sin esa. true si tenía alguna.
+     */
+    fun quitarVelocidadQueNoPuede(nombre: String, noPuede: Set<Int>): Boolean {
+        if (pocionesDeVelocidadDe(nombre).none { it in noPuede }) return false
+        velocidades.remove(nombre.trim().lowercase())
+        return true
+    }
     /** Las que [nombre] guarda en la mochila porque las toma. */
     fun pocionesDeVelocidadDe(nombre: String): Set<Int> = velocidadDe(nombre)?.sirven?.map { it.id }?.toSet().orEmpty()
     /** Lo que [nombre] no vende porque es para él: sus pociones de velocidad y las cartas para su arma. */
@@ -1589,6 +1598,7 @@ object Registro {
         Caza.estadoHistorialForja().forEach { (n, t) -> appendLine("Forja · $n: $t") }
         Caza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         Caza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
+        Caza.estadoVelocidad().forEach { (n, t) -> appendLine("Velocidad · $n: $t") }
         Caza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
         // Lo que se decidió con los agresivos ignorados (v1.271): a quién mata además el bot y de quién cuidarse.
         Autopiloto.ignoradosDecididos.forEach { (clave, t) -> appendLine("Ignorados · ${clave.substringBefore('|')}: $t") }

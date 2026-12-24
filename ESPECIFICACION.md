@@ -13776,3 +13776,72 @@ usó de la v1.340 a la v1.342 mientras tanto.
 - `LoDeLa126V343Test` (núcleo, 3 pruebas) y la de Estin de `BalanceV206Test`, con su daño nuevo.
 - El núcleo (1.626 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos sobre la v1.337 de `main`.
 - Otra vez con la v1.342 de `main` adentro: núcleo (1.650), caza (31) y app (147), todas bien. Los tiers no cambian.
+
+## Se quedaba viajando: los mapas armados con el terreno de otro (v1.344, 24-dic-2026)
+
+Angel: «El personaje se queda viajando», con el informe de la v1.300: GrinSluner (Cazador, nivel 91) «Viajando» en Carretera Nogg (2), el bot
+apagado y «No llegué a mag_dun02_p en 60 s».
+
+### Qué pasaba
+
+- «Carretera Nogg (2, Profundidades)» (`mag_dun02_p`) es un mapa aparte, con sus monstruos, armado con el terreno de Carretera Nogg (2)
+  (`mag_dun02`). Al entrar, el servidor dice el nombre del terreno, que es el que carga el cliente: «mag_dun02.gat».
+- La app esperaba oír `mag_dun02_p` y nunca lo oía. Estaba ahí, pero para ella el viaje no llegaba: 60 s «viajando» con el bot apagado, y otra
+  vez a viajar. El que la seguía esperaba lo mismo, y de la tienda volvía al otro mapa.
+
+### Cómo queda (`Sesion.anotarMapa` y `confirmarMapa`)
+
+- Si pidió viajar a un mapa que usa el terreno que nombra el servidor, llegó. Con el mismo terreno que antes (un teletransporte adentro del mapa,
+  una reconexión) sigue donde estaba.
+- Lo confirma el catálogo de mapas del servidor, que dice en cuál está con su nombre de verdad (`mapaAtual`). Si no es el que creía, lo corrige y
+  sigue desde ahí: «El juego dice que estoy en mag_dun02, no en mag_dun02_p.». Si tres viajes seguidos terminan en el otro, deja de pedirlo 30 min,
+  como con los mapas que no abren (v1.305).
+- Las casillas para caminar son las del terreno (`mag_dun02_p` no tiene las suyas).
+- Solo entre mapas de caza que se llaman igual y siguen con «_»: las ciudades, las plazas, la Torre y la Guarida de los Jefes III (`gl_chyard_`,
+  que tiene su terreno) se reconocen como siempre.
+
+**Falta verlo en vivo**: que el catálogo diga `mag_dun02_p` cuando está ahí. Si lo llamara por el terreno, la app creería que el viaje la dejó en
+Carretera Nogg (2), cazaría ahí y a la tercera vez no lo pediría por 30 min; no se quedaría viajando.
+
+### Comprobado
+
+`MapaConTerrenoDeOtroV344Test` (núcleo, 9): llega por otro servidor de mapa y por el mismo; el que sigue al líder se queda; la reconexión; abrir la app
+estando en Profundidades; ir de uno al otro en los dos sentidos; el juego la dejó en el otro; las ciudades no se confunden; las casillas. Sin
+el arreglo fallan 8; la que pasa es la de las ciudades.
+
+## Las pociones de velocidad: el juego dice quién puede tomarlas (v1.345, 24-dic-2026)
+
+Angel: «También revisa a fondo lo de las pociones, el monje creo compro la de berserkes y el sacerdote y evoluciones (monje) no pueden usarla,
+también si hay pociónes para moverse más rápido sería de mucha ayuda».
+
+### Lo que se revisó
+
+- **El Monje no compró la Berserk.** En el informe, Draus (Monje, nivel 76) y GrinSluner (Cazador) compraron la Poción para Despertar; SandSliner
+  (Bardo), la de Concentración; MordeSlime (Sacerdote, solo apoyo), ninguna. La ficha de cada una en el juego y la lista del motor dicen lo mismo:
+
+  | Poción | Desde el nivel | No la pueden tomar |
+  |---|---|---|
+  | Concentración (+10 %) | 1 | todas pueden |
+  | Despertar (+15 %) | 40 | Acólito, Sacerdote, Bardo, Bailarina (el Monje sí) |
+  | Berserk (+20 %) | 85 | Acólito, Sacerdote, Monje, Ladrón, Asesino, Arquero, Cazador, Bardo, Bailarina, Sabio, Principiante, Superprincipiante, Ninja |
+
+- **Las de HP y SP** no dependen de la clase, y en el informe las compras salen bien.
+- **Moverse más rápido.** Ninguna tienda del juego vende una poción para eso. Lo que hay: Aumentar AGI, que los cuatro llevan casi siempre (del 90 al
+  97 % del tiempo en el informe); el Emblema Oficial, que sueltan Sohee y Greatest General y la app no usa (en el juego original dura 3 min y no
+  se suma a Aumentar AGI; aquí no se probó); y piezas y cartas de MVP.
+
+### Cómo queda
+
+- **El juego manda.** El menú del bot muestra, de cada poción de velocidad de la mochila, si ese personaje la puede tomar («Não serve: sua classe não
+  usa»). La app ahora lo lee (`consumiveis.buffs`, `EstadoBot.buffs`) y lo dice una vez en el registro: «Velocidad: el juego confirma que puedo tomar la
+  Poción para Despertar.». Si dijera que no, no la compra ni la toma más, vende las que le quedan y elige entre las otras
+  (`PocionesDeVelocidad.SegunElJuego`). Si es por el nivel, hasta que suba.
+- **En el informe**, una línea para cada uno: «Velocidad · Draus: Poción para Despertar (+10 % de EXP por hora, 3.000 z por hora) · lleva 7 · puesta
+  (+15 % de velocidad de ataque) · el juego confirma que la puede tomar».
+- La explicación del interruptor dice quién toma cada una, y que el efecto sigue si muere (nota 1.1.19 del juego; decía que se perdía).
+
+### Comprobado
+
+- `PocionesSegunElJuegoV345Test` (núcleo, 6): el Monje y el Campeón, la de Despertar y nunca la Berserk; el Sacerdote, solo la de Concentración; lo que se
+  lee del juego; la que no puede tomar no se elige; la línea del informe; y en la sesión, que no toma la que el juego dijo que no y sigue con la otra.
+- `PocionesYCartasV342Test` (caza): la que no puede tomar no la compra más, no va por ella y la vende.

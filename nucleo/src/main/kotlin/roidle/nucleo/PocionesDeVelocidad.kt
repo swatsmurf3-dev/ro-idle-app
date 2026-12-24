@@ -12,6 +12,10 @@ import kotlin.math.abs
  *
  * Cuál usa cada uno lo dice el cálculo en su mapa ([elegir]): lo que sube la EXP y el zeny por hora, menos lo que cuesta la poción. A quien
  * lanza magia no le sirven (su lanzamiento no depende de la velocidad de ataque) y a quien solo apoya no se las compra.
+ *
+ * Quién puede tomar cada una lo dice el juego dos veces, y las dos cuentan: la lista del motor (abajo; la ficha del objeto dice lo mismo: la de
+ * Despertar, «Não pode ser usada por Noviço/Sacerdote, Bardos e Odaliscas», así que el Monje sí; la Berserk nombra también al Monje) y, desde la
+ * v1.345, el servidor, que de cada una de la mochila dice si a ese personaje le sirve ([SegunElJuego]).
  */
 object PocionesDeVelocidad {
     /** [pct]: el % que quita del retraso; [estado]: su icono en el juego (ATTHASTE_POTION1 a 3). */
@@ -47,7 +51,7 @@ object PocionesDeVelocidad {
     const val CONFIRMAR_MS = 15_000L
     const val PAUSA_MS = 30 * 60_000L
     const val PAUSA_LARGA_MS = 6 * 60 * 60_000L
-    /** Al menos esto entre una y otra: al morir se pierde el efecto, y no se gasta una por muerte. */
+    /** Al menos esto entre una y otra: si algo corta el efecto, no se gasta una detrás de otra. Morir no lo corta desde la nota 1.1.19. */
     const val ENTRE_UNA_Y_OTRA_MS = 10 * 60_000L
 
     fun de(id: Int): Pocion? = TODAS.firstOrNull { it.id == id }
@@ -82,15 +86,49 @@ object PocionesDeVelocidad {
     data class Eleccion(val comprar: Pocion, val sirven: List<Pocion>, val expPct: Double, val costoHora: Int) {
         /** «Poción Berserk (+14 % de EXP por hora, 6.000 z por hora)». */
         val texto: String get() = "${comprar.nombre} (+${Math.round(expPct)} % de EXP por hora, ${"%,d".format(costoHora).replace(',', '.')} z por hora)"
+        /** Las que quedan sin las que el juego dice que no le sirven (v1.345); null = ninguna. */
+        fun sin(ids: Set<Int>): Eleccion? = if (sirven.none { it.id in ids }) this else copy(sirven = sirven.filter { it.id !in ids }).takeIf { it.sirven.isNotEmpty() }
     }
 
     /**
-     * Las que le convienen a [l] y la que más deja. [medir]: lo que rinde ese luchador en su mapa ([MotorDeCaza.rendimiento]); [precio]: lo que
-     * cuesta en la tienda (null = no la vende); [expPorZeny]: lo que vale el zeny en su plan ([PlanALargoPlazo]). Null = ninguna paga lo que
-     * cuesta.
+     * Lo que dijo el juego de las que lleva un personaje ([EstadoBot.buffs]; v1.345): manda sobre la lista de clases. La que su clase no usa no se
+     * compra, no se toma y se vende; la de un nivel que no tiene, hasta que suba.
      */
-    fun elegir(l: Luchador, clase: String, expPorZeny: Double?, precio: (Int) -> Int?, medir: (Luchador) -> Rendimiento?): Eleccion? {
-        val candidatas = TODAS.filter { puede(it, clase, l.nivel) }.mapNotNull { p -> precio(p.id)?.takeIf { it > 0 }?.let { p to it * POR_HORA } }
+    class SegunElJuego {
+        private data class Dicho(val sirve: Boolean, val motivo: String?, val clase: Int?, val nivel: Int)
+        private val dicho = java.util.concurrent.ConcurrentHashMap<Int, Dicho>()
+
+        /** Llegó el estado del bot de un personaje de esa [clase] y [nivel]: lo que cambió, a [linea]. */
+        fun alEstado(buffs: List<BuffDelBot>, clase: Int?, nivel: Int, linea: (String) -> Unit) {
+            for (b in buffs) {
+                val p = de(b.itemId) ?: continue
+                val antes = dicho.put(p.id, Dicho(b.sirve, b.motivo, clase, nivel))
+                if (antes != null && antes.sirve == b.sirve && antes.motivo == b.motivo && antes.clase == clase) continue
+                linea("Velocidad: el juego " + when {
+                    b.sirve -> "confirma que puedo tomar la ${p.nombre}."
+                    b.motivo == POR_NIVEL -> "dice que con mi nivel ($nivel) todavía no puedo tomar la ${p.nombre}: la dejo hasta subir."
+                    else -> "dice que no puedo tomar la ${p.nombre}${if (b.motivo == POR_CLASE) " (mi clase no la usa)" else ""}: no la compro más y vendo las que me quedan."
+                })
+            }
+        }
+
+        /** Las que el juego dijo que no le sirven a uno de esa [clase] y [nivel] (lo del nivel, mientras no suba). */
+        fun noSirven(clase: Int?, nivel: Int): Set<Int> =
+            dicho.filterValues { !it.sirve && it.clase == clase && (it.motivo != POR_NIVEL || nivel <= it.nivel) }.keys.toSet()
+
+        /** true = el juego dijo que le sirve; false = que no; null = todavía no la vio en su mochila. */
+        fun sirve(id: Int, clase: Int?): Boolean? = dicho[id]?.takeIf { it.clase == clase }?.sirve
+    }
+    private const val POR_CLASE = "classe"
+    private const val POR_NIVEL = "nivel"
+
+    /**
+     * Las que le convienen a [l] y la que más deja. [medir]: lo que rinde ese luchador en su mapa ([MotorDeCaza.rendimiento]); [precio]: lo que
+     * cuesta en la tienda (null = no la vende); [expPorZeny]: lo que vale el zeny en su plan ([PlanALargoPlazo]); [noSirven]: las que el juego
+     * dijo que no le sirven ([SegunElJuego]). Null = ninguna paga lo que cuesta.
+     */
+    fun elegir(l: Luchador, clase: String, expPorZeny: Double?, precio: (Int) -> Int?, noSirven: Set<Int> = emptySet(), medir: (Luchador) -> Rendimiento?): Eleccion? {
+        val candidatas = TODAS.filter { it.id !in noSirven && puede(it, clase, l.nivel) }.mapNotNull { p -> precio(p.id)?.takeIf { it > 0 }?.let { p to it * POR_HORA } }
         if (candidatas.isEmpty()) return null
         fun vale(r: Rendimiento, costo: Int) = BonoDeExp.valorDelMapa(r.zenyHora - costo, r.expHora, 0.0, 0.0, false, expPorZeny)
         val sin = medir(con(l, 0)) ?: return null
@@ -104,6 +142,23 @@ object PocionesDeVelocidad {
         }
         val (mejor, costo) = buenas.maxByOrNull { it.first.first } ?: return null
         return Eleccion(mejor.second, buenas.map { it.first.second }.sortedByDescending { it.pct }, mejor.third, costo)
+    }
+
+    /**
+     * Para el informe (v1.345): la que toma, cuántas lleva de las que le convienen, si tiene una puesta y lo que el juego dijo de las que le vio
+     * ([dijo], [SegunElJuego.sirve]). Vacío si no toma ninguna y el juego no dijo que alguna no le sirve.
+     */
+    fun resumen(e: Eleccion?, bolsa: List<EnMochila>, estados: Set<Int>, dijo: (Int) -> Boolean?): String {
+        val no = TODAS.filter { dijo(it.id) == false }.map { it.nombre }
+        val partes = ArrayList<String>()
+        if (e != null) {
+            partes += e.texto
+            partes += cuantas(e, bolsa).let { if (it == 0) "no lleva" else "lleva $it" }
+            partes += puesta(estados).let { if (it == 0) "ninguna puesta" else "puesta (+$it % de velocidad de ataque)" }
+            if (dijo(e.comprar.id) == true) partes += "el juego confirma que la puede tomar"
+        }
+        if (no.isNotEmpty()) partes += "el juego dice que no puede tomar: ${no.joinToString(", ")}"
+        return partes.joinToString(" · ")
     }
 
     /** Cuántas lleva de las que le sirven. */
