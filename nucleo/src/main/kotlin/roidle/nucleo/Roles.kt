@@ -590,7 +590,7 @@ object ConfigDeRol {
     /**
      * Lo que elegiste en el menú del juego para [o] y la app no decide (v1.303): cuándo va un campo del Sabio (y «solo con el elemento
      * correcto»), cuándo el sigilo («solo entre objetivos» o «siempre que falte»), los % del intercambio de SP y, desde el juego 1.2.6
-     * (v1.340), «Alternar golpe y Curar». La app los pone como el menú al agregarlos y después no los toca.
+     * (v1.343), «Alternar golpe y Curar». La app los pone como el menú al agregarlos y después no los toca.
      */
     private fun conservarEleccion(o: JSONObject, antes: JSONObject) {
         val g = o.optString("gatilho")

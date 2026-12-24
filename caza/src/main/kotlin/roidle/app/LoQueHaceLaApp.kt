@@ -16,14 +16,15 @@ import roidle.caza.Almacenes
 object LoQueHaceLaApp {
     /**
      * Los interruptores que enciende «Todo automático», en el orden de la pantalla (v1.223: «Farmear el equipo» va aparte: cuesta EXP; v1.275,
-     * «Hacer las misiones solas»; v1.279, «Subirse al Peco Peco»).
+     * «Hacer las misiones solas»; v1.279, «Subirse al Peco Peco»; v1.341, «Pociones de velocidad de ataque»).
      */
-    val CLAVES = listOf("equipo", "armazem", "culinaria", "montura", "album", "codex", "pracas", "monedas", "torre", "misiones", "pase", "cartas")
+    val CLAVES = listOf("equipo", "armazem", "culinaria", "velocidad", "montura", "album", "codex", "pracas", "monedas", "torre", "misiones", "pase", "cartas")
 
     fun encendida(c: Almacenes, clave: String): Boolean = when (clave) {
         "equipo" -> Autopiloto.progresionEquipo
         "armazem" -> Preferencias.armazemAutomatico(c)
         "culinaria" -> Preferencias.culinariaAutomatica(c)
+        "velocidad" -> Preferencias.velocidadAutomatica(c)
         "montura" -> Preferencias.montarSolo(c)
         "album" -> Preferencias.albumAutomatico(c)
         "codex" -> Preferencias.codexAutomatico(c)
@@ -63,6 +64,7 @@ object LoQueHaceLaApp {
             "equipo" -> { Autopiloto.progresionEquipo = encender; Preferencias.guardarAutopiloto(c) }
             "armazem" -> Preferencias.guardarArmazemAutomatico(c, encender)
             "culinaria" -> Preferencias.guardarCulinariaAutomatica(c, encender)
+            "velocidad" -> Preferencias.guardarVelocidadAutomatica(c, encender)
             "montura" -> Preferencias.guardarMontarSolo(c, encender)
             "album" -> Preferencias.guardarAlbumAutomatico(c, encender)
             "codex" -> Preferencias.guardarCodexAutomatico(c, encender)
@@ -90,6 +92,8 @@ object LoQueHaceLaApp {
             // Las reglas de venta dejan de guardar (o vuelven a guardar) lo de la cocina en el momento; las sesiones dejan de comer y de
             // cocinar (o empiezan) ya.
             "culinaria" -> { Registro.culinariaActiva = encender; Caza.aplicarCulinariaYa() }
+            // Apagadas, las sesiones dejan de tomarlas y las reglas de venta de guardarlas ya.
+            "velocidad" -> { if (!encender) Registro.velocidades.clear(); Caza.aplicarVelocidadYa() }
             // El equipo, el armazém, las praças, las Monedas de MVP y el Peco Peco se leen en vivo en cada revisión.
         }
     }
@@ -106,7 +110,9 @@ object LoQueHaceLaApp {
     const val EXPLICA_EQUIPO = "Completa cada ranura según la fase de su build (cascos, armadura, escudo, capa, calzado y los dos " +
         "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
         "reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con " +
-        "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. Refina con el NPC Refinado " +
+        "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. La del " +
+        "arma la elige el motor (salvo con «Solo la build»): la común que más EXP por hora le da en sus mapas, cuando el arma ya no cambia y tiene " +
+        "un encaje libre; una que da mucho menos que la mejor no la encaja, porque encajada no sale. Refina con el NPC Refinado " +
         "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
         "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
         "Purificar Mineral. " +
@@ -133,6 +139,14 @@ object LoQueHaceLaApp {
         "ingredientes de lo que tiene completo; las de 20.000 z o más se venden como siempre. Una comida que no pone su efecto la deja " +
         "30 min; tras 3 quemadas seguidas, 1 h sin cocinar. No hace la quest del chef Charles Orleans (los kits y los libros los " +
         "consigues tú) ni junta ingredientes. Apagado, no come, no cocina y vende según las reglas."
+
+    const val EXPLICA_VELOCIDAD = "Toma la Poción de Concentración (10 % más de velocidad de ataque, desde el nivel 1), la Poción para " +
+        "Despertar (15 %, nivel 40) o la Poción Berserk (20 %, nivel 85), según su clase, mientras caza en su mapa o adentro de las plazas. " +
+        "Cada 10 min el motor calcula cuál le conviene ahí: lo que sube su EXP y su zeny por hora, menos lo que cuestan 2 por hora. Si ninguna " +
+        "lo paga (quien pega con magia, un nivel muy bajo o quien solo apoya), no toma. Las compra en la plaza de Prontera, hasta 8, en el mismo " +
+        "viaje de las pociones de HP, con el 20 % de lo que le sobra de la reserva como mucho; si se queda sin ninguna va solo por ellas, " +
+        "cada 2 h como mucho. Toma también las que le caen, si le sirven, y esas no las vende. Al morir se pierde el efecto: espera 10 min " +
+        "entre una y otra. Apagado, no compra ni toma, y las que lleve se venden según las reglas."
 
     const val EXPLICA_MONTURA = "Para el Caballero, el Cruzado, el Lord Caballero y el Paladín. El Peco Peco no se alquila: viene con " +
         "la habilidad Montar Peco Peco (pide Aguante 1) y se sube gratis, como con el botón «Montar» de la mochila del juego. Montado carga " +
@@ -209,7 +223,7 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que les faltan a tus personajes y elige la que más cartas útiles da " +
         "por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo se matan por hora en el mapa más rápido y seguro, " +
-        "y cuántos la necesitan). Con el grupo, el grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la necesite. " +
+        "y cuántos la necesitan). Primero, la que le conviene al arma de cada uno, aunque el álbum ya la tenga: cuenta como cinco. Con el grupo, el grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la necesite. " +
         "Quien juega por su cuenta busca él solo las que le faltan a su cuenta, en el mapa de su nivel donde más le caen sin riesgo, y " +
         "no cambia de carta salvo que otra le caiga al menos 1,5 veces más rápido. Las de jefes no las busca. Va aparte de las misiones: " +
         "busca cartas cuando no hay misiones que cazar, ni las del pase ni las del piloto de misiones (tampoco la Jornada de Midgard); " +

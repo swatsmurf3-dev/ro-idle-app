@@ -8,8 +8,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** v1.340 (juego 1.2.6): lo que el menú del bot trae nuevo no se pierde al escribir la app la configuración, y Estin contra cualquier tamaño. */
-class LoDeLa126V340Test {
+/** v1.343 (juego 1.2.6): lo que el menú del bot trae nuevo no se pierde al escribir la app la configuración, y Estin contra cualquier tamaño. */
+class LoDeLa126V343Test {
     private fun perfil() = PerfilDeCombate("Prueba", 8, 90, Atributos(1, 30, 40, 80, 60, 1), 6000, "Mace", mapOf(28 to 3),
         mapOf(28 to ("cura" to true)), mapOf(28 to "Curar"),
         delJuego = mapOf(28 to SkillDelBot(28, "AL_HEAL", "Curar", 3, false, "cura", true, false)))

@@ -35,7 +35,7 @@ class AdaptacionV273Test {
     }
 
     @Test fun `desde el motor 278 las balas de elemento vuelven a ir segun el arma`() {
-        // El contenido 276 las daba sin depender del arma (v1.264); el 278 las vuelve a marcar «depende-da-arma»: su efecto no se suma. El 279 (v1.286) el 281 (v1.288) y el 283 (v1.302) siguen igual; el 287 (v1.325) y el 288 (v1.340), también.
+        // El contenido 276 las daba sin depender del arma (v1.264); el 278 las vuelve a marcar «depende-da-arma»: su efecto no se suma. El 279 (v1.286) el 281 (v1.288) y el 283 (v1.302) siguen igual; el 287 (v1.325) y el 288 (v1.343), también.
         assertEquals(288, juego.getJSONObject("motor").getInt("contenido"))
         val objetos = juego.getJSONArray("objetos")
         val balas = (0 until objetos.length()).map { objetos.getJSONArray(it) }.filter { it.getInt(0) in 13228..13232 }

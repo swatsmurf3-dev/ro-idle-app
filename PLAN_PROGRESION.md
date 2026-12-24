@@ -944,7 +944,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   6. Dormir en vez de salir cuando Android cierra la app (decisión 16);
   7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
      termine el efecto» y «Objetos que quitan estados»;
-  8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad, los hitos del Codex, lo que el
+  8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad (✓ v1.341), los hitos del Codex, lo que el
      servidor ya mide, lo que cuesta de verdad el refino +8 a +10 (✓ v1.337) y los votos (el VIP).
 - ✓ v1.294 · **10.14 El pase, las cartas y el equipo de cada grupo** (decisión 11; Angel: «Se supone que la app es para que todo se
   automatice»): la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su
