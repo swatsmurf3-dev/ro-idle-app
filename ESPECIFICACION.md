@@ -13593,8 +13593,10 @@ siempre su «+», también +0; lo que no, sin él. La munición, con cuánta que
 
 ### Los tiers
 
-Los de magia se midieron otra vez con el MATQ del refino (`gradle -p nucleo tiersDeBuilds`). PENDIENTE: se están rehaciendo; hasta entonces fallan
-`TiersDeBuildsV298Test` y dos de `TiersDeBuildsV300Test`.
+Se midieron otra vez con el MATQ del refino (`gradle -p nucleo tiersDeBuilds`). 17 de las 54 builds cambian de tier, todas un solo paso:
+sola, ninguna; en pareja suben `bruxo-jupitel` (SS → SSS), `ninja-magico` (A → S), `sabio-bolt` y `sabio-suporte` (B → A). En grupo sube
+`bruxo-aoe` (S → SS), y como los magos aportan más, bajan un tier los tres Cazadores, `superaprendiz-mago` (SSS → SS), `odalisca-suporte` y
+otras.
 
 ### Comprobado
 
