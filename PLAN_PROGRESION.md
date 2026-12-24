@@ -574,6 +574,18 @@ Con el próximo diagnóstico confirmar:
       tapa todos los usuarios; y la Guía de builds, la ficha de cada acompañante, las misiones sin cupo y las notas de la build dicen los
       nombres del juego. *Comprobar:* `ElGuardadoV333Test`, `LaAppPorFueraV333Test`; en BUILDS, «PRINCIPIANTE › ESPADACHÍN › CABALLERO».
       Detalle en `ESPECIFICACION.md`, sección v1.333.
+    - ✓ v1.336 · *Las pantallas* (la corrida de las 12:26 del 24-dic):
+      - la ficha dice «no ataca» con «Solo habilidades» y la rotación vacía;
+      - la Jornada completa no sale como lista para entregar;
+      - la ayuda del refino dice «seguro hasta +4», como el juego;
+      - el aviso del farmeo dice «Farmear por mi cuenta»;
+      - la hoja de la cuenta muestra la contraseña nueva;
+      - el cupón que no se canjea sigue escrito;
+      - sin conectar no hay «Ir a Ajustes»;
+      - el resumen de tus cuentas sigue a los perfiles;
+      - «Medido aquí» es de los que cazan ahí;
+      - en «Buscar», los chips de para quién siguen al volver a Mapas.
+      *Comprobar:* `LasPantallasV336Test`. Detalle en `ESPECIFICACION.md`, sección v1.336.
 
 ---
 

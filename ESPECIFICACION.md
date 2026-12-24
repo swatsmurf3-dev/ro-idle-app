@@ -14442,3 +14442,93 @@ Detalle en `REVISION_DE_ERRORES.md`:
   de tus cuentas no se borra si la cifrada ya tenía una; cargar un perfil cambia las cuentas sin esperar a que la caza termine de
   pararse; el APK ya bajado se vuelve a bajar después de cerrar la app; la nota de la build quitada se pierde con un Principiante o si
   cambió de camino; girar el teléfono cierra los diálogos de la pantalla principal; un nombre con «%» en «Sin grupo, …: ~N h».
+
+## La revisión de errores: las pantallas (v1.336, 24-dic-2026)
+
+La corrida de las 12:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la corre no encontró
+github.com al bajar el código. No es de la app, y la copia siguiente lo vuelve a intentar. Revisó el área 18 de la rotación, la última:
+las pantallas (`ui/*`, con lo que llaman de `ControladorUi`). Es la v1.336 porque otra sesión ya usa la v1.334 y la v1.335.
+
+### Lo que estaba mal
+
+**La ficha y Grupo** (`PantallaPersonaje`, `PantallaGrupo`):
+- **«Bot del juego: solo básico» cuando no ataca.** Con «Solo habilidades» y ninguna habilidad en la rotación, la celda del bot decía
+  «solo básico». En ese modo el bot del juego no usa el ataque básico, así que no ataca: «no tiene con qué atacar y se queda sin
+  objetivo», dice el juego. La ayuda del modo, en el editor, ya lo decía.
+- **La Jornada completa salía «lista para entregar».** La cabecera de Misiones y la lente Misiones de Grupo contaban como listas las
+  completas que no se entregan: la Jornada de Midgard la paga el juego solo, y su fila no tiene «Entregar». La celda ya no la contaba.
+
+**Lo que explica la app** (`LoQueHaceLaApp`, `ControladorUi`):
+- **El refino seguro del arma.** La ayuda de «Comprar y refinar equipo» decía que el arma es segura hasta +7, +6, +5 o +4 según su
+  nivel, como en el Ragnarok de siempre. En este juego todo es seguro hasta +4: lo dice su tabla, y la app la usa. El +5 sale con el
+  48 % y, si falla, baja un nivel con el 35 %. La hoja de cada pieza ya lo decía bien.
+- **«Farmar por conta própria»,** en portugués, en el aviso de «Farmear el equipo › Cómo van › Cada uno en su zona».
+
+**Tus cuentas** (`CuentasYGrupos`, `PantallaCuentas`, `PantallaAjustes`):
+- **La hoja de la cuenta seguía con la contraseña vieja.** Si con «Cambiar datos» cambiabas solo la contraseña, la hoja seguía
+  mostrando y copiando la vieja hasta cerrarla y abrirla otra vez. Lo leído se recordaba por el usuario y el personaje, que no cambiaban.
+- **El cupón se borraba aunque no se canjeara.** Sin conectar o con el código mal escrito, el campo quedaba vacío y había que escribirlo
+  de nuevo. En la pantalla de inicio pasaba siempre, porque ahí no estás conectado.
+- **«Ir a Ajustes» sin conectar** cerraba las hojas sin llevar a ningún lado, porque sin conectar no hay pestañas. Además, al conectar,
+  la app abría en Ajustes.
+- **El resumen de «Guardar tus cuentas»** cuenta también las cuentas de los perfiles, pero no se rehacía al borrar o cambiar uno:
+  seguía contando las del perfil borrado.
+
+**Mapas** (`PantallaMapas`):
+- **«Medido aquí» sumaba las muertes de todos.** Con el grupo, sumaba las de todos los personajes de la app, también las de quien juega
+  por su cuenta en otro mapa o lleva otro grupo. Las cifras de «Ahora» sí eran solo de los que cazan ahí.
+- **En «Buscar», al volver a la pestaña,** se olvidaba que cada uno caza por su lado, y no salían los chips para elegir para quién.
+
+### Cómo queda
+
+- **El bot:** con «Solo habilidades» y la rotación vacía, la celda dice «no ataca», en rojo. Con «Habilidades y ataque básico» sin
+  habilidades sigue diciendo «solo básico».
+- **Las misiones:** «lista para entregar» y «1 lista» cuentan solo las que se entregan.
+- **La ayuda del refino:** «arriba de +4 puede fallar y bajar un nivel, nunca se rompe».
+- **El aviso del farmeo** usa el nombre del juego en español: «(así es «Farmear por mi cuenta» en el juego…)».
+- **La hoja de la cuenta** vuelve a leer sus datos cada vez que cambian las cuentas guardadas. Va con `Credenciales.version`, dentro de
+  la vista de tus grupos.
+- **El cupón** se borra solo cuando se manda a canjear.
+- **El panel del autopiloto:** sin conectar dice «…están en Ajustes › Lo que hace solo, al conectar.», sin el botón. Conectada, sigue
+  llevando a Ajustes.
+- **El resumen** se rehace también cuando cambian tus perfiles.
+- **«Medido aquí»** es de los mismos que las cifras de «Ahora» (`AhoraMapa.conQuienes`): no cuenta a quien está en otro mapa ni a quien
+  juega por su cuenta.
+- **Para quién** se guarda en `EstadoNav`, así que sigue igual al salir de Mapas y volver.
+- **Las pruebas:** `LasPantallasV336Test`, 11 en la app; las 10 primeras fallaban sin la corrección.
+  - La celda del bot en los tres modos.
+  - La ayuda del refino contra la tabla del juego: en las armas de nivel 1 a 4, el +4 es seguro y el +5 no.
+  - «Farmear por mi cuenta».
+  - La Jornada completa, en la ficha y en la lente Misiones.
+  - La contraseña nueva en la hoja.
+  - El cupón que no se canjea sigue escrito.
+  - «Ir a Ajustes», sin conectar y conectada. La de conectada ya pasaba: queda para que no se rompa.
+  - El resumen al borrar un perfil.
+  - «Medido aquí: 1 muerte en 25 min.» con Vesper, que juega sola y murió 3 veces. Antes salía «4 muertes en 50 min.».
+  - Los chips de «Buscar» al volver a Mapas.
+- **En esta sesión, todo bien:**
+  - el núcleo: 273 archivos de prueba, 1.596 pruebas, sin cambios;
+  - la caza: 10 archivos, 51 pruebas;
+  - la app: 16 archivos, 174 pruebas, con las capturas.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **«Botín de hoy» es el de la sesión.** La ficha y la tarjeta «HOY, DESDE LAS 00:00» de Actividad dicen el botín recogido desde que
+  se conectó: no se vacía a medianoche y vuelve a cero al reconectar. La EXP, los monstruos y las muertes de la misma tarjeta sí son los
+  del día. Hay dos arreglos: guardar el botín por día, o llamarlo «de esta sesión». Lo decide Angel.
+- **La fila abierta de Mapas se recuerda por su posición.** Si el ranking se reordena con ella abierta (la calibración lo rehace cada 5
+  min), queda abierto otro mapa, y «Fijar aquí» o «Ir a cazar aquí» van a ese.
+- **«Cazar aquí» para una acompañante** dice que se queda «hasta que elijas otro mapa o lo sueltes». Para ella no hay nada que soltar, y
+  la app puede cambiarle el mapa a la media hora.
+- **«Entrar con» el personaje recién creado** entra con lo que haya en ese momento en el formulario de arriba. Si lo cambiaste o lo
+  vaciaste después de crearlo, ya no es la cuenta donde lo creaste.
+- **Poco:**
+  - con dos cuentas iguales (solo llegan así de un perfil), la hoja de la segunda abre la primera;
+  - una habilidad de la rotación que el personaje no tiene cuenta para el máximo de 5, pero no se ve ni se puede quitar;
+  - la línea «Poción de HP» del editor no sigue al borrador, y la de SP sí;
+  - «Medido en esta sesión.» también abarca el zeny/h, que es calculado;
+  - el rombo y el número de «Refina sola hasta» pueden decir límites distintos;
+  - textos en singular o en plural que no tocan: «1 piezas», «1 cosas esperan tu atención», «Sin contar a Arkan, Vesper: conéctala»;
+  - la hoja de la cuenta se cierra al cambiarle el usuario o el personaje.

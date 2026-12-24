@@ -11,9 +11,10 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
   Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25), la v1.326 (PR #27) y la v1.331
   (PR #28, la adaptación a la 1.2.5) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 18.
-- **Última corrida:** 24-dic-2026, la de las 06:26 UTC (v1.333), con el área 17 (lo que rodea a la caza y a las pantallas: la
-  actualización, crear cuenta, tus cuentas y lo guardado); `main` no tenía nada nuevo.
+- **Próxima área de la rotación:** 1. La 18 era la última, así que la rotación vuelve a empezar.
+- **Última corrida:** 24-dic-2026, la de las 12:26 UTC (v1.336), con el área 18 (las pantallas, `ui/*`). `main` no tenía nada nuevo.
+  La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la corre no encontró github.com al bajar el código. No es de la
+  app, y la copia siguiente lo vuelve a intentar.
 - **La descripción del PR #22** va por unos 57.700 caracteres de los 65.536 que deja GitHub: la próxima corrida que la actualice resume
   las secciones más viejas (de la v1.315 a la v1.322) en una lista que remite a su sección de `ESPECIFICACION.md`.
 
@@ -40,7 +41,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | 23-dic-2026 (v1.330) |
 | 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | 24-dic-2026 (v1.332) |
 | 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | 24-dic-2026 (v1.333) |
-| 18 | Las pantallas | `ui/*` | — |
+| 18 | Las pantallas | `ui/*` | 24-dic-2026 (v1.336) |
 
 ## Lo corregido
 
@@ -136,6 +137,17 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   Los nombres del juego en la Guía de builds («PRINCIPIANTE › ESPADACHÍN › CABALLERO», «PUNTOS DE HABILIDAD»), en la ficha de cada
   acompañante («Postura: Apoyo y ataque · Ataque: Habilidades y ataque básico»), en las misiones («SIN CUPO», no «SIN VAGA») y en las
   notas de la build («Principiante»).
+- **v1.336** (24-dic-2026): las pantallas.
+  - La ficha: con «Solo habilidades» y la rotación vacía, la celda del bot dice «no ataca» (antes, «solo básico»).
+  - Las misiones: la Jornada completa, que paga el juego solo, ya no sale «lista para entregar», ni en la ficha ni en la lente de Grupo.
+  - La ayuda del refino dice «seguro hasta +4» como la tabla del juego; antes decía +7/+6/+5/+4 en el arma.
+  - El aviso del farmeo dice «Farmear por mi cuenta», no «Farmar por conta própria».
+  - La hoja de la cuenta muestra y copia la contraseña nueva después de «Cambiar datos»; antes seguía la vieja.
+  - El cupón que no se canjea sigue escrito.
+  - Sin conectar no hay «Ir a Ajustes»: antes no llevaba a ningún lado y dejaba la app en Ajustes.
+  - El resumen de tus cuentas se rehace al borrar o cambiar un perfil.
+  - «Medido aquí» cuenta las muertes de los que cazan ahí, no las de todos los personajes de la app.
+  - En «Buscar», los chips de para quién siguen al volver a Mapas.
 
 ## Sospechas (para Angel)
 
@@ -171,6 +183,44 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   - Girar el teléfono cierra los diálogos de la pantalla principal (la de «Cargar perfil», entre otros) sin hacer nada.
   - Un nombre con «%» en «Sin grupo, …: ~N h» (`MainActivity`, 898) rompe el `format` (como el «%» del diagnóstico del grupo, v1.332).
   - `AlmacenesEnArchivos` (el del servidor): un `Float` NaN no se puede escribir en el JSON y se pierde el archivo entero de ese guardado.
+- **«Botín de hoy» es el de la sesión** (`ControladorUi.resumenDe`, 444: `botinHoy` sale de `Botin`, lo recogido en la sesión, que
+  `Registro.nuevaSesion` vacía; v1.336, propuesta para Angel). La ficha («Botín de hoy: +… z») y la tarjeta «HOY, DESDE LAS 00:00» de
+  Actividad lo suman con la EXP, los monstruos y las muertes del día (`ProgresoDiario`), que sí se cortan a las 00:00 y siguen al
+  reconectar. El botín no se vacía a medianoche: cazando de 20:00 a 08:00, a las 08:00 suma lo de ayer. Y vuelve a cero en cada conexión:
+  al reiniciarse el servicio, al reacomodar tus grupos o cuando vuelve una que jugabas a mano. Hay dos arreglos: guardar el botín por
+  día, como la EXP, o llamarlo «de esta sesión». Cambia lo que se ve, y lo decide Angel.
+- **La fila abierta de Mapas se recuerda por su posición** (`EstadoNav.mapaAbierto` y `objetoAbierto`, que son `Int`;
+  `PantallaMapas`, `nav.mapaAbierto == i`; v1.336). El ranking se rehace cuando cambia `firmaCalculo`: con la calibración (cada ventana
+  de 5 min cazando), el nivel, lo equipado o los parámetros. Si el orden cambia con un mapa abierto, queda abierto el que pasó a esa
+  posición, y «Fijar aquí» o «Ir a cazar aquí» van a ese. El detalle muestra los datos del nuevo, pero su nombre solo está en la
+  cabecera de la fila. Lo seguro es recordar el mapa (su id) y no la posición; cambia `EstadoNav` y las capturas que abren una fila, así
+  que no se tocó.
+- **«Cazar aquí» para una acompañante** (`PantallaMapas`, el texto bajo el botón; `ControladorUi.cazarObjeto`, 2666–2672; v1.336). El
+  texto dice siempre «Se quedan ahí, ignorando a los que no lo sueltan, hasta que elijas otro mapa o lo sueltes.». Eso solo es cierto
+  para la principal, que fija el mapa y el objeto. A una acompañante que juega por su cuenta la app no le fija nada: solo no la mueve en
+  media hora (el aviso del toque ya lo dice), y no tiene «Soltar». Para decirlo bien, `VistaObjeto` tendría que saber de quién es, como
+  `VistaMapas.propio`.
+- **«Entrar con» el personaje recién creado entra con lo que haya en el formulario** (`PantallaConectar`, `alEntrar`: `control.conectar(
+  usuario.trim(), contrasena, nombre)`; v1.336, poco). La tarjeta dice «… ya está en la cuenta X» con la cuenta donde lo creó
+  (`CreacionVista.usuario`). En cambio, el botón usa los campos de arriba como estén. Si después de crearlo los vacías con la X de
+  «Agregar otra cuenta», conecta tus cuentas guardadas sin él y sin avisar. Si escribes otra, la guarda con ese personaje, que no es suyo.
+  La contraseña de la creación no se guarda: para arreglarlo, la creación tendría que recordarla.
+- **Poco** (v1.336):
+  - Dos cuentas iguales (el mismo usuario y personaje en dos lugares; solo llegan así de un perfil, porque `cargarPerfil` no mira
+    duplicados): la hoja de la segunda abre la primera (`claveDe` → «u:id» → `cuenta(id)`, la primera), y lo que eliges va a la primera.
+  - Una habilidad de la rotación que el personaje no tiene (no viene en sus habilidades) cuenta para el máximo de 5
+    (`editarBotJuego`, «Máximo 5 habilidades.»). Pero no sale en la lista ni se puede quitar desde la app.
+  - En el editor del bot, la línea «Poción de HP» sale de la config guardada y no del borrador, y la de SP sí del borrador. Sin pociones
+    de HP en la config, dice la Roja («si no dice, la Roja», `Personajes.pocionesHp`).
+  - «Medido en esta sesión.» bajo las cifras de «Ahora» también abarca el zeny/h, que siempre es calculado (corregido con el botín).
+  - «Refina sola hasta»: el rombo marca el límite guardado y el número lo ajusta entre lo seguro y el refino de ahora; con una copia más
+    refinada que el límite, no coinciden. La app no refina en ese caso.
+  - Textos: «1 piezas» y la munición contada como pieza (`resumenDeEquipo`), «Todos: 1 cosas esperan tu atención» (el lector de
+    pantalla), «Sin contar a Arkan, Vesper: conéctala…» en singular, y «el más alto» de un solo grupo cuando están atrás en dos.
+  - La hoja de la cuenta se cierra sola al cambiarle el usuario o el personaje: su clave es ese par. El diálogo avisa que lo de antes se
+    olvida, así que puede ser a propósito.
+  - Si la pieza abierta en su hoja desaparece (su personaje se detiene), `nav.detalle` sigue puesto: el primer «atrás» no hace nada
+    visible, y la hoja se vuelve a abrir sola si el personaje vuelve.
 - **El plan de zeny de una acompañante de apoyo se rehace cada 3 min** (`Autopiloto.calcularYa`, 1139–1145 y 1223; `precioSolo`, 931;
   v1.330, poco en el juego y bastante en la CPU). En el grupo, la que hace de apoyo según los roles (`roles[...] == Rol.APOYO`) no tiene
   plan a largo plazo: `planDe` suelta su base y no deja precio. Después, `precioSolo` corre para todas las que cazan; como no tiene precio,

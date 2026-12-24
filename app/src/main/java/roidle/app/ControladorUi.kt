@@ -946,7 +946,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 lugarLider = lider)
         }
         return TusGruposVista(filas, grupos, roidle.nucleo.TusGrupos.resumen(r, cuentas), porLider = liderDelNavegador() != null,
-            titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas))
+            titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas),
+            guardadas = Credenciales.version())
     }
 
     /**
@@ -1807,8 +1808,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Caza.aplicarEquipoYa()
         refrescarYa()
         return when (fila) {
-            0 -> if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmar por " +
-                "conta própria» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
+            0 -> if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmear por " +
+                "mi cuenta» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
                 "solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
             else -> "Hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(act))} de salidas por día."
         }
@@ -2235,6 +2236,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 (it === x || (it as? PersonajeAcompanante)?.a?.sigueA == suya.ranura) }
             else -> listOf(x)
         }
+        // Lo medido aquí (v1.336), de los mismos: antes Mapas sumaba las muertes de todos los personajes de la app.
+        val quienes = lista.map { it.clave }
         // Con la parte de cada uno cuando cazan juntos (v1.266), también la del que solo apoya: el juego se la da igual.
         val exps = lista.mapNotNull { it.expHora() }
         val exp = exps.sumOf { it.first }.takeIf { it > 0 && it.isFinite() }
@@ -2255,13 +2258,16 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 a.mapaDeSuObjetivo == aqui -> porLoSuyo(a).uppercase()
                 else -> "LO ELIGE LA APP"
             }
-            return AhoraMapa(aqui, nombre, "AHORA · $porQue", riesgo, cifras, medido, a.mapaPropioTexto.ifBlank { null }, a.mapaFijado == aqui, propio = true)
+            return AhoraMapa(aqui, nombre, "AHORA · $porQue", riesgo, cifras, medido, a.mapaPropioTexto.ifBlank { null }, a.mapaFijado == aqui, propio = true,
+                conQuienes = quienes)
         }
         // La que sigue a la líder de otro grupo (v1.294): lo de su grupo, si lo caza aquí.
-        suya?.let { loDelGrupoDe(it, aqui) }?.let { l -> return AhoraMapa(aqui, nombre, "AHORA · " + porLoSuyo(l).uppercase(), riesgo, cifras, medido) }
-        if (!principal || Caza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
+        suya?.let { loDelGrupoDe(it, aqui) }?.let { l ->
+            return AhoraMapa(aqui, nombre, "AHORA · " + porLoSuyo(l).uppercase(), riesgo, cifras, medido, conQuienes = quienes)
+        }
+        if (!principal || Caza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido, conQuienes = quienes)
         val fijado = Autopiloto.mapaFijado == aqui
-        return AhoraMapa(aqui, nombre, "AHORA · " + porQueAqui(), riesgo, cifras, medido, siguienteMapa(aqui), fijado)
+        return AhoraMapa(aqui, nombre, "AHORA · " + porQueAqui(), riesgo, cifras, medido, siguienteMapa(aqui), fijado, conQuienes = quienes)
     }
 
     /** Lo que manda en el mapa ahora, en el orden en que manda (el mismo de «Ahora» en Grupo). */

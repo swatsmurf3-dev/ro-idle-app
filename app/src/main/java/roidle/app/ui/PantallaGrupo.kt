@@ -501,7 +501,8 @@ private fun TableroDeMisiones(v: VistaApp, nav: EstadoNav) {
                 if (i > 0 || conTitulos) Box(Modifier.fillMaxWidth().padding(vertical = 0.dp).heightIn(min = 1.dp).background(c.borde))
                 val pausado = v.pausados && p.conectado
                 val color = if (!p.conectado) c.apagado else colorDeEstado(if (pausado) EstadoPj.PAUSA else p.estado, c)
-                val listas = p.misiones.count { it.lista }
+                // Las que se entregan (v1.336, como la ficha): sin la Jornada completa, que la paga el juego solo.
+                val listas = p.misiones.count { it.lista && it.entregable }
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.verPersonaje(p.clave, Seccion.MISIONES) }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Retrato(p.icono, color, 30f)

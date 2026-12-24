@@ -64,7 +64,12 @@ object Credenciales {
 
     /** Lo último de [lugaresGuardados] (descifrar las 6 cuentas cada vez es lento y se pregunta cada segundo); se olvida al guardar. */
     @Volatile private var lugaresLeidos: List<Int>? = null
-    private fun cambiaron() { lugaresLeidos = null }
+    /** Cuántas veces cambiaron las cuentas guardadas (v1.336): lo que una pantalla leyó de ellas se vuelve a leer cuando cambia. */
+    private val cambios = java.util.concurrent.atomic.AtomicInteger()
+    private fun cambiaron() { lugaresLeidos = null; cambios.incrementAndGet() }
+
+    /** [cambios] ahora (cambia con cada cuenta guardada, quitada, cambiada de lugar o cargada de un perfil). */
+    fun version(): Int = cambios.get()
 
     /** Los lugares con usuario y contraseña guardados, en orden. */
     fun lugaresGuardados(almacenes: Almacenes): List<Int> = lugaresLeidos ?: (0 until roidle.nucleo.TusGrupos.CUENTAS).filter { l ->

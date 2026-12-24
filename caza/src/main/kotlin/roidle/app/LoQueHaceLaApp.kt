@@ -105,8 +105,8 @@ object LoQueHaceLaApp {
         "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
         "reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con " +
         "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. Refina con el NPC Refinado " +
-        "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
-        "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
+        "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 " +
+        "puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
         "Purificar Mineral. " +
         "El refino arriesgado va primero al arma y a lo que su build deja hasta el final (lo que cambia en una fase siguiente, después); " +
         "con «Refino: todo por igual», a la pieza de menor refino. " +

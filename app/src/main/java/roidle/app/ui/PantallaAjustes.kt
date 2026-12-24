@@ -57,7 +57,8 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         }
 
         Espacio()
-        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
+        // Con los perfiles (v1.336): el resumen cuenta también sus cuentas, y borrar o cambiar uno no lo rehacía.
+        GuardarCuentas(control, nav, remember(v.cuentas, v.perfiles, control.cuentasCreadas.size) { control.resumenDeCuentas() })
 
         if (v.perfiles.isNotEmpty()) {
             Espacio()

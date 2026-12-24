@@ -62,7 +62,8 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         }
         CuentasYGrupos(v, control, nav)
         CuentasAMano(v, control, nav)
-        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
+        // Con los perfiles (v1.336): el resumen cuenta también sus cuentas, y borrar o cambiar uno no lo rehacía.
+        GuardarCuentas(control, nav, remember(v.cuentas, v.perfiles, control.cuentasCreadas.size) { control.resumenDeCuentas() })
         PerfilesDeEquipo(v, control, nav)
         Cupon(control, nav)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -130,7 +131,12 @@ fun Cupon(control: ControlUi, nav: EstadoNav, rotulo: Boolean = true) {
                 CampoDeTexto(codigo, "Escribe el código", Modifier.fillMaxWidth(), letra(14.5f, 500, c.tinta),
                     teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done)) { codigo = it }
             }
-            Box(Modifier.fillMaxHeight().presionable { nav.aviso.mostrar(control.canjearCupon(codigo.trim())); if (codigo.isNotBlank()) codigo = "" }
+            Box(Modifier.fillMaxHeight().presionable {
+                val r = control.canjearCupon(codigo.trim())
+                nav.aviso.mostrar(r)
+                // Solo si se manda a canjear (v1.336): sin conectar o mal escrito, sigue ahí para reintentarlo o corregirlo (antes se borraba igual).
+                if (r?.startsWith("Canjeando") == true) codigo = ""
+            }
                 .background(c.boton, redondo(14f)).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Texto("Canjear", letra(14f, 600, c.sobreBoton), lineas = 1)
             }
@@ -218,11 +224,14 @@ fun HojaAvanzada(a: Avanzado, control: ControlUi, nav: EstadoNav) {
         }
         // El modo y cada interruptor están en un solo lugar (v1.204): aquí solo el camino hasta allí.
         if (a == Avanzado.AUTOPILOTO) {
+            // Sin conectar no hay pestañas (v1.336): «Ir a Ajustes» cerraba las hojas sin llevar a ningún lado y la app abría en Ajustes al conectar.
+            val conPestanas = control.vista.let { it.activa || it.personajes.isNotEmpty() }
             Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().background(c.superficie, redondo(14f))
                 .marco(c.borde, redondo(14f)).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Texto("El modo y lo que se enciende y se apaga están en Ajustes › Lo que hace solo.", letra(13f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f))
-                BotonSecundario("Ir a Ajustes", alto = 40f) { nav.avanzado = null; nav.cuentas = false; nav.ir(Pestana.AJUSTES) }
+                Texto("El modo y lo que se enciende y se apaga están en Ajustes › Lo que hace solo" + if (conPestanas) "." else ", al conectar.",
+                    letra(13f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f))
+                if (conPestanas) BotonSecundario("Ir a Ajustes", alto = 40f) { nav.avanzado = null; nav.cuentas = false; nav.ir(Pestana.AJUSTES) }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { control.PanelAvanzado(a) }

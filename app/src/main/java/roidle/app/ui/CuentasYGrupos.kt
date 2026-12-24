@@ -372,7 +372,8 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
                 Interruptor(cu.soloApoyo, Modifier.semantics { contentDescription = "Solo apoyo de ${cu.nombre}" }) { nav.aviso.mostrar(control.soloApoyo(cu.lugar, it)) }
             }
         }
-        val cr = remember(cu.lugar, cu.id) { control.credencialesDe("l${cu.lugar}") }
+        // Con la versión de las cuentas guardadas (v1.336): el id es el usuario y el personaje, y una contraseña nueva no lo cambia.
+        val cr = remember(cu.lugar, cu.id, t.guardadas) { control.credencialesDe("l${cu.lugar}") }
         if (cr != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Texto("DATOS DE LA CUENTA", rotulo(), lineas = 1)
             Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {

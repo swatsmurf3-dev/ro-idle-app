@@ -421,7 +421,8 @@ object Demo {
         if (fijado) "AHORA · LO FIJASTE" else "AHORA · LO ELIGE EL AUTOPILOTO", Riesgo.SEGURO,
         listOf("1,24 M" to "EXP/h", "+42 k" to "zeny/h", "412" to "monstruos/h"), medido = true,
         siguiente = if (fijado) "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
-        else "El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más.", fijado = fijado)
+        else "El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más.", fijado = fijado,
+        conQuienes = listOf("p", "a0", "a2"))
 
     private data class ObjDemo(val id: Int, val n: String, val tipo: TipoObjeto, val cerrados: String?, val mapas: List<FilaObjetoMapa>)
     private val objetos = listOf(

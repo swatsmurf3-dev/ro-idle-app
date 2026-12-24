@@ -495,6 +495,9 @@ private fun datoDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean, c: Esqu
     Seccion.BOT -> p.botJuego?.let { b ->
         when {
             b.cambiado -> DatoDeParte("sin guardar", c.ambar, c.ambar)
+            // «Solo habilidades» (el modo 2) sin ninguna en la rotación (v1.336): el bot no usa el ataque básico, así que no ataca (el
+            // juego: «no tiene con qué atacar y se queda sin objetivo»). Antes decía «solo básico».
+            b.modoAtaque == 2 && b.skills.isEmpty() -> DatoDeParte("no ataca", c.rojo, c.rojo)
             b.modoAtaque == 0 || b.skills.isEmpty() -> DatoDeParte("solo básico")
             else -> DatoDeParte(if (b.skills.size == 1) "1 habilidad" else "${b.skills.size} habilidades")
         }
@@ -603,7 +606,8 @@ private fun cabeceraDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean): Pa
     Seccion.HOY -> "Hoy" to "Lo que hace ahora y lo de hoy, desde las 00:00."
     Seccion.MISIONES -> {
         val parada = p.estado == EstadoPj.DETENIDO && p.conectado
-        val listas = p.misiones.count { it.lista }
+        // Las que se entregan (v1.336, como la celda): la Jornada completa la paga el juego solo y no tiene «Entregar».
+        val listas = p.misiones.count { it.lista && it.entregable }
         val res = listOfNotNull(
             p.misiones.count { it.piloto == PilotoMision.HACIENDO }.takeIf { it > 0 }?.let { if (p.ranura == null) "la hace el piloto" else "la hace su piloto" },
             listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista para entregar" else "$it listas para entregar" },

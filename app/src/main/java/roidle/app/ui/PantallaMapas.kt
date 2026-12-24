@@ -17,10 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,9 +41,9 @@ fun PantallaMapas(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: Esta
     val c = ro
     val ahora = control.ahoraMapa(p?.clave)
     val ranking = if (nav.meta == MetaMapa.OBJETO) null else control.mapas(p?.clave, nav.meta)
-    // En «Buscar» no hay lista de mapas: vale lo último que se supo (para el grupo o cada uno).
-    var paraElGrupo by remember { mutableStateOf(true) }
-    ranking?.takeIf { it.paraQuien.isNotBlank() }?.let { paraElGrupo = it.grupo }
+    // En «Buscar» no hay lista de mapas: vale lo último que se supo (para el grupo o cada uno). En [EstadoNav] (v1.336): antes se olvidaba
+    // al salir de la pestaña, y al volver ya en «Buscar» no había chips para elegir para quién.
+    ranking?.takeIf { it.paraQuien.isNotBlank() }?.let { if (nav.paraElGrupo != it.grupo) nav.paraElGrupo = it.grupo }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             TituloDePestana("Mapas")
@@ -59,7 +55,7 @@ fun PantallaMapas(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: Esta
             }
         }
         // Cada uno por su lado: para quién (antes era el retrato elegido arriba).
-        if (!paraElGrupo && v.personajes.size > 1) {
+        if (!nav.paraElGrupo && v.personajes.size > 1) {
             Row(Modifier.sangrado(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 v.personajes.forEach { x ->
                     Chip(x.nombre, x.clave == p?.clave, relleno = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
@@ -68,21 +64,23 @@ fun PantallaMapas(v: VistaApp, p: VistaPersonaje?, control: ControlUi, nav: Esta
                 }
             }
         }
-        if (ahora != null) TarjetaAhora(ahora, ranking, nav.meta, medidoAqui(v, p, ranking?.grupo ?: paraElGrupo), p?.clave, control, nav)
+        if (ahora != null) TarjetaAhora(ahora, ranking, nav.meta, medidoAqui(v, p, ahora.conQuienes), p?.clave, control, nav)
         ControlSegmentado(listOf("EXP", "Zeny", "Materiales", "Buscar"), METAS.indexOf(nav.meta).coerceAtLeast(0)) {
             nav.meta = METAS[it]; nav.mapaAbierto = -1
         }
         if (ranking == null) Entrada("objeto", 300) { BuscadorDeObjetos(p, control, nav) }
-        else RankingDeMapas(ranking, nav.meta, medidoAqui(v, p, ranking.grupo), p, control, nav)
+        else RankingDeMapas(ranking, nav.meta, medidoAqui(v, p, ahora?.conQuienes), p, control, nav)
     }
 }
 
 /**
  * Lo medido donde cazan ahora (v1.265): las muertes del medidor del juego en lo que lleva la sesión, de todos los que cazan ahí («Medido
- * aquí: nadie murió en 50 min.»). Null si todavía no hay medidor.
+ * aquí: nadie murió en 50 min.»): los de [conQuienes] ([AhoraMapa.conQuienes]) o, sin ellos, [p]. v1.336: con el grupo eran las de todos los
+ * personajes de la app, también las de quien juega por su cuenta en otro mapa o lleva otro grupo. Null si todavía no hay medidor.
  */
-fun medidoAqui(v: VistaApp, p: VistaPersonaje?, grupo: Boolean): String? {
-    val de = (if (grupo) v.personajes else listOfNotNull(p)).filter { it.conectado && it.combate?.medido == true && !v.pausados }
+fun medidoAqui(v: VistaApp, p: VistaPersonaje?, conQuienes: List<String>?): String? {
+    val de = (if (!conQuienes.isNullOrEmpty()) v.personajes.filter { it.clave in conQuienes } else listOfNotNull(p))
+        .filter { it.conectado && it.combate?.medido == true && !v.pausados }
     if (de.isEmpty()) return null
     val min = de.maxOf { it.combate?.minutos ?: 0 }
     if (min <= 0) return null
