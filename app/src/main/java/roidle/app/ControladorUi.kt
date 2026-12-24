@@ -2621,8 +2621,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // La que juega sola (v1.269) o lleva otro grupo (v1.292): su mapa fijado; si no, el de la cuenta del lugar 0 y su grupo.
         val a = (quienCalcula(clave) as? PersonajeAcompanante)?.a?.takeIf { it.eligeSuMapa } ?: return soltarMapa()
         val f = a.mapaFijado ?: Caza.mapaFijadoDe(a.ranura) ?: return null
-        Credenciales.guardarMapaFijado(act, a.ranura, null)
+        // Lo guardado, solo si llegó la orden, como al fijarlo (v1.333: se borraba antes y decía «No está conectado.»).
         if (!Caza.fijarMapaAcompanante(a.ranura, null)) return "No está conectado."
+        Credenciales.guardarMapaFijado(act, a.ranura, null)
         pulso++
         Registro.avisarPantalla()
         return "Soltado ${nombreMapa(f) ?: f}: la app vuelve a elegir el mapa de ${a.quien()}."

@@ -14365,3 +14365,78 @@ Detalle en `REVISION_DE_ERRORES.md`:
 - **Poco:** el aviso de la caza con «la cuenta N» (`Caza`, 3483) tiene el corrimiento que tenía «Cuenta 1»; «Soltar» de una acompañante
   borra lo guardado antes de saber si llegó la orden, y «Hazlo» dice «Vamos a…» aunque no llegue; un nombre con «%» en el diagnóstico
   del grupo; en BOT, la séptima poción y el borrador sin guardar se pierden sin aviso.
+
+## La revisión de errores: la app por fuera (v1.333, 24-dic-2026)
+
+La corrida de las 06:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. Revisó el área 17 de la rotación: lo que rodea a la caza y a las pantallas (`MainActivity`,
+`AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuentaActivity`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`,
+`CuentasCifradas` y las envolturas `*ConContext`) y, en `caza/`, `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`,
+`Plataforma`, `Guardado`, `AlmacenesEnArchivos` y `LadoDeLaCaza`.
+
+### Lo que estaba mal
+
+**La actualización** (`Actualizador`, `CrearCuentaActivity`):
+- **Se instalaba sola mientras creabas una cuenta.** La app no se instala sola mientras está a la vista una de sus pantallas, y la página
+  de crear cuenta no se contaba. Al pasar a ella, la pantalla principal se detiene: con una versión nueva ya bajada, se instalaba en ese
+  momento y la página se cerraba en medio del registro (también con el reloj del servicio, cada minuto).
+- **Una bajada que fallaba volvía a probar siempre a los 30 min.** Los fallos seguidos volvían a cero al llegar la lista de versiones,
+  antes de bajar el APK: la espera, que se duplica con cada fallo hasta 3 h, no crecía nunca, y cada media hora bajaba otra vez el APK
+  entero. Lo bajado a medias (`.parcial`) quedaba en el teléfono hasta la vez siguiente.
+
+**Tus cuentas** (en `caza/`):
+- **El mapa fijado de una acompañante se quedaba en su ranura.** Al cambiar la cuenta de una ranura (en Ajustes, al cargar un perfil o
+  cuando otra pasa al lugar 0 para llevar tu primer grupo), la cuenta nueva iba al mapa que le habías fijado a la de antes: la caza lo
+  recordaba en memoria y lo usaba antes que lo guardado (que Ajustes sí borra), y cargar un perfil no lo borraba. Fijar o soltar el mapa
+  de una acompañante sin la caza andando decía «No está conectado.» y lo cambiaba igual en memoria; «Soltar» borraba además lo guardado.
+- **Un fallo pasajero del almacén de llaves podía borrar tus perfiles.** Las cuentas van cifradas; si el almacén de llaves de Android
+  falla un momento, la app lee otro archivo sin cifrar, que no tiene los perfiles. Esa lista vacía quedaba en memoria hasta cerrar la
+  app, y «Guardar perfil» la escribía después en el cifrado, con el nuevo solo: se perdían los que tenías.
+- **El registro de «Crear cuenta»** tapaba el usuario de la cuenta nueva pero no el de las otras de su grupo («en Grupo 1 con
+  juan_ro»), y el registro es lo que se copia y se pega en el chat.
+
+**Los nombres del juego** (`MainActivity`, `Piloto`, `Preferencias`):
+- **La Guía de builds** decía el camino con las claves de los datos («NOVICE › SWORDMAN › KNIGHT»; en la parte trascendida,
+  «NOVICE_HIGH › SWORDMAN_HIGH › LORD_KNIGHT») y los puntos como «PUNTOS JOB».
+- **La ficha de cada acompañante** decía su postura y su modo de ataque con los códigos del bot del juego («Postura: ranged-buff-ataque ·
+  Ataque: skills-e-basico»).
+- **Las misiones sin cupo** decían «SIN VAGA», en portugués, en su tarjeta y en el piloto («Sin vaga para aceptar…»), y las del Álbum de
+  Memorias «SIN VAGA» por no ocupar cupo.
+- **Las notas de la build** decían «Ana es Novicio» y la clase con su clave («ahora es Knight»).
+
+### Cómo queda
+
+- **La página de crear cuenta** se cuenta como pantalla a la vista: mientras está abierta, no se instala.
+- **Los fallos seguidos** vuelven a cero solo cuando termina bien (o no hay nada que bajar): 30, 60, 120 y 180 min. Lo bajado a medias
+  se borra al cortarse.
+- **El mapa fijado** de cada ranura es el guardado: se olvida al cambiar la cuenta de la ranura, también al cargar un perfil. Sin la
+  caza andando, fijar o soltar no cambia nada: «Soltar» guarda el cambio solo si llega la orden, como «Fijar».
+- **Los perfiles** quedan en memoria solo si se leyeron del archivo cifrado, como la lista de cuentas; si no, se vuelven a leer.
+- **El registro** tapa el usuario de todas («en Grupo 1 con ju•••ro»); la pantalla las sigue nombrando como antes.
+- **Los nombres,** como en el juego en español: «PRINCIPIANTE › ESPADACHÍN › CABALLERO», «PRINCIPIANTE T. › ESPADACHÍN T. › LORD
+  CABALLERO» y «PUNTOS DE HABILIDAD»; las posturas Tanque, Cuerpo a cuerpo, A distancia, Apoyo y ataque y Solo apoyo, y los modos Solo
+  ataque básico, Habilidades y ataque básico y Solo habilidades; «SIN CUPO: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA», «Sin cupo
+  para aceptar…» y «ÁLBUM DE MEMORIAS · NO OCUPA CUPO»; «Ana es Principiante», «ahora es Caballero».
+- **Las pruebas** (todas fallaban sin la corrección):
+  - `ElGuardadoV333Test` (6, en la caza): el perfil con otra cuenta en la ranura olvida su mapa fijado (con la misma, lo deja); la cuenta
+    nueva de una ranura no va al mapa de la de antes; la que pasa al lugar 0 no se lo lleva; fijar o soltar sin la caza andando; el almacén
+    de llaves que falla un momento y vuelve: «Guardar perfil» deja los dos perfiles (antes, solo el nuevo); las notas de la build;
+  - `LaAppPorFueraV333Test` (7, en la app): las pantallas a la vista con la página abierta (antes, ninguna); la Guía de builds, la ficha de
+    una acompañante y las misiones sin cupo con los nombres del juego; «Soltar» sin que llegue la orden deja lo guardado (antes, nada); la
+    bajada que se corta: sin `.parcial`, y 30 min y después 60 (antes, 30 las dos veces); el registro de «Crear cuenta» sin «juan_ro»;
+  - `TodasLasMisionesTest` (en el núcleo): «Sin cupo para aceptar».
+- **En esta sesión:** el núcleo entero (273 archivos de prueba, 1.596 pruebas), la caza (10 archivos, 51 pruebas) y la app (15 archivos,
+  163 pruebas, con las capturas), todo bien. La app, con el espejo de Maven de Google, como en la v1.332 (Maven Central contestaba 429).
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Girar el teléfono mientras se crea el personaje** empieza otra creación con la misma cuenta. La pantalla principal se rehace al girar,
+  y lo que lleva la creación (cuál se está creando y cuáles ya se probaron) vive en ella: la nueva no ve la que sigue en marcha. Propuesta
+  para Angel: que la creación viva fuera de la pantalla.
+- **El juego abierto de una ranura** se trae al frente si se vuelve a pedir, y si recarga entra con la cuenta y el nombre de cuando se
+  abrió: si cambiaste la cuenta de esa ranura entretanto, con la de antes.
+- **Poco:** la llave de GitHub leída mientras falla el almacén de llaves queda como «sin llave» hasta cerrar la app; la copia sin cifrar
+  de tus cuentas no se borra si la cifrada ya tenía una; cargar un perfil cambia las cuentas sin esperar a que la caza termine de
+  pararse; el APK ya bajado se vuelve a bajar después de cerrar la app; la nota de la build quitada se pierde con un Principiante o si
+  cambió de camino; girar el teléfono cierra los diálogos de la pantalla principal; un nombre con «%» en «Sin grupo, …: ~N h».

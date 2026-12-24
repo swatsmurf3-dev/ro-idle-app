@@ -568,6 +568,12 @@ Con el próximo diagnóstico confirmar:
       fijado queda como estaba; y la tarjeta del cambio de clase, «Ahora», Mapas, la fila del equipo y lo que juegas a mano dicen lo que
       es. *Comprobar:* `ElRegistroV332Test`, `LaPantallaV332Test`; con un mapa fijado lejos, «Ahora» dice ese mapa. Detalle en
       `ESPECIFICACION.md`, sección v1.332.
+    - ✓ v1.333 · *La app por fuera* (la corrida de las 06:26 del 24-dic): la versión nueva no se instala mientras creas una cuenta; una
+      bajada que falla espera el doble cada vez y no deja lo bajado a medias; el mapa fijado de una acompañante no pasa a la cuenta nueva de
+      su ranura (tampoco al cargar un perfil); un fallo pasajero del almacén de llaves no borra los perfiles; el registro de «Crear cuenta»
+      tapa todos los usuarios; y la Guía de builds, la ficha de cada acompañante, las misiones sin cupo y las notas de la build dicen los
+      nombres del juego. *Comprobar:* `ElGuardadoV333Test`, `LaAppPorFueraV333Test`; en BUILDS, «PRINCIPIANTE › ESPADACHÍN › CABALLERO».
+      Detalle en `ESPECIFICACION.md`, sección v1.333.
 
 ---
 

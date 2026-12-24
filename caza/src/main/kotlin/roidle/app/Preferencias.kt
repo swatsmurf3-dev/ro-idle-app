@@ -54,7 +54,7 @@ object Preferencias {
      * - La guardada, si su camino pasa por la clase actual.
      * - Si no hay nada guardado (o la guardada es de otro camino: subió a una clase que no es la de esa build), la de su
      *   clase que más se parece a sus atributos, y se guarda para que siga la misma.
-     * - Un Novicio no se elige solo: todas las builds empiezan en Novice y el camino depende de la clase que tome (solo
+     * - Un Principiante no se elige solo: todas las builds empiezan en Novice y el camino depende de la clase que tome (solo
      *   sigue la que tú le hayas elegido en BOT).
      * Null = no sigue build.
      */
@@ -68,19 +68,22 @@ object Preferencias {
         // La que seguía y se quitó (v1.263): ya pasó a la que la reemplaza ([buildGuardada]); se anota una vez.
         val claveQuitada = "build_quitada:" + personaje.trim().lowercase()
         val quitada = x.getString(claveQuitada, null)?.also { x.edit().remove(claveQuitada).apply() }
+        // La clase como la ve quien juega en español (juego.json › clases › n). v1.333: las notas decían «Novicio» y la clave de los datos
+        // («ahora es Knight»).
+        val nombreClase = clase?.let { d.clases[it]?.nombreEs ?: it }
         if (clase == "Novice") {
             val tuya = guardada?.takeUnless { x.getBoolean(claveAuto, false) }
-            return tuya to (if (tuya == null) "Build: $personaje es Novicio; no le elijo build sola (depende de la clase que tome). Elígela en BOT si quieres." else null)
+            return tuya to (if (tuya == null) "Build: $personaje es $nombreClase; no le elijo build sola (depende de la clase que tome). Elígela en BOT si quieres." else null)
         }
         if (guardada != null && (clase == null || clase in guardada.camino)) return guardada to quitada?.let { vieja ->
             "Build: «${roidle.nucleo.SeguirBuild.QUITADAS[vieja]?.nombre ?: vieja}» ya no está en la app; $personaje sigue «${guardada.nombre}», " +
                 "la que la reemplaza. Lo que ya aprendió no se reinicia."
         }
         val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr)
-            ?: return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no conozco una build de su clase; no sigue ninguna." })
+            ?: return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($nombreClase) y no conozco una build de su clase; no sigue ninguna." })
         guardarBuild(c, personaje, b.id)
         x.edit().putBoolean(claveAuto, true).apply()
-        return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres)."
+        return b to (if (guardada != null) "Build: $personaje ahora es $nombreClase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres)."
             else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
     }
 

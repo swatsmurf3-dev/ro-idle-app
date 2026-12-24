@@ -81,7 +81,8 @@ object Actualizador {
     @Volatile private var hayLlave: Boolean? = null
 
     private val hilo = Executors.newSingleThreadExecutor { r -> Thread(r, "actualizador").apply { isDaemon = true } }
-    private val red by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build() }
+    /** El cliente para GitHub (las pruebas ponen uno que contesta sin red, v1.333). */
+    @Volatile internal var red: OkHttpClient = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
     fun conLlave(c: Context): Boolean = hayLlave ?: Credenciales.llaveGitHub(c).isNotBlank().also { hayLlave = it }
 
@@ -159,18 +160,20 @@ object Actualizador {
             Seguridad.llaveRevisada(c, llave, r.header("X-OAuth-Scopes"), r.header("github-authentication-token-expiration"))
             r.body?.string().orEmpty()
         }
-        fallosSeguidos = 0
+        // Los fallos seguidos vuelven a cero solo cuando termina bien (v1.333: también al llegar la lista, antes de bajar: una bajada que
+        // fallaba siempre volvía a probar a los 30 min, con el APK entero cada vez, en vez de esperar el doble).
         val v = VersionesPublicadas.masNueva(json, instalada(c))
         if (v == null) {
+            fallosSeguidos = 0
             nueva = null; bajado = null
             estado = "Tienes la última (v${nombreInstalada(c)}) · revisado a las ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
             return
         }
         if (nueva?.numero != v.numero) { bajado = null; noAntesDe = 0L; Registro.anotar("Actualización: salió la v${v.nombre} (tienes la v${nombreInstalada(c)}).") }
         nueva = v
-        if (!Preferencias.actualizarSola(c)) { estado = "Hay una nueva, la v${v.nombre}: toca «Actualizar a v${v.nombre}»."; return }
+        if (!Preferencias.actualizarSola(c)) { fallosSeguidos = 0; estado = "Hay una nueva, la v${v.nombre}: toca «Actualizar a v${v.nombre}»."; return }
         // La que ya se bajó y no servía no se vuelve a bajar sola (antes, cada 30 min para siempre: muchos MB de datos).
-        Preferencias.apkRechazado(c)?.takeIf { it.first == v.apkId }?.let { estado = noSirve(v.nombre, it.second); return }
+        Preferencias.apkRechazado(c)?.takeIf { it.first == v.apkId }?.let { fallosSeguidos = 0; estado = noSirve(v.nombre, it.second); return }
         bajar(c, v, llave)
         fallosSeguidos = 0
         estado = "Lista la v${v.nombre}: se instala sola en un momento tranquilo (nadie comprando, en la forja ni en una plaza, y la app " +
@@ -193,8 +196,9 @@ object Actualizador {
         val parcial = File(dir, v.archivo + ".parcial")
         estado = "Bajando la v${v.nombre}…"
         pantalla()
-        // GitHub contesta con un desvío a su almacén; OkHttp lo sigue sin mandarle la llave (otro dominio).
-        red.newCall(pedido("$API/releases/assets/${v.apkId}", llave, "application/octet-stream")).execute().use { r ->
+        // GitHub contesta con un desvío a su almacén; OkHttp lo sigue sin mandarle la llave (otro dominio). Si se corta, lo bajado a medias
+        // no queda ocupando lugar hasta la próxima (v1.333).
+        try { red.newCall(pedido("$API/releases/assets/${v.apkId}", llave, "application/octet-stream")).execute().use { r ->
             if (!r.isSuccessful) throw IOException("GitHub contestó ${r.code}")
             val cuerpo = r.body ?: throw IOException("llegó vacía")
             val total = cuerpo.contentLength().takeIf { it > 0 } ?: v.tamano
@@ -213,7 +217,7 @@ object Actualizador {
                     }
                 }
             }
-        }
+        } } catch (e: Exception) { parcial.delete(); throw e }
         if (v.tamano > 0 && parcial.length() != v.tamano) {
             val l = parcial.length(); parcial.delete()
             throw IOException("llegó incompleta: $l de ${v.tamano} bytes")

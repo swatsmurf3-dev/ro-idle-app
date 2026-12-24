@@ -949,7 +949,8 @@ class PilotoDeMisiones {
                     " dentro del juego. Cuando la aceptes, el piloto la sigue solo (caza, compra y entrega).")
                 m.esperaSeg > 0 -> PasoPiloto.Esperar("«${m.nombre}» se puede repetir en ${(m.esperaSeg + 59) / 60} min.")
                 // Cada tipo tiene sus vagas (v1.214): la troca de clase, la Jornada o una página del Álbum no esperan por los contratos.
-                lista.sinVagaPara(m) -> PasoPiloto.Esperar("Sin vaga para aceptar «${m.nombre}»: entrega o abandona otra de su tipo.")
+                // Como el juego en español: «Sin cupo» (v1.333: decía «Sin vaga», en portugués).
+                lista.sinVagaPara(m) -> PasoPiloto.Esperar("Sin cupo para aceptar «${m.nombre}»: entrega o abandona otra de su tipo.")
                 // Lo que tomó solo no se acepta mientras haya que cazarlo en un mapa que no abre para todo el grupo y no viva en otro que sí
                 // (v1.289; [PlanDeMisiones.soltar] lo saca de la cola): aceptado, ocupaba su vaga sin poder hacerse.
                 sola && !delGrupo(m) && mapaCerradoDe(m, catalogo) != null -> mapaCerradoDe(m, catalogo)!!.let { (donde, abre) ->

@@ -197,17 +197,31 @@ object Credenciales {
 
     // ── Perfiles de equipo (v1.186) ─────────────────────────────────────────────────────────────────
     // Las cuentas de un equipo y su grupo, con un nombre, en el mismo archivo cifrado que las cuentas. Se guardan en memoria al leerlos
-    // (Ajustes los pide al repintar y abrir el archivo cifrado es lento).
+    // (Ajustes los pide al repintar y abrir el archivo cifrado es lento), solo si se leyeron cifrados, como [lugaresGuardados]. v1.333: con el
+    // almacén de llaves fallando un minuto se leía el archivo sin cifrar (sin perfiles) y esa lista vacía quedaba para todo el proceso;
+    // «Guardar perfil» la escribía después en el cifrado y se perdían los perfiles guardados.
 
     @Volatile private var perfilesLeidos: List<roidle.nucleo.Perfiles.Perfil>? = null
 
-    fun perfiles(almacenes: Almacenes): List<roidle.nucleo.Perfiles.Perfil> =
-        perfilesLeidos ?: roidle.nucleo.Perfiles.leer(prefs(almacenes).getString("perfiles", null)).also { perfilesLeidos = it }
+    fun perfiles(almacenes: Almacenes): List<roidle.nucleo.Perfiles.Perfil> = perfilesLeidos ?: run {
+        val cifrados = almacenes.cifrado
+        roidle.nucleo.Perfiles.leer(prefs(almacenes).getString("perfiles", null)).also { if (cifrados) perfilesLeidos = it }
+    }
 
     @Volatile private var activoLeido: String? = null
 
     /** El nombre del último perfil guardado o cargado ("" si ninguno). */
-    fun perfilActivo(almacenes: Almacenes): String = activoLeido ?: (prefs(almacenes).getString("perfil_activo", "") ?: "").also { activoLeido = it }
+    fun perfilActivo(almacenes: Almacenes): String = activoLeido ?: run {
+        val cifrados = almacenes.cifrado
+        (prefs(almacenes).getString("perfil_activo", "") ?: "").also { if (cifrados) activoLeido = it }
+    }
+
+    /** Lo de los perfiles en memoria, después de escribirlos: solo si van cifrados; si no, se vuelven a leer. */
+    private fun recordarPerfiles(almacenes: Almacenes, lista: List<roidle.nucleo.Perfiles.Perfil>?, activo: String?) {
+        if (!almacenes.cifrado) { perfilesLeidos = null; activoLeido = null; return }
+        lista?.let { perfilesLeidos = it }
+        activo?.let { activoLeido = it }
+    }
 
     /** El equipo de ahora: las 6 cuentas con su «solo apoyo», dónde juega cada una y sus grupos (v1.292), con [nombre]. */
     fun equipoActual(almacenes: Almacenes, nombre: String = ""): roidle.nucleo.Perfiles.Perfil {
@@ -226,7 +240,7 @@ object Credenciales {
         val perfil = equipoActual(almacenes, n)
         val lista = roidle.nucleo.Perfiles.conGuardado(perfiles(almacenes), perfil) ?: return null
         prefs(almacenes).edit().putString("perfiles", roidle.nucleo.Perfiles.aTexto(lista)).putString("perfil_activo", n).apply()
-        perfilesLeidos = lista; activoLeido = n
+        recordarPerfiles(almacenes, lista, n)
         return perfil
     }
 
@@ -243,13 +257,15 @@ object Credenciales {
         for (i in 0 until Acompanantes.MAX) {
             val c = perfil.acompanantes.getOrNull(i) ?: Cuenta("", "", "")
             val x = pre(i)
+            // Otra cuenta en la ranura: su mapa fijado no pasa a la nueva, como en el lugar 0 y en [guardarAcompanante] (v1.333: se quedaba).
+            if (c.usuario != p.getString(x + "usuario", "") || c.personaje != p.getString(x + "personaje", "")) e.remove(x + "mapaFijado")
             e.putString(x + "usuario", c.usuario).putString(x + "contrasena", c.contrasena).putString(x + "personaje", c.personaje)
                 .putBoolean(x + "soloApoyo", c.usuario.isNotBlank() && perfil.soloApoyo.getOrNull(i) == true)
                 .putBoolean(x + "porSuCuenta", c.usuario.isNotBlank() && perfil.porSuCuenta.getOrNull(i) == true)
         }
         e.putString("perfil_activo", perfil.nombre).apply()
         cambiaron()
-        activoLeido = perfil.nombre
+        recordarPerfiles(almacenes, null, perfil.nombre)
         perfil.grupo?.let { g -> Preferencias.guardarGrupo(almacenes, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes, g.nombre)) }
         // Dónde juega cada una y los grupos (v1.292; el de un perfil de antes sale de su grupo).
         Preferencias.guardarReparto(almacenes, perfil.repartoOAntes())
@@ -261,7 +277,6 @@ object Credenciales {
         val p = prefs(almacenes)
         val eraActivo = roidle.nucleo.Perfiles.mismo(p.getString("perfil_activo", "") ?: "", nombre)
         p.edit().putString("perfiles", roidle.nucleo.Perfiles.aTexto(lista)).apply { if (eraActivo) remove("perfil_activo") }.apply()
-        perfilesLeidos = lista
-        if (eraActivo) activoLeido = ""
+        recordarPerfiles(almacenes, lista, if (eraActivo) "" else null)
     }
 }

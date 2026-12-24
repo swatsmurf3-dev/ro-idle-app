@@ -11,9 +11,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino:
   Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25), la v1.326 (PR #27) y la v1.331
   (PR #28, la adaptación a la 1.2.5) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 17.
-- **Última corrida:** 24-dic-2026, la de las 00:26 UTC (v1.332), con el área 16 (`Registro`, `ControladorUi` y `ui/Modelo`); `main` no
-  tenía nada nuevo.
+- **Próxima área de la rotación:** 18.
+- **Última corrida:** 24-dic-2026, la de las 06:26 UTC (v1.333), con el área 17 (lo que rodea a la caza y a las pantallas: la
+  actualización, crear cuenta, tus cuentas y lo guardado); `main` no tenía nada nuevo.
 
 ## La rotación
 
@@ -37,7 +37,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 14 | La caza (3) | `Caza.kt` (desde la 5200), y `ServicioCaza.kt`, el servicio de Android que la lleva | 23-dic-2026 (v1.329) |
 | 15 | El autopiloto y las acompañantes | `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp`, `CasillasDelJuego` (en `caza/`) | 23-dic-2026 (v1.330) |
 | 16 | El registro y la pantalla | `Registro` (en `caza/`), `ControladorUi`, `ui/Modelo` | 24-dic-2026 (v1.332) |
-| 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | — |
+| 17 | La app por fuera | `MainActivity`, `AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuenta*`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`, `CuentasCifradas`, `*ConContext`; en `caza/`: `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`, `Plataforma`, `Guardado`, `AlmacenesEnArchivos`, `LadoDeLaCaza` | 24-dic-2026 (v1.333) |
 | 18 | Las pantallas | `ui/*` | — |
 
 ## Lo corregido
@@ -126,6 +126,14 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   (decía que no tenía); «Ahora» dice el mapa que fijaste y la EXP de los que cazan con la principal; Mapas dice que farmean el equipo; la
   fila del equipo dice los bonos como las builds («MATQ % +15», no «MATK% +15»), que ya tienen todos su nombre; lo que juegas a mano sin su
   nombre es «Cuenta 2».
+- **v1.333** (24-dic-2026): la app por fuera. La página de crear cuenta cuenta como pantalla a la vista (la versión nueva ya bajada se
+  instalaba en medio del registro y la cerraba). Una bajada que falla espera el doble cada vez (siempre volvía a los 30 min, con el APK
+  entero) y no deja el `.parcial`. El mapa fijado de una acompañante se olvida al cambiar la cuenta de su ranura (la nueva iba al de la de
+  antes), también al cargar un perfil, y fijarlo o soltarlo sin que llegue la orden no cambia nada. Un fallo pasajero del almacén de
+  llaves ya no deja que «Guardar perfil» borre los perfiles guardados. El registro de «Crear cuenta» tapa el usuario de todas tus cuentas.
+  Los nombres del juego en la Guía de builds («PRINCIPIANTE › ESPADACHÍN › CABALLERO», «PUNTOS DE HABILIDAD»), en la ficha de cada
+  acompañante («Postura: Apoyo y ataque · Ataque: Habilidades y ataque básico»), en las misiones («SIN CUPO», no «SIN VAGA») y en las
+  notas de la build («Principiante»).
 
 ## Sospechas (para Angel)
 
@@ -137,6 +145,30 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   `detenerTodo(null)`: `Registro.activo = false`, `instancia = null` y `lado.termino()`. La vuelta de los 4 s pide
   `instancia === this && Registro.activo`, así que no arranca: la app se apaga. Está en `main` desde la v1.292 (`254d3ef`). El PR #25
   (v1.324, de otra sesión) lo arregla con `reconectando`. No se tocó aquí para no chocar con él: conviene mergear el PR #25.
+- **Girar el teléfono mientras se crea el personaje empieza otra creación** (`FlujoDeCuentaNueva`: `probadas`, `creandoId`, `alVolver`,
+  131–144; v1.333, una carrera; propuesta para Angel). La pantalla principal no tiene `configChanges`: al girar se rehace, y con ella
+  `ControladorUi` y su `FlujoDeCuentaNueva`, que es quien sabe cuál se está creando y cuáles ya probó. La creación de antes sigue (nadie la
+  corta) y al volver (`onResume` → `alVolver`) la nueva ve la cuenta recién hecha, sin personaje y sin probar: entra otra vez con la misma
+  cuenta a crearlo. Las dos se pisan (la segunda suele terminar en «nombre en uso»). Lo seguro es sacar ese estado de la pantalla (al menos
+  `probadas` y la que está en marcha, en el objeto), que cambia cómo se arma el flujo: no se tocó.
+- **El juego abierto de una ranura entra con la cuenta de cuando se abrió** (`JuegoActivity.onNewIntent`, 124–133; v1.333, poco). Cada
+  ranura tiene su pantalla del juego (`roidle-juego://cuenta/N`). Si se vuelve a pedir con `recargar`, recarga la página con el vigía, el
+  nombre y las credenciales que leyó en `onCreate`: si cambiaste la cuenta de esa ranura entretanto, entra con la de antes.
+- **Poco** (v1.333):
+  - `Actualizador.conLlave` guarda «hay llave» aunque se haya leído del archivo sin cifrar mientras falla el almacén de llaves (sin la
+    llave): «Sin la llave de GitHub…» hasta cerrar la app o volver a guardarla. Es el mismo caso que los perfiles de la v1.333.
+  - `CuentasCifradas.pasarLoSinCifrar` no borra la copia sin cifrar si la cifrada ya tiene usuario: lo escrito durante el fallo (la
+    contraseña incluida) queda en ese archivo privado. Borrarla sin juntarla perdería lo que cambiaste durante el fallo.
+  - Cargar un perfil (`MainActivity.cargarPerfil`, 1111) pide detener la caza y cambia las cuentas en el acto, sin esperar a que pare.
+  - `Credenciales.lugaresGuardados`: una cuenta guardada entre la lectura y el guardado en memoria deja la lista vieja hasta el próximo
+    cambio.
+  - El APK ya bajado (`bajado`) solo se recuerda en memoria: después de cerrar la app se vuelve a bajar entero.
+  - `Preferencias.resolverBuild` borra la nota de la build quitada (v1.263) también cuando no la dice: con un Principiante o si cambió de
+    camino.
+  - `CrearCuentaActivity`: `enviado` (lo último que la página mandó al juego) no se borra si el juego lo rechaza.
+  - Girar el teléfono cierra los diálogos de la pantalla principal (la de «Cargar perfil», entre otros) sin hacer nada.
+  - Un nombre con «%» en «Sin grupo, …: ~N h» (`MainActivity`, 898) rompe el `format` (como el «%» del diagnóstico del grupo, v1.332).
+  - `AlmacenesEnArchivos` (el del servidor): un `Float` NaN no se puede escribir en el JSON y se pierde el archivo entero de ese guardado.
 - **El plan de zeny de una acompañante de apoyo se rehace cada 3 min** (`Autopiloto.calcularYa`, 1139–1145 y 1223; `precioSolo`, 931;
   v1.330, poco en el juego y bastante en la CPU). En el grupo, la que hace de apoyo según los roles (`roles[...] == Rol.APOYO`) no tiene
   plan a largo plazo: `planDe` suelta su base y no deja precio. Después, `precioSolo` corre para todas las que cazan; como no tiene precio,
@@ -189,8 +221,8 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
 - **Poco** (v1.332):
   - El aviso de la caza que cita «la cuenta ${ranura + 1}» (`Caza`, 3483) tiene el corrimiento que tenía «Cuenta 1» en lo que juegas a
     mano (la primera acompañante es la del lugar 2). No se pudo probar sin la conexión.
-  - «Soltar» de una acompañante (`soltarMapa(clave)`) borra el mapa fijado guardado antes de saber si llegó la orden; «Hazlo»
-    (`hacerPropuesta`) dice «Vamos a…» aunque la orden no llegue.
+  - «Hazlo» (`hacerPropuesta`) dice «Vamos a…» aunque la orden no llegue. («Soltar» de una acompañante borraba el mapa fijado guardado
+    antes de saber si llegaba la orden: corregido en la v1.333.)
   - En el diagnóstico, la EXP del grupo de cada uno (`Registro.todo`, 1556) pone el nombre del personaje dentro del formato de `format`:
     un nombre con «%» lo tiraría al copiar el diagnóstico. No se sabe si el juego deja poner «%» en un nombre.
   - En BOT, la séptima poción se descarta sin aviso (`EditarConfig.pociones` toma 6) y el borrador sin guardar se pierde cuando llega

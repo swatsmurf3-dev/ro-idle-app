@@ -390,7 +390,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val nueva = Credenciales.cuenta(this, x)
         // Lo de cada una: el mapa fijado (el del lugar 0 se guarda aparte, con su personaje) y su piloto de misiones.
         val fijado0 = Preferencias.mapaFijadoPrincipal(this)?.takeIf { (de, _, _) -> de.equals(antes.personaje.trim(), ignoreCase = true) }?.second
-        val fijadoX = mapasFijados[x - 1] ?: Credenciales.mapaFijadoDelLugar(this, x)
+        // El guardado: el de la memoria puede ser de la cuenta que estaba antes en ese lugar (v1.333, [mapaFijadoAlConectar]).
+        val fijadoX = Credenciales.mapaFijadoDelLugar(this, x)
         val clave = { c: roidle.nucleo.Cuenta -> c.usuario.trim().lowercase() + "|" + c.personaje.trim().lowercase() }
         val pilotoX = pilotosGuardados[x - 1]?.takeIf { it.first == clave(nueva) }?.second
         Credenciales.intercambiar(this, 0, x)
@@ -891,6 +892,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         aplicarGrupo()
     }
 
+    /**
+     * El mapa fijado de la ranura al conectarla: el guardado ([Credenciales.mapaFijado]), que se olvida al cambiar su cuenta o su personaje
+     * (en Ajustes, al cargar un perfil o al cambiar de lugar), y la memoria lo sigue. v1.333: mandaba la memoria, que es por ranura: la cuenta
+     * nueva de la ranura iba al mapa que le habías fijado a la de antes y volvía ahí al morir.
+     */
+    private fun mapaFijadoAlConectar(ranura: Int): String? =
+        Credenciales.mapaFijado(this, ranura).also { m -> if (m != null) mapasFijados[ranura] = m else mapasFijados.remove(ranura) }
+
     private fun arrancarAcompanante(ranura: Int, cuenta: roidle.nucleo.Cuenta, config: roidle.nucleo.ConfigServidor) {
         val h = hilo ?: return
         if (ranurasExternas != null) {
@@ -903,7 +912,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             soloApoyo = Credenciales.soloApoyo(this@Caza, ranura)
             marcadoPorSuCuenta = Credenciales.porSuCuenta(this@Caza, ranura)
             // El mapa que le fijaste sigue al reconectarse (v1.269) y, desde la v1.274, al volver a abrir la app.
-            mapaFijado = mapasFijados[ranura] ?: Credenciales.mapaFijado(this@Caza, ranura)?.also { mapasFijados[ranura] = it }
+            mapaFijado = mapaFijadoAlConectar(ranura)
             // Su piloto de misiones, el de antes si es la misma cuenta y personaje (v1.278), como el de la principal.
             val clavePiloto = cuenta.usuario.trim().lowercase() + "|" + cuenta.personaje.trim().lowercase()
             pilotosGuardados[ranura]?.takeIf { it.first == clavePiloto }?.let { piloto = it.second }
@@ -7529,8 +7538,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
          * suelta y la app vuelve a elegir su mapa. False si la app no está conectada.
          */
         fun fijarMapaAcompanante(ranura: Int, mapa: String?): Boolean {
+            val enMemoria = mapasFijados[ranura]
             if (mapa == null) mapasFijados.remove(ranura) else mapasFijados[ranura] = mapa
-            return enServicio { i ->
+            // Sin la caza andando no cambia nada (v1.333: quedaba en la memoria, la pantalla decía «No está conectado.» y al conectar iba igual).
+            val ok = enServicio { i ->
                 val c = i.companeros.firstOrNull { it.a.ranura == ranura } ?: return@enServicio
                 val antes = c.a.mapaFijado
                 if (antes == mapa) return@enServicio
@@ -7544,6 +7555,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     Registro.anotar("[${c.a.quien()}] Soltaste ${nombre(antes)}: vuelvo a elegir mi mapa.")
                 }
             }
+            if (!ok) { if (enMemoria == null) mapasFijados.remove(ranura) else mapasFijados[ranura] = enMemoria }
+            return ok
         }
 
         /** Desde la pantalla (v1.269, «Ir»): quien juega por su cuenta en [ranura] va ya al mapa que le conviene ([Acompanante.mapaPropuesto]). */
