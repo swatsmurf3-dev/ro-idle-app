@@ -164,7 +164,15 @@ class Sesion(
     private var creacionMandada = false
     private var creacionTerminada = false
     private var gid = 0L
+    /** En qué mapa está, con el nombre del juego (con «.gat» y canal si así lo dijo el servidor). */
     private var mapa = ""
+    /**
+     * Como lo llamó el servidor al entrar («mag_dun02.gat»): el terreno que carga el cliente. Es el mismo mapa, salvo en los que el juego arma
+     * con el terreno de otro (v1.344; [anotarMapa]).
+     */
+    private var terreno = ""
+    /** Que esté en [mapa] sale del viaje que pedí: el servidor dijo solo el terreno y el catálogo todavía no lo confirmó (v1.344). */
+    private var mapaSinConfirmar = false
     private var seleccionEnviada = false
 
     // Relojes
@@ -220,6 +228,18 @@ class Sesion(
     fun mapasSinViaje(): Set<String> {
         val t = ahora
         return viajesSinLlegar.filterValues { (n, ultimo) -> n >= VIAJES_SIN_LLEGAR_MAX && t - ultimo < SIN_VIAJE_MS }.keys.toSet()
+    }
+
+    /**
+     * Los que no llegan seguidos al mismo mapa (v1.305): al [VIAJES_SIN_LLEGAR_MAX] se deja de pedir un rato (true). Antes el piloto lo pedía
+     * cada 90 s para siempre (un mapa que no abría para su nivel) y el bot quedaba apagado en la ciudad.
+     */
+    private fun contarViajeSinLlegar(d: String): Boolean {
+        val n = (viajesSinLlegar[d]?.first ?: 0) + 1
+        viajesSinLlegar[d] = n to ahora
+        if (n == VIAJES_SIN_LLEGAR_MAX)
+            linea("El viaje a $d no llegó $n veces seguidas: no lo pido más por ${SIN_VIAJE_MS / 60_000} min (el piloto sigue con otra cosa o el autopiloto elige el mapa).")
+        return n >= VIAJES_SIN_LLEGAR_MAX
     }
     private var encenderTrasGuardar = false
     private var ultimoPedidoDeEstado = 0L
@@ -1357,7 +1377,7 @@ class Sesion(
         val centro = celdaLider ?: return
         val yo = posicion ?: return
         if (maxOf(kotlin.math.abs(centro.first - yo.first), kotlin.math.abs(centro.second - yo.second)) > 1) return
-        val mapa = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return
+        val mapa = casillasDeAqui() ?: return
         // Cada apoyo prueba primero un lado distinto; solo se camina por un tramo despejado.
         val lados = listOf(-1 to 0, 1 to 0, 0 to 1, 0 to -1, -1 to 1, 1 to -1, 1 to 1, -1 to -1)
         proximoAjuste = ahora + 5000
@@ -1539,7 +1559,7 @@ class Sesion(
     fun puedeMoverPase(lugar: String, destino: Pair<Int, Int>): Boolean {
         if (paso != Paso.CAZANDO || enMandado || muerto || viajando || mapaConCanal != lugar) return false
         val desde = posicionPase ?: return false
-        val cas = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return false
+        val cas = casillasDeAqui() ?: return false
         if (!cas.sePisa(destino.first, destino.second)) return false
         val camino = Camino.buscar(cas, desde, destino, maxNodos = 128) ?: return false
         return camino.size in 1..6
@@ -1570,7 +1590,7 @@ class Sesion(
         if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || mapaConCanal != lugar || botLigado != false)
             return "sin condiciones de combate manual"
         val desde = posicion ?: return "sin coordenadas"
-        val cas = fuenteDeCasillas?.casillas(mapaSinExtension()) ?: return "esperando mapa transitable"
+        val cas = casillasDeAqui() ?: return "esperando mapa transitable"
         if (ahora - manualUltimoEnvio < 1800) return "esperando respuesta"
         manualDestino?.let { destino ->
             if (desde != manualDesde && posicionPaseEn >= manualUltimoEnvio) {
@@ -1787,6 +1807,8 @@ class Sesion(
 
     /** La pone la app: baja y guarda los mapas de casillas para caminar hasta un NPC. */
     var fuenteDeCasillas: FuenteDeCasillas? = null
+    /** Por dónde se camina aquí: las casillas del terreno que carga el cliente (v1.344: «mag_dun02_p» no tiene las suyas). */
+    private fun casillasDeAqui(): MapaDeCasillas? = fuenteDeCasillas?.casillas(Lugar.base(terreno))
 
     /** Ponerse el objeto de la mochila [indice] en [donde] (p. ej. la munición en [Municion.RANURA]). */
     fun ponerse(indice: Int, donde: Int) {
@@ -2311,13 +2333,7 @@ class Sesion(
                 // quedaría «viajando» para siempre y el grupo no se volvería a mover.
                 cazarAlLlegar?.let { d -> if (canalPedido == null && ahora - cazarDesde > 60_000) {
                     linea("No llegué a $d en 60 s; dejo de esperar ese viaje.")
-                    // Los que no llegan seguidos al mismo mapa (v1.305): al [VIAJES_SIN_LLEGAR_MAX] se deja de pedir un rato. Antes el piloto
-                    // lo pedía cada 90 s para siempre (un mapa que no abría para su nivel) y el bot quedaba apagado en la ciudad.
-                    val n = (viajesSinLlegar[d]?.first ?: 0) + 1
-                    viajesSinLlegar[d] = n to ahora
-                    val sinViaje = n >= VIAJES_SIN_LLEGAR_MAX
-                    if (n == VIAJES_SIN_LLEGAR_MAX)
-                        linea("El viaje a $d no llegó $n veces seguidas: no lo pido más por ${SIN_VIAJE_MS / 60_000} min (el piloto sigue con otra cosa o el autopiloto elige el mapa).")
+                    val sinViaje = contarViajeSinLlegar(d)
                     // Si era volver a cazar tras un mandado, se reintenta más tarde (si no, se quedaba en la ciudad).
                     if (!sinViaje && regresoPendiente == null && esMapaDeCaza?.invoke(d) != false && d != mapaSinExtension()) {
                         regresoPendiente = d to configAlLlegar; regresoIntentoEn = ahora; regresoIntentos = 0
@@ -2423,12 +2439,13 @@ class Sesion(
             Id.HC_REFUSE_MAKECHAR -> rechazoDeCreacion(Leer.codigo(p))
             Id.HC_NOTIFY_ZONESVR2 -> {
                 val m = Leer.mapaAsignado(p)
+                if (gid != m.gid) terreno = "" // otro personaje: no sigue donde estaba el de antes
                 gid = m.gid
-                mapa = m.mapa
-                linea("Personaje listo. Va al mapa ${m.mapa}.")
+                anotarMapa(m.mapa)
+                linea("Personaje listo. Va al mapa ${m.mapa}${conTerrenoDeOtro()}.")
                 elegido?.let {
                     claseActual = it.clase; nivelClase = it.nivelClase
-                    alEvento(Evento.Ficha(it, m.mapa))
+                    alEvento(Evento.Ficha(it, mapa))
                     // El servidor no siempre manda ZC_STATUS ni el nivel (PAR 11) al entrar: parte de la ficha.
                     if (nivelBase == 0) nivelBase = it.nivelBase
                     if (atributos == null) { atributos = Atributos(it.str, it.agi, it.vit, it.int, it.dex, it.luk); avisarPuntos() }
@@ -2484,9 +2501,9 @@ class Sesion(
             }
             Id.ZC_NPCACK_MAPMOVE -> {
                 val m = Leer.cambioDeMapa(p)
-                mapa = m.mapa
+                val dudoso = anotarMapa(m.mapa)
                 entidades.clear(); celdaLider = null; posicion = m.x to m.y; posicionPaseEn = ahora
-                linea("Cambio de mapa: ${m.mapa}. Aviso que ya cargué.")
+                linea("Cambio de mapa: ${m.mapa}${conTerrenoDeOtro()}. Aviso que ya cargué.")
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
                 // Como la ventana del medidor del cliente al cargar el mapa: si ya se lo había pedido, otra vez (v1.208).
@@ -2497,14 +2514,16 @@ class Sesion(
                 torreMapaCambiado()
                 entradaSolaDesdeLaFila()
                 llegue()
+                // El nombre no alcanza para saber en cuál está: lo dice el catálogo (al cambiar de servidor se pide siempre).
+                if (dudoso) { ultimoPedidoDeCatalogo = ahora; enviar(Armar.czPedirCatalogo()) }
             }
             Id.ZC_NPCACK_SERVERMOVE, Id.ZC_NPCACK_SERVERMOVE2 -> {
                 // El mapa vive en otro servidor: como el cliente, se entra ahí con los mismos datos y
                 // la conexión vieja se cierra cuando el nuevo acepta.
                 val m = Leer.cambioDeMapa(p)
-                mapa = m.mapa
+                anotarMapa(m.mapa)
                 CoordinadorDeGrupo.anotarListo(miNombre, -1)
-                linea("Cambio de mapa a otro servidor: ${m.mapa}.")
+                linea("Cambio de mapa a otro servidor: ${m.mapa}${conTerrenoDeOtro()}.")
                 cambiarPaso(Paso.MAPA)
                 abrir(m.ip ?: config.direccion, m.puerto ?: config.puerto, conservarAnterior = true)
             }
@@ -2892,6 +2911,8 @@ class Sesion(
                 if (it.mapas.size != mapasDelCatalogo) linea("Catálogo de mapas: ${it.mapas.size} mapas.")
                 mapasDelCatalogo = it.mapas.size
                 alEvento(Evento.CatalogoListo(it))
+                if (it.mapas.isNotEmpty()) terrenosDeVarios = terrenosDeVariosEn(it.mapas.map { m -> m.id })
+                confirmarMapa(it.mapaActual)
             }
             Id.ZC_ITEM_PICKUP_ACK7, Id.ZC_ITEM_PICKUP_ACK8 -> {
                 val r = Leer.recogido(p)
@@ -3972,6 +3993,70 @@ class Sesion(
         if (idx == SalaDeMvp.ESTADO) monedaActiva?.takeIf { !it.terminado }?.estado(manos, on)
     }
     private fun mapaSinExtension(): String = mapa.removeSuffix(".gat").substringBefore('@')
+
+    /**
+     * El servidor dice que está en [dicho] (v1.344). Hay mapas aparte armados con el terreno de otro: «Carretera Nogg (2, Profundidades)»
+     * (mag_dun02_p) es el de Carretera Nogg (2) (mag_dun02) con sus propios monstruos. Como con los canales, el nombre que manda es el del
+     * terreno, el que el cliente tiene que cargar: al entrar a mag_dun02_p dice «mag_dun02.gat». Antes la app lo tomaba tal cual: el viaje no
+     * llegaba nunca (60 s «viajando» con el bot apagado y otra vez a viajar), el grupo no se juntaba y de la tienda volvía al otro mapa.
+     *
+     * Es el del viaje que pedí si usa ese terreno; con el mismo nombre que antes sigue donde estaba (un teletransporte adentro del mapa, una
+     * reconexión). Lo asegura el catálogo ([confirmarMapa]): true si hay que pedirlo porque el nombre no alcanza.
+     */
+    private fun anotarMapa(dicho: String): Boolean {
+        val base = Lugar.base(dicho)
+        // (Mientras espera los canales, el viaje todavía no se pidió: un teletransporte adentro del mapa no es la llegada.)
+        val pedido = cazarAlLlegar?.takeIf { canalPedido == null }?.let { Lugar.base(it) }
+        val elDeAntes = dicho.equals(terreno, ignoreCase = true)
+        terreno = dicho
+        when {
+            pedido == base -> { mapa = dicho; mapaSinConfirmar = false }
+            pedido != null && usaElTerrenoDe(pedido, base) -> { mapa = pedido; mapaSinConfirmar = true }
+            elDeAntes -> return false
+            else -> { mapa = dicho; mapaSinConfirmar = false }
+        }
+        return mapaSinConfirmar || base in terrenosDeVarios
+    }
+
+    /**
+     * ¿[id] es un mapa aparte con el terreno de [otro] («mag_dun02_p» y «mag_dun02»)? Los dos son de caza: «yuno_fild06» no usa el de «yuno», ni
+     * «gl_chyard_» (Guarida de los Jefes III, con su propio terreno) el de «gl_chyard».
+     */
+    private fun usaElTerrenoDe(id: String, otro: String): Boolean =
+        id.length > otro.length + 1 && id.startsWith(otro + "_") && otro !in Praca.CIUDADES && esMapaDeCaza?.invoke(otro) != false && esMapaDeCaza?.invoke(id) != false
+
+    /** Los terrenos que usa más de un mapa, según el catálogo («mag_dun02»): ahí el nombre del cambio de mapa no dice en cuál está (v1.344). */
+    private var terrenosDeVarios: Set<String> = emptySet()
+
+    private fun terrenosDeVariosEn(ids: List<String>): Set<String> {
+        val todos = ids.toHashSet()
+        // Cada prefijo hasta un «_» que también es un mapa del catálogo («mag_dun02» de «mag_dun02_p»).
+        return ids.flatMap { id -> id.indices.filter { id[it] == '_' }.map { id.substring(0, it) }.filter { it in todos && usaElTerrenoDe(id, it) } }.toSet()
+    }
+
+    /** Para el registro: en cuál está, si el servidor lo llamó por su terreno. */
+    private fun conTerrenoDeOtro(): String =
+        if (mapaSinExtension() == Lugar.base(terreno)) "" else " (es ${mapaSinExtension()}, que usa ese terreno)"
+
+    /**
+     * En qué mapa está según el catálogo del servidor (`mapaAtual`, «prt_fild08@c2»; v1.344): con su nombre de verdad, también si usa el
+     * terreno de otro. Llega al entrar a cada servidor de mapa y cuando se pide. Si no es el que se creía, se corrige y se sigue desde ahí.
+     * (Solo entre los mapas de este terreno: las plazas, la Torre y las ciudades se reconocen por el nombre del cambio de mapa.)
+     */
+    private fun confirmarMapa(dicho: String?) {
+        val real = Lugar.base(dicho.orEmpty())
+        val suTerreno = Lugar.base(terreno)
+        if (real.isBlank() || suTerreno.isBlank() || real != suTerreno && !usaElTerrenoDe(real, suTerreno)) return
+        val creia = mapaSinExtension()
+        val supuesto = mapaSinConfirmar
+        mapaSinConfirmar = false
+        if (real == creia) { if (supuesto) viajesSinLlegar.remove(creia); return }
+        mapa = if (real == suTerreno) terreno else real
+        linea("El juego dice que estoy en $real, no en $creia.")
+        if (supuesto) contarViajeSinLlegar(creia)
+        alEvento(Evento.MapaActual(mapaSinExtension()))
+        llegue()
+    }
     /**
      * Mapa con su canal («prt_fild08@c2»), para saber si estás en el mismo lugar que el grupo. El juego no pone el
      * canal en el nombre de tu mapa: manda lo que dice el grupo de ti; si no, el canal al que viajaste; si no, el 1.
@@ -4070,8 +4155,8 @@ class Sesion(
 
     /** Al entrar o cambiar de mapa: si veníamos a cazar aquí, enciende el bot. */
     private fun llegue() {
-        // Aquí sí se llega (v1.305): los viajes que no llegaron a este mapa se olvidan.
-        viajesSinLlegar.remove(mapaSinExtension())
+        // Aquí sí se llega (v1.305): los viajes que no llegaron a este mapa se olvidan. (Si falta que el catálogo lo confirme, al confirmarlo.)
+        if (!mapaSinConfirmar) viajesSinLlegar.remove(mapaSinExtension())
         val destino = cazarAlLlegar ?: return
         if (mapaSinExtension() != destino) return
         cazarAlLlegar = null
