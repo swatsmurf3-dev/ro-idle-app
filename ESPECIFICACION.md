@@ -13702,3 +13702,77 @@ puede dar +12 % o nada: por eso el promedio.
   mientras se calcula, encaja la mejor y con «ninguna» sigue la build.
 - `PocionesYCartasV342Test` (caza): que no se venda la elegida y que las líneas salgan en «Mejorar el equipo».
 - Los tiers no cambian (`TiersDeBuildsV298Test`): se miden con los personajes proyectados, sin nada de esto.
+
+## La 1.2.5: las clases y lo que los datos del motor no traen (v1.331, 23-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 23-dic-2026 a las 14:07 UTC (cliente 2.0.0-20261223121648, wiki 8ea49237ed,
+motor contenido 287 sin cambios, código 62d8ee43b7, nota de parche 1.2.5). Hasta la v1.330 las usan los PR abiertos (#22, #25 y #27).
+
+### Qué cambió en el juego (1.2.5)
+
+- **Clases** (contra monstruos): Ataque Doble del Asesino Cruzado con daga, de 25 a 35 de ATQ y de 50 % a 60 % en el nivel 10; el Golpe
+  Sombrío pega el doble; el Lord Caballero gasta 30 % menos de SP con Golpe Expansivo y Espiral Perforante, y Golpe Expansivo espera 0,2 s
+  (era 0,3) y pega en 5×5; Secuencia Frenética espera 0,3 s (era 1); Arrojar Kunai pega 60 % más y no espera (era 0,25 s); Huuma Shuriken no
+  espera (eran 2 s); Arrojar Shuriken pega el doble.
+- **Torre sin Fin**: «Ayudar (sin premio)», otra forma de entrar (`sem-premio`). La nota corrige la 1.1.18: 4 entradas por semana y
+  personaje, 1 de ellas gratis.
+- Aviso en pantalla de carta de MVP (`carta-mvp`), historial del almacén de la Familia, builds de la comunidad en la wiki (`comunidade`) y
+  premios del Pase VIP de la Temporada 1 hasta el 4-ene. En el protocolo, nada de lo que usa la app cambió.
+
+### Qué cambia en la app
+
+- **Lo que `--aplicar` no trae**: los datos del motor son los mismos de la 1.2.4; las esperas, el SP y el Ataque Doble nuevos están en su
+  código. Van a mano:
+  - `AjustesDelJuego.espera`: Secuencia Frenética, Kunai, Huuma y, del Lord Caballero, Golpe Expansivo. También Puñalada por la Espalda, que
+    el motor deja en 0,3 s desde antes y la app contaba en 0,5.
+  - `AjustesDelJuego.sp`: el 70 % para el Lord Caballero en Golpe Expansivo y Espiral Perforante.
+  - `Maestrias`: 6 % de golpe doble y 3,5 de ATQ por nivel para el Asesino Cruzado con daga (estaba escrito en dos lugares; ahora, en uno).
+- El daño de Kunai y Shuriken, la traducción nueva y los tiers de las builds rehechos.
+- La Torre: nada. La app ya cuenta la entrada gratis por semana (v1.293) y solo acepta una confirmación con la entrada `gratis`.
+
+### Lo que queda para Angel
+
+- El Golpe Sombrío (Asesino con el Espíritu de Asesino) no se cuenta, como desde la 1.2.4; tampoco el área de 5×5 de Golpe Expansivo: la app
+  ya lo trata como un golpe de área, sin distinguir el tamaño.
+- Cuando cambia solo el código del motor, `adaptar.py` avisa, pero estos números hay que buscarlos a mano.
+
+### Comprobado
+
+- `ClasesDeLa125V331Test` (núcleo, 4 pruebas), con los números de la nota: el Ataque Doble, el SP, las esperas y el daño del Ninja.
+- El núcleo (1.556 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos.
+
+## La 1.2.6: Estin, y lo que marcaste en Curar no se borra (v1.343, 24-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 24-dic-2026 a las 19:00 UTC (cliente 2.0.0-20261224115506, wiki 7848f748c0,
+motor contenido 288, código 42e298abc4, nota de parche 1.2.6). Va en el mismo PR que la v1.331. Era la v1.340: `main`
+usó de la v1.340 a la v1.342 mientras tanto.
+
+### Qué cambió en el juego (1.2.6)
+
+- **Clases** (contra monstruos): Estin hace a los medianos y grandes el mismo daño que Estun (era casi nada); Estun aturde a los de cualquier
+  tamaño; Esma se puede usar durante 6 s (eran 3); el Canto de Batalla del Paladín alcanza a todo el grupo; la Mina nunca falla.
+- **Bot**: condiciones por habilidad (raza, tamaño y propiedad del monstruo), «Alternar golpe y Curar» para Curar 1 a 3, y la Barrera de
+  Protección y Pneuma en el líder o en quien esté recibiendo los golpes.
+- **EXP y MVP**: el tanque también gana EXP durmiendo; un MVP cuenta para los diez que más daño le hicieron; los eventos pagan entero aunque el
+  monstruo dé poca EXP.
+- **Navidad**: con RO Cash se recupera en el momento un día perdido y se compra un contrato extra. Los 4 días perdidos gratis siguen.
+- Carta Poring Noel, de la Caja de regalo y del Álbum Antiguo de Cartas. En el protocolo, nada de lo que usa la app cambió; los tipos nuevos
+  (`AJUSTE`, `COMPRA`, `TROCA`, `VENDA`) son del Mercado.
+
+### Qué cambia en la app
+
+- **Los datos del motor 288**: Estin, la Carta Poring Noel, la traducción nueva y los tiers de las builds rehechos.
+- **«Alternar golpe y Curar» se queda**: al rehacer los apoyos, la app escribía Curar de nuevo sin esa marca. Ahora la conserva
+  (`ConfigDeRol.conservarEleccion`), como los campos del Sabio desde la v1.303. No la marca sola.
+- Las condiciones por habilidad ya se conservaban: la app edita la configuración sin tocarlas. Queda con su prueba.
+
+### Lo que queda para Angel
+
+- Lo de RO Cash de la Navidad no se usa: la app no gasta RO Cash.
+- El aturdimiento de Estun, la ventana de Esma y el alcance del Canto de Batalla no entran en la cuenta de daño de la app.
+
+### Comprobado
+
+- `LoDeLa126V343Test` (núcleo, 3 pruebas) y la de Estin de `BalanceV206Test`, con su daño nuevo.
+- El núcleo (1.626 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos sobre la v1.337 de `main`.
+- Otra vez con la v1.342 de `main` adentro: núcleo (1.650), caza (31) y app (147), todas bien. Los tiers no cambian.

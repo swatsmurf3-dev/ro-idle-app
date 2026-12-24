@@ -203,6 +203,26 @@ object AjustesDelJuego {
     const val DEX_SIN_LANZAMIENTO = 150.0
     /** La espera tras usar una habilidad (el Sabio espera un 10 % menos). */
     fun factorEspera(clase: String): Double = if (n(clase) == "sage") 0.9 else 1.0
+
+    /**
+     * Las esperas (en segundos) que el código del motor le cambia al personaje y que sus datos no traen (v1.331; `YL` y `HS` del motor de la
+     * 1.2.5): Puñalada por la Espalda, 0,3 (los datos dicen 0,5); Secuencia Frenética, 0,3 (era 1); Arrojar Kunai y Huuma Shuriken, ninguna (eran 0,25 y 2).
+     */
+    private val ESPERA_DEL_MOTOR = mapOf(212 to 0.3, 515 to 0.3, 524 to 0.0, 525 to 0.0)
+    /** Lo mismo, solo del Lord Caballero: Golpe Expansivo, 0,2 (era 0,3). */
+    private val ESPERA_DEL_LORD = mapOf(GOLPE_EXPANSIVO to 0.2)
+    /** El % del SP que gasta el Lord Caballero con Golpe Expansivo y Espiral Perforante (v1.331; `fc` del motor de la 1.2.5). */
+    private val SP_DEL_LORD = mapOf(GOLPE_EXPANSIVO to 70, 397 to 70)
+    private const val GOLPE_EXPANSIVO = 62
+
+    /** La espera de la habilidad [id] para [clase]: la de los datos ([deLosDatos], en segundos) o la que le pone el motor. */
+    fun espera(id: Int, clase: String, deLosDatos: Double): Double =
+        (if (n(clase) == "lordknight") ESPERA_DEL_LORD[id] else null) ?: ESPERA_DEL_MOTOR[id] ?: deLosDatos
+
+    /** El SP de la habilidad [id] para [clase], redondeado como el motor. */
+    fun sp(id: Int, clase: String, deLosDatos: Int): Int =
+        SP_DEL_LORD[id]?.takeIf { n(clase) == "lordknight" && deLosDatos > 0 }?.let { Math.round(deLosDatos * it / 100.0).toInt() } ?: deLosDatos
+
     /** La recarga propia de cada habilidad dura el 80 %. */
     const val FACTOR_RECARGA = 0.8
     /** Lo mínimo entre dos acciones además del retraso del golpe (ms). */

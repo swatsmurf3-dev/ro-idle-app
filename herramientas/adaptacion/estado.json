@@ -1,27 +1,27 @@
 {
  "copia": {
-  "cliente": "2.0.0-20261222115507",
-  "wiki": "8fd430e30d",
-  "copiadoEn": "2026-12-22 14:25 UTC",
-  "cargador": "1797940507743",
+  "cliente": "2.0.0-20261224115506",
+  "wiki": "7848f748c0",
+  "copiadoEn": "2026-12-24 19:00 UTC",
+  "cargador": "1798113306927",
   "motor": {
-   "contenido": 287,
-   "rev": "20ece209a5",
+   "contenido": 288,
+   "rev": "da5165f80b",
    "version": 1,
-   "codigo": "196a05d24e"
+   "codigo": "42e298abc4"
   },
-  "notas": "2026-12-22T11:42:26.437Z",
+  "notas": "2026-12-24T10:37:29.487Z",
   "extras": {
-   "datos/fichas-de-item.json": "e66e109fd0350029",
-   "datos/classes-dos-itens.json": "935d821c1a55e1b1",
+   "datos/fichas-de-item.json": "55c5f59096dd285e",
+   "datos/classes-dos-itens.json": "9dc90d92fe7e2f51",
    "datos/areas-de-skill.json": "2b7fbd55b41e761a",
-   "i18n/es/catalogo.json": "be34620d2ef53d98",
-   "i18n/en/catalogo.json": "985e4a3066982513",
-   "wiki/exemplos.json": "de785c7cbe279b21",
-   "wiki/motor.json": "e9fcacdb71cb28b3",
-   "novidades/ultima.json": "9d224fa5333e069c"
+   "i18n/es/catalogo.json": "a290547df7a86a1a",
+   "i18n/en/catalogo.json": "9402a449c4d9b6f7",
+   "wiki/exemplos.json": "2dca0ae577da4424",
+   "wiki/motor.json": "f1595fa672d153bc",
+   "novidades/ultima.json": "96693c26f9058254"
   }
  },
- "ultimaNota": "1.2.4",
- "marcadoEn": "2026-12-22 20:08 UTC"
+ "ultimaNota": "1.2.6",
+ "marcadoEn": "2026-12-24 19:50 UTC"
 }
