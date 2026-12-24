@@ -3810,6 +3810,14 @@ class Sesion(
     /** Lo último que dijo el Codex de sus puntos y atributos (para la pantalla y el diagnóstico). */
     @Volatile var puntosDelCodex: PuntosDelCodex.Estado? = null
         private set
+    /**
+     * Lo último que dijo el Codex de los monstruos derrotados por la cuenta y sus hitos (v1.338; [HitosDelCodex]): viene en el mismo
+     * retrato que los puntos. Null mientras el servidor no mande ninguna especie (o con «Gastar puntos del Codex» apagado: no se abre).
+     */
+    @Volatile var hitosDelCodex: HitosDelCodex.Estado? = null
+        private set
+    /** Lo que rinde un punto del Codex para este personaje, con sus pesos de ahora ([HitosDelCodex.valorDelPunto]). */
+    fun valorDelPuntoDelCodex(): Double = HitosDelCodex.valorDelPunto(puntosDelCodex, pesosCodex())
     private var codexAbiertoEn = 0L
     private var codexRetratoEnLaVuelta = false
     private var codexRevisadoEn = Long.MIN_VALUE / 2
@@ -3852,6 +3860,11 @@ class Sesion(
             return
         }
         puntosDelCodex = nuevo
+        // v1.338: los monstruos derrotados y los hitos de cada especie, del mismo mensaje (se dice la primera vez que llegan).
+        HitosDelCodex.leer(j, hitosDelCodex)?.let { h ->
+            if (hitosDelCodex == null) linea("Codex: sé los monstruos derrotados de ${h.especies.size} especies; lo que falta para sus hitos cuenta al elegir mapa.")
+            hitosDelCodex = h
+        }
         if (codexAbiertoEn == 0L) return
         if (retrato) codexRetratoEnLaVuelta = true
         if (!codexRetratoEnLaVuelta) return
@@ -4092,6 +4105,14 @@ class Sesion(
                             configEnCola = rechazosConfig.limpiar(configEnCola ?: enviada)
                             reintento = true
                         }
+                        // v1.337: una regla del ataque que el servidor no acepta (condiciones, «Guardar SP», nivel fijo) no deja al
+                        // personaje con la config vieja: se quita y se guarda lo demás.
+                        val reglas = rechazosConfig.aprenderReglas(e.problemas)
+                        if (reglas.isNotEmpty()) {
+                            linea("Config: el servidor no aceptó ${reglas.joinToString(" ni ")}; guardo lo demás sin eso.")
+                            configEnCola = rechazosConfig.limpiar(configEnCola ?: enviada)
+                            reintento = true
+                        }
                     }
                     // Chocó con otra revisión: se vuelve a mandar con la nueva (como mucho 2 veces seguidas). Antes se perdía:
                     // la principal quedaba con la config de adentro de la praça (sin tus ignorados) y con el bot apagado.
@@ -4116,7 +4137,20 @@ class Sesion(
             }
             if (verbo == "aplicar") {
                 aplicarEnCurso = 0L; aplicarId = null; configEnviada = null
-                if (e.ok && e.error == null && e.problemas.isEmpty()) configConfirmada()
+                if (e.ok && e.error == null && e.problemas.isEmpty()) {
+                    configConfirmada()
+                    // v1.337: si la guardó sin una de las reglas del ataque que llevaba (sin rechazarla), esa regla no se pide más y se
+                    // guarda otra vez sin ella: un golpe de área sin su «con 2 o más enemigos» saldría siempre.
+                    val guardada = e.config
+                    if (enviada != null && guardada != null && configEnCola == null) {
+                        val reglas = rechazosConfig.aprenderLoQueNoGuardo(enviada, guardada)
+                        if (reglas.isNotEmpty()) {
+                            linea("Config: el servidor la guardó sin ${reglas.joinToString(" ni ")}; no lo pido más y la dejo sin eso.")
+                            val sinEso = rechazosConfig.limpiar(enviada)
+                            if (!mismaConfig(guardada, sinEso)) configEnCola = sinEso
+                        }
+                    }
+                }
                 if (e.error == "conflito-de-revisao") refrescarRevisionConfig()
             }
         }

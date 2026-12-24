@@ -13550,3 +13550,111 @@ elige ese MVP en el menú del juego, pelea en su arena y vuelve a cazar. Si esta
   registro y el texto de la explicación.
 - Ajustadas: `BoletosDeLaPlazaV334Test` (el texto de las Monedas), `LoQueHaceCadaUnoV281Test` y `AppRealTest` (el interruptor nuevo en
   la lista).
+
+## Lo que pidió Angel: el bot del juego pelea como la app calcula (v1.337, 24-dic-2026)
+
+Angel, después de la v1.335: «Haz la del bot y la del Codex». Esta es la del bot (`ESTUDIO_DEL_JUEGO.md`, 2.2): la app elegía con el
+motor de combate qué habilidad usar contra cada monstruo, pero al escribir la config del bot del juego no usaba tres reglas que el bot
+ya trae, y el personaje peleaba distinto de lo calculado.
+
+### Lo que dice el juego (guía «Configuração do Bot», nota 1.0.7, cliente del 23-dic)
+
+- «Os golpes em área do padrão só saem com 2 ou mais monstros lutando com você. […] Na sua lista, a condição "Só com N+ inimigos" num
+  golpe de área conta do mesmo jeito.» Y: «Monte a sua lista: ela sempre vale no lugar da padrão». La app siempre escribe su lista, sin
+  condición: el golpe de área salía contra uno solo, o no estaba en la lista y no salía nunca.
+- Cada habilidad tiene sus condiciones en `skills.porSkill[id].condicoes`: `inimigosMin` e `inimigosMax` (1 a 10), `hpAlvoMin`,
+  `hpAlvoMax`, `soSemOEfeito`. «Se a condição não vale agora, o Bot pula só esta habilidade e usa a próxima da lista.»
+- Cada entrada de una lista lleva su nivel: `"aprendido"` o un número («Nível fixo»).
+- «Guardar SP para os buffs» (`guardarSp: {ligado, porcento}`, de 5 a 95, de fábrica apagado en 30): «o Bot não usa habilidades de
+  ataque com o SP abaixo do limite: o SP fica para os buffs e as curas, que continuam normalmente».
+
+### Qué cambia en la app
+
+- **El nivel que basta** (`HabilidadesPorMonstruo.nivelQueBasta`). Contra cada monstruo, después de elegir la habilidad, la app prueba
+  sus niveles menores y se queda con el que gasta menos SP si mata igual de rápido y en los mismos usos aun contra un monstruo con 20 %
+  más de vida (`MARGEN_DE_NIVEL`: por si la wiki se queda corta). A igual gasto, el nivel más alto. Va a la lista del monstruo como nivel
+  fijo, y la explicación lo dice: «Poring: Lanzas de Fuego Nv 1 de 10». La lista general sigue con el nivel aprendido.
+- **El golpe de área, solo con 2 o más** (`Plan.enArea`). Para cada monstruo del mapa, con cuántos más suele juntarse (`DanoEnArea.otros`,
+  la misma cuenta que ya usaba el cálculo del mapa), la app calcula si usar el golpe de área cuando hay 2 o más juntos mata al grupo más
+  rápido que de a uno con la habilidad elegida (al menos 3 % más rápido; los golpes normales se reparten entre los juntos). Con el SP
+  justo, además tiene que rendir por SP tanto como lo ya elegido. Si conviene:
+  - la lista de ese monstruo queda «golpe de área, habilidad a solas»;
+  - el golpe de área lleva `inimigosMin: 2` (si ya la tenías con 3 o más, se queda lo tuyo) y la de a solas `inimigosMax: 1`, salvo que
+    también esté sola en la lista de otro monstruo o en la general sin el golpe de área: ahí no se queda sin salir;
+  - «Preferir la que más daño hizo» se apaga cuando solo compiten esas dos: cada una tiene su momento;
+  - una habilidad que el plan usa a solas contra algún monstruo (Impacto Explosivo en el Hormiguero) no lleva la condición de otro mapa;
+  - tus otras condiciones (`hpAlvoMin`…) y las habilidades que solo están en tu lista general no se tocan.
+  La explicación: «Zombie: Golpe Fulminante Nv 10 … · con 2 o más enemigos, Impacto Explosivo Nv 10 (Zombie)».
+- **«Guardar SP» del juego** (`ConfigDeRol.guardarSp`). El que ataca y además cura o sostiene a otros (lo mismo que ya pausaba la app:
+  un apoyo que no va solo a sí mismo, o que se dispara por vida, estado o muerte) enciende «Guardar SP» en 30 % (o tu porcentaje, si ya
+  lo tenías entre 5 y 95). Nunca lo apaga. Con eso encendido en el servidor, la app ya no saca y vuelve a poner los ataques con el SP
+  bajo (`reservarSp`, cada cambio era un guardado de la config): lo hace el bot al instante. Con «curar como ataque» la pausa de la app
+  sigue, porque esa cura es un ataque para el bot.
+- **Si el servidor no las acepta** (`RechazosConfig.aprenderReglas`). Si rechaza la config nombrando las condiciones, «Guardar SP» o el
+  nivel, la app quita esa regla y guarda lo demás: «Config: el servidor no aceptó con cuántos enemigos sale cada habilidad; guardo lo
+  demás sin eso.» **Y si la guarda sin ellas** (`aprenderLoQueNoGuardo`: llevaba la regla y volvió sin ninguna): «Config: el servidor
+  la guardó sin …; no lo pido más y la dejo sin eso.» Sin las condiciones, el golpe de área sale de las listas donde acompañaba a otra
+  (sin su condición saldría siempre). La regla no se pide más hasta reiniciar la app.
+- Al comparar la config con la del servidor cuentan el nivel fijo («5@3»), las condiciones («7: con 2 o más») y «guardar SP». Un cambio
+  que es solo de condiciones se manda como mucho cada 15 min, como los de ataques.
+
+### Lo que queda por ver en vivo
+
+Las tres reglas se escriben con los campos del cliente del juego, pero aquí no hay servidor: la primera vez de verdad dirá si las guarda
+tal cual. Si no, la app vuelve sola a las listas de antes y lo deja escrito en Actividad.
+
+### Pruebas
+
+- `ElBotPeleaComoCalculaV337Test` (núcleo, 19): el nivel que basta (el mago con el Poring, con 20 % más de vida, a igual gasto el más
+  alto, la que gasta igual en todos los niveles); el golpe de área solo con 2 o más (la Cueva de Payon, donde todos caen a golpes,
+  donde no conviene, la que se usa a solas en otro monstruo, tu «3 o más», el SP justo); la comparación; «Guardar SP» (quién sí, quién
+  no, tu porcentaje, la pausa de la app); la regla rechazada y la que el servidor guarda sin ella (también en la sesión: vuelve a
+  guardar sin el golpe de área y no entra en un ciclo).
+- Ajustada: `BotDelJuegoTest` («preferir la que más hiere» no cuenta el golpe de área con su condición).
+
+## Lo que pidió Angel: los hitos del Codex cuentan al elegir mapa (v1.338, 24-dic-2026)
+
+La del Codex (`ESTUDIO_DEL_JUEGO.md`, 2.6). La app ya gastaba sola los puntos del Codex (v1.182), pero al elegir mapa no miraba cuánto
+faltaba para ganar el siguiente.
+
+### Lo que dice el juego (guía «Codex», guía «Jogar em grupo», cliente del 23-dic)
+
+- Cada especie tiene hitos de monstruos derrotados y cada hito da 1 punto: los comunes a los 300, 1.000, 5.000 y 20.000; los mini jefes a
+  los 200, 5.000 y 10.000; los MVP a los 2, 10 y 20. Cuenta la cuenta entera («os abates de todos os seus personagens somam») y los
+  atributos que compran los puntos valen para todos sus personajes.
+- En grupo: «No Codex, só para quem está no mesmo canal» (el abate de cualquiera cuenta para los que están en el mismo canal).
+- El retrato del Codex (ZC 4067, `v: 2`, el que la app ya pide cada 20 min para gastar los puntos) trae `especies` (`mobId`, `abates`,
+  `degraus` —los hitos cumplidos— y `garantidos`) y `ganhoDePontos` (`degraus`, `degrausPorCategoria`, `porDegrau`). En los parciales
+  (`v: 3`) `especies` trae solo las que cambiaron. El siguiente hito de una especie es el número `degraus` de su tabla.
+
+### Qué cambia en la app
+
+- **Lo lee** (`HitosDelCodex.leer`, `Sesion.hitosDelCodex`): del mismo retrato y de sus parciales, como el cliente. La primera vez lo
+  dice: «Codex: sé los monstruos derrotados de 84 especies; lo que falta para sus hitos cuenta al elegir mapa.» Sin la tabla del
+  servidor valen los hitos de la guía.
+- **Cuánto vale un punto** (`HitosDelCodex.valorDelPunto`): lo que da el siguiente nivel del atributo que más le rinde por punto a ese
+  personaje, con los mismos pesos con que la app gasta los puntos (`PuntosDelCodex.rinde`). Al principio un punto es mucho (0,2 % de
+  velocidad de ataque por 1 punto); con los atributos altos, poco (0,5 % de ataque por 21 puntos).
+- **Cuánto suma a un mapa** (`HitosDelCodex.expHora`): por cada monstruo que el bot caza ahí (sin los que ignora ni los MVP; los mini
+  jefes, con sus hitos), los puntos de su siguiente hito × lo que vale el punto × 100 horas de caza (`HORIZONTE_HORAS`: lo que se le
+  cuenta a algo que dura para siempre), repartido en las horas que tarda en juntar los que faltan de ese monstruo (su parte de los
+  abates del mapa; como la Jornada, no menos de 20 min). En EXP del mapa, y nunca más de la cuarta parte (`TOPE`). Ejemplo: faltan 700
+  Poring, caen 350 por hora, un punto vale 0,2 %: suma 10 % de la EXP del mapa; faltando 40, el tope del 25 %.
+- **Dónde entra**: junto a la Jornada de Midgard en las cuatro elecciones de mapa: el autopiloto solo y en grupo
+  (`Autopiloto`, `codexHora` y `codexGrupo`) y los que eligen por su cuenta, solos o llevando su grupo (`Caza.elegirMapaPropio` y
+  `elegirMapaDelGrupo`). En grupo suma el Codex de cada cuenta, con lo que le vale el punto a cada una y su EXP.
+- **Se ve**: en la razón del mapa («… · Codex: faltan 40 Poring para los 300 (+1 punto)») y en Progresión, «Hitos del Codex».
+- Con «Gastar puntos del Codex» apagado la app no abre el Codex y los hitos no suman: todo sigue como antes.
+
+### Lo que queda
+
+- La app sabe los derrotados cada 20 min (cuando abre el Codex); entre medio no los cuenta ella.
+- Los hitos de los MVP (2, 10 y 20) no entran en la elección del MVP de la Moneda: queda como propuesta.
+- El horizonte de 100 horas y el tope del 25 % son decisiones de la app, no números del juego.
+
+### Pruebas
+
+- `LosHitosDelCodexV338Test` (núcleo, 10): la lectura del retrato y de los parciales como el cliente; el siguiente hito de cada
+  monstruo (los ignorados, los garantizados, los MVP, los mini jefes); lo que vale un punto; lo que suma según lo cerca que esté, el
+  tope y el mínimo; con un hito cerca se queda a terminarlo y un mapa mucho mejor no se deja; el texto; la sesión los guarda del
+  retrato y los pone al día.

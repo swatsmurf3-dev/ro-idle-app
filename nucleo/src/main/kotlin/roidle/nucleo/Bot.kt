@@ -323,8 +323,77 @@ class RechazosConfig {
     /** Apoyos cuyo destino «grupo» rechazó el servidor: van al propio personaje («eu»). */
     private val soloEu = linkedSetOf<Int>()
     private var ultima: String? = null
+    /**
+     * Las reglas del ataque que el servidor no aceptó (v1.337): [CONDICIONES], [GUARDAR_SP] o [NIVEL_FIJO]. La app las escribe como el
+     * cliente del juego, pero si el servidor rechaza la config por una de ellas no se queda con la config vieja: esa regla no se manda
+     * más en esta sesión y lo demás se guarda.
+     */
+    private val reglas = linkedSetOf<String>()
+    val reglasRechazadas: Set<String> get() = reglas.toSet()
+
+    fun aprenderReglas(problemas: List<String>): List<String> {
+        val nuevas = ArrayList<String>()
+        for (problema in problemas) {
+            val regla = when {
+                problema.contains("condicoes", true) || problema.contains("inimigos", true) -> CONDICIONES
+                problema.contains("guardarSp", true) -> GUARDAR_SP
+                Regex("""skills\.(geral|porMonstro).*n[ií]vel""", RegexOption.IGNORE_CASE).containsMatchIn(problema) -> NIVEL_FIJO
+                else -> null
+            } ?: continue
+            if (reglas.add(regla)) nuevas += regla
+        }
+        return nuevas
+    }
+
+    /**
+     * Lo que el servidor guardó sin que nadie lo rechazara (v1.337): si la config [enviada] llevaba una de las reglas del ataque y la
+     * [guardada] volvió sin ninguna, esa regla tampoco sirve en este servidor. Se aprende igual que un rechazo: sin la condición, el
+     * golpe de área saldría siempre.
+     */
+    fun aprenderLoQueNoGuardo(enviada: JSONObject, guardada: JSONObject): List<String> {
+        fun condiciones(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porSkill")?.let { ps -> ps.keys().asSequence().any { k ->
+            ps.optJSONObject(k)?.optJSONObject("condicoes")?.let { it.has(ConfigDeRol.ENEMIGOS_MIN) || it.has(ConfigDeRol.ENEMIGOS_MAX) } == true } } == true
+        fun nivelFijo(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porMonstro")?.let { por -> por.keys().asSequence().any { k ->
+            por.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).any { l.optJSONObject(it)?.opt("nivel") is Number } } == true } } == true
+        val nuevas = ArrayList<String>()
+        if (condiciones(enviada) && !condiciones(guardada) && reglas.add(CONDICIONES)) nuevas += CONDICIONES
+        if (ConfigDeRol.guardaSp(enviada) && !ConfigDeRol.guardaSp(guardada) && reglas.add(GUARDAR_SP)) nuevas += GUARDAR_SP
+        if (nivelFijo(enviada) && !nivelFijo(guardada) && reglas.add(NIVEL_FIJO)) nuevas += NIVEL_FIJO
+        return nuevas
+    }
+
+    private fun sinReglasRechazadas(n: JSONObject): JSONObject {
+        val skills = n.optJSONObject("skills")
+        if (CONDICIONES in reglas) skills?.optJSONObject("porSkill")?.let { ps ->
+            // Las que salían solo con 2 o más enemigos (los golpes de área que acompañan a otra): sin la condición saldrían siempre, así
+            // que se quitan de las listas por monstruo donde hay otra habilidad.
+            val deArea = ps.keys().asSequence().filter { k -> (ps.optJSONObject(k)?.optJSONObject("condicoes")?.optInt(ConfigDeRol.ENEMIGOS_MIN, 0) ?: 0) >= 2 }
+                .mapNotNull { it.toIntOrNull() }.toSet()
+            ps.keys().asSequence().toList().forEach { k -> ps.optJSONObject(k)?.let { regla ->
+                regla.optJSONObject("condicoes")?.let { cond ->
+                    cond.remove(ConfigDeRol.ENEMIGOS_MIN); cond.remove(ConfigDeRol.ENEMIGOS_MAX)
+                    if (cond.length() == 0) regla.remove("condicoes")
+                }
+            } }
+            if (deArea.isNotEmpty()) skills.optJSONObject("porMonstro")?.let { por ->
+                por.keys().asSequence().toList().forEach { k -> por.optJSONObject(k)?.let { m ->
+                    val l = m.optJSONArray("lista") ?: return@let
+                    val queda = (0 until l.length()).map { l.opt(it) }.filter { (it as? JSONObject)?.optInt("skillId") !in deArea }
+                    if (queda.isNotEmpty() && queda.size < l.length()) m.put("lista", JSONArray(queda))
+                } }
+            }
+        }
+        if (GUARDAR_SP in reglas) n.optJSONObject("guardarSp")?.put("ligado", false)
+        if (NIVEL_FIJO in reglas) skills?.optJSONObject("porMonstro")?.let { por ->
+            por.keys().asSequence().toList().forEach { k -> por.optJSONObject(k)?.optJSONArray("lista")?.let { l ->
+                for (i in 0 until l.length()) l.optJSONObject(i)?.takeIf { it.opt("nivel") is Number }?.put("nivel", "aprendido")
+            } }
+        }
+        return n
+    }
+
     fun limpiar(c: JSONObject): JSONObject {
-        val n = EditarConfig.copiar(c)
+        val n = sinReglasRechazadas(EditarConfig.copiar(c))
         val sup = n.optJSONObject("suporte") ?: return n
         val a = sup.optJSONArray("lista") ?: return n
         sup.put("lista", JSONArray().apply { for (i in 0 until a.length()) {
@@ -353,4 +422,10 @@ class RechazosConfig {
     fun rechazada(c: JSONObject) { ultima = c.toString() }
     fun bloqueada(c: JSONObject) = ultima == c.toString()
     fun aceptada() { ultima = null }
+
+    companion object {
+        const val CONDICIONES = "con cuántos enemigos sale cada habilidad"
+        const val GUARDAR_SP = "«Guardar SP» para los apoyos"
+        const val NIVEL_FIJO = "el nivel fijo de las habilidades"
+    }
 }

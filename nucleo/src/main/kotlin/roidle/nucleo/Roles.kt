@@ -339,7 +339,41 @@ object HabilidadesPorMonstruo {
         val porMonstruo: Map<Int, HabilidadOfensiva?>, val ahorroPct: Double, val razon: String,
         /** Para la lista general del bot (monstruos que no están en el plan): las que más tiempo ahorran en el mapa, en orden. */
         val general: List<HabilidadOfensiva> = emptyList(),
+        /**
+         * La de área que conviene cuando pelean 2 o más con el personaje, y contra qué monstruos (v1.337; vacío = ninguna). Va primera en
+         * la lista de cada uno con la condición del bot del juego «Inimigos em luta com você: no mínimo 2» ([ConfigDeRol.aplicar]).
+         */
+        val enArea: Map<Int, HabilidadOfensiva> = emptyMap(),
     )
+
+    /**
+     * Cuánto más de vida se le cuenta al monstruo para aceptar un nivel menor ([nivelQueBasta]): el daño de cada uso va y viene (el ATQ
+     * del arma, el MATQ entre su mínimo y su máximo), y un nivel que alcanza «justo» en promedio falla la mitad de las veces.
+     */
+    const val MARGEN_DE_NIVEL = 1.2
+
+    /**
+     * El nivel de [h] que basta contra el monstruo de [p] (v1.337): el menor gasto de SP con el que lo mata igual de rápido que con el
+     * nivel aprendido (y, con [MARGEN_DE_NIVEL] más de vida, en los mismos usos). El bot del juego deja fijar el nivel de cada habilidad
+     * en la lista de cada monstruo («Nível fixo»); con «aprendido», el Mago le lanza las Lanzas de Fuego 10 (30 de SP y 7 s de
+     * lanzamiento) al que cae con las del 4 (18 de SP y 2,8 s). A igual gasto, el nivel más alto (más margen y más precisión).
+     */
+    fun nivelQueBasta(yo: Luchador, p: Pelea, h: HabilidadOfensiva, datos: DatosDelJuego, t: TablasDeCombate): HabilidadOfensiva {
+        if (h.nivel <= 1) return h
+        val entero = EstrategiaDeHabilidades.peleaCon(yo, p, h, t)
+        if (!entero.segundos.isFinite() || !entero.sp.isFinite()) return h
+        val duro = p.copy(monstruo = p.monstruo.copy(hp = kotlin.math.ceil(p.monstruo.hp * MARGEN_DE_NIVEL).toInt()))
+        var mejor = h
+        var sp = entero.sp
+        for (n in h.nivel - 1 downTo 1) {
+            val menor = datos.habilidad(h.id, n, h.nombre, h.clave) ?: continue
+            val con = EstrategiaDeHabilidades.peleaCon(yo, p, menor, t)
+            if (!con.segundos.isFinite() || con.segundos > entero.segundos + 1e-6 || con.sp > sp - 1e-6) continue
+            if (EstrategiaDeHabilidades.peleaCon(yo, duro, menor, t).usos > entero.usos + 1e-6) continue
+            mejor = menor; sp = con.sp
+        }
+        return mejor
+    }
 
     /**
      * ¿Puede el bot usar [h] de verdad? Lo dice el servidor de cada habilidad: el arma que pide, si tiene costo (esas
@@ -425,6 +459,50 @@ object HabilidadesPorMonstruo {
             ahorro += o.ahorroRapida - o.ahorroHora
             presupuesto -= extra
         }
+        // v1.337: contra cada uno, el nivel que basta (mismo tiempo, menos SP). La elección de arriba no cambia: solo gasta menos.
+        val peleaDe = r.peleas.associateBy { it.monstruo.id }
+        val aprendido = usables.associate { it.id to it.nivel }
+        elegido.keys.toList().forEach { mob -> elegido[mob]?.let { h -> peleaDe[mob]?.let { p -> elegido[mob] = nivelQueBasta(yo, p, h, datos, t) } } }
+        // v1.337: la de área, para cuando pelean 2 o más con él. Solo una que no sea ya la elegida contra alguno a solas (el Golpe
+        // Expansivo del Caballero se queda como está: siempre). Con λ otros alrededor en promedio ([DanoEnArea.otros]), 2 o más se juntan en
+        // la parte 1 − e^−λ de las peleas y ahí son 1 + λ/(1 − e^−λ): conviene contra el monstruo al que, uno por uno, se tarda más que
+        // en tumbarlos juntos con ella. Juntos: cada uso le pega a todos, y los golpes normales de entre un uso y otro, a uno solo (se
+        // reparten). Con el SP justo (ya no queda presupuesto), además tiene que rendir por punto de SP al menos lo que la de a solas (o,
+        // donde va golpe normal, lo que la que menos rinde del plan).
+        fun rinde(p: Pelea, h: HabilidadOfensiva): Double =
+            EstrategiaDeHabilidades.pelea(yo, p, h, t).let { (seg, sp) -> if (seg.isFinite() && sp.isFinite()) (p.segundos - seg) / max(1.0, sp) else 0.0 }
+        val solas = elegido.values.filterNotNull().map { it.id }.toSet()
+        val pisoDeSp = if (presupuesto > 0) 0.0 else elegido.entries.mapNotNull { (mob, h) -> h?.let { peleaDe[mob]?.let { p -> rinde(p, it) } } }.minOrNull() ?: 0.0
+        var enArea: Map<Int, HabilidadOfensiva> = emptyMap()
+        var ahorroArea = 0.0
+        val pSuma = MotorDeCaza.agresivos(mapa, datos).pSuma
+        for (a in usables.filter { DanoEnArea.deArea(yo, it) && it.id !in solas }) {
+            val lambda = DanoEnArea.otros(a, mapa, datos, pSuma)
+            if (lambda < 0.05) continue
+            val p2 = 1 - kotlin.math.exp(-lambda)
+            val juntos = 1 + lambda / p2
+            val ritmo = EstrategiaDeHabilidades.ritmo(yo, a)
+            val spUso = EstrategiaDeHabilidades.spDe(yo, a)
+            val contra = HashMap<Int, HabilidadOfensiva>()
+            var gana = 0.0
+            for (p in r.peleas) {
+                if (!ReglasHabilidades.sirveContra(perfil?.delJuego?.get(a.id)?.soloContra.orEmpty(), p.monstruo)) continue
+                if (!EstrategiaDeHabilidades.pelea(yo, p, a, t).first.isFinite()) continue
+                val porUso = EstrategiaDeHabilidades.danoPorUso(yo, p, a, t)
+                if (porUso <= 0.0) continue
+                val usos = kotlin.math.ceil(p.monstruo.hp / (porUso + ritmo.basicos * p.danoPorGolpe / juntos))
+                // El último uso no espera si la habilidad sola ya los tumba; si hacen falta los golpes de después, el ciclo entero.
+                val segJuntos = if (usos * porUso >= p.monstruo.hp) (usos - 1) * ritmo.ciclo + min(ritmo.ciclo, max(ritmo.lanzamiento, yo.intervaloSeg)) else usos * ritmo.ciclo
+                val sola = elegido[p.monstruo.id]
+                val aSolas = sola?.let { EstrategiaDeHabilidades.pelea(yo, p, it, t).first }?.takeIf { it.isFinite() && it < p.segundos } ?: p.segundos
+                if (segJuntos >= aSolas * juntos * 0.97) continue
+                if (presupuesto <= 0 && (p.segundos * juntos - segJuntos) / max(1.0, usos * spUso) < (sola?.let { rinde(p, it) } ?: pisoDeSp)) continue
+                contra[p.monstruo.id] = a
+                gana += p2 * (aSolas * juntos - segJuntos) / juntos * abatesHora * (cuantos[p.monstruo.id] ?: 1) / total
+            }
+            if (gana > ahorroArea) { ahorroArea = gana; enArea = contra }
+        }
+        ahorro += ahorroArea
         // La lista general (monstruos que no están en el plan): primero la más usada del plan, luego las que más ahorran.
         val usadas = elegido.values.filterNotNull().groupingBy { it.id }.eachCount()
         val orden = usables.filter { (ahorroPorHabilidad[it.id] ?: 0.0) > 0 }
@@ -438,7 +516,11 @@ object HabilidadesPorMonstruo {
         } ?: emptyList()
         val pct = if (segBasicoHora > 0) ahorro / segBasicoHora * 100 else 0.0
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
-        val razon = if (elegido.values.all { it == null })
+        // «Nv 4 de 10»: el nivel que basta, cuando no es el aprendido.
+        val nv = { h: HabilidadOfensiva -> "Nv ${h.nivel}" + (aprendido[h.id]?.takeIf { it > h.nivel }?.let { " de $it" } ?: "") }
+        val conArea = enArea.values.firstOrNull()?.let { a -> " · con 2 o más enemigos, ${a.nombre} ${nv(a)}" +
+            (if (enArea.size < elegido.size) " (${enArea.keys.map(nombre).sorted().joinToString(", ")})" else "") }.orEmpty()
+        val razon = if (elegido.values.all { it == null } && enArea.isEmpty())
             when {
                 habilidades.isEmpty() -> "golpe normal: no hay ataques aprendidos que el motor pueda simular"
                 simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATQ"
@@ -446,9 +528,9 @@ object HabilidadesPorMonstruo {
                 opciones.isEmpty() -> "golpe normal: las habilidades no ahorran tiempo en este mapa"
                 else -> "golpe normal: no queda presupuesto de SP para atacar"
             }
-        else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
+        else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} ${nv(it)}" } ?: "golpe normal"}" } + conArea +
             " (reducción estimada del tiempo de combate ${"%.0f".format(pct)}%)"
-        return Plan(elegido, pct, razon, general)
+        return Plan(elegido, pct, razon, general, enArea)
     }
 
     /** Por qué el bot no puede usar [h] (para el Registro). */
@@ -734,9 +816,7 @@ object ConfigDeRol {
         val pct = 100.0 * sp / max
         // Solo lo que sostiene a otros (o cura): un buff propio de quien pega (Concentrar del arquero) no vale frenar sus
         // ataques; con la pausa, el arquero de 67 de SP pasaba minutos sin Ráfaga de Flechas por guardar para Concentrar.
-        val lista = c.optJSONObject("suporte")?.optJSONArray("lista")
-        val guardaPara = (0 until (lista?.length() ?: 0)).any { i -> lista!!.optJSONObject(i)?.let { o ->
-            o.optString("destino") != "eu" || o.optString("gatilho") in setOf("hp", "status", "morto") } == true } || c.optBoolean("curaComoAtaque")
+        val guardaPara = guardaPara(c)
         val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
         if (!ataqueActivo) {
             // Una pausa de la reserva la levanta [aplicar] al reescribir el modo con el plan; sin plan (mapa fuera de los datos,
@@ -746,6 +826,9 @@ object ConfigDeRol {
             return false
         }
         if (!guardaPara) return false
+        // v1.337: con «Guardar SP para os buffs» ya puesto en el servidor ([guardarSp]), lo hace el bot del juego al instante y esta
+        // pausa sobra. Se queda para curar como ataque (no se sabe si el servidor la cuenta como ataque) y mientras el servidor no lo tenga.
+        if (guardaSp(anterior) && !c.optBoolean("curaComoAtaque")) return false
         val pausa = pct <= 20 || (pct < 45 && EditarConfig.modo(anterior) == "apenas-basico" && !anterior.optBoolean("curaComoAtaque"))
         if (pausa) c.put("modoDeAtaque", "apenas-basico").put("curaComoAtaque", false)
         return pausa
@@ -805,6 +888,71 @@ object ConfigDeRol {
         return lista.put(JSONObject().put("skillId", 502).put("nivel", "aprendido"))
     }
 
+    /** La condición del bot del juego «Inimigos em luta com você» (`skills.porSkill[id].condicoes`): «no mínimo» y «no máximo». */
+    const val ENEMIGOS_MIN = "inimigosMin"
+    const val ENEMIGOS_MAX = "inimigosMax"
+
+    /**
+     * Las condiciones de las habilidades del plan (v1.337), como las guarda el bot del juego («Por habilidade › Condições»): la de área
+     * solo con 2 o más enemigos peleando con el personaje (el juego cuenta también a los que están junto al objetivo, con la vida al 70 % o
+     * más), y la de a solas, solo con 1, cuando la de área la acompaña en todas las listas donde está (si no, se quedaría sin salir contra
+     * 2 o más donde la de área no conviene). A la que el plan usa a solas contra algún monstruo se le quita esa condición si quedó de
+     * otro mapa: con ella no saldría, como con la regla vieja «solo en estos monstruos». No toca las otras condiciones que pusiste (la vida
+     * del objetivo, «solo cuando el efecto acabe») ni las de las habilidades que solo van en la lista general.
+     */
+    private fun condicionesDeArea(skills: JSONObject, plan: HabilidadesPorMonstruo.Plan, general: List<Int>) {
+        val deArea = plan.enArea.values.map { it.id }.toSet()
+        val aSolas = plan.porMonstruo.values.filterNotNull().map { it.id }.toSet() - deArea
+        val soloConUno = aSolas.filter { id -> deArea.isNotEmpty() && plan.porMonstruo.all { (mob, h) -> h?.id != id || mob in plan.enArea } &&
+            (id !in general || general.containsAll(deArea)) }.toSet()
+        val manejadas = deArea + aSolas
+        if (manejadas.isEmpty()) return
+        val porSkill = skills.optJSONObject("porSkill") ?: JSONObject()
+        for (id in manejadas) {
+            val regla = porSkill.optJSONObject(id.toString())
+            val cond = regla?.optJSONObject("condicoes")
+            // Si ya la tenías «con 3 o más», se queda con lo tuyo.
+            val quiere = when (id) { in deArea -> ENEMIGOS_MIN to max(2, cond?.optInt(ENEMIGOS_MIN, 2) ?: 2); in soloConUno -> ENEMIGOS_MAX to 1; else -> null }
+            if (quiere == null && (cond == null || (!cond.has(ENEMIGOS_MIN) && !cond.has(ENEMIGOS_MAX)))) continue
+            val nueva = cond ?: JSONObject()
+            nueva.remove(ENEMIGOS_MIN); nueva.remove(ENEMIGOS_MAX)
+            quiere?.let { (k, v) -> nueva.put(k, v) }
+            val r = regla ?: JSONObject().put("ativa", true).put("especies", JSONObject.NULL)
+            if (nueva.length() > 0) r.put("condicoes", nueva) else r.remove("condicoes")
+            porSkill.put(id.toString(), r)
+        }
+        skills.put("porSkill", porSkill)
+    }
+
+    /** El % de SP por debajo del cual el bot del juego deja de usar ataques con «Guardar SP para os buffs» encendido por la app (el de fábrica del juego). */
+    const val GUARDAR_SP_PCT = 30
+
+    /** ¿Tiene [c] encendido «Guardar SP para os buffs» (`guardarSp.ligado`)? */
+    fun guardaSp(c: JSONObject?): Boolean = c?.optJSONObject("guardarSp")?.optBoolean("ligado", false) == true
+
+    /**
+     * ¿Hay para qué guardar SP en [c]? Lo que sostiene a otros o cura (un apoyo que no va solo al propio personaje, o que se dispara por
+     * vida, estado o muerte) o curar como ataque. Un buff propio de quien pega (Concentrar del arquero) no vale frenar sus ataques.
+     */
+    fun guardaPara(c: JSONObject): Boolean {
+        val lista = c.optJSONObject("suporte")?.optJSONArray("lista")
+        return (0 until (lista?.length() ?: 0)).any { i -> lista!!.optJSONObject(i)?.let { o ->
+            o.optString("destino") != "eu" || o.optString("gatilho") in setOf("hp", "status", "morto") } == true } || c.optBoolean("curaComoAtaque")
+    }
+
+    /**
+     * «Guardar SP para os buffs» del bot del juego (v1.337; nota 1.0.7: «Ligado, o Bot não usa habilidades de ataque com o SP abaixo do
+     * limite: o SP fica para os buffs e as curas, que continuam normalmente»): encendido al [GUARDAR_SP_PCT] % para quien ataca con
+     * habilidades y tiene para qué guardar ([guardaPara]). Lo hace el servidor al instante; la pausa de la app ([reservarSp]) llegaba
+     * con el SP de hace un minuto y guardaba la config dos veces por cada bajón. Si ya lo tenías encendido, con tu %. Nunca lo apaga.
+     */
+    fun guardarSp(c: JSONObject, rol: Rol): JSONObject {
+        if (rol == Rol.APOYO || guardaSp(c) || !guardaPara(c)) return c
+        if (LecturaCombate.ataques(c, incluirPausados = true).isEmpty() && !c.optBoolean("curaComoAtaque")) return c
+        val antes = c.optJSONObject("guardarSp")?.optInt("porcento", -1) ?: -1
+        return c.put("guardarSp", JSONObject().put("ligado", true).put("porcento", if (antes in 5..95) antes else GUARDAR_SP_PCT))
+    }
+
     fun aplicar(
         base: JSONObject, p: PerfilDeCombate, rol: Rol, enGrupo: Boolean, hayTanque: Boolean,
         plan: HabilidadesPorMonstruo.Plan?, mapaConNoMuertos: Boolean,
@@ -850,15 +998,24 @@ object ConfigDeRol {
         if (plan != null) {
             val skills = c.optJSONObject("skills") ?: JSONObject()
             val por = JSONObject()
+            // v1.337: con el nivel que basta contra cada uno («Nível fixo» del bot; el aprendido va como «aprendido») y, primera, la de
+            // área para cuando pelean 2 o más con él.
+            fun entrada(h: HabilidadOfensiva): JSONObject =
+                JSONObject().put("skillId", h.id).put("nivel", if (h.nivel in 1 until (p.habilidades[h.id] ?: 0)) h.nivel else "aprendido")
             plan.porMonstruo.forEach { (mob, h) ->
-                por.put(mob.toString(), JSONObject().put("herdar", false).put("lista", JSONArray().apply { h?.let { put(JSONObject().put("skillId", it.id).put("nivel", "aprendido")) } }))
+                por.put(mob.toString(), JSONObject().put("herdar", false).put("lista", JSONArray().apply {
+                    plan.enArea[mob]?.let { put(entrada(it)) }
+                    h?.let { put(entrada(it)) }
+                }))
             }
             skills.put("porMonstro", por)
             // La lista general (monstruos que no están en el plan): el bot rota por ella en orden. Primero la que más se
             // usa en el plan y luego las demás que ahorran tiempo en el mapa, hasta el tope del servidor.
-            val general = plan.general.map { it.id }.ifEmpty {
+            // v1.337: con la de área detrás si cabe (con su condición solo sale con 2 o más; así la de a solas que va «solo con 1» no
+            // queda sola contra los que no están en el plan).
+            val general = (plan.general.map { it.id }.ifEmpty {
                 listOfNotNull(plan.porMonstruo.values.filterNotNull().groupingBy { it.id }.eachCount().maxByOrNull { it.value }?.key)
-            }.distinct().take(topeGeneral.coerceIn(1, 5))
+            } + plan.enArea.values.map { it.id }).distinct().take(topeGeneral.coerceIn(1, 5))
             skills.put("geral", JSONArray().apply { general.forEach { put(JSONObject().put("skillId", it).put("nivel", "aprendido")) } })
             // Una regla vieja «solo en estos monstruos» de una habilidad que ahora maneja la app la dejaría sin salir.
             skills.optJSONObject("porSkill")?.let { ps ->
@@ -866,8 +1023,9 @@ object ConfigDeRol {
                     ps.optJSONObject(id.toString())?.let { regla -> if (regla.has("especies") && !regla.isNull("especies")) regla.put("especies", JSONObject.NULL) }
                 }
             }
+            condicionesDeArea(skills, plan, general)
             c.put("skills", skills)
-            c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null }) "skills-e-basico" else "apenas-basico")
+            c.put("modoDeAtaque", if (plan.porMonstruo.values.any { it != null } || plan.enArea.isNotEmpty()) "skills-e-basico" else "apenas-basico")
             // Los combos que siguen a lo elegido (v1.303), en la general y en cada lista propia.
             val apagadas = EditarConfig.skillsApagadas(base)
             skills.put("geral", conCombos(skills.optJSONArray("geral") ?: JSONArray(), p, apagadas, topeGeneral.coerceIn(1, 5)))
@@ -953,9 +1111,14 @@ object ConfigDeRol {
         // Con dos o más ataques en alguna lista: que el bot use el que más hiere a cada monstruo (prueba cada uno una
         // vez) en vez de rotarlos a ciegas. Es una opción del propio bot del juego («Preferir a habilidade que dá mais dano»).
         c.optJSONObject("skills")?.let { sk ->
-            val largos = listOfNotNull(sk.optJSONArray("geral")?.length()) +
-                (sk.optJSONObject("porMonstro")?.let { por -> por.keys().asSequence().mapNotNull { k -> por.optJSONObject(k)?.optJSONArray("lista")?.length() }.toList() } ?: emptyList())
+            // v1.337: la de área con su condición no cuenta: no compite con la de a solas (cada una sale en su momento), y con
+            // «preferir» el bot dejaría la de área por la que más hiere a uno solo.
+            val deArea = plan?.enArea?.values?.map { it.id }?.toSet().orEmpty()
+            fun largo(l: JSONArray?): Int? = l?.let { a -> (0 until a.length()).count { a.optJSONObject(it)?.optInt("skillId") !in deArea } }
+            val largos = listOfNotNull(largo(sk.optJSONArray("geral"))) +
+                (sk.optJSONObject("porMonstro")?.let { por -> por.keys().asSequence().mapNotNull { k -> largo(por.optJSONObject(k)?.optJSONArray("lista")) }.toList() } ?: emptyList())
             if (largos.any { it >= 2 }) c.put("preferirMaisDano", true)
+            else if (deArea.isNotEmpty()) c.put("preferirMaisDano", false)
         }
         return c
     }
@@ -999,11 +1162,20 @@ object ConfigDeRol {
                 "${o.optInt("skillId")}:${o.optString("destino")}:$cuando:${o.optInt("limiar")}:$quien:${o.optBoolean("ativa", true)}"
             }
         } ?: emptyList()
+        // v1.337: con su nivel fijo («5@3»: la 5 al nivel 3); con «aprendido», solo la habilidad, como antes.
+        fun conNivel(o: JSONObject?): Any? = o?.let { e -> (e.opt("nivel") as? Number)?.let { n -> "${e.optInt("skillId")}@${n.toInt()}" } ?: e.optInt("skillId") }
         fun porMonstruo(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porMonstro")?.let { pm ->
-            pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { l.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()) }.sorted().toList()
+            pm.keys().asSequence().map { k -> k + "=" + (pm.optJSONObject(k)?.optJSONArray("lista")?.let { l -> (0 until l.length()).map { conNivel(l.optJSONObject(it)) } } ?: emptyList<Any?>()) }.sorted().toList()
+        } ?: emptyList()
+        // v1.337: con cuántos enemigos sale cada habilidad (lo que maneja la app; las otras condiciones son tuyas).
+        fun condiciones(c: JSONObject) = c.optJSONObject("skills")?.optJSONObject("porSkill")?.let { ps ->
+            ps.keys().asSequence().mapNotNull { k -> ps.optJSONObject(k)?.optJSONObject("condicoes")?.let { cond ->
+                listOfNotNull(cond.takeIf { it.has(ENEMIGOS_MIN) }?.let { "con ${it.optInt(ENEMIGOS_MIN)} o más" }, cond.takeIf { it.has(ENEMIGOS_MAX) }?.let { "con ${it.optInt(ENEMIGOS_MAX)} o menos" })
+                    .takeIf { it.isNotEmpty() }?.let { "$k: " + it.joinToString(" y ") } } }.sorted().toList()
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
-        fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
+        fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"),
+            "ataques con condición" to condiciones(c), "guardar SP" to c.optJSONObject("guardarSp")?.takeIf { it.optBoolean("ligado") }?.optInt("porcento"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
             "en el grupo" to EditarConfig.modoNoGrupoDe(c),
             "pistolero" to c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
         return parte(c)

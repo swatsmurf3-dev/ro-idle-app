@@ -499,7 +499,8 @@ object Autopiloto {
         val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque, grupo, duo).count { it.optString("gatilho") == "manter" }
         val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1),
             perfil, roidle.nucleo.EditarConfig.skillsApagadas(base)) else null
-        val cfg = roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d), grupo, topeGeneral, duo)
+        // v1.337: con «Guardar SP para os buffs» del bot del juego para quien ataca y sostiene a otros o cura.
+        val cfg = roidle.nucleo.ConfigDeRol.guardarSp(roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d), grupo, topeGeneral, duo), rol)
         val reserva = roidle.nucleo.ConfigDeRol.reservarSp(cfg, base, spActual, spMax, reanudar = plan == null)
         // Quien cura: con poco SP, los buffs prescindibles esperan (el SP es para curar).
         roidle.nucleo.ConfigDeRol.reservarApoyo(cfg, base, spActual, spMax)
@@ -529,6 +530,8 @@ object Autopiloto {
     @Volatile var decisionMapa: EleccionDeMapa.Decision? = null
     /** Lo que falta de la Jornada de Midgard de la principal, por mapa (v1.185; lo calcula la elección de mapa, lo lee el diagnóstico). */
     @Volatile var jornadaPendiente: Map<String, roidle.nucleo.Jornada.Pendiente> = emptyMap()
+    /** Los hitos del Codex de la cuenta de la principal (v1.338; los lee la elección de mapa de su sesión, y el diagnóstico de aquí). */
+    @Volatile var hitosDelCodex: roidle.nucleo.HitosDelCodex.Estado? = null
     @Volatile var recomendaciones: List<AsesorDeEquipo.Recomendacion> = emptyList()
     @Volatile var ruta: PlanificadorDeRuta.Ruta? = null
     /**
@@ -1083,6 +1086,13 @@ object Autopiloto {
         val partesDe = HashMap<String, (Int?) -> Double>()
         fun partes(m: String) = partesDe.getOrPut(m) { roidle.nucleo.Jornada.partes(spawn(m), evitar) }
         fun jornadaHora(m: String, abates: Double) = roidle.nucleo.Jornada.expHora(jornadaPrincipal[m], abates, partes(m))
+        // Los hitos del Codex (v1.338, [roidle.nucleo.HitosDelCodex]): lo que falta para el siguiente hito de cada monstruo que caza en el
+        // mapa suma EXP (los puntos que da, a lo que valen para el personaje, repartidos en lo que tarda en llegar; hasta la cuarta parte de
+        // la EXP del mapa). Sin haber leído el Codex, nada.
+        val codexP = Caza.codexDe(Registro.nombrePersonaje)
+        hitosDelCodex = codexP.first
+        fun codexHora(m: String, abates: Double, expHora: Double) =
+            roidle.nucleo.HitosDelCodex.expHora(codexP.first, spawn(m), evitar, abates, expHora, codexP.second)
         // Las piezas de la build que solo caen de monstruos (v1.185, con la progresión de equipo): en los mapas donde caen suman lo que
         // valen (media hora de la EXP de ese mapa por pieza, hasta 2 por hora), para ir a buscarlas cuando los mapas rinden parejo. Solo
         // de los monstruos que caza (los que ignora o los jefes no las sueltan para él).
@@ -1101,7 +1111,8 @@ object Autopiloto {
             .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
         // El zeny a lo que vale en su plan a largo plazo (v1.272; sin plan, 1 zeny = 10 EXP como siempre).
         val expPorZenyP = planP?.expPorZeny
-        fun valorSolo(r: roidle.nucleo.Rendimiento, porExp: Boolean = false) = roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora, jornadaHora(r.mapa, r.abatesHora),
+        fun valorSolo(r: roidle.nucleo.Rendimiento, porExp: Boolean = false) = roidle.nucleo.BonoDeExp.valorDelMapa(r.zenyHora, r.expHora,
+            jornadaHora(r.mapa, r.abatesHora) + codexHora(r.mapa, r.abatesHora, r.expHora),
             if (porExp) 0.0 else farmeoHora(r.mapa, r.abatesHora, r.expHora), porExp, expPorZenyP)
         val rends = seguros.sortedByDescending { valorSolo(it) }.take(12)
         // En grupo (acompañante conectado), el valor y el riesgo de cada mapa son los del grupo cazando junto: los mapas
@@ -1141,13 +1152,17 @@ object Autopiloto {
             // La Jornada de cada uno: el abate de cualquiera del grupo en el mapa cuenta para todos.
             val jornadas = listOf(jornadaPrincipal) + comps.map { (a, _, _) -> roidle.nucleo.Jornada.pendientes(a.misiones) { nivelDelMapa(it) } }
             fun jornadaGrupo(m: String, abates: Double) = jornadas.sumOf { roidle.nucleo.Jornada.expHora(it[m], abates, partes(m)) }
+            // El Codex de cada uno (v1.338): en grupo, el abate de cualquiera cuenta en el Codex de los que están en el mismo canal.
+            val codexDeCada = listOf(Registro.nombrePersonaje to codexP) + comps.map { (a, _, _) -> a.nombre to Caza.codexDe(a.nombre) }
+            fun codexGrupo(g: roidle.nucleo.CazaEnGrupo.Resultado) = codexDeCada.sumOf { (n, cx) ->
+                roidle.nucleo.HitosDelCodex.expHora(cx.first, spawn(g.mapa), evitar, g.abatesHora, g.expHora[n] ?: 0.0, cx.second) }
             val niveles = miembrosGrupo.map { it.yo.nivel }
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
                 .filter { m -> roidle.nucleo.AccesoDelGrupo.entran(m, minOf(acceso, niveles.min()), d, cat) }
             val perfilMedido = Registro.perfilGrupoHistorial()
             fun valor(g: roidle.nucleo.CazaEnGrupo.Resultado) =
-                roidle.nucleo.BonoDeExp.valorDelMapa(g.zenyHoraGrupo, g.expHora.values.sum(), jornadaGrupo(g.mapa, g.abatesHora), 0.0, porExp, expPorZenyGrupo)
+                roidle.nucleo.BonoDeExp.valorDelMapa(g.zenyHoraGrupo, g.expHora.values.sum(), jornadaGrupo(g.mapa, g.abatesHora) + codexGrupo(g), 0.0, porExp, expPorZenyGrupo)
             deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
                 .sortedByDescending { valor(it) }.take(12)
@@ -1194,6 +1209,9 @@ object Autopiloto {
                 (if (cerradoParaAlguien) "aquí no entra todo el grupo (abre en Nv ${roidle.nucleo.AccesoDelGrupo.abre(mapa, d, cat)} y el menor es Nv $acceso) · "
                 else if (enCiudad) "aquí no se caza (es una ciudad) · " else "") + dm.razon + notaExp +
                 (jornadaPrincipal[dm.mapa]?.let { " · ${roidle.nucleo.Jornada.texto(it)}" } ?: "") +
+                // Los hitos del Codex que le quedan cerca ahí (v1.338): hasta 2, los que menos faltan.
+                (roidle.nucleo.HitosDelCodex.pendientes(codexP.first.takeIf { codexP.second > 0 }, spawn(dm.mapa), evitar)
+                    .let { roidle.nucleo.HitosDelCodex.texto(it, 2) }.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") +
                 // El farmeo de la build solo entra en la cuenta cazando solo (v1.200: en grupo salía en el texto sin haber contado).
                 (rends.takeIf { miembrosGrupo == null }?.firstOrNull { it.mapa == dm.mapa }?.let { r -> piezasPorHora(dm.mapa, r.abatesHora) }?.takeIf { it.isNotEmpty() }
                     ?.let { l -> " · farmeo de la build: " + l.joinToString(", ") { (n, h) -> "$n (≈${"%.2f".format(h)} por hora)" } } ?: ""),

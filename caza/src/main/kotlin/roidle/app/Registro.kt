@@ -768,6 +768,13 @@ object Registro {
         // Los conjuntos del juego (v1.229): los completos, los que se completan con lo de la mochila y a los que les falta una pieza.
         roidle.nucleo.Conjuntos.resumen(x.mochila, datos, clase).takeIf { it.isNotBlank() }?.let { l += "Conjuntos" to it }
         s?.puntosDelCodex?.let { l += "Codex" to roidle.nucleo.PuntosDelCodex.resumen(it) }
+        // Los hitos del Codex que le quedan cerca en su mapa (v1.338).
+        s?.hitosDelCodex?.let { h ->
+            val spawn = datos.mapas[x.mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruo(id, x.mapa)?.let { it to n } }
+            val evitar = x.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+            l += "Hitos del Codex" to (roidle.nucleo.HitosDelCodex.texto(roidle.nucleo.HitosDelCodex.pendientes(h, spawn, evitar)).removePrefix("Codex: ")
+                .ifBlank { "aquí ninguno pendiente" } + " · ${h.especies.size} especies contadas")
+        }
         if (x.albumTexto.isNotBlank()) l += "Álbum" to x.albumTexto.removePrefix("Álbum de Cartas: ")
         if (x is PersonajePrincipal) Autopiloto.jornadaPendiente.takeIf { it.isNotEmpty() }?.let { j ->
             l += "Jornada" to ((j[mapaActual]?.let { "aquí ${roidle.nucleo.Jornada.texto(it)}" } ?: "aquí nada pendiente") + " · ${j.size} mapas con misiones")

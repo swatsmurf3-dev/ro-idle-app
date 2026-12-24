@@ -1745,9 +1745,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             .filter { it !in vetados && Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) }
         val rends = mapas.mapNotNull { m -> roidle.nucleo.MotorDeCaza.rendimiento(m, yo, d, cat, evitar, pocion, cal, null, hab, sp) }
             .filter { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
+        // Los hitos del Codex de su cuenta (v1.338): lo que falta para el siguiente de cada monstruo que caza ahí suma, como la Jornada.
+        val codex = codexDe(c.a.nombre)
         fun jornadaHora(r: roidle.nucleo.Rendimiento): Double {
             val spawn = d.mapas[r.mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruo(id, r.mapa)?.let { it to n } }
-            return roidle.nucleo.Jornada.expHora(jornada[r.mapa], r.abatesHora, roidle.nucleo.Jornada.partes(spawn, evitar))
+            return roidle.nucleo.Jornada.expHora(jornada[r.mapa], r.abatesHora, roidle.nucleo.Jornada.partes(spawn, evitar)) +
+                roidle.nucleo.HitosDelCodex.expHora(codex.first, spawn, evitar, r.abatesHora, r.expHora, codex.second)
         }
         // El zeny, a lo que vale en su plan a largo plazo (v1.272; sin plan, lo de siempre).
         val expPorZeny = Autopiloto.precioZenyDe(c.a.nombre)
@@ -1791,10 +1794,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val mapas = (roidle.nucleo.PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + roidle.nucleo.PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) +
             listOfNotNull(aqui.takeIf { aquiCaza })).distinct()
             .filter { it !in vetados && Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, g.nivelMin, d, cat) }
+        // Los hitos del Codex (v1.338): el abate de cualquiera del grupo cuenta en el Codex de las que están en el mismo canal (guía «Jogar
+        // em grupo»); cada una, con su cuenta, lo que le vale un punto y su EXP.
+        val codex = g.miembros.map { it.nombre to codexDe(it.nombre) }.filter { it.second.first != null }
         fun jornadaHora(r: roidle.nucleo.CazaEnGrupo.Resultado): Double {
             val spawn = d.mapas[r.mapa]?.spawn.orEmpty().mapNotNull { (id, n) -> d.monstruo(id, r.mapa)?.let { it to n } }
             val partes = roidle.nucleo.Jornada.partes(spawn, evitar)
-            return jornadas.sumOf { roidle.nucleo.Jornada.expHora(it[r.mapa], r.abatesHora, partes) }
+            return jornadas.sumOf { roidle.nucleo.Jornada.expHora(it[r.mapa], r.abatesHora, partes) } +
+                codex.sumOf { (n, cx) -> roidle.nucleo.HitosDelCodex.expHora(cx.first, spawn, evitar, r.abatesHora, r.expHora[n] ?: 0.0, cx.second) }
         }
         val todos = mapas.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, g.miembros, d, cat, g.expRepartida, cal, evitar) }
         // Lo que le toca a cada una aquí, para la pantalla (como el grupo de la cuenta del lugar 0; con cualquier riesgo).
@@ -3391,7 +3398,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // plan iba y venía entre dos casi iguales (Redingo: «Cabra: golpe normal» y al minuto «Rocoso: golpe normal») y se guardaba cada vez.
             // Lo que pide un cambio de verdad (rol, apoyo, mapa, el pase, pociones) va enseguida.
             val difs = roidle.nucleo.ConfigDeRol.diferencias(a.config, cfg)
-            val soloAtaques = filtro == null && !forzado && difs.isNotEmpty() && difs.all { it.startsWith("ataques por monstruo") || it.startsWith("ataques generales") } &&
+            val soloAtaques = filtro == null && !forzado && difs.isNotEmpty() && difs.all { it.startsWith("ataques por monstruo") || it.startsWith("ataques generales") || it.startsWith("ataques con condición") } &&
                 roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesHp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp") } &&
                 roidle.nucleo.EditarConfig.pocionesDe(cfg, "pocoesSp") == a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesSp") }
             when {
@@ -7778,6 +7785,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 else -> i.companeros.toList().firstOrNull { it.a.nombre.equals(nombre, true) }?.sesion
             }
         } catch (e: Exception) { null }
+        /**
+         * Los hitos del Codex de la cuenta de [nombre] y lo que le vale un punto (v1.338; [roidle.nucleo.HitosDelCodex]): de su sesión, que
+         * los lee al abrir el Codex. Sin sesión, sin haberlo leído o con «Gastar puntos del Codex» apagado, (null, 0): no suman.
+         */
+        fun codexDe(nombre: String): Pair<roidle.nucleo.HitosDelCodex.Estado?, Double> = try {
+            sesionDe(nombre)?.let { s -> s.hitosDelCodex to (if (s.hitosDelCodex == null) 0.0 else s.valorDelPuntoDelCodex()) } ?: (null to 0.0)
+        } catch (e: Exception) { null to 0.0 }
         /** El historial de la forja de cada personaje conectado (v1.185, para el diagnóstico); sin intentos no sale. */
         fun estadoHistorialForja(): List<Pair<String, String>> = try {
             val i = instancia

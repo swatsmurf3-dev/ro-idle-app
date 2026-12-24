@@ -196,7 +196,10 @@ class BotDelJuegoTest {
         val geral = c.getJSONObject("skills").getJSONArray("geral")
         assertEquals(plan.general.map { it.id }, (0 until geral.length()).map { geral.getJSONObject(it).getInt("skillId") })
         assertEquals("aprendido", geral.getJSONObject(0).getString("nivel"))
-        if (plan.general.size >= 2) assertTrue(c.getBoolean("preferirMaisDano"))
+        // v1.337: la de área con su condición «con 2 o más» no compite con la de a solas (cada una sale en su momento): «preferir la que
+        // más daña» va con dos que sí compiten.
+        val compiten = plan.general.count { g -> plan.enArea.values.none { it.id == g.id } }
+        if (compiten >= 2) assertTrue(c.getBoolean("preferirMaisDano")) else if (plan.enArea.isNotEmpty()) assertTrue(!c.getBoolean("preferirMaisDano"))
         // La regla vieja «solo en estos monstruos» se quita; las condiciones del jugador se respetan.
         assertTrue(c.getJSONObject("skills").getJSONObject("porSkill").getJSONObject("5").isNull("especies"))
         assertEquals(2, c.getJSONObject("skills").getJSONObject("porSkill").getJSONObject("7").getJSONObject("condicoes").getInt("inimigosMin"))

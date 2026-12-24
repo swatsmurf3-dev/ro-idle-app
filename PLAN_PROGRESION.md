@@ -27,7 +27,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 | Misiones | Piloto de misiones, cursos del Eden, pase de batalla; compra en el NPC lo que se entrega; cada tipo del juego (Tablón, Historia, Álbum, vagas por tipo) sin trabarse; elige en las escenas, vuelve a «Aventura completa» y saca del armazém lo guardado; el curso del Eden de cada acompañante compra con lo suyo; la Historia y las misiones de cada acompañante, con su piloto y con todo el grupo cazando, por turnos (una de cada uno; o, por su cuenta, las caza él); toma solo la Historia, el Prólogo, los contratos del Tablón y las misiones de habilidad que puede hacer, las páginas del Álbum y, cuando no hay otra cosa que cazar, la Jornada (un mapa a la vez) y los contratos que se repiten; las cartas del álbum van aparte, después de las misiones | —, v1.213, v1.214, v1.215, v1.216, v1.264, v1.269, v1.275, v1.276, v1.277, v1.278, v1.283 |
 | Praças | EXP y Zeny de a uno; la principal entra también con el piloto de misiones cazando (menos en una prueba de cambio de clase) | v1.13x, v1.280 |
 | Álbum | Registra las cartas comunes y reclama hitos | v1.13x |
-| Codex | Gasta los puntos según el papel | v1.182 |
+| Codex | Gasta los puntos según el papel; lo que falta para el siguiente hito de cada monstruo cuenta al elegir mapa | v1.182, v1.338 |
 | Cartas | Farmear las del álbum que faltan (con el grupo, o cada uno las de su cuenta), aparte de las misiones: después del pase y del piloto de misiones | v1.179, v1.274, v1.277 |
 | Juego | Copia automática del cliente y la wiki cada 6 h; issue de aviso si el motor del juego cambia y la app no | 28-nov, v1.206 |
 | Daño | El balance de cada habilidad por clase y lo que suma según el blanco, del motor del juego (contenido 271); el motor de la app revisado fórmula por fórmula contra el del juego | v1.206, v1.213, v1.217 |
@@ -941,10 +941,12 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
      semanal que la app no leía (ahora lee `regras.limite`, como el cliente);
   5. «Desaprender» en la ventana de Habilidades, si el servidor lo tiene encendido: arreglaría a KnightSkuner sin el reset;
   6. Dormir en vez de salir cuando Android cierra la app (decisión 16);
-  7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
-     termine el efecto» y «Objetos que quitan estados»;
-  8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad, los hitos del Codex, lo que el
-     servidor ya mide, lo que cuesta de verdad el refino +8 a +10 y los votos (el VIP).
+  7. ✓ v1.337 (Angel, 24-dic: «Haz la del bot y la del Codex») · la config del bot: las habilidades de área «Solo con 2 o más
+     enemigos», «Guardar SP para los buffs» y el nivel de uso (`ElBotPeleaComoCalculaV337Test`). Quedan «Solo cuando termine el efecto»
+     y «Objetos que quitan estados»;
+  8. ✓ v1.334–v1.335 la Moneda de MVP (decisión 14) y los boletos de la Plaza de EXP (decisión 15) · ✓ v1.338 los hitos del Codex al
+     elegir mapa (`LosHitosDelCodexV338Test`). Quedan las pociones de velocidad, lo que el servidor ya mide, lo que cuesta de verdad el
+     refino +8 a +10 y los votos (el VIP).
 - ✓ v1.294 · **10.14 El pase, las cartas y el equipo de cada grupo** (decisión 11; Angel: «Se supone que la app es para que todo se
   automatice»): la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su
   grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,
