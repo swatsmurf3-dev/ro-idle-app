@@ -16,9 +16,10 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **Próxima área de la rotación:** 2.
 - **Última corrida:** 24-dic-2026, la de las 18:26 UTC (v1.339), con lo nuevo de `main` (el PR #29) y el área 1 (la sesión: la conexión,
   el mapa y los viajes), con la que la rotación volvió a empezar. La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la
-  corre no encontró github.com al bajar el código. Después no corrió ni a las 12:23 ni a las 18:23: GitHub no la arrancó, y el workflow
-  sigue activo. Si sigue así, Angel la puede correr a mano desde Actions.
-- **La descripción del PR #22** va por unos 37.700 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
+  corre no encontró github.com al bajar el código. La de las 12:23 no corrió (GitHub no la arrancó), y la de las 18:23 arrancó tarde, a
+  las 18:59, y salió bien. Trae la 1.2.6 (cliente 2.0.0-20261224115506: nota de parche, el motor 288, mensajes y wiki nuevos), que adapta
+  la sesión de la adaptación (a las 19:47). La corrida siguiente revisa lo que entre de ahí a `main`.
+- **La descripción del PR #22** va por unos 41.900 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
   así las siguientes más viejas.
 

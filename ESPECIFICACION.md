@@ -14719,8 +14719,9 @@ La corrida de las 18:26 UTC del 24-dic. A `main` llegó el PR #29 (la v1.334 y l
 Plaza de EXP y las Monedas de MVP que eligen al MVP). Está en la rama; una prueba de la v1.328 busca el texto nuevo de la vuelta a medias
 («a la plaza o a la Sala de MVP»). «Pruebas» y «Compilar APK» de `main`, en verde. Revisó lo nuevo de `main` y el área 1 de la rotación,
 que volvió a empezar: la sesión, con la conexión, el mapa y los viajes (`Sesion.kt` hasta `procesar`). Es la v1.339 porque otras sesiones
-ya usan la v1.337 y la v1.338. La «Copia del cliente del juego» no corrió a las 12:23 ni a las 18:23, después del fallo de las 06:26:
-GitHub no la arrancó, y el workflow sigue activo.
+ya usan la v1.337 y la v1.338. La «Copia del cliente del juego» falló a las 06:26 (GitHub no encontró github.com) y no corrió a las
+12:23 (GitHub no la arrancó). La de las 18:23 arrancó a las 18:59 y salió bien: trae la 1.2.6 (cliente 2.0.0-20261224115506, con nota de
+parche y el motor 288), que adapta la sesión de la adaptación.
 
 ### Lo que estaba mal
 
@@ -14765,6 +14766,8 @@ GitHub no la arrancó, y el workflow sigue activo.
 - **`LaCaza2V328Test`** busca el texto nuevo de `main`.
 - **En esta sesión,** todo bien: el núcleo entero (278 archivos, 1.652 pruebas), la caza (11 archivos, 55) y la app (16 archivos, 174,
   con las capturas).
+- **«Pruebas»** ([51648185275](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51648185275), sobre `9b7fa26`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
