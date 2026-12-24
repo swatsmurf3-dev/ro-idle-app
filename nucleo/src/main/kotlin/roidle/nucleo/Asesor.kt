@@ -112,8 +112,13 @@ object Proyeccion {
         fun de(k: String) = sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
         val pctSale = de("matk%"); val fijoSale = de("matk")
         val pctEntra = (entra.bonus["matk%"] ?: 0) + Runas.bono(runasEntra, "matk%"); val fijoEntra = (entra.bonus["matk"] ?: 0) + Runas.bono(runasEntra, "matk")
-        val cambiaMagia = pctSale != pctEntra || fijoSale != fijoEntra
-        fun conMagia(v: Int) = if (v <= 0) v else max(0, ((v - fijoSale) * (100.0 + pctEntra) / (100.0 + pctSale).coerceAtLeast(1.0)).toInt() + fijoEntra)
+        // El del refino del arma que sale (v1.337), que ese % también multiplica: se quita (la que entra va a +0; el suyo lo pone
+        // [Luchador.conRefinoDelArma]). Antes el bastón +7 que se quitaba dejaba su MATQ en la cuenta del nuevo.
+        val (refMin, refMax) = sale.mapNotNull { o -> datos.objeto(o.itemId)?.equipo?.takeIf { it.grupo == "Weapon" }?.let { Luchador.matkDeRefino(it.armaTipo, it.nivel, o.refino) } }
+            .fold(0 to 0) { a, b -> a.first + b.first to a.second + b.second }
+        val cambiaMagia = pctSale != pctEntra || fijoSale != fijoEntra || refMin != 0 || refMax != 0
+        fun conMagia(v: Int, refino: Int) = if (v <= 0) v
+            else max(0, (((v - fijoSale) * 100.0 / (100.0 + pctSale).coerceAtLeast(1.0) - refino) * (100.0 + pctEntra) / 100.0 + 1e-6).toInt() + fijoEntra)
         // La VIT (v1.230): +1 % de HP por punto y su defensa, como [conAtributos]; antes no contaba y el Yelmo de Goibne (VIT +3) se proyectaba
         // como uno sin nada. El HP en %, de la pieza y de sus runas, sobre el de ahora: se quita el de lo que sale y se pone el de la que entra.
         val vit = cambio("vit")
@@ -131,8 +136,8 @@ object Proyeccion {
             atkStatus = max(0, l.atkStatus + cambio("atk")), hpMax = max(1, hp + cambio("hp")),
             defEquipo = (l.defEquipo + defBonos).coerceAtLeast(0),
             amotionMs = if (aspd == 0) l.amotionMs else l.retrasoConTasa(-10 * aspd),
-            matkMin = if (cambiaMagia) conMagia(l.matkMin) else l.matkMin,
-            matkMax = if (cambiaMagia) conMagia(l.matkMax) else l.matkMax)
+            matkMin = if (cambiaMagia) conMagia(l.matkMin, refMin) else l.matkMin,
+            matkMax = if (cambiaMagia) conMagia(l.matkMax, refMax) else l.matkMax)
     }
 
     private val SIN_NADA = DatosDelJuego.Objeto(0, "", "", "", emptyList())

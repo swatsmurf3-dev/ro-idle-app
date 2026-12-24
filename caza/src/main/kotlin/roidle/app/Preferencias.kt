@@ -124,6 +124,9 @@ object Preferencias {
      */
     fun limiteRefino(c: Almacenes, nombre: String, itemId: Int): Int? =
         if (nombre.isBlank()) null else p(c).getInt("refino_hasta:" + nombre.trim().lowercase() + ":" + itemId, -1).takeIf { it >= 0 }
+    /** Hasta qué refino lleva sola la forja [pieza]: lo que elegiste para ese objeto o, sin elegir, lo que aguantan sus cartas (v1.337). */
+    fun hastaQueRefino(c: Almacenes, nombre: String, pieza: roidle.nucleo.EnMochila): Int =
+        limiteRefino(c, nombre, pieza.itemId) ?: roidle.nucleo.CartasQuePierden.limite(pieza)
     fun guardarLimiteRefino(c: Almacenes, nombre: String, itemId: Int, hasta: Int?) {
         if (nombre.isBlank()) return
         val k = "refino_hasta:" + nombre.trim().lowercase() + ":" + itemId

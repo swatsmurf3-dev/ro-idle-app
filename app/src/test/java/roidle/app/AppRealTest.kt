@@ -2009,6 +2009,21 @@ class AppRealTest {
         assertEquals(6, ctl.vista.personajes.first().equipo.first { it.ranura == "Arma" }.forja?.limite)
         ctl.cambiarLimite("p", arma, arma.forja!!.tope)
         assertEquals(null, Preferencias.limiteRefino(act, "Prueba", 1101))
+        // Con una carta que pierde su bono desde +6 (v1.337), sola llega a +5; el tope se guarda si lo eliges, y +5 vuelve a «sin límite».
+        val conCarta = Registro.mochila
+        Registro.mochila = conCarta.map { if (it.indice == arma.indice) it.copy(cartas = listOf(4150)) else it }
+        ctl.refrescarYa()
+        fun forja() = ctl.vista.personajes.first().equipo.first { it.ranura == "Arma" }.forja!!
+        assertEquals(5, forja().limite)
+        assertTrue(forja().avisoCarta!!.startsWith("Desde +6, la "))
+        ctl.cambiarLimite("p", arma, forja().tope)
+        assertEquals(forja().tope, Preferencias.limiteRefino(act, "Prueba", 1101))
+        ctl.cambiarLimite("p", arma, 5)
+        assertEquals(null, Preferencias.limiteRefino(act, "Prueba", 1101))
+        assertEquals(5, forja().limite)
+        Registro.mochila = conCarta
+        ctl.refrescarYa()
+        assertEquals(null, forja().avisoCarta)
         // Las builds de su clase y «No seguir build» al final.
         val builds = ctl.builds("p")
         assertTrue(builds.size > 1)

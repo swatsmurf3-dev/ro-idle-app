@@ -13551,6 +13551,62 @@ elige ese MVP en el menú del juego, pelea en su arena y vuelve a cazar. Si esta
 - Ajustadas: `BoletosDeLaPlazaV334Test` (el texto de las Monedas), `LoQueHaceCadaUnoV281Test` y `AppRealTest` (el interruptor nuevo en
   la lista).
 
+## El refino: lo que cuesta, el MATQ que da, las cartas que lo pierden y el equipo en el informe (v1.337, 24-dic-2026)
+
+Angel, después de preguntar qué da cada refino y si su informe traía el equipo: «sí, corrige los fallos y añade el equipo completo al
+informe, también revisa si algo cambió en el % de éxito del refinamiento ya que siento que está teniendo más éxito».
+
+### El % de éxito no cambió
+
+- La tabla publicada el 24-dic (wiki del juego, bajada ese día) es la misma de la copia del 23-dic y la del motor: seguro hasta +4; de +5 a
+  +10, 48, 32, 32, 16, 16 y 8 %; al fallar baja un nivel el 35, 46, 57, 68, 79 y 90 % de las veces; nunca se rompe. Igual para las armas de
+  los cuatro niveles y las armaduras.
+- El último cambio fue a finales de noviembre y fue **hacia abajo**: hasta el 21-nov era 60/40/40/20/20/10 % y varias armas eran seguras
+  hasta +5, +6 o +7. Ninguna nota de parche posterior habla del refino, tampoco la 1.2.6 del 24-dic.
+- El % que la app escribe en cada intento («al 32 %») es el que manda el servidor en su ficha, no el de la guía. En el informe de Angel, los de
+  ese día son los de la tabla. SandSliner: 30 intentos, 9 logrados; con la tabla, entre 10 y 14 si
+  todos fueron de +5 a +7, y menos con los de +8 o más.
+- Lo único que sube la probabilidad es el Mostrador del Herrero (+3 %), que la app no usa.
+
+### Lo que estaba mal y cómo queda
+
+- **Lo que cuesta un refino arriesgado** (`TablaDeRefino.esperado`). Al fallar se baja un nivel y hay que volver a subirlo. El plan a largo
+  plazo no contaba eso en el primer paso, ni el material de más en ninguno; las próximas mejoras, en ninguno. Un arma de nivel 4 de +8 a +9: la
+  app decía 212.500 z; se esperan 178 intentos, 355 Oridecon y 5.436.000 z. De +9 a +10: 2,6 millones en vez de 56,7. Ahora los dos usan la
+  misma cuenta, desde +0 y con lo que ya dijo el servidor de esa pieza. El plan no apura zeny para un refino cuyo material esperado no tiene.
+- **El MATQ del refino** (`Luchador.matkDeRefino`). En el juego cada refino del arma da de MATQ lo mismo que de ATQ (2, 3, 5 o 7 según el nivel
+  del arma), menos en el arco; con sobre-refino, además, 1 al mínimo y su tope menos 1 al máximo; y el MATQ % va por encima. La app solo
+  contaba el ATQ: para el que pega con magia, refinar el bastón no valía nada. Lo cuentan lo que vale una pieza y cada copia, el cambio de
+  arma (se quita el de la que sale y se pone el de la que entra), el plan a largo plazo y los personajes proyectados (la ruta y los tiers). El
+  de un personaje conectado ya venía bien: es el número del servidor.
+- **Las cartas que pierden su bono** (`CartasQuePierden`, de los scripts del motor). Cabra, Arclouze, Horca, Kapha y Megalith no dan nada
+  desde +6; Acidus Dorado, Ácido azul y Kavach Icarus dan la mitad o menos desde +5. La forja que refina sola se para antes (+5 o +4). Si
+  eliges otro límite en «Refina sola hasta», manda el tuyo; «Intentar» a mano no cambia; y si la pieza ya pasó de ahí, sigue hasta el tope. La
+  hoja de la pieza lo avisa: «Desde +6, la Carta Cabra pierde su bono.»
+
+### El equipo completo en el informe
+
+Una línea por personaje, la principal y cada acompañante, en el resumen y en el diagnóstico, antes de la de las runas (`EquipoPuesto`):
+«Equipo puesto · Arma: Tsurugi +7 [1 encaje libre] · Armadura: Cota de malla +5 [Carta Cabra] (desde +6, la Carta Cabra pierde su bono) ·
+… · vacío: Capa, Zapatos · el refino suma ATQ +35 (y de 1 a 16 más al azar en cada golpe), MATQ +36 a +50, DEF +4». Lo que se refina lleva
+siempre su «+», también +0; lo que no, sin él. La munición, con cuánta queda.
+
+### Los tiers
+
+Se midieron otra vez con el MATQ del refino (`gradle -p nucleo tiersDeBuilds`). 17 de las 54 builds cambian de tier, todas un solo paso:
+sola, ninguna; en pareja suben `bruxo-jupitel` (SS → SSS), `ninja-magico` (A → S), `sabio-bolt` y `sabio-suporte` (B → A). En grupo sube
+`bruxo-aoe` (S → SS), y como los magos aportan más, bajan un tier los tres Cazadores, `superaprendiz-mago` (SSS → SS), `odalisca-suporte` y
+otras.
+
+### Comprobado
+
+- `RefinoV337Test` (núcleo, 14): el costo de cada nivel de +4 a +10 y su material, igual que tirando los dados 20.000 veces, con la
+  probabilidad del servidor; el plan y las próximas mejoras con esa cuenta; el MATQ por tipo y nivel de arma, el proyectado, el conectado, el
+  de subir un nivel y el de cambiar de arma; las cartas (sola se para, a mano no, ya perdida sigue); la línea del equipo.
+- `RefinoYEquipoV337Test` (caza, 2): la línea en el informe, corta y detallada, de la principal y de un acompañante; el límite por la carta y
+  el que eliges tú.
+- `AppRealTest`: el límite y el aviso en la hoja de la pieza, y que elegir el tope se guarda aunque una carta la deje antes.
+
 ## La 1.2.5: las clases y lo que los datos del motor no traen (v1.331, 23-dic-2026)
 
 Adaptación de la sesión automática a la copia del cliente del 23-dic-2026 a las 14:07 UTC (cliente 2.0.0-20261223121648, wiki 8ea49237ed,
