@@ -14555,7 +14555,7 @@ Angel: «Revisa el reporte a ver si todo está bien ahora», con el informe de l
   (`Registro.objetivoDelPase`), y las dos pruebas del pase que se encienden a mano, igual. En Mapas, la frase de abajo decía «mientras cazan el monstruo del pase»: ahora, «mientras buscan
   las piezas de «Farmear el equipo»».
 - **Disparo Doble ×1,44.** El daño real salía con los apoyos del Sacerdote puestos (Bendición, Gloria, Aumentar AGI, Impositio Manus) y se comparaba con un cálculo sin ellos. Después, el
-  cálculo del grupo volvía a sumarlos: a GrinSluner le contaba en grupo alrededor de un 40 % de daño de más. Ahora se compara con el personaje como está (`Buffs.comoEsta`) y el factor da
+  cálculo del grupo volvía a sumarlos: a GrinSluner le contaba en grupo alrededor de un 25 % de daño de más. Ahora se compara con el personaje como está (`Buffs.comoEsta`) y el factor da
   casi ×1. Lo que pega cada uno, guardado de antes, se descarta y se vuelve a medir a los 30 golpes; el daño recibido se queda.
 - **Impositio Manus con arco.** El juego manda su +25 sumado al ATQ de los atributos, y la app lo dejaba ahí. Es ATQ del arma, y con arco el del arma se multiplica por sí mismo: en el Arco del
   Edén III vale +76. Con eso, el Disparo Doble contra Alicel y Aliot sale a menos de un 1 % del motor (3.776 y 3.447); antes, un 9 % por debajo.
