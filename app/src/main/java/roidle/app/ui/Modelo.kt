@@ -567,6 +567,53 @@ enum class TipoLinea(val icono: String) {
 /** Una línea de Actividad: [quien] (v1.265), de qué personaje es (null = de la principal o de todos); [texto] va sin su nombre delante. */
 @Immutable data class LineaVista(val hora: String, val tipo: TipoLinea, val texto: String, val quien: String? = null)
 
+// ── Hallazgos (v1.369) ─────────────────────────────────────────────────────────────────────────
+
+/** Qué es lo que cayó. */
+enum class TipoHallazgo(val texto: String, val icono: String) { EQUIPO("Equipo", "shield"), CARTA("Carta", "gem"), OBJETO("Objeto raro", "sparkles") }
+
+/**
+ * Qué pasa con lo que cayó: le sirve a quien lo recogió, ya lo lleva puesto (se lo puso la app), lo guarda por otra razón o va a la tienda.
+ */
+enum class DestinoHallazgo(val texto: String) { LE_SIRVE("Le sirve"), PUESTO("Lo lleva puesto"), GUARDA("Lo guarda"), VENDE("Se vende") }
+
+/** Una runa de la pieza: «ATQ +6 %» y su rareza (0 Común … 3 Legendaria). */
+@Immutable data class RunaVista(val texto: String, val rareza: Int)
+
+/**
+ * Un hallazgo (v1.369; Angel: «saber perfectamente si cayó un equipo o objeto raro o útil al personaje»): una pieza de equipo, una carta o un
+ * objeto raro que recogió [quien]. [dia]: «Hoy», «Ayer» o «23 dic»; [nota]: por qué le sirve o por qué lo guarda («Falta en su álbum», «Para
+ * refinar»; de lo que vende, «Va a la tienda»); [raro]: «1 de cada 250» si cae de menos de 1 de cada 100 monstruos; [buscado]: es lo que elegiste cazar;
+ * [destacado]: de los que hay que mirar sí o sí (le sirve, lo buscabas o trae una runa Legendaria); [nuevo]: cayó después de la última vez que
+ * abriste la lista.
+ */
+@Immutable data class HallazgoVista(
+    val clave: String,
+    val hora: String,
+    val dia: String,
+    val quien: String,
+    val nombre: String,
+    val cantidad: Int,
+    val tipo: TipoHallazgo,
+    val destino: DestinoHallazgo,
+    val nota: String,
+    val mapa: String? = null,
+    val runas: List<RunaVista> = emptyList(),
+    val raro: String? = null,
+    val buscado: Boolean = false,
+    val destacado: Boolean = false,
+    val nuevo: Boolean = false,
+    val itemId: Int = 0,
+) {
+    /** Cayó hoy. */
+    val hoy: Boolean get() = dia == HOY
+
+    companion object {
+        /** El día de los de hoy ([dia]). */
+        const val HOY = "Hoy"
+    }
+}
+
 // ── Mapas ─────────────────────────────────────────────────────────────────────────────────────
 
 enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
@@ -714,6 +761,14 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val seguridad: SeguridadVista = SeguridadVista(),
     /** Tus cuentas y tus grupos (v1.292; null sin cuentas guardadas). */
     val grupos: TusGruposVista? = null,
+    /**
+     * Lo que hace cada grupo y cada cuenta sola ahora (v1.369; Angel: «en la ventana principal saber qué hace cada grupo en específico, no solo
+     * lo de 1 grupo»): por la clave de quien lo lleva (la líder del grupo o la que juega sola). [ahora] es el de la cuenta que lleva el
+     * autopiloto, que también está aquí.
+     */
+    val ahoras: Map<String, AhoraVista> = emptyMap(),
+    /** Los hallazgos (v1.369), del más nuevo al más viejo: el equipo, las cartas y lo raro o útil que recogió cada uno. */
+    val hallazgos: List<HallazgoVista> = emptyList(),
 )
 
 /** Una build para elegir en la lista «Elegir build». */

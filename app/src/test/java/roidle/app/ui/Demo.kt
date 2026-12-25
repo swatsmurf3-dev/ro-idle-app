@@ -248,6 +248,36 @@ object Demo {
         LineaVista("19:55", TipoLinea.RED, "Conecté a los 4. Todo en orden."),
     )
 
+    /**
+     * Los hallazgos (v1.369): lo que le sirve a quien lo recogió (los dos primeros, sin ver), una pieza con runa Legendaria que no se puede poner,
+     * lo raro que guarda para refinar y lo que va a la tienda; de hoy y de ayer.
+     */
+    val hallazgos = listOf(
+        HallazgoVista("h1", "21:44", "Hoy", "Arkan", "Carta Poring", 1, TipoHallazgo.CARTA, DestinoHallazgo.LE_SIRVE, "Falta en su álbum", "Bosque de Payon",
+            destacado = true, nuevo = true, itemId = 4001),
+        HallazgoVista("h2", "21:20", "Hoy", "Bruma", "Sandalias [1]", 1, TipoHallazgo.EQUIPO, DestinoHallazgo.PUESTO, "Es de su build", "Bosque de Payon",
+            listOf(RunaVista("ATQ +4 %", 2), RunaVista("HP máx. +120", 1)), destacado = true, nuevo = true, itemId = 2402),
+        HallazgoVista("h3", "20:52", "Hoy", "Vesper", "Elunium", 2, TipoHallazgo.OBJETO, DestinoHallazgo.GUARDA, "Para refinar", "Cueva de Payon 1",
+            raro = "1 de cada 250", itemId = 985),
+        HallazgoVista("h4", "20:31", "Hoy", "Lumen", "Broquel [1]", 1, TipoHallazgo.EQUIPO, DestinoHallazgo.VENDE, "Va a la tienda", "Bosque de Payon",
+            listOf(RunaVista("DEF +3", 0)), itemId = 2104),
+        HallazgoVista("h5", "19:58", "Hoy", "Arkan", "Gorro de bufón [1]", 1, TipoHallazgo.EQUIPO, DestinoHallazgo.GUARDA,
+            "Trae runa Legendaria", "Bosque de Payon",
+            listOf(RunaVista("MATQ +6 %", 3), RunaVista("SP máx. +40", 0)), destacado = true, itemId = 5003),
+        HallazgoVista("h6", "23:10", "Ayer", "Bruma", "Carta Lunática", 2, TipoHallazgo.CARTA, DestinoHallazgo.GUARDA, "La tienda no lo compra",
+            "Campo de Prontera", itemId = 4006),
+        HallazgoVista("h7", "22:41", "Ayer", "Vesper", "Mandoble [2]", 1, TipoHallazgo.EQUIPO, DestinoHallazgo.VENDE, "Va a la tienda", "Cueva de Payon 1",
+            listOf(RunaVista("ATQ +12", 1), RunaVista("crítico +2", 0)), itemId = 1158),
+    )
+
+    /** Lo que hace Arkan con su grupo (v1.250): la misión que lleva su piloto. */
+    val ahoraDeArkan = AhoraVista(FuenteCaza.MISION, "Contrato del Tablón: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
+        listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min")))
+
+    /** Lo que hace el Grupo 2, que lleva Lumen (v1.369): busca una pieza para Vesper. */
+    val ahoraDeLumen = AhoraVista(FuenteCaza.EQUIPO, "Zombie", "Por el equipo del grupo: Botas [1] para Vesper (una cada 40 min).", null,
+        "Cueva de Payon 1", Riesgo.POCIONES)
+
     // Desde la v1.204 el mapa y las pociones van con el modo de arriba, no con un interruptor más (era el mismo control repetido).
     val partes = listOf(
         ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO,
@@ -294,10 +324,9 @@ object Demo {
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, "Cuenta ${k + 1} · " + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
             version = "1.204",
-            ahora = AhoraVista(FuenteCaza.MISION, "Contrato del Tablón: Wolf", null, "Arkan", "Bosque de Payon", Riesgo.SEGURO,
-                listOf(ObjetivoVista("Cazar 50 Wolf", TipoObjetivo.CAZAR, 34, 50, "Bosque de Payon", falta = "≈ 9 min"))),
+            ahora = ahoraDeArkan,
             actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true),
-            grupos = tusGrupos())
+            grupos = tusGrupos(), ahoras = mapOf("p" to ahoraDeArkan), hallazgos = hallazgos)
     }
 
     /**
@@ -473,6 +502,7 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override var vista: VistaApp by mutableStateOf(if (activa) Demo.vista(pausados) else Demo.vista(pausados).copy(activa = false, personajes = emptyList()))
     override var creacion: CreacionVista by mutableStateOf(creacion)
     private fun nombre(clave: String?) = vista.personajes.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
+    override fun hallazgosVistos() { if (vista.hallazgos.any { it.nuevo }) vista = vista.copy(hallazgos = vista.hallazgos.map { it.copy(nuevo = false) }) }
 
     override fun mapas(clave: String?, meta: MetaMapa) = Demo.mapas(nombre(clave), meta).let { m ->
         if (!mapaFijado) m else m.copy(filas = m.filas.map { it.copy(fijado = it.aqui) })

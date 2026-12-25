@@ -354,6 +354,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 Registro.progreso.cargar(guardado("historial-combate").getString("progreso",null))
                 Registro.equipoDelMapa.cargar(guardado("historial-combate").getString("mapas",null))
                 Registro.recienQuitadas.cargar(guardado("historial-combate").getString("quitadas",null))
+                // Los hallazgos (v1.369), con el historial; de los que hay que mirar sí o sí, un aviso.
+                Registro.hallazgos.cargar(guardado("historial-combate").getString("hallazgos",null))
+                hallazgosGuardados = Registro.hallazgos.version
+                Registro.alHallazgo = { h -> avisarHallazgo(h) }
                 runasGuardadas = Registro.runasCaidas.version
                 mapasGuardados = Registro.equipoDelMapa.version
                 quitadasGuardadas = Registro.recienQuitadas.version
@@ -526,6 +530,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 if (Registro.equipoDelMapa.version != mapasGuardados) historialSinGuardar = true
                 // Lo que la app le quitó a cada uno (v1.356), igual.
                 if (Registro.recienQuitadas.version != quitadasGuardadas) historialSinGuardar = true
+                // Los hallazgos (v1.369), igual.
+                if (Registro.hallazgos.version != hallazgosGuardados) historialSinGuardar = true
                 if (historialSinGuardar && ahora - historialGuardadoEn >= 5 * 60_000L) guardarHistorial()
             } catch (e: Throwable) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
@@ -751,6 +757,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     @Volatile private var runasGuardadas = 0
     @Volatile private var mapasGuardados = 0
     @Volatile private var quitadasGuardadas = 0
+    @Volatile private var hallazgosGuardados = 0
 
     private fun guardarHistorial() {
         historialSinGuardar = false
@@ -758,11 +765,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val runas = Registro.runasCaidas.version
         val mapas = Registro.equipoDelMapa.version
         val quitadas = Registro.recienQuitadas.version
+        val hallazgos = Registro.hallazgos.version
         guardado("historial-combate").edit().putString("datos", Registro.historial.aTexto())
             .putString("progreso", Registro.progreso.aTexto()).putString("mapas", Registro.equipoDelMapa.aTexto())
             .putString("quitadas", Registro.recienQuitadas.aTexto())
-            .apply { if (runas != runasGuardadas) putString("runas", Registro.runasCaidas.aTexto()) }.apply()
+            .apply { if (runas != runasGuardadas) putString("runas", Registro.runasCaidas.aTexto()) }
+            .apply { if (hallazgos != hallazgosGuardados) putString("hallazgos", Registro.hallazgos.aTexto()) }.apply()
         runasGuardadas = runas
+        hallazgosGuardados = hallazgos
         mapasGuardados = mapas
         quitadasGuardadas = quitadas
     }
@@ -5773,7 +5783,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     // marcaba todas como avisadas y solo avisaba la primera (las demás no se avisaban nunca). Apagado no avisa.
                     if (Autopiloto.modo == Autopiloto.Modo.CONFIRMAR) Autopiloto.acciones.firstOrNull { it.clave !in sugeridas }?.let { a ->
                         sugeridas.add(a.clave)
-                        avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — está arriba en Grupo: tócale «Hazlo» o «Ahora no».")
+                        avisar(AVISO_AUTOPILOTO, "El autopiloto sugiere algo", a.texto + " — está arriba en Inicio: tócale «Hazlo» o «Ahora no».")
                     }
                 }
             }
@@ -7171,6 +7181,19 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var objetoDelPiloto: Int? = null
     /** Último aviso «¡Cayó…!» por objeto. */
     private val avisoObjetoEn = HashMap<Int, Long>()
+    /** Los avisos de los hallazgos (v1.369): solo de los que hay que mirar y uno cada 10 min. */
+    private val avisosDeHallazgos = roidle.nucleo.Hallazgos.Avisos()
+
+    /**
+     * El aviso de un hallazgo (v1.369): lo que le sirve a quien lo recogió o trae una runa Legendaria. Lo que buscabas y recogió tu principal
+     * ya suena con «¡Cayó…!». Llega desde el hilo de quien lo recogió.
+     */
+    private fun avisarHallazgo(h: roidle.nucleo.Hallazgos.Hallazgo) {
+        if (h.buscado && h.quien == Registro.nombrePersonaje) return
+        val nombre = Registro.datos.objeto(h.itemId)?.let { roidle.nucleo.EquipoDeBuild.nombreConRanuras(it, h.itemId) } ?: return
+        val mapa = Registro.datos.mapas[roidle.nucleo.Lugar.base(h.mapa)]?.nombre ?: h.mapa
+        avisosDeHallazgos.de(h, nombre, mapa, System.currentTimeMillis())?.let { (titulo, texto) -> lado.avisar(AVISO_HALLAZGO, titulo, texto) }
+    }
 
     /**
      * Ids que puso la app sola en la cola (cursos del Eden, pruebas de clase): aunque falten un momento de la lista (tras un
@@ -8272,6 +8295,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         private const val AVISO_CLASE = 17
         /** Android cerró la app y no la dejó volver a conectarse sola (lo avisa el servicio, [ServicioCaza]). */
         const val AVISO_REINICIO = 18
+        /** Un hallazgo que hay que mirar (v1.369). */
+        private const val AVISO_HALLAZGO = 19
         /** La propuesta de mapa de quien juega por su cuenta (v1.269): 40 a 44, uno por acompañante. */
         private const val AVISO_MAPA_PROPIO = 40
         /** Lo que el juego dijo de una cuenta (v1.267): 30 la principal, 31 a 35 los acompañantes. */

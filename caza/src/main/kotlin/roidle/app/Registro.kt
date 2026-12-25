@@ -35,6 +35,41 @@ object Registro {
         roidle.nucleo.RegistroDeRunas.pieza(itemId, runas, datos, quien, claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }.orEmpty(), mapa,
             System.currentTimeMillis())?.let { runasCaidas.anotar(it) }
     }
+
+    /**
+     * Los hallazgos de todos (v1.369; Angel: «saber perfectamente si cayó un equipo o objeto raro o útil al personaje»): cada pieza de equipo,
+     * cada carta y cada objeto raro o que le sirve a quien lo recogió, aparte del registro (se guarda con el historial).
+     */
+    val hallazgos = roidle.nucleo.Hallazgos()
+    /** Al anotar un hallazgo (la caza avisa de los que hay que mirar sí o sí). */
+    @Volatile var alHallazgo: ((roidle.nucleo.Hallazgos.Hallazgo) -> Unit)? = null
+    @Volatile private var hallazgoRoto = false
+
+    /**
+     * Anota lo que recogió [quien] en [mapa] si es un hallazgo (v1.369). [motivo]: por qué lo guarda quien lo recogió (lo que dice su mochila;
+     * null = lo vende; con false, sin mirar si la tienda lo compra); se le pregunta solo si vale la pena ([roidle.nucleo.Hallazgos.candidato]: el
+     * equipo, las cartas, lo raro, lo de una build y lo que buscas), no con cada Jellopy. Primero, si le sirve a él aunque la tienda no lo compre
+     * («la tienda no lo compra» va antes que «es de su build» en la venta); si no, lo que dice su mochila. Si algo falla al mirarlo, la caza
+     * sigue igual: el hallazgo no se anota y se dice una vez.
+     */
+    fun anotarHallazgo(itemId: Int, cantidad: Int, runas: List<roidle.nucleo.Runa>, quien: String, mapa: String,
+                       motivo: (roidle.nucleo.EnMochila, Boolean) -> String?) {
+        if (quien.isBlank()) return
+        try {
+            val o = datos.objeto(itemId) ?: return
+            val chance = datos.mejorProbabilidad(itemId)
+            val buscado = objetoBuscado == itemId
+            if (!roidle.nucleo.Hallazgos.candidato(o, chance, buscado, itemId in datos.objetosDeBuilds)) return
+            val suelto = roidle.nucleo.EnMochila(-1, itemId, 0, cantidad, 0L, 0, emptyList(), runas, protegidaDelNpc = roidle.nucleo.Runas.protegida(runas))
+            val porQue = motivo(suelto, false)?.takeIf { it in roidle.nucleo.Hallazgos.LE_SIRVE } ?: motivo(suelto, true)
+            val h = roidle.nucleo.Hallazgos.de(o, cantidad, runas, chance, porQue, buscado, quien, mapa, System.currentTimeMillis()) ?: return
+            // Los que hay que mirar sí o sí también quedan en el registro, una vez (los repetidos van en la misma fila de Hallazgos).
+            if (hallazgos.anotar(h) && h.destacado) anotar("[$quien] Recogió ${roidle.nucleo.EquipoDeBuild.nombreConRanuras(o, itemId)}: ${roidle.nucleo.Hallazgos.nota(h).replaceFirstChar { it.lowercase() }}.")
+            alHallazgo?.invoke(h)
+        } catch (e: Exception) {
+            if (!hallazgoRoto) { hallazgoRoto = true; anotar("Hallazgos: no pude anotar lo que recogió $quien (${e.javaClass.simpleName}).") }
+        }
+    }
     @Volatile var activo = false
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
@@ -753,10 +788,13 @@ object Registro {
     /** ¿La principal vende [o] en la tienda? Con su config, sus misiones, su álbum, su mochila y su build elegida (ver la de abajo). */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = motivoParaGuardar(o) == null
 
-    /** Por qué la principal guarda [o] (null = lo vende): lo que dice su mochila (v1.265). */
-    fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String? = motivoParaGuardar(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila,
-        Autopiloto.build, cocinero = cocinero(parametro("Nivel base"), atributos), guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")),
-        paraEl = paraEl(nombrePersonaje))
+    /**
+     * Por qué la principal guarda [o] (null = lo vende): lo que dice su mochila (v1.265). Con [conPrecio] en false (v1.369, los hallazgos), sin
+     * mirar si la tienda lo compra: «la tienda no lo compra» tapaba que además era de su build.
+     */
+    fun motivoParaGuardar(o: roidle.nucleo.EnMochila, conPrecio: Boolean = true): String? = motivoParaGuardar(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila,
+        Autopiloto.build, conPrecio = conPrecio, cocinero = cocinero(parametro("Nivel base"), atributos),
+        guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")), paraEl = paraEl(nombrePersonaje))
 
     /** Quien cocina, para la chance de la Culinária (v1.211); null sin sus atributos. */
     fun cocinero(nivelBase: Long?, a: roidle.nucleo.Atributos?): roidle.nucleo.Culinaria.Cocinero? =
@@ -1487,6 +1525,8 @@ object Registro {
             is Evento.Recogido -> {
                 botin.agregar(e.itemId, e.cantidad); if (seVendeId(e.itemId)) botinVentana += (datos.objeto(e.itemId)?.ventaNpc ?: 0) * e.cantidad.toDouble()
                 if (paso == Paso.CAZANDO) anotarPieza(e.itemId, e.runas, nombrePersonaje, clase, mapaActual)
+                // Lo que vale la pena mirar, aparte del registro (v1.369).
+                anotarHallazgo(e.itemId, e.cantidad, e.runas, nombrePersonaje, mapaActual) { o, conPrecio -> motivoParaGuardar(o, conPrecio) }
             }
             is Evento.Mochila -> { mochila = e.objetos; medirPociones(e.objetos) }
             is Evento.Historia -> { historia = historiaEs(e.historia); escena = escenaEs(e.escena) }

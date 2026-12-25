@@ -57,20 +57,23 @@ fun pasaFiltroDeActividad(f: Int, t: TipoLinea): Boolean = when (f) {
 fun quienDe(l: LineaVista, principal: String?): String? = l.quien ?: principal
 
 /**
- * Actividad (v1.265; antes Registro): lo de hoy de un vistazo (EXP, monstruos, botín y muertes, y cuánto cazó cada uno, para ver quién se
- * quedó parado), y lo que pasó, filtrado por personaje y por tipo, cada línea con de quién es. «Copiar informe» lleva todo para el chat.
+ * Actividad (v1.265; antes Registro). Desde la v1.369, en dos partes: «Hallazgos» (lo de entrada: cada pieza de equipo, carta y objeto raro que
+ * cayó, con quién lo recogió y qué hizo con él) y «Registro» (lo de hoy de un vistazo —EXP, monstruos, botín y muertes, y cuánto cazó cada uno,
+ * para ver quién se quedó parado— y todo lo que pasó, filtrado por tipo, cada línea con de quién es). Las dos, de todos o de uno. «Copiar
+ * informe» lleva todo para el chat. Antes lo que caía era una línea más entre las ventas, los mapas y las misiones, y se iba para abajo.
  */
 @Composable
 fun PantallaActividad(v: VistaApp, control: ControlUi, nav: EstadoNav) {
-    val c = ro
-    val principal = v.personajes.firstOrNull { it.ranura == null }?.nombre
     // Uno que ya no está en la cuenta (cambió el perfil): vuelve a todos.
     val quien = nav.quienActividad?.takeIf { q -> v.personajes.any { it.nombre == q } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TituloDePestana("Actividad") {
             BotonPrincipal("Copiar informe", alto = 40f, radio = 20f, tam = 13f) { nav.aviso.mostrar(control.copiarRegistro()) }
         }
-        TarjetaDeHoy(v, quien)
+        // Mirando el registro, cuántos hallazgos útiles no viste.
+        val sinVer = v.hallazgos.count { it.nuevo && it.destacado }.takeIf { it > 0 && nav.vistaActividad != VistaActividad.HALLAZGOS }
+        ControlSegmentado(VistaActividad.entries.map { if (it == VistaActividad.HALLAZGOS && sinVer != null) "${it.texto} · $sinVer" else it.texto },
+            nav.vistaActividad.ordinal) { nav.vistaActividad = VistaActividad.entries[it] }
         // De quién: solo con más de uno (con uno solo, «Todos» y su nombre eran lo mismo).
         if (v.personajes.size > 1) Row(Modifier.sangrado(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -79,6 +82,19 @@ fun PantallaActividad(v: VistaApp, control: ControlUi, nav: EstadoNav) {
                 Chip(p.nombre, quien == p.nombre, relleno = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) { nav.quienActividad = p.nombre }
             }
         }
+        Entrada(nav.vistaActividad, 300) {
+            if (nav.vistaActividad == VistaActividad.HALLAZGOS) HallazgosDeActividad(v, control, nav, quien) else RegistroDeActividad(v, nav, quien)
+        }
+    }
+}
+
+/** Actividad › Registro: lo de hoy y todo lo que pasó (lo más nuevo arriba), de todos o de [quien] y por tipo. */
+@Composable
+private fun RegistroDeActividad(v: VistaApp, nav: EstadoNav, quien: String?) {
+    val c = ro
+    val principal = v.personajes.firstOrNull { it.ranura == null }?.nombre
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TarjetaDeHoy(v, quien)
         Row(Modifier.sangrado(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FILTROS_DE_ACTIVIDAD.forEachIndexed { i, t ->
                 Chip(t, nav.tipoActividad == i, relleno = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) { nav.tipoActividad = i }

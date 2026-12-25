@@ -15351,3 +15351,109 @@ lo de cada personaje por lo que lleva puesto: dos con la misma build no se leen 
 - **Los umbrales** (5 % para salir a buscarlo, 3 % para ponérselo o terminarlo, −3 % para dejarlo) son una elección mía: se cambian en una línea.
 - **Los números de arriba son con el equipo del informe.** Lo que mida la app con lo que llevan hoy sale en el diagnóstico de cada uno, en la línea «Conjunto …, medido con el motor
   de caza…»: con el próximo informe se ve si GrinSluner y Draus ya los buscan.
+
+## Inicio con lo que hace cada grupo, y los hallazgos aparte (v1.369, 25-dic-2026)
+
+Angel: «Necesito rediseñes las ventanas, ui/ux de la aplicación, necesito que sea organizado, saber perfectamente si cayó un equipo o objeto raro o útil al personaje ya que en la
+ventana de actividad son muchas notificaciones y todo se va quedando abajo y abajo, en la ventana principal saber qué y qué hace cada grupo en específico no solo lo de 1 grupo y el
+resto lo dejo completamente a tu criterio».
+
+### Lo que pasaba
+
+- **Lo que caía se perdía.** Una pieza de equipo, una carta o un objeto raro era, cuando salía, una línea más de Actividad entre las ventas, los cambios de mapa, las misiones y los
+  avisos del bot; a la hora ya estaba muy abajo. Solo el objeto que elegías buscar tenía su aviso («¡Cayó…!»). De lo que recogían los acompañantes no quedaba nada a la vista.
+- **La pantalla principal decía lo que hacía un solo grupo.** La tarjeta «Ahora» (qué caza, para qué, cuánto lleva) era de la cuenta que lleva el autopiloto y su grupo. De los demás
+  grupos y de las cuentas que juegan solas salía un renglón con el mapa y la EXP por hora, y había que entrar a la ficha de cada una para saber si iba por una misión, por su pase, por
+  una pieza o por EXP.
+
+### Los hallazgos
+
+Un registro aparte (`Hallazgos`, en el núcleo) de lo que recogen la principal y cada acompañante:
+
+| Qué se anota | Cuándo |
+|---|---|
+| Equipo (armas, armaduras, accesorios; la munición no) | siempre, con sus runas |
+| Cartas | siempre |
+| Otros objetos | si cae de menos de 1 de cada 100 monstruos, si es el que elegiste buscar o si le sirve a quien lo recogió |
+
+Sale de lo que el juego avisa al recoger (`Recogido`), que ya deja fuera las compras, la forja, el almacén, la Cocina y el cambio de clase; los premios de misiones y del pase entran.
+De cada uno se guarda quién lo recogió, dónde, cuándo, cuántos, sus runas y **qué se hace con él**, con la misma cuenta que decide qué se vende (`motivoParaGuardar`):
+
+- **Le sirve:** es de su build, es para su arma, falta en su álbum, trae runas buenas y se lo puede poner, es equipo de su clase o se lo pone en alguno de sus mapas.
+- **Lo guarda:** por otra razón (para refinar, lo pide una misión, la tienda no lo compra, es de la cuenta…).
+- **Se vende:** va a la tienda.
+- **Lo lleva puesto** (lo dice la pantalla): la pieza que recogió es la que lleva ahora, con esas runas.
+
+Son **útiles** (los que hay que mirar sí o sí) los que le sirven, el que buscabas y las piezas con una runa Legendaria.
+
+- Lo mismo de la misma cuenta en media hora va en una fila con la cantidad sumada (los 30 de una misión, dos cartas iguales). Se guardan 400, y al pasar el tope se van primero los
+  que no son útiles: las piezas que van a la tienda no se llevan la carta que le faltaba a su álbum. Quedan guardados con el historial (siguen al cerrar la app) junto con hasta dónde
+  los viste.
+- **Las cartas:** ninguna de las 421 tiene precio en la tienda, y «la tienda no lo compra» se miraba antes que «es para su arma» o «falta en su álbum»: todas habrían salido como «Lo
+  guarda». Para el hallazgo se pregunta primero sin el precio (`motivoParaGuardar(…, conPrecio = false)`) y, si no le sirve, como siempre. Lo que se vende no cambia.
+
+Dónde se ven:
+
+- **Inicio**, debajo de «Necesita tu atención»: los útiles que no viste (hasta 3, cada uno con quién lo recogió, por qué le sirve y qué hizo con él) con el borde verde. Vistos ya,
+  queda en un renglón con lo de hoy.
+- **Actividad › Hallazgos** (lo primero que abre Actividad): todos, por día y lo más nuevo arriba, con su tipo, su nombre con sus ranuras («Sandalias [1]»), la píldora de lo que se
+  hizo, quién, dónde y a qué hora, por qué, cada cuántos cae lo raro y sus runas, cada una del color de su rareza (Común gris, Incomún verde, Rara azul, Legendaria oro). Filtros con
+  cuántos hay: Todos, Útiles, Equipo, Cartas, Objetos raros; y de quién, como en el registro. Los que no habías visto llevan un punto; al abrir la lista se dan por vistos.
+- **La barra de abajo:** la pestaña Actividad lleva en verde cuántos útiles no viste.
+- **El teléfono:** un aviso por cada útil («Bruma recogió Sandalias [1] · Es de su build. En Bosque de Payon.»), a lo sumo uno cada 10 minutos (los que caen entre medio van contados
+  en el siguiente). El del objeto que buscas con la principal sigue siendo el de siempre.
+- **El registro:** una línea por cada útil («[Bruma] Recogió Sandalias [1]: es de su build.»), para el informe.
+
+### Inicio: una tarjeta por grupo y por cuenta sola
+
+- Cada grupo y cada cuenta que juega sola tiene su tarjeta. Arriba, **lo que hace ahora**: de dónde sale (misión de quién, Historia, Pase de Batalla, cartas del álbum, farmeo de
+  equipo, objeto que buscas, mapa fijado o por EXP), qué caza, dónde, cuánto lleva cada objetivo y cuánto falta, lo que dice su piloto, quién falta en el grupo, el riesgo del mapa (o
+  «En pausa», «Piloto en pausa», «Sin cazar», «Sin conectar») y, de un grupo, su EXP por hora, su daño por segundo y su botín de hoy. Debajo, las suyas con lo de la lente (estado,
+  misiones, daño, niveles o equipo), como antes.
+- Lo de un grupo que no lleva el autopiloto sale de quien lo lleva, en el mismo orden con que elige su mapa (`ahoraDe`): la misión que caza su piloto (la suya o la de una de su
+  grupo); si no, lo que caza antes que su mapa (su equipo, una carta o su pase; llevando un grupo, lo de todas, con cuánto lleva cada una); si no, la misión que entrega o acepta, el
+  mapa que le fijaste o la EXP.
+- Con más de una tarjeta, al final va «Lo de todos» (la suma). Con un solo grupo se ve como antes, con «Ahora» arriba de sus filas.
+- La pestaña se llama **Inicio** (era «Grupo», que con varios grupos y cuentas solas ya no decía lo que es); los textos que la nombran, también («el autopiloto espera tu OK en
+  Inicio»).
+
+### Actividad, en dos partes
+
+«Hallazgos» y «Registro». El registro es lo de antes (lo de hoy, de quién, los filtros por tipo y todo lo que pasó); «Ver todo» en Inicio y «Ver registro» de un aviso abren esa
+parte. Mirando el registro, la otra parte dice cuántos útiles no viste.
+
+### Lo que cambió en el código
+
+- Núcleo: `Hallazgos` (nuevo: el registro, `Hallazgo`, `candidato`, `de`, lo guardado, `Avisos` para el teléfono).
+- Caza: `Registro.hallazgos` y `anotarHallazgo` (lo llaman `Registro.aplicar` y `Acompanante.aplicar` al recoger); `motivoParaGuardar(o, conPrecio)` de cada uno; `Caza` los carga y
+  los guarda con el historial y avisa (`avisarHallazgo`).
+- App: `VistaApp.hallazgos` y `VistaApp.ahoras` (lo que hace cada una que lleva algo, por su clave; `VistaApp.ahora` sigue siendo lo del autopiloto), `ControladorUi.hallazgos`,
+  `ahoras` y `ahoraDe`, `ControlUi.hallazgosVistos`; en las pantallas, `Hallazgos.kt` (la fila, la tarjeta de Inicio y la lista), `unidadesDe` y `TarjetaDeUnidad` en
+  `PantallaGrupo.kt`, las dos partes de `PantallaActividad.kt`, y en `App.kt` «Inicio», `VistaActividad`, `verHallazgos`, `verRegistro` y la marca de la pestaña.
+
+### Cómo se probó
+
+- `HallazgosV369Test` (11, en el núcleo): qué se anota y qué no (la munición, lo común), qué queda como «le sirve», juntar lo repetido, la marca de vistos, el tope que saca primero
+  lo que no es útil, guardar y cargar, y los avisos (uno cada 10 minutos, con los que cayeron entre medio).
+- `HallazgosV369Test` (6, en la caza): la carta para su arma que recoge una acompañante queda «Le sirve» con su línea en el registro; lo común no se anota y una pieza con runas sí;
+  lo de la principal y el objeto que buscas; un nombre vacío o un error al decidir no rompen la caza; lo que la tienda no compra pero le sirve sale «Le sirve»; y los motivos de «le
+  sirve» son los que escribe `Registro`.
+- `InicioV369Test` (6, en la app): una tarjeta por grupo y por cuenta sola, cada una con lo de quien la lleva; sin eso, lo del autopiloto va con su cuenta; los filtros y las cuentas
+  de los hallazgos; lo que se abre desde Inicio.
+- `AppRealTest` (2 nuevas, con la app de verdad): `inicioDiceLoQueHaceCadaGrupo` (la del autopiloto con la misión de su piloto y el otro grupo con el pase de las dos, con cuánto lleva
+  cada una; la que sigue a su líder va en su tarjeta; con la líder parada no dice lo que cazaba) y `losHallazgosEnInicioYEnActividad` (de quién es cada uno, qué se hizo, la pieza que
+  lleva puesta, los nuevos, y que al abrir la lista se dan por vistos y lo que cae después vuelve a ser nuevo).
+- Las capturas (`CapturasTest`): Inicio con dos grupos, cada una sola, seis cuentas, las cinco lentes, los hallazgos nuevos, ya vistos y sin nada útil; Actividad › Hallazgos (todos,
+  útiles, de uno, vacío) y el registro.
+- El núcleo entero (1 885 pruebas), la caza (72) y la app (171, con las capturas).
+
+### Para decidir (Angel)
+
+- **El aviso en el teléfono** por cada hallazgo útil va por el canal de los avisos de la caza (el mismo de «murió», «sin balas» o «¡Cayó…!»), a lo sumo uno cada 10 minutos. Si
+  prefieres que no avise, o que avise solo de las piezas de su build, es una línea.
+- **Qué es «raro»:** lo que cae de menos de 1 de cada 100 monstruos, con la tasa de la app. Las cartas y el equipo se anotan siempre, también lo que va a la tienda (va apagado, y el
+  filtro «Útiles» lo quita). Si son demasiados, se puede anotar solo el equipo que no se vende.
+- **Empieza vacío:** lo que cayó antes de esta versión no está; se llena desde que se actualiza la app.
+- **La ficha de cada personaje** sigue como estaba (v1.270): lo que hace el otro grupo se ve en Inicio y en lo que dice su ficha («Por el pase del grupo en…»). El resto de las
+  pantallas (Mapas, Ajustes, la ficha) no cambió de orden: dime cuál sigue.
+- **Las cuentas que juegan solas** van una por tarjeta, todas con el título «Sola». Si prefieres que vayan juntas en una sola tarjeta, como antes, se cambia.

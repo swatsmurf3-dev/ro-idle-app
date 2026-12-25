@@ -25,6 +25,10 @@ import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.CreacionVista
 import roidle.app.ui.AManoVista
 import roidle.app.ui.AhoraVista
+import roidle.app.ui.HallazgoVista
+import roidle.app.ui.TipoHallazgo
+import roidle.app.ui.DestinoHallazgo
+import roidle.app.ui.RunaVista
 import roidle.app.ui.SeguridadVista
 import roidle.app.ui.AhoraMapa
 import roidle.app.ui.DetalleMapa
@@ -205,6 +209,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val orden = parte("el orden de tus grupos", emptyList()) { ordenDeLugares() }
         val vistas = lista.map { vistaDe(it, m) }.sortedBy { v -> orden.indexOf(v.lugar).let { if (it < 0) Int.MAX_VALUE else it } }
         val cazando = lista.filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
+        val ahora = parte("lo que hace el grupo", null) { ahora(lista) }
         return VistaApp(
             activa = Registro.activo,
             personajes = vistas,
@@ -218,9 +223,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             motivoParada = Registro.motivoDeParada,
             liderEnNavegador = if (Caza.ranurasIndividuales != null) Preferencias.modoExterno(act)?.first else null,
             actualizacion = parte("las actualizaciones", ActualizacionVista()) { Actualizador.vista(act) },
-            ahora = parte("lo que hace el grupo", null) { ahora(lista) },
+            ahora = ahora,
             seguridad = parte("la seguridad", SeguridadVista()) { Seguridad.vista(act) },
             grupos = parte("tus grupos", null) { gruposVista(vistas, m) },
+            ahoras = parte("lo que hace cada grupo", emptyMap()) { ahoras(lista, vistas, ahora) },
+            hallazgos = parte("los hallazgos", emptyList()) { hallazgos(lista) },
         )
     }
 
@@ -1424,6 +1431,71 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
+     * Lo que hace cada grupo y cada cuenta sola ahora (v1.369; Angel: «en la ventana principal saber qué hace cada grupo en específico, no solo
+     * lo de 1 grupo»), por la clave de quien lo lleva: el de la cuenta que lleva el autopiloto ([delAutopiloto], [ahora]) y el de cada
+     * acompañante que elige su mapa (lleva otro de tus grupos o juega sola, [ahoraDe]). Antes, de los demás grupos solo se veía el mapa.
+     */
+    private fun ahoras(lista: List<Personaje>, vistas: List<VistaPersonaje>, delAutopiloto: AhoraVista?): Map<String, AhoraVista> {
+        val m = LinkedHashMap<String, AhoraVista>()
+        if (delAutopiloto != null) lista.firstOrNull { it.ranura == null }?.let { m[it.clave] = delAutopiloto }
+        for (x in lista) {
+            val a = (x as? PersonajeAcompanante)?.a ?: continue
+            if (!a.eligeSuMapa || x.paso != Paso.CAZANDO || vistas.firstOrNull { it.clave == x.clave }?.aMano == true) continue
+            parte("lo que hace ${x.quien}", null) { ahoraDe(x, a, lista, vistas) }?.let { m[x.clave] = it }
+        }
+        return m
+    }
+
+    /**
+     * Lo que hace ahora [a], que elige su mapa (v1.369), con las que la siguen: la misión que caza su piloto (la suya o la de una de su grupo);
+     * si no, lo que caza antes que su mapa (su equipo, una carta o su pase; llevando un grupo, lo de todas); si no, la misión que su piloto
+     * entrega o acepta, el mapa que le fijaste o la EXP. El mismo orden con que elige dónde cazar: su misión manda sobre lo suyo.
+     */
+    private fun ahoraDe(x: Personaje, a: Acompanante, lista: List<Personaje>, vistas: List<VistaPersonaje>): AhoraVista {
+        val riesgo = riesgoUi(x.rendimiento()?.riesgo)
+        val mapa = nombreMapa(a.mapa)
+        val suyas = listOf(x) + lista.filter { (it as? PersonajeAcompanante)?.a?.sigueA == a.ranura }
+        // La misión que hace su piloto: la suya o la de una de las que la siguen.
+        val mision = suyas.firstNotNullOfOrNull { s ->
+            vistas.firstOrNull { it.clave == s.clave }?.misiones?.firstOrNull { it.piloto == PilotoMision.HACIENDO }?.let { s to it }
+        }
+        val pausado = a.piloto.pausado && a.piloto.cola.isNotEmpty()
+        fun deMision(quien: Personaje, mi: MisionVista): AhoraVista {
+            val historia = mi.id == "historia"
+            // Lo que dice su piloto, si no repite lo que ya dicen los objetivos.
+            val detalle = a.pilotoTexto.ifBlank { null }?.takeIf { d -> mi.objetivos.none { d.contains(it.texto) } } ?: mi.nota?.takeIf { mi.objetivos.isNotEmpty() }
+            return AhoraVista(if (historia) FuenteCaza.HISTORIA else FuenteCaza.MISION, mi.nombre.removePrefix("Historia: "), detalle, quien.quien,
+                a.mapaDeSuMision?.let { nombreMapa(it) } ?: mapa, riesgo, mi.objetivos, pausado)
+        }
+        if (mision != null && a.mapaDeSuMision != null) return deMision(mision.first, mision.second)
+        val mob = a.mobDeSuObjetivo
+        if (a.mapaDeSuObjetivo != null && mob != null) {
+            val fuente = when (a.tipoDeSuObjetivo) {
+                roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO.name -> FuenteCaza.EQUIPO
+                roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS.name -> FuenteCaza.CARTAS
+                else -> FuenteCaza.PASE
+            }
+            val nombre = Registro.datos.monstruos[mob]?.nombre ?: "Monstruo $mob"
+            // El pase: la misión de cada una con ese monstruo, con cuánto lleva (como el de la cuenta que lleva el autopiloto).
+            val objetivos = if (fuente != FuenteCaza.PASE) emptyList() else suyas.flatMap { s ->
+                s.pase?.misiones.orEmpty().filter { it.mobId == mob && it.pendiente }.map { m ->
+                    ObjetivoVista((if (suyas.size > 1) "${s.quien}: " else "") + Registro.tr.texto(m.texto).ifBlank { nombre }, TipoObjetivo.CAZAR, m.progreso.toLong(),
+                        m.alvo.toLong(), falta = ritmo("${s.clave}|pase|${m.id}", m.progreso.toLong(), m.alvo.toLong()))
+                }
+            }
+            return AhoraVista(fuente, nombre, a.mapaPropioTexto.ifBlank { null } ?: porLoSuyo(a) + ".", null, nombreMapa(a.mapaDeSuObjetivo!!) ?: mapa, riesgo, objetivos)
+        }
+        if (mision != null) return deMision(mision.first, mision.second)
+        a.mapaFijado?.let { f ->
+            val fijado = nombreMapa(f) ?: f
+            return AhoraVista(FuenteCaza.FIJADO, fijado, "Se queda en $fijado hasta que lo sueltes en su ficha.", null, fijado, riesgo)
+        }
+        val exp = suyas.filter { it.cazando }.mapNotNull { it.expHora()?.first }.sum().takeIf { it > 0 }
+        val detalle = a.mapaPropioTexto.ifBlank { null } ?: exp?.let { (if (suyas.size > 1) "Su grupo gana " else "Gana ") + "${compacto(it)} de EXP por hora aquí." }
+        return AhoraVista(FuenteCaza.EXP, mapa ?: "Sin mapa todavía", detalle, null, mapa, riesgo)
+    }
+
+    /**
      * La misión (o la Historia) que lleva el piloto ahora; null si no lleva ninguna. Sin paso ni texto, el piloto no tiene nada que hacer
      * ahora (espera algo): el grupo caza otra cosa.
      */
@@ -1818,7 +1890,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         refrescarYa()
         return when (m) {
             Autopiloto.Modo.APAGADO -> "Apagado: no cambia mapa, pociones ni habilidades. Lo demás sigue con su interruptor."
-            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo», arriba en Grupo."
+            Autopiloto.Modo.CONFIRMAR -> "Te propongo cada cambio de mapa, pociones o habilidades; lo haces con «Hazlo», arriba en Inicio."
             Autopiloto.Modo.AUTO -> "Automático: cambia mapa, pociones y habilidades cuando conviene."
         }
     }
@@ -1862,6 +1934,72 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Seguridad.borrar(act)
         refrescarYa()
         return "Lista borrada. Si el juego vuelve a avisar algo de tus cuentas, aparece aquí."
+    }
+
+    // ── Hallazgos (v1.369) ───────────────────────────────────────────────────────────────────────
+
+    private var hallazgosFirma = ""
+    private var hallazgosVista: List<HallazgoVista> = emptyList()
+    private val horaDeHallazgo = java.text.SimpleDateFormat("HH:mm", Locale.US)
+    private val diaDeHallazgo = java.text.SimpleDateFormat("d MMM", Locale("es"))
+
+    /**
+     * Los hallazgos para la pantalla (v1.369), del más nuevo al más viejo: cada pieza de equipo, carta u objeto raro o que le sirve a quien lo
+     * recogió, con su nombre del juego, quién, dónde, cuándo («Hoy», «Ayer», «23 dic»), sus runas y qué pasa con él. Si quien lo recogió ya lo
+     * lleva puesto (se lo puso la app), lo dice. Se rehace solo cuando cambia algo (un hallazgo, lo puesto de alguien, el día).
+     */
+    private fun hallazgos(lista: List<Personaje>): List<HallazgoVista> {
+        val h = Registro.hallazgos
+        // Lo que lleva puesto cada uno ahora: la pieza (con sus runas) que recogió y se puso.
+        val puesto = lista.associate { x -> x.quien to x.mochila.filter { it.equipado }.map { it.itemId to it.runas }.toSet() }
+        val hoy = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.YEAR) * 1000 + it.get(java.util.Calendar.DAY_OF_YEAR) }
+        val firma = "${h.version}|${puesto.hashCode()}|$hoy"
+        if (firma == hallazgosFirma) return hallazgosVista
+        val visto = h.visto
+        val cal = java.util.Calendar.getInstance()
+        hallazgosVista = h.recientes().take(HALLAZGOS_EN_PANTALLA).map { x ->
+            val o = Registro.datos.objeto(x.itemId)
+            cal.timeInMillis = x.cuando
+            val dia = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
+            val loLleva = x.tipo == roidle.nucleo.Hallazgos.Tipo.EQUIPO && puesto[x.quien]?.contains(x.itemId to x.runas) == true
+            HallazgoVista(
+                clave = "${x.cuando}|${x.quien}|${x.itemId}",
+                hora = horaDeHallazgo.format(java.util.Date(x.cuando)),
+                dia = when (hoy - dia) { 0 -> HallazgoVista.HOY; 1 -> "Ayer"; else -> diaDeHallazgo.format(java.util.Date(x.cuando)).trimEnd('.') },
+                quien = x.quien, nombre = roidle.nucleo.EquipoDeBuild.nombreConRanuras(o, x.itemId).replaceFirstChar { it.uppercase() }, cantidad = x.cantidad,
+                tipo = when (x.tipo) {
+                    roidle.nucleo.Hallazgos.Tipo.EQUIPO -> TipoHallazgo.EQUIPO
+                    roidle.nucleo.Hallazgos.Tipo.CARTA -> TipoHallazgo.CARTA
+                    roidle.nucleo.Hallazgos.Tipo.OBJETO -> TipoHallazgo.OBJETO
+                },
+                destino = when {
+                    loLleva -> DestinoHallazgo.PUESTO
+                    x.destino == roidle.nucleo.Hallazgos.Destino.LE_SIRVE -> DestinoHallazgo.LE_SIRVE
+                    x.destino == roidle.nucleo.Hallazgos.Destino.GUARDA -> DestinoHallazgo.GUARDA
+                    else -> DestinoHallazgo.VENDE
+                },
+                nota = when {
+                    // Puesta la que iba a la tienda: rendía más que la que llevaba.
+                    loLleva && x.destino == roidle.nucleo.Hallazgos.Destino.VENDE && !x.buscado -> "Rinde más que la que llevaba"
+                    // Lo que la destaca es su runa (cuál, la dicen sus runas).
+                    x.destino == roidle.nucleo.Hallazgos.Destino.GUARDA && x.legendaria && !x.buscado -> "Trae runa Legendaria"
+                    // «Lo guarda» ya lo dice su píldora: aquí, por qué.
+                    else -> roidle.nucleo.Hallazgos.nota(x).removePrefix("Lo guarda: ").replaceFirstChar { it.uppercase() }
+                },
+                mapa = nombreMapa(x.mapa),
+                runas = x.runas.map { RunaVista(roidle.nucleo.Runas.texto(it), it.rareza.coerceIn(0, 3)) },
+                // De las cartas el juego no publica la tasa (la app usa la de la guía): no se dice como dato.
+                raro = if (x.raro && x.tipo != roidle.nucleo.Hallazgos.Tipo.CARTA) roidle.nucleo.Hallazgos.unoDeCada(x.chance) else null,
+                buscado = x.buscado, destacado = x.destacado || loLleva, nuevo = x.cuando > visto, itemId = x.itemId)
+        }
+        hallazgosFirma = firma
+        return hallazgosVista
+    }
+
+    override fun hallazgosVistos() {
+        if (Registro.hallazgos.nuevos() == 0) return
+        Registro.hallazgos.marcarVistos()
+        refrescarYa()
     }
 
     // ── Registro ─────────────────────────────────────────────────────────────────────────────────
@@ -2297,7 +2435,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             Autopiloto.Modo.APAGADO -> "Convendría $otro, pero el autopiloto está apagado."
             Autopiloto.Modo.CONFIRMAR -> when {
                 Autopiloto.pospuesta(a.clave) -> "Conviene $otro; lo dejaste para más tarde."
-                else -> "Conviene $otro: el autopiloto espera tu OK en Grupo."
+                else -> "Conviene $otro: el autopiloto espera tu OK en Inicio."
             }
             Autopiloto.Modo.AUTO -> {
                 val falta = Autopiloto.faltaParaCambiar(a)
@@ -3061,6 +3199,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     companion object {
+        /** Cuántos hallazgos se ven (los más nuevos; se guardan [roidle.nucleo.Hallazgos.TOPE]). */
+        const val HALLAZGOS_EN_PANTALLA = 200
+
         /** «1,24 M», «980 k», «12,5 k», «640». */
         fun compacto(v: Double): String {
             val a = abs(v)

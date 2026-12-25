@@ -57,14 +57,17 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * Las pestañas (v1.265, «Tablero»): cuatro abajo (Grupo, Mapas, Actividad y Ajustes). GRUPO es la de inicio: todos de un vistazo. PERSONAJE
- * es la ficha de uno (se abre tocándolo en Grupo o en la barra del grupo, v1.270) y en la barra de abajo va bajo «Grupo». Antes eran cinco
- * (Bot y Registro aparte) y las cuentas se abrían con la rueda de arriba: lo de Bot y las cuentas están ahora en Ajustes, y el bot del
- * juego de cada uno, en su ficha.
+ * Las pestañas (v1.265, «Tablero»): cuatro abajo (Inicio, Mapas, Actividad y Ajustes). GRUPO es la de inicio: todos de un vistazo (v1.369: se
+ * llama «Inicio»; con varios grupos y cuentas solas, «Grupo» ya no decía lo que es). PERSONAJE es la ficha de uno (se abre tocándolo en Inicio
+ * o en la barra del grupo, v1.270) y en la barra de abajo va bajo «Inicio». Antes eran cinco (Bot y Registro aparte) y las cuentas se abrían
+ * con la rueda de arriba: lo de Bot y las cuentas están ahora en Ajustes, y el bot del juego de cada uno, en su ficha.
  */
 enum class Pestana(val texto: String, val icono: String) {
-    GRUPO("Grupo", "users"), PERSONAJE("Ficha", "user"), MAPAS("Mapas", "map"), ACTIVIDAD("Actividad", "list"), AJUSTES("Ajustes", "sliders-horizontal")
+    GRUPO("Inicio", "house"), PERSONAJE("Ficha", "user"), MAPAS("Mapas", "map"), ACTIVIDAD("Actividad", "list"), AJUSTES("Ajustes", "sliders-horizontal")
 }
+
+/** Lo que se mira en Actividad (v1.369): los hallazgos (lo de entrada) o el registro de todo lo que pasó. */
+enum class VistaActividad(val texto: String) { HALLAZGOS("Hallazgos"), REGISTRO("Registro") }
 
 /**
  * Las partes de la ficha de un personaje (v1.270, «Foco»): en una cuadrícula, cada una con su dato, y la elegida abierta debajo
@@ -111,6 +114,9 @@ class EstadoNav {
     /** Actividad (v1.265): de quién (su nombre; null = de todos) y de qué tipo (0 = todo). */
     var quienActividad by mutableStateOf<String?>(null)
     var tipoActividad by mutableIntStateOf(0)
+    /** Actividad (v1.369): lo que se mira y el filtro de los hallazgos ([FILTROS_DE_HALLAZGOS]; 0 = todos). */
+    var vistaActividad by mutableStateOf(VistaActividad.HALLAZGOS)
+    var filtroHallazgos by mutableIntStateOf(0)
     var meta by mutableStateOf(MetaMapa.EXP)
     var mapaAbierto by mutableIntStateOf(-1)
     var busqueda by mutableStateOf("")
@@ -150,6 +156,10 @@ class EstadoNav {
         if (s != null) { seccion = s; enfocar = s }
         pestana = Pestana.PERSONAJE
     }
+    /** Actividad › Hallazgos, de todos (desde Inicio). */
+    fun verHallazgos() { quienActividad = null; filtroHallazgos = 0; vistaActividad = VistaActividad.HALLAZGOS; pestana = Pestana.ACTIVIDAD }
+    /** Actividad › Registro: todo lo que pasó, de [quien] (null = de todos). */
+    fun verRegistro(quien: String? = null) { quienActividad = quien; tipoActividad = 0; vistaActividad = VistaActividad.REGISTRO; pestana = Pestana.ACTIVIDAD }
     /** Mapas › Buscar con [o] ya elegido (desde «Buscar dónde cae…»). */
     fun buscarObjeto(o: ObjetoBuscable) { detalle = null; meta = MetaMapa.OBJETO; objeto = o; busqueda = ""; objetoAbierto = 0; pestana = Pestana.MAPAS }
 
@@ -198,6 +208,8 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
         }
     }
     val atencion = cosasDeAtencion(v, nav.vistos).size
+    // Los hallazgos útiles que no viste (v1.369): en la pestaña Actividad, hasta que abras la lista.
+    val hallazgosNuevos = if (nav.pestana == Pestana.ACTIVIDAD && nav.vistaActividad == VistaActividad.HALLAZGOS) 0 else v.hallazgos.count { it.nuevo && it.destacado }
     // La barra del grupo (v1.270): fija arriba en Grupo y en la ficha, con más de un personaje.
     val barraDelGrupo = v.personajes.size > 1 && (nav.pestana == Pestana.GRUPO || nav.pestana == Pestana.PERSONAJE)
     Box(Modifier.fillMaxSize().background(c.fondo)) {
@@ -223,7 +235,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
                 Spacer(Modifier.height(72.dp))
             }
         }
-        BarraInferior(nav.pestana, atencion, Modifier.align(Alignment.BottomCenter)) { nav.ir(it) }
+        BarraInferior(nav.pestana, atencion, hallazgosNuevos, Modifier.align(Alignment.BottomCenter)) { nav.ir(it) }
         // La hoja de detalle del objeto (tapa la barra de abajo).
         val fila = elegido?.equipo?.firstOrNull { it.clave == nav.detalle }
         HojaInferior(abierta = nav.detalle != null && fila != null, alCerrar = { nav.detalle = null }) {
@@ -320,25 +332,25 @@ fun BandaPausa(cuantos: Int, modifier: Modifier = Modifier, alReanudar: () -> Un
 
 // ── Barra de abajo ───────────────────────────────────────────────────────────────────────────
 
-/** Las cuatro pestañas (v1.265): la de Grupo lleva cuántas cosas esperan tu atención. */
+/** Las cuatro pestañas (v1.265): la de Inicio lleva cuántas cosas esperan tu atención y la de Actividad, cuántos hallazgos útiles no viste (v1.369). */
 @Composable
-private fun BarraInferior(pestana: Pestana, atencion: Int, modifier: Modifier, alIr: (Pestana) -> Unit) {
+private fun BarraInferior(pestana: Pestana, atencion: Int, hallazgos: Int, modifier: Modifier, alIr: (Pestana) -> Unit) {
     val c = ro
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.bordeBarra))
         Row(Modifier.fillMaxWidth().height(64.dp).background(c.barra), verticalAlignment = Alignment.CenterVertically) {
             PestanaBarra(Pestana.GRUPO, pestana, atencion, alIr)
             PestanaBarra(Pestana.MAPAS, pestana, 0, alIr)
-            PestanaBarra(Pestana.ACTIVIDAD, pestana, 0, alIr)
+            PestanaBarra(Pestana.ACTIVIDAD, pestana, hallazgos, alIr, c.verde)
             PestanaBarra(Pestana.AJUSTES, pestana, 0, alIr)
         }
     }
 }
 
 @Composable
-private fun RowScope.PestanaBarra(p: Pestana, actual: Pestana, numero: Int, alIr: (Pestana) -> Unit) {
+private fun RowScope.PestanaBarra(p: Pestana, actual: Pestana, numero: Int, alIr: (Pestana) -> Unit, colorNumero: Color = ro.ambar) {
     val c = ro
-    // La ficha de un personaje va bajo «Grupo».
+    // La ficha de un personaje va bajo «Inicio».
     val activa = p == actual || (p == Pestana.GRUPO && actual == Pestana.PERSONAJE)
     val icono by animateColorAsState(if (activa) c.enlace else c.tinta3, tween(250), label = "pestanaIcono")
     val texto by animateColorAsState(if (activa) c.tinta else c.tinta3, tween(250), label = "pestanaTexto")
@@ -348,7 +360,7 @@ private fun RowScope.PestanaBarra(p: Pestana, actual: Pestana, numero: Int, alIr
             Icono(p.icono, icono, 22f, descripcion = null)
             if (numero > 0) {
                 Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-5).dp).heightIn(min = 17.dp).widthIn(min = 17.dp)
-                    .background(c.ambar, CircleShape).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                    .background(colorNumero, CircleShape).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Texto(if (numero > 9) "9+" else numero.toString(), cifra(10.5f, c.sobreOro, peso = 700), lineas = 1)
                 }
             }

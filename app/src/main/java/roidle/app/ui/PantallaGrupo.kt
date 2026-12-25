@@ -63,10 +63,36 @@ fun seccionesDe(v: VistaApp): List<SeccionDeCuentas> =
     }
 
 /**
- * Grupo (v1.265, «Tablero»; la de inicio): todos a la vez, sin entrar a cada uno. Arriba, lo que necesita tu atención (un aviso, algo que el
- * autopiloto quiere hacer, misiones listas, alguien que se quedó atrás), cada cosa con su botón; después, el tablero: una fila por
- * personaje con lo de la lente elegida (estado, misiones, daño, niveles o equipo); lo que caza el grupo ahora con lo sumado del grupo, y lo
- * último que pasó. Antes había que entrar a Misiones, a Combate y a la ficha de cada uno para ver lo mismo.
+ * Una tarjeta de Inicio (v1.369): un grupo con las suyas ([grupo] 1 a 3) o una cuenta que juega sola ([grupo] = [TusGruposVista.SOLA]), que
+ * elige su mapa y hace lo suyo. [ahora]: lo que hace (null si no caza o no se sabe todavía); [mapa]: dónde está.
+ */
+@Immutable data class UnidadDeCaza(val grupo: Int, val titulo: String, val personajes: List<VistaPersonaje>, val ahora: AhoraVista?, val mapa: String?,
+                                   /** De un grupo, por qué todavía no está armado o quién falta ([GrupoVista.estado]). */
+                                   val estado: String? = null) {
+    val sola get() = grupo <= 0
+}
+
+/**
+ * Tus cuentas en las tarjetas de Inicio: cada grupo y, una por una, las que juegan solas (cada una va a su mapa). Lo que hace cada una sale de
+ * [VistaApp.ahoras] (por la que la lleva); sin eso, lo del autopiloto ([VistaApp.ahora]) va a la tarjeta donde está su cuenta.
+ */
+fun unidadesDe(v: VistaApp): List<UnidadDeCaza> {
+    val delAutopiloto = v.ahora?.takeIf { v.ahoras.isEmpty() }
+    fun ahora(ps: List<VistaPersonaje>) = ps.firstNotNullOfOrNull { v.ahoras[it.clave] } ?: delAutopiloto?.takeIf { ps.any { it.lugar == 0 } }
+    return seccionesDe(v).flatMap { s ->
+        val g = v.grupos?.grupos?.firstOrNull { it.numero == s.grupo }
+        if (s.grupo > 0) listOf(UnidadDeCaza(s.grupo, s.titulo, s.personajes, ahora(s.personajes),
+            g?.mapa ?: s.personajes.firstNotNullOfOrNull { it.resumen.mapa }, g?.estado?.takeIf { it.isNotBlank() }))
+        else s.personajes.map { p -> UnidadDeCaza(TusGruposVista.SOLA, "Sola", listOf(p), ahora(listOf(p)), p.resumen.mapa) }
+    }
+}
+
+/**
+ * Inicio (v1.369; antes «Grupo», v1.265 «Tablero»): todos a la vez, sin entrar a cada uno. Arriba, lo que necesita tu atención (un aviso, algo
+ * que el autopiloto quiere hacer, misiones listas, alguien que se quedó atrás) y lo que cayó que vale la pena (los hallazgos). Después, una
+ * tarjeta por grupo y por cuenta que juega sola: qué hace ahora y para qué (la misión, el pase, una pieza, las cartas, la EXP), dónde, cuánto
+ * lleva, lo que suma, y debajo las suyas con lo de la lente elegida (estado, misiones, daño, niveles o equipo). Al final, lo de todas sumado y
+ * lo último que pasó. Hasta la v1.368 había una sola tarjeta «Ahora», la del grupo del autopiloto: de los demás grupos solo salía el mapa.
  */
 @Composable
 fun PantallaGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
@@ -75,15 +101,18 @@ fun PantallaGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         CabeceraDeGrupo(v, control, nav)
         if (v.pausados) BandaPausa(v.personajes.size) { nav.aviso.mostrar(control.pausarTodo(false)) }
         TarjetaAtencion(v, control, nav)
+        TarjetaDeHallazgos(v, nav)
         // Las 5 lentes a la vista (con fichas que se deslizaban, «Equipo» quedaba cortado al borde).
         ControlSegmentado(Lente.entries.map { it.texto }, nav.lente.ordinal, tam = 13f) { nav.lente = Lente.entries[it] }
+        val unidades = unidadesDe(v)
+        val medidas = MedidasDeDano.de(v.personajes)
         Entrada(nav.lente, 300) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (nav.lente == Lente.MISIONES) TableroDeMisiones(v, nav) else Tablero(v, nav)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                unidades.forEach { u -> TarjetaDeUnidad(u, v, nav, unidades.size > 1, medidas) }
                 Texto(pieDeLente(nav.lente, v), letra(12f, 500, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 2.dp))
             }
         }
-        TarjetaAhora(v)
+        if (unidades.size > 1) TarjetaDeTodos(v)
         LoUltimo(v, nav)
     }
 }
@@ -311,7 +340,7 @@ fun resolverAviso(p: VistaPersonaje, aviso: AvisoPj, control: ControlUi, nav: Es
     when (aviso.accion) {
         null -> nav.verPersonaje(p.clave)
         AccionAviso.ELEGIR_BUILD -> { nav.verPersonaje(p.clave, Seccion.BUILD); nav.elegirBuild = true }
-        AccionAviso.VER_REGISTRO -> { nav.quienActividad = p.nombre; nav.tipoActividad = 0; nav.ir(Pestana.ACTIVIDAD) }
+        AccionAviso.VER_REGISTRO -> nav.verRegistro(p.nombre)
         else -> nav.aviso.mostrar(control.resolverAviso(p.clave, aviso.accion))
     }
 }
@@ -334,46 +363,45 @@ private class FilaDeTablero(
     val tintaValor: Color, val borde: Color, val linea3: String? = null,
 )
 
-@Composable
-private fun Tablero(v: VistaApp, nav: EstadoNav) {
-    val c = ro
-    val ps = v.personajes
-    val dps = ps.associate { it.clave to (it.combate?.takeIf { k -> k.medido }?.danoSeg ?: 0L) }
-    val cura = ps.associate { it.clave to (it.combate?.curaSeg ?: 0L) }
-    val maxDps = dps.values.maxOrNull()?.takeIf { it > 0 } ?: 1L
-    val maxCura = cura.values.maxOrNull()?.takeIf { it > 0 } ?: 1L
-    // Por grupos (v1.292): el título de cada uno (con su mapa y su EXP por hora) y, al final, las solas; con una sola parte, sin títulos.
-    val secciones = seccionesDe(v)
-    val conTitulos = secciones.size > 1
-    TarjetaLista {
-        secciones.forEachIndexed { k, s ->
-            if (conTitulos) { if (k > 0) Separador(); CabeceraDeSeccion(s) }
-            s.personajes.forEachIndexed { i, p ->
-                val pausado = v.pausados && p.conectado
-                val estado = if (pausado) EstadoPj.PAUSA else p.estado
-                val colorEstado = if (!p.conectado) c.apagado else colorDeEstado(estado, c)
-                val f = when (nav.lente) {
-                    Lente.ESTADO -> filaDeEstado(p, pausado, colorEstado, c)
-                    Lente.DANO -> filaDeDano(p, pausado, colorEstado, dps.getValue(p.clave), cura.getValue(p.clave), maxDps, maxCura, c)
-                    Lente.NIVELES -> filaDeNiveles(p, nivelDeReferencia(ps, p), colorEstado, c)
-                    else -> filaDeEquipo(p, colorEstado, c)
-                }
-                if (i > 0 || conTitulos) Separador()
-                FilaTablero(p, f) { nav.verPersonaje(p.clave) }
-            }
+/** Lo que mide el juego de cada uno (v1.369: una vez para todas las tarjetas; la barra compara con el que más pega o cura de todos). */
+@Immutable class MedidasDeDano(val dps: Map<String, Long>, val cura: Map<String, Long>, val maxDps: Long, val maxCura: Long) {
+    companion object {
+        fun de(ps: List<VistaPersonaje>): MedidasDeDano {
+            val dps = ps.associate { it.clave to (it.combate?.takeIf { k -> k.medido }?.danoSeg ?: 0L) }
+            val cura = ps.associate { it.clave to (it.combate?.curaSeg ?: 0L) }
+            return MedidasDeDano(dps, cura, dps.values.maxOrNull()?.takeIf { it > 0 } ?: 1L, cura.values.maxOrNull()?.takeIf { it > 0 } ?: 1L)
         }
     }
 }
 
-/** El título de una parte del tablero: el grupo (con su mapa y su EXP por hora sumada) o «Solas». */
+/**
+ * La tarjeta de un grupo o de una cuenta sola (v1.369): arriba, lo que hace ahora ([LoQueHace]); debajo, una fila por cada una de las suyas con lo
+ * de la lente (en Misiones, todas sus misiones y su pase). [varias]: hay más de una tarjeta (cada una lleva su título).
+ */
 @Composable
-private fun CabeceraDeSeccion(s: SeccionDeCuentas) {
+private fun TarjetaDeUnidad(u: UnidadDeCaza, v: VistaApp, nav: EstadoNav, varias: Boolean, m: MedidasDeDano) {
+    TarjetaLista {
+        LoQueHace(u, v, varias)
+        if (nav.lente == Lente.MISIONES) FilasDeMisiones(u.personajes, v, nav) else FilasDeTablero(u.personajes, v, nav, m)
+    }
+}
+
+/** Las filas de una tarjeta: una por personaje con lo de la lente elegida (los niveles se comparan con las de su grupo). */
+@Composable
+private fun FilasDeTablero(ps: List<VistaPersonaje>, v: VistaApp, nav: EstadoNav, m: MedidasDeDano) {
     val c = ro
-    Row(Modifier.fillMaxWidth().background(c.superficieAlta.al(0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icono(if (s.grupo > 0) "users" else "user", c.tinta2, 14f)
-        Texto(s.titulo, letra(12.5f, 700, c.tinta2), lineas = 1)
-        Texto(s.detalle.orEmpty(), letra(12f, 500, c.tinta3), Modifier.weight(1f), lineas = 1, alinear = TextAlign.End)
+    ps.forEach { p ->
+        val pausado = v.pausados && p.conectado
+        val estado = if (pausado) EstadoPj.PAUSA else p.estado
+        val colorEstado = if (!p.conectado) c.apagado else colorDeEstado(estado, c)
+        val f = when (nav.lente) {
+            Lente.ESTADO -> filaDeEstado(p, pausado, colorEstado, c)
+            Lente.DANO -> filaDeDano(p, pausado, colorEstado, m.dps[p.clave] ?: 0L, m.cura[p.clave] ?: 0L, m.maxDps, m.maxCura, c)
+            Lente.NIVELES -> filaDeNiveles(p, nivelDeReferencia(v.personajes, p), colorEstado, c)
+            else -> filaDeEquipo(p, colorEstado, c)
+        }
+        Separador()
+        FilaTablero(p, f) { nav.verPersonaje(p.clave) }
     }
 }
 
@@ -490,49 +518,42 @@ private fun FilaTablero(p: VistaPersonaje, f: FilaDeTablero, alTocar: () -> Unit
 
 /** La lente Misiones: todas las misiones de cada uno con lo que llevan, y su pase (v1.265: antes, una sola por personaje en Grupo). */
 @Composable
-private fun TableroDeMisiones(v: VistaApp, nav: EstadoNav) {
+private fun FilasDeMisiones(ps: List<VistaPersonaje>, v: VistaApp, nav: EstadoNav) {
     val c = ro
-    val secciones = seccionesDe(v)
-    val conTitulos = secciones.size > 1
-    TarjetaLista {
-        secciones.forEachIndexed { k, s ->
-            if (conTitulos) { if (k > 0) Separador(); CabeceraDeSeccion(s) }
-            s.personajes.forEachIndexed { i, p ->
-                if (i > 0 || conTitulos) Box(Modifier.fillMaxWidth().padding(vertical = 0.dp).heightIn(min = 1.dp).background(c.borde))
-                val pausado = v.pausados && p.conectado
-                val color = if (!p.conectado) c.apagado else colorDeEstado(if (pausado) EstadoPj.PAUSA else p.estado, c)
-                val listas = p.misiones.count { it.lista }
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.verPersonaje(p.clave, Seccion.MISIONES) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Retrato(p.icono, color, 30f)
-                    Texto(p.nombre, letra(15f, 600, c.tinta), lineas = 1)
-                    val n = p.misiones.size
-                    Texto(listOfNotNull(if (n == 0) "sin misiones" else if (n == 1) "1 misión" else "$n misiones",
-                        listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista" else "$it listas" }).joinToString(" · "),
-                        letra(12.5f, 500, if (listas > 0) c.oro else c.tinta3), Modifier.weight(1f), lineas = 1)
-                    // Su piloto en pausa (v1.270): sus misiones no avanzan hasta que lo sigas (en su ficha, «Piloto»).
-                    if (p.piloto?.pausado == true && p.piloto.enCola > 0) PildoraTexto("Piloto en pausa", c.ambar)
-                    Icono("chevron-right", c.apagado2, 15f, trazo = 2.5f)
-                }
-                p.misiones.forEach { m ->
-                    Separador()
-                    MisionEnTablero(m, p.estado == EstadoPj.DETENIDO && !m.lista) { nav.verPersonaje(p.clave, Seccion.MISIONES) }
-                }
-                p.pase?.let { pase ->
-                    Separador()
-                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).filaTocable { nav.verPersonaje(p.clave, Seccion.PASE) }.padding(start = 54.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icono("ticket", c.tinta3, 15f)
-                        Texto("Pase ${pase.nivel}/${pase.de} · ${pase.pendientes} por hacer", letra(12.5f, 500, c.tinta2), Modifier.weight(1f), lineas = 1)
-                        if (pase.premios > 0) Texto(if (pase.premios == 1) "1 premio" else "${pase.premios} premios", letra(12.5f, 600, c.oro), lineas = 1)
-                    }
-                }
-                if (p.misiones.isEmpty() && p.pase == null) {
-                    Separador()
-                    Texto(if (p.conectado) "Sin misiones por ahora." else "Sin conectar: sus misiones aparecen al entrar.", letra(12.5f, 500, c.tinta3),
-                        Modifier.padding(start = 54.dp, end = 14.dp, top = 10.dp, bottom = 10.dp))
-                }
+    ps.forEach { p ->
+        Box(Modifier.fillMaxWidth().heightIn(min = 1.dp).background(c.borde))
+        val pausado = v.pausados && p.conectado
+        val color = if (!p.conectado) c.apagado else colorDeEstado(if (pausado) EstadoPj.PAUSA else p.estado, c)
+        val listas = p.misiones.count { it.lista }
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.verPersonaje(p.clave, Seccion.MISIONES) }.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Retrato(p.icono, color, 30f)
+            Texto(p.nombre, letra(15f, 600, c.tinta), lineas = 1)
+            val n = p.misiones.size
+            Texto(listOfNotNull(if (n == 0) "sin misiones" else if (n == 1) "1 misión" else "$n misiones",
+                listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista" else "$it listas" }).joinToString(" · "),
+                letra(12.5f, 500, if (listas > 0) c.oro else c.tinta3), Modifier.weight(1f), lineas = 1)
+            // Su piloto en pausa (v1.270): sus misiones no avanzan hasta que lo sigas (en su ficha, «Piloto»).
+            if (p.piloto?.pausado == true && p.piloto.enCola > 0) PildoraTexto("Piloto en pausa", c.ambar)
+            Icono("chevron-right", c.apagado2, 15f, trazo = 2.5f)
+        }
+        p.misiones.forEach { m ->
+            Separador()
+            MisionEnTablero(m, p.estado == EstadoPj.DETENIDO && !m.lista) { nav.verPersonaje(p.clave, Seccion.MISIONES) }
+        }
+        p.pase?.let { pase ->
+            Separador()
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).filaTocable { nav.verPersonaje(p.clave, Seccion.PASE) }.padding(start = 54.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icono("ticket", c.tinta3, 15f)
+                Texto("Pase ${pase.nivel}/${pase.de} · ${pase.pendientes} por hacer", letra(12.5f, 500, c.tinta2), Modifier.weight(1f), lineas = 1)
+                if (pase.premios > 0) Texto(if (pase.premios == 1) "1 premio" else "${pase.premios} premios", letra(12.5f, 600, c.oro), lineas = 1)
             }
+        }
+        if (p.misiones.isEmpty() && p.pase == null) {
+            Separador()
+            Texto(if (p.conectado) "Sin misiones por ahora." else "Sin conectar: sus misiones aparecen al entrar.", letra(12.5f, 500, c.tinta3),
+                Modifier.padding(start = 54.dp, end = 14.dp, top = 10.dp, bottom = 10.dp))
         }
     }
 }
@@ -614,57 +635,95 @@ private fun pieDeLente(l: Lente, v: VistaApp): String = when (l) {
 // ── Ahora y lo último ────────────────────────────────────────────────────────────────────────
 
 /**
- * Lo que caza ahora la cuenta que lleva el autopiloto (con su grupo, si lo lleva) y para qué (la misión del piloto, el pase, las cartas, la EXP),
- * y lo de todas sumado. Con varios grupos o cuentas solas, de quién es lo de arriba (v1.292): lo de cada grupo está en su título del tablero.
+ * Lo que hace ahora un grupo o una cuenta sola (v1.369), arriba de su tarjeta: quién es (con [varias] tarjetas), para qué caza (la misión de su
+ * piloto, el pase, una pieza, las cartas, el mapa que le fijaste o la EXP), qué, dónde, cuánto lleva cada objetivo y, de un grupo, lo que suma
+ * (lo de una sola está en su fila). Sin nada que decir (no caza, o lo llevas a mano), su mapa. Hasta la v1.368 esto salía solo del grupo del
+ * autopiloto, en una tarjeta al final; de los demás, el mapa y la EXP en un renglón.
  */
 @Composable
-private fun TarjetaAhora(v: VistaApp) {
+private fun LoQueHace(u: UnidadDeCaza, v: VistaApp, varias: Boolean) {
     val c = ro
-    val a = v.ahora
-    val secciones = seccionesDe(v)
-    val unGrupo = secciones.size == 1 && secciones[0].grupo > 0
-    // De quién es «Ahora»: el grupo (o la cuenta sola) de la que lleva el autopiloto.
-    val dueno = v.personajes.firstOrNull { it.lugar == 0 }?.takeIf { secciones.size > 1 }?.let { p0 ->
-        if (p0.grupo > 0) v.grupos?.titulo(p0.grupo) ?: "Grupo ${p0.grupo}" else p0.nombre
-    }
-    Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 8f) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val rot = if (a == null) (if (unGrupo) "LO DEL GRUPO" else "LO DE TODOS")
-                else "AHORA · " + (dueno?.let { "${it.uppercase()} · " } ?: "") + a.fuente.texto.uppercase() + (a.de?.let { " DE ${it.uppercase()}" } ?: "")
-            Texto(rot, letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
+    val a = u.ahora
+    val conectadas = u.personajes.filter { it.conectado }
+    val cazan = conectadas.any { it.estado == EstadoPj.CAZANDO || it.estado == EstadoPj.APOYANDO }
+    // «MISIÓN DE BRUMA» (de quién es, si la tarjeta es de varias).
+    val fuente = a?.let { it.fuente.texto.uppercase() + (it.de?.takeIf { u.personajes.size > 1 }?.let { d -> " DE ${d.uppercase()}" } ?: "") }
+    Column(Modifier.fillMaxWidth().background(c.superficieAlta.al(0.45f)).padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (varias) {
+                Icono(if (u.sola) "user" else "users", c.tinta2, 15f)
+                Texto(u.titulo, letra(14.5f, 700, c.tinta), Modifier.weight(1f), lineas = 1)
+            } else {
+                Texto(fuente?.let { "AHORA · $it" } ?: "AHORA", letra(12f, 700, c.tinta2, espacio = 0.08f), Modifier.weight(1f), lineas = 1)
+            }
             when {
-                a == null -> Unit
+                conectadas.isEmpty() -> PildoraTexto("Sin conectar", c.tinta3)
                 v.pausados -> PildoraTexto("En pausa", c.ambar)
-                a.pausado -> PildoraTexto("Piloto en pausa", c.ambar)
-                a.riesgo != null -> PildoraTexto(a.riesgo.texto, colorDeRiesgo(a.riesgo, c))
+                a?.pausado == true -> PildoraTexto("Piloto en pausa", c.ambar)
+                !cazan && conectadas.any { it.estado == EstadoPj.DETENIDO } -> PildoraTexto("Sin cazar", c.rojo)
+                a?.riesgo != null -> PildoraTexto(a.riesgo.texto, colorDeRiesgo(a.riesgo, c))
             }
         }
         if (a != null) {
-            Texto(a.titulo, cifra(19f, c.tinta, alto = 1.2f), lineas = 2)
-            a.mapa?.takeIf { m -> a.objetivos.none { it.mapa == m } || a.objetivos.size > 1 }?.let {
+            if (varias && fuente != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icono(a.fuente.icono, c.acentoTinta, 13f)
+                Texto(fuente, letra(11.5f, 700, c.acentoTinta, espacio = 0.08f), lineas = 1)
+            }
+            Texto(a.titulo, cifra(if (varias) 17f else 19f, c.tinta, alto = 1.2f), lineas = 2)
+            a.mapa?.takeIf { m -> m != a.titulo && (a.objetivos.none { it.mapa == m } || a.objetivos.size > 1) }?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Icono("map-pin", c.tinta3, 13f)
                     Texto(it, letra(12.5f, 500, c.tinta2), lineas = 1)
                 }
             }
-            a.objetivos.forEach { o -> FilaObjetivo(o.copy(falta = o.falta.takeIf { !v.pausados && !a.pausado })) }
-            a.detalle?.let { Texto(it, letra(12.5f, 500, c.tinta3, alto = 1.35f)) }
-            Separador()
+            // Con varias tarjetas, los dos primeros objetivos que faltan (todos están en la lente Misiones y en la ficha).
+            val objetivos = if (varias) (a.objetivos.filter { !it.completo }.ifEmpty { a.objetivos }).take(2) else a.objetivos
+            objetivos.forEach { o -> FilaObjetivo(o.copy(falta = o.falta.takeIf { !v.pausados && !a.pausado })) }
+            (a.objetivos.size - objetivos.size).takeIf { it > 0 }?.let {
+                Texto(if (it == 1) "y 1 objetivo más" else "y $it objetivos más", letra(12f, 500, c.tinta3))
+            }
+            a.detalle?.let { Texto(it, letra(12.5f, 500, c.tinta3, alto = 1.35f), lineas = if (varias) 3 else Int.MAX_VALUE) }
+        } else if (cazan && u.mapa != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icono("map-pin", c.tinta3, 14f)
+                Texto(u.mapa, cifra(if (varias) 16f else 18f, c.tinta, alto = 1.2f), lineas = 1)
+            }
         }
-        val exp = v.personajes.mapNotNull { it.expHoraValor }.takeIf { it.isNotEmpty() && !v.pausados }?.sum()
-        val expAprox = v.personajes.any { it.expHoraValor != null && it.expCalculada }
-        val dps = v.personajes.mapNotNull { it.combate?.takeIf { k -> k.medido && !k.terminada }?.danoSeg }.takeIf { it.isNotEmpty() && !v.pausados }?.sum()
-        val botin = v.personajes.mapNotNull { it.resumen.botinHoy }.takeIf { it.isNotEmpty() }?.sum()
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Cada grupo caza en su mapa: con varios, la suma es «de todos» (la de cada grupo está en su título del tablero).
-            Total(exp?.let { (if (expAprox) "≈" else "") + cifraCorta(it) } ?: "—", when {
-                v.personajes.size <= 1 -> "EXP/h"
-                unGrupo -> "EXP del grupo/h"
-                else -> "EXP de todos/h"
-            }, c.tinta, Modifier.weight(1f))
-            Total(dps?.let { cifraCorta(it.toDouble()) } ?: "—", "daño/s", c.tinta, Modifier.weight(1f))
-            Total(botin?.let { cifraCorta(it.toDouble()) + " z" } ?: "—", "botín de hoy", c.oro, Modifier.weight(1f))
+        // Quién falta en el grupo o por qué no está armado.
+        if (u.estado != null && conectadas.isNotEmpty() && !v.pausados) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icono("circle-alert", c.ambar, 13f, Modifier.padding(top = 2.dp))
+            Texto(u.estado, letra(12.5f, 500, c.ambar, alto = 1.35f), Modifier.weight(1f), lineas = 2)
         }
+        // Lo que suma (de una cuenta sola entre varias, su fila ya lo dice).
+        if (conectadas.isNotEmpty() && (!varias || !u.sola)) {
+            if (a != null || (cazan && u.mapa != null)) Separador()
+            TotalesDe(u.personajes, v.pausados, if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h", Modifier.padding(top = 1.dp))
+        }
+    }
+}
+
+/** La EXP por hora, el daño por segundo y el botín de hoy de [ps], sumados. */
+@Composable
+private fun TotalesDe(ps: List<VistaPersonaje>, pausados: Boolean, rotuloExp: String, modifier: Modifier = Modifier) {
+    val c = ro
+    val exp = ps.mapNotNull { it.expHoraValor }.takeIf { it.isNotEmpty() && !pausados }?.sum()
+    val expAprox = ps.any { it.expHoraValor != null && it.expCalculada }
+    val dps = ps.mapNotNull { it.combate?.takeIf { k -> k.medido && !k.terminada }?.danoSeg }.takeIf { it.isNotEmpty() && !pausados }?.sum()
+    val botin = ps.mapNotNull { it.resumen.botinHoy }.takeIf { it.isNotEmpty() }?.sum()
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Total(exp?.let { (if (expAprox) "≈" else "") + cifraCorta(it) } ?: "—", rotuloExp, c.tinta, Modifier.weight(1f))
+        Total(dps?.let { cifraCorta(it.toDouble()) } ?: "—", "daño/s", c.tinta, Modifier.weight(1f))
+        Total(botin?.let { cifraCorta(it.toDouble()) + " z" } ?: "—", "botín de hoy", c.oro, Modifier.weight(1f))
+    }
+}
+
+/** Lo de todas sumado (v1.369), con varios grupos o cuentas solas: cada grupo caza en su mapa y su suma está en su tarjeta. */
+@Composable
+private fun TarjetaDeTodos(v: VistaApp) {
+    Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 8f) {
+        Texto("LO DE TODOS", letra(12f, 700, ro.tinta2, espacio = 0.08f), lineas = 1)
+        TotalesDe(v.personajes, v.pausados, "EXP de todos/h")
     }
 }
 
@@ -681,7 +740,7 @@ private fun Total(valor: String, rotulo: String, color: Color, modifier: Modifie
 private fun LoUltimo(v: VistaApp, nav: EstadoNav) {
     val c = ro
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        RotuloDeSeccion("Lo último", enlace = "Ver todo") { nav.quienActividad = null; nav.tipoActividad = 0; nav.ir(Pestana.ACTIVIDAD) }
+        RotuloDeSeccion("Lo último", enlace = "Ver todo") { nav.verRegistro() }
         if (v.registro.isEmpty()) Texto("Todavía no pasó nada.", letra(13f, 500, c.tinta3), Modifier.padding(vertical = 4.dp))
         v.registro.take(3).forEach { l ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

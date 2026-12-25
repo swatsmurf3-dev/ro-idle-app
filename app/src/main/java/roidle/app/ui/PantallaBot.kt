@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 /** Lo que hace el modo elegido, en una línea. */
 fun textoDelModo(modo: Int): String = when (modo) {
     0 -> "No cambia mapa, pociones ni habilidades. Lo de abajo sigue con su interruptor."
-    1 -> "Te propone cada cambio de mapa, pociones o habilidades en Grupo, y tú lo haces con «Hazlo»."
+    1 -> "Te propone cada cambio de mapa, pociones o habilidades en Inicio, y tú lo haces con «Hazlo»."
     else -> "Cambia de mapa, pociones y habilidades cuando conviene, y te lo cuenta en Actividad."
 }
 
@@ -83,7 +83,7 @@ fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: Est
                 .clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.GRUPO) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icono("hourglass", c.ambar, 15f)
-                Texto(if (n == 1) "1 cambio espera tu OK en Grupo" else "$n cambios esperan tu OK en Grupo", letra(13f, 600, c.ambar), Modifier.weight(1f),
+                Texto(if (n == 1) "1 cambio espera tu OK en Inicio" else "$n cambios esperan tu OK en Inicio", letra(13f, 600, c.ambar), Modifier.weight(1f),
                     lineas = 2)
                 Icono("chevron-right", c.ambar, 16f)
             }

@@ -54,7 +54,13 @@ class CapturasTest {
         val g = Demo.tusGrupos()
         val solas = g.copy(cuentas = g.cuentas.map { it.copy(grupo = TusGruposVista.SOLA, lider = false, queHace = "Juega sola: su mapa, sus misiones",
             soloApoyo = false, puedeApoyar = false) }, grupos = emptyList(), resumen = "Cada una sola")
-        vista = vista.copy(grupos = solas, ahora = null, personajes = vista.personajes.map { p ->
+        // Cada una con lo suyo (v1.369): Arkan con su misión, Bruma con la de su piloto, Lumen por EXP; Vesper, parada.
+        val deBruma = AhoraVista(FuenteCaza.MISION, "Contrato del Tablón: Zombie", null, "Bruma", "Cueva de Payon 1", Riesgo.SEGURO,
+            listOf(ObjetivoVista("Cazar 30 Zombie", TipoObjetivo.CAZAR, 12, 30, "Cueva de Payon 1", falta = "≈ 14 min")))
+        val deLumen = AhoraVista(FuenteCaza.EXP, "Campos de Geffen 03", "Caza en Campos de Geffen 03: ≈ 420 k EXP y 18 k z por hora.", null, "Campos de Geffen 03",
+            Riesgo.POCIONES)
+        vista = vista.copy(grupos = solas, ahora = Demo.ahoraDeArkan, ahoras = mapOf("p" to Demo.ahoraDeArkan, "a0" to deBruma, "a2" to deLumen),
+            personajes = vista.personajes.map { p ->
             val sola = p.copy(grupo = TusGruposVista.SOLA, lider = false, papel = "Juega sola: su mapa, sus misiones")
             when (p.clave) {
                 "a0" -> Demo.brumaPorSuCuenta(sola)
@@ -71,13 +77,13 @@ class CapturasTest {
      * balas en la ciudad: el Grupo 2 la espera).
      */
     private fun dosGrupos() = ControlDemo().apply {
-        vista = vista.copy(grupos = Demo.tusGrupos(dosGrupos = true),
+        vista = vista.copy(grupos = Demo.tusGrupos(dosGrupos = true), ahoras = mapOf("p" to Demo.ahoraDeArkan, "a2" to Demo.ahoraDeLumen),
             botApp = vista.botApp.copy(estadoMapa = "Arkan y Bruma cazan en Bosque de Payon. El autopiloto se queda aquí: sumando EXP y zeny, " +
                 "ningún otro rinde un 15\u00A0% más."),
             personajes = vista.personajes.map { p ->
             when (p.clave) {
                 "a2" -> p.copy(grupo = 2, lider = true, papel = "Lidera Grupo 2 · elige el mapa", estado = EstadoPj.CAZANDO, frase = "Lleva su grupo en Cueva de Payon 1",
-                    expHora = "≈ 820 k", expHoraValor = 820_000.0, expCalculada = true, resumen = p.resumen.copy(mapa = "Cueva de Payon 1"),
+                    expHora = "820 k", expHoraValor = 820_000.0, expCalculada = true, resumen = p.resumen.copy(mapa = "Cueva de Payon 1"),
                     combate = p.combate?.copy(ahora = "Atacando Zombie"),
                     porSuCuenta = PorSuCuentaVista(independiente = true, mapa = "Caza en Cueva de Payon 1: ≈ 1,6 M EXP y 61 k z por hora entre las 2 del grupo."))
                 "a1" -> p.copy(grupo = 2, papel = "Grupo 2 · sigue a Lumen", porSuCuenta = PorSuCuentaVista(independiente = true))
@@ -142,10 +148,21 @@ class CapturasTest {
         }, aMano = listOf(AManoVista("Lumen", 2)))
     }) { it.pestana = Pestana.PERSONAJE; it.elegido = "a2" }
     // v1.270: «Cada uno por su cuenta» (sin grupo): cada uno en su mapa; con 6 personajes la barra se desliza (con el elegido a la vista).
-    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoCadaUno() = capturar("00h-grupo-cada-uno", cadaUno())
+    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun grupoCadaUno() = capturar("00h-grupo-cada-uno", cadaUno())
     @Test fun grupoSeis() = capturar("00i-grupo-seis", seis())
     // v1.292: dos grupos en Inicio (cada uno con su título, su mapa y su EXP) y en Ajustes › Cuentas y grupos, con una cuenta abierta.
-    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun grupoDosGrupos() = capturar("00j-grupo-dos-grupos", dosGrupos())
+    @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun grupoDosGrupos() = capturar("00j-grupo-dos-grupos", dosGrupos())
+    // v1.369: lo que hace cada grupo en su tarjeta (también en la lente Misiones) y los hallazgos ya vistos (sin el borde verde).
+    @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun inicioDosGruposMisiones() = capturar("00l-inicio-dos-grupos-misiones", dosGrupos()) {
+        it.lente = Lente.MISIONES
+    }
+    @Test fun inicioDosGruposPrimeraPantalla() = capturar("00m-inicio-dos-grupos-primera-pantalla", dosGrupos())
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun inicioHallazgosVistos() = capturar("00n-inicio-hallazgos-vistos", ControlDemo().apply {
+        vista = vista.copy(hallazgos = vista.hallazgos.map { it.copy(nuevo = false) })
+    })
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun inicioSinNadaUtil() = capturar("00o-inicio-sin-nada-util", ControlDemo().apply {
+        vista = vista.copy(hallazgos = vista.hallazgos.filter { !it.destacado })
+    })
     @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun ajustesCuentasYGrupos() =
         capturar("11e-ajustes-cuentas-y-grupos", dosGrupos()) { it.pestana = Pestana.AJUSTES }
     // v1.301: la hoja de una cuenta (dónde juega, que lo lleve, editar su grupo, sus datos), la de un grupo (su nombre arriba, sus cuentas, quién lo
@@ -223,9 +240,20 @@ class CapturasTest {
             )))
     }) { it.pestana = Pestana.AJUSTES }
     // v1.265: Actividad (lo de hoy, de quién y de qué tipo) en lugar de Registro.
-    @Test fun actividad() = capturar("13-actividad") { it.pestana = Pestana.ACTIVIDAD }
-    @Test fun actividadDeUno() = capturar("13b-actividad-de-uno") { it.pestana = Pestana.ACTIVIDAD; it.quienActividad = "Arkan" }
-    @Test fun actividadAvisos() = capturar("13c-actividad-avisos") { it.pestana = Pestana.ACTIVIDAD; it.tipoActividad = 1 }
+    // v1.369: Actividad se abre en Hallazgos (lo que cayó que vale la pena); el registro de todo lo que pasó, en su parte.
+    @Test fun actividad() = capturar("13-actividad") { it.pestana = Pestana.ACTIVIDAD; it.vistaActividad = VistaActividad.REGISTRO }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun hallazgos() = capturar("13d-hallazgos") { it.pestana = Pestana.ACTIVIDAD }
+    @Test fun hallazgosUtiles() = capturar("13e-hallazgos-utiles") { it.pestana = Pestana.ACTIVIDAD; it.filtroHallazgos = 1 }
+    @Test fun hallazgosDeUno() = capturar("13f-hallazgos-de-uno") { it.pestana = Pestana.ACTIVIDAD; it.quienActividad = "Bruma" }
+    @Test fun hallazgosVacio() = capturar("13g-hallazgos-vacio", ControlDemo().apply { vista = vista.copy(hallazgos = emptyList()) }) {
+        it.pestana = Pestana.ACTIVIDAD
+    }
+    @Test fun actividadDeUno() = capturar("13b-actividad-de-uno") {
+        it.pestana = Pestana.ACTIVIDAD; it.vistaActividad = VistaActividad.REGISTRO; it.quienActividad = "Arkan"
+    }
+    @Test fun actividadAvisos() = capturar("13c-actividad-avisos") {
+        it.pestana = Pestana.ACTIVIDAD; it.vistaActividad = VistaActividad.REGISTRO; it.tipoActividad = 1
+    }
     @Test fun cuentas() = capturar("14-cuentas") { it.cuentas = true }
     // v1.261: una cuenta abierta (su usuario, su contraseña y su personaje se copian con un toque) y «Guardar tus cuentas».
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCopiar() = capturar("14b-cuentas-copiar") { it.cuentas = true; it.cuentaAbierta = "l0" }

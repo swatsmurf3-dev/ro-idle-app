@@ -873,6 +873,16 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     alguien que no lleva la app no se mide; los umbrales.
 
   Detalle en `ESPECIFICACION.md`, sección v1.368.
+- ✓ v1.369 · **Inicio con lo que hace cada grupo, y los hallazgos aparte** (Angel: «saber perfectamente si cayó un equipo o objeto raro o útil al personaje… en la ventana principal
+  saber qué y qué hace cada grupo en específico no solo lo de 1 grupo»):
+  - los hallazgos: cada pieza de equipo, cada carta y cada objeto raro que recogen la principal y los acompañantes, con quién, dónde, sus runas y qué se hizo con él (le sirve, lo
+    lleva puesto, lo guarda o se vende); los útiles que no viste van en Inicio, en la pestaña Actividad y en un aviso del teléfono; la lista entera, en Actividad › Hallazgos;
+  - Inicio (antes «Grupo»): una tarjeta por grupo y por cuenta sola con lo que hace ahora (la misión, el pase, una pieza, las cartas, el mapa fijado o la EXP), dónde, cuánto lleva y
+    lo que suma; debajo, las suyas con la lente elegida;
+  - Actividad, en dos partes: «Hallazgos» y «Registro».
+  - Para decidir (Angel): el aviso en el teléfono, qué cuenta como raro, las solas una por tarjeta, y qué pantalla sigue.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.369.
 
 ---
 
