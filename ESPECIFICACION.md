@@ -15446,6 +15446,10 @@ parte. Mirando el registro, la otra parte dice cuántos útiles no viste.
 - Las capturas (`CapturasTest`): Inicio con dos grupos, cada una sola, seis cuentas, las cinco lentes, los hallazgos nuevos, ya vistos y sin nada útil; Actividad › Hallazgos (todos,
   útiles, de uno, vacío) y el registro.
 - El núcleo entero (1 885 pruebas), la caza (72) y la app (171, con las capturas).
+- **Las capturas cierran su pantalla al terminar** (`CapturasTest.despues`, como ya hacía `AppRealTest`). En una corrida con todas las pruebas de la app juntas, buena parte de las
+  capturas salió vacía con la prueba en verde: quedó pedido un cuadro de Compose al terminar una, Robolectric lo descartó con la cola y lo que entra con animación se quedó
+  transparente en las siguientes. Con las capturas solas no pasaba, y en `main` tampoco pasó en una corrida completa: es una carrera, no algo de las pantallas. Con el cierre, dos
+  corridas completas dieron las mismas capturas que solas.
 
 ### Para decidir (Angel)
 

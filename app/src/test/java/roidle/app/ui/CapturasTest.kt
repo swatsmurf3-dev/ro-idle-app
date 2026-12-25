@@ -5,11 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
@@ -24,12 +26,26 @@ import java.time.Duration
 @Config(sdk = [34], qualifiers = "w396dp-h812dp-xhdpi")
 class CapturasTest {
 
+    private var abierta: ActivityController<ComponentActivity>? = null
+
+    /**
+     * Cierra la pantalla y deja pasar sus cuadros antes de la captura siguiente (v1.369), como `AppRealTest`: si al terminar queda un cuadro de
+     * Compose pedido (lo pide también lo que un controlador de una prueba anterior termina de calcular en su hilo), Robolectric lo descarta con
+     * la cola y las animaciones de las pruebas siguientes no avanzan: lo que entra con [Entrada] se queda transparente y la captura sale vacía,
+     * con la prueba en verde. Pasó una vez con todas las pruebas de la app juntas.
+     */
+    @After fun despues() {
+        abierta?.let { runCatching { it.pause().stop().destroy() } }
+        abierta = null
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+    }
+
     /** [bajar]: dp que la pantalla está desplazada en la captura del diseño (para compararlas iguales). */
     private fun capturar(nombre: String, control: ControlUi = ControlDemo(), bajar: Int = 0, despues: ((EstadoNav) -> Unit)? = null,
                          preparar: (EstadoNav) -> Unit = {}) {
         // Cuadros de 16 ms (Robolectric usa 1 ms) y sin latidos ni brillos sin fin: si no, cada espera avanza miles de cuadros.
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
-        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().also { abierta = it }.get()
         val nav = EstadoNav().also(preparar)
         act.setContent { CompositionLocalProvider(LocalQuieto provides true) { RoTheme { RoApp(control, nav) } } }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
