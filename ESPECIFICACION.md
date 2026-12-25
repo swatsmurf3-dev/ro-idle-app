@@ -15241,3 +15241,113 @@ En el código: `Canales.elegir(canales, masGente)`, `Canales.convieneCambiar`, `
 - **La cuenta de la caza sigue contando a la gente como competencia:** con 22 jugadores en el canal en vez de 9, el cálculo da entre un 2 % y un 6 % menos de EXP por hora para ese mapa
   (más lo aprendido por jugador). Lo que rinde de verdad cada mapa lo corrige lo medido, como siempre. Con los números de la población se podrá poner en la cuenta los monstruos que hay
   de verdad en el canal.
+
+## Los conjuntos, medidos con el motor de caza para cada personaje (v1.368, 25-dic-2026)
+
+Angel, a lo que quedó para decidir en la v1.365 («GrinSluner sigue sin buscar su conjunto: habría que medir los conjuntos enteros con el motor de caza también para cada
+personaje, como las armas»): «Si mide los conjuntos......».
+
+### Qué estaba mal
+
+- **Un conjunto se valoraba con lo que vale cada bono** (`PesosDeRunas`): cada pieza frente a la que cambia, más lo que suma el conjunto. Esos pesos se miden de a un bono y en el
+  mapa donde caza, y se quedan cortos con lo que un conjunto hace junto (pega más y aguanta más a la vez, y eso abre mapas).
+- **GrinSluner** (Cazador 94, con su Sacerdote): el conjunto que pide su build (Bendición de Odín + Calzado de Fricco + Bufanda de halcón) le sube lo que rinde la caza del grupo un
+  10 % según el motor de caza, y por los pesos salía peor que su Manto de Vali +5 y sus Botas de Vidar +5. No lo buscaba; y de haberlo tenido en la mochila, no se lo ponía (cada pieza
+  sola perdía con la puesta).
+- **Al revés también:** el que llevaba su conjunto entero se lo podía desarmar pieza por pieza por la misma cuenta.
+
+### Qué se mide (`ConjuntosMedidos`)
+
+- **El grupo cazando** (`CazaEnGrupo.rendimiento`: con quién va, quién recibe los golpes, las habilidades de cada uno, sus buffs y la munición de cada mapa) **en los mapas de su
+  nivel** (los del que menos nivel tiene: el mapa tiene que abrirles a todos). Lo que vale cada mapa es la EXP por hora de todos: entera si el riesgo llega a «con pociones», la mitad
+  si es «arriesgado» y nada si mata. Cuenta la mitad de los mapas donde mejor le va. Es la misma medida con que se diseñaron las builds (v1.364).
+- **Todo contra lo mismo:** lo que llevaría sin ninguno de los conjuntos que se deciden juntos (los que comparten una pieza o un lugar), con lo mejor de fuera de ellos que tiene en
+  la mochila. Contra eso se mide lo que lleva ahora, cada conjunto entero con sus piezas a su refino seguro (+4: lo que dará cuando lo tenga listo) y, si ya tiene todas las piezas, con
+  las suyas tal como están.
+- **Dos que comparten una pieza y caben juntos** se miden también a la vez: el del Broquel de piedra y el del Calzado de Fricco, con la misma Bendición de Odín.
+- **Quién y cuáles:** el que pega, con su grupo (el de la principal, el que lleva otra de tus cuentas, o él solo). Los conjuntos de armadura, escudo, capa, calzado y cascos que su
+  build pone delante. El que solo apoya no se mide (el motor no cuenta sus curas ni sus buffs) y los conjuntos con un accesorio o con el arma, tampoco: siguen con los pesos.
+- **Cuándo:** en la revisión de equipo de cada vuelta, si cambió lo que lleva, las piezas de conjuntos de su mochila, su nivel o su grupo, y si no cada media hora. Medir es rápido (aquí,
+  menos de una décima de segundo). Si uno del grupo sale un rato (la tienda, una reconexión, su prueba), vale lo medido con todos hasta media hora después de la última vez juntos: sin su Sacerdote a
+  GrinSluner el conjunto le sube un 2 %, y medir en cada ausencia haría que dejara de buscarlo y volviera a buscarlo. Tampoco se mide de nuevo mientras farmea su zona por su cuenta.
+- **La DEF, exacta:** probar las piezas una tras otra truncaba la DEF dos veces por pieza; con las tres de un conjunto a +4 quedaban 36 de DEF en lugar de 39, y al que recibe los
+  golpes esos puntos le cambian en qué mapas aguanta (a Draus, el conjunto del Broquel de piedra le medía +2,6 % en lugar de +10 %). Ahora da lo mismo que armarlo de cero.
+- **Se mueve en escalones:** buena parte de lo que sube un conjunto sale de mapas que con él dejan de matar o de ser arriesgados. Un mapa que cambia de riesgo mueve la medida entre un
+  5 % y un 8 %. Por eso lo que ya se busca no se suelta por poco (abajo).
+
+### Qué decide
+
+**Lo que se sale a buscar** (`EquipoDeBuild.paraFarmear`, la lista de «Farmear el equipo»):
+
+- Un conjunto se busca si entero y refinado sube **un 5 % o más** frente a lo que lleva (o frente al que ya tiene entero en la mochila).
+- **Lo empezado se termina:** el que ya se venía buscando, o con alguna de sus piezas ya en la mochila, sigue mientras suba un 3 %; y no se cambia por otro que no suba un 3 % más.
+- De los que se deciden juntos se busca uno: el que más sube. Los dos que comparten una pieza, solo si juntos suben un 3 % más que el mejor de los dos (son más piezas).
+- **La medida también dice que no:** el que no llega no se busca aunque los pesos lo quieran.
+- Cada pieza que falta vale su parte de lo que sube el conjunto, y la lista lo dice: «es del conjunto Bendición de Odín + Calzado de Fricco + Bufanda de halcón (AGI +3 · HP % +5 ·
+  SP % +5): entero, con sus piezas a +4 (pasos seguros), sube lo que rinde la caza del grupo un 10 % frente a lo que llevas, medido con el motor de caza en 9 mapas de su nivel».
+
+**Lo que se pone** (`EquipoDeBuild.revisar`: el panel, lo que se pone de la mochila y la forja), solo con lo medido con las mismas piezas que tiene ahora:
+
+- **Con todas las piezas, se lo pone entero** si tal como están sube un 3 % o más. Las piezas van todas o ninguna (`DeLaMochila`): si una no se puede poner (un lugar fijo por el mapa,
+  la que la app le quitó hace poco), no se pone las demás.
+- **Si a +0 no llega y refinado sí** (a Draus sus conjuntos a +0 no le suben nada: v1.365), refina antes en la mochila las que les falta, con pasos seguros y el material que tiene; sin el
+  material, lo puesto se queda y el panel dice qué pide.
+- **El que lleva entero no se desarma** mientras no rinda un 3 % menos que lo de fuera que tiene en la mochila. Sin medida todavía (los primeros minutos después de abrir la app), se
+  queda.
+- El panel lo dice en cada lugar: «Bendición de Odín [1]: cae en Santuario de Odín (3) · ~1.78 por cada 100 monstruos (objetivo: es del conjunto…; tienes 0 de 3; entero sube lo que
+  rinde la caza del grupo un 10 % frente a lo que llevas, medido con el motor de caza)» y «Manto de Vali +5: puesta; se queda hasta tener entero el conjunto…, que sube lo que rinde la
+  caza del grupo un 10 % frente a lo que llevas (medido con el motor de caza; para este lugar busca Bufanda de halcón)».
+
+**En el diagnóstico**, por cada conjunto medido: «Conjunto Bendición de Odín + Calzado de Fricco + Bufanda de halcón, medido con el motor de caza en 9 mapas con su grupo: entero y
+refinado +10 %; lo que llevas +0 %. Lo busca.» Si una de sus piezas cae en un mapa que todavía no le abre, también: «Bendición de Odín cae en Santuario de Odín (3), que abre en el
+nivel 89: hasta entonces junta las demás.»
+
+### Lo medido con el equipo del informe
+
+| Quién | Con quién | Conjunto | Entero, a +4 | Qué hace |
+|---|---|---|---|---|
+| GrinSluner (Cazador 94) | con MordeSlime | Bendición de Odín + Calzado de Fricco + Bufanda de halcón | +10 % (9 mapas) | Lo busca: las tres piezas |
+| | sin su Sacerdote | el mismo | +2 % | No lo buscaría |
+| Draus (Monje 79) | con SandSliner | Broquel de piedra + Bendición de Odín + Gorro de Magni | +10 % (12 mapas) | |
+| | | Bendición de Odín + Calzado de Fricco + Bufanda de halcón | +13 % | |
+| | | los dos juntos | +16 % | Busca los dos: las cuatro piezas que le faltan (el Gorro de Magni ya lo lleva) |
+| SandSliner (Bardo 79) | con Draus | los mismos | entre −4 % y −2 % | No busca ninguno: su Uniforme del Edén le da la DES de su ataque |
+| MordeSlime (Sacerdote 92) | solo apoya | | no se mide | Sigue con los pesos |
+
+- **A Draus la Bendición de Odín todavía no le cae:** solo la suelta el Santuario de Odín (3), que abre en el nivel 89 (tiene 79). Las demás sí puede buscarlas: el Calzado de Fricco en
+  la Torre de Thanatos (2), la Bufanda de halcón en la Fábrica de Robots (2) y, desde el nivel 80, el Broquel de piedra en la Cueva subterránea del Lago del abismo (F3). Las va juntando,
+  como desde la v1.364; el conjunto no se puede poner hasta tener la armadura.
+- En la caza, con GrinSluner y MordeSlime armados como los ve el autopiloto (los números que manda el servidor y los buffs que da el Sacerdote), la medida da +18 %.
+
+### Lo que cambió en el código
+
+`ConjuntosMedidos` (nuevo: la medida, lo guardado por build y personaje, los umbrales `PARA_BUSCAR`, `PARA_PONER` y `PARA_DEJAR`); en `EquipoDeBuild`, `candidatos`, `gruposDeConjuntos`,
+`conjuntosPorMedir`, `conjuntosQueBusca`, `todaviaNoCae`, `conjuntosEnteros` (con la medida) y en `revisar` lo que decide un conjunto entero en sus lugares (`Linea.conConjunto`);
+`DirectorDeEquipo.evaluar(…, grupo)` mide, guarda y lo dice; `DeLaMochila.siguiente` pone el conjunto entero o nada; en la caza, `Autopiloto` le pasa al Director con quiénes caza cada
+uno (la principal, los de su grupo y los que van por su cuenta). Lo que no sabe con quién caza (el panel, lo que se pone de la mochila, la lista de farmeo) lee lo guardado, y da con
+lo de cada personaje por lo que lleva puesto: dos con la misma build no se leen lo del otro.
+
+### Cómo se probó
+
+- `ConjuntosMedidosV368Test` (20, en el núcleo), con el equipo del informe de los cuatro: lo que mide el motor a cada uno (GrinSluner con su Sacerdote y sola, Draus con sus dos
+  conjuntos y los dos juntos, SandSliner, el que solo apoya); la DEF de las piezas puestas una tras otra, igual a armarlo de cero; los umbrales (5 % para salir, 3 % para lo empezado); la
+  medida que dice que no; los dos que comparten una pieza; lo que ya se busca no se suelta; con uno ya entero, el otro se compara con ese; se lo pone entero de una vez; el que lleva entero
+  no se desarma (con medida, sin medida y recién abierta la app); si le falta refino lo refina antes y sin material dice qué pide; entero o nada; lo guardado por build y personaje, y dos
+  con la misma build; cuándo se mide de nuevo; el Director (mide, guarda, lo dice y la lista de farmeo lo usa; su Sacerdote sale un rato; sola de verdad; el que solo apoya) y la nota de
+  la pieza que cae en un mapa que todavía no abre.
+- `LosConjuntosDeCadaUnoV368Test` (4, en la caza): la que lleva su grupo se mide con los suyos y la salida de «Farmear el equipo» ya trae las tres piezas (antes, ninguna); la que caza
+  sola se mide sola; la principal se mide con su grupo y farmeando su zona por su cuenta no se mide de nuevo; los que van con la principal se miden con el grupo de ella.
+- Por mutación: sin la DEF exacta fallan dos (30 de DEF por 31, y Draus +2,6 %); sin reconocer a cada personaje por lo que lleva, la de dos con la misma build.
+- El núcleo entero (1 874 pruebas) y la caza (66).
+
+### Para decidir (Angel)
+
+- **Las piezas sueltas siguen con los pesos.** La lista de Draus trae también el Manto de Vali, las Botas de Vidar y las tres de Goibne, valoradas pieza por pieza, y pueden salir antes
+  que las de sus conjuntos. Cuando se las ponga, sus conjuntos se miden de nuevo contra eso y pueden dejar de alcanzar. Medir también las piezas sueltas con el motor de caza (como las
+  armas y ahora los conjuntos) las pondría a todas en la misma cuenta: es el paso siguiente, si lo quieres.
+- **El que caza con alguien que no lleva la app no se mide** (no se saben los números del otro): sus conjuntos siguen con los pesos, y el que lleva entero se queda.
+- **Al cerrar la app se olvida lo medido y lo que ya buscaba:** al abrirla se mide de nuevo en la primera vuelta; un conjunto que estaba entre el 3 % y el 5 % y sin ninguna pieza en la
+  mochila deja de buscarse.
+- **Los umbrales** (5 % para salir a buscarlo, 3 % para ponérselo o terminarlo, −3 % para dejarlo) son una elección mía: se cambian en una línea.
+- **Los números de arriba son con el equipo del informe.** Lo que mida la app con lo que llevan hoy sale en el diagnóstico de cada uno, en la línea «Conjunto …, medido con el motor
+  de caza…»: con el próximo informe se ve si GrinSluner y Draus ya los buscan.

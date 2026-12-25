@@ -55,6 +55,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   clase. Las pruebas de reglas que citan piezas de las guías usan `GuiaSinMedir.datos` (las guías sin lo medido). Desde la v1.364 mide dos veces (con lo
   de los monstruos comunes y también con lo de los mini jefes y la Guarida de los Jefes) y prueba los conjuntos enteros con la medida de caza de la app:
   un conjunto va entero o no va (`ConjuntosEnterosV364Test`).
+- Los conjuntos de cada personaje (v1.368, `ConjuntosMedidos`): al revisar su equipo, el Director mide con el motor de caza lo que le sube cada conjunto entero de su build
+  (con su grupo, en los mapas de su nivel), y la guía y la lista de farmeo deciden con esa medida y no con los pesos. Se guarda en memoria por build y personaje: las pruebas que
+  revisan el equipo limpian con `ConjuntosMedidos.olvidar()` (o pasan `conjuntos = …`). Si cambian los objetos, los drops o el balance, mirar `ConjuntosMedidosV368Test` (con el equipo
+  del informe de Angel: lo que mide el motor a cada uno).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos

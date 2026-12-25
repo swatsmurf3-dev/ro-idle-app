@@ -97,7 +97,7 @@ class ElPapelDeCadaUnoV358Test {
     @Before fun soloLaBuild() { deCero(); Autopiloto.fueraDeLaBuild = false; Autopiloto.progresionEquipo = true }
     @After fun comoVenia() { deCero(); Autopiloto.fueraDeLaBuild = fueraDeLaBuild; Autopiloto.progresionEquipo = progresion }
     private fun deCero() {
-        PesosDeRunas.olvidar(); medidas.clear(); Autopiloto.roles = emptyMap(); Autopiloto.planesEquipo = emptyMap()
+        PesosDeRunas.olvidar(); roidle.nucleo.ConjuntosMedidos.olvidar(); medidas.clear(); Autopiloto.roles = emptyMap(); Autopiloto.planesEquipo = emptyMap()
         Registro.grupo = null; Registro.paso = Paso.DETENIDO; Registro.nombrePersonaje = ""; Registro.mochila = emptyList(); Registro.paseObjetivo = null
         FarmeoDeEquipo.salida = null; FarmeoDeEquipo.seguimiento = null; FarmeoDeEquipo.texto = ""; FarmeoDeEquipo.enElMapa = false
         Acompanantes.lista.clear()

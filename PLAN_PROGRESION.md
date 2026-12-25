@@ -863,6 +863,16 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     conjuntos enteros con el motor de caza para cada personaje, como las armas.
 
   Detalle en `ESPECIFICACION.md`, sección v1.365.
+- ✓ v1.368 · **Los conjuntos, medidos con el motor de caza para cada personaje** (Angel, a lo que quedó para decidir en la v1.365: «Si mide los conjuntos»):
+  - cada conjunto que la build pone delante se mide con el grupo cazando en los mapas de su nivel (`ConjuntosMedidos`), entero y con sus piezas a su refino seguro, contra lo que
+    lleva; los dos que comparten una pieza, también juntos. Con el equipo del informe: a GrinSluner con su Sacerdote el suyo le sube un 10 % (por los pesos salía peor que su Manto de
+    Vali +5 y sus Botas de Vidar +5 y no lo buscaba), a Draus sus dos conjuntos juntos un 16 % y a SandSliner ninguno.
+  - se sale a buscar desde un 5 % (lo empezado se termina desde un 3 %); con todas las piezas se lo pone entero de una vez (o lo refina antes en la mochila) y el que lleva entero no se
+    desarma pieza por pieza; el panel y el diagnóstico dicen cuánto sube.
+  - Para decidir (Angel): las piezas sueltas siguen con los pesos y pueden salir antes que las de un conjunto (medirlas también con el motor es el paso siguiente); el que caza con
+    alguien que no lleva la app no se mide; los umbrales.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.368.
 
 ---
 
