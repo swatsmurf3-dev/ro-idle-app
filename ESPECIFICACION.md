@@ -15250,6 +15250,8 @@ palabras son la firma del herrero (`cartasConEfecto`), y el cliente no le muestr
   - el núcleo entero: 291 archivos de prueba, 1.735 pruebas;
   - la caza: 13 archivos, 62 pruebas;
   - la app: 16 archivos, 174 pruebas, con las capturas.
+- **«Pruebas»** ([51698740816](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51698740816), sobre `c7429b5`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
