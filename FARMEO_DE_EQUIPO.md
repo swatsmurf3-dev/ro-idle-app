@@ -507,6 +507,9 @@ El juego no publica las probabilidades, así que esto solo sirve para ver el tam
 >
 > **v1.363:** las builds llevan delante un conjunto entero (el de la Bendición de Odín, el de Goibne…, según la clase), y la app busca todas sus piezas aunque una sola
 > rinda menos que lo que llevas: cada una vale su parte de lo que mejora el conjunto completo. Solo si entero rinde más que lo que llevas en esos lugares.
+>
+> **v1.364:** frente a una pieza que no se refina (el equipo del Edén), la que se busca cuenta con su refino seguro (+4), que es como la guía la deja en la mochila antes de ponérsela. A +0
+> la Bendición de Odín quedaba siempre debajo del Uniforme del Edén IV y no se buscaba.
 
 1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo
    medido: cuántas runas trae una pieza y qué tan seguido sale cada rareza y cada efecto. Esto no cambia cómo cazan.

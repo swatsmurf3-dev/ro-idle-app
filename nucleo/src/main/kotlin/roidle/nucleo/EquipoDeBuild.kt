@@ -833,6 +833,21 @@ object EquipoDeBuild {
                         "${Conjuntos.texto(c.para(clase), datos)}; tienes ${e.tiene} de ${c.piezas.size}). Sola rinde menos que ${nombre(puesta.itemId)}, que se " +
                         "queda hasta tenerlo entero.", vacia = vacia)
                 }
+                // La que cae y, refinada con pasos seguros, le gana a la puesta, que no se refina (v1.364; [refinoDeLaNueva]): es un objetivo.
+                // Antes se comparaba a +0 y decía «se queda».
+                if (noSeRefina(puesta.itemId, datos)) for (id in validas) {
+                    if (tiendaEnProntera(id, datos) != null) continue
+                    val a = refinoDeLaNueva(id, puesta, datos).takeIf { it > 0 } ?: continue
+                    if (va.vale(datos.objeto(id), a) + va.recibe(id, pieza.ranura) + va.conjuntoDeNueva(id) <= valorDe(puesta) + 0.01) continue
+                    // Ya cayó y espera en la mochila: no llegó a prepararse ([nivelParaSuperar]: sin el material, sin zeny o sin viaje a la forja).
+                    val suya = mochila.firstOrNull { it.itemId == id && !it.equipado && it.cantidad > 0 }
+                    if (suya != null) return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda hasta refinar " +
+                        "${nombre(id)}, que ya tienes en la mochila, a +$a con pasos seguros (${loQuePide(id, suya.refino, a, datos)}): entonces me la pongo.")
+                    if (!datos.caeDeComunes(id)) continue
+                    val cae = datos.objeto(id)?.let { dondeCae(it, nivel, datos) } ?: continue
+                    return Linea(pieza.ranura, pieza, Estado.CAE, id, "${nombre(id)}: $cae (objetivo: a +$a, con pasos seguros, rinde más que " +
+                        "${nombre(puesta.itemId)}, que no se refina).", vacia = vacia)
+                }
                 return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).")
             }
             val meta = validas.firstOrNull() ?: pieza.item
@@ -1565,6 +1580,39 @@ object EquipoDeBuild {
      */
     private class Entero(val conjunto: Conjunto, val porFarmear: List<Pair<Int, RanuraDeBuild>>, val gana: Double, val suma: Double, val tiene: Int)
 
+    /** Si [id] es equipo que no se refina (el del Edén): frente a él, la pieza nueva cuenta ya refinada ([refinoDeLaNueva]). */
+    internal fun noSeRefina(id: Int, datos: DatosDelJuego): Boolean = datos.objeto(id)?.equipo?.refinable == false
+
+    /** «pide 8 Elunium y 8,000 z»: lo que piden los pasos de +[desde] a +[hasta] de [id], para decir qué le falta a la que espera en la mochila (v1.364). */
+    internal fun loQuePide(id: Int, desde: Int, hasta: Int, datos: DatosDelJuego): String {
+        val e = datos.objeto(id)?.equipo
+        val tabla = datos.refino
+        val material = LinkedHashMap<Int, Int>()
+        var zeny = 0L
+        var n = desde
+        while (e != null && tabla != null && n < hasta) {
+            val p = tabla.siguiente(e, n)?.let { RefinoServidor.conCostoVisto(id, it) } ?: break
+            material[p.material] = (material[p.material] ?: 0) + p.porIntento
+            zeny += maxOf(0, p.zeny)
+            n = maxOf(n + 1, p.a)
+        }
+        val partes = material.map { (m, c) -> "$c ${datos.objeto(m)?.nombre ?: "#$m"}" } + listOfNotNull(zeny.takeIf { it > 0 }?.let { "${"%,d".format(it)} z" })
+        return if (partes.isEmpty()) "con el material de la forja" else "pide ${partes.joinToString(" y ")}"
+    }
+
+    /**
+     * El refino con que cuenta [id], una pieza que todavía no tiene, frente a la que cambia (v1.364, Angel: «¿calculaste cómo rinden los conjuntos
+     * también ya refinados?»): el de la que cambia, hasta donde la nueva sube sin riesgo ([ArmaQueCae.refinoSeguro]: las dos se refinan igual); y
+     * frente a una que no se refina (el equipo del Edén), hasta ahí mismo. La nueva sí se refina —cuando cae, la guía la refina en la mochila con
+     * pasos seguros hasta que le gana a la puesta ([Estado.PREPARAR])— y contada a +0 quedaba siempre debajo del Uniforme del Edén: ni se buscaba.
+     */
+    internal fun refinoDeLaNueva(id: Int, cambia: EnMochila?, datos: DatosDelJuego): Int {
+        cambia ?: return 0
+        if (cambia.refino <= 0 && !noSeRefina(cambia.itemId, datos)) return 0
+        val seguro = datos.objeto(id)?.equipo?.let { ArmaQueCae.refinoSeguro(it, id, datos) } ?: return 0
+        return if (noSeRefina(cambia.itemId, datos)) seguro else minOf(cambia.refino, seguro)
+    }
+
     /**
      * Los conjuntos de la build que convienen enteros (v1.363, Angel: «hay equipos que dan stats específicos con sets completos»). Una a una,
      * las piezas de un conjunto pueden no ganarle a lo que lleva (la Armadura de Goibne sola rinde menos que el Uniforme del Edén) y así el
@@ -1611,8 +1659,9 @@ object EquipoDeBuild {
                 gana += if (suya != null) real(suya) - v.conjunto(suya) - antes
                     else if (pegaAparte(o, v.perfil.quien)) 0.0
                     else {
-                        // A +0 frente a una puesta a +4 saldría peor de lo que queda: la nueva, con el refino de la que cambia hasta donde sube sin riesgo.
-                        val refino = ocupan.singleOrNull()?.refino?.takeIf { it > 0 }?.let { minOf(it, ArmaQueCae.refinoSeguro(e, id, datos)) } ?: 0
+                        // A +0 frente a una puesta a +4 saldría peor de lo que queda: la nueva, con el refino de la que cambia hasta donde sube sin
+                        // riesgo; y frente a una que no se refina (el Uniforme del Edén), hasta ahí mismo (v1.364; [refinoDeLaNueva]).
+                        val refino = refinoDeLaNueva(id, ocupan.singleOrNull(), datos)
                         v.vale(o, refino) + v.recibe(id, r) - v.huecosVacios(id, 0, r) + v.aparte(id) - antes
                     }
                 if (suya == null && tiendaEnProntera(id, datos) == null) porFarmear += id to r
@@ -1664,18 +1713,24 @@ object EquipoDeBuild {
          * Una opción que ya tiene para la ranura: lo que vale sin sus encajes vacíos, si se le gana con la preferencia de la build, qué es y lo que
          * vale de verdad a su [refino] ([real], v1.357: sin esa preferencia y con lo que protege aparte).
          */
-        class Opcion(val vale: Double, val conPreferencia: Boolean, val que: String, val real: Double, val refino: Int = 0)
+        class Opcion(val vale: Double, val conPreferencia: Boolean, val que: String, val real: Double, val refino: Int = 0,
+                     /** Falso si es equipo que no se refina (el del Edén; v1.364): frente a ella la nueva cuenta con su refino seguro. */
+                     val seRefina: Boolean = true)
+        /** El refino con que cuenta la pieza nueva frente a [op] ([refinoDeLaNueva], v1.364); [seguro]: hasta dónde sube sin riesgo. */
+        fun refinoFrenteA(op: Opcion, seguro: Int) = if (!op.seRefina) seguro else minOf(op.refino, seguro)
+        fun seguroDe(id: Int) = datos.objeto(id)?.equipo?.let { ArmaQueCae.refinoSeguro(it, id, datos) } ?: 0
 
         /**
          * Lo que mejora [id], que a +0 vale [nueva], frente a lo que ya tiene ([contra]; [Objetivo.mejora], v1.357): cada una con el refino de la que
          * cambia, hasta el que se le sube sin riesgo (la nueva también se refina: a +0 frente a una capa del Edén a +4 salía peor de lo que queda).
+         * Frente a una que no se refina (el Uniforme del Edén), la nueva cuenta con su refino seguro (v1.364; [refinoDeLaNueva]).
          */
         fun mejora(id: Int, nueva: Double, contra: List<Opcion>, va: Valoracion): Double? {
             val o = datos.objeto(id)
             if (pegaAparte(o, va.perfil.quien)) return null
-            val seguro = if (contra.none { it.refino > 0 }) 0 else o?.equipo?.let { ArmaQueCae.refinoSeguro(it, id, datos) } ?: 0
+            val seguro = if (contra.none { it.refino > 0 || !it.seRefina }) 0 else seguroDe(id)
             val vale = nueva + va.aparte(id)
-            return contra.minOfOrNull { vale + va.vale(o, minOf(it.refino, seguro)) - va.vale(o) - it.real } ?: vale
+            return contra.minOfOrNull { vale + va.vale(o, refinoFrenteA(it, seguro)) - va.vale(o) - it.real } ?: vale
         }
 
         /**
@@ -1694,17 +1749,18 @@ object EquipoDeBuild {
             val opciones = ArrayList<Opcion>()
             fun real(o: EnMochila) = va.puntaje(o, r) - va.huecosVacios(o.itemId, o.cartasPuestas.size, r) + va.aparte(o.itemId)
             if (ocupa != null) opciones += if (ocupa.itemId !in todaLaBuild)
-                    Opcion(va.puntaje(ocupa, r), false, "${conRefino(ocupa)} (puesta)", real(ocupa), ocupa.refino)
+                    Opcion(va.puntaje(ocupa, r), false, "${conRefino(ocupa)} (puesta)", real(ocupa), ocupa.refino, !noSeRefina(ocupa.itemId, datos))
                 // La de la build con cartas o de una fase siguiente solo se cambia por una que rinda más sin contar su propia preferencia (como
                 // la guía: [otraDeLaBuild]).
-                else Opcion(va.efectivo(ocupa, pieza), !conCartas && ocupa.itemId in pieza.todas, "${conRefino(ocupa)} (puesta)", real(ocupa), ocupa.refino)
+                else Opcion(va.efectivo(ocupa, pieza), !conCartas && ocupa.itemId in pieza.todas, "${conRefino(ocupa)} (puesta)", real(ocupa), ocupa.refino,
+                    !noSeRefina(ocupa.itemId, datos))
             for (o in mochila) {
                 if (o.equipado || o.cantidad <= 0 || !equipable(o.itemId, m)) continue
-                if (o.itemId in deLaBuild) opciones += Opcion(va.efectivo(o, pieza), true, "${conRefino(o)} (en la mochila)", real(o), o.refino)
+                if (o.itemId in deLaBuild) opciones += Opcion(va.efectivo(o, pieza), true, "${conRefino(o)} (en la mochila)", real(o), o.refino, !noSeRefina(o.itemId, datos))
                 // Con «Solo la build» (v1.356), la de fuera que la guía no se pondría no cuenta.
                 else if (o.itemId !in todaLaBuild && o.cartas.none { it > 0 } && (!soloLaBuild || ocupa == null ||
                         ocupa.itemId !in todaLaBuild && DirectorDeEquipo.esDelEden(datos.objeto(o.itemId))))
-                    opciones += Opcion(va.puntaje(o, r), false, "${conRefino(o)} (en la mochila)", real(o), o.refino)
+                    opciones += Opcion(va.puntaje(o, r), false, "${conRefino(o)} (en la mochila)", real(o), o.refino, !noSeRefina(o.itemId, datos))
             }
             // Lo que la guía compraría para este lugar, como [revisar]: con una de la build puesta, las que van antes en el orden de compra
             // ([compraDeLaBuild]); vacío o con una de fuera de la build, la primera en ese orden que se vende y rinde al menos lo puesto
@@ -1722,13 +1778,20 @@ object EquipoDeBuild {
                 val huecos = va.huecosVacios(id, 0, r)
                 val conPreferencia = va.efectivoNueva(id, pieza) - huecos
                 val sinPreferencia = conPreferencia - va.preferencia(pieza, id, va.conCarta(id, r))
-                if (opciones.any { (if (it.conPreferencia) conPreferencia else sinPreferencia) <= it.vale + 0.01 }) continue
+                // Frente a una que no se refina (el equipo del Edén), con su refino seguro (v1.364; [refinoDeLaNueva]): cuando cae, la guía la
+                // refina en la mochila hasta que le gana. A +0 no le ganaba nunca y no se buscaba.
+                val seguro = if (opciones.any { !it.seRefina }) seguroDe(id) else 0
+                val porRefino = if (seguro > 0) va.vale(datos.objeto(id), seguro) - va.vale(datos.objeto(id)) else 0.0
+                fun leGana(op: Opcion, refinada: Boolean) =
+                    (if (op.conPreferencia) conPreferencia else sinPreferencia) + (if (refinada && !op.seRefina) porRefino else 0.0) > op.vale + 0.01
+                if (opciones.any { !leGana(it, true) }) continue
                 val cartas = va.cartasQueRecibe(id, r).distinct().mapNotNull { datos.objeto(it)?.nombre }
                 val frente = opciones.maxByOrNull { it.vale }?.let { "rinde más que ${it.que}" } ?: "la ranura está vacía"
+                val refinada = opciones.firstOrNull { !leGana(it, false) }?.let { "a +$seguro (pasos seguros) rinde más que ${it.que}, que no se refina" }
                 // El conjunto que completa (v1.229): «completa el conjunto Bênção de Odin + Botas de Vidar + Manteau de Vali (VIT +5 · …)».
                 val conjunto = va.conjuntosCon(id).takeIf { va.conjuntoDeNueva(id) > 0.01 }?.firstOrNull()
                     ?.let { c -> "completa el conjunto ${Conjuntos.nombre(c, datos)} (${Conjuntos.texto(c.para(clase), datos)}); " } ?: ""
-                salida += Objetivo(id, r, conjunto + (if (cartas.isNotEmpty()) "con la ${cartas.joinToString(" y la ")} que ya tienes, " else "") + frente,
+                salida += Objetivo(id, r, conjunto + (if (cartas.isNotEmpty()) "con la ${cartas.joinToString(" y la ")} que ya tienes, " else "") + (refinada ?: frente),
                     mejora(id, sinPreferencia, opciones, va))
             }
         }
@@ -1790,10 +1853,14 @@ object EquipoDeBuild {
             if (ocupa != null && ocupa.cartas.any { it > 0 }) continue
             val nueva = v.vale(datos.objeto(id)) + v.conjuntoDeNueva(id)
             val antes = ocupa?.let { v.puntaje(it, r) } ?: 0.0
-            if (nueva <= antes + 0.01) continue
+            // Frente a una que no se refina, con su refino seguro (v1.364; [refinoDeLaNueva]).
+            val seguro = if (ocupa != null && noSeRefina(ocupa.itemId, datos)) refinoDeLaNueva(id, ocupa, datos) else 0
+            val porRefino = if (seguro > 0) v.vale(datos.objeto(id), seguro) - v.vale(datos.objeto(id)) else 0.0
+            if (nueva + porRefino <= antes + 0.01) continue
             salida += Objetivo(id, r, "completa el conjunto ${Conjuntos.nombre(c, datos)} (${Conjuntos.texto(c.para(clase), datos)}) con lo que ya " +
-                "tienes; " + (ocupa?.let { "rinde más que ${conRefino(it)} (puesta)" } ?: "la ranura está vacía"),
-                mejora(id, nueva, listOfNotNull(ocupa?.let { Opcion(antes, false, "", antes + v.aparte(it.itemId), it.refino) }), v))
+                "tienes; " + (ocupa?.let { if (nueva <= antes + 0.01) "a +$seguro (pasos seguros) rinde más que ${conRefino(it)} (puesta), que no se refina"
+                    else "rinde más que ${conRefino(it)} (puesta)" } ?: "la ranura está vacía"),
+                mejora(id, nueva, listOfNotNull(ocupa?.let { Opcion(antes, false, "", antes + v.aparte(it.itemId), it.refino, !noSeRefina(it.itemId, datos)) }), v))
         }
         // Lo de fuera de la build que cae y rinde claramente más que lo que la build le da (v1.230): la guía se lo pone cuando cae
         // ([revisar]: lo de la mochila que rinde más que lo puesto).

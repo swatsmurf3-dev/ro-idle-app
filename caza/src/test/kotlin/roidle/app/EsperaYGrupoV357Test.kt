@@ -161,7 +161,9 @@ class EsperaYGrupoV357Test {
         val sale = FarmeoDeEquipo.salida!!
         assertEquals(sin.mapa, sale.mapa)
         assertNotNull(sale.cuesta)
-        assertTrue(FarmeoDeEquipo.texto, " menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in FarmeoDeEquipo.texto && "no compensa" !in FarmeoDeEquipo.texto)
+        // Desde la v1.364 el Manto de Vali cuenta a +4 frente al del Edén, que no se refina: les mejora a los dos («lo que mejoran»).
+        assertTrue(FarmeoDeEquipo.texto, Regex(" menos de EXP que en su mejor mapa; lo que mejoran? la devuelve en ≈ ").containsMatchIn(FarmeoDeEquipo.texto) &&
+            "no compensa" !in FarmeoDeEquipo.texto)
     }
 
     private fun opcion(mapa: String, valor: Double) = EleccionDeMapa.Opcion(mapa, valor, MemoriaDeMapas.Creencia(1.0, 0.0, 2), 0, 0.0)

@@ -15008,7 +15008,91 @@ Lo que no se mide aquí: las cartas y las runas de cada pieza (van aparte, con l
 - **Con lo que llevan hoy tus personajes, la app no les pide el conjunto.** Para GrinSluner (Uniforme del Edén IV, Botas de Vidar +4, Manto de Vali) y para Draus (Uniforme del Edén III +5,
   Calzado +7), la cuenta de la app dice que el conjunto de su build entero rinde menos que lo que ya llevan (cada pieza nueva, con el refino de la que cambia hasta donde sube sin riesgo): el panel
   sigue diciendo «se queda». Es la misma pregunta de
-  la v1.360: si quieres que busquen y se pongan lo de la build aunque rinda menos que lo que llevan.
+  la v1.360: si quieres que busquen y se pongan lo de la build aunque rinda menos que lo que llevan. (La v1.364 lo corrige para Draus: esa cuenta ponía la pieza nueva a +0 frente al
+  equipo del Edén, que no se refina.)
 - **Los conjuntos caen donde tus grupos hoy no aguantan.** La Guarida de los Jefes III (Goibne) le sale «el grupo no aguanta, te puede matar» al grupo de Draus, y el Santuario de Odín (3)
   abre en el 89. Quedan como objetivo en el panel hasta que el grupo pueda ir.
 - **Los de magia**: si prefieres el Báculo de caballero con la Galera de mago delante (más daño al final, menos aguante antes), es cambiar el orden de dos filas.
+
+## Los conjuntos, también ya refinados (v1.364, 25-dic-2026)
+
+Angel, antes de publicar la v1.363: «Pero antes de, calculaste como rinden los conjuntos también ya refinados?».
+
+### La respuesta
+
+- **El diseño de las builds (v1.363), sí.** Las dos medidas con que se eligió el conjunto de cada clase llevan el equipo refinado: la del motor del juego, las armas a +7 y la armadura,
+  el escudo, la capa, el calzado y el casco a +4; la de caza de la app, con el refino de su nivel (+7 hasta el 70, +8 hasta el 85, +9 después). Igual para todas las piezas, las de un
+  conjunto y las sueltas.
+- **La cuenta de la app para un personaje de verdad, no.** La pieza que todavía no tiene se valoraba con el refino de la que cambia (hasta donde la nueva sube sin riesgo). Frente al
+  Uniforme del Edén IV y al Manto del Edén II, que no se refinan, eso es +0: la Bendición de Odín quedaba siempre debajo, su conjunto no se buscaba y el panel decía «se queda».
+
+### Lo que rinden, medido con el equipo del informe
+
+La medida con que se diseñaron las builds (la EXP por hora del grupo en la mitad de los mapas de su nivel donde mejor le va; un mapa arriesgado cuenta la mitad y uno mortal, nada), en
+miles de EXP por hora:
+
+| Grupo | Quién cambia | Lo que llevan | Conjunto a +0 | a +4 (pasos seguros) | a +7 |
+|---|---|---|---|---|---|
+| Draus y SandSliner (79) | Draus, el del Broquel de piedra (con la Bendición de Odín y el Gorro de Magni) | 503 | 502 | 553 (+10 %) | 564 (+12 %) |
+| | Draus, el de la Bufanda de halcón (con la Bendición y el Calzado de Fricco) | 503 | 504 | 566 (+13 %) | 618 (+23 %) |
+| | Draus, los dos | 503 | 505 | 585 (+16 %) | 647 (+29 %) |
+| | Draus y SandSliner, los dos | 503 | 494 | 573 (+14 %) | 634 (+26 %) |
+| GrinSluner y MordeSlime (94 y 92) | GrinSluner, el de la Bufanda de halcón | 1 303 | 1 437 (+10 %) | 1 437 | 1 437 |
+
+Y donde cazaban:
+
+| Grupo | | EXP por hora | Pociones por hora | DEF del que recibe | El mejor mapa donde aguantan |
+|---|---|---|---|---|---|
+| Draus y SandSliner, Aldea de las tortugas buenas (F3) | lo que llevan | 1 064 k | 1 263 | 33 | Tierra sagrada (1), 1 250 k |
+| | Draus con sus dos conjuntos a +0 | 1 069 k | 1 183 | 29 | Tierra sagrada (1), 1 257 k |
+| | a +4 | 1 069 k | 955 | 42 | Biolaboratorio (2), 2 110 k |
+| | a +7 | 1 069 k | 779 | 52 | Biolaboratorio (2), 2 110 k |
+| GrinSluner y MordeSlime, Cueva subterránea del Lago del abismo (F3) | lo que llevan | 2 978 k | 844 | 26 | Sótano de la Torre del Reloj (3), 1 373 k |
+| | GrinSluner con su conjunto a +0 | 3 024 k | 621 | 16 | Campo de Splendide (02), 2 141 k |
+| | a +4 | 3 024 k | 556 | 24 | Campo de Splendide (02), 2 141 k |
+| | a +7 | 3 024 k | 499 | 31 | Campo de Splendide (02), 2 141 k |
+
+- **Para Draus el refino es lo que decide.** A +0 sus conjuntos no le suben nada al grupo (pierde DEF frente al Uniforme del Edén IV: 33 → 29). A +4, que son pasos del 100 %, la DEF pasa a
+  42, toma un cuarto menos de pociones donde caza y aguanta el Biolaboratorio (2), que da un 69 % más. Contado a +0, la app decía que no valía la pena.
+- **Para GrinSluner el conjunto rinde ya a +0** (esquiva 211 → 231; un mapa más donde aguanta) y el refino le ahorra pociones, no le sube la EXP.
+
+### Lo que cambió en la app
+
+- **La pieza nueva, frente a una que no se refina, cuenta con su refino seguro** (`EquipoDeBuild.refinoDeLaNueva`): el de los pasos del 100 % seguidos desde +0 (+4 en la armadura,
+  el escudo, la capa, el calzado y el casco). Frente a una que sí se refina sigue como antes: con el refino de la puesta, hasta donde la nueva sube sin riesgo (las dos se refinan igual). Vale en las tres cuentas: el conjunto
+  entero (`conjuntosEnteros`), la pieza suelta que se busca (`paraFarmear`: si le gana a lo que lleva y cuánto mejora) y el panel.
+- **Es lo que la app ya hace cuando la pieza cae**: la refina en la mochila con pasos seguros hasta que le gana a la puesta y entonces se la pone (v1.184). Pide el material en la mochila
+  (el Elunium, el de la cuenta o el bruto que purifica el NPC) y el zeny de los pasos. Si falta, la pieza espera y ahora el panel lo dice: «Manto del Edén II: se queda hasta refinar Bufanda
+  de halcón, que ya tienes en la mochila, a +4 con pasos seguros (pide 8 Elunium y 8,000 z): entonces me la pongo.» Antes decía solo «se queda».
+- **El panel**, para la que cae y refinada le gana a la del Edén: «Bufanda de halcón: cae en Fábrica de Robots (2) · … (objetivo: a +4, con pasos seguros, rinde más que Manto del Edén II,
+  que no se refina).» Y en «Por farmear»: «a +4 (pasos seguros) rinde más que Manto del Edén II (puesta), que no se refina».
+
+Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su papel):
+
+| | Antes | Ahora |
+|---|---|---|
+| Draus | No buscaba la Bendición de Odín ni el Broquel de piedra; «Uniforme del Edén IV: se queda» | Busca entero el conjunto del Broquel de piedra, la Bendición de Odín y el Gorro de Magni (ya tiene 1 de 3). También la Armadura de Goibne y la Bufanda de halcón, que a +4 le ganan al equipo del Edén. El Manto de Vali pasa de mejorar 0.90 a 5.53 |
+| SandSliner | «Uniforme del Edén IV: se queda», «Manto del Edén II: se queda» | Busca la Armadura de Goibne y la Bufanda de halcón (a +4) |
+| MordeSlime | Buscaba la Bendición de Odín (mejora 0.89) | Igual, y vale más (1.59): cuenta a +4 frente al Uniforme del Edén IV |
+| GrinSluner | «Uniforme del Edén IV: se queda» | Igual (ver «Para decidir») |
+
+### Cómo se probó
+
+- `ConjuntosRefinadosV364Test` (5): el refino con que cuenta la pieza nueva (frente al equipo del Edén, +4; frente a una refinable, el de la puesta hasta +4; en un lugar vacío, +0); Draus
+  busca entero su conjunto y el panel lo dice en la armadura; SandSliner busca la Bufanda de halcón con su razón y el panel la da como objetivo; cuando cae, sin material espera y el panel
+  dice qué pide, y con el material se prepara en la mochila; y lo que mide el motor: a +0 los conjuntos de Draus no le suben nada al grupo, a +4 al menos un 8 % y a +7 más. Antes de la
+  corrección, Draus no buscaba ninguna de las dos piezas y los dos paneles decían «se queda».
+- Tres pruebas de la v1.357 fijaban lo que valía el Manto de Vali frente al Manto del Edén II contado a +0 (`LoQueValeLaPenaV357Test`, dos; `EsperaYGrupoV357Test`, en la caza): a +4 les
+  mejora 3.70 a GrinSluner y a MordeSlime, la búsqueda en la Fábrica de Robots (2) se paga en ≈ 71 h de caza (antes, en más de 225) y la salida dice «lo que mejoran» (a los dos). Quedaron
+  al día: la que mira las 150 h usa el caso en que solo lo busca GrinSluner.
+- El núcleo (1 836 pruebas) y la caza (58) enteros, y «Pruebas» en GitHub (núcleo, caza y app).
+
+### Para decidir (Angel)
+
+- **GrinSluner sigue sin buscar su conjunto.** El motor de caza dice que el de la Bufanda de halcón le rinde más al grupo (+10 % en los mapas de su nivel, un cuarto menos de pociones donde
+  caza), pero la cuenta por pieza de la app, que valora cada bono por lo que le sube la EXP en su mapa de ahora, sigue prefiriendo el Uniforme del Edén IV con las Botas de Vidar +5 y el
+  Manto de Vali +5 (pierde un 10 % de HP y gana esquiva, que en ese mapa casi no le cambia la EXP). No es por el refino: le pasa igual a +0, a +4 y a +7. Para que lo busque habría que
+  medir los conjuntos enteros con el motor de caza también para cada personaje (hoy se hace así solo con las armas, `ArmaQueCae`), y que la guía se los ponga con esa medida y no con la de
+  los pesos. Es un cambio más grande: lo hago si lo quieres.
+- **El material del refino.** La cuenta da por hecho que la pieza llega a +4. Si el personaje no tiene el Elunium, la pieza cae y espera en la mochila (el panel lo dice).
+

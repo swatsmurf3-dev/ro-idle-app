@@ -843,6 +843,15 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     la v1.360); los de magia, si prefieren el Báculo de caballero con la Galera de mago delante.
 
   Detalle en `ESPECIFICACION.md`, sección v1.363.
+- ✓ v1.364 · **Los conjuntos, también ya refinados** (Angel, antes de publicar la v1.363: «¿calculaste cómo rinden los conjuntos también ya refinados?»):
+  - el diseño de las builds ya los medía refinados; la cuenta de la app para un personaje de verdad, no: frente al equipo del Edén, que no se refina, la pieza nueva contaba a +0. Ahora cuenta
+    con su refino seguro (+4), que es como la guía la deja en la mochila antes de ponérsela. Con el equipo del informe, Draus busca entero el conjunto del Broquel de piedra, la Bendición de
+    Odín y el Gorro de Magni; medido con el motor, sus dos conjuntos a +0 no le suben nada al grupo y a +4, un 16 %.
+  - el panel dice por qué («a +4, con pasos seguros, rinde más que Manto del Edén II, que no se refina») y, si la pieza ya cayó y falta el material, qué pide.
+  - Para decidir (Angel): GrinSluner sigue sin buscar su conjunto: el motor de caza dice que le rinde un 10 % más al grupo y la cuenta por pieza de la app, que no. Habría que medir los
+    conjuntos enteros con el motor de caza para cada personaje, como las armas.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.364.
 
 ---
 
