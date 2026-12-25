@@ -217,7 +217,7 @@ object CazaPorSuCuenta {
 
     /**
      * Si [o] sigue teniendo sentido con lo que se sabe ahora: del pase, que le falte algo de ese monstruo; de las cartas, que le siga faltando
-     * esa carta (y no la tenga en la mochila: [cartas]); el equipo, siempre (cada 15 min se vuelve a elegir). Null en lo que no se sabe = sigue.
+     * esa carta (y no la tenga en la mochila: [cartas]); el equipo, siempre (se vuelve a elegir cada 15 min y al caer una pieza: [PiezasBuscadas]). Null en lo que no se sabe = sigue.
      */
     fun sigue(o: Objetivo, pase: EstadoDelPase?, cartas: Set<Int>?): Boolean = when (o.tipo) {
         Tipo.PASE -> pase == null || faltanDe(pase, o.mob) > 0

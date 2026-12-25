@@ -14576,3 +14576,93 @@ Angel: «Revisa el reporte a ver si todo está bien ahora», con el informe de l
   refino y las flechas.
 - `LoDelDiaV355Test` (3 pruebas, en la caza): el día durante una salida del equipo, el objetivo de quien juega en otro grupo y qué cuenta como misión del pase.
 - El núcleo (1.785), la caza (39) y la app (155), enteros. Los tiers de las builds no cambian.
+
+## La pieza que ya cayó, «Solo la build» y el arco equivocado (v1.356, 25-dic-2026)
+
+Tres quejas de Angel con la v307, de la misma noche:
+
+- «el manto de vali ya le cayó a GrinSluner desde hace rato y siguen cazando buscando ese item»;
+- «También se siguen poniendo y cambiando equipamiento apesar de tener seleccionado solo build»;
+- «Se acaba de equipar esto..»: GrinSluner (Cazador 93) con un Arco +5 (ATQ 15) en lugar del Arco del Edén III (ATQ 140).
+
+Y una duda, con la pantalla Límites en 2, 10 y 2: «Realmente no se cómo configurar ese cálculo y puse eso».
+
+### 1. La pieza que ya cayó
+
+El registro lo confirma: a la 1:10:51 GrinSluner se puso el Manto de Vali y a la 1:13:14 se puso el segundo, uno mejor, mientras la pantalla seguía en «Equipo: busca Manto de
+Vali para GrinSluner».
+
+- **Qué pasaba.** Qué buscar se elegía solo cada 15 minutos (o al subir de nivel). Entre una elección y otra nadie miraba si la pieza ya había caído, así que el grupo podía pasar hasta
+  15 minutos cazando por algo que ya tenía. Le pasaba a los dos: a quien lleva lo suyo o su propio grupo, y al grupo del autopiloto.
+- **Cómo queda.** Al elegir se guarda cuántas tenía su dueño de cada pieza que se busca (`PiezasBuscadas`). En cuanto le llega una más, el registro dice «Manto de Vali ya le cayó a
+  GrinSluner: elijo qué buscar ahora» y se elige otra vez. Para quien lleva lo suyo, en un segundo; para el grupo del autopiloto, en su vuelta (30 segundos o menos).
+- Lo de la v1.353 sigue igual: si la misma pieza le falta a otro del grupo, se sigue buscando hasta que le caiga. Si le cae a quien no la buscaba, también.
+- Se cuentan las piezas, y no solo si la tiene, porque de un accesorio puede buscar el segundo.
+- En el grupo del autopiloto, si uno está en la tienda cuando cae la pieza, se espera a que vuelva: elegir sin contarlo lo dejaba fuera de la búsqueda.
+- Con el Manto puesto, a GrinSluner y MordeSlime no les queda pieza de su build que caiga y valga la salida: el grupo sigue con el pase, las cartas o su mapa, según lo encendido.
+
+### 2. El Arco +5 en lugar del Arco del Edén III
+
+- **Qué pasaba.** El cálculo de un mapa contaba también a los monstruos a los que no les hace nada con lo que lleva (la Flecha sagrada contra uno Sagrado, la Sombría contra uno
+  Sombrío). «Matarlos» tardaba tanto que la EXP por hora del mapa entero salía casi en cero con cualquier arco. En el Biolaboratorio (2), unos 200 por hora con los dos, cuando son 610.000
+  con el Arco +5 y 990.000 con el del Edén III. Entre dos ceros ganaba el Arco +5, por un 2,5 %, gracias a su runa de velocidad de ataque.
+- **Los que no puede herir no cuentan** (`MotorDeCaza.hiere`, `saltarInmunes`). Es lo que hace el bot del juego: «El Bot busca otro objetivo». El cálculo lo dice: «No le haces daño a
+  Whisper con lo que llevas: el bot busca otro.» Vale para todo lo que usa el cálculo: el equipo, los mapas, el grupo, la ruta y los tiers.
+- **Un arma se cambia por lo que rinde en sus mapas, no solo en el de ahora** (`ArmaQueCae.deMedia`): la media en los 6 mejores mapas de cada una de las dos.
+  - Cada mapa cuenta como mucho un 50 % a favor o en contra, y donde una queda con más riesgo no gana.
+  - No cuentan los mapas donde no le pega a casi nadie (dan menos del 5 % que el mejor): ahí toda arma da lo mismo.
+  - Es la misma cuenta mirada desde las dos armas, así que nunca se quitan el lugar una a la otra.
+- **Si solo conviene en un mapa** (10 % o más ahí, y de media no), se la pone solo mientras caza en ese mapa (`Plan.soloEn`).
+- Un arma que la app le quitó hace poco solo vuelve antes de 24 horas si en el mapa de ahora rinde un 10 % más.
+- **Con el equipo de GrinSluner:** con el Arco +5 puesto y el del Edén en la mochila, vuelve el del Edén (+61 % en el Biolaboratorio (2), +100 % en la Fábrica de Robots (2)).
+  Con el del Edén puesto, el Arco +5 no se propone en ningún mapa.
+
+### 3. «Solo la build», también en lo que se pone
+
+- **Qué pasaba.** La opción solo mandaba en lo que se compra y se farmea; lo que ya estaba en la mochila se lo ponía igual si rendía más (así se dejó en la v1.230). Además, lo que vale
+  cada bono se mide en el mapa donde caza y cambia un poco de uno a otro: dos piezas que rinden casi lo mismo se quitaban el lugar. SandSliner cambió del
+  Rosario a la Correa de Matyr y de vuelta, tres cambios en menos de una hora, y la Correa ni siquiera es de su build.
+- **Cómo queda con «Solo la build»** (`EquipoDeBuild.soloLaBuild`):
+  - se pone solo piezas de su build (las de su fase y las de las siguientes que ya puede usar);
+  - una de fuera que ya tenga solo llena un lugar vacío, y si hay una de la build para ese lugar, va esa primero;
+  - una del Edén, además, reemplaza a otra de fuera, nunca a una de la build;
+  - el arma: la que más rinde entre las de su build y la del Edén. Cualquiera, si no lleva ninguna o si no tiene ni se vende ninguna de su build para su nivel;
+  - el equipo según el mapa, solo entre las piezas de su build;
+  - al buscar qué farmear no cuenta lo de fuera que guarda en la mochila;
+  - lo que lleva puesto se queda hasta tener algo de la build que rinda igual o más.
+- **Lo que quita no vuelve en 24 horas** (`RecienQuitadas`), con las dos opciones. Excepciones: su lugar quedó vacío, la pieza cambió (refino, carta, runas) o cambió su build o la fase de su
+  build. El panel «Equipo» lo dice: «Espera hasta 26/12 01:40: la app se la quitó hace poco para ponerle otra, y no cambia de una a otra todo el día.» Se guarda con el historial.
+- **Una noche simulada** con el equipo real de los cuatro: 16 horas y un mapa distinto cada 40 minutos. Cambios de pieza:
+
+  | | Antes | «Solo la build» | «Lo que rinda más» |
+  |---|---|---|---|
+  | Draus | 30 | 2 | 2 |
+  | SandSliner | 23 | 1 | 13 |
+  | GrinSluner | 19 | 2 | 9 |
+  | MordeSlime | 0 | 0 | 0 |
+
+  Los que quedan con «Lo que rinda más» son casi todos el equipo según el mapa (v1.236): el Uniforme del Edén IV rinde un 5 a 8 % más en unos
+  mapas, y en los demás vuelve el III +5.
+- En Ajustes, la opción se llama «Qué se pone, compra y farmea» y su texto dice estas reglas.
+
+### 4. Los tres números de «Límites»
+
+Reserva, «Se paga en máx.» y «Mejora mín.» son para lo que la app compra; lo que ya está en la mochila se lo pone sin mirarlos (con un arma de la
+mochila, el mínimo es siempre un 1 %). No tenían que ver con el Arco. Ahora la pantalla lo dice a la
+vista, «Son para lo que compra, no para lo que ya está en la mochila. Si no sabes qué poner, deja 50, 10 y 5.», y la explicación cuenta cada uno por separado.
+
+### Lo que cambia con el cálculo nuevo
+
+- El equipo medido de cuatro builds (`cacador-armadilha`, `ferreiro-carrinho`, `justiceiro-desperado` y `monge-combo`) y los tiers, rehechos.
+- La herramienta que elige el equipo medido (`ElegirEquipo`) miraba el conjunto entero: por una diferencia de 0,3 % a un nivel soltaba todo lo medido de la build. Ahora decide nivel por nivel.
+- El Arco de Arquero orco ya no se busca para quien tiene el Arco del Edén III: le rinde un 3 % más de media. Con el del Edén II sí (+15 %).
+
+### Comprobado
+
+- `PiezasBuscadasV356Test` (3 pruebas): le cae a su dueño, le cae a otro, el segundo accesorio y la mochila que todavía no llegó.
+- `LaPiezaQueCaeV356Test` (2 pruebas, en la caza): la vuelta completa de quien lleva lo suyo y la del grupo del autopiloto. Sin el cambio, las dos fallan.
+- `SoloLaBuildV356Test` (12 pruebas): el Rosario y la Correa, el lugar vacío, lo del Edén, el farmeo, el equipo según el mapa, el Arco +5 contra el del Edén III, el arma de un solo mapa, que
+  dos armas no se quiten el lugar, las armas de la build y las 24 horas.
+- `LoQueSePoneV356Test` (3 pruebas, en la caza): lo que la app le pide al servidor con cada opción y la espera de 24 horas, también al cerrar y abrir la app.
+- Quitando cada regla por separado (10 pruebas de más), siempre falla al menos una de las nuevas.
+- El núcleo (1.800), la caza (44) y la app (155), enteros.

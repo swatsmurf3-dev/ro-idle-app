@@ -72,6 +72,12 @@ object Registro {
     val progreso = roidle.nucleo.ProgresoDiario()
     /** Lo que cada personaje se pone según el mapa (v1.236; [roidle.nucleo.EquipoDelMapa.Memoria]). */
     val equipoDelMapa = roidle.nucleo.EquipoDelMapa.Memoria()
+    /** Lo que la app le quitó a cada uno para ponerle otra pieza (v1.356; [roidle.nucleo.RecienQuitadas]): no vuelve en 24 h. */
+    val recienQuitadas = roidle.nucleo.RecienQuitadas()
+
+    /** Hasta cuándo no se le vuelve a poner [o] a [nombre] porque la app se la quitó hace poco (v1.356); null = ya se puede. */
+    fun quitadaHasta(nombre: String, o: roidle.nucleo.EnMochila, mochila: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, nivel: Int): Long? =
+        recienQuitadas.hasta(nombre, o, mochila, build, nivel, datos, System.currentTimeMillis())
     private val guardadasCache = java.util.concurrent.ConcurrentHashMap<String, Triple<Int, Long, Set<Int>>>()
 
     /**
@@ -825,7 +831,11 @@ object Registro {
         val r = roidle.nucleo.EquipoDeBuild.revisar(x.build, nivel, clase, x.mochila, datos, calcularFuera = true)
         if (r != null) {
             val falta = r.lineas.firstOrNull { it.estado !in setOf(roidle.nucleo.EquipoDeBuild.Estado.PUESTO, roidle.nucleo.EquipoDeBuild.Estado.SE_QUEDA, roidle.nucleo.EquipoDeBuild.Estado.LO_DECIDE_EL_ARMA) }
-            l += "Equipo" to (r.titulo().substringAfter(": ") + (falta?.let { " · ${it.texto}" } ?: ""))
+            // Lo que la app le quitó hace poco para ponerle otra (v1.356) espera: se dice hasta cuándo.
+            val espera = falta?.takeIf { it.estado == roidle.nucleo.EquipoDeBuild.Estado.EN_MOCHILA }?.let { f -> x.mochila.firstOrNull { it.indice == f.indice && it.itemId == f.objeto } }
+                ?.let { quitadaHasta(nombre, it, x.mochila, x.build, nivel) }
+            l += "Equipo" to (r.titulo().substringAfter(": ") + (falta?.let { " · ${it.texto}" } ?: "") +
+                (espera?.let { " Espera hasta ${SimpleDateFormat("d/M HH:mm", Locale.ROOT).format(Date(it))}: la app se la quitó hace poco para ponerle otra, y no cambia de una a otra todo el día." } ?: ""))
             val cartas = r.cartas.filterNot { "ya está puesta" in it }
             l += "Cartas" to if (r.cartas.isEmpty()) "su build no pide cartas" else if (cartas.isEmpty()) "las de la fase, encajadas" else cartas.first()
             // Lo mejor de fuera de la build que rinde claramente más (v1.230), y si lo busca.

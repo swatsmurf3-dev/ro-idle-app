@@ -199,6 +199,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         var objetivoEn = 0L
         var objetivoNivel = 0
         @Volatile var calculandoObjetivo = false
+        /** Las piezas que busca lo de ahora (v1.356): cuando una le cae a su dueño, se vuelve a elegir. */
+        var piezasBuscadas: roidle.nucleo.PiezasBuscadas? = null
         /**
          * Las de su grupo con que se eligió lo de ahora (v1.294: llevando otro de tus grupos, lo del pase, las cartas y el equipo es de todas;
          * si cambian, se vuelve a elegir). Vacío: ella sola.
@@ -340,8 +342,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 Registro.runasCaidas.cargar(guardado("historial-combate").getString("runas",null))
                 Registro.progreso.cargar(guardado("historial-combate").getString("progreso",null))
                 Registro.equipoDelMapa.cargar(guardado("historial-combate").getString("mapas",null))
+                Registro.recienQuitadas.cargar(guardado("historial-combate").getString("quitadas",null))
                 runasGuardadas = Registro.runasCaidas.version
                 mapasGuardados = Registro.equipoDelMapa.version
+                quitadasGuardadas = Registro.recienQuitadas.version
                 if (ranurasExternas != null) {
                     require(liderExterno.isNotBlank()) { "Falta el nombre del líder en el navegador." }
                     arrancarAcompanantes(config)
@@ -507,6 +511,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 if (Registro.runasCaidas.version != runasGuardadas) historialSinGuardar = true
                 // Lo elegido por el mapa (v1.236), con el historial.
                 if (Registro.equipoDelMapa.version != mapasGuardados) historialSinGuardar = true
+                // Lo que la app le quitó a cada uno (v1.356), igual.
+                if (Registro.recienQuitadas.version != quitadasGuardadas) historialSinGuardar = true
                 if (historialSinGuardar && ahora - historialGuardadoEn >= 5 * 60_000L) guardarHistorial()
             } catch (e: Throwable) { Registro.anotar("Historial: ${e.message}") }
         }, 15, 15, TimeUnit.SECONDS)
@@ -731,17 +737,21 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /** La versión del registro de runas que ya se guardó (v1.223). */
     @Volatile private var runasGuardadas = 0
     @Volatile private var mapasGuardados = 0
+    @Volatile private var quitadasGuardadas = 0
 
     private fun guardarHistorial() {
         historialSinGuardar = false
         historialGuardadoEn = roidle.caza.Plataforma.ahora()
         val runas = Registro.runasCaidas.version
         val mapas = Registro.equipoDelMapa.version
+        val quitadas = Registro.recienQuitadas.version
         guardado("historial-combate").edit().putString("datos", Registro.historial.aTexto())
             .putString("progreso", Registro.progreso.aTexto()).putString("mapas", Registro.equipoDelMapa.aTexto())
+            .putString("quitadas", Registro.recienQuitadas.aTexto())
             .apply { if (runas != runasGuardadas) putString("runas", Registro.runasCaidas.aTexto()) }.apply()
         runasGuardadas = runas
         mapasGuardados = mapas
+        quitadasGuardadas = quitadas
     }
 
     /** El último error anotado de cada paso del reloj (quién|paso → texto, cuándo): la misma línea no se repite cada segundo. */
@@ -1978,7 +1988,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
     /**
      * Si lo suyo de ahora sigue (terminó lo del pase, le cayó la carta, apagaste el interruptor, murió dos veces ahí: si no,
-     * lo suelta) y, cada 15 min, al subir de nivel o sin nada elegido, pide elegir otra vez ([pedirObjetivo]). False con los tres interruptores
+     * lo suelta) y, cada 15 min, al subir de nivel, al caer una pieza que buscan (v1.356) o sin nada elegido, pide elegir otra vez ([pedirObjetivo]). False con los tres interruptores
      * apagados. Aparte de [cazarSuObjetivo] desde la v1.277: con su piloto cazando lo de relleno y sus cartas esperando, se sigue revisando.
      */
     private fun revisarSuObjetivo(c: Companero, ahora: Long): Boolean {
@@ -2023,6 +2033,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val niveles = todas.map { it.a.nivel?.toInt() ?: 0 }
         val nivel = if (niveles.any { it <= 0 }) 0 else if (enGrupo) niveles.sum() * 100 + niveles.size else niveles.first()
         if (!conEquipo && !conCartas && !conPase) { a.objetivoMotivo = ""; return false }
+        // Y en cuanto le cae a su dueño una de las piezas que buscan (v1.356): si no, seguían hasta 15 min con la que ya tiene.
+        if (!c.calculandoObjetivo) c.piezasBuscadas?.cayeron { q -> todas.firstOrNull { it.a.quien().equals(q, ignoreCase = true) }?.a?.mochila }
+            ?.takeIf { it.isNotEmpty() }?.let {
+                Registro.anotar("[${a.quien()}] Equipo: ${roidle.nucleo.PiezasBuscadas.texto(it)}")
+                c.piezasBuscadas = null; c.objetivoEn = 0L
+            }
         if (!c.calculandoObjetivo && nivel > 0 && (c.objetivoEn == 0L || nivel != c.objetivoNivel || ahora - c.objetivoEn >= 15 * 60_000L))
             if (enGrupo) pedirObjetivoDelGrupo(c, todas, nivel, ahora) else pedirObjetivo(c, nivel, ahora)
         return true
@@ -2139,6 +2155,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val a = c.a
         c.objetivo = null; c.objetivoEn = 0L; c.claveObjetivo = ""; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L
         c.contadosDelGrupo = roidle.nucleo.BonoDeDrop.Contados()
+        c.piezasBuscadas = null
         c.avanceDelPase.reiniciar()
         c.sesion.sinBonoDeDrop()
         a.mapaDeSuObjetivo = null; a.tipoDeSuObjetivo = ""; a.mobDeSuObjetivo = null; a.objetivoDelGrupo = false
@@ -2151,8 +2168,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      */
     private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val juicio: roidle.nucleo.Ignorados.Juicio? = null,
                                   val firma: String = "", val contados: roidle.nucleo.BonoDeDrop.Contados = roidle.nucleo.BonoDeDrop.Contados(),
-                                  /** Los de su grupo con que se eligió (v1.353, [buscanAhora]). */
-                                  val integrantes: List<String> = emptyList())
+                                  /** Con quiénes se eligió (él solo o los de su grupo), con lo que llevaban (v1.353, [buscanAhora]; v1.356). */
+                                  val integrantes: List<roidle.nucleo.PlanDeFarmeo.Integrante> = emptyList())
 
     /**
      * Pide la elección de lo suyo para [c] ([elegirObjetivo]): lo de él se lee aquí, en el hilo de las sesiones; la simulación corre aparte, en
@@ -2233,7 +2250,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, deArma = { paraSuArma }) { m, ignorar -> rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
         val o = e.objetivo
         val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
-        return ObjetivoElegido(e, juicio)
+        return ObjetivoElegido(e, juicio, integrantes = listOfNotNull(equipo?.integrante))
     }
 
     /** Lo del grupo que lleva una de tus cuentas para elegir qué caza (v1.294), leído en el hilo de las sesiones. */
@@ -2286,7 +2303,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val h = hilo ?: return
         c.calculandoObjetivo = true
         val pedido = Runnable {
-            val r = try { elegirObjetivoDelGrupo(g, actual, dejados, vetados, mejores, firma, contados, integrantes.map { it.nombre }) }
+            val r = try { elegirObjetivoDelGrupo(g, actual, dejados, vetados, mejores, firma, contados, integrantes) }
                 catch (e: Throwable) { ObjetivoElegido(roidle.nucleo.CazaPorSuCuenta.Eleccion(null, "No pude elegir qué cazar con su grupo (${e.javaClass.simpleName})."), firma = firma) }
             if (!alHilo(h) { c.calculandoObjetivo = false; if (c in companeros) aplicarObjetivo(c, r) }) c.calculandoObjetivo = false
         }
@@ -2300,7 +2317,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * ([mejores]), con la EXP de todas y el zeny a lo que valen en sus planes. Corre fuera del hilo de las sesiones: no toca la sesión.
      */
     private fun elegirObjetivoDelGrupo(g: ParaLoDelGrupo, actual: roidle.nucleo.CazaPorSuCuenta.Objetivo?, dejados: Set<Int>, vetados: Set<String>,
-                                       mejores: List<String>, firma: String, contados: roidle.nucleo.BonoDeDrop.Contados, quienes: List<String>): ObjetivoElegido {
+                                       mejores: List<String>, firma: String, contados: roidle.nucleo.BonoDeDrop.Contados, quienes: List<roidle.nucleo.PlanDeFarmeo.Integrante>): ObjetivoElegido {
         val d = Registro.datos; val cat = Registro.catalogo; val cal = Registro.calibracion
         fun rend(m: String, ignorar: Set<Int>) = roidle.nucleo.CazaEnGrupo.rendimiento(m, g.miembros, d, cat, g.expRepartida, cal, ignorar)
         fun valor(m: String, ignorar: Set<Int>): Double? = rend(m, ignorar)?.takeIf { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
@@ -2361,7 +2378,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         }
         c.objetivo = o
         c.contadosDelGrupo = r.contados
-        if (conGrupo && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) buscanAhora(r.integrantes, o.piezas.map { it.pieza })
+        val buscan = if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO) o.piezas.map { it.pieza } else null
+        c.piezasBuscadas = buscan?.let { roidle.nucleo.PiezasBuscadas(it, r.integrantes) }
+        if (conGrupo && buscan != null) buscanAhora(r.integrantes.map { it.nombre }, buscan)
         a.mapaDeSuObjetivo = o.mapa.mapa; a.tipoDeSuObjetivo = o.tipo.name; a.mobDeSuObjetivo = o.mob; a.objetivoDelGrupo = conGrupo
     }
 
@@ -3132,13 +3151,17 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val fijas = Registro.equipoDelMapa.fijas(nombre, mapa, mo)
         val p = roidle.nucleo.DeLaMochila.siguiente(build, nivel, clase, ponibles, Registro.datos, zeny,
             roidle.nucleo.DirectorDeEquipo.reservaReal(zeny, Autopiloto.reserva), roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada,
-            Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), fijas, ::reciente) ?: return
+            Autopiloto.planesEquipo[nombre]?.plan, roidle.nucleo.DirectorDeEquipo.firma(nombre, nivel, clase, build, "", mo), fijas, mapa,
+            // La que la app le quitó hace poco para ponerle otra no vuelve en 24 h (v1.356); el arma ya la miró el cálculo.
+            todaviaNo = { o -> (Registro.datos.objeto(o.itemId)?.equipo?.donde ?: 0) and 2 == 0 && Registro.quitadaHasta(nombre, o, mo, build, nivel) != null },
+            recientes = ::reciente) ?: return
         val k = "$nombre:${p.objeto}:${if (p.donde == 8 || p.donde == 128) p.donde else 0}"
         val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
         intentosDePonerse[k] = (n + 1) to ahora
         val o = Registro.datos.objeto(p.objeto)?.nombre ?: "objeto ${p.objeto}"
         Registro.anotar((if (a != null) "[${a.quien()}] " else "") + "Equipo: me pongo $o — ${p.texto.trimEnd('.')}.")
         Autopiloto.estadoProgresion = "Última acción: $nombre se puso $o (estaba en su mochila)."
+        if (!p.soloAqui) Registro.recienQuitadas.anotar(nombre, mo, p.donde, build, nivel, ahora)
         s.ponerse(p.indice, p.donde)
     }
 
@@ -4535,6 +4558,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /** Cuándo se eligió la salida por última vez ([FarmeoDeEquipo.tocaElegir]), quiénes contaron, y el último tic en su mapa (para su informe). */
     private var farmeoEvaluadoEn = 0L
     private var farmeoListos: Set<String> = emptySet()
+    /** Las piezas que busca la salida de ahora (v1.356): cuando una le cae a su dueño, se vuelve a elegir. */
+    private var farmeoBuscadas: roidle.nucleo.PiezasBuscadas? = null
     private var farmeoUltimoTic = 0L
 
     /** Encender, apagar o cambiar las opciones de «Farmear el equipo» (desde la pantalla): se vuelve a elegir ya. */
@@ -4672,7 +4697,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /**
      * La salida a farmear el equipo ([roidle.nucleo.PlanDeFarmeo]), sin límite de tiempo (v1.352): el mapa donde más piezas de la build les
      * caen a los que las necesitan, en grupo o cada uno en su zona (lo que elegiste; donde nadie aguanta solo, en grupo). Se vuelve a
-     * elegir cada 15 min (lo que ya cayó sale de la lista). El viaje y el filtro, los del farmeo de cartas ([cazarObjetivo]). True
+     * elegir cada 15 min y, desde la v1.356, en cuanto cae una de las que buscan (sale de la lista). El viaje y el filtro, los del farmeo de cartas ([cazarObjetivo]). True
      * mientras la salida manda.
      */
     private fun farmearEquipo(s: Sesion, comps: List<Companero>, yo: roidle.nucleo.Luchador, nivelMin: Int): Boolean {
@@ -4686,8 +4711,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         }
         farmeoUltimoTic = if (actual != null && FarmeoDeEquipo.enElMapa) ahora else 0L
         // La EXP de cada uno para el informe (v1.226), sumada en cada vuelta: la del juego vuelve a 0 al reconectar.
-        if (actual != null) FarmeoDeEquipo.seguimiento?.sumarExp(Autopiloto.fotosDelGrupo())
-        if (!FarmeoDeEquipo.tocaElegir(ahora - farmeoEvaluadoEn, farmeoListos) { Autopiloto.listosParaFarmear() }) {
+        val fotos = if (actual != null) Autopiloto.fotosDelGrupo() else emptyList()
+        if (actual != null) FarmeoDeEquipo.seguimiento?.sumarExp(fotos)
+        // Le cayó a su dueño una de las que buscan (v1.356): se elige otra vez, con los mismos que contaron (si uno está en la tienda, a su vuelta).
+        val cayeron = if (actual == null) emptyList() else farmeoBuscadas?.cayeron { q -> fotos.firstOrNull { it.quien.equals(q, ignoreCase = true) }?.mochila }
+            .orEmpty().takeIf { it.isNotEmpty() && Autopiloto.listosParaFarmear().containsAll(farmeoListos) }.orEmpty()
+        if (cayeron.isNotEmpty()) { Registro.anotar("Equipo: ${roidle.nucleo.PiezasBuscadas.texto(cayeron)}"); farmeoBuscadas = null }
+        if (cayeron.isEmpty() && !FarmeoDeEquipo.tocaElegir(ahora - farmeoEvaluadoEn, farmeoListos) { Autopiloto.listosParaFarmear() }) {
             if (actual == null) return false
             seguirSalida(s, comps, actual)
             return true
@@ -4715,13 +4745,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             Registro.anotar("Equipo: por qué esas piezas — ${roidle.nucleo.PlanDeFarmeo.porQue(salida.aportes)}.")
         }
         // El informe (v1.226): uno por mapa (al cambiar de mapa se cierra el de antes) y, desde la v1.352, cada 24 h si sigue en el mismo; cómo estaba cada uno al salir y lo que busca, que
-        // suma lo de cada elección (cada 15 min sale de la lista lo que ya cayó).
+        // suma lo de cada elección (lo que ya cayó sale de la lista).
         if (FarmeoDeEquipo.seguimiento.let { it == null || it.mapa != salida.mapa || ahora - it.desde >= FarmeoDeEquipo.INFORME_CADA_MS }) {
             cerrarInforme()
             FarmeoDeEquipo.seguimiento = FarmeoDeEquipo.Seguimiento(salida.mapa, ahora, Autopiloto.fotosDelGrupo(), expHoraDelGrupo())
         }
         FarmeoDeEquipo.seguimiento?.buscar(salida.aportes.map { it.pieza })
         buscanAhora(delGrupo?.second.orEmpty().map { it.nombre }, salida.aportes.map { it.pieza })
+        farmeoBuscadas = roidle.nucleo.PiezasBuscadas(salida.aportes.map { it.pieza }, delGrupo?.second.orEmpty())
         FarmeoDeEquipo.salida = salida
         FarmeoDeEquipo.contados = roidle.nucleo.BonoDeDrop.contados(delGrupo?.second.orEmpty())
         companeros.forEach { it.configurarPronto = true }
@@ -5068,7 +5099,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 Autopiloto.anotarIntento(plan.personaje, plan.objeto.id, plan.ponerEn, ahora)
                 Autopiloto.estadoProgresion = "Última acción: equipar a ${plan.personaje} — ${plan.razon}."
                 Registro.anotar("Progresión [${plan.personaje}]: solicito equipar ${plan.razon}; pendiente respuesta del servidor.")
-                ss.ponerse(indice,plan.ponerEn.takeIf { it != 0 } ?: e.donde)
+                val ranuras = plan.ponerEn.takeIf { it != 0 } ?: e.donde
+                if (plan.soloEn.isBlank()) Registro.recienQuitadas.anotar(plan.personaje, mo, ranuras, build, nivel, ahora)
+                ss.ponerse(indice,ranuras)
                 // La siguiente pieza de la mochila (si hay) en 45 s, sin esperar la vuelta de 3 min del autopiloto.
                 hilo?.schedule({ try { revisarAutopiloto() } catch (x: Exception) { Registro.anotar("Autopiloto: ${x.message}") } }, 45, TimeUnit.SECONDS)
                 return true

@@ -797,6 +797,15 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Queda por mirar: la EXP por hora calculada del grupo sale bastante más baja que la real (1,24 M contra 2,25 M).
 
   Detalle en `ESPECIFICACION.md`, sección v1.355.
+- ✓ v1.356 · **La pieza que ya cayó, «Solo la build» y el arco equivocado** (pedidos del 25-dic):
+  - «el manto de vali ya le cayó a GrinSluner desde hace rato y siguen cazando buscando ese item»: qué buscar se elegía solo cada 15 minutos; ahora, en cuanto la pieza le cae a su
+    dueño, en el grupo del autopiloto y en los que llevan lo suyo.
+  - «se siguen poniendo y cambiando equipamiento apesar de tener seleccionado solo build»: la opción manda también en lo que se pone, y lo que la app quita no vuelve en 24 horas.
+  - «Se acaba de equipar esto..» (un Arco +5 en lugar del Arco del Edén III): el cálculo ya no cuenta a los monstruos que no puede herir, y un arma se cambia por lo que rinde en sus
+    mapas, no solo en el de ahora.
+  - Los tres números de Límites, explicados en su pantalla.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.356.
 
 ---
 

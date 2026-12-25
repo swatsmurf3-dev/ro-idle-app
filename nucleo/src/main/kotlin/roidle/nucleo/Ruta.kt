@@ -195,18 +195,29 @@ object CazaEnGrupo {
                     /** Los monstruos que el bot no ataca (los que ignoras en BOT). */
                     evitar: Set<Int> = emptySet()): Resultado? {
         if (miembros.isEmpty()) return null
-        val solos = miembros.map { m -> m to (MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, habilidades = m.habilidades.takeIf { m.ataca }, spMax = m.spMax) ?: return null) }
+        fun solo(m: Miembro, saltarInmunes: Boolean) = MotorDeCaza.rendimiento(mapa, m.yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion,
+            habilidades = m.habilidades.takeIf { m.ataca }, spMax = m.spMax, saltarInmunes = saltarInmunes)
+        val solos = miembros.map { m -> m to (solo(m, false) ?: return null) }
         val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
         val lider = solos.first().second
         val porId = solos.map { (m, r) -> m to r.peleas.associateBy { it.monstruo.id } }
         val ids = lider.peleas.map { it.monstruo.id }
+        // Los que ninguno de los que pegan puede herir (v1.356, [MotorDeCaza.hiere]): el bot busca otro. Uno que hiere alguien del grupo sí se mata.
+        datos.combate?.let { t ->
+            val nadie = lider.peleas.map { it.monstruo }.filter { mo -> miembros.none { it.ataca && MotorDeCaza.hiere(it.yo, mo, it.habilidades, it.spMax, t) } }
+            if (nadie.isNotEmpty() && nadie.size < ids.size && miembros.any { it.ataca })
+                return rendimiento(mapa, miembros, datos, catalogo, expRepartida, calibracion, evitar + nadie.map { it.id })
+        }
         val pesos = ids.map { (cuantos[it] ?: 1).toDouble() }
         val total = pesos.sum().coerceAtLeast(1.0)
         // Lo que tarda en encontrar al siguiente (lo del líder: su ciclo menos sus peleas). Su ciclo es el de una pelea: con una de área,
         // cada pelea da varios abates (v1.188; antes se restaba la pelea entera del tiempo de un abate y la búsqueda quedaba en 0,5 s).
-        // Sin la espera de la Guarida (v1.238): esa va aparte, abajo.
-        val busqueda = max(0.5, (lider.segPorAbate - lider.segEspera) * lider.abatesPorPelea -
-            ids.indices.sumOf { i -> (porId[0].second[ids[i]]?.segundos ?: 0.0) * pesos[i] } / total * MotorDeCaza.ELITE_PROMEDIO)
+        // Sin la espera de la Guarida (v1.238): esa va aparte, abajo. Sin los que él no hiere (v1.356): los mata otro, y con la pelea de él, que no
+        // termina, la búsqueda salía de horas.
+        val delLider = solo(miembros.first(), true) ?: lider
+        val pesosLider = delLider.peleas.map { (cuantos[it.monstruo.id] ?: 1).toDouble() }
+        val busqueda = max(0.5, (delLider.segPorAbate - delLider.segEspera) * delLider.abatesPorPelea -
+            delLider.peleas.indices.sumOf { i -> delLider.peleas[i].segundos * pesosLider[i] } / pesosLider.sum().coerceAtLeast(1.0) * MotorDeCaza.ELITE_PROMEDIO)
         // En una pelea de área te pegan varios a la vez (hasta 3), los de la pelea en que se usa: lo mismo que en el cálculo de uno solo.
         val atacantesArea = solos.filter { it.second.abatesPorPelea > 1.0001 }.maxOfOrNull { it.second.estrategia?.atacantesEnArea ?: 1.0 } ?: 1.0
         val niveles = miembros.map { it.yo.nivel }

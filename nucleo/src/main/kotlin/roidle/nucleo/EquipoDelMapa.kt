@@ -65,11 +65,12 @@ object EquipoDelMapa {
     /**
      * Las piezas de la mochila que se pueden probar: sin poner, sanas, una por cantidad, de las ranuras de siempre (sin armas, munición ni
      * visuales), que su clase y su nivel pueden usar. Como mucho [MAXIMO_CANDIDATAS]: primero las que tienen cartas y después las que más
-     * valen (con su refino, sus runas y sus cartas).
+     * valen (con su refino, sus runas y sus cartas). [solo] (v1.356): con «Solo la build», las piezas de su build ([EquipoDeBuild.deAhoraEnAdelante]);
+     * null = todas.
      */
-    fun candidatas(mochila: List<EnMochila>, datos: DatosDelJuego, clase: String?, nivel: Int): List<EnMochila> =
+    fun candidatas(mochila: List<EnMochila>, datos: DatosDelJuego, clase: String?, nivel: Int, solo: Set<Int>? = null): List<EnMochila> =
         mochila.filter { o ->
-            if (o.equipado || o.danada || o.cantidad != 1) return@filter false
+            if (o.equipado || o.danada || o.cantidad != 1 || solo != null && o.itemId !in solo) return@filter false
             val e = datos.objeto(o.itemId)?.equipo ?: return@filter false
             e.grupo == "Armor" && e.donde != 0 && e.donde and 0x3FF.inv() == 0 && e.donde and 2 == 0 && e.donde != Municion.RANURA &&
                 e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel)

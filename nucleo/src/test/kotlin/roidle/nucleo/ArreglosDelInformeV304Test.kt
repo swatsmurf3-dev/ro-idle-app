@@ -72,7 +72,7 @@ class ArreglosDelInformeV304Test {
         // cálculo caía a 600 por hora.
         val cazador = luchador("Hunter", 75, Atributos(1, 80, 10, 20, 70, 1), arco)
         val habilidades = listOf(d.habilidad(46, 10, "Disparo Doble")!!, d.habilidad(47, 10, "Lluvia de Flechas")!!)
-        val r = assertNotNull(MotorDeCaza.rendimiento("gl_sew01", cazador, d, null, habilidades = habilidades, spMax = 600))
+        val r = assertNotNull(MotorDeCaza.rendimiento("gl_sew01", cazador, d, null, habilidades = habilidades, spMax = 600, saltarInmunes = false))
         assertTrue(r.estrategia?.usarHabilidades == true, r.estrategia.toString())
         assertTrue(r.peleas.all { it.usos.isFinite() && it.basicos.isFinite() }, r.peleas.map { it.monstruo.nombre to it.usos }.toString())
         val fantasma = r.peleas.first { it.monstruo.nombre == "Whisper" }
@@ -80,6 +80,11 @@ class ArreglosDelInformeV304Test {
         assertEquals(fantasma.golpes, fantasma.basicos)
         val tiros = Municion.tirosHora(r, "Bow")
         assertTrue(tiros.isFinite() && tiros > 0, tiros.toString())
+        // Desde la v1.356, cazando solo, el bot lo deja y busca otro (sin flecha con elemento no le hace nada): la cuenta ya no se para con él.
+        val solo = assertNotNull(MotorDeCaza.rendimiento("gl_sew01", cazador, d, null, habilidades = habilidades, spMax = 600))
+        assertTrue(solo.peleas.isNotEmpty() && solo.peleas.none { it.monstruo.nombre == "Whisper" })
+        assertTrue(solo.notas.any { "No le haces daño a Whisper con lo que llevas: el bot busca otro." in it }, solo.notas.toString())
+        assertTrue(solo.expHora > r.expHora)
         // En ningún mapa sale NaN.
         val sinNumero = d.mapas.keys.filter { m ->
             MotorDeCaza.rendimiento(m, cazador, d, null, habilidades = habilidades, spMax = 600)?.let { !Municion.tirosHora(it, "Bow").isFinite() } == true

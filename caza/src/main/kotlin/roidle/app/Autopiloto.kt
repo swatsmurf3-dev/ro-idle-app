@@ -43,9 +43,11 @@ object Autopiloto {
     @Volatile var progresionEquipo = true
     /**
      * «Lo que rinda más» (v1.230; la opción de «Comprar y refinar equipo»): también compra y farmea lo de fuera de la build que rinde
-     * claramente más que lo que la build le da en esa ranura ([roidle.nucleo.EquipoDeBuild.revisar]); false = «Solo la build».
+     * claramente más que lo que la build le da en esa ranura ([roidle.nucleo.EquipoDeBuild.revisar]); false = «Solo la build», que desde la v1.356
+     * también manda en lo que se pone de la mochila ([roidle.nucleo.EquipoDeBuild.soloLaBuild]).
      */
     @Volatile var fueraDeLaBuild = true
+        set(v) { field = v; roidle.nucleo.EquipoDeBuild.soloLaBuild = !v }
     /**
      * «Todo por igual» (v1.233; la segunda opción de «Comprar y refinar equipo»): el refino arriesgado sin turno, como antes. false = primero
      * el arma y lo definitivo de su build ([roidle.nucleo.EquipoDeBuild.refinoPrimero]).
@@ -285,7 +287,7 @@ object Autopiloto {
      * que rinde más en los otros dos mapas donde más caza ([roidle.nucleo.ProgresoDiario.mapasFrecuentes]): eso se guarda para cuando vuelva
      * (no se vende mientras quepa en el peso).
      */
-    private fun elegirPorMapa(nombre: String, yo: roidle.nucleo.Luchador, clase: String?, mochila: List<roidle.nucleo.EnMochila>, mapa: String,
+    private fun elegirPorMapa(nombre: String, yo: roidle.nucleo.Luchador, clase: String?, build: roidle.nucleo.Build?, mochila: List<roidle.nucleo.EnMochila>, mapa: String,
                               misiones: roidle.nucleo.ListaDeMisiones?, evitar: Set<Int>, pocion: roidle.nucleo.Pocion, cal: Double,
                               hab: List<roidle.nucleo.HabilidadOfensiva>?, spMax: Int, recibeGolpes: Boolean) {
         if (nombre.isBlank()) return
@@ -293,7 +295,9 @@ object Autopiloto {
         val cat = Registro.catalogo
         val ahora = System.currentTimeMillis()
         val sueltos = mochila.filter { !it.equipado }.groupBy { it.itemId }.mapValues { (_, l) -> l.sumOf { it.cantidad } }
-        val candidatas = roidle.nucleo.EquipoDelMapa.candidatas(mochila, d, clase, yo.nivel)
+        // Con «Solo la build» (v1.356), solo entre las piezas de su build.
+        val candidatas = roidle.nucleo.EquipoDelMapa.candidatas(mochila, d, clase, yo.nivel,
+                build?.takeIf { !fueraDeLaBuild }?.let { roidle.nucleo.EquipoDeBuild.deAhoraEnAdelante(it, yo.nivel) })
             .filter { (sueltos[it.itemId] ?: 0) > Registro.pedidoPorMisiones(it.itemId, misiones) }
         val aqui = mapa.substringBefore('@').removeSuffix(".gat")
         val e = roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, aqui, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas,
@@ -954,9 +958,10 @@ object Autopiloto {
             aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
             recibeGolpes = true, atacantes = 1, guardarPesos = true,
             fueraDeLaBuild = fueraDeLaBuild, nivelCurar = a.skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0, necesidadDeCura = null,
-            refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre))
+            refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
+            recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null })
         if (a.esApoyoPuro()) equipoDelMapa.remove(a.nombre)
-        else elegirPorMapa(a.nombre, la, clasePropia, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), true)
+        else elegirPorMapa(a.nombre, la, clasePropia, a.build, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), true)
     }
 
     private fun calcularYa() {
@@ -1251,7 +1256,7 @@ object Autopiloto {
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
                 recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
                 nivelCurar = curarDe(Registro.skills), necesidadDeCura = necesidad(perfilPrincipal(yo).nombre, curarDe(Registro.skills), mapa),
-                ganancias = gananciasDelPlan(nombre))
+                ganancias = gananciasDelPlan(nombre), recienQuitada = { o -> Registro.quitadaHasta(nombre, o, Registro.mochila, build, yo.nivel) != null })
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
@@ -1261,19 +1266,20 @@ object Autopiloto {
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
                     recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes, guardarPesos = true,
                     fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
-                    refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre))
+                    refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
+                    recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null })
             }
             // El equipo según el mapa (v1.236): lo de la mochila que en su mapa rinde más que lo puesto (lo pone el servicio). El que solo
             // apoya no (el motor no mide sus curas).
             if (cfg != null && Registro.bot?.ligado == true && roles[nombre]?.rol != roidle.nucleo.Rol.APOYO)
-                elegirPorMapa(nombre, yo, claseEq, Registro.mochila, mapa, Registro.misiones, evitar, pocion, cal, Registro.habilidadesConfiguradas(),
+                elegirPorMapa(nombre, yo, claseEq, build, Registro.mochila, mapa, Registro.misiones, evitar, pocion, cal, Registro.habilidadesConfiguradas(),
                     Registro.spMax(), recibeGolpes(nombre))
             else equipoDelMapa.remove(nombre)
             for ((a,_,la) in comps) {
                 if (a.config == null || a.botLigado != true || a.esApoyoPuro()) { equipoDelMapa.remove(a.nombre); continue }
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
-                elegirPorMapa(a.nombre, la, roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.mochila, a.mapa, a.misiones,
+                elegirPorMapa(a.nombre, la, roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build, a.mochila, a.mapa, a.misiones,
                     roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
             }
             // Quien juega por su cuenta (v1.269), el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba de clase) y todos sin el

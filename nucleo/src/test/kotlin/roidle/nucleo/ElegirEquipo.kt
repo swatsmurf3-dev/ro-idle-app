@@ -12,7 +12,7 @@ import kotlin.math.ln
  * `elegir <candidatos> <salida> <parte> <partes>`: el segundo filtro. Lo que midió el motor pasa por la medida de la app
  * ([BuildsQueVanJuntas.tramos]: la EXP por hora en cada tramo de niveles, cazando donde mejor le va; cuenta también qué mapas aguanta y las
  * cartas de la guía). En cada ranura queda delante la que mejor sale (con menos de [CASI] de diferencia, la del motor), y si con todo
- * sale peor que la guía, no entra nada.
+ * sale peor que la guía, no entra nada (o solo lo de uno de los dos niveles, si con eso no pierde: v1.356).
  * La salida: `{"build": [[nivel, ranura, [ids], porqué], …]}`.
  */
 object ElegirEquipo {
@@ -117,6 +117,11 @@ object ElegirEquipo {
             mejor.indices.joinToString(" ") { i -> "%.0f/%.0f".format(mejor[i].expHora / 1000, guia[i].expHora / 1000) },
             filas.indices.filter { ahora[it]?.objetos != filas[it].pieza.objetos }.joinToString { i ->
                 "${filas[i].pieza.nivel} ${filas[i].pieza.ranura.clave}: ${d.objeto(filas[i].pieza.objetos.first())?.nombre} → ${ahora[i]?.objetos?.first()?.let { d.objeto(it)?.nombre } ?: "guía"}" }))
-        return if (ventaja(mejor, guia) > -EMPATE) fin else emptyList()
+        if (ventaja(mejor, guia) > -EMPATE) return fin
+        // Con todo sale peor que la guía: queda lo de un solo nivel, si por separado no pierde (v1.356: al Monje de combos un tramo bajo le quitaba
+        // también lo de su último tramo, que gana).
+        return filas.indices.groupBy { filas[it].pieza.nivel }.values.map { g -> g.mapNotNull { ahora[it] } }.filter { it.isNotEmpty() && it.size < fin.size }
+            .map { it to ventaja(medir(b, it, desde, d), guia) }.filter { it.second > -EMPATE }.maxByOrNull { it.second }?.first.orEmpty()
+            .also { println("%-24s por niveles: %s".format(b.id, it.joinToString { p -> "${p.nivel} ${p.ranura.clave}" }.ifBlank { "nada" })) }
     }
 }

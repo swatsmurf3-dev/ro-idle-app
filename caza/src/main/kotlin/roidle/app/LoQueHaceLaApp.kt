@@ -119,7 +119,10 @@ object LoQueHaceLaApp {
         "El refino arriesgado va primero al arma y a lo que su build deja hasta el final (lo que cambia en una fase siguiente, después); " +
         "con «Refino: todo por igual», a la pieza de menor refino. " +
         "Con «Lo que rinda más» también compra en la plaza y farmea lo de fuera de la build que rinde claramente más (un punto de DEF o el " +
-        "10 % más que lo de la build en esa ranura, con lo que vale cada bono para él medido con el motor); con «Solo la build», solo lo suyo. " +
+        "10 % más que lo de la build en esa ranura, con lo que vale cada bono para él medido con el motor); con «Solo la build», se pone, compra y " +
+        "farmea solo lo suyo: lo de fuera que ya tenga va solo en un lugar vacío, y lo del Edén mientras ahí no lleve nada de la build (el arma del " +
+        "Edén, si rinde más). Una pieza que quitó para ponerle otra no vuelve en 24 horas, y un arma se cambia por lo que rinde en los mapas de su " +
+        "nivel, no solo en el de ahora. " +
         "Reserva por cuenta: la mayor entre la reserva configurada (Límites ›) y el 25 % del saldo. Va con cualquier modo. Apagado, no " +
         "compra, no refina, no encaja ni se pone nada solo."
 

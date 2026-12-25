@@ -1565,7 +1565,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // y lo definitivo, o todo por igual.
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
             // v1.258: con su título arriba y textos cortos (cabían cortados en medio control: «Refino: el arma y lo defin…»).
-            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0, "Qué compra y farmea"),
+            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0, "Qué se pone, compra y farmea"),
                 OpcionesDeParte(listOf("El arma primero", "Todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0, "Refino arriesgado (arriba del nivel seguro)"))),
         ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
@@ -1795,10 +1795,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             Autopiloto.fueraDeLaBuild = opcion == 1
             Preferencias.guardarAutopiloto(act)
             refrescarYa()
-            return if (opcion == 1) "Lo que rinda más: también compra en la plaza de Prontera y farmea lo de fuera de la build que rinde claramente " +
+            return if (opcion == 1) "Lo que rinda más: también se pone, compra en la plaza de Prontera y farmea lo de fuera de la build que rinde claramente " +
                 "más que lo de la build en esa ranura (con lo que vale cada bono para él medido con el motor; si es una compra, el cálculo de EXP por " +
                 "hora en su mapa no la tiene que ver peor). Con lo que rinde casi igual, va lo de la build."
-                else "Solo la build: compra y farmea solo las piezas de su build. Lo de fuera de la build que ya tenga y rinda más se lo sigue poniendo."
+                else "Solo la build: se pone, compra y farmea solo las piezas de su build. Lo de fuera que ya tenga solo va en un lugar vacío; lo del " +
+                    "Edén, además, mientras ahí no lleve nada de la build (el arma del Edén, si rinde más). Lo que lleva puesto se queda hasta tener " +
+                    "algo de la build que rinda igual o más."
         }
         if (clave != "farmeo" || fila != 0) return null
         Preferencias.guardarFarmeoSolo(act, opcion == 1)
