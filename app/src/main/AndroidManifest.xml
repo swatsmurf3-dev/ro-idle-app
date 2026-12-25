@@ -48,6 +48,15 @@
             android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" />
 
+        <!-- «Ver en vivo» (v1.348): el juego oficial para mirar a un personaje que la app sigue llevando (la página no se conecta). -->
+        <activity
+            android:name=".EnVivoActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode" />
+
         <service
             android:name=".ServicioCaza"
             android:exported="false"

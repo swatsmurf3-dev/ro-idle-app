@@ -129,6 +129,12 @@ class CrearCuentaActivity : Activity() {
                 if (request.isForMainFrame && !terminada)
                     mostrar("No se pudo abrir la página del juego (${error.description}). Revisa la conexión y vuelve a tocar «Crear la cuenta en el juego».")
             }
+
+            // v1.348: sin atenderlo, Android cierra la app entera, con la caza ([MotorDePaginas]).
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                manejador.removeCallbacks(mirar)
+                return MotorDePaginas.seCerro(this@CrearCuentaActivity, view, "Crear cuenta", MOTOR_CAIDO)
+            }
         }
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(if (cuenta != null) URL_ES else URL)
         if (cuenta != null) manejador.postDelayed(mirar, 600)
@@ -204,6 +210,7 @@ class CrearCuentaActivity : Activity() {
     }
 
     companion object {
+        const val MOTOR_CAIDO = "La página del juego se cerró sola (al teléfono le faltó memoria, o falló). Vuelve a tocar «Crear la cuenta en el juego»."
         /** La página de registro del juego (la misma que abre el juego en «Criar conta»). */
         const val URL = "https://roclassicidle.com.br/#cadastro"
         /** La misma, en español (sus textos: «Registrarme», «Confirma que eres humano»). */

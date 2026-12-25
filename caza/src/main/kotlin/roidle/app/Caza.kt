@@ -7,7 +7,9 @@ import roidle.caza.RedOkHttp
 import roidle.nucleo.ConfigDelJuego
 import roidle.nucleo.ConfigServidor
 import roidle.nucleo.EditarConfig
+import roidle.nucleo.EnVivo
 import roidle.nucleo.Evento
+import roidle.nucleo.Mirada
 import roidle.nucleo.Paso
 import roidle.nucleo.Sesion
 import roidle.nucleo.SubidaDeTorre
@@ -413,6 +415,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         h.execute {
             if (hilo !== h) return@execute
             Registro.anotar("Tus grupos: cambió quién lleva tu primer grupo; reconecto las cuentas para que cada una tome su lugar.")
+            mirada?.let { m -> mirada = null; m.terminar("La app está reconectando tus cuentas para reacomodar tus grupos. Ábrelo de nuevo en unos segundos.") }
             if (historialSinGuardar) try { guardarHistorial() } catch (e: Exception) { }
             detenerAcompanantes("Reacomodo tus grupos.")
             val s = sesion
@@ -646,7 +649,53 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 paso("soltar la pausa") { soltarPausaSiCaza(s, Registro.nombrePersonaje, Registro.bot?.ligado == true) }
                 if (!paseEnCurso) paso("devolver lo evitado por el pase") { devolverEvitadosDelPase(s) }
             }
+            paso("ver en vivo") { atenderMirada() }
         }, 1, 1, TimeUnit.SECONDS)
+    }
+
+    // ── Ver en vivo (v1.348) ────────────────────────────────────────────────────────────────────
+    // La pantalla del juego mira la conexión de un personaje por un espejo ([roidle.nucleo.Espejo]): la conexión sigue siendo de la app,
+    // la caza no cambia y de la pantalla al servidor no pasa nada.
+
+    /** La pantalla «Ver en vivo» abierta (una a la vez) y a quién mira. */
+    @Volatile private var mirada: Mirada? = null
+
+    /** Empieza a mirar al personaje de [ranura] (-1 = el del lugar 0). Si ya miraba otra pantalla, esa se cierra. */
+    private fun mirar(ranura: Int, pantalla: EnVivo.Pantalla) {
+        mirada?.let { m ->
+            if (m.pantalla === pantalla && m.ranura == ranura) return
+            if (m.pantalla === pantalla) m.soltar() else m.terminar("Abriste «Ver en vivo» con otro personaje.")
+        }
+        mirada = Mirada(ranura, pantalla, TablaDeTamanos.delRecurso())
+        Registro.anotar("Ver en vivo: miras a ${deLaMirada(ranura).second.ifBlank { "tu personaje" }}. La app sigue llevándolo; la pantalla del juego solo muestra.")
+        atenderMirada()
+    }
+
+    private fun dejarDeMirar(pantalla: EnVivo.Pantalla) {
+        val m = mirada?.takeIf { it.pantalla === pantalla } ?: return
+        m.soltar()
+        mirada = null
+        Registro.anotar("Ver en vivo: cerraste la pantalla del juego. La caza sigue igual.")
+    }
+
+    /** La sesión que hoy lleva al personaje de [ranura], su nombre y si la app lo soltó (a mano, o el líder va en el navegador). */
+    private fun deLaMirada(ranura: Int): Triple<Sesion?, String, Boolean> =
+        if (ranura < 0) Triple(sesion?.takeIf { ranurasExternas == null }, nombrePrincipal.ifBlank { Registro.nombrePersonaje }.trim(), aMano.principal.isNotBlank() || ranurasExternas != null)
+        else companeros.firstOrNull { it.a.ranura == ranura }.let { c ->
+            Triple(c?.sesion, (c?.a?.nombre ?: Credenciales.leerAcompanante(this, ranura).personaje).trim(), ranura in aMano.acompanantes)
+        }
+
+    /** Cada segundo y con cada aviso de la página: el espejo en la sesión de ahora, la reentrada si la pantalla la espera y en qué va. */
+    private fun atenderMirada() {
+        val m = mirada ?: return
+        val (s, nombre, soltado) = deLaMirada(m.ranura)
+        val sigue = try { m.atender(s, nombre, soltado) { Registro.anotar(it) } } catch (e: Exception) {
+            // Un error aquí no debe tocar la caza: se deja de mirar y se dice.
+            Registro.anotar("Ver en vivo: falló (${e.javaClass.simpleName} · ${e.message}); dejo de mirar y la caza sigue.")
+            m.terminar("Ver en vivo falló: ${e.javaClass.simpleName}. La caza sigue igual; el detalle queda en la bitácora.")
+            false
+        }
+        if (!sigue && mirada === m) mirada = null
     }
 
     /** La principal con que ya se miró el mapa fijado guardado (v1.274; una vez por principal y conexión). */
@@ -7543,6 +7592,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val h = hilo
         sesion = null
         hilo = null
+        // «Ver en vivo» (v1.348): sin la caza no hay conexión que mirar.
+        mirada?.let { m -> mirada = null; m.terminar("La app se detuvo" + (motivo?.let { ": ${it.trimEnd('.')}" } ?: "") + ".") }
         // Lo que queda de un servicio anterior (su hilo termina tras arrancar uno nuevo) no toca el estado del de ahora (v1.211).
         val actual = instancia === this || instancia == null
         if (actual) { Registro.faltanEnGrupo = emptyList(); Registro.grupoSinArmar = "" }
@@ -7898,6 +7949,34 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         /** Quién se juega a mano en el navegador ahora (con el servicio parado, lo guardado). */
         fun aMano(c: Almacenes): Preferencias.AMano = instancia?.aMano ?: Preferencias.aMano(c)
+
+        /**
+         * Desde la pantalla «Ver en vivo» (v1.348): empezar a mirar al personaje de [ranura] (-1 = el del lugar 0). false = la caza no
+         * está corriendo. Lo que pase después llega a [pantalla] en el hilo de las sesiones.
+         */
+        fun mirar(ranura: Int, pantalla: EnVivo.Pantalla): Boolean = enServicio { i -> i.mirar(ranura, pantalla) }
+        /** Desde la pantalla «Ver en vivo»: se cerró. */
+        fun dejarDeMirar(pantalla: EnVivo.Pantalla): Boolean = enServicio { i -> i.dejarDeMirar(pantalla) }
+        /**
+         * Desde la pantalla «Ver en vivo»: algo que hizo la página (abrió, mandó o cerró un canal; se cargó de nuevo), para el espejo de
+         * [pantalla], en el hilo de las sesiones. Nada de eso llega al servidor.
+         */
+        fun deLaPagina(pantalla: EnVivo.Pantalla, f: (roidle.nucleo.Espejo) -> Unit): Boolean = enServicio { i ->
+            i.mirada?.takeIf { it.pantalla === pantalla }?.let { f(it.espejo); i.atenderMirada() }
+        }
+        /** Si la app lleva ahora al personaje de [ranura] (-1 = el del lugar 0): se le puede ofrecer «Ver en vivo». */
+        fun loLlevaLaApp(ranura: Int): Boolean = try {
+            val i = instancia
+            val s = if (ranura < 0) i?.sesion?.takeIf { i.ranurasExternas == null } else i?.companeros?.firstOrNull { it.a.ranura == ranura }?.sesion
+            i?.hilo != null && s != null && s.paso != Paso.DETENIDO
+        } catch (e: Exception) { false }
+        /** En qué va el espejo de «Ver en vivo» (para el diagnóstico); null si no hay nadie mirando. */
+        fun estadoEnVivo(): String? = try {
+            instancia?.mirada?.let { m ->
+                "mira a ${if (m.ranura < 0) "la cuenta 1" else "la cuenta ${m.ranura + 2}"} · ${m.espejo.resumen()}" +
+                    m.pantalla.diagnostico().let { if (it.isEmpty()) "" else " · la página: $it" }
+            }
+        } catch (e: Exception) { null }
 
         /** Desde la pantalla: soltar a la principal para jugarla a mano. */
         fun soltarPrincipal(): Boolean = enServicio { i -> if (i.sesion != null) i.soltarPrincipal() }

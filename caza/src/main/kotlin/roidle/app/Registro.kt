@@ -1688,6 +1688,7 @@ object Registro {
                 a.config?.let { appendLine("Config: $it") }
             }
         }
+        Caza.estadoEnVivo()?.let { appendLine("Ver en vivo: $it") }
         appendLine("Historial local: ${historial.cantidad()} ventanas guardadas")
         historial.resumen(nombrePersonaje).take(5).forEach { appendLine("  $it") }
         appendLine("Armas reconocidas: ${datos.armasReconocidas} · ${datos.armasDeReferencia} de referencia externa (no confirmadas para compra/drop)")

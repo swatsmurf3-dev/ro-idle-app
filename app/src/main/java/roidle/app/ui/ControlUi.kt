@@ -165,6 +165,8 @@ interface ControlUi {
     fun conectarConLiderEnNavegador(): String?
     fun desconectar(): String?
     fun jugarAMano(clave: String): String?
+    /** «Ver en vivo» (v1.348): abre el juego para mirar a [clave] mientras la app lo sigue llevando. */
+    fun verEnVivo(clave: String): String? = null
     fun volverAlAutomatico(ranura: Int?): String?
     fun agregarCuenta(): String?
     fun cargarPerfil(id: String): String?
