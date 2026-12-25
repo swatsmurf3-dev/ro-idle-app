@@ -14905,6 +14905,48 @@ La lista no cambió en esta versión. Con el equipo del informe, lo que la app b
   `PiezasEmpezadasV353Test` y, en la caza, `EsperaYGrupoV357Test`.
 - El núcleo (1.824) y la caza (58), enteros.
 
+## La 1.2.7: las piezas con runas que el NPC ya no compra (v1.363, 25-dic-2026)
+
+Adaptación del 25-dic-2026 (Angel: «Revisa si hay actualización»), con el cliente bajado directo a las 16:47 UTC (2.0.0-20261225115505, wiki
+39932b2c66, motor contenido 289, código e3cd16511e, nota de parche 1.2.7): la copia de la rama `cliente-del-juego` todavía era la de la 1.2.6.
+Hasta la v1.362 las usa el PR #22.
+
+### Qué cambió en el juego (1.2.7)
+
+- **NPC**: el equipo con runa Legendaria o con 4 runas ya no se le vende, salvo que lo apagues en la lista «Nunca vender» de la mochila. Lo
+  vendido se puede recomprar durante 24 horas.
+- **Bot**: «Solo contraataca» (no busca al monstruo, pero responde si lo ataca); en «Solo apoyo», dónde se queda: «Seguir a alguien» o
+  «Quedarse lejos», a hasta 9 casillas.
+- **Codex**: «Reiniciar puntos», por 350 millones de zeny o 100 RO Cash.
+- **Navidad**: Cartas de Papá Noel (una de tres; 25 Campanas por acierto, 3 al día), el Árbol de Lutie y 3 objetos más en la Colección. El
+  Contrato del día paga 275 Campanas (eran 350).
+- El motor calcula lo mismo: solo cambia que la Cajita Noche de Paz es una pieza de colección. En el protocolo, nada de lo que usa la app cambió.
+
+### Qué cambia en la app
+
+- **Las piezas que el NPC no compra**: la app las contaba como venta (su zeny y su peso, para decidir el viaje a la tienda) y el servidor no las
+  ofrece, así que se quedaban en la mochila. Ahora no cuentan, y la que nadie usa va al almacén, como lo demás que el NPC no compra
+  (`EnMochila.protegidaDelNpc`, `Registro.motivoParaGuardar`). Si apagas la protección en el juego, se venden como antes: la app lee las
+  reglas en ZC_RAGIDLE_TRAVAS (4033, `Runas.proteccionesDe`). Hasta que llegan, valen las dos, que es como vienen.
+- **«Solo contraataca» se queda como lo marcaste**: la app cambia la lista de monstruos ignorados, y al sacar uno lo quita también de esa
+  lista, como el menú del juego (`EditarConfig.evitar`).
+- Los datos del motor 289 y la traducción nueva. Los tiers de las builds no cambian.
+- Lo que el Contrato del día paga ya se leía del servidor, y la Colección compra sola los 3 objetos nuevos con las Campanas que sobran.
+
+### Lo que queda para Angel (propuestas)
+
+- El Árbol de Lutie: con 1 regalo entregado, 300 Campanas si el servidor lo llena, y 2 Galletas de jengibre en cada una de sus 4 etapas. Pide
+  regalos, que salen del Taller (PR #27).
+- Las Cartas de Papá Noel: hasta 75 Campanas al día.
+- «Quedarse lejos» para quien solo apoya.
+- Reiniciar los puntos del Codex no lo hace la app: cuesta 350 millones.
+
+### Comprobado
+
+- `LoDeLa127V363Test` (núcleo, 3) y `RunasQueElNpcNoCompraV363Test` (caza, 2).
+- El núcleo (1.821 pruebas) y la caza (60), enteros. «Ver en vivo» con la página nueva del juego (`probar.js basico`): bien, con 0 conexiones
+  de verdad.
+
 ## Las builds, con sus conjuntos completos según la clase (v1.364, 25-dic-2026)
 
 (La v1.361 y la v1.362 son de la revisión de errores, en su PR #22; la v1.359, de otra sesión; la v1.363, de la adaptación a la 1.2.7 del juego, que entró en `main` mientras esta se
@@ -15086,7 +15128,8 @@ Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su pape
 - Tres pruebas de la v1.357 fijaban lo que valía el Manto de Vali frente al Manto del Edén II contado a +0 (`LoQueValeLaPenaV357Test`, dos; `EsperaYGrupoV357Test`, en la caza): a +4 les
   mejora 3.70 a GrinSluner y a MordeSlime, la búsqueda en la Fábrica de Robots (2) se paga en ≈ 71 h de caza (antes, en más de 225) y la salida dice «lo que mejoran» (a los dos). Quedaron
   al día: la que mira las 150 h usa el caso en que solo lo busca GrinSluner.
-- El núcleo (1 836 pruebas) y la caza (58) enteros, y «Pruebas» en GitHub (núcleo, caza y app).
+- El núcleo (1 836 pruebas) y la caza (58) enteros; con la v1.363 de `main` unida (la 1.2.7 del juego: en `juego.json`, su motor 289 y el equipo medido de la v1.364), 1 839 y 60. Y «Pruebas» en
+  GitHub (núcleo, caza y app).
 
 ### Para decidir (Angel)
 
@@ -15096,4 +15139,3 @@ Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su pape
   medir los conjuntos enteros con el motor de caza también para cada personaje (hoy se hace así solo con las armas, `ArmaQueCae`), y que la guía se los ponga con esa medida y no con la de
   los pesos. Es un cambio más grande: lo hago si lo quieres.
 - **El material del refino.** La cuenta da por hecho que la pieza llega a +4. Si el personaje no tiene el Elunium, la pieza cae y espera en la mochila (el panel lo dice).
-

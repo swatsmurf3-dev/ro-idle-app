@@ -27,6 +27,24 @@ object Runas {
     fun buenas(runas: List<Runa>?): Boolean = runas.orEmpty().any { it.rareza >= 2 }
 
     /**
+     * Las protecciones de la venta al NPC (juego 1.2.7; v1.363), como las llama el servidor: el equipo con runa Legendaria y el que trae 4
+     * runas. De fábrica, las dos; el jugador las apaga en la lista «Nunca vender» de su mochila.
+     */
+    val PROTECCIONES = setOf("lendaria", "quatro")
+
+    /** ¿El NPC no compra una pieza con estas [runas]? */
+    fun protegida(runas: List<Runa>, reglas: Set<String> = PROTECCIONES): Boolean =
+        ("lendaria" in reglas && runas.any { it.rareza >= 3 }) || ("quatro" in reglas && runas.size >= 4)
+
+    /** Las protecciones encendidas en ZC_RAGIDLE_TRAVAS (`lerRegrasDeRuna` del cliente); null si el paquete no las dice. */
+    fun proteccionesDe(json: String): Set<String>? {
+        val o = try { org.json.JSONObject(json) } catch (e: Exception) { return null }
+        if (o.optInt("v") != 1 || o.optJSONArray("travados") == null) return null
+        val a = o.optJSONArray("regrasDeRuna") ?: return null
+        return (0 until a.length()).map { a.optString(it) }.filterTo(HashSet()) { it in PROTECCIONES }
+    }
+
+    /**
      * Los nombres de los efectos (la tabla `ar` del cliente del juego, 28-nov-2026), en español los que la wiki dice que salen en las
      * runas y los de atributos; %d = valor. Los demás, como los escribe el cliente.
      */

@@ -3041,6 +3041,7 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
+            Id.ZC_RAGIDLE_TRAVAS -> Runas.proteccionesDe(Leer.json(p))?.let { if (mochila.reglasDeRuna(it)) avisarMochila() }
             VagasDeAtributos.ZC -> recibirVagas(Leer.json(p))
             Despensa.ZC -> recibirDespensa(Leer.json(p))
             Torre.ZC -> recibirTorre(Leer.json(p))
