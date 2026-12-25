@@ -1,10 +1,12 @@
 // El mejor equipo de cada build, medido con el motor del juego (v1.350). La corre rehacer.sh: node medir.mjs <parte> <partes> <nivel> [fuentes] [ids] [ms]
 // Por build: parte del equipo de su guía y prueba en cada ranura todo lo que su clase se puede poner (fuentes: 2 = plaza, Edén y lo que cae de
-// monstruos comunes de mapas abiertos a su nivel al 0,02 % o más; 3 = también de jefes) y los conjuntos completos de golpe, con todo lo demás
+// monstruos comunes de mapas abiertos a su nivel al 0,02 % o más; 3 = también lo de los mini jefes y la Guarida de los Jefes, v1.363: ahí caen
+// los conjuntos de Goibne y la Bendición de Odín; 4 = también de los MVP) y los conjuntos completos de golpe, con todo lo demás
 // puesto y con sus efectos, contra los monstruos de los seis mapas donde más caza. La nota: el daño, lo que aguanta (HP frente al golpe que recibe,
 // con la esquiva) y el SP, con el peso de su papel. Deja c_<nivel>_<parte>.json: lo mejor, y por ranura cuánto pierde cada pieza frente a esa.
 import * as B from './builds/base.mjs';
 import fs from 'fs';
+const POCOS=20;
 const J_=JSON.parse(fs.readFileSync(process.env.JUEGO??new URL('./juego.json',import.meta.url),'utf8'));
 // De dónde sale un objeto para uno de ese nivel: la plaza, otra tienda, un monstruo común de un mapa ya abierto (cae), uno que abre después, un jefe…
 function fuente(id,nivel){
@@ -12,11 +14,13 @@ function fuente(id,nivel){
   let tipo='ninguna', pct=0, abre=999, txt='';
   const lojas=(f.lojas??[]);
   if(lojas.length){tipo='tienda'; const l=lojas.find(l=>l.mapa==='prontera')??lojas[0]; txt=`${l.loja} (${l.mapa}) ${l.preco} z`; return {tipo:l.mapa==='prontera'?'plaza':'tienda',txt,precio:l.preco,abre:0,pct:100};}
-  for(const d of f.drops??[]){ const mo=B.MONS.get(d.mob??d.id); const mvp=d.tipoMob!=='comum'; 
-    for(const m of d.mapas??[]){ out.push({n:d.nome,p:d.chance/100,mapa:m.mapa,rot:m.rotulo,ab:m.nivelQueAbre,mvp:!!mvp}); }
-    if(!(d.mapas??[]).length) out.push({n:d.nome,p:d.chance/100,mapa:null,rot:'(sin mapa)',ab:999,mvp:!!mvp}); }
-  const ok=out.filter(x=>!x.mvp&&x.mapa).sort((a,b)=>((a.ab<=nivel)?0:1)-((b.ab<=nivel)?0:1)||b.p-a.p);
-  if(ok.length){const x=ok[0]; return {tipo:x.ab<=nivel?'cae':'cae-luego',txt:`${x.n} ${x.p}% en ${x.rot} (${x.mapa}, abre ${x.ab})`,abre:x.ab,pct:x.p};}
+  // Los mini jefes se cazan (v1.248) y sueltan las piezas de los conjuntos de Goibne y de la Bendición de Odín (v1.363): cuentan, detrás de los
+  // comunes. Los MVP no: el bot no los ataca.
+  for(const d of f.drops??[]){ const mo=B.MONS.get(d.mob??d.id); const mvp=d.tipoMob==='mvp', mini=d.tipoMob==='mini';
+    for(const m of d.mapas??[]){ out.push({n:d.nome,p:d.chance/100,mapa:m.mapa,rot:m.rotulo,ab:m.nivelQueAbre,mvp,mini}); }
+    if(!(d.mapas??[]).length) out.push({n:d.nome,p:d.chance/100,mapa:null,rot:'(sin mapa)',ab:999,mvp,mini}); }
+  const ok=out.filter(x=>!x.mvp&&x.mapa).sort((a,b)=>((a.ab<=nivel)?0:1)-((b.ab<=nivel)?0:1)||(a.mini?1:0)-(b.mini?1:0)||b.p-a.p);
+  if(ok.length){const x=ok[0]; return {tipo:x.ab<=nivel?(x.mini?'mini':'cae'):'cae-luego',txt:`${x.n} ${x.p}% en ${J_.mapas[x.mapa]?.n??x.rot} (${x.mapa}, abre ${x.ab})`,abre:x.ab,pct:x.p};}
   if(out.length) return {tipo:'mvp',txt:out.slice(0,3).map(x=>`${x.n} ${x.p}%`).join(', '),abre:999,pct:out[0].p};
   if((f.missoes??[]).length) return {tipo:'mision',txt:f.missoes.map(m=>m.titulo).join(', '),abre:0,pct:0};
   if((f.caixas??[]).length) return {tipo:'caja',txt:JSON.stringify(f.caixas).slice(0,120),abre:0,pct:0};
@@ -71,8 +75,15 @@ for(const b of LISTA){
   const aEq=s=>{const v=new Set(),r=[]; for(const k of SL){const id=s[k]; if(!id||(!k.startsWith('ac')&&v.has(id))) continue; v.add(id); r.push({id,refino:ref(id)});} return r;};
   // La habilidad que más pega con lo de la guía (o el golpe normal).
   { let mejor=-1,sk0=null; for(const sk of [null,...ofen]){ let s=0; for(const [m,w] of mobs.slice(0,4)){ let g=0; for(const a of amm.slice(0,3)){ try{const r=pega(B.personaje({...base0,equipo:aEq(guia),municion:a}),m,sk,3); if(r.ok&&r.dps>g) g=r.dps;}catch(e){} } s+=w*Math.log(Math.max(1,g)); } if(s>mejor+ (sk?0.05:0)){mejor=s;sk0=sk;} } skillDe=PORMATQ?null:sk0; }
-  const F=new Map(); const fu=id=>{ if(!F.has(id)){ const n=nom(id); let x=/Ed[ée]n|Éden/.test((B.WIKI.get(id)?.nome??'')+n)?{tipo:'eden',txt:'Edén',pct:100}:fuente(id,NIVEL); if(x.tipo==='cae'){ const o=(B.WIKI.get(id)?.fontes?.drops??[]).filter(d=>d.tipoMob==='comum').flatMap(d=>(d.mapas??[]).filter(m=>m.nivelQueAbre<=NIVEL&&!J_.mapas[m.mapa]?.cv).map(m=>({p:d.chance/100,t:`${d.nome} ${d.chance/100}% en ${J_.mapas[m.mapa]?.n??m.rotulo} (${m.mapa}, abre ${m.nivelQueAbre})`}))).sort((a,b)=>b.p-a.p); x=o.length?{tipo:'cae',txt:o[0].t,pct:o[0].p}:{...x,tipo:'mvp'}; } F.set(id,x); } return F.get(id); };
-  const ok=id=>{const x=fu(id); return ['plaza','tienda','eden'].includes(x.tipo)||(NF>=2&&x.tipo==='cae'&&x.pct>=0.02)||(NF>=3&&x.tipo!=='ninguna'&&x.tipo!=='caja');};
+  // De dónde sale para esta medida: 'cae' de un común de un mapa abierto que no es la Guarida; 'mini' de un mini jefe o de la Guarida (v1.363).
+  const F=new Map(); const fu=id=>{ if(!F.has(id)){ const n=nom(id); let x=/Ed[ée]n|Éden/.test((B.WIKI.get(id)?.nome??'')+n)?{tipo:'eden',txt:'Edén',pct:100}:fuente(id,NIVEL);
+    if(x.tipo==='cae'||x.tipo==='mini'){ const dr=(B.WIKI.get(id)?.fontes?.drops??[]).filter(d=>d.tipoMob!=='mvp').flatMap(d=>(d.mapas??[]).filter(m=>m.nivelQueAbre<=NIVEL).map(m=>({p:d.chance/100,dificil:d.tipoMob==='mini'||!!J_.mapas[m.mapa]?.cv,pocos:d.tipoMob==='mini'&&d.chance<100&&(m.quantidade??0)<POCOS,t:`${d.nome} ${d.chance/100}% en ${J_.mapas[m.mapa]?.n??m.rotulo} (${m.mapa}, abre ${m.nivelQueAbre})`}))).sort((a,b)=>b.p-a.p);
+      // Un mini jefe del que hay un par en el mapa y suelta la pieza menos de 1 de cada 100 veces no cuenta: no caería en semanas (la Piel de
+      // Ventus, 0,03 % de las dos Encarnaciones de Morocc de la Guarida IV). Los que pueblan su mapa (60 Salamandras) sí, como un común.
+      const o=dr.filter(y=>!y.dificil), mi=dr.filter(y=>y.dificil&&!y.pocos);
+      x=o.length&&o[0].p>=0.02?{tipo:'cae',txt:o[0].t,pct:o[0].p}:mi.length?{tipo:'mini',txt:mi[0].t,pct:mi[0].p}:o.length?{tipo:'cae',txt:o[0].t,pct:o[0].p}:{...x,tipo:'mvp'}; }
+    F.set(id,x); } return F.get(id); };
+  const ok=id=>{const x=fu(id); return ['plaza','tienda','eden'].includes(x.tipo)||(NF>=2&&x.tipo==='cae'&&x.pct>=0.02)||(NF>=3&&x.tipo==='mini'&&x.pct>=0.02)||(NF>=4&&x.tipo!=='ninguna'&&x.tipo!=='caja');};
   const it0=[...B.ITEM.values()].filter(i=>usa(i.id)&&ok(i.id));
   const nada=i=>i.efeitoDeScript?.estado==='sem-script';
   const por={}; for(const k of ['arma','escudo','topo','meio','baixo','armadura','capa','calcado','ac']){ let l=it0.filter(i=>locs(i).includes(k)); if(k==='arma') l=l.filter(i=>i.type==='Weapon'&&WTs.has(i.weaponType)); else l=l.filter(i=>i.type==='Armor');
@@ -92,7 +103,9 @@ for(const b of LISTA){
   // Lo que se pierde al volver a la pieza de la guía en cada ranura, desde lo mejor.
   const D=[]; for(const k of SL){ if((sel[k]??0)===(guia[k]??0)) continue; const n={...sel}; if(guia[k]){ const m=poner(n,guia[k],k.startsWith('ac')?k:undefined); const r=medir(aEq(m)); if(r) D.push([k,guia[k],sel[k]??null,+(Math.exp(mejor.ld-r.ld)*100-100).toFixed(1),+(Math.exp(mejor.lr-r.lr)*100-100).toFixed(1),+(mejor.s-r.s).toFixed(3)]); } else D.push([k,null,sel[k],null,null,null]); }
   const RK={}; for(const k of ['arma','escudo','topo','meio','baixo','armadura','capa','calcado','ac1']){ const kk=k==='ac1'?'ac':k; const suyas=f.piezas.filter(p=>RAN[p[0]]===kk).flatMap(p=>[p[1],...p[2]]).filter(usa); const l=[...new Set([...por[kk],...suyas,...(sel[k]?[sel[k]]:[]),...(kk==='ac'&&sel.ac2?[sel.ac2]:[])])]; if(!l.length) continue; const sin={...sel}; const q=sin[k]; if(!k.startsWith('ac')) { for(const z of SL) if(!z.startsWith('ac')&&sin[z]===q&&q) delete sin[z]; } else delete sin.ac1; const r0=medir(aEq(sin)); const F0=r0??mejor; const o=[]; for(const id of l){ const r=medir(aEq(poner(k==='ac1'?{...sel,ac1:undefined}:sel,id,k==='ac1'?'ac1':undefined))); if(r) o.push({id,n:nom(id),ref:ref(id),f:fu(id).tipo,t:fu(id).txt,d:+((Math.exp(r.ld-mejor.ld)-1)*100).toFixed(1),a:+((Math.exp(r.lr-mejor.lr)-1)*100).toFixed(1),s:+(r.s-mejor.s).toFixed(4),guia:suyas.indexOf(id)}); } o.sort((x,y)=>y.s-x.s); RK[k]={sin:+(F0.s-mejor.s).toFixed(4),l:o.filter((x,i)=>i<8||x.guia>=0||['plaza','eden'].includes(x.f)&&i<30)}; }
-  salida.push({id:b.id,nivel:NIVEL,fuentes:NF,rol:b.rol,skill:skillDe,guia,mejor:sel,dano:+((Math.exp(mejor.ld-g0.ld)-1)*100).toFixed(1),aguante:+((Math.exp(mejor.lr-g0.lr)-1)*100).toFixed(1),hp:[g0.hp,mejor.hp],sp:[g0.sp,mejor.sp],ranuras:D,clasificacion:RK,pormatq:PORMATQ,mobs:mobs.map(([i,w])=>[B.MONS.get(i)?.nome,+w.toFixed(2)]),cortado:C(),ms:Date.now()-t0,err:Object.keys(err).slice(0,3)});
+  const puestos=new Set(Object.values(sel)); const CJ=J_.conjuntos.map((c,i)=>[i,c.p]).filter(([i,p])=>p.length>1&&p.every(x=>puestos.has(x))).map(([i,p])=>({i,p}));
+  salida.push({id:b.id,nivel:NIVEL,fuentes:NF,rol:b.rol,skill:skillDe,guia,mejor:sel,conjuntos:CJ,dano:+((Math.exp(mejor.ld-g0.ld)-1)*100).toFixed(1),aguante:+((Math.exp(mejor.lr-g0.lr)-1)*100).toFixed(1),hp:[g0.hp,mejor.hp],sp:[g0.sp,mejor.sp],ranuras:D,clasificacion:RK,pormatq:PORMATQ,mobs:mobs.map(([i,w])=>[B.MONS.get(i)?.nome,+w.toFixed(2)]),cortado:C(),ms:Date.now()-t0,err:Object.keys(err).slice(0,3)});
   console.log(`== ${b.id} (${job} ${NIVEL}, ${b.rol}) con ${skillDe?skillDe.join(' '):'golpe normal'} · fuentes ${NF} · ${mem.size} equipos ${Date.now()-t0} ms${C()?' CORTADO':''}\n  guía: ${SL.map(k=>guia[k]?k+'='+nom(guia[k]):'').filter(Boolean).join(' · ')}\n${L.join('\n')}\n  FINAL daño ${pct(mejor.ld,g0.ld)} aguante ${pct(mejor.lr,g0.lr)} hp ${g0.hp}→${mejor.hp} sp ${g0.sp}→${mejor.sp} · ${SL.map(k=>sel[k]?k+'='+nom(sel[k]):'').filter(Boolean).join(' · ')}${Object.keys(err).length?'\n  avisos: '+Object.keys(err).slice(0,3).join(' / '):''}`);
 }
-fs.writeFileSync(new URL(`./c_${NIVEL}_${ids?'x'+ids.split(',')[0]:parte}.json`,import.meta.url),JSON.stringify(salida));
+// c_: con lo de monstruos comunes; j_: también con lo de los mini jefes.
+fs.writeFileSync(new URL(`./${NF>=3?'j':'c'}_${NIVEL}_${ids?'x'+ids.split(',')[0]:parte}.json`,import.meta.url),JSON.stringify(salida));

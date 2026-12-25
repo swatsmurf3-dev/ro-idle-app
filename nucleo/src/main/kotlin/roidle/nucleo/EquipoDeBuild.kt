@@ -545,6 +545,8 @@ object EquipoDeBuild {
         // Las ranuras con una pieza de la build o con cartas: una pieza de varias ranuras (un casco de arriba y medio) no las pisa.
         val enLaBuild = deAhoraEnAdelante(build, nivel)
         val protegidas = puestos.filter { it.itemId in enLaBuild || it.cartas.any { c -> c > 0 } }.fold(0) { m, o -> m or o.puesto.toInt() }
+        /** Los conjuntos de la build que convienen enteros (v1.363; [conjuntosEnteros]): sus piezas son objetivos aunque solas rindan menos. */
+        val enteros by lazy { conjuntosEnteros(v, mochila, datos, nivel, clase, ::deEstaFaseOSiguiente) }
         /**
          * Lo que rinde una pieza puesta en su ranura (v1.224): con sus cartas y con las de la build que recibiría (la que la build deja puesta
          * recibe su carta: el Solideo [1] con la Sauce Anciano que tiene vale eso, no solo el Solideo). Así se compara con lo de la mochila.
@@ -820,8 +822,19 @@ object EquipoDeBuild {
                     (if (refinarA > 0) " y se refina a +$refinarA en la mochila (pasos seguros, con el material que ya tiene); al superar a ${nombre(puesta!!.itemId)}, me la pongo." else "."),
                     tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia, refinarA = refinarA)
             }
-            if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) })
+            if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) }) {
+                // La de un conjunto de la build que conviene entero (v1.363; [conjuntosEnteros]): sola rinde menos que lo puesto, pero es un
+                // objetivo. Antes decía «se queda» y el conjunto no se empezaba nunca.
+                for (id in validas) {
+                    val e = enteros.firstOrNull { x -> x.porFarmear.any { it.first == id } } ?: continue
+                    val cae = datos.objeto(id)?.let { dondeCae(it, nivel, datos) } ?: continue
+                    val c = e.conjunto
+                    return Linea(pieza.ranura, pieza, Estado.CAE, id, "${nombre(id)}: $cae (objetivo: es del conjunto ${Conjuntos.nombre(c, datos)}, " +
+                        "${Conjuntos.texto(c.para(clase), datos)}; tienes ${e.tiene} de ${c.piezas.size}). Sola rinde menos que ${nombre(puesta.itemId)}, que se " +
+                        "queda hasta tenerlo entero.", vacia = vacia)
+                }
                 return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).")
+            }
             val meta = validas.firstOrNull() ?: pieza.item
             val o = datos.objeto(meta)
             if (validas.isEmpty() && pideNivel != null)
@@ -1546,6 +1559,71 @@ object EquipoDeBuild {
             e.ignDefTodo.isNotEmpty() || e.tam.any { it != 0 } || e.elem.any { it != 0 } || e.sinTam || e.elemAtk != null } == true
 
     /**
+     * Un conjunto de la build que conviene entero (v1.363; [conjuntosEnteros]). [porFarmear]: las piezas que le faltan y caen, con su ranura;
+     * [gana]: lo que suman sus piezas frente a las que cambian (puede ser negativo); [suma]: lo que suma el conjunto completo; [tiene]: cuántas
+     * de sus piezas ya tiene.
+     */
+    private class Entero(val conjunto: Conjunto, val porFarmear: List<Pair<Int, RanuraDeBuild>>, val gana: Double, val suma: Double, val tiene: Int)
+
+    /**
+     * Los conjuntos de la build que convienen enteros (v1.363, Angel: «hay equipos que dan stats específicos con sets completos»). Una a una,
+     * las piezas de un conjunto pueden no ganarle a lo que lleva (la Armadura de Goibne sola rinde menos que el Uniforme del Edén) y así el
+     * conjunto no se empezaba nunca: la pieza suelta no se buscaba y la guía decía «se queda». Un conjunto cuenta aquí si cada una de sus
+     * piezas es la primera de su ranura en la build de ahora en adelante (el conjunto que la build pide, no uno que se arma con sus
+     * alternativas), las que le faltan caen de un monstruo que no es MVP (o se venden en la plaza) y ya se las puede poner, y entero rinde más
+     * que lo que lleva en esos lugares: cada pieza frente a la que cambia (con el refino de la puesta hasta donde la nueva sube sin riesgo, como
+     * [Objetivo.mejora]) más lo que suma el conjunto. El arma no: la elige el cálculo de EXP por hora. Lo puesto con cartas que no es de la
+     * build no se cambia.
+     */
+    private fun conjuntosEnteros(v: Valoracion, mochila: List<EnMochila>, datos: DatosDelJuego, nivel: Int, clase: String?,
+                                 deLaBuildEn: (RanuraDeBuild) -> Set<Int>): List<Entero> {
+        val puestos = mochila.filter { it.equipado }
+        val primeras = v.build.equipoCompleto.filter { it.desde >= v.fase.desde }.flatMap { f -> f.piezas.map { it.item } }.toSet()
+        val sale = ArrayList<Entero>()
+        for (c in datos.conjuntos) {
+            val piezas = c.piezas.distinct()
+            if (piezas.size < 2 || piezas.size != c.piezas.size || piezas.any { it !in primeras }) continue
+            val faltan = c.faltan(v.disponibles)
+            if (faltan.isEmpty()) continue
+            val suma = v.valorDeConjunto(c).takeIf { it > 0 } ?: continue
+            val salen = HashSet<EnMochila>()
+            var accesoriosLibres = 2 - puestos.count { it.puesto and 136L != 0L }
+            var gana = 0.0
+            var sirve = true
+            val porFarmear = ArrayList<Pair<Int, RanuraDeBuild>>()
+            for (id in piezas) {
+                if (puestos.any { it.itemId == id }) continue
+                val o = datos.objeto(id)
+                val e = o?.equipo
+                val r = e?.let { RanuraDeBuild.values().firstOrNull { x -> x.mascara != 0 && x.mascara and it.donde != 0 && x != RanuraDeBuild.ARMA } }
+                if (e == null || r == null || e.donde and 2 != 0 || e.nivelMinimo > nivel || !DirectorDeEquipo.claseValida(e, clase, nivel)) { sirve = false; break }
+                val suya = mochila.firstOrNull { it.itemId == id && !it.equipado && it.cantidad > 0 }
+                if (suya == null && !datos.caeDeComunes(id) && tiendaEnProntera(id, datos) == null) { sirve = false; break }
+                // La que cambia: en un accesorio, un lugar libre o el de fuera del conjunto sin cartas que menos rinde.
+                val ocupan = if (r != RanuraDeBuild.ACCESORIO) puestos.filter { it.puesto.toInt() and e.donde != 0 && it !in salen }
+                    else if (accesoriosLibres > 0) { accesoriosLibres--; emptyList() }
+                    else listOfNotNull(puestos.filter { it.puesto and 136L != 0L && it !in salen && it.itemId !in piezas && it.cartas.none { x -> x > 0 } }
+                        .minByOrNull { v.puntaje(it, r) } ?: run { sirve = false; null })
+                if (!sirve || ocupan.any { x -> x.cartas.any { it > 0 } && x.itemId !in deLaBuildEn(r) }) { sirve = false; break }
+                salen += ocupan
+                fun real(x: EnMochila) = v.puntaje(x, r) - v.huecosVacios(x.itemId, x.cartasPuestas.size, r) + v.aparte(x.itemId)
+                val antes = ocupan.sumOf { real(it) }
+                gana += if (suya != null) real(suya) - v.conjunto(suya) - antes
+                    else if (pegaAparte(o, v.perfil.quien)) 0.0
+                    else {
+                        // A +0 frente a una puesta a +4 saldría peor de lo que queda: la nueva, con el refino de la que cambia hasta donde sube sin riesgo.
+                        val refino = ocupan.singleOrNull()?.refino?.takeIf { it > 0 }?.let { minOf(it, ArmaQueCae.refinoSeguro(e, id, datos)) } ?: 0
+                        v.vale(o, refino) + v.recibe(id, r) - v.huecosVacios(id, 0, r) + v.aparte(id) - antes
+                    }
+                if (suya == null && tiendaEnProntera(id, datos) == null) porFarmear += id to r
+            }
+            if (!sirve || porFarmear.isEmpty() || gana + suma <= 0.01) continue
+            sale += Entero(c, porFarmear, gana, suma, piezas.size - faltan.distinct().size)
+        }
+        return sale
+    }
+
+    /**
      * Lo que conviene farmear para la build de un personaje en [nivel] (v1.224; antes solo lo que la guía marcaba «cae», que casi nunca
      * salía: la guía compra la alternativa de la plaza y la pieza que cae quedaba fuera). Por cada ranura de la fase, las piezas de la build
      * (de esta fase o de una siguiente que ya se puede poner) que no tiene, que no se venden en la plaza de Prontera, que caen de algún
@@ -1726,11 +1804,24 @@ object EquipoDeBuild {
                 salida += Objetivo(a.itemId, a.ranura, "fuera de la build$bonos${if (a.porRunas) ", por las runas con las que cae" else ""}: $frente",
                     mejora(a.itemId, a.valor, listOf(Opcion(a.frente, false, "", a.frente + a.sale.sumOf { v.aparte(it.itemId) })), v))
             }
+        // El conjunto entero de la build (v1.363; [conjuntosEnteros]): se buscan todas las que le faltan, cada una con su parte.
+        val delConjunto = HashMap<Int, Double>()
+        val enteros = conjuntosEnteros(v, mochila, datos, nivel, clase, ::deEstaFaseOSiguiente)
+        for (e in enteros) {
+            val c = e.conjunto
+            val nombre = "${Conjuntos.nombre(c, datos)} (${Conjuntos.texto(c.para(clase), datos)})"
+            for ((id, r) in e.porFarmear) {
+                // La que ya se buscaba por sí sola suma su parte de lo del conjunto; la que no, entra con su parte de todo.
+                if (salida.any { it.itemId == id }) delConjunto.merge(id, e.suma / e.porFarmear.size, Double::plus)
+                else salida += Objetivo(id, r, "es del conjunto $nombre: entero rinde más que lo que llevas en esos lugares" +
+                    (if (e.tiene > 0) " (ya tienes ${e.tiene} de ${c.piezas.size})" else ""), (e.gana + e.suma) / e.porFarmear.size)
+            }
+        }
         // Las que son de un conjunto al que le faltan varias, todas de las que busca (las Botas de Vidar y el Manto de Vali), valen también su parte de
         // lo que sumará completo (v1.357): una a una, la primera no lo completa.
         val busca = salida.map { it.itemId }.toSet()
-        val delConjunto = HashMap<Int, Double>()
         for (c in datos.conjuntos) {
+            if (enteros.any { it.conjunto == c }) continue
             val faltan = c.faltan(v.disponibles).distinct()
             if (faltan.size < 2 || faltan.any { it !in busca }) continue
             val vale = v.valorDeConjunto(c).takeIf { it > 0 } ?: continue

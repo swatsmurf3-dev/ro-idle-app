@@ -174,9 +174,10 @@ class MiniJefesV248Test {
         assertEquals("odin_tem03", s.mapa)
         assertEquals(PlanDeFarmeo.Modo.GRUPO, s.modo)
         assertEquals(Riesgo.ARRIESGADO, s.riesgo)
-        assertEquals(1720, s.objetivo)
-        assertEquals(setOf(5124), s.aportes.map { it.pieza.itemId }.toSet())
-        assertEquals(setOf("SarenixX", "Cazador"), s.aportes.map { it.pieza.quien }.toSet())
+        // Desde la v1.363 sus builds llevan delante un conjunto de la Bendición de Odín, que cae de los Skeggiold: van por ella y por la Diadema.
+        assertEquals(1754, s.objetivo)
+        assertEquals(setOf(5124, 2353), s.aportes.map { it.pieza.itemId }.toSet())
+        assertEquals(setOf("Redingo", "SarenixX", "Cazador"), s.aportes.map { it.pieza.quien }.toSet())
         val g = s.gasto!!
         assertEquals("Redingo", g.quien)
         assertEquals("Poción Blanca", g.pocion)
@@ -202,13 +203,14 @@ class MiniJefesV248Test {
         val defendiendose = CazaEnGrupo.rendimiento("odin_tem03", grupo.miembros, d, null, true, 1.0, j.ignorar.toSet())!!
         assertTrue(defendiendose.arriesgadoPorPociones)
         assertTrue("${defendiendose.pocionesHora}", defendiendose.pocionesHora < ignorandolos.pocionesHora / 2)
-        // Así la Diadema tarda más de 5 h: hasta la v1.359 no salía ahí. Desde la v1.360 basta una al día: sale, y dice cada cuánto cae.
+        // Así la Diadema tarda más de 5 h: hasta la v1.359 no salía ahí. Desde la v1.360 basta una al día entre todas las piezas (desde la v1.363,
+        // con la Bendición de Odín de sus conjuntos): sale, y dice cada cuánto cae.
         val e = evaluar()
         val odin = e.opciones.first { it.mapa == "odin_tem03" }
-        assertTrue("${odin.piezasHora}", odin.piezasHora < 0.2 && odin.piezasHora >= PlanDeFarmeo.MINIMO_PIEZAS_HORA)
+        val diadema = odin.aportes.filter { it.pieza.itemId == 5124 }.sumOf { it.porHora }
+        assertTrue("$diadema y ${odin.piezasHora}", diadema < 0.2 && odin.piezasHora >= PlanDeFarmeo.MINIMO_PIEZAS_HORA)
         assertEquals("odin_tem03", e.salida?.mapa)
-        val t = PlanDeFarmeo.porQueNo(e, grupo.integrantes, d)
-        assertTrue(t, "Diadema de Fricca (lo más, una cada " in t && " h: Santuario de Odín (3), en grupo)" in t)
+        assertTrue(e.salida!!.texto(d), "Diadema de Fricca (una cada " in e.salida!!.texto(d))
     }
 
     @Test fun `sin el zeny para las pociones no sale y lo dice`() {

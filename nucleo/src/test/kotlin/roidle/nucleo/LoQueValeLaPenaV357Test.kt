@@ -85,8 +85,9 @@ class LoQueValeLaPenaV357Test {
         // El Manto de Vali y las Botas de Vidar sí mejoran, y se buscan.
         assertTrue(setOf(VALI, VIDAR).all { mejoras(m).getValue(it)!! >= PlanDeFarmeo.MEJORA_MINIMA }, "${mejoras(m)}")
         assertTrue(busca(m).containsAll(listOf(VALI, VIDAR)))
-        // Con el Manto puesto, solo quedan las Botas.
-        assertEquals(listOf(VIDAR), busca(deDraus(capa = VALI)))
+        // Con el Manto puesto, de esas dos solo quedan las Botas (lo demás que busca es lo de los mini jefes que su build pone desde la v1.363).
+        val conElManto = busca(deDraus(capa = VALI))
+        assertTrue(VIDAR in conElManto && VALI !in conElManto && CORREA !in conElManto, "$conElManto")
     }
 
     @Test fun `las que completan un conjunto entre varias valen su parte`() {

@@ -202,7 +202,10 @@ class ElPapelDeCadaUnoV358Test {
             }
             // Segundos después de conectar, sin medir: no dice que no falta nada.
             assertTrue(vuelta())
-            assertEquals("Equipo: " + PlanDeFarmeo.TODAVIA_MIDO.replaceFirstChar { it.lowercase() }, g.objetivoMotivo)
+            // (O cuál le sale ya con los pesos de siempre y por qué no va: desde la v1.363 la build del Sacerdote pone delante lo de los mini jefes.)
+            assertTrue(g.objetivoMotivo, g.objetivoMotivo == "Equipo: " + PlanDeFarmeo.TODAVIA_MIDO.replaceFirstChar { it.lowercase() } ||
+                g.objetivoMotivo.startsWith("Equipo: Por farmear: "))
+            assertFalse(g.objetivoMotivo, "le falta una pieza" in g.objetivoMotivo)
             assertFalse("sin medir no insiste", vuelta())
             // Al minuto, medidas: se elige otra vez, y ya dice lo que le falta a cada una.
             medir()

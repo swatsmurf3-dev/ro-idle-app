@@ -12,7 +12,8 @@ import kotlin.math.ln
  * `elegir <candidatos> <salida> <parte> <partes>`: el segundo filtro. Lo que midió el motor pasa por la medida de la app
  * ([BuildsQueVanJuntas.tramos]: la EXP por hora en cada tramo de niveles, cazando donde mejor le va; cuenta también qué mapas aguanta y las
  * cartas de la guía). En cada ranura queda delante la que mejor sale (con menos de [CASI] de diferencia, la del motor), y si con todo
- * sale peor que la guía, no entra nada (o solo lo de uno de los dos niveles, si con eso no pierde: v1.356).
+ * sale peor que la guía, no entra nada (o solo lo de uno de los dos niveles, si con eso no pierde: v1.356). Después prueba los conjuntos que
+ * la build puede llevar enteros en su fase final (v1.363; [paquetes]): un conjunto va con todas sus piezas delante o no va.
  * La salida: `{"build": [[nivel, ranura, [ids], porqué], …]}`.
  */
 object ElegirEquipo {
@@ -25,6 +26,8 @@ object ElegirEquipo {
     /** Una fila de los candidatos: la pieza y el porqué de cada objeto. */
     private class Fila(val pieza: EquipoMedido.Pieza, val porques: JSONObject?) {
         fun con(ids: List<Int>) = pieza.copy(objetos = ids, porque = porques?.optString(ids.first())?.ifBlank { null } ?: pieza.porque)
+        /** El porqué medido de [id], si esta fila lo trae. */
+        fun porque(id: Int): String? = porques?.optString(id)?.ifBlank { null }
         private fun JSONObject.optString(id: Int) = optString(id.toString())
     }
 
@@ -111,17 +114,107 @@ object ElegirEquipo {
             }
             if (!cambio) break
         }
-        val fin = ahora.filterNotNull()
+        var fin = ahora.filterNotNull()
         fun mas(x: List<BuildsQueVanJuntas.Tramo>) = 100 * (exp(ventaja(x, guia)) - 1)
+        // Los conjuntos enteros (v1.363): cada conjunto que la build puede llevar (y los de a dos), con todas sus piezas delante. Entra el que
+        // mejor caza si le gana a lo elegido por más de [CASI], o si no pierde y lo elegido ya tenía delante alguna de sus piezas: un conjunto va
+        // entero o no va.
+        var conjunto = ""
+        val final = b.equipoEn(NIVEL_FINAL)!!
+        paquetes(b, d).mapNotNull { p ->
+            val v = conPaquete(fin, p, filas, b, d)
+            // Un escudo no va con un arma de dos manos: ese conjunto no se puede llevar entero.
+            val delante = EquipoMedido.aplicar(listOf(b), mapOf(b.id to v)).single().equipoEn(NIVEL_FINAL)!!.piezas
+            val dosManos = delante.firstOrNull { it.ranura == RanuraDeBuild.ARMA }?.let { d.objeto(it.item)?.equipo?.donde?.let { m -> m and 34 == 34 } } == true
+            if (dosManos && p.any { ranura(it, d) == RanuraDeBuild.ESCUDO }) return@mapNotNull null
+            if (v.map { it.objetos } == fin.map { it.objetos }) null else Triple(p, v, medir(b, v, desde, d))
+        }.maxByOrNull { ventaja(it.third, mejor) }?.let { (p, v, g) ->
+            val gana = ventaja(g, mejor)
+            val empezado = p.any { id -> fin.any { it.nivel in final.desde..final.hasta && it.objetos.first() == id } }
+            if (gana > CASI || empezado && gana > -EMPATE) {
+                conjunto = " · conjunto %s (%+.1f %%)".format(p.joinToString(" + ") { d.objeto(it)?.nombre ?: "$it" }, 100 * (exp(gana) - 1))
+                fin = v; mejor = g
+            }
+        }
         println("%-24s desde %2d: motor %+.1f %% · elegido %+.1f %% [%s] · %s".format(b.id, desde, mas(conTodo), mas(mejor),
             mejor.indices.joinToString(" ") { i -> "%.0f/%.0f".format(mejor[i].expHora / 1000, guia[i].expHora / 1000) },
             filas.indices.filter { ahora[it]?.objetos != filas[it].pieza.objetos }.joinToString { i ->
-                "${filas[i].pieza.nivel} ${filas[i].pieza.ranura.clave}: ${d.objeto(filas[i].pieza.objetos.first())?.nombre} → ${ahora[i]?.objetos?.first()?.let { d.objeto(it)?.nombre } ?: "guía"}" }))
-        if (ventaja(mejor, guia) > -EMPATE) return fin
+                "${filas[i].pieza.nivel} ${filas[i].pieza.ranura.clave}: ${d.objeto(filas[i].pieza.objetos.first())?.nombre} → ${ahora[i]?.objetos?.first()?.let { d.objeto(it)?.nombre } ?: "guía"}" } + conjunto))
+        if (ventaja(mejor, guia) > -EMPATE) return sinConjuntosAMedias(b, fin, d)
         // Con todo sale peor que la guía: queda lo de un solo nivel, si por separado no pierde (v1.356: al Monje de combos un tramo bajo le quitaba
         // también lo de su último tramo, que gana).
         return filas.indices.groupBy { filas[it].pieza.nivel }.values.map { g -> g.mapNotNull { ahora[it] } }.filter { it.isNotEmpty() && it.size < fin.size }
             .map { it to ventaja(medir(b, it, desde, d), guia) }.filter { it.second > -EMPATE }.maxByOrNull { it.second }?.first.orEmpty()
             .also { println("%-24s por niveles: %s".format(b.id, it.joinToString { p -> "${p.nivel} ${p.ranura.clave}" }.ifBlank { "nada" })) }
+            .let { sinConjuntosAMedias(b, it, d) }
+    }
+
+    /** El nivel de la fase final: ahí se prueban los conjuntos enteros (v1.363). */
+    private const val NIVEL_FINAL = 95
+    /** Menos de estos en un mapa son pocos para una pieza que sueltan menos de 1 de cada 100 veces. */
+    private const val POCOS = 20
+
+    private fun ranura(id: Int, d: DatosDelJuego): RanuraDeBuild? = d.objeto(id)?.equipo?.let { e ->
+        RanuraDeBuild.values().firstOrNull { it != RanuraDeBuild.MUNICION && it.mascara and e.donde != 0 } }
+
+    /**
+     * Los conjuntos que la build puede llevar enteros a [NIVEL_FINAL] (v1.363): de piezas (sin cartas ni armas: el arma la elige la medida, fila
+     * por fila) que su clase se pone y que se consiguen, de la plaza o de un monstruo que no es MVP (los mini jefes cuentan) en un mapa ya abierto,
+     * al 0,02 % o más. Solos y de a dos cuando no chocan de ranura (los de la Bendición de Odín comparten la armadura).
+     */
+    private fun paquetes(b: Build, d: DatosDelJuego): List<List<Int>> {
+        val clase = BuildsQueVanJuntas.claseEn(b, NIVEL_FINAL).first
+        // Como en medir.mjs: un mini jefe del que hay un par en el mapa y la suelta menos de 1 de cada 100 veces no cuenta.
+        fun cae(id: Int) = d.quienesLoSueltan(id).any { m -> !m.jefe && m.drops.any { x -> x.first == id && x.second >= 2 &&
+            d.mapas.values.any { i -> (i.abre ?: Int.MAX_VALUE) <= NIVEL_FINAL && i.spawn.any { s -> s.first == m.id && (!m.mini || x.second >= 100 || s.second >= POCOS) } } } }
+        fun sirve(id: Int): Boolean {
+            val o = d.objeto(id) ?: return false
+            val e = o.equipo ?: return false
+            if (o.tipo == "Carta" || e.donde and 2 != 0 || ranura(id, d) == null) return false
+            if (e.nivelMinimo > NIVEL_FINAL || !DirectorDeEquipo.claseValida(e, clase, NIVEL_FINAL)) return false
+            return EquipoDeBuild.tiendaEnProntera(id, d) != null || cae(id)
+        }
+        fun cabe(p: List<Int>) = p.groupBy { ranura(it, d)!! }.all { (r, l) -> l.size <= if (r == RanuraDeBuild.ACCESORIO) 2 else 1 }
+        val solos = d.conjuntos.map { it.piezas }.filter { p -> p.size >= 2 && p.distinct().size == p.size && p.all(::sirve) && cabe(p) }
+        val pares = solos.flatMapIndexed { i, x -> solos.drop(i + 1).map { y -> (x + y).distinct() } }.filter(::cabe)
+        return (solos + pares).distinct()
+    }
+
+    /**
+     * [piezas] con las de [paquete] delante en sus ranuras de la fase final: en la fila que ya la tenía, en la primera de su ranura o en una
+     * nueva. El porqué de cada una dice con cuáles hace conjunto.
+     */
+    private fun conPaquete(piezas: List<EquipoMedido.Pieza>, paquete: List<Int>, filas: List<Fila>, b: Build, d: DatosDelJuego): List<EquipoMedido.Pieza> {
+        val fase = b.equipoEn(NIVEL_FINAL)!!
+        val sale = piezas.toMutableList()
+        val tomadas = HashSet<Int>()
+        for (id in paquete) {
+            val r = ranura(id, d)!!
+            val suyas = sale.indices.filter { sale[it].ranura == r && sale[it].nivel in fase.desde..fase.hasta && it !in tomadas }
+            val i = suyas.firstOrNull { sale[it].objetos.first() == id } ?: suyas.firstOrNull { id in sale[it].objetos } ?: suyas.firstOrNull()
+            val otras = d.conjuntos.filter { c -> id in c.piezas && paquete.containsAll(c.piezas) }.map { c -> c.piezas.filter { it != id }.map { d.objeto(it)?.nombre ?: "$it" } }
+                .joinToString(" y con ") { n -> if (n.size == 1) n[0] else n.dropLast(1).joinToString(", ") + " y " + n.last() }
+            val medida = filas.firstNotNullOfOrNull { f -> f.porque(id)?.takeIf { f.pieza.nivel in fase.desde..fase.hasta } }?.replace(HACE_CONJUNTO, "")
+                ?: "Elegida con la medida de caza de la app a nivel $NIVEL_FINAL, con el conjunto entero puesto."
+            val porque = "$medida Hace conjunto con $otras: la medida es con todas puestas."
+            if (i != null) { sale[i] = sale[i].copy(objetos = listOf(id) + sale[i].objetos.filter { it != id }, porque = porque); tomadas += i }
+            else { sale += EquipoMedido.Pieza(NIVEL_FINAL, r, listOf(id), porque); tomadas += sale.lastIndex }
+        }
+        return sale
+    }
+
+    private val HACE_CONJUNTO = Regex(" Hace conjunto con [^:]+: la medida es con todas puestas\\.")
+
+    /**
+     * Lo elegido sin decir «hace conjunto» de una pieza cuyo conjunto no quedó entero delante (v1.363): la medida de la app puede haber puesto
+     * otra pieza primero en una de sus ranuras, y la build no pide un conjunto a medias.
+     */
+    private fun sinConjuntosAMedias(b: Build, piezas: List<EquipoMedido.Pieza>, d: DatosDelJuego): List<EquipoMedido.Pieza> {
+        if (piezas.none { HACE_CONJUNTO.containsMatchIn(it.porque) }) return piezas
+        val con = EquipoMedido.aplicar(listOf(b), mapOf(b.id to piezas)).single()
+        return piezas.map { p ->
+            val delante = con.equipoEn(p.nivel)!!.piezas.map { it.item }.groupingBy { it }.eachCount()
+            if (d.conjuntosDe(p.objetos.first()).any { it.completo(delante) }) p else p.copy(porque = p.porque.replace(HACE_CONJUNTO, ""))
+        }
     }
 }

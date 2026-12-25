@@ -14904,3 +14904,111 @@ La lista no cambió en esta versión. Con el equipo del informe, lo que la app b
 - Las pruebas que fijaban las reglas de antes, puestas al día: `LoQueValeLaPenaV357Test`, `ElPapelDeCadaUnoV358Test`, `MiniJefesV248Test`, `FarmeoSinSalidaV227Test`,
   `PiezasEmpezadasV353Test` y, en la caza, `EsperaYGrupoV357Test`.
 - El núcleo (1.824) y la caza (58), enteros.
+
+## Las builds, con sus conjuntos completos según la clase (v1.363, 25-dic-2026)
+
+(La v1.361 y la v1.362 son de la revisión de errores, en su PR #22; la v1.359, de otra sesión.)
+
+Angel: «Necesito que tú analizes esas builds, sus equipamientos, hay equipos que dan stats específicos con sets completos, que tomes en cuenta la clase del personaje y los stats que más
+les benefician y así diseñes las builds de las clases».
+
+### Lo que pasaba
+
+- El equipo de cada build (lo medido, v1.350) se elegía pieza por pieza y solo con lo que sueltan los monstruos comunes. Los conjuntos de Goibne (de los mini jefes de Thanatos, en la
+  Guarida de los Jefes III) y los de la Bendición de Odín (de los Skeggiold, mini jefes del Santuario de Odín (3)) quedaban fuera, aunque la app ya caza mini jefes desde la v1.248. Y de un
+  conjunto la build pedía una pieza suelta: la Armadura de Goibne sin las otras tres, el Amuleto de armadura sin la Armadura acolchada.
+- La app, al valorar una pieza, contaba el conjunto solo si se completaba con lo que el personaje ya tenía. Un conjunto del que no tenía ninguna pieza no se empezaba nunca: una a una, sus
+  piezas rendían menos que lo puesto, no se buscaban y el panel decía «se queda».
+
+### Los conjuntos que se consiguen y qué dan
+
+| Conjunto | Entero da | Dónde cae |
+|---|---|---|
+| Armadura, Grebas, Hombreras y Yelmo de Goibne | VIT +5, HP +15 %, SP +5 %, DEF +5, MDEF +15 y 10 % menos de daño de agua, tierra, fuego y viento | mini jefes de Thanatos (10 %), Guarida de los Jefes III (abre en el 80) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni | FUE +2, DEF +5, MDEF +5 (a la línea del Espadachín, DEF +6 más) | Santuario de Odín (3) (2 %, abre en el 89) y Cueva subterránea del Lago del abismo (F3 y F1, 1 %) |
+| Bendición de Odín + Calzado de Fricco + Bufanda de halcón | AGI +3, HP +5 %, SP +5 % | Santuario de Odín (3), Torre de Thanatos (0,2 %) y Fábrica de Robots (2) (0,2 %) |
+| Bendición de Odín + Botas de Vidar + Manto de Vali | VIT +5, regeneración de HP y SP +10 % | Santuario de Odín (3), Torre de Thanatos (0,2 %) y Fábrica de Robots (2) (0,4 %) |
+| Armadura acolchada + Amuleto de armadura | HP +150, DEF +5 | Biolaboratorio (0,2 %) y Ruinas de Juperos (0,2 %) |
+| Traje de Ninja + Faja de Shinobi | HP +300, las habilidades gastan 20 % menos de SP | Mazmorra de Amatsu (F3) (0,04 % y 2 %) |
+| Rosario + Anillo espiritual | regeneración de SP +9 %, Magnus Exorcismus +30 %, daño de Curar +50 % | el anillo solo lo sueltan MVP: no se busca (lo pedía la guía, v1.354) |
+| Báculo de caballero + Galera de mago | INT +2, DES +2, regeneración de SP +5 % | mini jefes de la Torre de Thanatos (F5) (0,04 % y 0,1 %) |
+
+La Bendición de Odín es la pieza de tres conjuntos a la vez: con el Broquel de piedra y el Gorro de Magni, y además con el calzado y la capa de uno de los otros dos.
+
+### El diseño, por lo que le sirve a cada clase
+
+Cada build se midió dos veces con el motor del juego (con lo de los comunes y también con lo de los mini jefes y la Guarida) y después, con la medida de caza de la app (EXP por hora, tramo
+a tramo del 71 al 99, en los mapas de su nivel), se probó cada conjunto entero contra la mejor elección pieza por pieza. El que más rinde va delante, entero; lo demás queda detrás, de
+alternativa.
+
+| Conjunto que va delante, entero | Builds (lo que gana todo su equipo medido frente al de la guía: EXP por hora, de media por tramo de nivel) |
+|---|---|
+| Bendición de Odín + Calzado de Fricco + Bufanda de halcón | `arruaceiro-farm` (+23,8 %), `assassino-critico` (+28,8 %), `assassino-katar` (+88,5 %), `cacador-dex` (+81,6 %), `cacador-falcao` (+68,0 %), `cavaleiro-agi` (+41,0 %), `justiceiro-autoataque` (+52,3 %), `justiceiro-escopeta` (+76,2 %), `justiceiro-gatling` (+27,6 %), `justiceiro-granadas` (+39,0 %), `justiceiro-pistola` (+68,0 %), `justiceiro-rifle-crit` (+35,8 %) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni + Calzado de Fricco + Bufanda de halcón (dos conjuntos) | `bardo-aspd` (+40,9 %), `bardo-defensivo` (+26,6 %), `bardo-suporte` (+51,0 %), `monge-combo` (+6,1 %), `odalisca-battle` (+46,2 %), `odalisca-control` (+47,5 %), `odalisca-njord` (+119,0 %), `odalisca-sp` (+113,0 %), `odalisca-suporte` (+61,7 %), `odalisca-tambor` (+113,0 %), `sacerdote-batalha` (+14,6 %), `sacerdote-critico` (+16,7 %) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni + Botas de Vidar + Manto de Vali (dos conjuntos) | `alquimista-acido` (+79,0 %), `alquimista-homunculus` (+69,2 %), `bardo-bragi` (+101,9 %), `bardo-njord` (+102,2 %), `bardo-tambor` (+104,7 %), `templario-crux` (+29,0 %), `templario-gc` (+39,3 %) |
+| Los dos anteriores y Rosario + Anillo espiritual | `sacerdote-fastcast` (+17,4 %), `sacerdote-suporte` (+45,4 %), `sacerdote-tu` (+49,6 %) |
+| Bendición de Odín + Botas de Vidar + Manto de Vali | `cacador-armadilha` (+68,2 %), `justiceiro-rifle` (+23,4 %) |
+| Goibne (las cuatro) | `cavaleiro-lanca` (+52,9 %), `cavaleiro-tyr` (+68,2 %) |
+| Goibne (las cuatro) y Rosario + Anillo espiritual | `sacerdote-magnus` (+18,0 %) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni | `bruxo-aoe` (+43,4 %), `bruxo-jupitel` (+40,3 %), `ninja-magico` (+135,5 %), `sabio-bolt` (+17,7 %), `sabio-suporte` (+38,7 %), `taekwon-chutes` (+57,6 %) |
+| Armadura acolchada + Amuleto de armadura | `alquimista-potter` (+122,3 %), `ferreiro-carrinho` (+33,9 %), `ferreiro-zeny` (+37,4 %), `templario-lanca` (+35,9 %) |
+| Traje de Ninja + Faja de Shinobi | `ninja-arremesso` (+39,6 %) |
+
+50 de las 54 builds llevan delante al menos un conjunto entero.
+
+- **Los que viven de esquivar** (Asesino, Cazador, Pistolero, Caballero de AGI, Pícaro de farmeo): el de la Bufanda de halcón. Para el Cazador, los 15 de esquiva de la bufanda pesan más que
+  todo el conjunto de Goibne (con Goibne ×4, 357 k de EXP por hora en el último tramo; con tres de Goibne y la Bufanda de halcón, 621 k).
+- **Los que esquivan y llevan escudo** (Monje, Bailarina, Bardo de flechas, Sacerdote de batalla): los dos a la vez, el de la Bufanda de halcón y el del Broquel de piedra con el Gorro
+  de Magni.
+- **Los que aguantan los golpes con VIT** (Cruzado, Alquimista, Sacerdote de apoyo, Bardo de músicas): el de las Botas de Vidar y el Manto de Vali, con el Broquel de piedra y el Gorro de
+  Magni si llevan escudo.
+- **Los Caballeros de lanza y de Impacto de Tyr**: Goibne entero. Es el que más HP da (+15 %) y el único con MDEF +15.
+- **Los de magia** (Hechicero, Sabio, Ninja mágico) y el Taekwon: la Bendición con el Broquel de piedra y el Gorro de Magni. El Báculo de caballero con la Galera de mago rinde algo más al final (del 95
+  al 99, entre +1 % y +5 %) y bastante menos antes (del 71 al 90): queda de alternativa, detrás.
+- **Herrero, Alquimista que fabrica y Cruzado de lanza**: la Armadura acolchada con el Amuleto de armadura. **Ninja de lanzamiento**: el Traje de Ninja con la Faja de Shinobi.
+- **Sin conjunto** (`arruaceiro-arco`, `justiceiro-desperado`, `superaprendiz`, `superaprendiz-mago`): ninguno entero les rinde más que sus piezas sueltas.
+
+Lo que no se mide aquí: las cartas y las runas de cada pieza (van aparte, con lo que ya tiene cada personaje) y el refino, que en la medida es el mismo para todas (las armas a +7 y las armaduras a +4).
+
+### Lo que cambió en las herramientas (`herramientas/equipo-medido/`)
+
+- `medir.mjs`: las fuentes 3 cuentan también lo de los mini jefes y la Guarida de los Jefes (al 0,02 % o más; un mini jefe del que hay menos de 20 en el mapa, solo si la suelta 1 de cada
+  100 veces o más: la Piel de Ventus, 0,03 % de las dos Encarnaciones de Morocc, no). Dice qué conjuntos quedan completos en lo mejor.
+- `rehacer.sh`: dos medidas por nivel (comunes, y con mini jefes). Unos 45 minutos.
+- `candidatos.py`: delante va la configuración con mini jefes y detrás lo de los comunes; las piezas de un conjunto completo van primero en su fila y lo dicen («Hace conjunto con…: la
+  medida es con todas puestas»).
+- `ElegirEquipo` (la medida de la app): después de elegir fila por fila, prueba cada conjunto que la clase se puede poner y que se consigue (solos y de a dos cuando no chocan de ranura) y
+  pone delante el que más gana, si gana más de un 3 % o si ya estaba empezado y no pierde. Un escudo no entra con un arma de dos manos. Y no deja un conjunto a medias: una pieza no dice
+  «hace conjunto» si las demás no quedaron delante.
+
+### Lo que cambió en la app
+
+- `EquipoDeBuild.paraFarmear`: el conjunto que la build pone delante se busca entero aunque cada pieza sola rinda menos que lo puesto, si entero rinde más que lo que el personaje lleva en
+  esos lugares (cada pieza frente a la que cambia, con su refino hasta donde la nueva sube sin riesgo, más lo que suma el conjunto). Cada pieza vale su parte: «es del conjunto Armadura de
+  Goibne + Grebas de Goibne + Hombreras de Goibne + Yelmo de Goibne (VIT +5 · …): entero rinde más que lo que llevas en esos lugares (ya tienes 1 de 4)». Con todas menos una, la que
+  falta vale el conjunto entero, como antes. Lo puesto con cartas que no es de la build no se cambia, y el arma la sigue eligiendo el cálculo de EXP por hora.
+- `EquipoDeBuild.revisar` (el panel del equipo): esa pieza sale como objetivo, con dónde cae, y no como «se queda»: «Armadura de Goibne: cae en Guarida de los Jefes III · ~0.33 por cada
+  100 monstruos (objetivo: es del conjunto …; tienes 0 de 4). Sola rinde menos que Uniforme del Edén IV, que se queda hasta tenerlo entero.»
+- `juego.json`: el equipo medido nuevo (54 builds, 532 ranuras) y los tiers de las builds, rehechos con él.
+
+### Cómo se probó
+
+- `ConjuntosEnterosV363Test`: con el equipo de GrinSluner del informe y una build con Goibne delante, se buscan las cuatro piezas y cada una vale su parte (antes, ninguna); con tres, la que
+  falta vale más de cuatro veces eso; con cartas en lo puesto, no se cambia; el panel lo dice como objetivo. En los datos: ninguna build deja un conjunto a medias, ningún conjunto con
+  escudo va con un arma de dos manos, casi todas llevan uno entero y cada clase el suyo.
+- El grupo de prueba de la v1.248 (Caballero, Cruzado, Sacerdote y Cazador a nivel 90 con lo de la plaza) sale ahora al Santuario de Odín (3) por la Bendición de Odín de tres de ellos y
+  la Diadema de Fricca: «Redingo: Bendición de Odín [1] (una cada 12.2 h) · SarenixX: Bendición de Odín [1] (una cada 12.2 h), Diadema de Fricca (una cada 26.0 h) · Cazador: Bendición de
+  Odín [1] (una cada 12.2 h)» (`MiniJefesV248Test`).
+- Las pruebas que fijaban el equipo de antes, puestas al día: `ElPapelDeCadaUnoV358Test`, `LoQueValeLaPenaV357Test`, `MiniJefesV248Test`; `ConjuntosV229Test` y `EdenContraTiendaTest` usan
+  ahora las guías sin lo medido (`GuiaSinMedir.datos`), como las demás pruebas de reglas.
+- El núcleo (1.831) y la caza (58), enteros. Los tiers de las builds, rehechos (`gradle -p nucleo tiersDeBuilds`).
+
+### Para decidir (Angel)
+
+- **Con lo que llevan hoy tus personajes, la app no les pide el conjunto.** Para GrinSluner (Uniforme del Edén IV, Botas de Vidar +4, Manto de Vali) y para Draus (Uniforme del Edén III +5,
+  Calzado +7), la cuenta de la app dice que el conjunto de su build entero rinde menos que lo que ya llevan (cada pieza nueva, con el refino de la que cambia hasta donde sube sin riesgo): el panel
+  sigue diciendo «se queda». Es la misma pregunta de
+  la v1.360: si quieres que busquen y se pongan lo de la build aunque rinda menos que lo que llevan.
+- **Los conjuntos caen donde tus grupos hoy no aguantan.** La Guarida de los Jefes III (Goibne) le sale «el grupo no aguanta, te puede matar» al grupo de Draus, y el Santuario de Odín (3)
+  abre en el 89. Quedan como objetivo en el panel hasta que el grupo pueda ir.
+- **Los de magia**: si prefieres el Báculo de caballero con la Galera de mago delante (más daño al final, menos aguante antes), es cambiar el orden de dos filas.
