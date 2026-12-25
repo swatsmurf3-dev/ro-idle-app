@@ -6,7 +6,7 @@ import kotlin.random.Random
 /**
  * La Navidad Perdida de Lutie (juego 1.2.0, del 18-dic-2026 a las 18:00 de Brasilia al 03-ene-2027; app v1.286, Angel: «Ok hazlo»).
  * Cazando (con Dormir no cuenta) avanza solo el Contrato del día, y cumplido paga Campanas de Lutie, que se gastan hasta el 10-ene en la
- * Colección de Navidad (12 objetos sin atributos) y en la Tienda de Campanas (objetos de juego, con límite por cuenta). El contrato no se
+ * Colección de Navidad (objetos sin atributos: 12, y 15 desde la 1.2.7) y en la Tienda de Campanas (objetos de juego, con límite por cuenta). El contrato no se
  * acepta: avanza con la caza. Lo que la app hace sola es lo que el jugador tendría que tocar en la ventana del evento: «Reclamar todo» y,
  * con Campanas suficientes, gastarlas en este orden (v1.293, Angel: «compra primero el mineral»): el Oridecon y el Elunium de la Cuenta
  * de la Tienda de Campanas (5 de 100 de cada uno en el evento; mientras falte alguno, las Campanas se guardan para él), las Galletas de
