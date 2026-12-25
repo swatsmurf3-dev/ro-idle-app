@@ -32,10 +32,10 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **Próxima área de la rotación:** 6.
 - **Última corrida:** 25-dic-2026, la de las 18:26 UTC (v1.367), con lo nuevo de `main` (la v1.326, la v1.360 y la v1.363 a la v1.365) y
   el área 5 (los grupos). Esta vez `main` respetó la v1.361 y la v1.362 (su `ESPECIFICACION.md` dice «Hasta la v1.362 las usa el PR #22»):
-  nada que renumerar. La «Copia del cliente del juego» sigue en el cliente 2.0.0-20261224115506 (24-dic, 19:00); la adaptación de `main` (la
-  v1.363) bajó directo el 2.0.0-20261225115505, con el motor 289 y la nota 1.2.7. Antes, la de las 12:26 (v1.362): lo nuevo de `main` (la
+  nada que renumerar. La «Copia del cliente del juego» de las 18:52 trajo el cliente 2.0.0-20261225115505, el mismo que la adaptación de
+  `main` (la v1.363) ya había bajado directo, con el motor 289 y la nota 1.2.7. Antes, la de las 12:26 (v1.362): lo nuevo de `main` (la
   v1.352 a la v1.358) y el área 4 (el combate).
-- **La descripción del PR #22** va por unos 50.400 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
+- **La descripción del PR #22** va por unos 54.400 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`, y desde la v1.362 también las de la
   v1.323, la v1.327 y la v1.328. Cuando pase de unos 58.000, se resumen así las siguientes más viejas.
 
