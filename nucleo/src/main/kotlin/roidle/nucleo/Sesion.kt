@@ -64,8 +64,11 @@ sealed class Evento {
     data class MisionRechazada(val id: String, val motivo: String) : Evento()
     /** El mapa en el que está el personaje cambió. */
     data class MapaActual(val mapa: String) : Evento()
-    /** Cuántos jugadores había en el canal elegido al viajar a [mapa] y en todos sus canales ([total]). */
-    data class Canal(val mapa: String, val jugadores: Int, val total: Int = 0) : Evento()
+    /**
+     * Cuántos jugadores había en el canal elegido al viajar a [mapa] y en todos sus canales ([total]). [masGente] (v1.366): si se eligió
+     * el de más gente (lo normal) o el más vacío (donde los monstruos se reparten o la población no crece).
+     */
+    data class Canal(val mapa: String, val jugadores: Int, val total: Int = 0, val masGente: Boolean = true) : Evento()
     /** El personaje murió en [mapa]. */
     data class Muerte(val mapa: String) : Evento()
     /** Lo que respondió el juego al canjear un cupón. */
@@ -3549,12 +3552,37 @@ class Sesion(
     private var canalPedidoEn = 0L
 
     /**
-     * Que revise sola, cazando, si en otro canal de su mapa hay bastante menos gente (cada [REVISAR_CANAL_MS]), también con el piloto
-     * de misiones o el pase. Lo pone la app. Igual solo lo hace quien elige su canal: la principal (o el líder) y el acompañante que
-     * caza por su cuenta (su prueba de clase sola, o sin grupo); el que sigue al líder va al canal del líder.
+     * Que revise sola, cazando, si en otro canal de su mapa hay bastante más gente (v1.366: ahí el juego pone más monstruos; donde no,
+     * bastante menos: [conMasGente]), cada [REVISAR_CANAL_MS], también con el piloto de misiones o el pase. Lo pone la app. Igual solo lo
+     * hace quien elige su canal: la principal (o el líder) y el acompañante que caza por su cuenta (su prueba de clase sola, o sin
+     * grupo); el que sigue al líder va al canal del líder.
      */
     @Volatile var revisarCanales = false
-    /** El mapa de la última revisión de canal y cuándo (al entrar a un mapa ya se eligió el más vacío: la primera, 15 min después). */
+    /**
+     * ¿En este mapa los monstruos tardan en volver (la Guarida de los Jefes: de 10 a 20 min)? Lo pone la app. Ahí los que vuelven se
+     * reparten entre los del canal, así que se sigue entrando al más vacío (v1.366).
+     */
+    @Volatile var tardanEnVolver: ((String) -> Boolean)? = null
+    /** Lo último que dijo el servidor de la población de cada mapa donde cazó (v1.366; [recibirPoblacion]). */
+    private val poblaciones = java.util.concurrent.ConcurrentHashMap<String, Canales.Poblacion>()
+    /** La población de [mapa] según la última ficha que mandó el servidor, o null si aún no mandó ninguna. */
+    fun poblacionDe(mapa: String): Canales.Poblacion? = poblaciones[Lugar.base(mapa)]
+    /**
+     * ¿En [mapa] conviene el canal con más gente (v1.366)? Es la regla del juego: donde hay más jugadores nacen más monstruos. No donde
+     * tardan en volver ([tardanEnVolver]) ni donde el servidor dijo que la población de ese mapa no crece ([Canales.Poblacion.crece]):
+     * ahí, el más vacío, como antes.
+     */
+    fun conMasGente(mapa: String): Boolean {
+        val base = Lugar.base(mapa)
+        return tardanEnVolver?.invoke(base) != true && poblaciones[base]?.crece != false
+    }
+    /** Por qué ese canal, para el registro. */
+    private fun motivoDelCanal(base: String, masGente: Boolean): String = when {
+        masGente -> "el de más gente: donde hay más jugadores el juego pone más monstruos"
+        tardanEnVolver?.invoke(base) == true -> "el más vacío: aquí los monstruos tardan en volver y se reparten"
+        else -> "el más vacío: en este mapa la población no crece con la gente"
+    }
+    /** El mapa de la última revisión de canal y cuándo (al entrar a un mapa ya se eligió su canal: la primera, 15 min después). */
     private var canalRevisadoMapa = ""
     private var canalRevisadoEn = 0L
     /** La lista de canales que se pidió para revisar (el mapa base) y cuándo; no la de un viaje ([canalPedido]). */
@@ -3571,18 +3599,25 @@ class Sesion(
         // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue).
         val cg = configDeGrupo
         if (cg.activo && !cg.soyLider(miNombre) && !noSeguirAlLider) return
-        if (base != canalRevisadoMapa) { canalRevisadoMapa = base; canalRevisadoEn = ahora; return }
+        if (base != canalRevisadoMapa) {
+            canalRevisadoMapa = base; canalRevisadoEn = ahora
+            // Recién llegada (v1.366): la población de su canal, para saber si en este mapa crece con la gente ([conMasGente]).
+            enviar(Armar.czPedirPoblacion(base))
+            return
+        }
         if (ahora - canalRevisadoEn < REVISAR_CANAL_MS) return
         canalRevisadoEn = ahora
         canalRevision = base; canalRevisionEn = ahora
         enviar(Armar.czPedirCanales(base))
+        // Y la población de ahora (v1.366): con la de cada revisión se ve cuántos monstruos pone el juego por jugador en este mapa.
+        enviar(Armar.czPedirPoblacion(base))
     }
 
     /**
-     * Con la lista de canales de [base] que pidió [revisarCanal]: se cambia si en otro hay bastante menos gente que en el suyo, sin
-     * contar a los del grupo que están con ella (también cuentan en su canal). Bastante = 2 o más de diferencia y como mucho la mitad:
-     * de 2 a 0, de 4 a 2 o de 10 a 5 sí; de 1 a 0 o de 5 a 3, no (cambiar cuesta unos segundos de caza). El grupo la sigue: el canal es
-     * parte del lugar del líder.
+     * Con la lista de canales de [base] que pidió [revisarCanal]: se cambia si en otro hay bastante más gente que en el suyo (v1.366:
+     * ahí el juego pone más monstruos; donde no conviene, [conMasGente], bastante menos), sin contar a los del grupo que están con ella
+     * (también cuentan en su canal). Bastante = 2 o más de diferencia y el doble ([Canales.convieneCambiar]: cambiar cuesta unos
+     * segundos de caza). El grupo la sigue: el canal es parte del lugar del líder.
      */
     private fun decidirCambioDeCanal(base: String, lista: List<Canales.Canal>) {
         if (paso != Paso.CAZANDO || enMandado || viajando || muerto || pausadoPorTi || mapaSinExtension() != base || lista.size < 2) return
@@ -3590,17 +3625,28 @@ class Sesion(
         val actual = lista.firstOrNull { it.n == mio } ?: return
         val nuestros = 1 + (estadoGrupo?.miembros?.count { !it.yo && it.online && it.lugar == mapaConCanal } ?: 0)
         val otrosAqui = (actual.jugadores - nuestros).coerceAtLeast(0)
-        val mejor = Canales.elegir(lista.filter { it.n != mio })
-        if (mejor == null || otrosAqui - mejor.jugadores < 2 || mejor.jugadores * 2 > otrosAqui) {
+        val masGente = conMasGente(base)
+        val mejor = Canales.elegir(lista.filter { it.n != mio }, masGente)
+        if (mejor == null || !Canales.convieneCambiar(otrosAqui, mejor, masGente)) {
             // Se queda: lo que se ve en su canal es con cuántos compite (el autopiloto lo usa al comparar mapas).
-            alEvento(Evento.Canal(base, otrosAqui, 0))
+            alEvento(Evento.Canal(base, otrosAqui, 0, masGente))
             return
         }
         val lider = configDeGrupo.let { it.activo && it.soyLider(miNombre) }
-        linea("Canal: en el $mio hay $otrosAqui jugador(es) más y en el ${mejor.n}, ${mejor.jugadores}; me cambio al ${mejor.n}" +
-            (if (lider) " (el grupo viene conmigo)." else "."))
-        alEvento(Evento.Canal(base, mejor.jugadores, lista.sumOf { it.jugadores }))
+        linea("Canal: en el $mio hay $otrosAqui jugador(es) más y en el ${mejor.n}, ${mejor.jugadores}; me cambio al ${mejor.n}, " +
+            motivoDelCanal(base, masGente) + (if (lider) " (el grupo viene conmigo)." else "."))
+        alEvento(Evento.Canal(base, mejor.jugadores, lista.sumOf { it.jugadores }, masGente))
         viajarYCazar("$base@c${mejor.n}")
+    }
+
+    /**
+     * La población de un canal que mandó el servidor (v1.366; la pide [revisarCanal] al llegar a un mapa y en cada revisión): se guarda
+     * para saber si en ese mapa crece con la gente ([conMasGente]) y se anota, que con los números de cada revisión se ve cuántos
+     * monstruos pone el juego por jugador.
+     */
+    private fun recibirPoblacion(p: Canales.Poblacion) {
+        poblaciones[p.mapa] = p
+        linea(p.texto())
     }
 
     private fun viajarYa(destino: String) {
@@ -3612,23 +3658,27 @@ class Sesion(
     }
 
     private fun recibirCanales(texto: String) {
+        // El mismo paquete trae la ficha del mapa (con `mapa` en vez de `canaisDe`): de ella, la población del canal (v1.366).
+        Canales.leerPoblacion(texto)?.let { recibirPoblacion(it); return }
         val (de, lista) = Canales.leer(texto) ?: return
         canalesPase = Lugar.base(de) to lista
-        // La revisión de cada 15 min (no un viaje): ¿otro canal de su mapa con bastante menos gente?
+        // La revisión de cada 15 min (no un viaje): ¿otro canal de su mapa con bastante más gente (o, donde no conviene, menos)?
         canalRevision?.takeIf { canalPedido == null && de.substringBefore('@') == it }?.let { base ->
             canalRevision = null; decidirCambioDeCanal(base, lista); return
         }
         val pedido = canalPedido ?: return
         if (de.substringBefore('@') != pedido) return
-        val c = Canales.elegir(lista)
+        val masGente = conMasGente(pedido)
+        val c = Canales.elegir(lista, masGente)
         if (c == null || lista.size < 2) {
             if (lista.isNotEmpty() && c == null) linea("Todos los canales de $pedido están llenos; voy sin elegir.")
             // Un solo canal: su gente es la de verdad (sin el total, para no torcer la parte que suele tocar en los mapas con varios).
-            if (lista.size == 1 && c != null) alEvento(Evento.Canal(pedido, c.jugadores, 0))
+            if (lista.size == 1 && c != null) alEvento(Evento.Canal(pedido, c.jugadores, 0, masGente))
             viajarYa(pedido); return
         }
-        linea("Canales de $pedido: " + lista.joinToString(" · ") { "${it.n}: ${it.jugadores}${if (it.lleno) " (lleno)" else ""}" } + ". Elijo el ${c.n}.")
-        alEvento(Evento.Canal(pedido, c.jugadores, lista.sumOf { it.jugadores }))
+        linea("Canales de $pedido: " + lista.joinToString(" · ") { "${it.n}: ${it.jugadores}${if (it.lleno) " (lleno)" else ""}" } +
+            ". Elijo el ${c.n}, ${motivoDelCanal(Lugar.base(pedido), masGente)}.")
+        alEvento(Evento.Canal(pedido, c.jugadores, lista.sumOf { it.jugadores }, masGente))
         viajarYa("$pedido@c${c.n}")
     }
 
@@ -4614,7 +4664,7 @@ class Sesion(
          * registre que salió (si no, la cuenta «sigue conectada»). El cliente tarda más: recarga la página entera.
          */
         const val ESPERA_DE_REENTRADA_MS = 2_000L
-        /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante menos gente (ver [revisarCanales]). */
+        /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante más gente (ver [revisarCanales]). */
         const val REVISAR_CANAL_MS = 15 * 60_000L
         /** Lo más que se espera para volver a pedir ponerse una pieza que el servidor no deja (v1.346): un día. */
         const val RECHAZO_AL_PONERSE_MS = 24 * 3_600_000L

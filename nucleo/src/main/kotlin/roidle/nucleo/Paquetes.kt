@@ -236,6 +236,11 @@ object Armar {
     /** CZ_RAGIDLE_VIAJAR (18 bytes): el mapa, con «@cN» si se quiere un canal. */
     /** Pide los canales de [mapa] y cuánta gente hay en cada uno (como el minimapa: «mapa@c»). */
     fun czPedirCanales(mapa: String): ByteArray = Escritor(18).u16(Id.CZ_RAGIDLE_PEDIR_MONSTROS).cadena("$mapa@c", 16).bytes()
+    /**
+     * Pide la ficha de [mapa] (v1.366; como el Mapa de Caza del juego al tocar un mapa: el nombre solo, sin «@c»): de ahí sale la
+     * población del canal ([Canales.Poblacion]).
+     */
+    fun czPedirPoblacion(mapa: String): ByteArray = Escritor(18).u16(Id.CZ_RAGIDLE_PEDIR_MONSTROS).cadena(mapa, 16).bytes()
 
     fun czViajar(mapa: String): ByteArray = Escritor(18).u16(Id.CZ_RAGIDLE_VIAJAR).cadena(mapa, 16).bytes()
 
@@ -655,8 +660,15 @@ object Leer {
 }
 
 /**
- * Los canales de un mapa (ZC_RAGIDLE_MONSTROS con `canaisDe`): `{v:3, canaisDe, canais:[{n, jogadores,
- * lotado, grupoEntra}]}`. Elige el que tenga menos gente entre los que no están llenos.
+ * Los canales de un mapa (ZC_RAGIDLE_MONSTROS con `canaisDe`): `{v:3, canaisDe, canais:[{n, jogadores, lotado, grupoEntra}]}`, y la
+ * población del canal ([Poblacion]: la ficha del mapa, el mismo paquete con `mapa`).
+ *
+ * A qué canal se entra (v1.366): al de más gente entre los que no están llenos. El juego pone más monstruos donde hay más jugadores
+ * (nota 1.0.6: «quanto mais gente caçando no canal, mais monstros nascem para todos»; desde la 1.1.4 la regla es la misma en todos
+ * los canales; wiki «Canais»: «O canal com mais jogadores tem mais monstros, e o canal 1 nunca fica abaixo da quantidade normal do
+ * mapa», o sea que un canal extra casi vacío puede tener menos monstruos que el mapa normal). Antes entraba al más vacío. Ese sigue
+ * siendo el que conviene donde la regla no da más monstruos ([elegir] con `masGente` false): donde tardan en volver y los que vuelven
+ * se reparten (la Guarida de los Jefes) y donde el servidor dice que la población del mapa no crece ([Poblacion.crece]).
  */
 object Canales {
     data class Canal(val n: Int, val jugadores: Int, val lleno: Boolean)
@@ -672,6 +684,60 @@ object Canales {
         return de to l
     }
 
-    fun elegir(canales: List<Canal>): Canal? = canales.filter { !it.lleno }.minWithOrNull(compareBy({ it.jugadores }, { it.n }))
+    /**
+     * El canal al que entrar: de los que no están llenos, el de más gente ([masGente]) o el más vacío; con la misma gente, el de número
+     * más bajo (el canal 1 nunca tiene menos monstruos que el mapa normal).
+     */
+    fun elegir(canales: List<Canal>, masGente: Boolean): Canal? =
+        canales.filter { !it.lleno }.minWithOrNull(compareBy({ if (masGente) -it.jugadores else it.jugadores }, { it.n }))
+
+    /**
+     * ¿Vale la pena pasarse del canal propio, con [aqui] jugadores más (sin contar a los nuestros), a [otro]? Solo con bastante
+     * diferencia, porque cambiar cuesta unos segundos de caza: 2 o más, y el doble o más. Con [masGente], hacia donde hay más (de 0 a
+     * 2, de 2 a 4 o de 5 a 10 sí; de 0 a 1 o de 3 a 5, no); si no, hacia donde hay menos (de 2 a 0, de 4 a 2 o de 10 a 5 sí; de 1 a 0
+     * o de 5 a 3, no).
+     */
+    fun convieneCambiar(aqui: Int, otro: Canal, masGente: Boolean): Boolean =
+        if (masGente) otro.jugadores - aqui >= 2 && aqui * 2 <= otro.jugadores
+        else aqui - otro.jugadores >= 2 && otro.jugadores * 2 <= aqui
+
+    /**
+     * La población de un canal (v1.366), de la ficha del mapa: ZC_RAGIDLE_MONSTROS con `mapa`, `{v:3, mapa, base, ate, jogadores,
+     * contagemDoCanal:{n, onde, novo}, monstros:[{quantidade}], mvp:{quantidade}}`. Es lo que el Mapa de Caza del juego muestra como
+     * «População base 140 (até 280) · 12 jogadores» y, junto a cada monstruo, «×40». Los números son del canal donde está el personaje
+     * ([aqui]: `onde` «aqui») o, si no está en ese mapa, del canal al que entraría sin elegir.
+     *
+     * [base]: los monstruos del mapa normal. [hasta]: lo más que llega a haber con gente (0 = el servidor no lo dijo). [monstruos]: los
+     * que hay ahora en ese canal (0 = no lo dijo). [jugadores]: los que hay en ese canal.
+     */
+    data class Poblacion(val mapa: String, val base: Int, val hasta: Int, val jugadores: Int, val monstruos: Int, val canal: Int, val aqui: Boolean) {
+        /**
+         * ¿En este mapa hay más monstruos con más gente? Lo dice el tope: mayor que la base, sí (el juego lo muestra como «até»); igual
+         * o menor, no. Null si el servidor no mandó el tope: no se sabe, y vale la regla general del juego (sí).
+         */
+        val crece: Boolean? get() = if (hasta <= 0) null else hasta > base
+
+        /** Para el registro de la caza: «Población de prt_fild01 (canal 2): 168 monstruos con 12 jugadores; la base del mapa es 140 y llega hasta 280.» */
+        fun texto(): String =
+            "Población de $mapa" + (if (canal > 0) " (canal $canal" + (if (aqui) "" else ", al que entraría") + ")" else "") + ": " +
+                (if (monstruos > 0) "$monstruos monstruos con " else "") + "$jugadores jugador(es); la base del mapa es $base" +
+                when (crece) { true -> " y llega hasta $hasta."; false -> " y no crece con la gente."; null -> "." }
+    }
+
+    /** La [Poblacion] de una ficha de mapa, o null si el texto no es una ficha con su base y sus jugadores (los canales son [leer]). */
+    fun leerPoblacion(texto: String): Poblacion? {
+        val j = try { org.json.JSONObject(texto) } catch (e: Exception) { return null }
+        if (j.optString("canaisDe").isNotBlank()) return null
+        val mapa = Lugar.base(j.optString("mapa")).takeIf { it.isNotBlank() } ?: return null
+        // Como el cliente (natural$1): números enteros de 0 para arriba; con otra cosa, la ficha no dice la población.
+        fun natural(o: org.json.JSONObject?, k: String): Int? =
+            (o?.opt(k) as? Number)?.toDouble()?.takeIf { it >= 0 && it <= 1_000_000 && it == Math.floor(it) }?.toInt()
+        val base = natural(j, "base") ?: return null
+        val jugadores = natural(j, "jogadores") ?: return null
+        val monstruos = j.optJSONArray("monstros")?.let { a -> (0 until a.length()).sumOf { natural(a.optJSONObject(it), "quantidade") ?: 0 } } ?: 0
+        val cuenta = j.optJSONObject("contagemDoCanal")
+        return Poblacion(mapa, base, natural(j, "ate") ?: 0, jugadores, monstruos + (natural(j.optJSONObject("mvp"), "quantidade") ?: 0),
+            natural(cuenta, "n")?.takeIf { it in 1..99 } ?: 0, cuenta?.optString("onde") == "aqui")
+    }
 }
 

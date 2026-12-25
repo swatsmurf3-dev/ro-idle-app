@@ -15173,3 +15173,181 @@ Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su pape
   medir los conjuntos enteros con el motor de caza también para cada personaje (hoy se hace así solo con las armas, `ArmaQueCae`), y que la guía se los ponga con esa medida y no con la de
   los pesos. Es un cambio más grande: lo hago si lo quieres.
 - **El material del refino.** La cuenta da por hecho que la pieza llega a +4. Si el personaje no tiene el Elunium, la pieza cae y espera en la mochila (el panel lo dice).
+
+## El canal con más gente (v1.366, 25-dic-2026)
+
+Angel: «También hubo una actualización tiempo atrás del juego que al parecer en los canales de caza entre más gente había en el canal más mounstros había, investiga si es en todos los
+mapas y de ser así, mejor que seleccione el canal con más gente».
+
+### Lo que dice el juego
+
+De la copia del cliente (2.0.0-20261224115506, wiki 288, las 39 notas de parche hasta la 1.2.6):
+
+- **Nota 1.0.6 (24-nov):** «Mais monstros por jogador nos canais com gente: quanto mais gente caçando no canal, mais monstros nascem para todos» y «Mapa de Caça: a janela agora diz de
+  qual canal são os números (o seu, ou o canal onde você entraria)».
+- **Notas 1.1.3 y 1.1.4 (3 y 4-dic):** el canal 1 recibía más monstruos que los otros «por causa de uma regra de população»; desde la 1.1.4 «segue a mesma regra dos outros canais».
+- **Wiki, «Canais» (23-dic):** «O canal com mais jogadores tem mais monstros, e o canal 1 nunca fica abaixo da quantidade normal do mapa». O sea que un canal extra con poca gente puede
+  tener menos monstruos que el mapa normal. El mismo artículo aconseja lo contrario de lo que pide la regla («Canal mais vazio significa menos disputa por monstro. Para EXP e drop, os
+  canais são iguais»), y con 5 canales o más el Mapa de Caza enseña primero «os mais vazios» (nota 1.1.7).
+- **El cliente:** la ficha de un mapa (lo que el Mapa de Caza pide al tocar un mapa: `CZ_RAGIDLE_PEDIR_MONSTROS` con el nombre solo) trae `base`, `ate`, `jogadores`, `contagemDoCanal`
+  y la cantidad de cada monstruo del canal donde estás o al que entrarías. El juego la muestra como «População base 140 (até 280) · 12 jogadores» y, junto a cada monstruo, «×40». El
+  «até» solo sale si el tope es mayor que la base.
+
+### ¿En todos los mapas?
+
+- **Sí, tal como está escrita.** La regla es de los canales de caza en general: ni las notas, ni la wiki, ni el cliente traen una lista de mapas ni una excepción. Lo que cambia de un mapa
+  a otro es el tope («até»), y lo manda el servidor con la ficha.
+- **Donde no hay nada que elegir:** las ciudades no tienen canales; los canales los enciende el equipo del juego cuando los mapas están llenos (sin ellos hay un mundo solo); el MVP vive
+  solo en el canal 1 (la app no caza MVP de campo).
+- **La Guarida de los Jefes es otra cosa.** Sus monstruos vuelven de 10 a 20 min después de caer: los que hay se reparten entre los del canal (v1.238, v1.243), y hasta el evento de
+  reaparición del juego la deja fuera («menos MVPs e o Covil»). Ahí más gente es menos para cada uno.
+- **Lo que el juego no dice** es cuántos monstruos pone por jugador: esa cuenta la hace el servidor. La dice la ficha, que la app ahora lee y anota.
+
+### Lo que cambió en la app
+
+- **Al viajar entra al canal con más gente** de los que no están llenos (con la misma gente, el de número más bajo); antes entraba al más vacío. En el registro: «Canales de prt_fild01:
+  1: 30 (lleno) · 2: 22 · 3: 12. Elijo el 2, el de más gente: donde hay más jugadores el juego pone más monstruos.»
+- **Cazando, cada 15 min, se pasa a otro canal si tiene bastante más gente que el suyo** (2 o más, y el doble: de 0 a 2, de 2 a 4, de 5 a 10); antes, si tenía bastante menos. Ya no se va
+  de un canal con gente a uno vacío. El grupo sigue al líder, como siempre.
+- **Donde la regla no da más monstruos, sigue el más vacío:** en la Guarida de los Jefes (los cuatro mapas donde tardan en volver) y en el mapa donde el servidor diga que la población no
+  crece (un tope igual a la base). Si la ficha no trae tope, vale la regla general.
+- **La población de su canal:** al llegar a un mapa y en cada revisión de los 15 min, quien elige canal (la principal o el líder, y el que caza por su cuenta) pide la ficha del mapa, el
+  mismo pedido del Mapa de Caza del juego, y anota lo que hay: «Población de prt_fild01 (canal 1): 168 monstruos con 12 jugador(es); la base del mapa es 140 y llega hasta 280.» Con esas
+  líneas se ve, mapa por mapa, cuántos monstruos pone el juego con cuánta gente.
+- **La cuenta de la caza:** la gente con la que cuenta en un mapa al que aún no fue es la del canal al que entra: el de más gente (la mitad de la gente del mapa mientras no lo aprenda, y
+  nunca 30 o más, que es un canal lleno) y, en la Guarida, el más vacío, como antes. Cada parte se aprende por su lado con lo que ve al elegir canal (`MemoriaDeMapas.parteConMasGente`,
+  `parteDelCanal`). El diagnóstico dice «en el canal con más gente suele estar el N % de la gente del mapa».
+
+En el código: `Canales.elegir(canales, masGente)`, `Canales.convieneCambiar`, `Canales.Poblacion` y `leerPoblacion` (`Paquetes.kt`); `Sesion.conMasGente`, `tardanEnVolver`,
+`poblacionDe`, `recibirPoblacion`; `Armar.czPedirPoblacion`; `Competencia.conMasGente`; `Registro.tardanEnVolver` y `Autopiloto.jugadores` en la caza.
+
+### Cómo se probó
+
+- `CanalConMasGenteV366Test` (10, en el núcleo): al viajar entra al de más gente que no está lleno; cazando se pasa al que tiene bastante más gente y con poca diferencia se queda (y ya
+  no se va a uno más vacío); en la Guarida de los Jefes sigue entrando al más vacío y se pasa a otro con bastante menos gente; al llegar y en cada revisión pide la ficha, lee la población y
+  la anota; con el tope igual a la base entra al más vacío y sin tope vale la regla general; la elección con canales llenos, con el del grupo y con empates; qué texto es una ficha y cuál
+  no; y la estimación del canal al que entra, aprendida aparte y guardada. Las dos primeras fallaban antes del cambio (elegía el canal 3 y se quedaba en el 1).
+- `ElCanalConMasGenteV366Test` (2, en la caza): solo en la Guarida de los Jefes los monstruos tardan en volver; en un mapa sin ver con 44 jugadores cuenta 22 (el canal con más gente) y en
+  la Guarida 9 (el más vacío), y cada parte aprende de lo suyo.
+- Las pruebas que fijaban «el más vacío» quedaron al día (`CanalPeriodicoTest`, `SesionTest`).
+- El núcleo entero (1 854 pruebas) y la caza (62).
+
+### Para decidir (Angel)
+
+- **Falta el dato que lo confirma.** El juego dice que con más gente nacen más monstruos, pero no cuántos, y su wiki todavía aconseja el canal más vacío. Si un canal extra con poca gente
+  tiene menos monstruos que el mapa normal, que es lo que da a entender la wiki y lo que viste, el canal con más gente rinde claramente más. Si todos tuvieran al menos la base, la
+  diferencia sería chica. Después de unas horas de caza con esta versión, las líneas «Población de…» del informe lo dicen con números; con ellas se puede afinar (por ejemplo, elegir por
+  monstruos por jugador en vez de por gente).
+- **La cuenta de la caza sigue contando a la gente como competencia:** con 22 jugadores en el canal en vez de 9, el cálculo da entre un 2 % y un 6 % menos de EXP por hora para ese mapa
+  (más lo aprendido por jugador). Lo que rinde de verdad cada mapa lo corrige lo medido, como siempre. Con los números de la población se podrá poner en la cuenta los monstruos que hay
+  de verdad en el canal.
+
+## Los conjuntos, medidos con el motor de caza para cada personaje (v1.368, 25-dic-2026)
+
+Angel, a lo que quedó para decidir en la v1.365 («GrinSluner sigue sin buscar su conjunto: habría que medir los conjuntos enteros con el motor de caza también para cada
+personaje, como las armas»): «Si mide los conjuntos......».
+
+### Qué estaba mal
+
+- **Un conjunto se valoraba con lo que vale cada bono** (`PesosDeRunas`): cada pieza frente a la que cambia, más lo que suma el conjunto. Esos pesos se miden de a un bono y en el
+  mapa donde caza, y se quedan cortos con lo que un conjunto hace junto (pega más y aguanta más a la vez, y eso abre mapas).
+- **GrinSluner** (Cazador 94, con su Sacerdote): el conjunto que pide su build (Bendición de Odín + Calzado de Fricco + Bufanda de halcón) le sube lo que rinde la caza del grupo un
+  10 % según el motor de caza, y por los pesos salía peor que su Manto de Vali +5 y sus Botas de Vidar +5. No lo buscaba; y de haberlo tenido en la mochila, no se lo ponía (cada pieza
+  sola perdía con la puesta).
+- **Al revés también:** el que llevaba su conjunto entero se lo podía desarmar pieza por pieza por la misma cuenta.
+
+### Qué se mide (`ConjuntosMedidos`)
+
+- **El grupo cazando** (`CazaEnGrupo.rendimiento`: con quién va, quién recibe los golpes, las habilidades de cada uno, sus buffs y la munición de cada mapa) **en los mapas de su
+  nivel** (los del que menos nivel tiene: el mapa tiene que abrirles a todos). Lo que vale cada mapa es la EXP por hora de todos: entera si el riesgo llega a «con pociones», la mitad
+  si es «arriesgado» y nada si mata. Cuenta la mitad de los mapas donde mejor le va. Es la misma medida con que se diseñaron las builds (v1.364).
+- **Todo contra lo mismo:** lo que llevaría sin ninguno de los conjuntos que se deciden juntos (los que comparten una pieza o un lugar), con lo mejor de fuera de ellos que tiene en
+  la mochila. Contra eso se mide lo que lleva ahora, cada conjunto entero con sus piezas a su refino seguro (+4: lo que dará cuando lo tenga listo) y, si ya tiene todas las piezas, con
+  las suyas tal como están.
+- **Dos que comparten una pieza y caben juntos** se miden también a la vez: el del Broquel de piedra y el del Calzado de Fricco, con la misma Bendición de Odín.
+- **Quién y cuáles:** el que pega, con su grupo (el de la principal, el que lleva otra de tus cuentas, o él solo). Los conjuntos de armadura, escudo, capa, calzado y cascos que su
+  build pone delante. El que solo apoya no se mide (el motor no cuenta sus curas ni sus buffs) y los conjuntos con un accesorio o con el arma, tampoco: siguen con los pesos.
+- **Cuándo:** en la revisión de equipo de cada vuelta, si cambió lo que lleva, las piezas de conjuntos de su mochila, su nivel o su grupo, y si no cada media hora. Medir es rápido (aquí,
+  menos de una décima de segundo). Si uno del grupo sale un rato (la tienda, una reconexión, su prueba), vale lo medido con todos hasta media hora después de la última vez juntos: sin su Sacerdote a
+  GrinSluner el conjunto le sube un 2 %, y medir en cada ausencia haría que dejara de buscarlo y volviera a buscarlo. Tampoco se mide de nuevo mientras farmea su zona por su cuenta.
+- **La DEF, exacta:** probar las piezas una tras otra truncaba la DEF dos veces por pieza; con las tres de un conjunto a +4 quedaban 36 de DEF en lugar de 39, y al que recibe los
+  golpes esos puntos le cambian en qué mapas aguanta (a Draus, el conjunto del Broquel de piedra le medía +2,6 % en lugar de +10 %). Ahora da lo mismo que armarlo de cero.
+- **Se mueve en escalones:** buena parte de lo que sube un conjunto sale de mapas que con él dejan de matar o de ser arriesgados. Un mapa que cambia de riesgo mueve la medida entre un
+  5 % y un 8 %. Por eso lo que ya se busca no se suelta por poco (abajo).
+
+### Qué decide
+
+**Lo que se sale a buscar** (`EquipoDeBuild.paraFarmear`, la lista de «Farmear el equipo»):
+
+- Un conjunto se busca si entero y refinado sube **un 5 % o más** frente a lo que lleva (o frente al que ya tiene entero en la mochila).
+- **Lo empezado se termina:** el que ya se venía buscando, o con alguna de sus piezas ya en la mochila, sigue mientras suba un 3 %; y no se cambia por otro que no suba un 3 % más.
+- De los que se deciden juntos se busca uno: el que más sube. Los dos que comparten una pieza, solo si juntos suben un 3 % más que el mejor de los dos (son más piezas).
+- **La medida también dice que no:** el que no llega no se busca aunque los pesos lo quieran.
+- Cada pieza que falta vale su parte de lo que sube el conjunto, y la lista lo dice: «es del conjunto Bendición de Odín + Calzado de Fricco + Bufanda de halcón (AGI +3 · HP % +5 ·
+  SP % +5): entero, con sus piezas a +4 (pasos seguros), sube lo que rinde la caza del grupo un 10 % frente a lo que llevas, medido con el motor de caza en 9 mapas de su nivel».
+
+**Lo que se pone** (`EquipoDeBuild.revisar`: el panel, lo que se pone de la mochila y la forja), solo con lo medido con las mismas piezas que tiene ahora:
+
+- **Con todas las piezas, se lo pone entero** si tal como están sube un 3 % o más. Las piezas van todas o ninguna (`DeLaMochila`): si una no se puede poner (un lugar fijo por el mapa,
+  la que la app le quitó hace poco), no se pone las demás.
+- **Si a +0 no llega y refinado sí** (a Draus sus conjuntos a +0 no le suben nada: v1.365), refina antes en la mochila las que les falta, con pasos seguros y el material que tiene; sin el
+  material, lo puesto se queda y el panel dice qué pide.
+- **El que lleva entero no se desarma** mientras no rinda un 3 % menos que lo de fuera que tiene en la mochila. Sin medida todavía (los primeros minutos después de abrir la app), se
+  queda.
+- El panel lo dice en cada lugar: «Bendición de Odín [1]: cae en Santuario de Odín (3) · ~1.78 por cada 100 monstruos (objetivo: es del conjunto…; tienes 0 de 3; entero sube lo que
+  rinde la caza del grupo un 10 % frente a lo que llevas, medido con el motor de caza)» y «Manto de Vali +5: puesta; se queda hasta tener entero el conjunto…, que sube lo que rinde la
+  caza del grupo un 10 % frente a lo que llevas (medido con el motor de caza; para este lugar busca Bufanda de halcón)».
+
+**En el diagnóstico**, por cada conjunto medido: «Conjunto Bendición de Odín + Calzado de Fricco + Bufanda de halcón, medido con el motor de caza en 9 mapas con su grupo: entero y
+refinado +10 %; lo que llevas +0 %. Lo busca.» Si una de sus piezas cae en un mapa que todavía no le abre, también: «Bendición de Odín cae en Santuario de Odín (3), que abre en el
+nivel 89: hasta entonces junta las demás.»
+
+### Lo medido con el equipo del informe
+
+| Quién | Con quién | Conjunto | Entero, a +4 | Qué hace |
+|---|---|---|---|---|
+| GrinSluner (Cazador 94) | con MordeSlime | Bendición de Odín + Calzado de Fricco + Bufanda de halcón | +10 % (9 mapas) | Lo busca: las tres piezas |
+| | sin su Sacerdote | el mismo | +2 % | No lo buscaría |
+| Draus (Monje 79) | con SandSliner | Broquel de piedra + Bendición de Odín + Gorro de Magni | +10 % (12 mapas) | |
+| | | Bendición de Odín + Calzado de Fricco + Bufanda de halcón | +13 % | |
+| | | los dos juntos | +16 % | Busca los dos: las cuatro piezas que le faltan (el Gorro de Magni ya lo lleva) |
+| SandSliner (Bardo 79) | con Draus | los mismos | entre −4 % y −2 % | No busca ninguno: su Uniforme del Edén le da la DES de su ataque |
+| MordeSlime (Sacerdote 92) | solo apoya | | no se mide | Sigue con los pesos |
+
+- **A Draus la Bendición de Odín todavía no le cae:** solo la suelta el Santuario de Odín (3), que abre en el nivel 89 (tiene 79). Las demás sí puede buscarlas: el Calzado de Fricco en
+  la Torre de Thanatos (2), la Bufanda de halcón en la Fábrica de Robots (2) y, desde el nivel 80, el Broquel de piedra en la Cueva subterránea del Lago del abismo (F3). Las va juntando,
+  como desde la v1.364; el conjunto no se puede poner hasta tener la armadura.
+- En la caza, con GrinSluner y MordeSlime armados como los ve el autopiloto (los números que manda el servidor y los buffs que da el Sacerdote), la medida da +18 %.
+
+### Lo que cambió en el código
+
+`ConjuntosMedidos` (nuevo: la medida, lo guardado por build y personaje, los umbrales `PARA_BUSCAR`, `PARA_PONER` y `PARA_DEJAR`); en `EquipoDeBuild`, `candidatos`, `gruposDeConjuntos`,
+`conjuntosPorMedir`, `conjuntosQueBusca`, `todaviaNoCae`, `conjuntosEnteros` (con la medida) y en `revisar` lo que decide un conjunto entero en sus lugares (`Linea.conConjunto`);
+`DirectorDeEquipo.evaluar(…, grupo)` mide, guarda y lo dice; `DeLaMochila.siguiente` pone el conjunto entero o nada; en la caza, `Autopiloto` le pasa al Director con quiénes caza cada
+uno (la principal, los de su grupo y los que van por su cuenta). Lo que no sabe con quién caza (el panel, lo que se pone de la mochila, la lista de farmeo) lee lo guardado, y da con
+lo de cada personaje por lo que lleva puesto: dos con la misma build no se leen lo del otro.
+
+### Cómo se probó
+
+- `ConjuntosMedidosV368Test` (20, en el núcleo), con el equipo del informe de los cuatro: lo que mide el motor a cada uno (GrinSluner con su Sacerdote y sola, Draus con sus dos
+  conjuntos y los dos juntos, SandSliner, el que solo apoya); la DEF de las piezas puestas una tras otra, igual a armarlo de cero; los umbrales (5 % para salir, 3 % para lo empezado); la
+  medida que dice que no; los dos que comparten una pieza; lo que ya se busca no se suelta; con uno ya entero, el otro se compara con ese; se lo pone entero de una vez; el que lleva entero
+  no se desarma (con medida, sin medida y recién abierta la app); si le falta refino lo refina antes y sin material dice qué pide; entero o nada; lo guardado por build y personaje, y dos
+  con la misma build; cuándo se mide de nuevo; el Director (mide, guarda, lo dice y la lista de farmeo lo usa; su Sacerdote sale un rato; sola de verdad; el que solo apoya) y la nota de
+  la pieza que cae en un mapa que todavía no abre.
+- `LosConjuntosDeCadaUnoV368Test` (4, en la caza): la que lleva su grupo se mide con los suyos y la salida de «Farmear el equipo» ya trae las tres piezas (antes, ninguna); la que caza
+  sola se mide sola; la principal se mide con su grupo y farmeando su zona por su cuenta no se mide de nuevo; los que van con la principal se miden con el grupo de ella.
+- Por mutación: sin la DEF exacta fallan dos (30 de DEF por 31, y Draus +2,6 %); sin reconocer a cada personaje por lo que lleva, la de dos con la misma build.
+- El núcleo entero (1 874 pruebas) y la caza (66).
+
+### Para decidir (Angel)
+
+- **Las piezas sueltas siguen con los pesos.** La lista de Draus trae también el Manto de Vali, las Botas de Vidar y las tres de Goibne, valoradas pieza por pieza, y pueden salir antes
+  que las de sus conjuntos. Cuando se las ponga, sus conjuntos se miden de nuevo contra eso y pueden dejar de alcanzar. Medir también las piezas sueltas con el motor de caza (como las
+  armas y ahora los conjuntos) las pondría a todas en la misma cuenta: es el paso siguiente, si lo quieres.
+- **El que caza con alguien que no lleva la app no se mide** (no se saben los números del otro): sus conjuntos siguen con los pesos, y el que lleva entero se queda.
+- **Al cerrar la app se olvida lo medido y lo que ya buscaba:** al abrirla se mide de nuevo en la primera vuelta; un conjunto que estaba entre el 3 % y el 5 % y sin ninguna pieza en la
+  mochila deja de buscarse.
+- **Los umbrales** (5 % para salir a buscarlo, 3 % para ponérselo o terminarlo, −3 % para dejarlo) son una elección mía: se cambian en una línea.
+- **Los números de arriba son con el equipo del informe.** Lo que mida la app con lo que llevan hoy sale en el diagnóstico de cada uno, en la línea «Conjunto …, medido con el motor
+  de caza…»: con el próximo informe se ve si GrinSluner y Draus ya los buscan.

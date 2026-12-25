@@ -106,6 +106,12 @@ object Registro {
         val cat = catalogo ?: return null
         return cat.mapas.any { it.id.substringBefore('@').equals(b, ignoreCase = true) }
     }
+    /**
+     * ¿En [mapa] los monstruos tardan en volver (la Guarida de los Jefes: de 10 a 20 min)? Ahí los que vuelven se reparten entre los
+     * del canal, así que se sigue entrando al más vacío y no al de más gente (v1.366; [roidle.nucleo.Sesion.tardanEnVolver]).
+     */
+    fun tardanEnVolver(mapa: String): Boolean =
+        (datos.mapas[mapa.substringBefore('@').removeSuffix(".gat").lowercase()]?.reaparicionSeg ?: 0) > 0
     @Volatile var misiones: roidle.nucleo.ListaDeMisiones? = null
     @Volatile var atributos: roidle.nucleo.Atributos? = null
     @Volatile var puntosAtributo = 0
@@ -1465,7 +1471,7 @@ object Registro {
                 if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 mapaActual = e.mapa
             }
-            is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total)
+            is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total, e.masGente)
             is Evento.Muerte -> {
                 muertesSesion++; Autopiloto.murio(e.mapa)
                 // Si ignoraba agresivos de ese mapa, ahí se cuida de más (v1.271).

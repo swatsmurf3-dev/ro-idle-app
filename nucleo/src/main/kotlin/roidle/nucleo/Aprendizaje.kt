@@ -49,6 +49,9 @@ class MemoriaDeMapas {
      */
     private var canalElegido = 0.0
     private var canalTotal = 0.0
+    /** Lo mismo cuando se eligió el canal con más gente (v1.366; [parteConMasGente]): son partes distintas del mismo mapa. */
+    private var canalConGente = 0.0
+    private var canalConGenteTotal = 0.0
 
     companion object {
         /** Duda del punto de partida (en ln): ±35 %. */
@@ -74,6 +77,10 @@ class MemoriaDeMapas {
                 o.optJSONArray("c")?.let { c ->
                     val e = c.optDouble(0, 0.0); val t = c.optDouble(1, 0.0)
                     if (e.isFinite() && t.isFinite() && e >= 0 && t >= e) { m.canalElegido = e; m.canalTotal = t }
+                }
+                o.optJSONArray("cg")?.let { c ->
+                    val e = c.optDouble(0, 0.0); val t = c.optDouble(1, 0.0)
+                    if (e.isFinite() && t.isFinite() && e >= 0 && t >= e) { m.canalConGente = e; m.canalConGenteTotal = t }
                 }
                 o.optJSONObject("mapas")?.let { ms ->
                     ms.keys().forEach { k ->
@@ -108,16 +115,20 @@ class MemoriaDeMapas {
                 .put("x", JSONObject().apply { d.extra.forEach { (md, l) -> put(md.name, JSONArray().apply { l.forEach { put(it) } }) } })
                 .apply { if (d.reparto.isNotEmpty()) put("r", JSONArray().apply { d.reparto.forEach { put(it) } }) })
         }
-        return JSONObject().put("k", porJugador).put("c", JSONArray().put(canalElegido).put(canalTotal)).put("mapas", ms).toString()
+        return JSONObject().put("k", porJugador).put("c", JSONArray().put(canalElegido).put(canalTotal))
+            .put("cg", JSONArray().put(canalConGente).put(canalConGenteTotal)).put("mapas", ms).toString()
     }
 
-    /** Al elegir canal: [elegido] jugadores en el canal al que fue, de [totalMapa] en todos los canales del mapa. */
+    /**
+     * Al elegir canal: [elegido] jugadores en el canal al que fue, de [totalMapa] en todos los canales del mapa. [masGente] (v1.366): si
+     * fue al de más gente (lo normal desde entonces) o al más vacío (la Guarida de los Jefes); cada uno aprende su parte.
+     */
     @Synchronized
-    fun canal(elegido: Int, totalMapa: Int) {
+    fun canal(elegido: Int, totalMapa: Int, masGente: Boolean = false) {
         version++
         if (totalMapa <= 0 || elegido < 0 || elegido > totalMapa) return
-        canalElegido = canalElegido * 0.95 + elegido
-        canalTotal = canalTotal * 0.95 + totalMapa
+        if (masGente) { canalConGente = canalConGente * 0.95 + elegido; canalConGenteTotal = canalConGenteTotal * 0.95 + totalMapa }
+        else { canalElegido = canalElegido * 0.95 + elegido; canalTotal = canalTotal * 0.95 + totalMapa }
     }
 
     /**
@@ -126,6 +137,13 @@ class MemoriaDeMapas {
      */
     val parteDelCanal: Double
         @Synchronized get() = ((canalElegido + Competencia.PARTE_INICIAL * 40) / (canalTotal + 40)).coerceIn(0.05, 1.0)
+
+    /**
+     * Qué parte de la gente de un mapa suele haber en el canal con más gente de los que no están llenos (v1.366): lo visto al elegir
+     * canal, empezando por [Competencia.PARTE_CON_MAS_GENTE] como si se hubieran visto 40 jugadores así.
+     */
+    val parteConMasGente: Double
+        @Synchronized get() = ((canalConGente + Competencia.PARTE_CON_MAS_GENTE * 40) / (canalConGenteTotal + 40)).coerceIn(0.05, 1.0)
 
     /**
      * Olvida el ritmo medido de todos los mapas (y cuánto baja por jugador), sin tocar las muertes, las horas ni lo medido de EXP
