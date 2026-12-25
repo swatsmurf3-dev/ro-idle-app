@@ -14090,3 +14090,10 @@ casca cambia solo el marco. Si el guion no llegara a correr ahí, el juego abrir
   una ventana flotante para mirar con la app delante; y, si en tu teléfono la app llegara a cerrarse mirando, pasar la pantalla del juego a un
   proceso propio (la caza quedaría del todo aparte de la WebView; es un cambio más grande, con la página hablando con la caza entre procesos).
 - **Cuando cambie el cliente del juego**: `node herramientas/en-vivo/probar.js` (los cinco casos) dice si su página todavía entra por el espejo.
+
+### Probado en vivo (25-dic)
+
+Angel, en su teléfono y con el juego de verdad, con el APK publicado (v304): «Ya lo probé, funciona perfectamente». Con eso queda visto lo
+que en la sesión no se podía probar: la WebView del teléfono corre el guion antes que la página y habla con ella, la app vuelve a entrar al
+mapa y la página entra por el espejo y muestra el juego. No quedó medido cuánto tarda la reentrada (ni si el servidor acepta la misma sesión
+o la app entra con la cuenta: las dos llevan a lo mismo), ni qué ventanas del juego quedan vacías.

@@ -750,8 +750,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     si esa reentrada no resulta entra con la cuenta: mirar nunca deja la sesión detenida;
   - si Android cierra el motor de la página por falta de memoria, la pantalla se cierra y la app sigue (antes de esta versión, jugando a
     mano, eso cerraba la app entera: «Jugar a mano», crear la cuenta y el motor de la wiki también lo atienden desde ahora);
-  - probado con la página real del juego en Chromium contra un servidor de mentira (`herramientas/en-vivo/probar.js`); **falta probarlo en
-    vivo** con una cuenta de prueba (decisión 20).
+  - probado con la página real del juego en Chromium contra un servidor de mentira (`herramientas/en-vivo/probar.js`) y **en vivo por
+    Angel** el 25-dic: «Ya lo probé, funciona perfectamente» (decisión 20).
 
   Detalle en `ESPECIFICACION.md`, sección v1.348.
 
@@ -1214,9 +1214,8 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
     Recomiendo la primera para empezar: las contraseñas solo están en tu celular y en tu máquina.
 19. **Que el servidor se actualice solo** (fase 11.2). Necesita una llave de GitHub en la máquina, porque el repositorio es privado, y que el
     workflow que publica el APK publique también el `.jar`. Recomiendo que sí: si no, cada versión la subes tú a mano.
-20. **«Ver en vivo», en vivo** (v1.348). Está probado con la página real del juego contra un servidor de mentira, no con el juego: ¿lo
-    pruebas con una cuenta de prueba? Lo que hay que mirar: que entre al mapa, cuánto tarda la reentrada (unos segundos si el servidor
-    acepta la misma sesión; si no, entra con la cuenta, más lento), que la caza siga igual después y qué ventanas del juego quedan vacías.
-    Si algo no anda, «Copiar todo» trae la línea «Ver en vivo: …». Después se puede agregar: empezar a mirar a mitad de una Plaza o de la
-    Torre sin Fin (hoy espera a que termine), varios personajes a la vez, una ventana flotante o, si en tu teléfono la app llegara a cerrarse
-    mirando, la pantalla del juego en un proceso propio.
+20. **«Ver en vivo», en vivo** (v1.348). ✓ Angel lo probó en su teléfono con el juego de verdad (25-dic): «Ya lo probé, funciona
+    perfectamente». No quedó medido cuánto tarda la reentrada (unos segundos si el servidor acepta la misma sesión; si no, entra con la
+    cuenta, más lento) ni qué ventanas del juego quedan vacías; si algo deja de andar, «Copiar todo» trae la línea «Ver en vivo: …». Queda
+    por si lo pides: empezar a mirar a mitad de una Plaza o de la Torre sin Fin (hoy espera a que termine), varios personajes a la vez,
+    una ventana flotante o, si en tu teléfono la app llegara a cerrarse mirando, la pantalla del juego en un proceso propio.
