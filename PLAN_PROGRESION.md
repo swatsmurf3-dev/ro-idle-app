@@ -754,6 +754,14 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     vivo** con una cuenta de prueba (decisión 20).
 
   Detalle en `ESPECIFICACION.md`, sección v1.348.
+- ✓ v1.349 · **El mejor equipo, calculado** (pedido del 25-dic: «algunos tienen mayormente piezas del Edén y la app dice que ya tienen su
+  equipo completo»): con el motor del juego, pieza por pieza y conjunto por conjunto, para los cuatro personajes.
+  - «equipo completo» solo sin piezas del Edén; si no, dice cuáles lleva y que lo mejor cae de monstruos;
+  - el arco cuenta con el conjunto que hace con su flecha, al medirlo y al comprar la flecha;
+  - el arma de la build que solo cae entra en «Farmear el equipo» si rinde un 5 % más, y se refina en la mochila antes de ponérsela;
+  - las guías del Cazador, el Bardo de ASPD, el Monje y el Sacerdote crítico, con lo que mide mejor.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.349.
 
 ---
 

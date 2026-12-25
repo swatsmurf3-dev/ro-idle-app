@@ -3229,7 +3229,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val d = Registro.datos
         val puesta = roidle.nucleo.Municion.puesta(mochila, ids)
         val nombre = { id: Int -> d.objeto(id)?.nombre ?: "objeto $id" }
-        val puntos = fam.mapValues { (_, t) -> roidle.nucleo.Municion.puntaje(t, mapa, l, d, evitar) }
+        val puntos = fam.mapValues { (_, t) -> roidle.nucleo.Municion.puntaje(t, mapa, l, d, evitar, mochila) }
         val puntaje = { id: Int -> puntos[id] ?: 0.0 }
         val puntajePuesta = puesta?.let { puntaje(it.itemId) } ?: 0.0
         val mejorQueLleva = roidle.nucleo.Municion.mejorDisponible(mochila, ids, puntaje)
@@ -3275,7 +3275,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val dinero = zeny + zenyVenta
         val gastoMax = if (sinNada) dinero * 3 / 4 else dinero / 3
         val objetivo = maxOf(100.0, tiros * 2, tiros * (paraPraca + 10) / 60.0).toInt()
-        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar, gastoMax, objetivo) ?: run {
+        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar, gastoMax, objetivo, mochila) ?: run {
             st.estado = "$total $que · ${tienda.nombre} no vende $que que hieran a los monstruos de aquí"
             st.bloqueo = "${tienda.nombre} no vende $que que hieran aquí"
             if (st.ultimoAviso != "no-hiere") { st.ultimoAviso = "no-hiere"; Registro.anotar("${quien}Munición: ${tienda.nombre} no vende $que que hieran a los monstruos de $mapa.") }
@@ -3284,9 +3284,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val deEsa = roidle.nucleo.Municion.quedan(mochila, setOf(e.tipo.id))
         val necesita = maxOf(50.0, tiros / 3, if (paraPraca > 0) tiros * (paraPraca + 5) / 60.0 else 0.0).toInt()
         // No contar pilas que no hieren: el total de la familia puede ocultar la falta de munición útil.
-        val utiles = roidle.nucleo.Municion.quedan(mochila, ids.filter { puntaje(it) >= e.puntaje * 0.8 })
+        val utiles = roidle.nucleo.Municion.quedan(mochila, ids.filter { puntaje(it) >= e.puntaje * roidle.nucleo.Municion.CAMBIA_POR_DEBAJO })
         val pocas = utiles < necesita
-        val malas = deEsa < necesita && (mejorQueLleva?.let { puntaje(it.itemId) } ?: 0.0) < e.puntaje * 0.8
+        val malas = deEsa < necesita && (mejorQueLleva?.let { puntaje(it.itemId) } ?: 0.0) < e.puntaje * roidle.nucleo.Municion.CAMBIA_POR_DEBAJO
         if (!pocas && !malas) {
             st.ultimoAviso = ""; st.paraPraca = 0L; st.bloqueo = null
             st.estado = "$total $que" + (puesta?.let { " (${nombre(it.itemId)} puesta)" } ?: "") +
@@ -5152,7 +5152,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val prep0 = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
                 it, claseB, mo, d, z, res, true), d, compraria) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
             // Lo puesto por el mapa que no es de su build no se refina (v1.236): es de un solo mapa, y en la forja ya no está en ese mapa.
-            val prep = prep0.copy(reemplazar = prep0.reemplazar or
+            // Y el arma de su build que cayó y que refinada le gana a la puesta, según la última revisión del Director (v1.349).
+            val prepArma = roidle.nucleo.ArmaQueCae.con(prep0, Autopiloto.planesEquipo[nombre]?.armaPorPreparar, mo, d)
+            val prep = prepArma.copy(reemplazar = prepArma.reemplazar or
                 Registro.equipoDelMapa.sinRefinar(nombre, mo, Registro.piezasDeLaBuild(if (ac != null) ac.build else Autopiloto.build)))
             // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope o lo que aguantan sus cartas (v1.337).
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.hastaQueRefino(this, nombre, p) }

@@ -14090,3 +14090,69 @@ casca cambia solo el marco. Si el guion no llegara a correr ahí, el juego abrir
   una ventana flotante para mirar con la app delante; y, si en tu teléfono la app llegara a cerrarse mirando, pasar la pantalla del juego a un
   proceso propio (la caza quedaría del todo aparte de la WebView; es un cambio más grande, con la página hablando con la caza entre procesos).
 - **Cuando cambie el cliente del juego**: `node herramientas/en-vivo/probar.js` (los cinco casos) dice si su página todavía entra por el espejo.
+
+---
+
+## El mejor equipo para cada uno: las piezas del Edén no son «equipo completo» (v1.349, 25-dic-2026)
+
+Angel: «Necesito que revises las builds de mis personajes enfocándote en el equipamiento, actualmente algunos tienen mayormente piezas del Edén y la
+app dice que ya tienen su equipo completo, quiero que verifiques y calcules los mejores equipamientos, hay sets con bonificaciones y demás, armas».
+
+### Por qué lo decía
+
+- El panel contaba como «completo» todo lo que no faltara comprar. El Uniforme del Edén IV (DEF 7, HP +500, SP +50, FUE, INT y DES +1) y el Manto
+  del Edén II (esquiva +12, −10 % de daño Neutro) rinden más que lo que vende la plaza, la app los dejaba puestos (bien) y decía «equipo completo»
+  (mal: lo que los supera cae de monstruos).
+- El arma del que pega que solo cae no la buscaba nadie: la lista de farmeo la miraba solo para el que apoya o pega con magia.
+- El conjunto del arco con su flecha no contaba. El Arco de Arquero orco con la Flecha de acero pega un 50 % más a distancia, y el Arco de cazador
+  con la Flecha de Caza, un 20 % más. La app probaba cada arco con la flecha puesta, compraba la flecha por su ATQ y su elemento, y nunca una de más
+  de 8 z. La guía del Cazador también lo midió sin su flecha y lo puso de último.
+- La ficha del Manto de Vali no trae su −15 % de daño Neutro (el motor sí): la app lo valoraba solo por su DEF.
+
+### Lo que dice el motor del juego
+
+Con los atributos, el refino y los mapas de cada uno, contra lo que llevaban puesto el 25-dic (daño y aguante: cuánto dura vivo):
+
+| | Lo mejor de la tienda | Con lo que cae de monstruos comunes |
+|---|---|---|
+| Monje 78 | lo que lleva | Botas de Vidar (+13 % de aguante), Manto de Vali (+3 %), dos Broches (+7 %): **+28 % de aguante** |
+| Bardo 78 | lo que lleva | Manzana de Arquero (+7 % de daño), dos Dactileras (+3 % cada una), Laúd oriental a +7 (+3 %): **+18 % de daño** |
+| Cazador 92 | lo que lleva | Arco de Arquero orco +7 con Flecha de acero (+19 % de daño), dos Dactileras (+2 % cada una): **+27 % de daño** |
+| Sacerdote 91 (si atacara) | Aturdidor +7: +47 % de daño | con dos Broches y el Manto de Vali: +50 % de daño y +22 % de aguante |
+
+- **Los conjuntos completos** no convienen a estos cuatro, porque obligan a dejar el Uniforme del Edén IV: los de Odín quedan entre un 5 y un 14 %
+  por debajo. La excepción es el de Goibne entero (+41 % de aguante el Monje, +35 % el Sacerdote), que solo cae en la Guarida de los Jefes III (3 de cada 100 jefes, cada pieza).
+- **Las cartas** suben más que cualquier pieza (la Zerom en el Cinturón vacío del Bardo, +7 % de daño), pero caen al 0,005 %: son del Mercado.
+
+### Cómo queda
+
+- **«Equipo completo» solo si lo es.** Con piezas del Edén puestas: «nada mejor por comprar, pero todavía lleva 2 piezas del Edén (Uniforme del Edén IV,
+  Manto del Edén II): lo que las supera no se vende, cae de monstruos o de MVP». Si además falta algo: «falta 1 pieza y lleva 3 del Edén (…)».
+- **El arma que cae se busca** (`ArmaQueCae`). Para el que pega, se mide el arma de su build que solo cae, con el refino seguro (+4) y su flecha,
+  contra la puesta en los 6 mapas de su nivel donde más EXP da. Si sube la EXP por hora un 5 % o más de media, entra en «Farmear el equipo» con su
+  porqué. No se busca si ya la tiene, si la puesta lleva cartas o si es de otro tipo.
+- **Se refina en la mochila antes de ponérsela.** Si a +0 todavía no le gana a la puesta, pero sí con refino seguro, la forja la sube ahí y después se la
+  pone. La puesta deja de refinarse solo cuando ya hay material para la nueva.
+- **Cada arma se prueba con la munición que la app le pondría en ese mapa** (`Municion.laDelMapa`), la nueva y la de ahora. Al comprar, la flecha que
+  hace conjunto con el arco puesto cuenta con su bono; la de 20 z entra solo si le sobra para pagar 10 cargas.
+- **Las guías**: el Cazador (las tres builds), Arco de Arquero orco con Flecha de acero primero; el de DES, también Manzana de Arquero, Dactileras y
+  Gafas de friki; el Bardo de ASPD, Manzana, Botas de Vidar y Dactilera; el Monje, Manto de Vali y Broche; el Sacerdote crítico, Broquel de piedra,
+  Bufanda de halcón, Manto de Vali y Broche como alternativas.
+- **Lo que vale cada pieza**: el −% de daño Neutro que da el motor cuenta aunque la ficha no lo traiga, y el % a distancia (Dactilera) se mide con la EXP
+  por hora de quien pega a distancia.
+
+### Qué sale a buscar la app sola
+
+La regla de siempre sigue igual: el grupo sale si el mapa se aguanta y da al menos una pieza cada 5 h. Con los cuatro de hoy:
+
+- **Bardo**: sí. La Manzana de Arquero en Cueva de Payon (1), en su zona, una cada ~3 h (con «cada uno en su zona»).
+- **Cazador**: el Arco de Arquero orco queda en la lista, pero no sale: en el Sótano de la Torre del Reloj (F2), donde cae, el grupo tarda ~22 h por arco y gasta más de
+  600 Pociones Blancas por hora.
+- **Monje y Sacerdote**: el Manto de Vali (Fábrica de Robots (2)) y las Botas de Vidar (Torre de Thanatos (F3)) quedan en la lista: el grupo todavía no
+  aguanta ahí.
+
+### Lo que queda para Angel
+
+- Esas tres piezas (el arco, el manto y las botas) llegan antes por el Mercado, si alguien las vende.
+- El Sacerdote está en «solo apoyo» con INT 1 y FUE 84: cura muy poco. Con esos atributos rinde más pegando con el Aturdidor; para curar, le
+  conviene un reset de atributos a INT.

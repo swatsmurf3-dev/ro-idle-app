@@ -25,7 +25,9 @@ object DirectorDeEquipo {
         val ponerse: Boolean = true)
     data class Informe(val plan: Plan?, val notas: List<String>, val refinos: List<PlanDeRefino.Paso> = emptyList(), val purificacion: PlanDeRefino.Purificacion? = null,
         /** El equipo de la build, ranura por ranura (null si su build no lo trae). */
-        val build: EquipoDeBuild.Revision? = null)
+        val build: EquipoDeBuild.Revision? = null,
+        /** El arma de la mochila que se refina ahí hasta ganarle a la puesta (v1.349; la forja la ve con [ArmaQueCae.vigente]). */
+        val armaPorPreparar: ArmaQueCae.PorPreparar? = null)
 
     /**
      * Lo que hace el equipo de la build: primero ponerse lo que ya está en la mochila (gratis); si no, comprar en una tienda
@@ -597,6 +599,12 @@ object DirectorDeEquipo {
         if (nombre.isBlank() || clase == null || mochila.isEmpty() || mapa !in datos.mapas || (!apoyo && antes == null))
             return Informe(conFirma((planArma ?: planBuild)?.takeIf { clase != null && mochila.isNotEmpty() }),listOf("Faltan datos de personaje, mochila o mapa") + notasRefino + notas, refinos, purificacion, revision)
         val candidatos = ArrayList<Plan>()
+        // Lo puesto con la munición que la app le va a poner en este mapa (v1.349; [ArmaQueCae.conSuMunicion]; null si sigue con la que lleva): un
+        // arma se mide contra eso, y cada una con la suya.
+        val conSuya by lazy { ArmaQueCae.conSuMunicion(yo, mochila, mochila, mapa, datos, evitar, zeny).takeIf { it.second != 0 }?.first }
+        fun antesDeArma(todas: Boolean): Rendimiento? = conSuya?.let { l -> MotorDeCaza.rendimiento(mapa, l, datos, cat, evitar, pocion, calibracion, null,
+            if (todas) aprendidas else habilidades, spMax) } ?: if (todas) antesConAprendidas else antes
+        var porPreparar: ArmaQueCae.PorPreparar? = null
         // Cómo pega (para las runas que solo le sirven a uno): con magia si su build es de bastón o libro y lanza magia; a distancia.
         val magiaPerfil = habilidades.orEmpty().any { it.magica } &&
             (if (preferidas.isNotEmpty()) preferidas.any { it in ArmaDeRecompensa.MAGIA } else yo.armaTipo in ArmaDeRecompensa.MAGIA)
@@ -672,22 +680,42 @@ object DirectorDeEquipo {
             // nueva. Antes la nueva iba con las de ahora (un Caballero de build de lanza se quedaba con la espada: la Alabarda se medía
             // con Golpe Fulminante, sin Perforar) o, si el papel fijaba el tipo, con todas contra la puesta con las de ahora (inflado).
             val conAprendidas = cambio && aprendidas != null
-            val base = if (conAprendidas) antesConAprendidas else antes
-            val despues = if (apoyo) null else MotorDeCaza.rendimiento(mapa,l,datos,cat,evitar,pocion,calibracion,null,
-                if (conAprendidas) aprendidas else habilidades,spMax)
+            val esArma = e.donde and 2 != 0
+            val base = if (esArma && !apoyo) antesDeArma(conAprendidas) else if (conAprendidas) antesConAprendidas else antes
+            // Un arma de munición, con la que la app le pondría en este mapa (v1.349; [ArmaQueCae.conSuMunicion]): el Arco de Arquero orco con la
+            // Flecha de acero pega un 50 % más a distancia, y con la flecha de ahora se veía como un arco cualquiera.
+            fun rinde(l: Luchador, refino: Int): Pair<Rendimiento, Int>? {
+                val (x, m) = if (!esArma) l to 0 else ArmaQueCae.conSuMunicion(l, Proyeccion.conEsaArma(mochila, o, refino), mochila, mapa, datos, evitar, zeny)
+                return MotorDeCaza.rendimiento(mapa,x,datos,cat,evitar,pocion,calibracion,null,if (conAprendidas) aprendidas else habilidades,spMax)?.let { it to m }
+            }
+            val medido = if (apoyo) null else rinde(l, ref)
+            val despues = medido?.first
+            val municionNueva = medido?.second ?: 0
             if (!apoyo && (despues == null || base == null || despues.riesgo.orden > base.riesgo.orden)) continue
             val exp = if (base != null && despues != null && base.expHora > 0) 100*(despues.expHora/base.expHora-1) else 0.0
             if (propia != null && e.donde and 2 != 0) expDeLaMochila[o.id] = exp
             val ahorro = if (base != null && despues != null) despues.zenyHora-base.zenyHora else 0.0
             val mejora = maxOf(exp, defensa * 100.0 / (100-yo.defEquipo.coerceIn(0,90)))
             // El mínimo de mejora es para comprar; lo de la mochila (el arma del Eden) es gratis: basta con que rinda algo más (1 %).
-            if (mejora < (if (propia != null) 1.0 else minimoPct.toDouble()) || exp < -0.01) { sinMejora++; continue }
+            if (mejora < (if (propia != null) 1.0 else minimoPct.toDouble()) || exp < -0.01) {
+                sinMejora++
+                // El arma de la mochila que todavía no le gana a la puesta, pero sí refinada con pasos seguros (v1.349): se refina ahí, como las
+                // demás piezas de la build ([EquipoDeBuild.Estado.PREPARAR]). Solo las de su build y de su mismo tipo.
+                if (propia != null && refinoAhora && !apoyo && !usaMagia && !cambio && e.donde and 2 != 0 && base != null && base.expHora > 0 &&
+                    build?.equipoCompleto.orEmpty().any { f -> f.piezas.any { it.ranura == RanuraDeBuild.ARMA && o.id in it.todas } })
+                    (ref + 1..ArmaQueCae.refinoSeguro(e, o.id, datos)).firstNotNullOfOrNull { n ->
+                        rinde(l0.conRefinoDelArma(0, n), n)?.first?.takeIf { it.riesgo.orden <= base.riesgo.orden && it.expHora >= base.expHora * 1.01 }
+                            ?.let { ArmaQueCae.PorPreparar(propia.indice, o.id, n, 100 * (it.expHora / base.expHora - 1)) }
+                    }?.let { x -> if (x.mejoraPct > (porPreparar?.mejoraPct ?: 0.0)) porPreparar = x }
+                continue
+            }
             val retorno = if (precio == 0) 0.0 else if (ahorro > 0) precio / ahorro else null
             // Apoyo: no simular abates ficticios. Compra defensiva pequeña; conserva armas/instrumentos.
             if (precio > 0 && (if (apoyo) defensa < 3 || precio > minOf(25_000L,zeny/10) else retorno == null || retorno > topeHoras)) { sinRetorno++; continue }
             val razon = "${o.nombre} · ${if (propia != null) "mochila" else "NPC ${compra?.first?.nombre}, $precio z"} · " +
                 (if (apoyo) "+$defensa DEF base" else "+${"%.1f".format(exp)}% EXP/h estimada, +$defensa DEF") +
                 (retorno?.takeIf { precio > 0 }?.let { " · retorno ~${"%.1f".format(it)} h" } ?: "") +
+                (if (municionNueva != 0) " · con ${datos.objeto(municionNueva)?.nombre ?: "#$municionNueva"}" else "") +
                 (if (cambio) " · pasa de ${yo.armaTipo} a ${e.armaTipo}, como pide la build" else "") +
                 " · conserva lo reemplazado"
             candidatos += Plan(nombre,firma,o,propia?.indice,compra?.first,precio,mejora,reserva,retorno,razon,cambio)
@@ -720,6 +748,12 @@ object DirectorDeEquipo {
         // El arma que necesita la build para su papel (instrumento del bardo) va antes que todo lo demás.
         val mejor = planArma?.takeIf { it.indice != null } ?: planPrincipal ?: planBuild?.takeIf { it.indice != null } ?: generico?.takeIf { it.precio == 0 }
             ?: planArma ?: planBuild?.takeIf { it.total <= zeny * 15 / 100 } ?: generico ?: planBuild
-        return Informe(conFirma(mejor),listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinos, purificacion, revision)
+        // El arma que se refina en la mochila hasta ganarle a la puesta (v1.349), si no se pone otra antes.
+        val arma = porPreparar?.takeIf { mejor == null || (mejor.objeto.equipo?.donde ?: 0) and 2 == 0 }
+        val refinosConArma = if (arma == null) refinos else PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas + (arma.indice to arma.hasta),
+            preparacion.reemplazar or ArmaQueCae.reemplaza(arma, mochila, datos), limite = CartasQuePierden::limite, primero = primero)
+        if (arma != null) notas.add(0, "${datos.objeto(arma.itemId)?.nombre ?: "#${arma.itemId}"} (en la mochila): refinada a +${arma.hasta} le gana a la que lleva " +
+            "(+${"%.1f".format(arma.mejoraPct)}% EXP/h aquí); se refina ahí, con pasos seguros, y después se la pone")
+        return Informe(conFirma(mejor),listOf(if (mejor != null) mejor.razon else "Sin mejora automática verificable; se mantiene el equipo") + listOf("Equipo: ${opciones.size} candidatos compatibles; sin fuente $sinFuente, fuera de presupuesto/tienda $fueraPresupuesto, mejora insuficiente $sinMejora, retorno insuficiente $sinRetorno; referencias, cartas y piezas protegidas no se sustituyen a ciegas.") + notasRefino + notas, refinosConArma, purificacion, revision, arma)
     }
 }

@@ -670,10 +670,11 @@
        "capa",
        2516,
        [
+        2517,
         2504,
         2503
        ],
-       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75): con el resto de cartas, el Agressor al 86 pasa de 4 a 0 Pociones Blancas por minuto frente a la Sobrepeliz con Raydric."
+       "Sobrepeliz del Halcón (FLEE +15, Esquiva Perfecta +5; Aliot, Fábrica de Robots 2, abre al 75): con el resto de cartas, el Agressor al 86 pasa de 4 a 0 Pociones Blancas por minuto frente a la Sobrepeliz con Raydric. El Manto de Vali (−15 % de daño Neutro, DEF 4; Alicel, la misma mazmorra, 0,4 %) protege más si lo que te pega es Neutro, y con las Botas de Vidar suma un 16 % de aguante."
       ],
       [
        "calcado",
@@ -688,17 +689,19 @@
        "acessorio",
        2627,
        [
+        2605,
         2608
        ],
-       "Cinturón con la Carta Mantis."
+       "Cinturón con la Carta Mantis. Sin la carta, el Broche (AGI +2; Diabolic, Carretera Nogg F2, abre al 66, 0,06 %) da un 2–4 % más de aguante que el Rosario."
       ],
       [
        "acessorio",
        2627,
        [
+        2605,
         2608
        ],
-       "Cinturón con la Carta Mantis."
+       "Cinturón con la Carta Mantis; sin ella, otro Broche o el Rosario."
       ]
      ],
      "cartas": [

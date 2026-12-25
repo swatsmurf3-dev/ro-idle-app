@@ -76,9 +76,10 @@ object Municion {
 
     /**
      * Qué tan bien hiere [t] a los monstruos de [mapa]: ATK total (el tuyo más el de la munición) por el elemento contra
-     * cada monstruo, promediado por cuántos hay. 0 si no hiere a ninguno.
+     * cada monstruo, promediado por cuántos hay. 0 si no hiere a ninguno. Con [puesto] (lo que lleva), también lo que suma el conjunto de su
+     * arma con esa munición (v1.349; [conjunto]): el Arco de Arquero orco con la Flecha de acero pega un 50 % más a distancia.
      */
-    fun puntaje(t: Tipo, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet()): Double {
+    fun puntaje(t: Tipo, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet(), puesto: List<EnMochila>? = null): Double {
         val tablas = datos.combate ?: return 1.0
         val spawn = datos.mapas[mapa]?.spawn ?: return 1.0
         var suma = 0.0; var peso = 0.0
@@ -89,7 +90,58 @@ object Municion {
             suma += n * (yo.atkStatus + yo.atkArma + t.atk) * tablas.elemento(t.elemento, m.elemento, m.elementoNivel) / 100.0
             peso += n
         }
-        return if (peso <= 0) 0.0 else suma / peso
+        return if (peso <= 0) 0.0 else suma / peso * conjunto(t.id, yo, puesto, datos)
+    }
+
+    /**
+     * Por cuánto multiplica el golpe la munición [id] con lo puesto (v1.349): el % a distancia de los conjuntos que completa (el Arco de Arquero
+     * orco con la Flecha de acero, +50 %; el Arco de cazador con la Flecha de Caza, +20 %), sobre el que ya tiene sin ella. 1 si no completa
+     * ninguno. Antes la app elegía la flecha solo por su ATQ y su elemento, y ninguno de esos arcos llegaba a rendir lo suyo.
+     */
+    fun conjunto(id: Int, yo: Luchador, puesto: List<EnMochila>?, datos: DatosDelJuego): Double {
+        if (puesto == null || id !in datos.piezasDeConjuntos) return 1.0
+        val lleva = puesto.filter { it.equipado }
+        val sin = lleva.filter { it.puesto and RANURA.toLong() == 0L }
+        fun dist(l: List<EnMochila>) = Conjuntos.efectos(l, datos, yo.clase).distPct
+        val base = 100.0 + yo.efectos.distPct - dist(lleva) + dist(sin)
+        return if (base <= 0) 1.0 else (base + dist(sin + deLaRanura(id)) - dist(sin)) / base
+    }
+
+    /** La munición [id] puesta en su ranura. */
+    fun deLaRanura(id: Int) = EnMochila(-1, id, 10, 1, RANURA.toLong(), 0)
+
+    /** Lo más que cuesta una munición barata: las caras solo si no hay otra o si completan un conjunto con lo puesto ([elegir]). */
+    const val BARATA = 8
+
+    /** Las cargas (lo que quiere comprar) que tiene que poder pagar para una cara que completa un conjunto (v1.349): la Flecha de Caza, 20 z. */
+    const val CARGAS_DE_LA_CARA = 10
+
+    /** Lo que se supone que quiere llevar de munición cuando todavía no se sabe cuánta gasta: unas dos horas de caza. */
+    const val CARGA_TIPICA = 3000
+
+    /** Con lo que lleva pegando menos que esta parte de la mejor, la app va a comprar la mejor (como en la revisión de la munición). */
+    const val CAMBIA_POR_DEBAJO = 0.8
+
+    /**
+     * La munición que la app le pondría en [mapa] con el arma de [puesto] (v1.349), para medir un arma con la suya: la que más hiere con el
+     * conjunto que hace ([puntaje]) de las que tendría de verdad (una barata de la tienda, una cara que hace conjunto si su [zeny] la paga de
+     * sobra, con las cuentas de [elegir] y [CARGA_TIPICA], o una de la que lleva bastante). null si se queda con la de ahora: no usa munición,
+     * ya lleva esa o la que lleva no pega menos que [CAMBIA_POR_DEBAJO] de la mejor.
+     */
+    fun laDelMapa(yo: Luchador, puesto: List<EnMochila>, mochila: List<EnMochila>, mapa: String, datos: DatosDelJuego, evitar: Set<Int> = emptySet(),
+                  zeny: Long? = null): Tipo? {
+        if (yo.armaTipo !in Luchador.CON_MUNICION) return null
+        val fam = familia(yo.armaTipo) ?: return null
+        val tienda = tienda(yo.armaTipo, datos)
+        fun laTendria(t: Tipo): Boolean {
+            if (quedan(mochila, setOf(t.id)) >= CARGA_TIPICA / 3) return true
+            val precio = tienda?.items?.get(t.id)?.takeIf { it > 0 } ?: return false
+            return precio <= BARATA || conjunto(t.id, yo, puesto, datos) > 1.0 && (zeny ?: 0L) / 3 / precio / CARGAS_DE_LA_CARA >= CARGA_TIPICA
+        }
+        fun puntos(t: Tipo) = puntaje(t, mapa, yo, datos, evitar, puesto)
+        val (mejor, suyo) = fam.values.filter { laTendria(it) }.map { it to puntos(it) }.filter { it.second > 0 }.maxByOrNull { it.second } ?: return null
+        val ahora = puesta(puesto, fam.keys)?.let { fam[it.itemId] }
+        return mejor.takeIf { ahora == null || ahora.id != it.id && puntos(ahora) < suyo * CAMBIA_POR_DEBAJO }
     }
 
     data class Eleccion(val tipo: Tipo, val precio: Int, val puntaje: Double, val razon: String)
@@ -99,14 +151,19 @@ object Municion {
      * solo si no hay otra). Null si la tienda no vende la de su arma.
      * Con [presupuesto] y [objetivo] (cuántas quiere): la que más daño compra en total. Si alcanza para [objetivo] de
      * cualquiera, es la que más hiere; si no, una de 6 z que hiere 40 % más da menos tiros que tres de 2 z.
+     * Con [puesto], cuenta el conjunto de su arma con cada munición ([conjunto], v1.349), y una cara que lo completa entra si el presupuesto
+     * alcanza para [CARGAS_DE_LA_CARA] veces [objetivo].
      */
     fun elegir(tienda: Tienda, armaTipo: String, mapa: String, yo: Luchador, datos: DatosDelJuego, evitar: Set<Int> = emptySet(),
-               presupuesto: Long? = null, objetivo: Int = 0): Eleccion? {
+               presupuesto: Long? = null, objetivo: Int = 0, puesto: List<EnMochila>? = null): Eleccion? {
         val fam = familia(armaTipo) ?: return null
-        val venta = fam.values.mapNotNull { t -> tienda.items[t.id]?.takeIf { it > 0 }?.let { p -> Triple(t, p, puntaje(t, mapa, yo, datos, evitar)) } }
+        val venta = fam.values.mapNotNull { t -> tienda.items[t.id]?.takeIf { it > 0 }?.let { p -> Triple(t, p, puntaje(t, mapa, yo, datos, evitar, puesto)) } }
             .filter { it.third > 0.0 }
         if (venta.isEmpty()) return null
-        val puntos = venta.filter { it.second <= 8 }.ifEmpty { venta }
+        // La cara que completa un conjunto con su arma, si le sobra para pagarla (v1.349).
+        fun vale(t: Triple<Tipo, Int, Double>) = presupuesto != null && objetivo > 0 && presupuesto / t.second / CARGAS_DE_LA_CARA >= objetivo &&
+            conjunto(t.first.id, yo, puesto, datos) > 1.0
+        val puntos = venta.filter { it.second <= BARATA || vale(it) }.ifEmpty { venta }
         val porDano = puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third }, { -it.second }))
         val mejor = if (presupuesto == null || objetivo <= 0) porDano
         else puntos.maxWith(compareBy<Triple<Tipo, Int, Double>>({ it.third * minOf(objetivo.toLong(), maxOf(0L, presupuesto) / it.second) }, { it.third }, { -it.second }))
@@ -115,6 +172,7 @@ object Municion {
         val neutra = puntos.filter { it.first.elemento == 0 }.maxByOrNull { it.third }
         val razon = if (neutra != null && mejor.first.elemento != 0 && neutra.third > 0)
             "hiere ${"%.0f".format((mejor.third / neutra.third - 1) * 100)}% más que una neutra a los monstruos de aquí"
+        else if (conjunto(mejor.first.id, yo, puesto, datos) > 1.0) "la que más hiere aquí: hace conjunto con su arma"
         else if (neutra != null && neutra.third <= 0.0 && mejor.third > 0) "aquí la neutra no hiere"
         else "la que más hiere aquí"
         return Eleccion(mejor.first, mejor.second, mejor.third, razon)

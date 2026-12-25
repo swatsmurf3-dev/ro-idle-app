@@ -57,10 +57,26 @@ object EquipoDeBuild {
                          * Lo de la fase siguiente que se compra de antemano (v1.233; [ADELANTO_NIVELES]): compras ([Estado.COMPRAR]) que van
                          * después de las de la fase de ahora ([DirectorDeEquipo.planDeLaBuild]). No cuentan en [faltan].
                          */
-                        val adelanto: List<Linea> = emptyList()) {
+                        val adelanto: List<Linea> = emptyList(),
+                        /** Las piezas del Edén que lleva puestas (v1.349), con el nombre del juego: de los cursos, sin refino, encajes ni runas. */
+                        val delEden: List<String> = emptyList()) {
         val faltan: Int get() = lineas.count { it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA, Estado.LO_DECIDE_EL_ARMA) }
-        fun titulo(): String = "Build ${build.nombre} · fase ${fase.nombre} (nv ${fase.desde}–${fase.hasta}): " +
-            if (faltan == 0) "equipo completo" else "faltan $faltan piezas"
+        /**
+         * «equipo completo» solo si lo es (v1.349, Angel: «algunos tienen mayormente piezas del Edén y la app dice que ya tienen su equipo
+         * completo»): con piezas del Edén puestas, dice cuántas y que la tienda no tiene nada mejor. Lo que las supera cae de monstruos (lo que
+         * se busca va en «Farmear el equipo»).
+         */
+        fun titulo(): String {
+            val n = delEden.size
+            return "Build ${build.nombre} · fase ${fase.nombre} (nv ${fase.desde}–${fase.hasta}): " + when {
+                n > 0 && faltan == 0 -> "nada mejor por comprar, pero todavía lleva $n ${if (n == 1) "pieza" else "piezas"} del Edén " +
+                    "(${delEden.joinToString(", ")}): lo que las supera no se vende, cae de monstruos o de MVP"
+                n > 0 -> "${faltanEnPalabras()} y lleva $n del Edén (${delEden.joinToString(", ")})"
+                faltan == 0 -> "equipo completo"
+                else -> faltanEnPalabras()
+            }
+        }
+        private fun faltanEnPalabras() = if (faltan == 1) "falta 1 pieza" else "faltan $faltan piezas"
     }
 
     /**
@@ -119,7 +135,16 @@ object EquipoDeBuild {
     fun valor(o: DatosDelJuego.Objeto?, refino: Int = 0): Double {
         o ?: return 0.0
         val e = o.equipo
-        return (e?.def ?: 0) + refino * 0.7 + valorDeBonos(o.bonus) + (e?.huecos ?: 0) * 0.5
+        return (e?.def ?: 0) + refino * 0.7 + valorDeBonos(bonosDe(o)) + (e?.huecos ?: 0) * 0.5
+    }
+
+    /**
+     * Los bonos de una pieza, con lo que protege de los golpes neutros aunque la ficha de la wiki no lo diga (v1.349): el motor del juego le da
+     * 15 % al Manto de Vali, y su ficha no trae ningún bono; la app lo valoraba solo por su DEF y no lo buscaba.
+     */
+    private fun bonosDe(o: DatosDelJuego.Objeto): Map<String, Int> {
+        val neutro = o.efectos?.relem?.getOrNull(0) ?: 0
+        return if (neutro <= 0 || "neutro%" in o.bonus || o.equipo == null) o.bonus else o.bonus + ("neutro%" to neutro)
     }
 
     /**
@@ -176,7 +201,7 @@ object EquipoDeBuild {
         val u = perfil.unidad
         val refinado = if (e != null && e.donde and 2 != 0)
             refino * (Luchador.refinoArma(e.nivel) * perfil.peso("atk") + Luchador.matkPorRefino(e.armaTipo, e.nivel) * perfil.peso("matk")) else refino * 0.7 * u
-        return ((e?.def ?: 0) + (e?.huecos ?: 0) * 0.5) * u + refinado + valorDeBonos(o.bonus, perfil)
+        return ((e?.def ?: 0) + (e?.huecos ?: 0) * 0.5) * u + refinado + valorDeBonos(bonosDe(o), perfil)
     }
 
     /** [valorDeBonos] con lo que vale cada bono para él ([PerfilDeRunas.peso]; v1.225); sin pesos medidos, lo de siempre. */
@@ -1105,7 +1130,8 @@ object EquipoDeBuild {
                 else -> "sin dónde cae conocido."
             } + (if (c.porque.isNotBlank()) " ${c.porque}" else "")
         }
-        return Revision(build, fase, lineas, cartas, fuera, adelanto)
+        val delEden = mochila.filter { it.equipado }.mapNotNull { datos.objeto(it.itemId) }.filter { DirectorDeEquipo.esDelEden(it) }.map { it.nombre }.distinct()
+        return Revision(build, fase, lineas, cartas, fuera, adelanto, delEden)
     }
 
     /**

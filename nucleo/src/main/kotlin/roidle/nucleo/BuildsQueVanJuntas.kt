@@ -62,7 +62,9 @@ object BuildsQueVanJuntas {
 
     /** Una build armada a un nivel: su clase de ese momento, su luchador con buffs propios, lo que da al grupo, sus habilidades y su SP. */
     class Armado(val build: Build, val nivel: Int, val clase: String, val yo: Luchador, val da: Map<Int, Buffs.Dado>, val niveles: Map<Int, Int>,
-                 val habilidades: List<HabilidadOfensiva>, val sp: Int, val rol: Rol, val refinoMaximo: Int? = null)
+                 val habilidades: List<HabilidadOfensiva>, val sp: Int, val rol: Rol, val refinoMaximo: Int? = null,
+                 /** Lo que lleva puesto (v1.349): para el conjunto de su arma con la munición ([Municion.conjunto]). */
+                 val equipo: List<EnMochila> = emptyList())
 
     /**
      * Cómo rinde un grupo en general: [horas] hasta el 99 cazando en los mapas de su nivel donde mejor le va (sin contar los tramos de
@@ -200,7 +202,7 @@ object BuildsQueVanJuntas {
         val sp = SpDeClase.estimar(clase, nivel, atr.int).toInt()
         val idClase = SeguirBuild.CLASES.entries.filter { it.value == clase }.minOfOrNull { it.key }
         val rol = DecisorDeRoles.rolNatural(PerfilDeCombate(b.id, idClase, nivel, base, l.hpMax, arma, nv, buildId = b.id)).first
-        return Armado(b, nivel, clase, l, da, nv, habilidades, sp, rol, refinoMaximo)
+        return Armado(b, nivel, clase, l, da, nv, habilidades, sp, rol, refinoMaximo, eq)
     }
 
     private val municiones = ConcurrentHashMap<String, Int>()
@@ -223,9 +225,9 @@ object BuildsQueVanJuntas {
         municiones[clave]?.let { return it }
         val fam = Municion.familia(tipo) ?: return null
         val tienda = tiendasDeMunicion[tipo] ?: Municion.tienda(tipo, d)?.also { tiendasDeMunicion[tipo] = it }
-        val venta = fam.values.mapNotNull { t -> tienda?.items?.get(t.id)?.takeIf { it > 0 }?.let { p -> Triple(t, p, Municion.puntaje(t, mapa, a.yo, d)) } }
+        val venta = fam.values.mapNotNull { t -> tienda?.items?.get(t.id)?.takeIf { it > 0 }?.let { p -> Triple(t, p, Municion.puntaje(t, mapa, a.yo, d, puesto = a.equipo)) } }
             .filter { it.third > 0.0 }
-        val baratas = venta.filter { it.second <= 8 }.ifEmpty { venta }.sortedByDescending { it.third }
+        val baratas = venta.filter { it.second <= Municion.BARATA }.ifEmpty { venta }.sortedByDescending { it.third }
         val probar = (baratas.take(MUNICIONES_PROBADAS) + listOfNotNull(baratas.firstOrNull { it.first.elemento == 0 })).map { it.first.id }.distinct()
         val id = when (probar.size) {
             0 -> fam.keys.first()
