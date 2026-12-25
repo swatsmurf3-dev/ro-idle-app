@@ -25,10 +25,11 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 - **Próxima área de la rotación:** 5.
 - **Última corrida:** 25-dic-2026, la de las 12:26 UTC (v1.362), con lo nuevo de `main` (la v1.352 a la v1.358) y el área 4 (el combate).
   `main` siguió recibiendo versiones directo, sin PR (la v1.356 a la v1.358, de otra sesión): la v1.356 de la corrida de las 06:26 pasó a
-  la v1.361, y lo de esta corrida es la v1.362. La copia del cliente sigue en la 2.0.0-20261224115506. El issue #30 se cerró solo.
-- **La descripción del PR #22** va por unos 54.200 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
-  v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
-  así las siguientes más viejas.
+  la v1.361, y lo de esta corrida es la v1.362. La «Copia del cliente del juego» de las 12:23 no arrancó; la de las 06:33 no trajo nada
+  nuevo (sigue el cliente 2.0.0-20261224115506, con el motor 288) y cerró sola el issue #30.
+- **La descripción del PR #22** va por unos 50.400 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
+  v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`, y desde la v1.362 también las de la
+  v1.323, la v1.327 y la v1.328. Cuando pase de unos 58.000, se resumen así las siguientes más viejas.
 
 ## La rotación
 
@@ -175,8 +176,8 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - Los bonos de las piezas con guion (v1.354) dicen el daño crítico, el ATQ % y el retraso tras el lanzamiento en español: salían con la
     clave de los efectos («critDano% +15», la Carta Mafioso).
 - **v1.362** (25-dic-2026): lo nuevo de `main` y el combate.
-  - Las piezas con guion (v1.354) vuelven a contar la esquiva perfecta al valorarlas y en su texto: la Carta Kavach Icarus la había perdido, y
-    la del Manto de las Valquirias y las Cartas Rosa silvestre y Calentador, que depende de la clase, no contaba nunca.
+  - Las piezas con guion (v1.354) vuelven a contar la esquiva perfecta al valorarlas y en su texto: la Carta Kavach Icarus la había perdido,
+    y la del Manto de las Valquirias y las Cartas Rosa silvestre y Calentador, que depende de la clase, no contaba nunca.
   - El arma que la app quitó hace poco no vuelve por «rinde igual o más en todo que la puesta» (v1.356): pasaba por encima de las 24 h y de
     la media de sus mapas, y el Arco del Edén III que el cálculo no ponía se ponía justo por estar recién quitado.
   - Lo medido de lo que pega se compara solo con los monstruos que el bot ataca: los que no hiere contaban con daño 0, y el factor subía
@@ -327,13 +328,13 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     `Encaje.reservadas` guarda esas cartas para la build y no las pone en el Álbum.
   - `ArmaQueCae.buscarGuardado` (100; la clave, en `PlanDeFarmeo`, 233): no lleva el zeny, que `ArmaQueCae.buscar` sí usa. Con otro zeny,
     la respuesta guardada sigue hasta 30 min.
-- **Los buffs del Herrero y los espíritus se cuentan dos veces en el grupo** (`Buffs.comoEsta`, 115–118; v1.355, el área 4). `comoEsta`
-  le pone al personaje lo que tiene puesto para compararlo con lo que se ve en el juego, pero solo los seis que se ven en sus números
+- **Los buffs del Herrero y los espíritus se cuentan dos veces en el grupo** (`Buffs.comoEsta`, 115–118; v1.355, el área 4). `comoEsta` le
+  pone al personaje lo que tiene puesto para compararlo con lo que se ve en el juego, pero solo los seis que se ven en sus números
   (Bendición, Aumentar Agilidad, Angelus, Impositio Manus, Gloria y Mejorar Concentración). Perfección de Arma (EFST 24), Propulsión Máxima
-  (EFST 25) y los espíritus (EFST 149: el de Sacerdote, Cruzado y Asesino) quedan fuera: el factor medido los aprende, y el cálculo del grupo
-  (`deGrupo`, `Actuaciones`) los suma otra vez. Un Caballero de lanza contra monstruos pequeños, con un Herrero que le mantiene Perfección de
-  Arma: el grupo calcula ×1,75 y es ×1,33. Ponerlos en `comoEsta` (cómo cuenta cada uno al propio y a los demás) cambia el cálculo del
-  grupo: para Angel.
+  (EFST 25) y los espíritus (EFST 149: el de Sacerdote, Cruzado y Asesino) quedan fuera: el factor medido los aprende, y el cálculo del
+  grupo (`deGrupo`, `Actuaciones`) los suma otra vez. Un Caballero de lanza contra monstruos pequeños, con un Herrero que le mantiene
+  Perfección de Arma: el grupo calcula ×1,78 (×1,33 dos veces) y es ×1,33. Ponerlos en `comoEsta` (cómo cuenta cada uno al propio y a los
+  demás) cambia el cálculo del grupo: para Angel.
 - **El medidor junta golpes de antes de un cambio de equipo** (`MedidorDeCombate.actualizar`, la firma de la ventana; el área 4). La ventana
   empieza de nuevo solo con otro mapa, otro filtro o una reconexión: tras cambiar de arma en el mismo mapa, los golpes con la de antes se
   comparan con la nueva (3.000 golpes de 300 y 500 de 450: el factor queda en 0,72, y vale en todos sus mapas). Qué debe empezar otra
@@ -342,8 +343,8 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   - Mejorar Concentración (`Buffs.efecto`, 224) se calcula después de Bendición y Aumentar Agilidad, y el motor la aplica antes (`E2`): con
     DES 90, Bendición 10 y Concentración 10, la app da 112 y el juego 110; al quitarlas, 88 en vez de 90. Bien hecho, se quita en un orden y
     se pone en el otro.
-  - En `AjusteMedido`, lo calculado pesa cada monstruo por cuántos hay, y lo medido, por cuántos golpes se lleva cada uno (los de más HP pesan
-    más).
+  - En `AjusteMedido`, lo calculado pesa cada monstruo por cuántos hay, y lo medido, por cuántos golpes se lleva cada uno (los de más HP
+    pesan más).
   - Al monstruo que solo hiere con una habilidad, `calcular` le pone igual (1 − uso) de pelea con el golpe normal, que no acaba.
   - El Kyrie Eleison del tanque se puede sumar con el del grupo en `deGrupoUno`.
 - **Poco** (v1.362, de lo nuevo de `main`, la v1.352 a la v1.358):
@@ -351,8 +352,8 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     sigue.provecho × 1,5` no se cumple nunca: la saca cualquier otra que se pague en 150 h, por poco que dé. Comparar lo que tarda cada una
     en pagarse cambia cuándo cambia de salida: para Angel.
   - Durante una salida, lo que cuesta se mide contra el mejor mapa de `decisionMapa` (`Autopiloto.expDelMejorMapa`, 343), que se calculó con
-    la config de la salida (todo ignorado menos lo que busca): los mapas que comparten monstruos con el de la salida quedan abajo. Pasa también
-    con lo que cuesta el pase (`Caza`, cerca de la 4558, desde la v1.192).
+    la config de la salida (todo ignorado menos lo que busca): los mapas que comparten monstruos con el de la salida quedan abajo. Pasa
+    también con lo que cuesta el pase (`Caza`, cerca de la 4558, desde la v1.192).
   - El cambio de mapa dice «ahí rinde mucho más» (`Autopiloto`, 740) cuando espera 10 min, y también espera 10 min cuando el mapa de ahora
     ya no es una opción (`EleccionDeMapa.espera`).
   - `MotorDeCaza.hiere` mira solo la flecha puesta. Con las flechas del bot encendidas (VIP, apagadas de fábrica, la app no las toca) el bot

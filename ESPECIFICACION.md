@@ -16229,7 +16229,7 @@ combate (`Combate`, `AjusteMedido`, `Buffs`, `Habilidades`…), contra el motor 
 - **Lo medido de lo que pega se comparaba también con los que no hiere** (`AjusteMedido.factores`). El daño que se ve en el juego sale de
   los golpes a los monstruos que el bot ataca, y al que no hiere no lo ataca: busca otro (el cliente: «Este monstro é imune ao ataque que
   você tem agora. O Bot procura outro alvo»; la app lo sabe desde la v1.356, `MotorDeCaza.hiere`). Lo calculado contaba a esos con daño 0.
-  En la Mazmorra de la mina (F1), con un arma neutra, la Nuvem Tóxica (Fantasma 3) es 30 de cada 110: el factor del golpe básico llegaba a
+  En la Mazmorra de la mina (F1), con un arma neutra, el Noxious (Fantasma 3) es 30 de cada 110: el factor del golpe básico llegaba a
   1,35 a los 1.000 golpes (y a 1,375 con más) aunque pegara justo lo calculado, y ese factor vale en todos sus mapas.
 - **Una pelea que no acaba salía como la más rápida** (`EstrategiaDeHabilidades.peleaCon`). Cada ciclo es la habilidad y los golpes normales
   de su espera. El golpe normal de un elemento que cura al monstruo (el motor del juego no lo corta en 0: la Sombra contra un No-muerto)
@@ -16251,12 +16251,13 @@ combate (`Combate`, `AjusteMedido`, `Buffs`, `Habilidades`…), contra el motor 
     silvestre y Calentador, y lo que vale la Rosa silvestre para un Asesino y para un Caballero.
   - `LaArmaQuitadaV362Test` (3): con el Arco de cazador, el del Edén recién quitado no vuelve donde rinde algo más; con el de Arquero orco,
     tampoco donde el cálculo no lo pondría; donde rinde mucho más, vuelve (esta ya pasaba).
-  - `LoQueNoHiereV362Test` (4): en la Mazmorra de la mina (F1) la Katana no hiere a la Nuvem Tóxica; el golpe básico y el Golpe Fulminante
+  - `LoQueNoHiereV362Test` (4): en la Mazmorra de la mina (F1) la Katana no hiere al Noxious; el golpe básico y el Golpe Fulminante
     se comparan solo con los demás, también desde el medidor.
   - `LaPeleaQueNoAcabaV362Test` (2): con golpes que lo curan más de lo que le quita, no acaba; la de siempre, igual.
   - `NombresDeBonosV361Test` revisa ahora las 30 claves.
 - **En esta sesión, todo bien:** el núcleo (312 clases, 1.890 pruebas), la caza (20, 88) y la app (17, 182).
-- **«Pruebas»:** se anota cuando termine.
+- **«Pruebas»** ([51790336939](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51790336939), sobre `2ed0e93`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo que quedó como sospecha
 
