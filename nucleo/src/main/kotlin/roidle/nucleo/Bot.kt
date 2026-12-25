@@ -279,7 +279,15 @@ object EditarConfig {
         return n.put("skills", sk)
     }
 
-    fun evitar(c: JSONObject, especies: List<Int>): JSONObject = copiar(c).put("especiesVetadas", JSONArray(especies.distinct()))
+    /**
+     * Los monstruos que el bot no busca. «Solo contraataca» (`especiesSoRevide`, juego 1.2.7) vale solo para los que están en esta lista: los que
+     * salen de ella salen también de esa, como en el menú del juego (`alternarCaca`); los que siguen quedan como los marcaste (v1.363).
+     */
+    fun evitar(c: JSONObject, especies: List<Int>): JSONObject = copiar(c).put("especiesVetadas", JSONArray(especies.distinct())).apply {
+        val revide = optJSONArray("especiesSoRevide") ?: return@apply
+        val quedan = (0 until revide.length()).map { revide.optInt(it) }.filter { it in especies }
+        if (quedan.isEmpty()) remove("especiesSoRevide") else put("especiesSoRevide", JSONArray(quedan))
+    }
 
     /**
      * «No grupo» (pestaña Postura del bot, nota 1.1.6): [farmar] = «Farmar por conta própria» (caza una zona del mapa solo suya, en el canal

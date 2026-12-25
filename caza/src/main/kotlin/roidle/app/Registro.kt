@@ -990,6 +990,9 @@ object Registro {
         if (id in guardadas) return "se lo pone en alguno de sus mapas"
         val obj = datos.objeto(id) ?: return "no lo conozco"
         if (conPrecio && obj.ventaNpc <= 0) return "la tienda no lo compra"
+        // Con runa Legendaria o 4 runas, el NPC no la compra (juego 1.2.7; v1.363): contarla como vendible mandaba a la tienda por nada. La que
+        // no usa va al almacén ([paraElArmazem]).
+        if (conPrecio && o.protegidaDelNpc) return "la tienda no la compra (runa Legendaria o 4 runas)"
         val esCarta = id in 4001..4999 || "carta" in sinAcentos(obj.tipo)
         val suBuild = build?.let { deLaBuild(it) }
         // ¿Se la puede poner, ahora o con la clase que sigue en su build? (v1.187) Lo que su build pide para otra clase (la de Aprendiz

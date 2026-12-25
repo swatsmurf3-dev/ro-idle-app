@@ -37,9 +37,10 @@ class LosMapasV322Test {
             expRepartida = true, calibracion = calibracion, actual = actual)
 
     @Test fun `la salida de farmeo no se corta cuando el mapa de ahora baja del minimo y otro llega`() {
-        // El Codex del servidor da las Sandalias a 4 de cada 10.000 (la wiki, 50) y el grupo mata un 15 % más lento de lo calculado (la
-        // calibración): los mapas quedan cerca de una cada 5 h, unos arriba y otros abajo.
-        val calibracion = 1.15
+        // El Codex del servidor da las Sandalias a 4 de cada 10.000 (la wiki, 50) y el grupo mata 5,75 veces más lento de lo calculado (la
+        // calibración): los mapas quedan cerca de una pieza al día ([PlanDeFarmeo.MINIMO_PIEZAS_HORA] desde la v1.360; hasta la v1.359, una cada
+        // 5 h con 1,15), unos arriba y otros abajo.
+        val calibracion = 5.75
         val sueltan = d.quienesLoSueltan(2402)
         assertTrue(sueltan.isNotEmpty())
         DropsDelServidor.poner(sueltan.associate { m ->
@@ -49,16 +50,17 @@ class LosMapasV322Test {
         val sinSalida = evaluar(null, calibracion)
         val mejor = assertNotNull(sinSalida.salida, PlanDeFarmeo.porQueNo(sinSalida, integrantes, d))
         assertTrue(mejor.piezasHora >= PlanDeFarmeo.MINIMO_PIEZAS_HORA)
-        println(sinSalida.opciones.sortedByDescending { it.piezasHora }.map { it.mapa to "%.3f".format(it.piezasHora) })
-        // El mapa de ahora ya no llega al mínimo y el mejor da menos de 1,5 veces lo suyo: antes se quedaba en él, no llegaba y la salida
-        // se terminaba («…tiene que dar al menos una pieza cada 5 h»), aunque el mejor sí llegaba. Ahora va al mejor.
+        println(sinSalida.opciones.sortedByDescending { it.piezasHora }.map { it.mapa to "%.4f".format(it.piezasHora) })
+        // El mapa de ahora ya no llega al mínimo y el mejor da menos de 1,5 veces lo suyo. Hasta la v1.321 se quedaba en él, no llegaba y la
+        // salida se terminaba («…tiene que dar al menos una pieza cada 5 h»), aunque el mejor sí llegaba; la v1.322 lo mandaba al mejor. Desde la
+        // v1.360 sigue en el de ahora: la búsqueda se deja cuando cae la pieza, no porque la cuenta baje un poco. No se corta.
         val bajo = sinSalida.opciones.filter {
             it.piezasHora > 0 && it.piezasHora < PlanDeFarmeo.MINIMO_PIEZAS_HORA && mejor.piezasHora < it.piezasHora * PlanDeFarmeo.CAMBIO
         }
         assertTrue(bajo.isNotEmpty(), "falta un mapa por debajo del mínimo y a menos de 1,5 veces del mejor")
         for (a in bajo) {
             val e = evaluar(a.mapa, calibracion)
-            assertEquals(mejor.mapa, e.salida?.mapa, "desde ${a.mapa} (%.3f por hora): ".format(a.piezasHora) + PlanDeFarmeo.porQueNo(e, integrantes, d))
+            assertEquals(a.mapa, e.salida?.mapa, "desde ${a.mapa} (%.4f por hora): ".format(a.piezasHora) + PlanDeFarmeo.porQueNo(e, integrantes, d))
         }
         // Si el de ahora llega al mínimo, sigue en él mientras el mejor no dé 1,5 veces más (como antes).
         val sigue = sinSalida.opciones.filter {

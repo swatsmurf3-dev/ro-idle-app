@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  * app ahora los suma al pegar y al proyectar, los cuenta al elegir el equipo y farmea la pieza que falta.
  */
 class ConjuntosV229Test {
-    private val d = DatosDelJuego.delRecurso()
+    private val d = GuiaSinMedir.datos
     private var i = 300
     private fun puesta(id: Int, donde: Long, cartas: List<Int> = emptyList()) = EnMochila(i++, id, 5, 1, donde, 0, cartas)
     private fun suelta(id: Int) = EnMochila(i++, id, if (d.objeto(id)?.tipo == "Carta") 6 else 5, 1, 0L, 0)

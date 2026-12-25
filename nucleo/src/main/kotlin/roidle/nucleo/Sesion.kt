@@ -2854,6 +2854,8 @@ class Sesion(
                     val paso = when (val m = NatalDeLutie.leer(natal)) {
                         is NatalDeLutie.Estado -> navidad.alEstado(m, ahora)
                         is NatalDeLutie.Coleccion -> navidad.alColeccion(m, ahora, mochila.cantidad(BonoDeExp.GALLETA), expBaseSirve)
+                        // La Fábrica de Regalos (v1.326): todos los que alcancen con los materiales del evento.
+                        is NatalDeLutie.Fabrica -> navidad.alFabrica(m, ahora)
                         null -> null
                     }
                     paso?.let { it.lineas.forEach { l -> linea(l) }; it.pedidos.forEach { b -> enviar(b) } }
@@ -3060,6 +3062,7 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_FILA_DA_PRACA -> recibirFilaDePraca(Leer.json(p))
             Id.ZC_RAGIDLE_ALBUM -> recibirAlbum(Leer.json(p))
+            Id.ZC_RAGIDLE_TRAVAS -> Runas.proteccionesDe(Leer.json(p))?.let { if (mochila.reglasDeRuna(it)) avisarMochila() }
             VagasDeAtributos.ZC -> recibirVagas(Leer.json(p))
             Despensa.ZC -> recibirDespensa(Leer.json(p))
             Torre.ZC -> recibirTorre(Leer.json(p))

@@ -13997,6 +13997,40 @@ Adaptación de la sesión automática a la copia del cliente del 22-dic-2026 a l
 - `ActuacionesTest`: el Espíritu de Asesino suma 75 % a Impacto Sónico, y solo si se lo pone un Espiritualista.
 - El núcleo y la caza en la sesión, bien. Los tiers de las builds, calculados otra vez con el Espíritu de Asesino nuevo, salen iguales.
 
+## El Taller de la Navidad: los regalos se fabrican solos (v1.326, 22-dic-2026)
+
+Angel: «Sí, haz lo del Taller».
+
+### Cómo es en el juego
+
+- Cazando se recuperan los materiales del evento (Papel de Regalo, Lazo de Regalo, Calcetín Agujereado y Cristal Cantor). Son contadores de
+  la cuenta (`materiais` del estado), no objetos de la mochila.
+- Desde la fase 2 y con el evento activo, la **Fábrica de Regalos** los convierte en **Regalos Restaurados** (el contador `presente`). La
+  receta llega en el bloque `fabrica` (`receitas`: `custo`, `produz`, `maximo`) y se pide con `fabricar {chave: "presente-restaurado",
+  quantidade}`. No cuesta zeny, Campanas ni RO Cash.
+- Los regalos cuentan para las metas de la semana («Fabrica N Regalos Restaurados») y desde el 25-dic se entregan al Árbol de Lutie. En el
+  cliente, los materiales no sirven para otra cosa.
+
+### Qué hace la app
+
+- Con la Fábrica abierta (`fase: "ativo"`, `etapa` 2 o más y `versoes.fabrica`), pide la receta, y otra vez si cambia de versión.
+- Con cada estado (cada 30 min) fabrica todos los que alcancen, sin pasar del máximo del servidor: el «Fabricar tudo» del cliente. Un pedido
+  a la vez. La meta de la semana, cumplida, ya la reclamaba.
+- Si el servidor no quiere, espera 30 min; con la Fábrica en pausa, 6 h. Si la receta pide algo que no es un material del evento, no fabrica.
+- En Actividad: «Navidad: fabrico 4 Regalos Restaurados en la Fábrica de Regalos (12 Papel de Regalo, …).», «Navidad: fabriqué 4 Regalos
+  Restaurados (la cuenta tiene 4).» o «Navidad: no pude fabricar …».
+
+### Lo que queda
+
+- Comprobar en vivo que fabrica: el protocolo sale del cliente.
+- El Árbol de Lutie (desde el 25-dic): el cliente de hoy todavía no trae cómo se entregan los regalos.
+
+### Comprobado
+
+- `FabricaDeRegalosV326Test` (núcleo, 5 pruebas): la receta se pide una vez; fabrica lo que alcanza y lo dice; el máximo y el material que
+  falta; cerrada, nada; una receta que no entiende, nada; el rechazo, la pausa y la receta nueva.
+- El núcleo (1.557 pruebas) y la caza (21) en la sesión, todas bien.
+
 ## La revisión de errores: la caza (1) (v1.327, 23-dic-2026)
 
 La corrida de las 00:26 UTC del 23-dic. Primero metió `main` en la rama: la v1.325 (la 1.2.4, PR #26). Su cambio en el código, el
@@ -16118,6 +16152,108 @@ como en la v307:
 - Quitando cada regla por separado (11 cambios al revés), siempre falla al menos una de las nuevas.
 - El núcleo (1.818) y la caza (58), enteros. Los tiers de las builds no cambian.
 
+## «Farmear el equipo»: salen los dos grupos y no dejan la búsqueda (v1.360, 25-dic-2026)
+
+Angel, con la v311 y su informe: «Por más arreglos y correcciones que se han hecho no se a podido resolver el siguiente problema, al activar la opción de farmear equipo en los 2 grupos solo 1
+grupo va a hacerlo Pero dejan de conseguir el equipo tras cierto tiempo y deberían dejar de hacerlo hasta conseguirlo en el personaje indicado, seguir el equipo de la build, también no está
+detectando todos los equipos y armas a conseguir o farmear». Después: «Lo correcto es que si los 2 grupos tienen esa opción activada es que vayan los 2 grupos a conseguir sus cosas, no de uno
+en uno». Y: «Revisa también si las actualizaciones no se enredaron entre las ramas del repo y se empezó a subir alguna versión anterior con errores».
+
+### Lo que decía el informe
+
+- **Draus (Monje 79) y SandSliner (Bardo 79), el grupo del autopiloto:** salieron a la Fábrica de Robots (2) por el Manto de Vali de Draus y a los 15 minutos la app los sacó: «última salida:
+  Fábrica de Robots (2) (14 min en el mapa, 15 min desde que salió): no cayó ninguna de las piezas que buscaba». Nadie había muerto. Después: «Manto de Vali (en Fábrica de Robots (2): el
+  grupo aguanta apenas) · SandSliner: Dactilera (lo más, una cada 5.9 h: Glast Heim (02), en grupo; no compensa: un 80 % menos de EXP que en su mejor mapa…)».
+- **GrinSluner (Cazador 94) y MordeSlime (Sacerdote 92), el grupo que lleva otra de sus cuentas:** en el Lago del abismo (F3), sin salir.
+
+Los dos grupos se eligen cada uno por su lado (`Caza.farmearEquipo` y `CazaPorSuCuenta.elegirEnGrupo`): ninguno espera al otro. Lo que los frenaba eran las reglas para salir. Con el equipo
+exacto de los cuatro (el del informe, sin las runas) y la cuenta de la app:
+
+| | Lo que le falta | Dónde | Por qué no salía |
+|---|---|---|---|
+| Draus | Manto de Vali | Fábrica de Robots (2) | la cuenta del riesgo: «aguanta apenas» o «te puede matar», según la medida |
+| Draus | Botas de Vidar | Torre de Thanatos (F3) | «el grupo aguanta apenas» |
+| SandSliner | Dactilera | Glast Heim (02), una cada 7,8 h | menos de una cada 5 h, y «no compensa» (se pagaba en 460 h) |
+| SandSliner | Guante | Interior de la pirámide (F3), una cada 11,4 h | menos de una cada 5 h |
+| GrinSluner | Arco de Arquero orco | Sótano de la Torre del Reloj (F2), una cada 8,1 h | menos de una cada 5 h |
+| GrinSluner | Dactilera | Glast Heim (02), una cada 6,2 h | menos de una cada 5 h |
+| GrinSluner y MordeSlime | Manto de Morfeo | Fábrica de Robots (2) | «GrinSluner tomaría ~1.230 Poción Blanca por hora, más de 400» |
+
+Al segundo grupo las salidas le «compensaban» (el arco se pagaba en 32 horas de caza) y aun así no salía nunca.
+
+### 1. Para salir: basta una pieza al día, y ya no hace falta que «compense»
+
+- **Una pieza al día entre todos** (`PlanDeFarmeo.MINIMO_PIEZAS_HORA`; antes, una cada 5 h). El piso queda solo para no salir por lo que casi no cae (la Dactilera en la Guarida de los Jefes
+  II: una cada más de mil horas).
+- **La cuenta de lo que cuesta (v1.357) ya no decide si se sale.** Sigue diciendo a cuál se va primero (`Salida.provecho`: la que más deja) y se sigue leyendo en la salida: «un 33 % menos de
+  EXP que en su mejor mapa; lo que mejora la devuelve en ≈ 460 h de caza». Con el interruptor encendido se busca; quien no quiera pagar esa EXP lo apaga, para todos o en la ficha de uno.
+- Lo de la v1.357 que sí queda: por la pieza que mejora menos de 0,2 no se sale (la segunda Correa de Matyr de Draus).
+- **Con el equipo de los cuatro:** Draus y SandSliner salen a Glast Heim (02) por la Dactilera; GrinSluner y MordeSlime, al Sótano de la Torre del Reloj (F2) por el Arco de Arquero orco. Los
+  dos a la vez.
+
+### 2. Ya buscando, no se deja por un cambio en la cuenta
+
+Qué buscar se elige de nuevo cada 15 minutos, con lo medido hasta ese momento. Cada regla para salir se volvía a pedir entera, así que un cambio pequeño en la cuenta terminaba la búsqueda.
+
+- **El riesgo** (`PlanDeFarmeo.noSale`, `yaAhi`): del mapa donde ya se busca no se sale porque la cuenta pase de «con pociones» a «arriesgado» (es lo que sacó a Draus y SandSliner de la
+  Fábrica de Robots (2)). Si de verdad no se aguanta, lo dice la muerte: una en un mapa que la cuenta da por arriesgado y ese mapa se deja. La salida lo avisa: «ahora la cuenta dice que el
+  grupo aguanta apenas: sigue porque ya busca ahí, y si mueren ahí lo deja». Vale en grupo y con cada uno en su zona.
+- **Sí se sale** si la cuenta dice «te puede matar» o si a quien toma las pociones no le alcanza el zeny para una hora de ellas.
+- **Para salir hacia un mapa** la regla no cambia: riesgo hasta «con pociones» (contra un mini jefe, también «arriesgado» solo por las pociones).
+- **Cada cuánto cae:** del mapa donde ya se busca no se sale por eso (`evaluar`, `terminar`).
+- **Otro mapa:** se cambia solo si deja más provecho y sus piezas valen una vez y media más por hora (`mejorQue`). Como el provecho ahora puede ser negativo, comparar solo eso hacía ir y
+  venir entre dos mapas casi iguales (Glast Heim (01) y (02) para la Dactilera).
+- **El mapa que se deja** por una muerte o porque no se llegó vuelve a contar a las 6 horas (`MapasDejados`), como en los grupos que llevan lo suyo. En el grupo del autopiloto quedaba fuera
+  hasta cambiar el interruptor o reiniciar la app: con una muerte en el único mapa donde cae una pieza, esa pieza ya no se buscaba más.
+- Lo que no cambia: en cuanto la pieza le cae a su dueño se elige otra vez (v1.356), y si la buscaban varios se sigue hasta que la tengan todos (v1.353).
+
+### 3. Las piezas y armas que se buscan
+
+La lista no cambió en esta versión. Con el equipo del informe, lo que la app busca y lo que no, pieza por pieza de la fase de cada build:
+
+| | Busca | No busca, y por qué |
+|---|---|---|
+| Draus | Manto de Vali (+0,9), Botas de Vidar (+4,4) | Armadura de Goibne: abre en el nivel 80 y rinde igual que el Uniforme del Edén IV (−0,15). Dedo [1] y Broquel [1]: lleva el Puño +10 y el Broquel +5, que son de su build. Broche: lleva dos Correas de Matyr, de su build |
+| SandSliner | Dactilera (+0,6), Guante (+0,4) | Mallas y Bufanda de halcón: el Uniforme del Edén IV y el Manto del Edén II rinden igual o más (−0,15). Gafas moradas: lleva las Gafas de protección +10 |
+| GrinSluner | Arco de Arquero orco (+16), Dactilera (+2,0), Manto de Morfeo (+1,1) | Gorro de Magni: la Diadema de Fricca rinde más (−4,4). Mallas: el Uniforme del Edén IV. Rosario: se compra en la tienda |
+| MordeSlime | Manto de Morfeo (+8,3) | Gorro de Magni (−12,3) y Túnica Sagrada (−9,1): rinden menos que la Diadema de Fricca y el Uniforme del Edén IV. Broche: mejora 0,15, menos del mínimo. Spike: solo apoya, y el arma de ataque no le sube nada |
+
+- Entre paréntesis, lo que mejora cada una según la cuenta de la app: % de la EXP por hora del grupo o, para quien recibe los golpes, puntos de DEF.
+- En el teléfono la lista puede ser más corta, porque ahí cuentan las runas de lo que lleva puesto: el informe no nombra las Botas de Vidar de Draus (su Calzado +7 tiene tres runas).
+- Es la regla de «Solo la build» (v1.356): lo que lleva puesto se queda hasta tener algo de su build que rinda igual o más. El panel «Equipo» de cada personaje lo dice pieza por pieza:
+  «Uniforme del Edén IV: se queda (rinde igual o más que Armadura de Goibne)».
+- Se probó buscar también lo que pide la build donde lleva algo de fuera, aunque rinda igual o un poco menos. Se descartó: la app no se lo pondría al caer (esa misma regla) y volvía a buscar
+  lo que la v1.357 quitó.
+
+### 4. Las ramas
+
+- Todas las versiones publicadas (Releases) salen de `main` y están en orden: 119 pares seguidos revisados, ninguno al revés. La v311 es el último commit de `main`, y `version-1` es igual.
+- La unión de la v1.358 con la v1.357 de `main` conservó los dos lados: no se perdió ninguna corrección.
+- No se publicó ninguna versión anterior.
+- **Sin unir a `main`**, y por eso no están en el teléfono:
+  - el PR #22 (la sesión que revisa errores cada 6 h): 45 commits, de la v1.315 a la v1.356, 56 archivos de código. Varios son de «Farmear el equipo» (v1.322, v1.328, v1.330);
+  - los PR #25 (v1.324) y #27 (v1.326), 40 y 35 commits detrás de `main`;
+  - la v1.359 de otra sesión (rama `claude/festive-allen-12mzvb`: las misiones del pase).
+
+### Para decidir (Angel)
+
+- **«Seguir el equipo de la build» al pie de la letra.** Hoy no se busca ni se pone una pieza de la build que rinde menos que la que lleva. Si lo que quiere es tener puesta la build tal
+  cual, hace falta una opción que busque y ponga la pieza de la build aunque rinda menos. Con la cuenta de la app, GrinSluner perdería un 4 % de EXP por hora con el Gorro de Magni, y
+  a MordeSlime el Gorro y la Túnica le bajan 12 y 9 puntos de lo que vale su equipo para su papel. Recomendado: dejarlo como está.
+- **Una pieza al día** como mínimo para salir. Con menos, la salida sería por lo que casi no cae.
+- **El arma de quien solo apoya** (el Spike de MordeSlime): no se busca, a propósito (v1.358).
+- **Las curas en un grupo sin tanque** (pendiente desde la v1.358): la cuenta no suma lo que cura MordeSlime y le da por arriesgados mapas que GrinSluner aguanta. Por eso su Manto de Morfeo
+  sigue sin salida.
+
+### Comprobado
+
+- `FarmearHastaQueCaigaV360Test` (6 pruebas), con el equipo exacto de los cuatro: salen los dos grupos; la búsqueda en curso sigue con la cuenta en «arriesgado»; no sigue con «te puede
+  matar», sin zeny para las pociones ni en el mapa que se dejó; no cambia por un mapa casi igual y sí por uno claramente mejor; la que no caería ni en un día no saca al grupo; el mapa dejado
+  vuelve a las 6 horas. Con las reglas de la v1.358, los mismos cuatro quedaban sin salida en los cinco casos probados.
+- Las pruebas que fijaban las reglas de antes, puestas al día: `LoQueValeLaPenaV357Test`, `ElPapelDeCadaUnoV358Test`, `MiniJefesV248Test`, `FarmeoSinSalidaV227Test`,
+  `PiezasEmpezadasV353Test` y, en la caza, `EsperaYGrupoV357Test`.
+- El núcleo (1.824) y la caza (58), enteros.
+
 ## La revisión de errores: «Ver en vivo», el protocolo y lo nuevo de `main` (v1.361, 25-dic-2026)
 
 La corrida de las 06:26 UTC del 25-dic. A `main` llegaron, y están en la rama:
@@ -16271,3 +16407,238 @@ Detalle en `REVISION_DE_ERRORES.md`:
   - ya en una salida que se paga entre 150 y 225 h, la saca cualquier otra que se pague en 150 h (v1.357);
   - durante una salida, el mejor mapa contra el que se mide lo que cuesta sale de la config de la salida;
   - «ahí rinde mucho más» también cuando el mapa de ahora ya no es una opción.
+
+## La 1.2.7: las piezas con runas que el NPC ya no compra (v1.363, 25-dic-2026)
+
+Adaptación del 25-dic-2026 (Angel: «Revisa si hay actualización»), con el cliente bajado directo a las 16:47 UTC (2.0.0-20261225115505, wiki
+39932b2c66, motor contenido 289, código e3cd16511e, nota de parche 1.2.7): la copia de la rama `cliente-del-juego` todavía era la de la 1.2.6.
+Hasta la v1.362 las usa el PR #22.
+
+### Qué cambió en el juego (1.2.7)
+
+- **NPC**: el equipo con runa Legendaria o con 4 runas ya no se le vende, salvo que lo apagues en la lista «Nunca vender» de la mochila. Lo
+  vendido se puede recomprar durante 24 horas.
+- **Bot**: «Solo contraataca» (no busca al monstruo, pero responde si lo ataca); en «Solo apoyo», dónde se queda: «Seguir a alguien» o
+  «Quedarse lejos», a hasta 9 casillas.
+- **Codex**: «Reiniciar puntos», por 350 millones de zeny o 100 RO Cash.
+- **Navidad**: Cartas de Papá Noel (una de tres; 25 Campanas por acierto, 3 al día), el Árbol de Lutie y 3 objetos más en la Colección. El
+  Contrato del día paga 275 Campanas (eran 350).
+- El motor calcula lo mismo: solo cambia que la Cajita Noche de Paz es una pieza de colección. En el protocolo, nada de lo que usa la app cambió.
+
+### Qué cambia en la app
+
+- **Las piezas que el NPC no compra**: la app las contaba como venta (su zeny y su peso, para decidir el viaje a la tienda) y el servidor no las
+  ofrece, así que se quedaban en la mochila. Ahora no cuentan, y la que nadie usa va al almacén, como lo demás que el NPC no compra
+  (`EnMochila.protegidaDelNpc`, `Registro.motivoParaGuardar`). Si apagas la protección en el juego, se venden como antes: la app lee las
+  reglas en ZC_RAGIDLE_TRAVAS (4033, `Runas.proteccionesDe`). Hasta que llegan, valen las dos, que es como vienen.
+- **«Solo contraataca» se queda como lo marcaste**: la app cambia la lista de monstruos ignorados, y al sacar uno lo quita también de esa
+  lista, como el menú del juego (`EditarConfig.evitar`).
+- Los datos del motor 289 y la traducción nueva. Los tiers de las builds no cambian.
+- Lo que el Contrato del día paga ya se leía del servidor, y la Colección compra sola los 3 objetos nuevos con las Campanas que sobran.
+
+### Lo que queda para Angel (propuestas)
+
+- El Árbol de Lutie: con 1 regalo entregado, 300 Campanas si el servidor lo llena, y 2 Galletas de jengibre en cada una de sus 4 etapas. Pide
+  regalos, que salen del Taller (PR #27).
+- Las Cartas de Papá Noel: hasta 75 Campanas al día.
+- «Quedarse lejos» para quien solo apoya.
+- Reiniciar los puntos del Codex no lo hace la app: cuesta 350 millones.
+
+### Comprobado
+
+- `LoDeLa127V363Test` (núcleo, 3) y `RunasQueElNpcNoCompraV363Test` (caza, 2).
+- El núcleo (1.821 pruebas) y la caza (60), enteros. «Ver en vivo» con la página nueva del juego (`probar.js basico`): bien, con 0 conexiones
+  de verdad.
+
+## Las builds, con sus conjuntos completos según la clase (v1.364, 25-dic-2026)
+
+(La v1.361 y la v1.362 son de la revisión de errores, en su PR #22; la v1.359, de otra sesión; la v1.363, de la adaptación a la 1.2.7 del juego, que entró en `main` mientras esta se
+probaba: por eso esta sección y la siguiente, que se escribieron como v1.363 y v1.364, llevan estos números, y así se llaman también sus dos commits.)
+
+Angel: «Necesito que tú analizes esas builds, sus equipamientos, hay equipos que dan stats específicos con sets completos, que tomes en cuenta la clase del personaje y los stats que más
+les benefician y así diseñes las builds de las clases».
+
+### Lo que pasaba
+
+- El equipo de cada build (lo medido, v1.350) se elegía pieza por pieza y solo con lo que sueltan los monstruos comunes. Los conjuntos de Goibne (de los mini jefes de Thanatos, en la
+  Guarida de los Jefes III) y los de la Bendición de Odín (de los Skeggiold, mini jefes del Santuario de Odín (3)) quedaban fuera, aunque la app ya caza mini jefes desde la v1.248. Y de un
+  conjunto la build pedía una pieza suelta: la Armadura de Goibne sin las otras tres, el Amuleto de armadura sin la Armadura acolchada.
+- La app, al valorar una pieza, contaba el conjunto solo si se completaba con lo que el personaje ya tenía. Un conjunto del que no tenía ninguna pieza no se empezaba nunca: una a una, sus
+  piezas rendían menos que lo puesto, no se buscaban y el panel decía «se queda».
+
+### Los conjuntos que se consiguen y qué dan
+
+| Conjunto | Entero da | Dónde cae |
+|---|---|---|
+| Armadura, Grebas, Hombreras y Yelmo de Goibne | VIT +5, HP +15 %, SP +5 %, DEF +5, MDEF +15 y 10 % menos de daño de agua, tierra, fuego y viento | mini jefes de Thanatos (10 %), Guarida de los Jefes III (abre en el 80) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni | FUE +2, DEF +5, MDEF +5 (a la línea del Espadachín, DEF +6 más) | Santuario de Odín (3) (2 %, abre en el 89) y Cueva subterránea del Lago del abismo (F3 y F1, 1 %) |
+| Bendición de Odín + Calzado de Fricco + Bufanda de halcón | AGI +3, HP +5 %, SP +5 % | Santuario de Odín (3), Torre de Thanatos (0,2 %) y Fábrica de Robots (2) (0,2 %) |
+| Bendición de Odín + Botas de Vidar + Manto de Vali | VIT +5, regeneración de HP y SP +10 % | Santuario de Odín (3), Torre de Thanatos (0,2 %) y Fábrica de Robots (2) (0,4 %) |
+| Armadura acolchada + Amuleto de armadura | HP +150, DEF +5 | Biolaboratorio (0,2 %) y Ruinas de Juperos (0,2 %) |
+| Traje de Ninja + Faja de Shinobi | HP +300, las habilidades gastan 20 % menos de SP | Mazmorra de Amatsu (F3) (0,04 % y 2 %) |
+| Rosario + Anillo espiritual | regeneración de SP +9 %, Magnus Exorcismus +30 %, daño de Curar +50 % | el anillo solo lo sueltan MVP: no se busca (lo pedía la guía, v1.354) |
+| Báculo de caballero + Galera de mago | INT +2, DES +2, regeneración de SP +5 % | mini jefes de la Torre de Thanatos (F5) (0,04 % y 0,1 %) |
+
+La Bendición de Odín es la pieza de tres conjuntos a la vez: con el Broquel de piedra y el Gorro de Magni, y además con el calzado y la capa de uno de los otros dos.
+
+### El diseño, por lo que le sirve a cada clase
+
+Cada build se midió dos veces con el motor del juego (con lo de los comunes y también con lo de los mini jefes y la Guarida) y después, con la medida de caza de la app (EXP por hora, tramo
+a tramo del 71 al 99, en los mapas de su nivel), se probó cada conjunto entero contra la mejor elección pieza por pieza. El que más rinde va delante, entero; lo demás queda detrás, de
+alternativa.
+
+| Conjunto que va delante, entero | Builds (lo que gana todo su equipo medido frente al de la guía: EXP por hora, de media por tramo de nivel) |
+|---|---|
+| Bendición de Odín + Calzado de Fricco + Bufanda de halcón | `arruaceiro-farm` (+23,8 %), `assassino-critico` (+28,8 %), `assassino-katar` (+88,5 %), `cacador-dex` (+81,6 %), `cacador-falcao` (+68,0 %), `cavaleiro-agi` (+41,0 %), `justiceiro-autoataque` (+52,3 %), `justiceiro-escopeta` (+76,2 %), `justiceiro-gatling` (+27,6 %), `justiceiro-granadas` (+39,0 %), `justiceiro-pistola` (+68,0 %), `justiceiro-rifle-crit` (+35,8 %) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni + Calzado de Fricco + Bufanda de halcón (dos conjuntos) | `bardo-aspd` (+40,9 %), `bardo-defensivo` (+26,6 %), `bardo-suporte` (+51,0 %), `monge-combo` (+6,1 %), `odalisca-battle` (+46,2 %), `odalisca-control` (+47,5 %), `odalisca-njord` (+119,0 %), `odalisca-sp` (+113,0 %), `odalisca-suporte` (+61,7 %), `odalisca-tambor` (+113,0 %), `sacerdote-batalha` (+14,6 %), `sacerdote-critico` (+16,7 %) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni + Botas de Vidar + Manto de Vali (dos conjuntos) | `alquimista-acido` (+79,0 %), `alquimista-homunculus` (+69,2 %), `bardo-bragi` (+101,9 %), `bardo-njord` (+102,2 %), `bardo-tambor` (+104,7 %), `templario-crux` (+29,0 %), `templario-gc` (+39,3 %) |
+| Los dos anteriores y Rosario + Anillo espiritual | `sacerdote-fastcast` (+17,4 %), `sacerdote-suporte` (+45,4 %), `sacerdote-tu` (+49,6 %) |
+| Bendición de Odín + Botas de Vidar + Manto de Vali | `cacador-armadilha` (+68,2 %), `justiceiro-rifle` (+23,4 %) |
+| Goibne (las cuatro) | `cavaleiro-lanca` (+52,9 %), `cavaleiro-tyr` (+68,2 %) |
+| Goibne (las cuatro) y Rosario + Anillo espiritual | `sacerdote-magnus` (+18,0 %) |
+| Bendición de Odín + Broquel de piedra + Gorro de Magni | `bruxo-aoe` (+43,4 %), `bruxo-jupitel` (+40,3 %), `ninja-magico` (+135,5 %), `sabio-bolt` (+17,7 %), `sabio-suporte` (+38,7 %), `taekwon-chutes` (+57,6 %) |
+| Armadura acolchada + Amuleto de armadura | `alquimista-potter` (+122,3 %), `ferreiro-carrinho` (+33,9 %), `ferreiro-zeny` (+37,4 %), `templario-lanca` (+35,9 %) |
+| Traje de Ninja + Faja de Shinobi | `ninja-arremesso` (+39,6 %) |
+
+50 de las 54 builds llevan delante al menos un conjunto entero.
+
+- **Los que viven de esquivar** (Asesino, Cazador, Pistolero, Caballero de AGI, Pícaro de farmeo): el de la Bufanda de halcón. Para el Cazador, los 15 de esquiva de la bufanda pesan más que
+  todo el conjunto de Goibne (con Goibne ×4, 357 k de EXP por hora en el último tramo; con tres de Goibne y la Bufanda de halcón, 621 k).
+- **Los que esquivan y llevan escudo** (Monje, Bailarina, Bardo de flechas, Sacerdote de batalla): los dos a la vez, el de la Bufanda de halcón y el del Broquel de piedra con el Gorro
+  de Magni.
+- **Los que aguantan los golpes con VIT** (Cruzado, Alquimista, Sacerdote de apoyo, Bardo de músicas): el de las Botas de Vidar y el Manto de Vali, con el Broquel de piedra y el Gorro de
+  Magni si llevan escudo.
+- **Los Caballeros de lanza y de Impacto de Tyr**: Goibne entero. Es el que más HP da (+15 %) y el único con MDEF +15.
+- **Los de magia** (Hechicero, Sabio, Ninja mágico) y el Taekwon: la Bendición con el Broquel de piedra y el Gorro de Magni. El Báculo de caballero con la Galera de mago rinde algo más al final (del 95
+  al 99, entre +1 % y +5 %) y bastante menos antes (del 71 al 90): queda de alternativa, detrás.
+- **Herrero, Alquimista que fabrica y Cruzado de lanza**: la Armadura acolchada con el Amuleto de armadura. **Ninja de lanzamiento**: el Traje de Ninja con la Faja de Shinobi.
+- **Sin conjunto** (`arruaceiro-arco`, `justiceiro-desperado`, `superaprendiz`, `superaprendiz-mago`): ninguno entero les rinde más que sus piezas sueltas.
+
+Lo que no se mide aquí: las cartas y las runas de cada pieza (van aparte, con lo que ya tiene cada personaje) y el refino, que en la medida es el mismo para todas (las armas a +7 y las armaduras a +4).
+
+### Lo que cambió en las herramientas (`herramientas/equipo-medido/`)
+
+- `medir.mjs`: las fuentes 3 cuentan también lo de los mini jefes y la Guarida de los Jefes (al 0,02 % o más; un mini jefe del que hay menos de 20 en el mapa, solo si la suelta 1 de cada
+  100 veces o más: la Piel de Ventus, 0,03 % de las dos Encarnaciones de Morocc, no). Dice qué conjuntos quedan completos en lo mejor.
+- `rehacer.sh`: dos medidas por nivel (comunes, y con mini jefes). Unos 45 minutos.
+- `candidatos.py`: delante va la configuración con mini jefes y detrás lo de los comunes; las piezas de un conjunto completo van primero en su fila y lo dicen («Hace conjunto con…: la
+  medida es con todas puestas»).
+- `ElegirEquipo` (la medida de la app): después de elegir fila por fila, prueba cada conjunto que la clase se puede poner y que se consigue (solos y de a dos cuando no chocan de ranura) y
+  pone delante el que más gana, si gana más de un 3 % o si ya estaba empezado y no pierde. Un escudo no entra con un arma de dos manos. Y no deja un conjunto a medias: una pieza no dice
+  «hace conjunto» si las demás no quedaron delante.
+
+### Lo que cambió en la app
+
+- `EquipoDeBuild.paraFarmear`: el conjunto que la build pone delante se busca entero aunque cada pieza sola rinda menos que lo puesto, si entero rinde más que lo que el personaje lleva en
+  esos lugares (cada pieza frente a la que cambia, con su refino hasta donde la nueva sube sin riesgo, más lo que suma el conjunto). Cada pieza vale su parte: «es del conjunto Armadura de
+  Goibne + Grebas de Goibne + Hombreras de Goibne + Yelmo de Goibne (VIT +5 · …): entero rinde más que lo que llevas en esos lugares (ya tienes 1 de 4)». Con todas menos una, la que
+  falta vale el conjunto entero, como antes. Lo puesto con cartas que no es de la build no se cambia, y el arma la sigue eligiendo el cálculo de EXP por hora.
+- `EquipoDeBuild.revisar` (el panel del equipo): esa pieza sale como objetivo, con dónde cae, y no como «se queda»: «Armadura de Goibne: cae en Guarida de los Jefes III · ~0.33 por cada
+  100 monstruos (objetivo: es del conjunto …; tienes 0 de 4). Sola rinde menos que Uniforme del Edén IV, que se queda hasta tenerlo entero.»
+- `juego.json`: el equipo medido nuevo (54 builds, 532 ranuras) y los tiers de las builds, rehechos con él.
+
+### Cómo se probó
+
+- `ConjuntosEnterosV364Test`: con el equipo de GrinSluner del informe y una build con Goibne delante, se buscan las cuatro piezas y cada una vale su parte (antes, ninguna); con tres, la que
+  falta vale más de cuatro veces eso; con cartas en lo puesto, no se cambia; el panel lo dice como objetivo. En los datos: ninguna build deja un conjunto a medias, ningún conjunto con
+  escudo va con un arma de dos manos, casi todas llevan uno entero y cada clase el suyo.
+- El grupo de prueba de la v1.248 (Caballero, Cruzado, Sacerdote y Cazador a nivel 90 con lo de la plaza) sale ahora al Santuario de Odín (3) por la Bendición de Odín de tres de ellos y
+  la Diadema de Fricca: «Redingo: Bendición de Odín [1] (una cada 12.2 h) · SarenixX: Bendición de Odín [1] (una cada 12.2 h), Diadema de Fricca (una cada 26.0 h) · Cazador: Bendición de
+  Odín [1] (una cada 12.2 h)» (`MiniJefesV248Test`).
+- Las pruebas que fijaban el equipo de antes, puestas al día: `ElPapelDeCadaUnoV358Test`, `LoQueValeLaPenaV357Test`, `MiniJefesV248Test`; `ConjuntosV229Test` y `EdenContraTiendaTest` usan
+  ahora las guías sin lo medido (`GuiaSinMedir.datos`), como las demás pruebas de reglas.
+- El núcleo (1.831) y la caza (58), enteros. Los tiers de las builds, rehechos (`gradle -p nucleo tiersDeBuilds`).
+
+### Para decidir (Angel)
+
+- **Con lo que llevan hoy tus personajes, la app no les pide el conjunto.** Para GrinSluner (Uniforme del Edén IV, Botas de Vidar +4, Manto de Vali) y para Draus (Uniforme del Edén III +5,
+  Calzado +7), la cuenta de la app dice que el conjunto de su build entero rinde menos que lo que ya llevan (cada pieza nueva, con el refino de la que cambia hasta donde sube sin riesgo): el panel
+  sigue diciendo «se queda». Es la misma pregunta de
+  la v1.360: si quieres que busquen y se pongan lo de la build aunque rinda menos que lo que llevan. (La v1.365 lo corrige para Draus: esa cuenta ponía la pieza nueva a +0 frente al
+  equipo del Edén, que no se refina.)
+- **Los conjuntos caen donde tus grupos hoy no aguantan.** La Guarida de los Jefes III (Goibne) le sale «el grupo no aguanta, te puede matar» al grupo de Draus, y el Santuario de Odín (3)
+  abre en el 89. Quedan como objetivo en el panel hasta que el grupo pueda ir.
+- **Los de magia**: si prefieres el Báculo de caballero con la Galera de mago delante (más daño al final, menos aguante antes), es cambiar el orden de dos filas.
+
+## Los conjuntos, también ya refinados (v1.365, 25-dic-2026)
+
+Angel, antes de publicar la v1.364: «Pero antes de, calculaste como rinden los conjuntos también ya refinados?».
+
+### La respuesta
+
+- **El diseño de las builds (v1.364), sí.** Las dos medidas con que se eligió el conjunto de cada clase llevan el equipo refinado: la del motor del juego, las armas a +7 y la armadura,
+  el escudo, la capa, el calzado y el casco a +4; la de caza de la app, con el refino de su nivel (+7 hasta el 70, +8 hasta el 85, +9 después). Igual para todas las piezas, las de un
+  conjunto y las sueltas.
+- **La cuenta de la app para un personaje de verdad, no.** La pieza que todavía no tiene se valoraba con el refino de la que cambia (hasta donde la nueva sube sin riesgo). Frente al
+  Uniforme del Edén IV y al Manto del Edén II, que no se refinan, eso es +0: la Bendición de Odín quedaba siempre debajo, su conjunto no se buscaba y el panel decía «se queda».
+
+### Lo que rinden, medido con el equipo del informe
+
+La medida con que se diseñaron las builds (la EXP por hora del grupo en la mitad de los mapas de su nivel donde mejor le va; un mapa arriesgado cuenta la mitad y uno mortal, nada), en
+miles de EXP por hora:
+
+| Grupo | Quién cambia | Lo que llevan | Conjunto a +0 | a +4 (pasos seguros) | a +7 |
+|---|---|---|---|---|---|
+| Draus y SandSliner (79) | Draus, el del Broquel de piedra (con la Bendición de Odín y el Gorro de Magni) | 503 | 502 | 553 (+10 %) | 564 (+12 %) |
+| | Draus, el de la Bufanda de halcón (con la Bendición y el Calzado de Fricco) | 503 | 504 | 566 (+13 %) | 618 (+23 %) |
+| | Draus, los dos | 503 | 505 | 585 (+16 %) | 647 (+29 %) |
+| | Draus y SandSliner, los dos | 503 | 494 | 573 (+14 %) | 634 (+26 %) |
+| GrinSluner y MordeSlime (94 y 92) | GrinSluner, el de la Bufanda de halcón | 1 303 | 1 437 (+10 %) | 1 437 | 1 437 |
+
+Y donde cazaban:
+
+| Grupo | | EXP por hora | Pociones por hora | DEF del que recibe | El mejor mapa donde aguantan |
+|---|---|---|---|---|---|
+| Draus y SandSliner, Aldea de las tortugas buenas (F3) | lo que llevan | 1 064 k | 1 263 | 33 | Tierra sagrada (1), 1 250 k |
+| | Draus con sus dos conjuntos a +0 | 1 069 k | 1 183 | 29 | Tierra sagrada (1), 1 257 k |
+| | a +4 | 1 069 k | 955 | 42 | Biolaboratorio (2), 2 110 k |
+| | a +7 | 1 069 k | 779 | 52 | Biolaboratorio (2), 2 110 k |
+| GrinSluner y MordeSlime, Cueva subterránea del Lago del abismo (F3) | lo que llevan | 2 978 k | 844 | 26 | Sótano de la Torre del Reloj (3), 1 373 k |
+| | GrinSluner con su conjunto a +0 | 3 024 k | 621 | 16 | Campo de Splendide (02), 2 141 k |
+| | a +4 | 3 024 k | 556 | 24 | Campo de Splendide (02), 2 141 k |
+| | a +7 | 3 024 k | 499 | 31 | Campo de Splendide (02), 2 141 k |
+
+- **Para Draus el refino es lo que decide.** A +0 sus conjuntos no le suben nada al grupo (pierde DEF frente al Uniforme del Edén IV: 33 → 29). A +4, que son pasos del 100 %, la DEF pasa a
+  42, toma un cuarto menos de pociones donde caza y aguanta el Biolaboratorio (2), que da un 69 % más. Contado a +0, la app decía que no valía la pena.
+- **Para GrinSluner el conjunto rinde ya a +0** (esquiva 211 → 231; un mapa más donde aguanta) y el refino le ahorra pociones, no le sube la EXP.
+
+### Lo que cambió en la app
+
+- **La pieza nueva, frente a una que no se refina, cuenta con su refino seguro** (`EquipoDeBuild.refinoDeLaNueva`): el de los pasos del 100 % seguidos desde +0 (+4 en la armadura,
+  el escudo, la capa, el calzado y el casco). Frente a una que sí se refina sigue como antes: con el refino de la puesta, hasta donde la nueva sube sin riesgo (las dos se refinan igual). Vale en las tres cuentas: el conjunto
+  entero (`conjuntosEnteros`), la pieza suelta que se busca (`paraFarmear`: si le gana a lo que lleva y cuánto mejora) y el panel.
+- **Es lo que la app ya hace cuando la pieza cae**: la refina en la mochila con pasos seguros hasta que le gana a la puesta y entonces se la pone (v1.184). Pide el material en la mochila
+  (el Elunium, el de la cuenta o el bruto que purifica el NPC) y el zeny de los pasos. Si falta, la pieza espera y ahora el panel lo dice: «Manto del Edén II: se queda hasta refinar Bufanda
+  de halcón, que ya tienes en la mochila, a +4 con pasos seguros (pide 8 Elunium y 8,000 z): entonces me la pongo.» Antes decía solo «se queda».
+- **El panel**, para la que cae y refinada le gana a la del Edén: «Bufanda de halcón: cae en Fábrica de Robots (2) · … (objetivo: a +4, con pasos seguros, rinde más que Manto del Edén II,
+  que no se refina).» Y en «Por farmear»: «a +4 (pasos seguros) rinde más que Manto del Edén II (puesta), que no se refina».
+
+Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su papel):
+
+| | Antes | Ahora |
+|---|---|---|
+| Draus | No buscaba la Bendición de Odín ni el Broquel de piedra; «Uniforme del Edén IV: se queda» | Busca entero el conjunto del Broquel de piedra, la Bendición de Odín y el Gorro de Magni (ya tiene 1 de 3). También la Armadura de Goibne y la Bufanda de halcón, que a +4 le ganan al equipo del Edén. El Manto de Vali pasa de mejorar 0.90 a 5.53 |
+| SandSliner | «Uniforme del Edén IV: se queda», «Manto del Edén II: se queda» | Busca la Armadura de Goibne y la Bufanda de halcón (a +4) |
+| MordeSlime | Buscaba la Bendición de Odín (mejora 0.89) | Igual, y vale más (1.59): cuenta a +4 frente al Uniforme del Edén IV |
+| GrinSluner | «Uniforme del Edén IV: se queda» | Igual (ver «Para decidir») |
+
+### Cómo se probó
+
+- `ConjuntosRefinadosV365Test` (5): el refino con que cuenta la pieza nueva (frente al equipo del Edén, +4; frente a una refinable, el de la puesta hasta +4; en un lugar vacío, +0); Draus
+  busca entero su conjunto y el panel lo dice en la armadura; SandSliner busca la Bufanda de halcón con su razón y el panel la da como objetivo; cuando cae, sin material espera y el panel
+  dice qué pide, y con el material se prepara en la mochila; y lo que mide el motor: a +0 los conjuntos de Draus no le suben nada al grupo, a +4 al menos un 8 % y a +7 más. Antes de la
+  corrección, Draus no buscaba ninguna de las dos piezas y los dos paneles decían «se queda».
+- Tres pruebas de la v1.357 fijaban lo que valía el Manto de Vali frente al Manto del Edén II contado a +0 (`LoQueValeLaPenaV357Test`, dos; `EsperaYGrupoV357Test`, en la caza): a +4 les
+  mejora 3.70 a GrinSluner y a MordeSlime, la búsqueda en la Fábrica de Robots (2) se paga en ≈ 71 h de caza (antes, en más de 225) y la salida dice «lo que mejoran» (a los dos). Quedaron
+  al día: la que mira las 150 h usa el caso en que solo lo busca GrinSluner.
+- El núcleo (1 836 pruebas) y la caza (58) enteros; con la v1.363 de `main` unida (la 1.2.7 del juego: en `juego.json`, su motor 289 y el equipo medido de la v1.364), 1 839 y 60. Y «Pruebas» en
+  GitHub (núcleo, caza y app).
+
+### Para decidir (Angel)
+
+- **GrinSluner sigue sin buscar su conjunto.** El motor de caza dice que el de la Bufanda de halcón le rinde más al grupo (+10 % en los mapas de su nivel, un cuarto menos de pociones donde
+  caza), pero la cuenta por pieza de la app, que valora cada bono por lo que le sube la EXP en su mapa de ahora, sigue prefiriendo el Uniforme del Edén IV con las Botas de Vidar +5 y el
+  Manto de Vali +5 (pierde un 10 % de HP y gana esquiva, que en ese mapa casi no le cambia la EXP). No es por el refino: le pasa igual a +0, a +4 y a +7. Para que lo busque habría que
+  medir los conjuntos enteros con el motor de caza también para cada personaje (hoy se hace así solo con las armas, `ArmaQueCae`), y que la guía se los ponga con esa medida y no con la de
+  los pesos. Es un cambio más grande: lo hago si lo quieres.
+- **El material del refino.** La cuenta da por hecho que la pieza llega a +4. Si el personaje no tiene el Elunium, la pieza cae y espera en la mochila (el panel lo dice).

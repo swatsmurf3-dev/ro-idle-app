@@ -85,7 +85,9 @@ class ElPapelDeCadaUnoV358Test {
 
     @Test fun `con lo que llevan en el informe, al Cazador le falta la Dactilera`() {
         medir(papelDeGrin, papelDeMorde)
-        assertEquals(mapOf("GrinSluner" to listOf(DACTILERA), "MordeSlime" to listOf(MORFEO)), faltan())
+        // A MordeSlime, el Manto de Morfeo (y lo que su build pone delante desde la v1.364, que lo medido cuenta también lo de los mini jefes).
+        assertEquals(listOf(DACTILERA), faltan()["GrinSluner"])
+        assertTrue(MORFEO in faltan().getValue("MordeSlime"), "${faltan()}")
         // Y es verdad que rinde más: en lugar del Anillo de diamantes, más EXP por hora donde cazaban. La DEF +3 del anillo no le sube nada.
         fun exp(m: List<EnMochila>) = MotorDeCaza.rendimiento("alde_dun03", Luchador.armar(94, Atributos(1, 73, 30, 14, 93, 36), 7102, emptyMap(), m, d, "Hunter", sumarEquipo = true, nivelClase = 50),
             d, null, emptySet(), pocion, 1.0, null, doble, 682)!!.expHora
@@ -96,10 +98,11 @@ class ElPapelDeCadaUnoV358Test {
         assertNull(PlanDeFarmeo.piezas(integrantes().first(), d).firstOrNull { it.itemId != DACTILERA })
         // Como si recibiera los golpes (lo que hacía la app), nada: la runa de DEF +3 de su anillo pesaba más.
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
-        assertEquals(mapOf("GrinSluner" to emptyList<Int>(), "MordeSlime" to emptyList()), faltan())
+        assertEquals(emptyList(), faltan()["GrinSluner"])
+        assertFalse(MORFEO in faltan().getValue("MordeSlime"), "${faltan()}")
     }
 
-    @Test fun `el grupo sale a buscarla cuando da para una cada 5 horas, y si no dice cuanto tardaria`() {
+    @Test fun `el grupo sale a buscarla, y dice cada cuanto cae`() {
         val NADIE = "a ninguna de su grupo le falta una pieza"
         medir(papelDeGrin, papelDeMorde)
         val sale = elegir(botin = 2.0, comun = false)
@@ -107,38 +110,45 @@ class ElPapelDeCadaUnoV358Test {
         assertEquals(CazaPorSuCuenta.Tipo.EQUIPO, o.tipo)
         assertEquals(listOf(DACTILERA), o.piezas.map { it.pieza.itemId })
         assertTrue(o.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada "), o.texto)
-        // Sin el bono de botín y con la bolsa común no llega a una cada 5 horas: dice qué falta, dónde y cada cuánto; ya no que no falta nada.
-        val no = elegir(botin = 1.0, comun = true)
-        assertNull(no.objetivo)
-        assertTrue(no.motivo.startsWith("Equipo: Por farmear: GrinSluner: Dactilera ("), no.motivo)
-        assertFalse(NADIE in no.motivo, no.motivo)
-        // Lo de antes.
+        // Sin el bono de botín y con la bolsa común no llega a una cada 5 horas: hasta la v1.359 no salía (y decía qué faltaba); desde la v1.360,
+        // con «Farmear el equipo» encendido la busca igual, y dice cada cuánto cae.
+        val lenta = assertNotNull(elegir(botin = 1.0, comun = true).objetivo)
+        assertEquals(listOf(DACTILERA), lenta.piezas.map { it.pieza.itemId })
+        assertTrue(lenta.rinde < 0.2 && lenta.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 1"), lenta.texto)
+        // Lo de antes: al Cazador no le faltaba nada, y el grupo no salía (lo de MordeSlime no lo aguantan los dos).
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
-        assertTrue(NADIE in elegir(botin = 2.0, comun = false).motivo)
+        val antes = elegir(botin = 2.0, comun = false)
+        assertNull(antes.objetivo)
+        assertTrue("GrinSluner: " !in antes.motivo && "Dactilera" !in antes.motivo, antes.motivo)
+        assertTrue(NADIE in CazaPorSuCuenta.elegirEnGrupo(92, d, null, CazaPorSuCuenta.EquipoDelGrupo(integrantes().take(1), miembros.take(1), false), null, null, true) { _, _ -> null }.motivo)
     }
 
-    @Test fun `lo que le mejora, como arquero, decide si la salida vale la EXP que cuesta`() {
+    @Test fun `lo que le mejora, como arquero, dice en cuanto se paga la EXP que cuesta`() {
         medir(papelDeGrin, papelDeMorde)
         assertTrue(PlanDeFarmeo.piezas(integrantes().first(), d).single().mejora!! > PlanDeFarmeo.SIN_MEDIR)
         // Para quien la recoge y con el bono, la devuelve a tiempo: sale.
         val sale = elegir(botin = 2.0, comun = false, expMejor = expMejor)
         assertEquals(listOf(DACTILERA), assertNotNull(sale.objetivo, sale.motivo).piezas.map { it.pieza.itemId })
         assertTrue("menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in sale.objetivo!!.texto, sale.objetivo!!.texto)
-        // En la bolsa común y sin el bono, no; y dice por qué, no que no le falte nada.
-        val no = elegir(botin = 1.0, comun = true, expMejor = expMejor)
-        assertNull(no.objetivo)
-        assertTrue(no.motivo.startsWith("Equipo: Por farmear: GrinSluner: Dactilera (lo más, una cada ") && "; no compensa: un " in no.motivo, no.motivo)
+        // En la bolsa común y sin el bono tarda más en pagarse: hasta la v1.359 no salía («no compensa»); desde la v1.360 sale y lo dice.
+        val cara = assertNotNull(elegir(botin = 1.0, comun = true, expMejor = expMejor).objetivo)
+        assertTrue("menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in cara.texto, cara.texto)
     }
 
     @Test fun `sin medir lo que valen sus piezas no dice que no falta nada`() {
-        // Recién conectadas: con los pesos de siempre, la DEF pesa igual para todos y no sale ninguna.
-        assertEquals("Equipo: todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar.",
-            elegir(2.0, comun = false, sinMedir = true).motivo)
+        // Recién conectada: con los pesos de siempre, la DEF pesa igual para todos y al Cazador no le sale ninguna.
+        fun grupoDeUno(sinMedir: Boolean) = CazaPorSuCuenta.elegirEnGrupo(92, d, null,
+            CazaPorSuCuenta.EquipoDelGrupo(integrantes().take(1), miembros.take(1), false, sinMedir = sinMedir), null, null, true) { _, _ -> null }.motivo
+        assertEquals("Equipo: todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar.", grupoDeUno(true))
         // Lo mismo quien caza sola.
         val sola = CazaPorSuCuenta.elegir("GrinSluner", 94, d, null, CazaPorSuCuenta.Equipo(integrantes().first(), miembros.first(), sinMedir = true), null, null) { _, _ -> null }
         assertTrue(sola.motivo.startsWith("Equipo: todavía mido lo que vale cada pieza"), sola.motivo)
+        // Con MordeSlime, que con esos pesos puede tener ya alguna pieza por buscar (desde la v1.364 su build pone delante lo de los mini jefes): dice
+        // que todavía mide o cuál es y por qué no sale, nunca que no falta nada.
+        val deLosDos = elegir(2.0, comun = false, sinMedir = true).motivo
+        assertTrue(deLosDos.startsWith("Equipo: todavía mido lo que vale cada pieza") || deLosDos.startsWith("Equipo: Por farmear: "), deLosDos)
         // Con todo medido y sin piezas, lo de siempre.
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
-        assertEquals("Equipo: a ninguna de su grupo le falta una pieza de su build que caiga de monstruos y rinda más que lo que lleva.", elegir(2.0, comun = false).motivo)
+        assertEquals("Equipo: a ninguna de su grupo le falta una pieza de su build que caiga de monstruos y rinda más que lo que lleva.", grupoDeUno(false))
     }
 }

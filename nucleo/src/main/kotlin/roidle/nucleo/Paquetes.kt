@@ -130,6 +130,8 @@ object Id {
     const val ZC_SPRITE_CHANGE2 = 0x01d7
     const val CZ_RAGIDLE_FILA_DA_PRACA = 4125
     const val ZC_RAGIDLE_ALBUM = 4123
+    /** Lo trabado y lo que no se vende al NPC (JSON v1); la app lee de ahí las protecciones de runas ([Runas.proteccionesDe], v1.363). */
+    const val ZC_RAGIDLE_TRAVAS = 4033
     // El armazém de la Kafra (v1.207): las listas llegan como las de la mochila, con invType 2, entre SET (0x0b08) y RESULT (0x0b0b).
     const val ZC_SPLIT_ITEMLIST_SET = 0x0b08
     const val ZC_SPLIT_ITEMLIST_RESULT = 0x0b0b
