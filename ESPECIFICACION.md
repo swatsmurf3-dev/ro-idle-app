@@ -15262,3 +15262,400 @@ Detalle en `REVISION_DE_ERRORES.md`:
 - **De la v1.346:** el código «le falta nivel» al ponerse algo puede estar al revés. Y la ruta del autopiloto todavía mira la clase base
   para lo que compra en el camino.
 - **De la sesión:** la config de antes de un mandado que se pierde si guardarla da error, y el Codex tras un corte.
+
+## Ver en vivo: el juego en pantalla mientras la app sigue jugando (v1.348, 25-dic-2026)
+
+Angel: «Habrá algún modo o forma a implementar para que desde la app, haya una opción de poder entrar como la forma "manual" Pero que el bot siga
+funcionando todo automatizado y poder ver "en vivo"?». Y después: «Si es lo que busco, ver la pantalla como si fuera el juego y ver todo lo que
+hacen, no importa que no pueda tocar nada o etc, solo quiero mirar en vivo».
+
+### Lo que impone el juego
+
+- **Una sola conexión por cuenta.** «Jugar a mano» funciona porque la app suelta al personaje. Si el juego se abre con la app conectada, el servidor
+  saca a la app (el código 2, «entró desde otro lugar»). La pantalla del juego no puede tener su propia conexión.
+- **El cliente se dibuja con lo que el servidor manda al entrar**: la lista de personajes, la entrada al mapa, la mochila, lo que hay alrededor. Una
+  conexión que ya va por la mitad no alcanza para armar la pantalla.
+
+### Cómo queda
+
+En la ficha de cada personaje que la app tiene conectado, debajo de sus mandos: **«Ver en vivo · Mira el juego sin soltarlo»**. Pregunta una vez
+(explica lo de abajo) y abre el juego oficial dentro de la app. La app sigue llevando al personaje: el autopiloto, las misiones, las compras y todo
+lo demás no cambian.
+
+- **La página del juego no se conecta.** Antes que cualquier script suyo corre un guion de la app (`ver-en-vivo.js`) que cambia su `WebSocket` por
+  uno de mentira. Ese habla con la app por mensajes de texto y la app le da lo mismo que el servidor le manda a ella, tal cual y en el mismo orden.
+  Sin la app del otro lado, el de mentira se cierra solo: nunca hay una conexión de verdad.
+- **De la pantalla al servidor no pasa nada.** Lo que la página «manda» (un toque en el suelo, un objeto, el chat) llega hasta el espejo y ahí se
+  queda: el espejo (`Espejo`) no conoce la red, no tiene cómo mandar. Solo le sirve para saber en qué va la página (ya eligió al personaje, ya cargó
+  el mapa). Se puede mover la cámara y abrir ventanas; lo que se toque no llega al juego.
+- **La página entra sola, sin cuenta ni contraseña.** Encuentra guardado lo que su propio cliente deja al recargarse (su «retomada»): la cuenta, el
+  servidor de personajes y el personaje. El código de la sesión y la ficha de la web no van (un 1 y vacío): la página no tiene con qué entrar por
+  su cuenta aunque quisiera.
+- **La app vuelve a entrar al mapa una vez** (`Sesion.reentrar`), para que el servidor mande todo desde el principio: suelta el mapa sin avisar que
+  sale y, a los 2 s, entra por el servidor de personajes con la misma sesión de la cuenta, como el juego cuando recarga su página. Sin pasar por la
+  cuenta ni por la fila. Son unos segundos, como una reconexión corta; el bot del juego sigue cazando en el servidor. No cuenta como un intento
+  fallido y, si el servidor no acepta la sesión, la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión.
+- **Mirar nunca deja la sesión detenida.** Si algo corta la reentrada antes de que el mapa la acepte, también un no de los que en una entrada
+  normal no se reintentan (el servidor no deja entrar con el personaje, por ejemplo), la app entra con la cuenta, y es esa entrada la que dice si
+  hay un problema de verdad. Un «entraron desde otro lugar» en plena reentrada no se toma como que la juegas a mano ni dispara el aviso de la
+  cuenta (puede ser por la conexión que la app acaba de soltar): se entra con la cuenta y, si de verdad hay otro, esa entrada lo dice. La única
+  excepción: si la desconecta un administrador, se queda detenida y avisa, como siempre.
+- **Nunca le corta nada al personaje.** La reentrada solo se pide cazando y sin nada a medias: una compra, un viaje, una Plaza, la Torre sin Fin, la
+  Sala de MVP, el Maestro de la clase, el almacén, la forja, la Cocina o un guardado de la configuración del bot. Si está en algo de eso, la pantalla
+  lo dice («Angelito está en la Torre sin Fin: el juego en vivo empieza apenas termine, sin cortarle nada») y espera. Abierta antes, la pantalla sí
+  lo sigue adentro: los cambios de mapa y de servidor de mapa pasan por el espejo.
+- **A su ritmo, como con el servidor de verdad.** El espejo graba cada entrada de la sesión (su paso por el servidor de personajes y los servidores
+  de mapa que siguen) desde el primer byte, en mensajes de paquetes enteros. A la página le da el servidor de mapa cuando eligió al personaje, y lo
+  que sigue a cada entrada o cambio de mapa cuando terminó de cargarlo (su «ya cargué»). El latido de la página lo contesta el espejo con la hora
+  del servidor. Lo que la app no conoce (un paquete nuevo del juego) pasa igual.
+- **Si la app se reconecta** (se cae la conexión, el reinicio diario del servidor, reacomodas tus grupos), la página se carga de nuevo y sigue con la
+  entrada nueva de la app, sin pedir otra reentrada si llega a tiempo (90 s). Si la app suelta al personaje para jugarlo a mano o se detiene, la
+  pantalla se cierra diciéndolo.
+- **Límites para que mirar no moleste a la caza**: 20 s entre dos reentradas y 5 en 10 minutos como mucho (después la pantalla se cierra y lo dice);
+  la página se carga de nuevo hasta 6 veces en 10 minutos (después pregunta «Reintentar» o «Cerrar»); lo grabado sin leer no pasa de 1 MB y la cola
+  de una página que lee, de 4 MB; una página que no carga el mapa o no elige al personaje en 2 minutos se carga de nuevo.
+- **La pantalla** (`EnVivoActivity`): una cortina dice en qué va («Cargando el juego…», «La app vuelve a entrar al mapa con…», «Cargando el mapa…»)
+  y se quita al entrar; un toque la quita antes, para ver cómo carga. Una pantalla a la vez: pedirla para otro personaje la pasa a él. Con la
+  pantalla un minuto sin mirar se cierra sola. Mientras está abierta la app no se actualiza sola. Los enlaces de afuera van al navegador.
+- **Corre en el proceso de la caza y no puede tumbarlo**: un error del espejo lo suelta la sesión y sigue (`Sesion.alTestigo`); uno de quien mira
+  cierra la pantalla (`Caza.atenderMirada`); todo lo que la pantalla hace en su hilo va cuidado (`EnVivoActivity.cuidando`: si falla, se cierra
+  diciéndolo). Sin lo que hace falta de la «WebView del sistema Android» (correr un guion antes que la página y hablar con ella por mensajes), lo
+  dice y no abre nada.
+- **Si al teléfono le falta memoria.** El juego pesa. Android dibuja la página en un motor aparte y, cuando falta memoria, lo cierra; si la
+  pantalla no atiende ese aviso (`onRenderProcessGone`), Android cierra la app entera, con la caza. «Ver en vivo» lo atiende: quita la página,
+  se cierra diciéndolo («Android cerró el juego en vivo: al teléfono le faltaba memoria. La caza sigue igual…») y lo anota. Ese motor es uno
+  solo para todas las páginas de la app, y basta que una pantalla no atienda el aviso para que la app se cierre. Así que desde ahora lo
+  atienden las cuatro que tienen una página (`MotorDePaginas`): **«Jugar a mano»** (antes no: ahí la app se cerraba, con la caza de los demás
+  personajes; ahora su pantalla se cierra diciéndolo y el personaje sigue a mano), crear la cuenta y el motor de la wiki.
+- **El diagnóstico** lleva «Ver en vivo: mira a la cuenta N · en qué va · KB en cola · lo último de la pantalla · la página: cómo quedó
+  enganchada».
+
+### El marco del juego
+
+La primera vez el juego corre en la página. Desde la segunda (deja anotado `casca` en `ragidle:interruptores`) la página de arriba es solo una
+«casca» y el juego corre en un marco suyo, `quadro.html`, que nace en blanco y carga su página en la misma ventana; al actualizarse el cliente la
+casca cambia solo el marco. Si el guion no llegara a correr ahí, el juego abriría una conexión de verdad con la cuenta de la app. Por eso el guion:
+
+- anota los canales de todos los marcos en la ventana de arriba, y ahí corren sus relojes;
+- busca el objeto de la app cada vez (el del marco o, si no lo tiene, el de arriba); un canal que no recibe respuesta en 6 s insiste por el de
+  arriba y, si en 24 s más nadie contesta, se cierra (el juego lo ve como una conexión que no abrió);
+- le pone el `WebSocket` de mentira a cada marco del juego que nace dentro de su ventana, antes de que cargue su página, y lo deja fijo (la página
+  no puede volver a poner el de verdad); si el guion corre después ahí, encuentra que ya está y solo repasa;
+- le dice a la app cómo quedó enganchado («el juego en su marco», «un marco quedó protegido desde la página que lo creó»…), para el diagnóstico.
+
+### Comprobado
+
+- **Con la página real del juego en Chromium** (`node herramientas/en-vivo/probar.js`; del lado de la app, `ArnesEnVivo`: la sesión, quien mira, el
+  espejo y el puente de verdad contra un servidor de mentira). No toca el servidor del juego: de su sitio solo baja la página, y lo que fuera a su
+  puente de conexiones se manda a un proxy que no existe. La página entra sola hasta el mapa y muestra al personaje (su ventana de estado con el
+  nombre, el nivel y el HP que manda el servidor de mentira, el mapa, sus pasos). Con la versión final, 12 corridas de 12 bien y **0 conexiones
+  de verdad** (y, después de los últimos cambios de la sesión, otra pasada de básico y corte: 3 de 3):
+
+  | Caso | Qué pasa | Modos | Resultado |
+  |---|---|---|---|
+  | básico | entra y mira | todos | en vivo |
+  | mapa | el personaje cambia de mapa y después de servidor de mapa | todos, soloarriba | la pantalla lo sigue (3 «ya cargué», 2 entradas al mapa) |
+  | corte | se cae la conexión de la app y vuelve | todos, nuevo, arriba, soloarriba, mudo | en vivo las 2 veces; la segunda, el juego en su marco |
+  | recarga | la página se recarga sola | todos, nuevo | en vivo las 2 veces; la segunda, el juego en su marco |
+  | espera | el personaje está ocupado: la página espera sin respuesta | todos, soloarriba | espera 1 minuto y entra en cuanto la app puede |
+
+  La espera se probó además con 2 minutos y medio y con 11 minutos: la página no se rinde ni vuelve a su ventana de entrada, y entra apenas la app
+  vuelve a entrar al mapa. Los modos son las maneras en que una WebView puede poner el objeto de la app y el guion en un marco (en cada ventana;
+  otra vez al cargar su página; el objeto solo arriba; todo solo arriba; un objeto de marco que no contesta): la del teléfono hará alguna de esas.
+- **Núcleo, `VerEnVivoV348Test` (47)**: la reentrada (por el servidor de personajes con la misma sesión, no cuenta como fallo, con la cuenta si la
+  rechazan, nunca con algo a medias, detenida a la mitad; cortada con un no de los que no se reintentan o con un «entraron desde otro lugar» no
+  deja la sesión detenida ni avisa; un administrador sí la detiene; una que resultó no cambia nada de lo que pasa después); quien mira la
+  conexión y que un error suyo no la toca; el espejo (todo desde el
+  principio y a su ritmo, nada de la pantalla al servidor, el cambio de mapa y de servidor, los paquetes partidos, los desconocidos, el latido, una
+  entrada reciente o vieja, la página que tarda más que la app en reconectarse, otra carga de la página, la conexión de la app que se cae, una
+  reentrada rechazada, la reconexión propia del cliente, las colas que no crecen sin fin); con qué arranca la página (sin la contraseña ni el
+  código de la sesión, y lo mismo aunque la app vuelva a entrar con la cuenta: no se carga de más); de punta a punta con el puente; el personaje
+  a medias de algo; los límites de reentradas; otra sesión para el mismo personaje; sin sesión que mirar; el puente (solo las conexiones del
+  juego, cada marco con sus canales, el canal que insiste por otro marco, el cupo, el diagnóstico, la vuelta a la ventana de entrada).
+- **Caza, `VerEnVivoV348Test` (2)**: con la caza sin andar la pantalla recibe un no y no queda nada enganchado.
+- **App** (Robolectric): `VerEnVivoV348Test` (7: sin lo que hace falta de la WebView lo dice y se cierra; si no puede preparar la página se cierra
+  diciéndolo y no se cae; si el motor de la página se cae o Android lo cierra por memoria, «Ver en vivo», «Jugar a mano», crear la cuenta y el
+  motor de la wiki lo atienden y la app no se cierra; lo que llega a una pantalla ya cerrada no hace nada) y `AppRealTest.verEnVivoEnLaFicha`
+  (el mando en la ficha y qué dice sin la caza andando).
+- **Las suites completas**, en la sesión: núcleo 1729, caza 34 y app 155, sin fallas. El APK de release compila y trae el guion de la página
+  (`roidle/nucleo/ver-en-vivo.js`).
+
+### Sin comprobar en vivo
+
+- **Que el servidor acepte la reentrada** por el servidor de personajes con la misma sesión. Es lo que hace el juego al recargar su página; si no la
+  acepta, la app entra con la cuenta como en cualquier reconexión (más lenta, y con fila si la hay) y la pantalla recibe esa entrada.
+- **El juego de verdad por el espejo**: los monstruos, las habilidades, el daño y los paquetes propios del juego pasan tal cual, también los que la
+  app no conoce, pero el servidor de mentira de la prueba manda lo justo (la entrada, el mapa, los pasos del personaje, su HP).
+- **Las ventanas que piden datos al servidor** (misiones, el menú del bot, el almacén): muestran lo que el servidor le mande a la app; lo que solo
+  pide la página no tiene respuesta y puede quedar vacío o cargando.
+- **La WebView del teléfono**: correr el guion antes que la página y hablar con ella por mensajes (`androidx.webkit`) no se puede ejercitar con
+  Robolectric. La página y el guion se probaron en Chromium, que es el motor de esa WebView.
+- **El rendimiento y la memoria**: el cliente del juego pesa (3D). Su página se dibuja en un motor aparte, y que Android lo cierre ya no se lleva
+  a la app (arriba). Pero la parte de la WebView que pinta en la pantalla sí corre dentro del proceso de la app, igual que al jugar a mano: una
+  falla ahí (del controlador de gráficos del teléfono, por ejemplo) cerraría la app, y con ella la caza hasta que Android la vuelva a levantar o la
+  abras. No pasó en ninguna prueba, pero aquí no hay un teléfono para probarlo.
+
+### Lo que queda para Angel
+
+- **Probarlo con una cuenta de prueba.** Lo que hay que mirar: que entre al mapa; cuánto tarda la reentrada; que la caza siga igual después; qué
+  ventanas del juego quedan vacías. Si algo no anda, «Copiar todo» trae la línea «Ver en vivo: …» con en qué se quedó.
+- **El juego ve que su página se abrió** (le pide sus archivos a su sitio, como al jugar a mano), pero no una segunda conexión. La advertencia de
+  siempre sigue: los Términos de Uso prohíben automatizar más allá de lo que el juego ofrece.
+- **Lo que se puede agregar si lo pides**: empezar a mirar a mitad de una Plaza o de la Torre (hoy espera a que termine); varios personajes a la vez;
+  una ventana flotante para mirar con la app delante; y, si en tu teléfono la app llegara a cerrarse mirando, pasar la pantalla del juego a un
+  proceso propio (la caza quedaría del todo aparte de la WebView; es un cambio más grande, con la página hablando con la caza entre procesos).
+- **Cuando cambie el cliente del juego**: `node herramientas/en-vivo/probar.js` (los cinco casos) dice si su página todavía entra por el espejo.
+
+---
+
+## El mejor equipo para cada uno: las piezas del Edén no son «equipo completo» (v1.349, 25-dic-2026)
+
+Angel: «Necesito que revises las builds de mis personajes enfocándote en el equipamiento, actualmente algunos tienen mayormente piezas del Edén y la
+app dice que ya tienen su equipo completo, quiero que verifiques y calcules los mejores equipamientos, hay sets con bonificaciones y demás, armas».
+
+### Por qué lo decía
+
+- El panel contaba como «completo» todo lo que no faltara comprar. El Uniforme del Edén IV (DEF 7, HP +500, SP +50, FUE, INT y DES +1) y el Manto
+  del Edén II (esquiva +12, −10 % de daño Neutro) rinden más que lo que vende la plaza, la app los dejaba puestos (bien) y decía «equipo completo»
+  (mal: lo que los supera cae de monstruos).
+- El arma del que pega que solo cae no la buscaba nadie: la lista de farmeo la miraba solo para el que apoya o pega con magia.
+- El conjunto del arco con su flecha no contaba. El Arco de Arquero orco con la Flecha de acero pega un 50 % más a distancia, y el Arco de cazador
+  con la Flecha de Caza, un 20 % más. La app probaba cada arco con la flecha puesta, compraba la flecha por su ATQ y su elemento, y nunca una de más
+  de 8 z. La guía del Cazador también lo midió sin su flecha y lo puso de último.
+- La ficha del Manto de Vali no trae su −15 % de daño Neutro (el motor sí): la app lo valoraba solo por su DEF.
+
+### Lo que dice el motor del juego
+
+Con los atributos, el refino y los mapas de cada uno, contra lo que llevaban puesto el 25-dic (daño y aguante: cuánto dura vivo):
+
+| | Lo mejor de la tienda | Con lo que cae de monstruos comunes |
+|---|---|---|
+| Monje 78 | lo que lleva | Botas de Vidar (+13 % de aguante), Manto de Vali (+3 %), dos Broches (+7 %): **+28 % de aguante** |
+| Bardo 78 | lo que lleva | Manzana de Arquero (+7 % de daño), dos Dactileras (+3 % cada una), Laúd oriental a +7 (+3 %): **+18 % de daño** |
+| Cazador 92 | lo que lleva | Arco de Arquero orco +7 con Flecha de acero (+19 % de daño), dos Dactileras (+2 % cada una): **+27 % de daño** |
+| Sacerdote 91 (si atacara) | Aturdidor +7: +47 % de daño | con dos Broches y el Manto de Vali: +50 % de daño y +22 % de aguante |
+
+- **Los conjuntos completos** no convienen a estos cuatro, porque obligan a dejar el Uniforme del Edén IV: los de Odín quedan entre un 5 y un 14 %
+  por debajo. La excepción es el de Goibne entero (+41 % de aguante el Monje, +35 % el Sacerdote), que solo cae en la Guarida de los Jefes III (3 de cada 100 jefes, cada pieza).
+- **Las cartas** suben más que cualquier pieza (la Zerom en el Cinturón vacío del Bardo, +7 % de daño), pero caen al 0,005 %: son del Mercado.
+
+### Cómo queda
+
+- **«Equipo completo» solo si lo es.** Con piezas del Edén puestas: «nada mejor por comprar, pero todavía lleva 2 piezas del Edén (Uniforme del Edén IV,
+  Manto del Edén II): lo que las supera no se vende, cae de monstruos o de MVP». Si además falta algo: «falta 1 pieza y lleva 3 del Edén (…)».
+- **El arma que cae se busca** (`ArmaQueCae`). Para el que pega, se mide el arma de su build que solo cae, con el refino seguro (+4) y su flecha,
+  contra la puesta en los 6 mapas de su nivel donde más EXP da. Si sube la EXP por hora un 5 % o más de media, entra en «Farmear el equipo» con su
+  porqué. No se busca si ya la tiene, si la puesta lleva cartas o si es de otro tipo.
+- **Se refina en la mochila antes de ponérsela.** Si a +0 todavía no le gana a la puesta, pero sí con refino seguro, la forja la sube ahí y después se la
+  pone. La puesta deja de refinarse solo cuando ya hay material para la nueva.
+- **Cada arma se prueba con la munición que la app le pondría en ese mapa** (`Municion.laDelMapa`), la nueva y la de ahora. Al comprar, la flecha que
+  hace conjunto con el arco puesto cuenta con su bono; la de 20 z entra solo si le sobra para pagar 10 cargas.
+- **Las guías**: el Cazador (las tres builds), Arco de Arquero orco con Flecha de acero primero; el de DES, también Manzana de Arquero, Dactileras y
+  Gafas de friki; el Bardo de ASPD, Manzana, Botas de Vidar y Dactilera; el Monje, Manto de Vali y Broche; el Sacerdote crítico, Broquel de piedra,
+  Bufanda de halcón, Manto de Vali y Broche como alternativas.
+- **Lo que vale cada pieza**: el −% de daño Neutro que da el motor cuenta aunque la ficha no lo traiga, y el % a distancia (Dactilera) se mide con la EXP
+  por hora de quien pega a distancia.
+
+### Qué sale a buscar la app sola
+
+La regla de siempre sigue igual: el grupo sale si el mapa se aguanta y da al menos una pieza cada 5 h. Con los cuatro de hoy:
+
+- **Bardo**: sí. La Manzana de Arquero en Cueva de Payon (1), en su zona, una cada ~3 h (con «cada uno en su zona»).
+- **Cazador**: el Arco de Arquero orco queda en la lista, pero no sale: en el Sótano de la Torre del Reloj (F2), donde cae, el grupo tarda ~22 h por arco y gasta más de
+  600 Pociones Blancas por hora.
+- **Monje y Sacerdote**: el Manto de Vali (Fábrica de Robots (2)) y las Botas de Vidar (Torre de Thanatos (F3)) quedan en la lista: el grupo todavía no
+  aguanta ahí.
+
+### Lo que queda para Angel
+
+- Esas tres piezas (el arco, el manto y las botas) llegan antes por el Mercado, si alguien las vende.
+- El Sacerdote está en «solo apoyo» con INT 1 y FUE 84: cura muy poco. Con esos atributos rinde más pegando con el Aturdidor; para curar, le
+  conviene un reset de atributos a INT.
+
+---
+
+## Las demás clases: el equipo de cada build, medido pieza por pieza (v1.350, 25-dic-2026)
+
+Angel: «enfócate en los demás personajes, que las builds y equipamiento sean los indicados, calcula todos los efectos, efectos de conjuntos etc.».
+En el juego tiene cuatro personajes, ya revisados en la v1.349: «los demás» son las otras builds que la app arma. Se revisaron las 54.
+
+### Cómo se midió
+
+1. **Con el motor del juego** (`herramientas/equipo-medido/medir.mjs`): cada build a nivel 95 y a nivel 60, con sus atributos y habilidades, contra los
+   monstruos de los seis mapas donde más caza. En cada ranura se prueba todo lo que su clase se puede poner y se consigue (plaza de Prontera, Edén y
+   lo que cae al 0,02 % o más de monstruos comunes en un mapa ya abierto), con los efectos de cada pieza, y los conjuntos completos de golpe. La
+   nota junta el daño, lo que aguanta y el SP, con el peso del papel de la build. Lo de jefes no entra: solo se nombra lo que la guía ya pedía.
+2. **Con la medida de la app** (`ElegirEquipo`): la EXP por hora tramo a tramo hasta el 99, que cuenta además las cartas, el SP que se gasta y qué mapas
+   aguanta. Una pieza que ahí sale más de un 3 % peor que otra le deja el lugar; si con todo una build pierde más de un 1 %, se queda con su guía.
+
+### Qué estaba corto en las guías
+
+- **Capa, calzado y accesorios**: casi todas llevaban Manto o Bufanda, Botas y dos Cinturones. El Manto de Vali, la Bufanda de halcón, las Botas de
+  Vidar, el Broche, la Dactilera, el Guante y la Correa de Matyr caen de monstruos comunes. En 51 de las 54 cambia al menos una de esas ranuras.
+- **Armas**: Ahlspiess (Caballero de lanza, +30 % de daño; Cruzado de lanza, +14 %), Huuma de tranquilidad (Ninja de lanzamiento, +61 %), Guardiana-DD
+  (Pistolero de escopeta, +36 %), Infiltrado (Asesino, +22 %), Muramasa (Caballero de AGI, +18 %), Katzbalger (Caballero de espada, +8 % y +21 % de aguante).
+- **Conjuntos que convienen**: Armadura acolchada + Amuleto de armadura (Caballero de lanza, Cruzado, Alquimista de ácido, Pícaro de arco) y Traje de
+  Ninja + Faja de Shinobi (Ninja de lanzamiento). De los que se consiguen de monstruos comunes, los demás no ganan en ninguna build.
+- **Conjuntos de jefe**: no se piden, porque alguna de sus piezas solo cae de jefes. Medidos encima del equipo elegido, algunos suman: el de Goibne
+  entero da más aguante en 27 builds (del +4 % al +26 %; las que más, los Sacerdotes de curar); los de la Bendición de Odín, en 12; Grilletes + Bola de
+  Hierro Sangrienta, más daño en 22 (del +8 % al +38 %), a costa de un 9–15 % de aguante. Si cae uno, conviene.
+- **Los Sacerdotes que curan pedían dos Anillos espirituales**, que no hacen conjunto. Un Anillo con el Rosario (30.000 z) o con el Clip da Curación
+  +50 % y Magnus Exorcismus +30 %. El Anillo solo cae de dos MVP: hasta tenerlo, el Rosario ya va puesto. La medida de caza no ve la Curación, así que esos dos accesorios están fijos.
+
+### Cuánto cambia
+
+La EXP por hora frente a la guía de antes, de media en los tramos desde el 46 (los Pistoleros, desde el 25), con todas las piezas ya conseguidas. Es el techo: mientras no
+caen, se usa lo que se vende. La mitad de las builds gana más de un 32 %.
+
+| Build | EXP por hora | Lo que va primero desde el 71 |
+|---|---|---|
+| Ninja — Ninjutsu mágico | +106 % | Cuernos de Súcubo, Traje de Ninja, Manto de Vali, Guante |
+| Alquimista — Terror Ácido | +92 % | Haedonggum, Yelmo de Hueso, Armadura acolchada, Hombrera, Botas de Vidar, Amuleto de armadura, Correa de Matyr |
+| Alquimista — Pure Potter | +85 % | Hacha orca, Hombrera, Botas de Vidar, Correa de Matyr |
+| Bailarina — Full SP | +83 % | Broquel de piedra, Gorro de Magni, Gafas moradas, Manto de Vali, Guante del celebrante |
+| Bardo — Full Bragi | +76 % | Broquel de piedra, Gorro de Magni, Gafas moradas, Manto de Vali, Correa de Matyr |
+| Asesino — Katar + Impacto Sónico | +75 % | Infiltrado, Cota de malla, Bufanda de halcón, Botas de Vidar, Broche |
+| Bardo — Tambor Ensordecedor | +72 % | Gafas moradas, Manto de Vali, Correa de Matyr |
+| Bardo — Percepción Mental | +70 % | Gafas moradas, Manto de Vali, Correa de Matyr |
+| Bailarina — Percepción Mental | +69 % | Gafas moradas, Bufanda de halcón, Dactilera |
+| Caballero — Golpe Expansivo | +68 % | Katzbalger, Manto de Vali, Botas de Vidar, Correa de Matyr, Broche |
+| Alquimista — Homúnculo + Terror Ácido | +67 % | Haedonggum, Hombrera, Botas de Vidar, Correa de Matyr |
+| Bailarina — Tambor Ensordecedor | +63 % | Gafas moradas, Bufanda de halcón, Dactilera |
+| Cazador — DES/AGI con Disparo Doble y halcón | +61 % | Gorro de Magni, Bufanda de halcón, Botas de Vidar |
+| Cazador — Halcón automático | +58 % | Cuerno de Íncubo, Bufanda de halcón, Calzado de Fricco, Correa de Matyr, Broche |
+| Caballero — Lanza y Perforar con INT | +56 % | Ahlspiess, Gorro de Magni, Armadura acolchada, Manto de Vali, Botas de Vidar, Amuleto de armadura, Guante |
+| Asesino — Katar crítico | +53 % | Infiltrado, Traje de Ninja, Bufanda de halcón, Botas de Vidar |
+| Cazador — Trampero | +50 % | Manto de Vali, Botas de Vidar, Dactilera |
+| Pícaro — Arco | +50 % | Arco de Arquero orco, Armadura acolchada, Faja de Shinobi, Amuleto de armadura |
+| Herrero — Revolución Rodante | +43 % | Hombrera, Correa de Matyr, Muñeca de hierro |
+| Ninja — Lanzamiento | +42 % | Huuma de tranquilidad, Gorro de Magni, Traje de Ninja, Bufanda de halcón, Botas de Vidar, Faja de Shinobi, Broche |
+| Pistolero — Revólver híbrido | +38 % | Broche |
+| Pistolero — Revólver AGI/DES | +38 % | El proscrito de Wasteland, Cuerno de Íncubo, Broche |
+| Caballero — AGI y golpe normal con Rapidez | +36 % | Muramasa, Bufanda de halcón, Botas de Vidar, Broche |
+| Cruzado — Lanza de dos manos en Peco Peco | +36 % | Ahlspiess, Armadura acolchada, Amuleto de armadura |
+| Pistolero — Escopeta | +34 % | Guardiana-DD, Cuerno de Íncubo, Calzado de Fricco, Broche |
+| Pistolero — Rifle de ataque sostenido | +32 % | Cuerno de Íncubo, Correa de Matyr, Broche |
+| Taekwon — Patadas | +32 % | Broquel de piedra, Botas de Vidar, Broche |
+| Sacerdote — Exorcizar | +32 % | Gorro de Magni, Túnica Sagrada, Manto de Vali, Anillo espiritual, Rosario |
+| Cruzado — Gran Cruz | +30 % | Yelmo de Hueso, Yelmo de aletas, Caín de hierro, Armadura acolchada, Hombrera, Amuleto de armadura |
+| Bailarina — Control y resistencia | +29 % | Gafas moradas, Bufanda de halcón, Botas de Vidar, Broche |
+| Pistolero — Desperado de área | +27 % | El proscrito de Wasteland, Cuerno de Íncubo, Broche |
+| Sabio — Encantador de grupo | +26 % | Báculo del Viento, Sombrero de hechicero, Manto de Vali |
+| Sacerdote — Apoyo de grupo | +25 % | Gorro de Magni, Túnica Sagrada, Manto de Vali, Anillo espiritual, Rosario |
+| Herrero — Farmador de Zeny | +24 % | Bufanda de halcón, Botas de Vidar, Muñeca de hierro, Anillo |
+| Bardo — Apoyo con instrumento | +23 % | Gorro de Magni, Gafas moradas, Broche |
+| Bailarina — Battle AGI/DES | +22 % | Cuerno de Íncubo, Botas de Vidar, Correa de Matyr |
+| Hechicero — Trueno de Jupitel | +22 % | Báculo de Sobreviviente, Sombrero de hechicero, Manto de Vali, Guante del celebrante, Guante |
+| Bardo — AGI/DES | +18 % | Gorro de Magni, Gafas moradas, Collar, Guante del celebrante |
+| Superprincipiante — AGI/FUE | +18 % | Asesina de Dragones |
+| Bardo — Full Support defensivo | +15 % | Gafas moradas, Botas de Vidar, Broche |
+| Bailarina — Híbrida | +13 % | Cuerno de Íncubo, Gafas moradas, Broche, Dactilera |
+| Cruzado — Cruz Sagrada | +12 % | Yelmo de Hueso, Yelmo de aletas, Caín de hierro, Armadura acolchada, Amuleto de armadura, Correa de Matyr |
+| Hechicero — Ventisca / Meteoros | +12 % | Báculo de Sobreviviente, Sombrero de hechicero, Manto de Vali |
+| Superprincipiante — Mago | +12 % | lo de su guía (cambia el equipo del 41 al 70) |
+| Pícaro — Farmeo | +11 % | Asesina de Dragones |
+| Sabio — Lanzas de objetivo único | +10 % | Sombrero de hechicero, Manto de Vali, Arete, Guante del celebrante |
+| Sacerdote — Apoyo de lanzamiento rápido | +8 % | Gorro de Magni, Manto de Vali, Anillo espiritual, Rosario |
+| Pistolero — Ametralladora con Metralleta en Frenesí | +8 % | Cuerno de Íncubo, Broche |
+| Pistolero — Lanzagranadas con esferas elementales | +5 % | Cuerno de Íncubo, Broche |
+| Sacerdote — Exorcista | +4 % | Gorro de Magni, Túnica Sagrada, Manto de Vali, Anillo espiritual, Rosario |
+| Sacerdote — Batalla crítica | +2 % | Túnica Sagrada, Bufanda de halcón, Correa de Matyr, Broche |
+| Pistolero — Rifle Tracking | igual | Gorro de Magni, Manto de Vali, Guante |
+| Sacerdote — Batalla con maza | igual | Túnica Sagrada, Bufanda de halcón, Broche |
+| Monje — Combo | igual | Broche, Correa de Matyr |
+
+### Atributos
+
+Se probó a mover los puntos de las 54. Con la medida de la app, la mayoría de los repartos nuevos salen peor o igual: las guías ya estaban bien
+repartidas. Cambian tres, las que ganan en las dos medidas sin perder para qué son:
+
+- Superprincipiante de AGI/FUE, desde el 71: FUE 83, AGI 90, VIT 41, DES 41 (antes 75/80/54/52): +18 %.
+- Superprincipiante mago, desde el 31: VIT 70 y DES 65 (antes 50 y 80): +26 % (pega un 4 % menos y aguanta un 22 % más).
+- Herrero de zeny, desde el 71: AGI 92 y DES 45 (antes 78 y 60): un 23 % más de aguante con el mismo daño.
+
+El Pícaro de farmeo también subía más rápido con menos DES y SUE, pero son las que le dan más chance de Robar: se queda igual. Los Bardos y las
+Bailarinas ganarían EXP con AGI, a costa de la INT y la DES de sus canciones: también igual.
+
+### Cómo queda en la app
+
+- `juego.json` → `equipoMedido`: por build, nivel, ranura, piezas de la mejor a la peor y por qué. `EquipoMedido` las pone delante de lo de la guía al
+  cargar los datos; lo de la guía queda detrás, como alternativa. La guía de cada build lo muestra con lo medido («frente a Alabarda, daño +30 %…»).
+- Lo que ya hacía la app con esas listas vale igual: farmea lo que rinde más si el mapa se aguanta y cae una cada 5 h, y compra lo que se vende
+  mientras tanto.
+- **Lo que cae de una build se guarda**: la lista de «es de una build» solo miraba las cartas y las piezas del formato viejo; ahora, todas las de la guía.
+- **Las cartas del arma** esperan a la definitiva: si la primera es una que cae (Ahlspiess), a la de tienda ya no se le encajan. Un arma con cartas no
+  se cambia, y se quedaría con ella para siempre. Por eso, para cambiar el arma principal se pide más ventaja (2,5 %) que para lo demás (1 %).
+- Los tiers de las builds, rehechos con el equipo nuevo.
+
+### Si cambian los datos
+
+`bash herramientas/equipo-medido/rehacer.sh /tmp/cliente/wiki <carpeta vacía>` lo hace todo otra vez (unos 30 minutos; `IDS=…` para algunas builds), y después
+los tiers. `EquipoMedidoV350Test` avisa si una pieza deja de conseguirse, pide más nivel o ya no la puede llevar su clase.
+
+## Lo que sube el botín, y de quién es lo que cae en su zona (v1.351, 25-dic-2026)
+
+Angel: «Hay items que aumentan la probabilidad del drop en mounstros, y ahorita hay evento también que aumenta esa probabilidad, revisa si se suman y que
+usen esos ítems cuando encienda "farmear equipo"». «Pero hay más ítems, actualmente tengo varios en la mochila de los personajes». «Si actualmente también
+tengo bendición de la fortuna». «Revisa también si usando la opción de farmear por su cuenta (la que los separa en el mismo mapa) comparten también loot».
+«Revisa las notas de las actualizaciones del juego».
+
+### Cómo se juntan, según el juego (cliente 2.0.0-20261224115506, notas hasta la 1.2.6)
+
+| Qué | Cuánto | Con los demás |
+| --- | --- | --- |
+| Goma de mascar | +100 %, también en cartas | entre estos tres **no se suman**: otro solo alarga el tiempo |
+| Bendición de la Fortuna | +100 %, también en cartas | igual |
+| Bonificación de Drop (1 hora) | el juego no dice el % | igual |
+| VIP | +20 % en objetos, +10 % en cartas | se suma |
+| Tarjeta de Botín (5 votos, 2 h) | +10 % | se suma |
+| Twitch | +15 % | se suma |
+| Cofre de la ciudad | cartas, +2 a +15 % | se suma |
+| Evento de Botín del servidor | el que anuncie | **multiplica** todo lo de arriba |
+
+El texto del juego al usar otro: «Ya tienes +X % de botín activo… Usar otro extenderá el tiempo, y no se sumará al bono». El evento vale desde la 1.2.6 para todos
+los objetos, también los raros, y para la carta de un monstruo común; no para los MVP. Con VIP y Bendición, un objeto cae ×2,2; con un evento de +100 % encima,
+×4,4. El tiempo del bono no corre en la ciudad ni desconectado.
+
+### Qué estaba mal
+
+- La app solo usaba la Goma de mascar. La Bendición de la Fortuna se dejaba para usarla a mano (v1.232) y la Bonificación de Drop (1 hora) no la conocía.
+- No conocía el estado de la Bendición (1084): con una puesta a mano, la app gastaba además una Goma, que no sumaba.
+- Un bono se podía empezar con el tope de la salida casi terminado: seguía corriendo cuando ya no farmeaban.
+- **Cada uno en su zona, sin bolsa común.** Con la regla «sin bolsa común», el bot de cada acompañante ignora lo que sueltan los monstruos del mapa para que lo
+  recoja quien lleva el grupo. Eso seguía puesto cuando cazaba su propia zona, donde quien lleva el grupo no está: ignoraba hasta las piezas que buscaba.
+
+### Cómo queda
+
+- `BonoDeDrop`: en el mapa de una salida de «Farmear el equipo», cada uno que pega usa lo que tenga en su mochila, **de a uno**: primero la Bonificación de Drop
+  (1 hora), después la Goma y al final la Bendición (la de la tienda de cash). El que solo apoya no gasta ninguno. Con un bono ya puesto no usa nada, y no
+  empieza uno con menos de 10 minutos de tope.
+- Si el juego no deja usar uno, ese espera 30 minutos y prueba el siguiente. Si se gastó y no se ve el bono, no gasta otro en 30 minutos.
+- El evento del servidor no frena nada: si está puesto, lo dice («y el Evento de Botín del servidor lo multiplica»).
+- `ConfigDeRol.botinQueDeja`: con «Farmear por mi cuenta» puesto en su bot, no ignora nada de lo que le cae, lo ponga la app o tú en el juego.
+
+### Si comparten el botín al separarse en el mismo mapa
+
+El juego no lo dice. «Farmear por mi cuenta» entró en la 1.1.6 (6-dic) y ni esa nota, ni las que siguieron hasta la 1.2.6, ni la wiki hablan del botín: solo que «la EXP
+del grupo se sigue repartiendo» (lo mismo que dice el menú del Bot). Tampoco hay en el cliente una regla de botín propia de esa opción: queda la del grupo. Con «Bolsa
+común», «el objeto recogido se reparte por turnos en el grupo, un miembro a la vez»; con «Quien recoge, gana», es de quien lo recogió. Que la bolsa común siga
+repartiendo entre los que cazan en zonas separadas se deduce de eso; no se vio en vivo.
+
+- **En una salida «Cada uno en su zona» no lo comparten**: el líder pasa la regla a «Quien recoge, gana» mientras dura (v1.223) y al terminar vuelve a la tuya.
+- En una salida «En grupo», o si marcas tú «Farmear por mi cuenta» en el juego fuera de una salida, vale tu regla.
+
+### Las notas del juego
+
+El juego sigue en la 1.2.6 (24-dic) y la app ya estaba adaptada a ella (v1.343). De la 1.2.0 a la 1.2.6 no queda nada que rompa la app.
+
+### Lo que queda para Angel
+
+- **Propuesta:** contar el VIP, el bono y el evento al planear las salidas. Hoy la regla de «al menos una pieza cada 5 h» usa la chance sin ningún bono: con
+  ×2 o ×4 se abrirían más mapas.
+- Los paquetes que traen una Bendición (Paquete de entrenamiento, Paquete de farmeo, Paquete completo de farmeo) no se abren para sacarla.
+- No se vio en vivo qué estado pone la Bonificación de Drop (1 hora). Si es uno que la app no conoce, gasta una, lo escribe y no usa otra en 30 minutos.
+
+### Comprobado
+
+- `BonoDeDropV351Test` (6 pruebas) y `BonoDeDropV232Test`: el orden, de a uno, el estado de la Bendición, el evento, el tope y las esperas.
+- `BotinEnSuZonaV351Test` (2 pruebas): quien farmea su zona no ignora lo que le cae; la regla pasa a «Quien recoge, gana» y después vuelve a la tuya.
+- El núcleo, la caza y la app, enteros, con los tiers de la v1.350.

@@ -12,10 +12,10 @@ object ServidorFalso {
         return b[0] or (b[1] shl 8) or (b[2] shl 16) or (b[3] shl 24)
     }
 
-    fun loginAceptado3(aid: Long, authCode: Long, sexo: Int, ipChar: String, puerto: Int): ByteArray {
+    fun loginAceptado3(aid: Long, authCode: Long, sexo: Int, ipChar: String, puerto: Int, enLinea: Int = 321): ByteArray {
         val cuerpo = Escritor(4 + 4 + 4 + 4 + 26 + 1 + 17 + 160)
             .u32(authCode).u32(aid).u32(0).u32(0).cadena("2026-11-20 20:00:00", 26).u8(sexo).cadena("", 17)
-            .u32(ip(ipChar)).u16(puerto).cadena("Rag Idle", 20).u16(321).u16(0).u16(0).cadena("", 128)
+            .u32(ip(ipChar)).u16(puerto).cadena("Rag Idle", 20).u16(enLinea).u16(0).u16(0).cadena("", 128)
             .bytes()
         return variable(Id.AC_ACCEPT_LOGIN3, cuerpo)
     }

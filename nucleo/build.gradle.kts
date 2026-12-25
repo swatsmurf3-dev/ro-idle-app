@@ -44,3 +44,15 @@ tasks.register<JavaExec>("tiersDeBuilds") {
     workingDir = projectDir
     maxHeapSize = "3g"
 }
+
+// «Ver en vivo» (v1.348): el classpath para correr el arnés (ArnesEnVivo, en las pruebas) desde `herramientas/en-vivo/probar.js`, que lo
+// enfrenta con la página real del juego en Chromium. Queda en build/arnes-en-vivo.cp.
+tasks.register("cpDelArnes") {
+    group = "roidle"
+    description = "Deja en build/arnes-en-vivo.cp el classpath para correr ArnesEnVivo (lo usa herramientas/en-vivo/probar.js)."
+    dependsOn("testClasses")
+    val salida = layout.buildDirectory.file("arnes-en-vivo.cp")
+    val cp = sourceSets["test"].runtimeClasspath
+    outputs.file(salida)
+    doLast { salida.get().asFile.writeText(cp.asPath) }
+}

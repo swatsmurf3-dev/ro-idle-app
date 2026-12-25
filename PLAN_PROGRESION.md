@@ -834,6 +834,40 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     o peso, o no hay tienda que las venda); «Pocas pociones» tampoco.
 
   Detalle en `ESPECIFICACION.md`, sección v1.270.
+- ✓ v1.348 · **«Ver en vivo»** (pedido del 25-dic: «ver la pantalla como si fuera el juego y ver todo lo que hacen… solo quiero mirar en
+  vivo»): en la ficha de cada personaje conectado, el juego oficial en pantalla mientras la app lo sigue llevando.
+  - el juego deja una sola conexión por cuenta, así que la página del juego no se conecta: muestra lo que el servidor le manda a la app (un
+    espejo de su conexión) y de la pantalla al servidor no pasa nada;
+  - para que el servidor mande todo desde el principio, la app vuelve a entrar al mapa una vez (unos segundos), nunca con algo a medias, y
+    si esa reentrada no resulta entra con la cuenta: mirar nunca deja la sesión detenida;
+  - si Android cierra el motor de la página por falta de memoria, la pantalla se cierra y la app sigue (antes de esta versión, jugando a
+    mano, eso cerraba la app entera: «Jugar a mano», crear la cuenta y el motor de la wiki también lo atienden desde ahora);
+  - probado con la página real del juego en Chromium contra un servidor de mentira (`herramientas/en-vivo/probar.js`); **falta probarlo en
+    vivo** con una cuenta de prueba (decisión 20).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.348.
+- ✓ v1.349 · **El mejor equipo, calculado** (pedido del 25-dic: «algunos tienen mayormente piezas del Edén y la app dice que ya tienen su
+  equipo completo»): con el motor del juego, pieza por pieza y conjunto por conjunto, para los cuatro personajes.
+  - «equipo completo» solo sin piezas del Edén; si no, dice cuáles lleva y que lo mejor cae de monstruos;
+  - el arco cuenta con el conjunto que hace con su flecha, al medirlo y al comprar la flecha;
+  - el arma de la build que solo cae entra en «Farmear el equipo» si rinde un 5 % más, y se refina en la mochila antes de ponérsela;
+  - las guías del Cazador, el Bardo de ASPD, el Monje y el Sacerdote crítico, con lo que mide mejor.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.349.
+- ✓ v1.350 · **El equipo de las 54 builds, medido** (pedido del 25-dic: «enfócate en los demás personajes, que las builds y equipamiento sean los
+  indicados, calcula todos los efectos, efectos de conjuntos»): cada ranura con el motor del juego y después con la EXP por hora de la app.
+  - la mitad de las builds gana más de un 32 % de EXP por hora con el equipo conseguido; las que más, Ninja mágico, Alquimista y Asesino;
+  - los Sacerdotes que curan piden el conjunto del Anillo espiritual con el Rosario (Curación +50 %), no dos anillos;
+  - atributos: cambian tres builds (los dos Superprincipiantes y el Herrero de zeny); las demás ya estaban bien repartidas;
+  - lo que cae y es de una build se guarda siempre.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.350.
+- ✓ v1.351 · **Lo que sube el botín, en las salidas de «Farmear el equipo»** (pedido del 25-dic): Bonificación de Drop (1 hora), Goma de mascar y Bendición de la
+  Fortuna, de a uno porque entre ellos no se suman; el VIP se suma y el evento del servidor multiplica. Y quien farmea su zona ya no ignora lo que le cae cuando
+  el grupo va sin bolsa común.
+  - Pendiente de Angel: contar el VIP, el bono y el evento al planear las salidas (se abrirían más mapas).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.351.
 
 ---
 
@@ -1299,3 +1333,9 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
     Recomiendo la primera para empezar: las contraseñas solo están en tu celular y en tu máquina.
 19. **Que el servidor se actualice solo** (fase 11.2). Necesita una llave de GitHub en la máquina, porque el repositorio es privado, y que el
     workflow que publica el APK publique también el `.jar`. Recomiendo que sí: si no, cada versión la subes tú a mano.
+20. **«Ver en vivo», en vivo** (v1.348). Está probado con la página real del juego contra un servidor de mentira, no con el juego: ¿lo
+    pruebas con una cuenta de prueba? Lo que hay que mirar: que entre al mapa, cuánto tarda la reentrada (unos segundos si el servidor
+    acepta la misma sesión; si no, entra con la cuenta, más lento), que la caza siga igual después y qué ventanas del juego quedan vacías.
+    Si algo no anda, «Copiar todo» trae la línea «Ver en vivo: …». Después se puede agregar: empezar a mirar a mitad de una Plaza o de la
+    Torre sin Fin (hoy espera a que termine), varios personajes a la vez, una ventana flotante o, si en tu teléfono la app llegara a cerrarse
+    mirando, la pantalla del juego en un proceso propio.

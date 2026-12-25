@@ -12,7 +12,8 @@ import kotlin.test.assertTrue
  * qué encajar) y la sesión, que esperaba el cálculo, guardaba del álbum todas las cartas de arma mientras la copia siguiera en la mochila.
  */
 class LaCopiaDelArmaV347Test {
-    private val d = DatosDelJuego.delRecurso()
+    /** Las piezas de la guía, sin lo medido (v1.350): su arma final es la Alabarda. */
+    private val d = GuiaSinMedir.datos
     private val lanza = d.builds.first { it.id == "cavaleiro-lanca" }
     private val ALABARDA = 1463
     private val TRABAJADOR = 4092

@@ -690,6 +690,14 @@ object ConfigDeRol {
         datos.mapas[mapa.substringBefore('@').removeSuffix(".gat")]?.spawn.orEmpty()
             .mapNotNull { (id, _) -> datos.monstruos[id]?.takeIf { !it.jefe } }.flatMap { m -> m.drops.map { it.first } }.filter { it > 0 }.toSet()
 
+    /**
+     * Lo que un acompañante con la config [c] deja en el suelo para que lo recoja quien lleva su grupo: sin bolsa común ([comun]) y cazando con él
+     * ([conSuGrupo]), lo que sueltan los monstruos de [mapa]. Con «Farmar por conta própria» caza su propia zona (v1.351): quien lleva el grupo no
+     * está ahí para recogerlo, así que no deja nada. Antes, en una salida «Cada uno en su zona» sin bolsa común, ignoraba hasta las piezas que buscaba.
+     */
+    fun botinQueDeja(c: JSONObject, comun: Boolean, conSuGrupo: Boolean, mapa: String, datos: DatosDelJuego): Set<Int> =
+        if (comun || !conSuGrupo || EditarConfig.modoNoGrupoDe(c) == EditarConfig.FARMAR) emptySet() else botinDelMapa(mapa, datos)
+
     /** Los objetos que el bot no recoge ([ids], hasta 300 como el juego). Null si ya está así. */
     fun ignorarAlRecoger(c: JSONObject, ids: Set<Int>): JSONObject? {
         val col = c.optJSONObject("coleta")

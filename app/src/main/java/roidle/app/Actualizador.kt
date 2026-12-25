@@ -342,13 +342,13 @@ object Actualizador {
     /**
      * Cada minuto desde el servicio de caza: busca cada 3 h y, con «Actualizar sola» y la versión ya bajada, la instala en un momento
      * tranquilo: [tranquilo] (nadie comprando, en la forja, en una praça, encajando ni viajando), sin la app a la vista ni el juego
-     * abierto a mano (la app se cerraría en tus manos).
+     * abierto a mano o en «Ver en vivo» (la app se cerraría en tus manos).
      */
     fun alReloj(c: Context, tranquilo: Boolean) {
         buscar(c)
         val v = nueva ?: return
         if (bajado == null || !Preferencias.actualizarSola(c) || System.currentTimeMillis() < noAntesDe) return
-        if (!tranquilo || enPantalla || pantallasVisibles > 0 || JuegoActivity.hayAbiertas()) return
+        if (!tranquilo || enPantalla || pantallasVisibles > 0 || JuegoActivity.hayAbiertas() || EnVivoActivity.hayAbierta()) return
         if (v.numero <= instalada(c)) return
         instalar(c, aMano = false)
     }

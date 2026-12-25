@@ -3661,17 +3661,20 @@
        "escudo",
        2104,
        [
+        2114,
         2103
        ],
-       "Broquel [1] con Sapo de Thara."
+       "Broquel [1] con Sapo de Thara. El Broquel de piedra [1] (DEF 3, −5 % de daño de los grandes; Acidus (Sagrado), Lago del abismo F3, abre al 80, 1 %) también tiene ranura."
       ],
       [
        "capa",
        2504,
        [
+        2516,
+        2517,
         2503
        ],
-       "Sobrepeliz [1] con Raydric."
+       "Sobrepeliz [1] con Raydric. Sin la carta, la Bufanda de halcón (esquiva +15; Aliot, Fábrica de Robots 2, abre al 75) o el Manto de Vali (−15 % de daño Neutro; Alicel, la misma mazmorra)."
       ],
       [
        "calcado",
@@ -3686,17 +3689,19 @@
        "acessorio",
        2627,
        [
+        2605,
         2608
        ],
-       "Cinturón con carta."
+       "Cinturón con carta. Sin ella, el Broche (AGI +2; Diabolic, Carretera Nogg F2, abre al 66, 0,06 %)."
       ],
       [
        "acessorio",
        2627,
        [
+        2605,
         2608
        ],
-       "Cinturón con carta."
+       "Cinturón con carta; sin ella, otro Broche o el Rosario."
       ]
      ],
      "cartas": [

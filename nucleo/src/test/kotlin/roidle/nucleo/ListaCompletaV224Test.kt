@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  * vende.
  */
 class ListaCompletaV224Test {
-    private val d = DatosDelJuego.delRecurso()
+    private val d = GuiaSinMedir.datos
     private fun build(id: String) = d.builds.first { it.id == id }
     private var i = 100
     private fun puesta(id: Int, donde: Long, refino: Int = 0, cartas: List<Int> = emptyList()) = EnMochila(i++, id, 5, 1, donde, refino, cartas)

@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
  * (VIT +2).
  */
 class PesosDeAtributosV225Test {
-    private val d = DatosDelJuego.delRecurso()
+    private val d = GuiaSinMedir.datos
     private val pocion = Pociones.de(listOf(504, 503, 505), d)
     private fun build(id: String) = d.builds.first { it.id == id }
     private var i = 100

@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * sobra de lo de la fase de ahora.
  */
 class RefinoYAdelantoV233Test {
-    private val d = DatosDelJuego.delRecurso()
+    private val d = GuiaSinMedir.datos
     private val crux = d.builds.first { it.id == "templario-crux" }
 
     private companion object {

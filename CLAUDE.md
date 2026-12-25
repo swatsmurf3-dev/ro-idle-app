@@ -49,6 +49,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   de la Guía de builds; v1.300: con sus variantes y las mejores combinaciones) salen de cazar con cada build en la mitad de los mapas de
   su nivel donde mejor le va: si cambian los datos o cómo caza la app, `TiersDeBuildsV298Test` falla y se rehacen con
   `gradle -p nucleo tiersDeBuilds` (unos 15 minutos; `--args=--si-cambiaron`, solo si hace falta, como lo corre `adaptar.py --aplicar`).
+- El equipo medido de cada build (v1.350, `equipoMedido` en `juego.json`, `EquipoMedido`: va delante de lo de la guía): sale del motor y de la medida
+  de la app. Si cambian los objetos, los drops, el balance o las guías: `bash herramientas/equipo-medido/rehacer.sh /tmp/cliente/wiki <carpeta vacía>`
+  (unos 30 minutos; `IDS=una,otra` solo esas) y después los tiers. `EquipoMedidoV350Test` avisa si una pieza ya no se consigue o no la puede llevar su
+  clase. Las pruebas de reglas que citan piezas de las guías usan `GuiaSinMedir.datos` (las guías sin lo medido).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos
@@ -105,6 +109,27 @@ terminar un punto, marcarlo ahí con su versión.
   Después `gradle :app:testDebugUnitTest` y `gradle :app:assembleRelease`. Maven Central a veces contesta 429 (demasiados pedidos):
   repetir. Igual, el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo, caza y app, sin publicar nada): mirarlo antes de
   pasar a `main`, porque los teléfonos se actualizan solos desde Releases.
+
+## Ver en vivo
+
+«Ver en vivo» (v1.348) muestra el juego oficial dentro de la app mientras la app sigue llevando al personaje. El juego deja una sola
+conexión por cuenta, así que su página no se conecta: `nucleo/src/main/resources/roidle/nucleo/ver-en-vivo.js` le cambia el `WebSocket` por
+uno que habla con la app, y la app le da lo que el servidor le manda a su sesión (`Espejo`, `Mirada`, `PuenteEnVivo`, `EnVivoActivity`;
+`Sesion.reentrar` para que el servidor mande todo desde el principio). Dos reglas que no se rompen: de la página al servidor no pasa nada (el
+espejo no conoce la red) y la página nunca abre una conexión de verdad. Si cambia el cliente del juego (su página, su marco `quadro.html`,
+cómo vuelve a entrar tras recargarse, cómo abre su conexión) o se toca algo de esto, probar la página real del juego contra el arnés
+(`ArnesEnVivo`, en las pruebas del núcleo):
+
+```
+node herramientas/en-vivo/probar.js basico      # también mapa, corte, recarga y espera; --puente=todos|nuevo|arriba|soloarriba|mudo
+```
+
+Sale con 0 si la página llegó al mapa y no abrió ninguna conexión de verdad. Usa Playwright con su Chromium, Java y gradle; no toca el
+servidor del juego (de su sitio solo baja la página).
+
+Las pantallas con una página (`WebView`) corren en el proceso de la caza y comparten un solo motor. Si Android lo cierra (falta de memoria) y
+una sola pantalla no atiende el aviso, cierra la app entera: toda pantalla con una `WebView` lleva en su `WebViewClient`
+`onRenderProcessGone` con `MotorDePaginas.seCerro` (v1.348; `VerEnVivoV348Test`, en la app).
 
 ## La sesión automática
 

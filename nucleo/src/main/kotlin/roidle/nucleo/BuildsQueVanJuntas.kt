@@ -62,7 +62,9 @@ object BuildsQueVanJuntas {
 
     /** Una build armada a un nivel: su clase de ese momento, su luchador con buffs propios, lo que da al grupo, sus habilidades y su SP. */
     class Armado(val build: Build, val nivel: Int, val clase: String, val yo: Luchador, val da: Map<Int, Buffs.Dado>, val niveles: Map<Int, Int>,
-                 val habilidades: List<HabilidadOfensiva>, val sp: Int, val rol: Rol, val refinoMaximo: Int? = null)
+                 val habilidades: List<HabilidadOfensiva>, val sp: Int, val rol: Rol, val refinoMaximo: Int? = null,
+                 /** Lo que lleva puesto (v1.349): para el conjunto de su arma con la munición ([Municion.conjunto]). */
+                 val equipo: List<EnMochila> = emptyList())
 
     /**
      * Cómo rinde un grupo en general: [horas] hasta el 99 cazando en los mapas de su nivel donde mejor le va (sin contar los tramos de
@@ -200,7 +202,7 @@ object BuildsQueVanJuntas {
         val sp = SpDeClase.estimar(clase, nivel, atr.int).toInt()
         val idClase = SeguirBuild.CLASES.entries.filter { it.value == clase }.minOfOrNull { it.key }
         val rol = DecisorDeRoles.rolNatural(PerfilDeCombate(b.id, idClase, nivel, base, l.hpMax, arma, nv, buildId = b.id)).first
-        return Armado(b, nivel, clase, l, da, nv, habilidades, sp, rol, refinoMaximo)
+        return Armado(b, nivel, clase, l, da, nv, habilidades, sp, rol, refinoMaximo, eq)
     }
 
     private val municiones = ConcurrentHashMap<String, Int>()
@@ -223,9 +225,9 @@ object BuildsQueVanJuntas {
         municiones[clave]?.let { return it }
         val fam = Municion.familia(tipo) ?: return null
         val tienda = tiendasDeMunicion[tipo] ?: Municion.tienda(tipo, d)?.also { tiendasDeMunicion[tipo] = it }
-        val venta = fam.values.mapNotNull { t -> tienda?.items?.get(t.id)?.takeIf { it > 0 }?.let { p -> Triple(t, p, Municion.puntaje(t, mapa, a.yo, d)) } }
+        val venta = fam.values.mapNotNull { t -> tienda?.items?.get(t.id)?.takeIf { it > 0 }?.let { p -> Triple(t, p, Municion.puntaje(t, mapa, a.yo, d, puesto = a.equipo)) } }
             .filter { it.third > 0.0 }
-        val baratas = venta.filter { it.second <= 8 }.ifEmpty { venta }.sortedByDescending { it.third }
+        val baratas = venta.filter { it.second <= Municion.BARATA }.ifEmpty { venta }.sortedByDescending { it.third }
         val probar = (baratas.take(MUNICIONES_PROBADAS) + listOfNotNull(baratas.firstOrNull { it.first.elemento == 0 })).map { it.first.id }.distinct()
         val id = when (probar.size) {
             0 -> fam.keys.first()
@@ -282,8 +284,20 @@ object BuildsQueVanJuntas {
         cacheDe(d)
         val clave = builds.map { it.id }.sorted().joinToString("+") + "@" + desde.coerceIn(10, 98) + s.clave
         generales[clave]?.let { return it }
+        val ts = tramos(builds, d, desde, s)
+        val cuentan = ts.sumOf { it.mapas }
+        return General(ts.sumOf { if (it.expHora > 0) it.exp / it.expHora else 0.0 }, if (cuentan == 0) 0.0 else ts.sumOf { it.aguanta }.toDouble() / cuentan,
+            ts.count { it.expHora <= 0 }).also { generales[clave] = it }
+    }
+
+    /** Un tramo de niveles de [general]: la EXP que pide, la que se saca por hora (0 = no aguanta ninguno), cuántos mapas cuentan y en cuántos aguanta. */
+    internal class Tramo(val exp: Double, val expHora: Double, val mapas: Int, val aguanta: Int)
+
+    /** Lo de [general], tramo a tramo (v1.350). */
+    internal fun tramos(builds: List<Build>, d: DatosDelJuego, desde: Int = 10, s: Supuestos = Supuestos.BASE): List<Tramo> {
+        cacheDe(d)
         val curva = d.curvaDe(false)
-        var horas = 0.0; var aguanta = 0; var cuentan = 0; var sinMapa = 0
+        val sale = ArrayList<Tramo>(NIVELES.size)
         MotorDeCaza.aparte {
             for (i in NIVELES.indices) {
                 val t = tramo(i)
@@ -316,13 +330,10 @@ object BuildsQueVanJuntas {
                 // Cuentan los mapas donde mejor le va: la parte de [s] de los de su nivel (al menos uno).
                 val n = if (valores.isEmpty()) 0 else ceil(valores.size * s.parteDeMapas - 1e-9).toInt().coerceIn(1, valores.size)
                 val mejores = valores.sortedWith(compareByDescending<Pair<Double, Boolean>> { it.first }.thenByDescending { it.second }).take(n)
-                cuentan += n
-                aguanta += mejores.count { it.second }
-                val media = if (n == 0) 0.0 else mejores.sumOf { it.first } / n
-                if (media > 0) horas += exp / media else sinMapa++
+                sale += Tramo(exp, if (n == 0) 0.0 else mejores.sumOf { it.first } / n, n, mejores.count { it.second })
             }
         }
-        return General(horas, if (cuentan == 0) 0.0 else aguanta.toDouble() / cuentan, sinMapa).also { generales[clave] = it }
+        return sale
     }
 
     /**

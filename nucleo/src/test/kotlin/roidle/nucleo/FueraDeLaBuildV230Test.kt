@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * con «Solo la build», solo la muestra. La proyección cuenta ahora la VIT, el HP en % y las piezas que solo traen bonos.
  */
 class FueraDeLaBuildV230Test {
-    private val d = DatosDelJuego.delRecurso()
+    private val d = GuiaSinMedir.datos
     private var i = 500
     private fun puesta(id: Int, donde: Long) = EnMochila(i++, id, 5, 1, donde, 0)
 

@@ -81,7 +81,7 @@ class DatosDelJuego(
 
     /** Ids de equipo y cartas que recomienda alguna build. */
     // Con las cartas del equipo por fase (v1.185): una que se va a encajar no se vende aunque el álbum ya la tenga.
-    val objetosDeBuilds: Set<Int> by lazy { builds.flatMap { b -> b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } + b.equipoCompleto.flatMap { f -> f.cartas.map { it.item } } }.toSet() }
+    val objetosDeBuilds: Set<Int> by lazy { builds.flatMap { b -> b.equipo.flatMap { it.objetos } + b.cartas.map { it.id } + b.equipoCompleto.flatMap { f -> f.piezas.flatMap { it.todas } + f.cartas.map { it.item } } }.toSet() }
 
     /**
      * El monstruo [id] tal como está en [mapa] (v1.217): algunos cambian de HP, de corte de daño o de esquiva según el mapa (el
@@ -256,7 +256,9 @@ class DatosDelJuego(
             val objetoDe = { id: Int -> porIdObj[id] ?: ArmasReferencia.objetos[id] }
             val conCalculadas = BuildsCalculadas.aplicar(BuildsClases.ampliar(BuildsPistolero.ampliar(builds)), j.optJSONArray("buildsCalculadas"))
                 .map { DirectorDeEquipo.sinLoAjeno(it, objetoDe) }
-            val completas = BuildsOficiales.completar(conCalculadas, oficiales, objetoDe).map { DirectorDeEquipo.sinLoAjeno(it, objetoDe) }
+            // Y con lo que mide mejor con el motor en cada ranura, delante (v1.350).
+            val completas = EquipoMedido.aplicar(BuildsOficiales.completar(conCalculadas, oficiales, objetoDe), EquipoMedido.leer(j.optJSONObject("equipoMedido")))
+                .map { DirectorDeEquipo.sinLoAjeno(it, objetoDe) }
             // Y lo que sigue después del renacimiento (v1.239), ya con el equipo de la base, que la parte trascendida hereda.
             // Las habilidades de cada build y de su parte trascendida, con el nombre que les da el juego en español (v1.240).
             val nombresHab = j.optJSONObject("nombresHabilidades")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to m.optString(k) } }

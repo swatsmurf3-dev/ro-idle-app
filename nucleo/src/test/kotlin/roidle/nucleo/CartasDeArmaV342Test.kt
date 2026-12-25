@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 /** v1.342: la carta del arma, elegida con el motor en los mapas de cada uno. */
 class CartasDeArmaV342Test {
-    private val d = DatosDelJuego.delRecurso()
+    private val d = GuiaSinMedir.datos
     private val lanza = d.builds.first { it.id == "cavaleiro-lanca" }
     private val ALABARDA = 1463
     private val TRABAJADOR = 4092

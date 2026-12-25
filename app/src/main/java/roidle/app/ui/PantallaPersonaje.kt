@@ -234,7 +234,7 @@ private class Mando(
 )
 
 /**
- * Lo que se controla de cada uno (v1.270), junto y a la vista: su grupo (v1.292: en cuál va, si lo lleva o si juega sola; un toque lo abre en
+ * Lo que se controla de cada uno (v1.270; v1.348, con «Ver en vivo» debajo), junto y a la vista: su grupo (v1.292: en cuál va, si lo lleva o si juega sola; un toque lo abre en
  * Ajustes › Cuentas y grupos, donde se cambia), su piloto de misiones (un toque lo pausa o lo reanuda), quién lo juega (la app o tú, a mano) y su mapa (un toque abre
  * Mapas para él; por su cuenta, con «Ir» al que le conviene y «Soltar» el que le fijaste). Antes estaba repartido: «Cómo juega» con tres
  * botones, «Pausar» dentro de Misiones y «Jugar a mano» al final de la ficha.
@@ -253,6 +253,7 @@ private fun ControlDeFicha(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
                 mandos.forEach { MandoDeFicha(it, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
+        mandoDeVerEnVivo(p, control, nav, c)?.let { MandoDeFicha(it, Modifier.fillMaxWidth(), aLoAncho = true) }
         TarjetaDelMapa(v, p, control, nav)
     }
 }
@@ -304,6 +305,14 @@ private fun mandoDePiloto(p: VistaPersonaje, control: ControlUi, nav: EstadoNav,
 private fun mandoDeQuienJuega(p: VistaPersonaje, control: ControlUi, nav: EstadoNav, c: EsquemaRo): Mando? {
     if (!p.conectado) return null
     return Mando("bot", "Lo juega", "La app", c.verde, false, "Toca para jugarlo a mano") { nav.aviso.mostrar(control.jugarAMano(p.clave)) }
+}
+
+/** «Ver en vivo» (v1.348): el juego en pantalla para mirarlo mientras la app lo sigue llevando (no lo suelta). */
+private fun mandoDeVerEnVivo(p: VistaPersonaje, control: ControlUi, nav: EstadoNav, c: EsquemaRo): Mando? {
+    if (!p.conectado) return null
+    return Mando("eye", "Ver en vivo", "Mira el juego sin soltarlo", c.acento, false, "Toca para ver el juego de ${p.nombre} mientras la app lo sigue llevando") {
+        nav.aviso.mostrar(control.verEnVivo(p.clave))
+    }
 }
 
 /**

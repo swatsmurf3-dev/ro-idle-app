@@ -7,7 +7,9 @@ import roidle.caza.RedOkHttp
 import roidle.nucleo.ConfigDelJuego
 import roidle.nucleo.ConfigServidor
 import roidle.nucleo.EditarConfig
+import roidle.nucleo.EnVivo
 import roidle.nucleo.Evento
+import roidle.nucleo.Mirada
 import roidle.nucleo.Paso
 import roidle.nucleo.Sesion
 import roidle.nucleo.SubidaDeTorre
@@ -420,6 +422,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         h.execute {
             if (hilo !== h) return@execute
             Registro.anotar("Tus grupos: cambió quién lleva tu primer grupo; reconecto las cuentas para que cada una tome su lugar.")
+            mirada?.let { m -> mirada = null; m.terminar("La app está reconectando tus cuentas para reacomodar tus grupos. Ábrelo de nuevo en unos segundos.") }
             if (historialSinGuardar) try { guardarHistorial() } catch (e: Exception) { }
             detenerAcompanantes("Reacomodo tus grupos.")
             val s = sesion
@@ -653,7 +656,53 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 paso("soltar la pausa") { soltarPausaSiCaza(s, Registro.nombrePersonaje, Registro.bot?.ligado == true) }
                 if (!paseEnCurso) paso("devolver lo evitado por el pase") { devolverEvitadosDelPase(s) }
             }
+            paso("ver en vivo") { atenderMirada() }
         }, 1, 1, TimeUnit.SECONDS)
+    }
+
+    // ── Ver en vivo (v1.348) ────────────────────────────────────────────────────────────────────
+    // La pantalla del juego mira la conexión de un personaje por un espejo ([roidle.nucleo.Espejo]): la conexión sigue siendo de la app,
+    // la caza no cambia y de la pantalla al servidor no pasa nada.
+
+    /** La pantalla «Ver en vivo» abierta (una a la vez) y a quién mira. */
+    @Volatile private var mirada: Mirada? = null
+
+    /** Empieza a mirar al personaje de [ranura] (-1 = el del lugar 0). Si ya miraba otra pantalla, esa se cierra. */
+    private fun mirar(ranura: Int, pantalla: EnVivo.Pantalla) {
+        mirada?.let { m ->
+            if (m.pantalla === pantalla && m.ranura == ranura) return
+            if (m.pantalla === pantalla) m.soltar() else m.terminar("Abriste «Ver en vivo» con otro personaje.")
+        }
+        mirada = Mirada(ranura, pantalla, TablaDeTamanos.delRecurso())
+        Registro.anotar("Ver en vivo: miras a ${deLaMirada(ranura).second.ifBlank { "tu personaje" }}. La app sigue llevándolo; la pantalla del juego solo muestra.")
+        atenderMirada()
+    }
+
+    private fun dejarDeMirar(pantalla: EnVivo.Pantalla) {
+        val m = mirada?.takeIf { it.pantalla === pantalla } ?: return
+        m.soltar()
+        mirada = null
+        Registro.anotar("Ver en vivo: cerraste la pantalla del juego. La caza sigue igual.")
+    }
+
+    /** La sesión que hoy lleva al personaje de [ranura], su nombre y si la app lo soltó (a mano, o el líder va en el navegador). */
+    private fun deLaMirada(ranura: Int): Triple<Sesion?, String, Boolean> =
+        if (ranura < 0) Triple(sesion?.takeIf { ranurasExternas == null }, nombrePrincipal.ifBlank { Registro.nombrePersonaje }.trim(), aMano.principal.isNotBlank() || ranurasExternas != null)
+        else companeros.firstOrNull { it.a.ranura == ranura }.let { c ->
+            Triple(c?.sesion, (c?.a?.nombre ?: Credenciales.leerAcompanante(this, ranura).personaje).trim(), ranura in aMano.acompanantes)
+        }
+
+    /** Cada segundo y con cada aviso de la página: el espejo en la sesión de ahora, la reentrada si la pantalla la espera y en qué va. */
+    private fun atenderMirada() {
+        val m = mirada ?: return
+        val (s, nombre, soltado) = deLaMirada(m.ranura)
+        val sigue = try { m.atender(s, nombre, soltado) { Registro.anotar(it) } } catch (e: Exception) {
+            // Un error aquí no debe tocar la caza: se deja de mirar y se dice.
+            Registro.anotar("Ver en vivo: falló (${e.javaClass.simpleName} · ${e.message}); dejo de mirar y la caza sigue.")
+            m.terminar("Ver en vivo falló: ${e.javaClass.simpleName}. La caza sigue igual; el detalle queda en la bitácora.")
+            false
+        }
+        if (!sigue && mirada === m) mirada = null
     }
 
     /** La principal con que ya se miró el mapa fijado guardado (v1.274; una vez por principal y conexión). */
@@ -1570,10 +1619,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             c.mapaCerrado != null -> "el mapa de ${l.a.quien()} (${c.mapaCerrado}) no me abre"
             else -> ""
         }
-        // Su Goma de Mascar (v1.294): con su grupo buscando las piezas de todas, en el mapa de la salida, la usan las que pegan (como en el grupo
-        // del autopiloto).
+        // Lo que sube el botín (v1.294): con su grupo buscando las piezas de todas, en el mapa de la salida, lo usan las que pegan (como en el
+        // grupo del autopiloto) mientras le quede tiempo al tope de quien lo lleva.
         s2.quiereBonoDeDrop = l.objetivo?.let { o -> o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && a.paso == Paso.CAZANDO && !c.atrasado &&
-            c.mapaCerrado == null && !enSuPrueba && roidle.nucleo.Lugar.base(s2.mapaConCanal) == o.mapa.mapa && a.quien().trim().lowercase() in l.usanBonoDelGrupo } == true
+            c.mapaCerrado == null && !enSuPrueba && roidle.nucleo.Lugar.base(s2.mapaConCanal) == o.mapa.mapa && a.quien().trim().lowercase() in l.usanBonoDelGrupo &&
+            roidle.nucleo.BonoDeDrop.alcanza(quedaEquipoDe(l.a.nombre, System.currentTimeMillis())) } == true
         if (a.paso != Paso.CAZANDO || s2.pruebaCanalPase || s2.turnoDePraca != null) return
         val libre = !s2.enMandado && !s2.muerto && !s2.viajando
         if (c.atrasado) { if (libre && !irATiendaSiHaceFalta(c)) cazarParaSubir(c); return }
@@ -2061,9 +2111,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             c.equipoUltimoTic = if (ahi) ahora else 0L
         }
-        // Buscando sus piezas en su mapa usa su Goma de Mascar (v1.232, como la salida del grupo): lo que cae es suyo. Con su grupo, si pega
-        // (las que la siguen, en [seguirASuLider]).
-        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && (!enGrupo || a.quien().trim().lowercase() in c.usanBonoDelGrupo)
+        // Buscando sus piezas en su mapa usa lo que sube el botín (v1.232, como la salida del grupo): lo que cae es suyo. Con su grupo, si pega
+        // (las que la siguen, en [seguirASuLider]). Con el tope de hoy por acabarse no empieza otro (v1.351).
+        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && (!enGrupo || a.quien().trim().lowercase() in c.usanBonoDelGrupo) &&
+            roidle.nucleo.BonoDeDrop.alcanza(quedaEquipoDe(a.nombre, ahora))
         if (ahi) { c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L; return true }
         // Al mapa una vez (y otra si a los 90 s no llegó); a la cuarta sin llegar, ese mapa se deja 6 h y se elige otra cosa.
         if (o.clave != c.claveObjetivo) { c.claveObjetivo = o.clave; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L }
@@ -2451,7 +2502,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             else conElGrupo(c) && sesion?.paso == Paso.CAZANDO && ranurasExternas == null && !principalEnPracaAhora()
         val comun = if (suya != null) suya.a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it).botinComun } ?: true else Preferencias.botinComunCache
         val recoge = suya?.a?.quien() ?: nombrePrincipal.ifBlank { "quien lleva el grupo" }
-        val ids = if (comun || !conSuGrupo || (suya == null && a.independiente)) emptySet() else roidle.nucleo.ConfigDeRol.botinDelMapa(a.mapa, Registro.datos)
+        // Cazando su propia zona («Farmar por conta própria», v1.351), también lo suyo: quien lleva el grupo no está ahí.
+        val ids = roidle.nucleo.ConfigDeRol.botinQueDeja(cfg, comun, conSuGrupo && !(suya == null && a.independiente), a.mapa, Registro.datos)
         roidle.nucleo.ConfigDeRol.ignorarAlRecoger(nueva ?: cfg, ids)?.let {
             nueva = it
             Registro.anotar("[${a.quien()}] " + (if (comun) "Con bolsa común: no ignora ningún objeto al recoger."
@@ -3217,7 +3269,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val d = Registro.datos
         val puesta = roidle.nucleo.Municion.puesta(mochila, ids)
         val nombre = { id: Int -> d.objeto(id)?.nombre ?: "objeto $id" }
-        val puntos = fam.mapValues { (_, t) -> roidle.nucleo.Municion.puntaje(t, mapa, l, d, evitar) }
+        val puntos = fam.mapValues { (_, t) -> roidle.nucleo.Municion.puntaje(t, mapa, l, d, evitar, mochila) }
         val puntaje = { id: Int -> puntos[id] ?: 0.0 }
         val puntajePuesta = puesta?.let { puntaje(it.itemId) } ?: 0.0
         val mejorQueLleva = roidle.nucleo.Municion.mejorDisponible(mochila, ids, puntaje)
@@ -3263,7 +3315,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val dinero = zeny + zenyVenta
         val gastoMax = if (sinNada) dinero * 3 / 4 else dinero / 3
         val objetivo = maxOf(100.0, tiros * 2, tiros * (paraPraca + 10) / 60.0).toInt()
-        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar, gastoMax, objetivo) ?: run {
+        val e = roidle.nucleo.Municion.elegir(tienda, l.armaTipo, mapa, l, d, evitar, gastoMax, objetivo, mochila) ?: run {
             st.estado = "$total $que · ${tienda.nombre} no vende $que que hieran a los monstruos de aquí"
             st.bloqueo = "${tienda.nombre} no vende $que que hieran aquí"
             if (st.ultimoAviso != "no-hiere") { st.ultimoAviso = "no-hiere"; Registro.anotar("${quien}Munición: ${tienda.nombre} no vende $que que hieran a los monstruos de $mapa.") }
@@ -3272,9 +3324,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val deEsa = roidle.nucleo.Municion.quedan(mochila, setOf(e.tipo.id))
         val necesita = maxOf(50.0, tiros / 3, if (paraPraca > 0) tiros * (paraPraca + 5) / 60.0 else 0.0).toInt()
         // No contar pilas que no hieren: el total de la familia puede ocultar la falta de munición útil.
-        val utiles = roidle.nucleo.Municion.quedan(mochila, ids.filter { puntaje(it) >= e.puntaje * 0.8 })
+        val utiles = roidle.nucleo.Municion.quedan(mochila, ids.filter { puntaje(it) >= e.puntaje * roidle.nucleo.Municion.CAMBIA_POR_DEBAJO })
         val pocas = utiles < necesita
-        val malas = deEsa < necesita && (mejorQueLleva?.let { puntaje(it.itemId) } ?: 0.0) < e.puntaje * 0.8
+        val malas = deEsa < necesita && (mejorQueLleva?.let { puntaje(it.itemId) } ?: 0.0) < e.puntaje * roidle.nucleo.Municion.CAMBIA_POR_DEBAJO
         if (!pocas && !malas) {
             st.ultimoAviso = ""; st.paraPraca = 0L; st.bloqueo = null
             st.estado = "$total $que" + (puesta?.let { " (${nombre(it.itemId)} puesta)" } ?: "") +
@@ -4599,6 +4651,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Registro.anotar("Equipo: informe de la salida a $t")
     }
 
+    /** Lo que le queda hoy al tope de la salida del grupo, en ms (v1.351). */
+    private var farmeoQueda = 0L
+
     /** Desde cuándo el líder está fuera del mapa de la salida (0 = está). */
     private var farmeoFueraDesde = 0L
     /** El mapa de la salida con el que se marcó [FarmeoDeEquipo.enElMapa] (v1.328). */
@@ -4629,12 +4684,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * La Goma de Mascar (v1.232): con la salida en su mapa, la usan los que pegan (cada sesión la usa si la tiene y no hay ya un bono de
-     * drop). Un acompañante que no está con el grupo (su praça, su clase), no.
+     * Lo que sube el botín (v1.232, [roidle.nucleo.BonoDeDrop]): con la salida en su mapa, lo usan los que pegan (cada sesión, si lo tiene y no
+     * hay ya un bono puesto). Un acompañante que no está con el grupo (su praça, su clase), no; ni con la salida por terminar (v1.351).
      */
     private fun marcarBonoDeDrop(s: Sesion, en: Boolean) {
         val usan = FarmeoDeEquipo.usanBonoDeDrop
-        fun usa(nombre: String) = en && nombre.trim().lowercase() in usan
+        fun usa(nombre: String) = en && roidle.nucleo.BonoDeDrop.alcanza(farmeoQueda) && nombre.trim().lowercase() in usan
         s.quiereBonoDeDrop = usa(Autopiloto.nombrePrincipal().ifBlank { "principal" })
         // Quien juega por su cuenta (v1.274) la usa buscando sus piezas, en su mapa ([cazarSuObjetivo]).
         companeros.forEach { if (!it.a.independiente) it.sesion.quiereBonoDeDrop = conElGrupo(it) && usa(it.a.quien()) }
@@ -4664,6 +4719,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (actual != null) FarmeoDeEquipo.seguimiento?.sumarExp(Autopiloto.fotosDelGrupo())
         val (dia, usado) = Preferencias.farmeoUsado(this)
         val queda = roidle.nucleo.PlanDeFarmeo.quedaMs(tope, hoy, dia, usado)
+        farmeoQueda = queda
         if (queda <= 0L) {
             if (actual != null) terminarSalida(s, "se acabó el tope de hoy (${FarmeoDeEquipo.textoMinutos(tope)}).")
             FarmeoDeEquipo.texto = "Hoy ya se usó el tope (${FarmeoDeEquipo.textoMinutos(tope)}); mañana sigue."
@@ -5153,7 +5209,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val prep0 = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
                 it, claseB, mo, d, z, res, true), d, compraria) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
             // Lo puesto por el mapa que no es de su build no se refina (v1.236): es de un solo mapa, y en la forja ya no está en ese mapa.
-            val prep = prep0.copy(reemplazar = prep0.reemplazar or
+            // Y el arma de su build que cayó y que refinada le gana a la puesta, según la última revisión del Director (v1.349).
+            val prepArma = roidle.nucleo.ArmaQueCae.con(prep0, Autopiloto.planesEquipo[nombre]?.armaPorPreparar, mo, d)
+            val prep = prepArma.copy(reemplazar = prepArma.reemplazar or
                 Registro.equipoDelMapa.sinRefinar(nombre, mo, Registro.piezasDeLaBuild(if (ac != null) ac.build else Autopiloto.build)))
             // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope o lo que aguantan sus cartas (v1.337).
             val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.hastaQueRefino(this, nombre, p) }
@@ -7597,6 +7655,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val h = hilo
         sesion = null
         hilo = null
+        // «Ver en vivo» (v1.348): sin la caza no hay conexión que mirar.
+        mirada?.let { m -> mirada = null; m.terminar("La app se detuvo" + (motivo?.let { ": ${it.trimEnd('.')}" } ?: "") + ".") }
         // Lo que queda de un servicio anterior (su hilo termina tras arrancar uno nuevo) no toca el estado del de ahora (v1.211).
         val actual = instancia === this || instancia == null
         if (actual) { Registro.faltanEnGrupo = emptyList(); Registro.grupoSinArmar = "" }
@@ -7963,6 +8023,34 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         /** Quién se juega a mano en el navegador ahora (con el servicio parado, lo guardado). */
         fun aMano(c: Almacenes): Preferencias.AMano = instancia?.aMano ?: Preferencias.aMano(c)
+
+        /**
+         * Desde la pantalla «Ver en vivo» (v1.348): empezar a mirar al personaje de [ranura] (-1 = el del lugar 0). false = la caza no
+         * está corriendo. Lo que pase después llega a [pantalla] en el hilo de las sesiones.
+         */
+        fun mirar(ranura: Int, pantalla: EnVivo.Pantalla): Boolean = enServicio { i -> i.mirar(ranura, pantalla) }
+        /** Desde la pantalla «Ver en vivo»: se cerró. */
+        fun dejarDeMirar(pantalla: EnVivo.Pantalla): Boolean = enServicio { i -> i.dejarDeMirar(pantalla) }
+        /**
+         * Desde la pantalla «Ver en vivo»: algo que hizo la página (abrió, mandó o cerró un canal; se cargó de nuevo), para el espejo de
+         * [pantalla], en el hilo de las sesiones. Nada de eso llega al servidor.
+         */
+        fun deLaPagina(pantalla: EnVivo.Pantalla, f: (roidle.nucleo.Espejo) -> Unit): Boolean = enServicio { i ->
+            i.mirada?.takeIf { it.pantalla === pantalla }?.let { f(it.espejo); i.atenderMirada() }
+        }
+        /** Si la app lleva ahora al personaje de [ranura] (-1 = el del lugar 0): se le puede ofrecer «Ver en vivo». */
+        fun loLlevaLaApp(ranura: Int): Boolean = try {
+            val i = instancia
+            val s = if (ranura < 0) i?.sesion?.takeIf { i.ranurasExternas == null } else i?.companeros?.firstOrNull { it.a.ranura == ranura }?.sesion
+            i?.hilo != null && s != null && s.paso != Paso.DETENIDO
+        } catch (e: Exception) { false }
+        /** En qué va el espejo de «Ver en vivo» (para el diagnóstico); null si no hay nadie mirando. */
+        fun estadoEnVivo(): String? = try {
+            instancia?.mirada?.let { m ->
+                "mira a ${if (m.ranura < 0) "la cuenta 1" else "la cuenta ${m.ranura + 2}"} · ${m.espejo.resumen()}" +
+                    m.pantalla.diagnostico().let { if (it.isEmpty()) "" else " · la página: $it" }
+            }
+        } catch (e: Exception) { null }
 
         /** Desde la pantalla: soltar a la principal para jugarla a mano. */
         fun soltarPrincipal(): Boolean = enServicio { i -> if (i.sesion != null) i.soltarPrincipal() }

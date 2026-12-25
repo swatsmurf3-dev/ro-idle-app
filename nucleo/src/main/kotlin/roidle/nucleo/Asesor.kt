@@ -223,6 +223,29 @@ object Proyeccion {
     }
 
     /**
+     * [yo] con la munición [t] puesta en lugar de la que lleva (v1.349): su ATQ, su elemento y lo que suma el conjunto que completa con el
+     * arma ([Conjuntos]: el Arco de Arquero orco con la Flecha de acero, +50 % a distancia) o el que deja de sumar la que sale. [equipado]: lo
+     * que lleva [yo], con el arma con que se prueba. Sin arma de munición, como está.
+     */
+    fun conMunicion(yo: Luchador, equipado: List<EnMochila>, t: Municion.Tipo, datos: DatosDelJuego): Luchador {
+        if (yo.armaTipo !in Luchador.CON_MUNICION) return yo
+        val lleva = equipado.filter { it.equipado }
+        val nuevo = lleva.filter { it.puesto and Municion.RANURA.toLong() == 0L } + Municion.deLaRanura(t.id)
+        val antes = Conjuntos.efectos(lleva, datos, yo.clase)
+        val despues = Conjuntos.efectos(nuevo, datos, yo.clase)
+        val r = if (antes == despues) yo else conEstadisticas(conEstadisticas(yo, antes, -1), despues, 1)
+        val ef = Efectos.de(nuevo, datos, yo.clase)
+        return r.copy(atkMunicion = t.atk, elementoAtaque = t.elemento.takeIf { it != 0 } ?: ef.elemAtk ?: 0, efectos = ef + r.album)
+    }
+
+    /** Lo puesto después de ponerse el arma [obj] (v1.349): sin el arma de ahora (ni el escudo, si es de dos manos), para probarle su munición. */
+    fun conEsaArma(equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, refino: Int = 0): List<EnMochila> {
+        val donde = obj.equipo?.donde ?: return equipado
+        val ocupa = 2 or (if (donde and 32 != 0) 32 else 0)
+        return equipado.filter { it.equipado && it.puesto.toInt() and ocupa == 0 } + EnMochila(-1, obj.id, 5, 1, donde.toLong(), refino)
+    }
+
+    /**
      * [yo] con [pieza], una de su mochila, puesta con su refino, sus cartas y sus runas (v1.236; el equipo según el mapa), en [donde] (la ranura:
      * la de un accesorio, 8 o 128; 0 = la suya). [conPieza] la proyecta como de tienda (a +0 y sin cartas): aquí entran la DEF de su refino y lo
      * que sus cartas suman a lo que muestra el servidor (atributos, HP, DEF, precisión…), y lo de las cartas de lo que sale se va (ya estaba en

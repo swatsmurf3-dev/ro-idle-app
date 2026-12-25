@@ -353,6 +353,9 @@ object PesosDeRunas {
             val p = PUNTOS.mapNotNull { n -> porPunto(Proyeccion.conAtributos(yo, Atributos.de(k, n), spMax), n) }.takeIf { it.isNotEmpty() }?.average() ?: continue
             out[k] = kotlin.math.max(p, protege(k, recibeGolpes))
         }
+        // El % a distancia (v1.349): la Dactilera (+3 %) le vale al Cazador lo que sube su EXP, no los puntos de DEF de siempre.
+        if (yo.aDistancia) PUNTOS.mapNotNull { n -> porPunto(yo.copy(efectos = yo.efectos + Efectos(distPct = n)), n) }.takeIf { it.isNotEmpty() }
+            ?.let { out["distancia%"] = it.average() }
         return out
     }
 

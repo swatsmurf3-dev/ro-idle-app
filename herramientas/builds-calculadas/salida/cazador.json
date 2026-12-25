@@ -660,32 +660,41 @@
      "piezas": [
       [
        "arma",
-       1718,
+       1734,
        [
-        1714,
-        1734
+        1718,
+        1714
        ],
-       "Arco de Caza (+4 % de abates/h al 99 si se refina a +5). El Gakkung +5 con Hidra rinde casi igual (403 contra 398 a +0); el Arco de Orc (Orc Arquero, 0,04 %) da 388."
+       "Arco de Arquero orco (ATQ 120, desde el 65; Orc Archer, Sótano de la Torre del Reloj F2, abre al 52, 0,04 %) con la Flecha de acero: hacen conjunto, +50 % de daño a distancia. A +7 pega un 17 % más que el Arco de cazador +7 con la Flecha de Caza, y a +0 ya le gana (motor, nivel 92, media de los monstruos de su nivel). Mientras no cae, el Arco de cazador o el del Edén III, que rinde como el de cazador +7."
       ],
       [
        "municao",
-       1774,
+       1753,
        [
+        1774,
         1754,
         1756,
         1755,
         1752
        ],
-       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+       "Flecha de acero (8 z, ATQ 40) con el Arco de Arquero orco: +50 % de daño a distancia. Con el Arco de cazador, la Flecha de Caza (20 z, +20 %). Con otro arco, la del elemento del mapa: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %); la app la cambia sola."
       ],
       [
        "topo",
-       2224,
+       2285,
        [
-        2285,
+        2224,
         5123
        ],
-       "Gafas de Protección (DEF 5); la Manzana de Guillermo Tell da +5–6 % al 99 si cae; Sombrero de Ulle si cae."
+       "Manzana de Arquero (DES +3; Archer Skeleton, Cueva de Payon F2, abre al 36, 0,06 %): +5–6 % de abates al 99. Mientras no cae, las Gafas de protección (DEF 5); el Gorro de Ulle (DES +2, AGI +1) si cae."
+      ],
+      [
+       "meio",
+       2243,
+       [
+        2291
+       ],
+       "Gafas de friki (DEF 1, 40.000 z), si las de arriba no tapan los ojos; la Mascarada (+3 % de daño a los Humanoides; Dustiness, Monte Mjolnir, 0,08 %) da un 1 % más de daño si cae."
       ],
       [
        "armadura",
@@ -716,19 +725,21 @@
       ],
       [
        "acessorio",
-       2608,
+       2619,
        [
+        2608,
         2627
        ],
-       "Rosario de la plaza (LUK +2, 30.000 z): sin cartas rinde lo mismo que un Cinturón con Zerom y más que un Cinturón vacío. Con dos Cartas Zerom, dos Cinturones (40.000 z) dan +3–5 % de abates/h al 72 y al 99."
+       "Dactilera (+3 % de daño a distancia, desde el 65; Gargoyle, Glast Heim 01 y 02, abren al 48 y al 56, 0,02 %): +2,3 % de daño cada una (motor, nivel 92). Mientras no cae, el Rosario de la plaza (SUE +2, 30.000 z); un Cinturón con la Carta Zerom (DES +3) rinde más que los dos."
       ],
       [
        "acessorio",
-       2608,
+       2619,
        [
+        2608,
         2627
        ],
-       "Segundo Rosario; cámbialo por un Cinturón con Zerom cuando tengas la carta."
+       "Segunda Dactilera; mientras no cae, otro Rosario, o un Cinturón con Zerom si tienes la carta."
       ]
      ],
      "cartas": [
@@ -1478,23 +1489,24 @@
      "piezas": [
       [
        "arma",
-       1718,
+       1734,
        [
-        1714,
-        1734
+        1718,
+        1714
        ],
-       "Arco de Caza (+4 % de abates/h al 99 si se refina a +5). El Gakkung +5 con Hidra rinde casi igual (451 contra 454 a +0); el Arco de Orc (Orc Arquero, 0,04 %) da 454."
+       "Arco de Arquero orco (ATQ 120, desde el 65; Orc Archer, Sótano de la Torre del Reloj F2, abre al 52, 0,04 %) con la Flecha de acero: hacen conjunto, +50 % de daño a distancia. A +7 pega un 17 % más que el Arco de cazador +7 con la Flecha de Caza, y a +0 ya le gana (motor, nivel 92, media de los monstruos de su nivel). Mientras no cae, el Arco de cazador o el del Edén III, que rinde como el de cazador +7."
       ],
       [
        "municao",
-       1774,
+       1753,
        [
+        1774,
         1754,
         1756,
         1755,
         1752
        ],
-       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+       "Flecha de acero (8 z, ATQ 40) con el Arco de Arquero orco: +50 % de daño a distancia. Con el Arco de cazador, la Flecha de Caza (20 z, +20 %). Con otro arco, la del elemento del mapa: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %); la app la cambia sola."
       ],
       [
        "topo",
@@ -2301,23 +2313,24 @@
      "piezas": [
       [
        "arma",
-       1718,
+       1734,
        [
-        1714,
-        1734
+        1718,
+        1714
        ],
-       "Arco de Caza (+6 % de abates/h al 99 si se refina a +5). El Gakkung +5 con Hidra rinde casi igual (342 contra 337 a +0), medido sin trampas: el arco no cambia el daño de la trampa."
+       "Arco de Arquero orco (ATQ 120, desde el 65; Orc Archer, Sótano de la Torre del Reloj F2, abre al 52, 0,04 %) con la Flecha de acero: hacen conjunto, +50 % de daño a distancia. A +7 pega un 17 % más que el Arco de cazador +7 con la Flecha de Caza, y a +0 ya le gana (motor, nivel 92, media de los monstruos de su nivel). Mientras no cae, el Arco de cazador o el del Edén III, que rinde como el de cazador +7."
       ],
       [
        "municao",
-       1774,
+       1753,
        [
+        1774,
         1754,
         1756,
         1755,
         1752
        ],
-       "Flecha de Caza (20 z, ATQ 35): con el Arco de Caza suma +20 % de daño a distancia y gana contra lo neutro (Zakudam, Nepenthes). Contra elementos rinde más la del elemento: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %)."
+       "Flecha de acero (8 z, ATQ 40) con el Arco de Arquero orco: +50 % de daño a distancia. Con el Arco de cazador, la Flecha de Caza (20 z, +20 %). Con otro arco, la del elemento del mapa: Cristal contra Fuego (Egnigem Cenia +20 %, Grand Orc +28 %), Piedra contra Viento (+19–24 %), Viento contra Agua (+17 %); la app la cambia sola."
       ],
       [
        "topo",

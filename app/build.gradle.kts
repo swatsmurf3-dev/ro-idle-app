@@ -83,6 +83,8 @@ dependencies {
     }
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")
+    // «Ver en vivo» (v1.348): correr un guion antes que la página del juego y hablar con ella por mensajes.
+    implementation("androidx.webkit:webkit:1.11.0")
 
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)

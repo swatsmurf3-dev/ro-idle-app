@@ -6,18 +6,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** La Goma de Mascar en las salidas a farmear (v1.232). */
+/** La Goma de mascar en las salidas a farmear (v1.232; los demás objetos de botín, en [BonoDeDropV351Test]). */
 class BonoDeDropV232Test {
     private val goma = EnMochila(7, BonoDeDrop.GOMA, 2, 1, 0L, 0)
     private val dos = EnMochila(7, BonoDeDrop.GOMA, 2, 2, 0L, 0)
-    private val bencao = EnMochila(8, BonoDeDrop.BENCAO, 2, 1, 0L, 0)
     private val pocion = EnMochila(9, 501, 0, 30, 0L, 0)
 
     @Test fun usaLaGomaSoloConLaSalidaEnSuMapaYSinBonoPuesto() {
         assertEquals(goma, BonoDeDrop.queUsar(listOf(pocion, goma), emptySet(), quiere = true))
         assertNull("sin salida, no", BonoDeDrop.queUsar(listOf(goma), emptySet(), quiere = false))
-        assertNull("con el bono puesto (Goma o Bênção), no", BonoDeDrop.queUsar(listOf(goma), setOf(BonoDeDrop.ESTADO), quiere = true))
-        assertNull("la Bênção da Fortuna (cash) no se usa sola", BonoDeDrop.queUsar(listOf(bencao), emptySet(), quiere = true))
+        assertNull("con el bono puesto (Goma o Bendición), no", BonoDeDrop.queUsar(listOf(goma), setOf(BonoDeDrop.ESTADO), quiere = true))
         assertNull("sin Goma, nada", BonoDeDrop.queUsar(listOf(pocion), emptySet(), quiere = true))
     }
 
@@ -45,11 +43,11 @@ class BonoDeDropV232Test {
         // Aparece el estado: puesto.
         assertFalse(tic(6_000, listOf(goma), setOf(BonoDeDrop.ESTADO)))
         assertEquals(1, u.usadas)
-        assertTrue(lineas.last(), lineas.last().contains("bono de drop puesto"))
+        assertTrue(lineas.last(), lineas.last().contains("bono de botín puesto"))
         // Con el bono puesto, nada; cuando se acaba y la salida sigue, usa la otra.
         assertFalse(tic(60_000, listOf(goma), setOf(BonoDeDrop.ESTADO)))
         assertTrue(tic(1_900_000, listOf(goma), emptySet()))
-        assertTrue(lineas.last(), lineas.last().contains("era la única"))
+        assertTrue(lineas.last(), lineas.last().contains("no me quedan más"))
         // Se gastó y el estado no aparece en 15 s: no usa otra en 30 min.
         assertFalse(tic(1_916_000, emptyList(), emptySet()))
         assertTrue(lineas.last(), lineas.last().contains("se gastó y no vi el bono"))
@@ -64,7 +62,7 @@ class BonoDeDropV232Test {
         assertTrue(u.tic(0, true, listOf(dos), emptySet(), { true }) { lineas += it })
         // La Goma sigue en la mochila: el juego no la usó.
         assertFalse(u.tic(16_000, true, listOf(dos), emptySet(), { true }) { lineas += it })
-        assertTrue(lineas.last(), lineas.last().contains("el juego no la usó"))
+        assertTrue(lineas.last(), lineas.last().contains("el juego no lo usó"))
         assertFalse(u.tic(20_000, true, listOf(dos), emptySet(), { true }) { lineas += it })
         // Si no se pudo mandar (no está cazando), no cuenta como usada.
         val v = BonoDeDrop.Uso()

@@ -772,7 +772,8 @@ object Registro {
         val apoyo = x.esApoyoPuro()
         val compraria: (roidle.nucleo.EquipoDeBuild.Linea) -> Boolean = { l ->
             z != null && Autopiloto.progresionEquipo && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 }
-        val prep = roidle.nucleo.EquipoDeBuild.preparacion(r, datos, compraria)
+        val prep = roidle.nucleo.ArmaQueCae.con(roidle.nucleo.EquipoDeBuild.preparacion(r, datos, compraria),
+            Autopiloto.planesEquipo[x.nombre]?.armaPorPreparar, x.mochila, datos)
         val primero = if (Autopiloto.refinoPorIgual) null else roidle.nucleo.EquipoDeBuild.refinoPrimero(r.build, nivel, apoyo, datos)
         val limite: (roidle.nucleo.EnMochila) -> Int = { p -> c?.let { Preferencias.hastaQueRefino(it, x.nombre, p) } ?: roidle.nucleo.CartasQuePierden.limite(p) }
         // Lo puesto por el mapa que no es de su build no se refina (v1.236), como en la forja.
@@ -1699,6 +1700,7 @@ object Registro {
                 a.config?.let { appendLine("Config: $it") }
             }
         }
+        Caza.estadoEnVivo()?.let { appendLine("Ver en vivo: $it") }
         appendLine("Historial local: ${historial.cantidad()} ventanas guardadas")
         historial.resumen(nombrePersonaje).take(5).forEach { appendLine("  $it") }
         appendLine("Armas reconocidas: ${datos.armasReconocidas} · ${datos.armasDeReferencia} de referencia externa (no confirmadas para compra/drop)")

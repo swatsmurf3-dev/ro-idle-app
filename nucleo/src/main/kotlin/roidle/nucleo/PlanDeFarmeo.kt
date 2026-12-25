@@ -204,13 +204,29 @@ object PlanDeFarmeo {
 
     /**
      * Las piezas de la build de [i] que no tiene, caen de monstruos y se pondría si cayeran ([EquipoDeBuild.paraFarmear]; el arma, si es de
-     * los que no simulan su arma: [Integrante.apoyo] o una build de magia).
+     * los que no simulan su arma: [Integrante.apoyo] o una build de magia; desde la v1.349, también la del que pega, si el motor dice que le sube
+     * la EXP por hora: [ArmaQueCae]).
      */
     fun piezas(i: Integrante, datos: DatosDelJuego): List<Pieza> = if (!i.buscaPiezas) emptyList() else
-        EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo, fueraDeLaBuild = i.fueraDeLaBuild)
+        (EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo, fueraDeLaBuild = i.fueraDeLaBuild) +
+            listOfNotNull(armaQueCae(i, datos)))
             .filter { datos.objeto(it.itemId)?.tipo != "Carta" }
             .map { Pieza(i.nombre, it.itemId, EquipoDeBuild.nombreConRanuras(datos.objeto(it.itemId), it.itemId), it.razon) }
             .distinctBy { it.itemId }
+
+    /** El arma de su build que cae y que más le sube la EXP por hora (v1.349; [ArmaQueCae.buscar]); null si apoya, pega con magia o ninguna rinde. */
+    private fun armaQueCae(i: Integrante, datos: DatosDelJuego): EquipoDeBuild.Objetivo? {
+        if (i.apoyo || i.build == null || Runas.perfil(i.build, datos).first) return null
+        val puesta = i.mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L } ?: return null
+        val suyas = i.build.equipoCompleto.flatMap { f -> f.piezas.filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas } }.toSet()
+        val clave = listOf(i.build.id, i.yo.nivel, i.clase, i.mochila.filter { it.equipado }.map { it.itemId to it.refino },
+            i.mochila.filter { it.itemId in suyas }.map { it.itemId }.distinct().sorted(), i.habilidades?.map { it.id }?.sorted(), i.spMax,
+            i.evitar.sorted(), i.pocion?.id).joinToString("|")
+        val m = ArmaQueCae.buscarGuardado(i.nombre, clave) {
+            ArmaQueCae.buscar(i.yo, i.clase, i.build, i.mochila, datos, i.habilidades, i.spMax, i.pocion, i.evitar, i.zeny)
+        } ?: return null
+        return EquipoDeBuild.Objetivo(m.itemId, RanuraDeBuild.ARMA, ArmaQueCae.razon(m, puesta, datos))
+    }
 
     /**
      * Por qué no hay salida, para la pantalla (v1.224): a nadie le falta una pieza que caiga y rinda más que lo que tiene, o lo que falta no cae

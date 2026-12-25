@@ -1290,11 +1290,12 @@
       ],
       [
        "topo",
-       5123,
+       2285,
        [
+        5123,
         2224
        ],
-       "Sombrero de Ulle (AGI +1, DEX +2, 1 ranura; Atroce, Campo de Rachel 04, abre al 31, 1 %): las dos stats de la build; si no, Gafas de Protección."
+       "Manzana de Arquero (DES +3; Archer Skeleton, Cueva de Payon F2, abre al 36, 0,06 %): +6–7 % de daño. El Gorro de Ulle (AGI +1, DES +2, 1 ranura) da lo mismo, pero solo lo suelta Atroce, un MVP. Mientras no caen, las Gafas de protección."
       ],
       [
        "armadura",
@@ -1322,28 +1323,30 @@
       ],
       [
        "calcado",
-       2405,
+       2418,
        [
-        2418,
+        2405,
         2402
        ],
-       "Botas (DEF 4); Botas de Vidar (HP y SP +9 %) si caen."
+       "Botas de Vidar (HP y SP +9 %; Palabra Muerta, Torre de Thanatos 2, abre al 64): más SP es más Ataque Musical; mientras no caen, las Botas (DEF 4)."
       ],
       [
        "acessorio",
        2627,
        [
+        2619,
         2604
        ],
-       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DEX +3)."
+       "Cinturón de la plaza (40.000 z) por su ranura para la Carta Zerom (DES +3): +7 % de daño. Sin la carta, la Dactilera (+3 % de daño a distancia, desde el 65; Gargoyle, Glast Heim 01 y 02, 0,02 %): +2,9 % cada una."
       ],
       [
        "acessorio",
        2627,
        [
+        2619,
         2608
        ],
-       "Segundo Cinturón con Zerom; el Rosario si no hay carta."
+       "Segundo Cinturón con Zerom; sin la carta, otra Dactilera o el Rosario."
       ]
      ],
      "cartas": [
