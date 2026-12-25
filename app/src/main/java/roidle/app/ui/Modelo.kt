@@ -46,6 +46,8 @@ enum class Riesgo(val texto: String) { SEGURO("Seguro"), POCIONES("Con pociones"
     val limite: Int,
     /** null = ya está al máximo. */
     val siguiente: PasoRefinoVista?,
+    /** «Desde +6, la Carta Cabra pierde su bono.» (v1.337); null si ninguna de sus cartas pierde con el refino. */
+    val avisoCarta: String? = null,
 )
 
 @Immutable data class MejorOpcionVista(val nombre: String, val precio: String, val datos: String, val donde: String, val itemId: Int)

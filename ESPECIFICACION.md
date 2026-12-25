@@ -14713,6 +14713,62 @@ Detalle en `REVISION_DE_ERRORES.md`:
   - textos en singular o en plural que no tocan: «1 piezas», «1 cosas esperan tu atención», «Sin contar a Arkan, Vesper: conéctala»;
   - la hoja de la cuenta se cierra al cambiarle el usuario o el personaje.
 
+## El refino: lo que cuesta, el MATQ que da, las cartas que lo pierden y el equipo en el informe (v1.337, 24-dic-2026)
+
+Angel, después de preguntar qué da cada refino y si su informe traía el equipo: «sí, corrige los fallos y añade el equipo completo al
+informe, también revisa si algo cambió en el % de éxito del refinamiento ya que siento que está teniendo más éxito».
+
+### El % de éxito no cambió
+
+- La tabla publicada el 24-dic (wiki del juego, bajada ese día) es la misma de la copia del 23-dic y la del motor: seguro hasta +4; de +5 a
+  +10, 48, 32, 32, 16, 16 y 8 %; al fallar baja un nivel el 35, 46, 57, 68, 79 y 90 % de las veces; nunca se rompe. Igual para las armas de
+  los cuatro niveles y las armaduras.
+- El último cambio fue a finales de noviembre y fue **hacia abajo**: hasta el 21-nov era 60/40/40/20/20/10 % y varias armas eran seguras
+  hasta +5, +6 o +7. Ninguna nota de parche posterior habla del refino, tampoco la 1.2.6 del 24-dic.
+- El % que la app escribe en cada intento («al 32 %») es el que manda el servidor en su ficha, no el de la guía. En el informe de Angel, los de
+  ese día son los de la tabla. SandSliner: 30 intentos, 9 logrados; con la tabla, entre 10 y 14 si
+  todos fueron de +5 a +7, y menos con los de +8 o más.
+- Lo único que sube la probabilidad es el Mostrador del Herrero (+3 %), que la app no usa.
+
+### Lo que estaba mal y cómo queda
+
+- **Lo que cuesta un refino arriesgado** (`TablaDeRefino.esperado`). Al fallar se baja un nivel y hay que volver a subirlo. El plan a largo
+  plazo no contaba eso en el primer paso, ni el material de más en ninguno; las próximas mejoras, en ninguno. Un arma de nivel 4 de +8 a +9: la
+  app decía 212.500 z; se esperan 178 intentos, 355 Oridecon y 5.436.000 z. De +9 a +10: 2,6 millones en vez de 56,7. Ahora los dos usan la
+  misma cuenta, desde +0 y con lo que ya dijo el servidor de esa pieza. El plan no apura zeny para un refino cuyo material esperado no tiene.
+- **El MATQ del refino** (`Luchador.matkDeRefino`). En el juego cada refino del arma da de MATQ lo mismo que de ATQ (2, 3, 5 o 7 según el nivel
+  del arma), menos en el arco; con sobre-refino, además, 1 al mínimo y su tope menos 1 al máximo; y el MATQ % va por encima. La app solo
+  contaba el ATQ: para el que pega con magia, refinar el bastón no valía nada. Lo cuentan lo que vale una pieza y cada copia, el cambio de
+  arma (se quita el de la que sale y se pone el de la que entra), el plan a largo plazo y los personajes proyectados (la ruta y los tiers). El
+  de un personaje conectado ya venía bien: es el número del servidor.
+- **Las cartas que pierden su bono** (`CartasQuePierden`, de los scripts del motor). Cabra, Arclouze, Horca, Kapha y Megalith no dan nada
+  desde +6; Acidus Dorado, Ácido azul y Kavach Icarus dan la mitad o menos desde +5. La forja que refina sola se para antes (+5 o +4). Si
+  eliges otro límite en «Refina sola hasta», manda el tuyo; «Intentar» a mano no cambia; y si la pieza ya pasó de ahí, sigue hasta el tope. La
+  hoja de la pieza lo avisa: «Desde +6, la Carta Cabra pierde su bono.»
+
+### El equipo completo en el informe
+
+Una línea por personaje, la principal y cada acompañante, en el resumen y en el diagnóstico, antes de la de las runas (`EquipoPuesto`):
+«Equipo puesto · Arma: Tsurugi +7 [1 encaje libre] · Armadura: Cota de malla +5 [Carta Cabra] (desde +6, la Carta Cabra pierde su bono) ·
+… · vacío: Capa, Zapatos · el refino suma ATQ +35 (y de 1 a 16 más al azar en cada golpe), MATQ +36 a +50, DEF +4». Lo que se refina lleva
+siempre su «+», también +0; lo que no, sin él. La munición, con cuánta queda.
+
+### Los tiers
+
+Se midieron otra vez con el MATQ del refino (`gradle -p nucleo tiersDeBuilds`). 17 de las 54 builds cambian de tier, todas un solo paso:
+sola, ninguna; en pareja suben `bruxo-jupitel` (SS → SSS), `ninja-magico` (A → S), `sabio-bolt` y `sabio-suporte` (B → A). En grupo sube
+`bruxo-aoe` (S → SS), y como los magos aportan más, bajan un tier los tres Cazadores, `superaprendiz-mago` (SSS → SS), `odalisca-suporte` y
+otras.
+
+### Comprobado
+
+- `RefinoV337Test` (núcleo, 14): el costo de cada nivel de +4 a +10 y su material, igual que tirando los dados 20.000 veces, con la
+  probabilidad del servidor; el plan y las próximas mejoras con esa cuenta; el MATQ por tipo y nivel de arma, el proyectado, el conectado, el
+  de subir un nivel y el de cambiar de arma; las cartas (sola se para, a mano no, ya perdida sigue); la línea del equipo.
+- `RefinoYEquipoV337Test` (caza, 2): la línea en el informe, corta y detallada, de la principal y de un acompañante; el límite por la carta y
+  el que eliges tú.
+- `AppRealTest`: el límite y el aviso en la hoja de la pieza, y que elegir el tope se guarda aunque una carta la deje antes.
+
 ## La revisión de errores: la sesión y lo nuevo de `main` (v1.339, 24-dic-2026)
 
 La corrida de las 18:26 UTC del 24-dic. A `main` llegó el PR #29 (la v1.334 y la v1.335: las Campanas para los MVP, los Boletos de la
@@ -14783,3 +14839,344 @@ Detalle en `REVISION_DE_ERRORES.md`:
   - la Torre que terminó sin procesarse y se reemplaza al reconectar en un piso;
   - una invitación o el grupo de la conexión anterior;
   - los cupones sin respuesta.
+
+## Mejorar a los personajes: las piezas por sus runas (v1.340, 24-dic-2026)
+
+Angel: «Que faltaría mejorar o implementar enfocándonos en el mejoramiento de personajes?, no solo de su nivel, también sus mejores
+equipamientos etc», y de lo propuesto, «La 1 2 y 3». Esta es la 1; la v1.341, la 2; la v1.342, la 3.
+
+### Lo que estaba mal
+
+Todo equipo que cae de un monstruo trae de 1 a 4 runas, y las runas no dependen de lo que sea la pieza: un Anillo de plata, que no da nada, con
+runas buenas rinde más que muchas piezas de build. La app sabía cuánto vale cada runa para cada uno, pero:
+
+- los accesorios de la mochila que no son de la build no se ponían nunca, ni con la ranura vacía (y se vendían);
+- al buscar qué farmear, una pieza valía lo que vale sin runas: el anillo valía 0 y no se buscaba.
+
+### Cómo queda
+
+- **Lo que ya tiene** (`EquipoDeBuild`). El accesorio de la mochila que por sus runas rinde más que lo puesto va al lugar que menos rinde, como ya
+  se hacía en las demás ranuras. No saca uno con carta ni uno de la build que rinda más.
+- **Lo que busca** (`RunasQueCaen`). Lo que valen las runas de una pieza que todavía no cayó es la del medio de las que ya cayeron (el registro de
+  runas: las últimas 600, con 40 como mínimo). Con eso, «Farmear el equipo» busca también la pieza que más da por monstruo en los accesorios y en
+  las ranuras que la fase no pide (el casco de abajo). En las demás ranuras sigue la de la build, que es la que recibe el refino y la carta.
+- Solo con «Lo que rinda más»; con «Solo la build», como antes. No gasta en resortear runas.
+
+Medido con el motor de la app (nivel 80, arma +4), tres ranuras vacías llenas con piezas que solo valen por sus runas: +9 a +11 % de EXP por hora con
+runas típicas, +17 a +18 % con raras y +26 a +29 % con legendarias.
+
+### Comprobado
+
+`PiezasPorSusRunasV340Test` (núcleo, 7): el anillo con runas va a la ranura vacía; puesto, no se cambia por uno peor; no saca una carta ni lo de la
+build que rinde más; sin runas no se pone; lo que valen las runas sale de lo que cayó; se buscan las que caen, y con las manos llenas ya no.
+
+## Mejorar a los personajes: las pociones de velocidad de ataque (v1.341, 24-dic-2026)
+
+### Lo que faltaba
+
+La Poción de Concentración (+10 % de velocidad de ataque, desde el nivel 1), la Poción para Despertar (+15 %, desde el 40) y la Poción Berserk (+20 %, desde
+el 85) se venden en la tienda, y la app no las compraba ni las usaba. Cada una la toman solo algunas clases, según el motor.
+
+### Cómo queda (`PocionesDeVelocidad`)
+
+- **Cuál.** Para cada uno, en su mapa, mide con el motor cuánto sube la EXP y el zeny por hora con cada una que puede tomar, contando que se suma con
+  Mandoble Acelerado y las demás (una sola suma, v1.243). La que más deja después de pagarla con lo que vale su zeny (el plan a largo plazo, v1.272).
+  Si ninguna se paga sola o suma menos de un 1 %, ninguna. Quien solo apoya, ninguna.
+- **Comprarlas.** Van en el viaje a la tienda, hasta 8, sin tocar la reserva y con a lo sumo el 20 % de lo que sobra. Va a la tienda solo por
+  ellas si no le queda ninguna, cada 2 h como mucho y nunca en una salida del grupo.
+- **Tomarlas.** Una cuando no tiene el efecto; como mínimo 10 min entre una y otra (si muere seguido no gasta una por muerte). Si se gasta y no se ve
+  el efecto, espera 30 min, y a la segunda, 6 h. También adentro de las plazas.
+- No se venden ni van al almacén las que toma.
+- «Pociones de velocidad de ataque» en Ajustes y en la ficha de cada uno, encendido.
+
+Medido (nivel 80, arma +4; Caballero de lanza, Caballero a golpes y Cazador): Concentración +6 a +10 % de EXP por hora; Despertar, +10 a +15 %; Berserk,
++14 a +22 %.
+
+**Falta verlo en vivo**: cuánto dura el efecto. El cálculo del costo usa 30 min, como en el juego original; la app toma la siguiente cuando el
+servidor dice que terminó, así que si dura otra cosa lo que cambia es el gasto, no el uso.
+
+### Comprobado
+
+`PocionesDeVelocidadV341Test` (núcleo): qué toma cada clase, la suma con las habilidades, la elección, cuántas, y en la sesión que toma una sola, que no
+gasta una por muerte y que deja de intentar si no ve el efecto. `PocionesYCartasV342Test` (caza): el interruptor, la compra con lo que sobra de la
+reserva, cuándo va por ellas y que no las vende.
+
+## Mejorar a los personajes: la carta del arma, elegida con el motor (v1.342, 24-dic-2026)
+
+### Lo que estaba mal
+
+- La app encajaba en el arma solo la carta que nombra la build, y solo si la piden esta fase y todas las que siguen (encajada no sale). El Caballero de
+  lanza lleva la Alabarda [1] del 46 al 99, pero su build pide el Esqueleto trabajador hasta el 70 y la Hidra desde el 71: entre el 46 y el 70 no
+  encajaba ninguna, con las dos en la mochila.
+- Una carta que el álbum ya tenía no se buscaba otra vez para el arma.
+
+### Cómo queda (`CartasDeArma`)
+
+- **Cuál.** Prueba con el motor cada carta de arma que suelta un monstruo común (las 109 de arma salen de la wiki, `cartasDeArma` en `juego.json`; las de
+  MVP y mini jefe no se gastan solas) en los 12 mapas donde más EXP saca, con sus números. Con 3 o 6 mapas la elegida cambiaba según los
+  monstruos que tocaran; con 12, las buenas quedan juntas.
+- **Encajarla.** Solo en el arma que la build ya no cambia, con un encaje libre y si la guía no la va a cambiar. La mejor de la mochila, si llega al 60 % de
+  lo que da la mejor que puede conseguir a su nivel: una floja le cerraría el lugar a la buena. Si al encajarla hay un corte, espera y reintenta
+  con la misma; no pone otra.
+- **Mientras se calcula** (recién conectado) o con esa arma guardada por ahora (otra para este mapa, o al quitarla para encajar) no encaja nada en ella ni registra una carta de arma en el álbum: ninguna de las dos
+  cosas se deshace. Lo elegido se guarda del álbum y de la venta.
+- **Buscarla.** «Farmear cartas del álbum» (viene apagado) la busca aunque el álbum ya la tenga y cuenta como cinco: una del álbum suma un poco a la cuenta; la del arma,
+  un % de EXP mientras lleve esa arma. El registro dice «es para su arma». Cae 1 en 20.000: puede tardar.
+- Con «Solo la build», o si ninguna común le suma, siguen las de la build. La línea «Cartas: para su Alabarda [1], las que más le suman…» dice cuáles y
+  cuánto.
+
+Medido en el Caballero de lanza, en el promedio de sus 12 mejores mapas: de +4 a +9 % de EXP por hora según el nivel y la carta. En un solo mapa la buena
+puede dar +12 % o nada: por eso el promedio.
+
+### Comprobado
+
+- `CartasDeArmaV342Test` (núcleo, 8): las cartas de la wiki; lo que suma una, igual que llevarla encajada; la elección del Caballero de lanza donde la
+  build no encajaba ninguna; en un arma de paso, llena o distinta, nada; lo que guarda y lo que busca; el peso al farmear; y en la sesión, que espera
+  mientras se calcula, encaja la mejor y con «ninguna» sigue la build.
+- `PocionesYCartasV342Test` (caza): que no se venda la elegida y que las líneas salgan en «Mejorar el equipo».
+- Los tiers no cambian (`TiersDeBuildsV298Test`): se miden con los personajes proyectados, sin nada de esto.
+
+## La 1.2.5: las clases y lo que los datos del motor no traen (v1.331, 23-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 23-dic-2026 a las 14:07 UTC (cliente 2.0.0-20261223121648, wiki 8ea49237ed,
+motor contenido 287 sin cambios, código 62d8ee43b7, nota de parche 1.2.5). Hasta la v1.330 las usan los PR abiertos (#22, #25 y #27).
+
+### Qué cambió en el juego (1.2.5)
+
+- **Clases** (contra monstruos): Ataque Doble del Asesino Cruzado con daga, de 25 a 35 de ATQ y de 50 % a 60 % en el nivel 10; el Golpe
+  Sombrío pega el doble; el Lord Caballero gasta 30 % menos de SP con Golpe Expansivo y Espiral Perforante, y Golpe Expansivo espera 0,2 s
+  (era 0,3) y pega en 5×5; Secuencia Frenética espera 0,3 s (era 1); Arrojar Kunai pega 60 % más y no espera (era 0,25 s); Huuma Shuriken no
+  espera (eran 2 s); Arrojar Shuriken pega el doble.
+- **Torre sin Fin**: «Ayudar (sin premio)», otra forma de entrar (`sem-premio`). La nota corrige la 1.1.18: 4 entradas por semana y
+  personaje, 1 de ellas gratis.
+- Aviso en pantalla de carta de MVP (`carta-mvp`), historial del almacén de la Familia, builds de la comunidad en la wiki (`comunidade`) y
+  premios del Pase VIP de la Temporada 1 hasta el 4-ene. En el protocolo, nada de lo que usa la app cambió.
+
+### Qué cambia en la app
+
+- **Lo que `--aplicar` no trae**: los datos del motor son los mismos de la 1.2.4; las esperas, el SP y el Ataque Doble nuevos están en su
+  código. Van a mano:
+  - `AjustesDelJuego.espera`: Secuencia Frenética, Kunai, Huuma y, del Lord Caballero, Golpe Expansivo. También Puñalada por la Espalda, que
+    el motor deja en 0,3 s desde antes y la app contaba en 0,5.
+  - `AjustesDelJuego.sp`: el 70 % para el Lord Caballero en Golpe Expansivo y Espiral Perforante.
+  - `Maestrias`: 6 % de golpe doble y 3,5 de ATQ por nivel para el Asesino Cruzado con daga (estaba escrito en dos lugares; ahora, en uno).
+- El daño de Kunai y Shuriken, la traducción nueva y los tiers de las builds rehechos.
+- La Torre: nada. La app ya cuenta la entrada gratis por semana (v1.293) y solo acepta una confirmación con la entrada `gratis`.
+
+### Lo que queda para Angel
+
+- El Golpe Sombrío (Asesino con el Espíritu de Asesino) no se cuenta, como desde la 1.2.4; tampoco el área de 5×5 de Golpe Expansivo: la app
+  ya lo trata como un golpe de área, sin distinguir el tamaño.
+- Cuando cambia solo el código del motor, `adaptar.py` avisa, pero estos números hay que buscarlos a mano.
+
+### Comprobado
+
+- `ClasesDeLa125V331Test` (núcleo, 4 pruebas), con los números de la nota: el Ataque Doble, el SP, las esperas y el daño del Ninja.
+- El núcleo (1.556 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos.
+
+## La 1.2.6: Estin, y lo que marcaste en Curar no se borra (v1.343, 24-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 24-dic-2026 a las 19:00 UTC (cliente 2.0.0-20261224115506, wiki 7848f748c0,
+motor contenido 288, código 42e298abc4, nota de parche 1.2.6). Va en el mismo PR que la v1.331. Era la v1.340: `main`
+usó de la v1.340 a la v1.342 mientras tanto.
+
+### Qué cambió en el juego (1.2.6)
+
+- **Clases** (contra monstruos): Estin hace a los medianos y grandes el mismo daño que Estun (era casi nada); Estun aturde a los de cualquier
+  tamaño; Esma se puede usar durante 6 s (eran 3); el Canto de Batalla del Paladín alcanza a todo el grupo; la Mina nunca falla.
+- **Bot**: condiciones por habilidad (raza, tamaño y propiedad del monstruo), «Alternar golpe y Curar» para Curar 1 a 3, y la Barrera de
+  Protección y Pneuma en el líder o en quien esté recibiendo los golpes.
+- **EXP y MVP**: el tanque también gana EXP durmiendo; un MVP cuenta para los diez que más daño le hicieron; los eventos pagan entero aunque el
+  monstruo dé poca EXP.
+- **Navidad**: con RO Cash se recupera en el momento un día perdido y se compra un contrato extra. Los 4 días perdidos gratis siguen.
+- Carta Poring Noel, de la Caja de regalo y del Álbum Antiguo de Cartas. En el protocolo, nada de lo que usa la app cambió; los tipos nuevos
+  (`AJUSTE`, `COMPRA`, `TROCA`, `VENDA`) son del Mercado.
+
+### Qué cambia en la app
+
+- **Los datos del motor 288**: Estin, la Carta Poring Noel, la traducción nueva y los tiers de las builds rehechos.
+- **«Alternar golpe y Curar» se queda**: al rehacer los apoyos, la app escribía Curar de nuevo sin esa marca. Ahora la conserva
+  (`ConfigDeRol.conservarEleccion`), como los campos del Sabio desde la v1.303. No la marca sola.
+- Las condiciones por habilidad ya se conservaban: la app edita la configuración sin tocarlas. Queda con su prueba.
+
+### Lo que queda para Angel
+
+- Lo de RO Cash de la Navidad no se usa: la app no gasta RO Cash.
+- El aturdimiento de Estun, la ventana de Esma y el alcance del Canto de Batalla no entran en la cuenta de daño de la app.
+
+### Comprobado
+
+- `LoDeLa126V343Test` (núcleo, 3 pruebas) y la de Estin de `BalanceV206Test`, con su daño nuevo.
+- El núcleo (1.626 pruebas) y la caza en la sesión, todas bien, con los tiers rehechos sobre la v1.337 de `main`.
+- Otra vez con la v1.342 de `main` adentro: núcleo (1.650), caza (31) y app (147), todas bien. Los tiers no cambian.
+
+## Se quedaba viajando: los mapas armados con el terreno de otro (v1.344, 24-dic-2026)
+
+Angel: «El personaje se queda viajando», con el informe de la v1.300: GrinSluner (Cazador, nivel 91) «Viajando» en Carretera Nogg (2), el bot
+apagado y «No llegué a mag_dun02_p en 60 s».
+
+### Qué pasaba
+
+- «Carretera Nogg (2, Profundidades)» (`mag_dun02_p`) es un mapa aparte, con sus monstruos, armado con el terreno de Carretera Nogg (2)
+  (`mag_dun02`). Al entrar, el servidor dice el nombre del terreno, que es el que carga el cliente: «mag_dun02.gat».
+- La app esperaba oír `mag_dun02_p` y nunca lo oía. Estaba ahí, pero para ella el viaje no llegaba: 60 s «viajando» con el bot apagado, y otra
+  vez a viajar. El que la seguía esperaba lo mismo, y de la tienda volvía al otro mapa.
+
+### Cómo queda (`Sesion.anotarMapa` y `confirmarMapa`)
+
+- Si pidió viajar a un mapa que usa el terreno que nombra el servidor, llegó. Con el mismo terreno que antes (un teletransporte adentro del mapa,
+  una reconexión) sigue donde estaba.
+- Lo confirma el catálogo de mapas del servidor, que dice en cuál está con su nombre de verdad (`mapaAtual`). Si no es el que creía, lo corrige y
+  sigue desde ahí: «El juego dice que estoy en mag_dun02, no en mag_dun02_p.». Si tres viajes seguidos terminan en el otro, deja de pedirlo 30 min,
+  como con los mapas que no abren (v1.305).
+- Las casillas para caminar son las del terreno (`mag_dun02_p` no tiene las suyas).
+- Solo entre mapas de caza que se llaman igual y siguen con «_»: las ciudades, las plazas, la Torre y la Guarida de los Jefes III (`gl_chyard_`,
+  que tiene su terreno) se reconocen como siempre.
+
+**Falta verlo en vivo**: que el catálogo diga `mag_dun02_p` cuando está ahí. Si lo llamara por el terreno, la app creería que el viaje la dejó en
+Carretera Nogg (2), cazaría ahí y a la tercera vez no lo pediría por 30 min; no se quedaría viajando.
+
+### Comprobado
+
+`MapaConTerrenoDeOtroV344Test` (núcleo, 9): llega por otro servidor de mapa y por el mismo; el que sigue al líder se queda; la reconexión; abrir la app
+estando en Profundidades; ir de uno al otro en los dos sentidos; el juego la dejó en el otro; las ciudades no se confunden; las casillas. Sin
+el arreglo fallan 8; la que pasa es la de las ciudades.
+
+## Las pociones de velocidad: el juego dice quién puede tomarlas (v1.345, 24-dic-2026)
+
+Angel: «También revisa a fondo lo de las pociones, el monje creo compro la de berserkes y el sacerdote y evoluciones (monje) no pueden usarla,
+también si hay pociónes para moverse más rápido sería de mucha ayuda».
+
+### Lo que se revisó
+
+- **El Monje no compró la Berserk.** En el informe, Draus (Monje, nivel 76) y GrinSluner (Cazador) compraron la Poción para Despertar; SandSliner
+  (Bardo), la de Concentración; MordeSlime (Sacerdote, solo apoyo), ninguna. La ficha de cada una en el juego y la lista del motor dicen lo mismo:
+
+  | Poción | Desde el nivel | No la pueden tomar |
+  |---|---|---|
+  | Concentración (+10 %) | 1 | todas pueden |
+  | Despertar (+15 %) | 40 | Acólito, Sacerdote, Bardo, Bailarina (el Monje sí) |
+  | Berserk (+20 %) | 85 | Acólito, Sacerdote, Monje, Ladrón, Asesino, Arquero, Cazador, Bardo, Bailarina, Sabio, Principiante, Superprincipiante, Ninja |
+
+- **Las de HP y SP** no dependen de la clase, y en el informe las compras salen bien.
+- **Moverse más rápido.** Ninguna tienda del juego vende una poción para eso. Lo que hay: Aumentar AGI, que los cuatro llevan casi siempre (del 90 al
+  97 % del tiempo en el informe); el Emblema Oficial, que sueltan Sohee y Greatest General y la app no usa (en el juego original dura 3 min y no
+  se suma a Aumentar AGI; aquí no se probó); y piezas y cartas de MVP.
+
+### Cómo queda
+
+- **El juego manda.** El menú del bot muestra, de cada poción de velocidad de la mochila, si ese personaje la puede tomar («Não serve: sua classe não
+  usa»). La app ahora lo lee (`consumiveis.buffs`, `EstadoBot.buffs`) y lo dice una vez en el registro: «Velocidad: el juego confirma que puedo tomar la
+  Poción para Despertar.». Si dijera que no, no la compra ni la toma más, vende las que le quedan y elige entre las otras
+  (`PocionesDeVelocidad.SegunElJuego`). Si es por el nivel, hasta que suba.
+- **En el informe**, una línea para cada uno: «Velocidad · Draus: Poción para Despertar (+10 % de EXP por hora, 3.000 z por hora) · lleva 7 · puesta
+  (+15 % de velocidad de ataque) · el juego confirma que la puede tomar».
+- La explicación del interruptor dice quién toma cada una, y que el efecto sigue si muere (nota 1.1.19 del juego; decía que se perdía).
+
+### Comprobado
+
+- `PocionesSegunElJuegoV345Test` (núcleo, 6): el Monje y el Campeón, la de Despertar y nunca la Berserk; el Sacerdote, solo la de Concentración; lo que se
+  lee del juego; la que no puede tomar no se elige; la línea del informe; y en la sesión, que no toma la que el juego dijo que no y sigue con la otra.
+- `PocionesYCartasV342Test` (caza): la que no puede tomar no la compra más, no va por ella y la vende.
+
+## Quién se pone qué: lo que el juego deja solo a las clases trascendidas (v1.346, 24-dic-2026)
+
+Angel, con una captura de GrinSluner (Cazador, nivel 91): «Equipo: me pongo Malla Mejorada — Malla Mejorada [1] (runas: recuperación de SP +54 %
+(Legendaria) · ATQ +1 (Común)): la tienes en la mochila y rinde más que Uniforme del Edén IV; me la pongo (no es de la build)» y, en rojo, «El
+servidor no dejó ponerse el objeto 2390». «Revisa a fondo que no haya conflictos con los objetos que pueden ponerse las clases». Y después: «No sé
+si sea la malla, no dice nombre, salen como numeros».
+
+### Qué pasaba
+
+- **El 2390 es la Malla Mejorada [1], y en el juego es solo para clases trascendidas**: Arquero T., Francotirador, Ministril y Gitana. La tabla de
+  objetos del motor del juego dice de cada pieza qué trabajos la usan (`jobs`: Archer, Hunter, BardDancer) y a quiénes de esos trabajos les toca
+  (`classes`): con «Upper» y nada más, solo a las trascendidas. La app copiaba los trabajos una sola vez, al agregar el objeto, y esa segunda marca no
+  la leía.
+- **Son 90 piezas** (el Ala de Ixion, el Hacha gigante, lo de Valquiria, las Botas de Cuero Negro, lo de Diabolus, lo de Orleans…):
+  - a **65** la app las daba por buenas para la clase normal: se las quería poner (el servidor contesta que no), las contaba entre el equipo de
+    cada mapa y, si su build las pedía, las farmeaba para quien todavía no puede usarlas;
+  - a **25**, que la wiki agregó con los nombres de las trascendidas («Lord_Knight», «Sniper»), **no se las ponía nadie**: la app trata a la
+    trascendida como su clase base (el Francotirador pregunta como Cazador) y «Hunter» no estaba en la lista.
+- **El aviso decía el número** porque se armaba sin mirar los datos del juego.
+- **Insistía**: la misma pieza a los 2 minutos y, tras 3 intentos, cada hora, para siempre.
+- **El asesor de compras usaba otra regla** (el nombre de la clase tal cual en la lista): al Bardo, a la Bailarina, al Superprincipiante, al Maestro de
+  Taekwon y al Vinculador de Almas, que el juego anota «BardDancer», «SuperNovice», «StarGladiator» y «SoulLinker», no les encontraba ninguna pieza.
+- **Las guías que vinieron de la wiki** pedían piezas que su clase no puede ponerse: el Manto para el Hechicero, el Sabio, el Cazador, el Sacerdote y
+  el Monje; la Celada con gemas para el Hechicero y el Sabio; el Yelmo para el Herrero y el Alquimista; la Ropa de Ladrón para el Monje y el Taekwon; el
+  Gladius y el Báculo de Arco para el Superprincipiante… (28 piezas en 19 guías). La revisión del equipo ya las saltaba, pero seguían en la guía: no
+  se vendían «porque la build las pide» y salían entre lo que falta.
+
+### Lo que se revisó
+
+Las 845 piezas de equipo de la app, una por una, contra la tabla de objetos del motor (la del servidor), contra la lista de clases de la wiki del juego
+y contra el archivo con que el cliente arma su filtro «por clase»:
+
+| Qué | Distintas |
+|---|---|
+| Trabajos que la usan | 42 (las listas con nombres de trascendidas) |
+| Solo para trascendidas | 90 sin marcar |
+| Dónde va | 1: el Yelmo de Diabolus ocupa arriba, medio y abajo (estaba solo arriba) |
+| Nivel mínimo, género, encajes, tipo y nivel de arma, ataque, defensa | 0 |
+| Refinable | 2, a propósito (los Sombreros del Edén I y II) |
+
+- Las tres fuentes del juego dicen lo mismo entre sí. Con la regla nueva, lo que la app deja a cada una de las 46 clases es lo que deja el juego: 0
+  diferencias en 666 piezas contra la wiki y en 773 contra el filtro del cliente (antes, 90 contra cada una: las 65 que daba de más y las 25 que no
+  le daba a nadie).
+- Las piezas con género son 44: los instrumentos (Bardo) y los látigos (Bailarina). Ninguna otra.
+- Las builds calculadas con el motor y sus partes trascendidas no pedían nada que su clase no pueda ponerse.
+
+### Cómo queda
+
+- **Los datos.** Cada pieza de `juego.json` lleva, al final de su equipo, a quiénes les toca: 1, solo trascendidas (2, solo normales: hoy el juego no
+  trae ninguna). `herramientas/datos-del-motor.py` lo deja como diga el motor en cada adaptación, junto con los trabajos, el nivel, el género y el
+  lugar, y dice cuántas cambiaron. `herramientas/wiki-oficial.py` agrega los objetos nuevos con los trabajos y esa marca, no con los nombres de las
+  trascendidas.
+- **La regla, una sola** (`DirectorDeEquipo.claseValida`), con la clase que el personaje tiene de verdad (`DirectorDeEquipo.claseDe`): el Cazador no
+  entra en lo de trascendidas y el Francotirador sí. La usan ponerse lo de la mochila, la revisión de la build, lo que rinde más fuera de la build, el
+  plan de compras, la forja, el equipo según el mapa, el farmeo de piezas, el arma de las recompensas, el encaje de cartas y el asesor de compras.
+- **Guardar y vender** (`DirectorDeEquipo.algunaVez`): lo de trascendidas cuenta como «de su clase» para quien va a renacer (la malla del Cazador le
+  servirá de Francotirador) y no para quien no renace (Ninja, Pistolero, Taekwon, Maestro de Taekwon, Vinculador de Almas, Superprincipiante). Las
+  reglas de venta no cambian.
+- **Las guías** se limpian al cargarse (`DirectorDeEquipo.sinLoAjeno`): fuera lo que nadie de su camino podrá ponerse nunca; lo de cuando renazca se
+  queda (el Ala de Ixion del Cazador). Si la pieza de una ranura no le sirve a nadie, pasa a ser su primera alternativa que sí.
+- **El aviso**: «El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas).» Dice el nombre y, si los datos lo saben, el motivo (no
+  es para su clase, pide nivel N); si el servidor contesta que es por el nivel, «(le falta nivel)».
+- **Insiste cada vez menos** (`Sesion.rechazadoAlPonerse`, `esperaTrasRechazos`): las primeras negativas siguen como antes, a los 2 minutos, porque
+  un «no» puede ser pasajero (un estado que no deja cambiarse de equipo). Desde la tercera seguida a la misma pieza espera 1 h, y el doble con cada
+  una más (2 h, 4 h, 8 h, 16 h) hasta una vez al día, en lugar de cada hora para siempre. Se olvida si después se la pone o si cambia de clase.
+- **En Builds**, al abrir una pieza: «SOLO CLASES TRASCENDIDAS».
+- **Los avisos del refinado**, que también salían con números («Refino servidor: #2390 índice 2 +4 · material #985 3/1…»), dicen la pieza y el
+  material por su nombre: «Refino servidor: Malla Mejorada índice 2 +4 · material Elunium 3/1…».
+
+### Comprobado
+
+- **Con el código y los datos de antes** (`main`) las seis comprobaciones fallan: al Cazador de nivel 91 con el Uniforme del Edén IV puesto y la malla
+  con esas runas en la mochila se le propone ponérsela, con el mismo texto de la captura; la malla le «vale» al Cazador; hay listas con nombres de
+  trascendidas; el asesor no le encuentra instrumento al Bardo; el Yelmo de Diabolus va solo arriba; y las guías piden piezas ajenas. Con esta
+  versión pasan.
+- `QuienSePoneQueV346Test` (9): la malla (el Cazador no, el Francotirador sí); la clase con que se decide el equipo y la firma del plan, que no
+  cambia al renacer; ninguna lista con nombres de trascendidas y las 25 que venían así ya tienen quién se las ponga; el Bardo y la Bailarina, cada uno
+  con lo suyo, y el asesor de compras; lo que se guarda para cuando renazca y lo que no guarda el que no renace; el caso de la captura; el texto del
+  aviso; ninguna guía pide lo que nadie de su camino podrá ponerse; la limpieza de una guía.
+- `RechazoAlPonerseV346Test` (8), con la sesión entera y los paquetes del servidor: el aviso con el nombre y el motivo; las dos primeras negativas
+  no frenan el reintento de siempre; desde la tercera, 1 h, 2 h, 4 h… hasta un día, y solo esa pieza; olvidado al ponérsela y al cambiar de clase;
+  «le falta nivel»; la respuesta de antes (0x08d0) y sin los datos del juego (el número, como antes); los avisos del refinado.
+- Las tres herramientas, corridas otra vez sobre la misma copia del juego, dejan `juego.json`, el catálogo, las armas de referencia y los tiers
+  idénticos.
+- **Los tiers de las builds se recalcularon** (`gradle -p nucleo tiersDeBuilds`, 22 minutos). Cambió de verdad una sola build, «Superprincipiante —
+  Mago (INT)»: su guía llevaba el Báculo de Arco, que el Superprincipiante no puede ponerse, y con él se le quitaba la daga de su build oficial del
+  nivel 1 al 40, así que en la medición iba esos niveles a manos vacías. Con la daga, sola baja de 2.268 a 2.256 horas y su etapa del 10 al 48 pasa
+  de B a SSS: ahora es la más rápida de esa etapa. Como los puntos de cada etapa se miden contra la mejor, **la letra de la etapa 10–48 baja en 43
+  builds** sin que ninguna cace distinto («Caballero — AGI», de SSS a A; «Superprincipiante — AGI/STR», de SSS a S). Las etapas 49–79 y 80–99 no
+  cambian. En Sola, En pareja y En grupo cambia una letra: «Pistolero — Gatling Fever» en pareja, de A a B con los mismos 45 puntos. Entre las
+  mejores combinaciones, la primera pareja pasa a ser «Monje — Combo» con «Superprincipiante — Mago» (432,0 h; antes iba segunda con 432,3 h).
+- Núcleo: 1.682 pruebas; caza: 32; app: 147. Todas pasan.
+
+### Lo que queda para Angel
+
+- **Lo de trascendidas que cae antes de renacer.** Sigue las reglas de venta de siempre: con build elegida, lo que no es de la build se vende (salvo lo
+  que guarden «Raros» o «Equipo sin build»). La Malla Mejorada de GrinSluner le rendiría más que el Uniforme del Edén IV cuando sea Francotirador,
+  pero no es de su build: se vende. Si lo pides, la app guarda lo que es solo para trascendidas y le rendiría más al renacer.
+- **La letra de la etapa 10–48 en la Guía de builds** bajó en 43 builds por el reescalado de arriba. Es lo que da la medición con el equipo que cada
+  build puede ponerse; si prefieres que una sola build muy rápida en una etapa no mueva las letras de las demás, se puede medir contra otra referencia.
+- En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y cada vez más espaciado.

@@ -872,6 +872,19 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   medido con el motor (+3 % de EXP por hora o, para quien recibe los golpes, menos riesgo o un 15 % menos de pociones), se lo pone y se
   recuerda para ese mapa: ahí la revisión de la build no se lo quita; en otro mapa vuelve lo de la build. Lo que rinde más en sus mapas
   de siempre se guarda (no se vende ni va al armazém) mientras quepa en el 10 % del peso máximo; la forja no lo refina.
+- ✓ v1.346 · **8.8 Quién se pone qué, como en el juego.** Angel, con la captura de GrinSluner («El servidor no dejó ponerse el objeto
+  2390»): «Revisa a fondo que no haya conflictos con los objetos que pueden ponerse las clases».
+  - Las 90 piezas que el juego deja solo a las clases trascendidas (la Malla Mejorada, el Ala de Ixion, lo de Diabolus) ya no se las
+    pone, compra ni farmea una clase normal, y sí la trascendida. Para guardar y vender cuentan como de su clase si va a renacer (las
+    reglas de venta no cambian).
+  - Las 845 piezas, contra la tabla del motor: trabajos, nivel, género, lugar, encajes, arma, ataque y defensa. Queda como diga el
+    motor en cada adaptación (`datos-del-motor.py`).
+  - Las guías, sin lo que nadie de su clase puede ponerse (el Manto del Hechicero, el Yelmo del Herrero…).
+  - El aviso dice el nombre y el motivo («El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas)»), los del
+    refinado también van con nombres, y si el servidor sigue diciendo que no la app insiste cada vez menos (1 h, 2 h, 4 h… hasta una vez
+    al día; antes, cada hora para siempre).
+  - Para Angel: lo de trascendidas que cae antes de renacer y no es de su build se vende como cualquier otra pieza; se puede guardar
+    lo que le rendiría más al renacer, si lo pide.
 
 ---
 
@@ -953,6 +966,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   - se compran primero las piezas que más suben la EXP por zeny;
   - el Pase de Batalla mide si una misión compensa.
   La ruta al 99 muestra lo que se compra por el camino y las horas con eso.
+  ✓ v1.337 · un refino arriesgado cuesta también lo de recuperar cada nivel que baja (de +8 a +9, 25 veces más), y el del arma da MATQ.
 - ✓ v1.273 · **10.2 La app se adapta sola cuando cambia el juego** (`herramientas/adaptar.py`, `CLAUDE.md` «La sesión
   automática»). Cada 6 h una sesión de Claude mira la copia nueva del cliente. Si cambió algo, pasa los datos, corrige las pruebas,
   adapta la app a las reglas nuevas y deja un PR para que lo apruebes. Nunca publica sola. La primera adaptación: el motor 278 y la
@@ -1028,8 +1042,8 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   6. Dormir en vez de salir cuando Android cierra la app (decisión 16);
   7. la config del bot: las habilidades de área «Solo con 2 o más enemigos», «Guardar SP para los buffs», el nivel de uso, «Solo cuando
      termine el efecto» y «Objetos que quitan estados»;
-  8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad, los hitos del Codex, lo que el
-     servidor ya mide, lo que cuesta de verdad el refino +8 a +10 y los votos (el VIP).
+  8. la Moneda de MVP (decisión 14), los boletos ya pagados (decisión 15), las pociones de velocidad (✓ v1.341 y v1.345), los hitos del Codex, lo que el
+     servidor ya mide, lo que cuesta de verdad el refino +8 a +10 (✓ v1.337) y los votos (el VIP).
 - ✓ v1.294 · **10.14 El pase, las cartas y el equipo de cada grupo** (decisión 11; Angel: «Se supone que la app es para que todo se
   automatice»): la líder de cada uno de tus grupos caza el Pase de Batalla, las cartas del Álbum y las piezas de la build de todas las de su
   grupo, con lo que rinde el grupo entero y las reglas de su grupo (`CazaPorSuCuenta.elegirEnGrupo`). Las que la siguen van con ella,

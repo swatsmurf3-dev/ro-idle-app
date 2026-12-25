@@ -33,13 +33,15 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   python3 herramientas/pesos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz
   ```
   (monstruos con su botín, mapas con su población y su reaparición, «dónde cae» cada objeto, % y factor por clase de cada habilidad,
-  efectos y pesos a `juego.json`; la versión del motor queda en su clave `motor`). `wiki-oficial.py` también pone los nombres como
+  efectos, pesos y, desde la v1.346, quién se pone cada pieza —los trabajos, el nivel, el género, el lugar y si es solo para clases
+  trascendidas— a `juego.json`; la versión del motor queda en su clave `motor`). `wiki-oficial.py` también pone los nombres como
   en el juego en español (objetos, monstruos, mapas, habilidades, tiendas, clases y `nombresHabilidades` para las builds) con
   `i18n/es/catalogo.json.gz`, el de la copia junto a `wiki/` (`herramientas/catalogo_oficial.py` lo usa como el cliente), y deja ese
   catálogo en `nucleo/src/main/resources/roidle/nucleo/catalogo-es.json`: con él el teléfono traduce lo que manda el servidor
   (`CatalogoOficial`). Después, las pruebas que fijan números del balance (y las de los drops: `GuaridaV238Test`,
-  `MaterialesMejoraTest`, las listas de farmeo; y si cambian los nombres, las que los citan: `NombresOficialesV240Test`,
-  `NombresDelJuegoV242Test`, las listas de farmeo; si cambia el catálogo, los casos de `CatalogoOficialV242Test`:
+  `MaterialesMejoraTest`, las listas de farmeo; si cambia quién se pone una pieza, `QuienSePoneQueV346Test`; y si cambian los nombres,
+  las que los citan: `NombresOficialesV240Test`, `NombresDelJuegoV242Test`, las listas de farmeo; si cambia el catálogo, los casos de
+  `CatalogoOficialV242Test`:
   `python3 -I herramientas/casos-del-catalogo.py`). Si cambian los drops citados en las guías calculadas, corregir el % en
   `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
   `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.

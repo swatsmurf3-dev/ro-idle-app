@@ -174,8 +174,9 @@ class Acompanante(val ranura: Int) {
         // Con lo que suma el equipo (y los buffs puestos), como la principal: «STR extra»…
         val ex = roidle.nucleo.Atributos.NOMBRES.map { parametros["$it extra"]?.toInt() ?: 0 }
         val a = roidle.nucleo.Atributos(a0.str + ex[0], a0.agi + ex[1], a0.vit + ex[2], a0.int + ex[3], a0.dex + ex[4], a0.luk + ex[5])
-        val base = roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId))
-            .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados)
+        val base = roidle.nucleo.PocionesDeVelocidad.conLaPuesta(
+            roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId))
+                .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados), estados.keys)
         return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos)
             .conAlbum(album)
     }
@@ -200,13 +201,21 @@ class Acompanante(val ranura: Int) {
         val clave = listOf<Any?>(m, l, System.identityHashCode(config), skills, Registro.calibracion, Registro.versionDeVenta(), System.identityHashCode(Registro.catalogo),
             roidle.nucleo.DropsDelServidor.version, vi?.let { Triple((it.pesoLibre / 500).toInt(), it.segundosPorViaje.toInt(), (it.pesoMax / 500).toInt()) })
         cacheRend?.takeIf { it.first == clave }?.let { return it.second }
-        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
-        val hab = habilidades(datos).filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
-        val r = roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi)
+        val r = simular(m, l, datos, vi)
         cacheRend = clave to r
         return r
     }
+
+    private fun simular(m: String, l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego, vi: roidle.nucleo.Viajes?): roidle.nucleo.Rendimiento? {
+        val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
+        val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
+        val hab = habilidades(datos).filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
+        return roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi)
+    }
+
+    /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad); no se guarda. */
+    fun rendimientoCon(l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? =
+        simular(mapa.ifBlank { return null }, l, datos, Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) })
     fun parametro(n: String): Long? = parametros[n]
 
     /** Las pociones de HP más altas que se le vieron (para saber si de verdad las gasta). */
@@ -300,12 +309,12 @@ class Acompanante(val ranura: Int) {
     /** Por qué guarda [o] (null = lo vende): lo que dice su mochila (v1.265). */
     fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String? = Registro.motivoParaGuardar(o, config, misiones, album,
         Registro.clasesParaVenta(claseId, build), mochila, build, cocinero = Registro.cocinero(nivel, atributos),
-        guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")))
+        guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")), paraEl = Registro.paraEl(nombre))
 
     /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja. */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
         Registro.paraElArmazem(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochilaDe, build, usa, Registro.cocinero(nivel, atributos),
-            Registro.guardadasPorMapa(nombre, mochilaDe, parametro("Peso máximo")))
+            Registro.guardadasPorMapa(nombre, mochilaDe, parametro("Peso máximo")), Registro.paraEl(nombre))
 
     @Volatile var combateObservado: org.json.JSONObject? = null
     val telemetria = roidle.nucleo.TelemetriaCombate()

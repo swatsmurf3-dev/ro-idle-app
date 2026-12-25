@@ -94,19 +94,105 @@ object DirectorDeEquipo {
     /** Consumibles esenciales pueden usar parte de la reserva de equipo, pero nunca todo el saldo. */
     fun reservaOperativa(zeny: Long): Long = zeny.coerceAtLeast(0) / 10
     fun firma(nombre: String, nivel: Int, clase: String?, build: Build?, mapa: String, mochila: List<EnMochila>): String =
-        listOf(nombre, nivel, clase, build?.id, mapa, mochila.filter { it.equipado }.sortedBy { it.indice }
+        listOf(nombre, nivel, clase?.let { Trascendidas.base(it) }, build?.id, mapa, mochila.filter { it.equipado }.sortedBy { it.indice }
             .joinToString(";") { "${it.indice}:${it.itemId}:${it.puesto}:${it.refino}:${it.cartas.joinToString(",")}" }).joinToString("|")
-    fun claseValida(e: DatosDelJuego.Equipo, clase: String?, nivel: Int): Boolean {
-        if (clase == null || e.clases.isEmpty() || e.nivelMinimo > nivel) return false
-        val equivalente = when (clase) {
+
+    /**
+     * La clase con la que se decide el equipo del número [job] del juego (v1.346): la que tiene de verdad, con las trascendidas por su
+     * nombre («Sniper», no «Hunter»). Es la que hay que darle a [claseValida] y a todo lo que decide qué se pone, compra o farmea
+     * ([EquipoDeBuild.revisar], [DeLaMochila.siguiente], [evaluar], [EquipoDelMapa.candidatas]…): con la clase base una trascendida
+     * cuenta como normal, y lo que es solo para trascendidas no entra.
+     */
+    fun claseDe(job: Int?): String? = job?.let { Trascendidas.nombre(it) }
+
+    /**
+     * El trabajo y el género: [clase] (o su clase base, si es trascendida) está entre los trabajos de la pieza. La lista trae los
+     * trabajos como el motor («Hunter», «BardDancer»); si trajera la clase tal cual («Sniper»), también vale. El género solo separa
+     * los instrumentos (Bardo) de los látigos (Bailarina): el juego no tiene otra pieza con género.
+     */
+    private fun deSuTrabajo(e: DatosDelJuego.Equipo, clase: String): Boolean {
+        if (e.clases.isEmpty()) return false
+        val base = Trascendidas.base(clase)
+        val equivalente = when (base) {
             "Bard", "Dancer" -> "BardDancer"
             "Supernovice" -> "SuperNovice"
             "Star_Gladiator" -> "StarGladiator"
             "Soul_Linker" -> "SoulLinker"
-            else -> clase
+            else -> base
         }
-        if (clase !in e.clases && equivalente !in e.clases) return false
-        return e.genero.isEmpty() || (clase == "Bard" && e.genero == "M") || (clase == "Dancer" && e.genero == "F")
+        if (clase !in e.clases && base !in e.clases && equivalente !in e.clases) return false
+        return e.genero.isEmpty() || (base == "Bard" && e.genero == "M") || (base == "Dancer" && e.genero == "F")
+    }
+
+    /**
+     * ¿[clase] se la puede poner ahora, con [nivel]? Como lo decide el servidor: su trabajo, su nivel, el género y, desde la v1.346, si
+     * la pieza es solo para las clases trascendidas (o solo para las normales). [clase] es la que tiene de verdad ([claseDe]); con el
+     * nombre de la clase base cuenta como normal. Antes la app no sabía de esa marca y trataba a la trascendida como su clase base:
+     * a un Cazador le ponía la Malla Mejorada del Francotirador y el servidor contestaba «no dejó ponerse».
+     */
+    fun claseValida(e: DatosDelJuego.Equipo, clase: String?, nivel: Int): Boolean {
+        if (clase == null || e.nivelMinimo > nivel || !deSuTrabajo(e, clase)) return false
+        return if (Trascendidas.es(clase)) !e.soloNormales else !e.soloTrascendidas
+    }
+
+    /**
+     * ¿[clase] se la podrá poner alguna vez? (v1.346) Para guardar, vender y contar lo puesto, no para ponérsela: a cualquier nivel
+     * (el nivel lo alcanza) y contando con que renace. Lo que es solo para trascendidas le sirve a la clase normal cuando renazca
+     * (al renacer el equipo va a la mochila), salvo a las que no tienen trascendida; lo que fuera solo para normales no le sirve
+     * a la que ya renació.
+     */
+    fun algunaVez(e: DatosDelJuego.Equipo, clase: String?): Boolean {
+        if (clase == null || !deSuTrabajo(e, clase)) return false
+        if (Trascendidas.es(clase)) return !e.soloNormales
+        return !e.soloTrascendidas || Trascendidas.renace(clase)
+    }
+
+    /**
+     * [b] sin las piezas que nadie de su camino podrá ponerse nunca (v1.346). Las guías que vinieron de la wiki traían el Manto para
+     * el Hechicero, el Sabio, el Cazador, el Sacerdote y el Monje, la Celada con gemas para el Hechicero y el Sabio, el Yelmo para el
+     * Herrero y el Alquimista, la Ropa de Ladrón para el Monje y el Taekwon, el Gladius para el Superprincipiante… (28 piezas en 19 guías). La
+     * revisión del equipo ya las saltaba (el servidor no deja ponérselas), pero seguían en la guía: salían en su pantalla y entre lo que
+     * falta, y no se vendían «porque la build las pide». Lo que es solo para trascendidas se queda si alguien de su camino renace (el
+     * Ala de Ixion del Cazador: para cuando sea Francotirador). En el equipo completo, si la pieza de una ranura no le sirve a nadie,
+     * pasa a ser su primera alternativa que sí; sin ninguna, la ranura queda libre para lo que rinda más.
+     */
+    fun sinLoAjeno(b: Build, objeto: (Int) -> DatosDelJuego.Objeto?): Build {
+        fun cabe(id: Int): Boolean {
+            val e = objeto(id)?.equipo ?: return true
+            return e.clases.isEmpty() || b.camino.any { algunaVez(e, it) }
+        }
+        val equipo = b.equipo.mapNotNull { f ->
+            if (f.objetos.all(::cabe)) f else f.objetos.filter(::cabe).takeIf { it.isNotEmpty() }?.let { f.copy(objetos = it) }
+        }
+        val completo = b.equipoCompleto.map { f ->
+            if (f.piezas.all { p -> p.todas.all(::cabe) }) f
+            else f.copy(piezas = f.piezas.mapNotNull { p ->
+                val sirven = p.todas.filter(::cabe)
+                if (sirven.isEmpty()) null else p.copy(item = sirven.first(), alternativas = sirven.drop(1))
+            })
+        }
+        return if (equipo == b.equipo && completo == b.equipoCompleto) b else b.copy(equipo = equipo, equipoCompleto = completo)
+    }
+
+    /** Por qué [clase] no se la puede poner con [nivel], para decirlo; null si los datos dicen que sí puede (o no traen sus clases). */
+    fun porQueNo(e: DatosDelJuego.Equipo, clase: String?, nivel: Int): String? = when {
+        clase == null || e.clases.isEmpty() -> null
+        !deSuTrabajo(e, clase) -> "no es para su clase"
+        e.soloTrascendidas && !Trascendidas.es(clase) -> "es solo para clases trascendidas"
+        e.soloNormales && Trascendidas.es(clase) -> "no es para clases trascendidas"
+        e.nivelMinimo > nivel -> "pide nivel ${e.nivelMinimo}"
+        else -> null
+    }
+
+    /**
+     * Lo que se dice cuando el servidor no deja ponerse [itemId] (v1.346): con el nombre de la pieza (antes salía su número: «el objeto
+     * 2390») y, si los datos del juego lo saben, el motivo. [porNivel]: el servidor contestó que es por el nivel (su respuesta 2).
+     */
+    fun avisoDeRechazo(itemId: Int?, datos: DatosDelJuego?, clase: String?, nivel: Int, porNivel: Boolean = false): String {
+        val o = itemId?.let { datos?.objeto(it) }
+        val nombre = o?.nombre?.takeIf { it.isNotBlank() } ?: itemId?.let { "el objeto $it" } ?: "ese objeto"
+        val motivo = o?.equipo?.let { porQueNo(it, clase, nivel) } ?: "le falta nivel".takeIf { porNivel }
+        return "El servidor no dejó ponerse $nombre" + (motivo?.let { " ($it)" } ?: "") + "."
     }
     private val ranuras = setOf(1,2,4,16,32,34,64,256,512)
     /**
@@ -131,7 +217,7 @@ object DirectorDeEquipo {
         copiaMejor(nueva, puesta) || copiaMejor(nueva, puesta, magia = true) || copiaMejor(nueva, puesta, distancia = true)
 
     /**
-     * Lo que vale una copia de una pieza para quien la usa (v1.223): su refino (el ATK que da en un arma, la DEF en lo demás) y sus runas,
+     * Lo que vale una copia de una pieza para quien la usa (v1.223): su refino (el ATK y, v1.337, el MATQ que da en un arma, la DEF en lo demás) y sus runas,
      * con los pesos de [perfil] (los medidos con el motor, [PesosDeRunas]). Con esto se elige qué copia probar; el motor decide después
      * si se la pone (con la pieza entera: base, refino y runas).
      */
@@ -139,7 +225,7 @@ object DirectorDeEquipo {
         val e = datos.objeto(m.itemId)?.equipo
         val refino = when {
             e == null || m.refino <= 0 -> 0.0
-            e.donde and 2 != 0 -> m.refino * Luchador.refinoArma(e.nivel) * perfil.peso("atk")
+            e.donde and 2 != 0 -> m.refino * (Luchador.refinoArma(e.nivel) * perfil.peso("atk") + Luchador.matkPorRefino(e.armaTipo, e.nivel) * perfil.peso("matk"))
             else -> m.refino * 0.7 * perfil.peso("def")
         }
         return refino + Runas.valor(m.runas, perfil)
@@ -241,9 +327,10 @@ object DirectorDeEquipo {
      * atributos ([baseMatk]). Por separado, el bastón de la tienda «ganaba» siempre en el porcentaje y el del Eden nunca se ponía.
      * v1.219: desde el juego 1.0.8 los cajados del Éden y del Valhalla también dan +15 % en vez del fijo (+125 a +195), y con el
      * motor 271 el diccionario, las dagas y la shuriken del Éden no traen ATQ mágico; entre cajados decide la INT (y la DEX).
+     * v1.337: también lo de su [refino], que da tanto MATQ como ATQ (menos en el arco).
      */
-    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int): Double =
-        (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0
+    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int, refino: Int = 0): Double =
+        (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0 + Luchador.matkDeRefinoProm(o?.equipo, refino)
 
     /**
      * El arma de la mochila que rinde igual o más en todo que la puesta (ATK con refino, ATK mágico, atributos, HP, SP…) y más en
@@ -269,7 +356,7 @@ object DirectorDeEquipo {
         // Con las runas de cada copia (v1.185): las de ATK y ATK mágico, sumadas a lo que da el arma; las demás, como un solo valor
         // que puede ganar (y perder hasta una runa chica: casi toda arma que cae trae alguna; si no, el bastón del Eden no se ponía
         // nunca por un HP +20 del que se lleva).
-        fun magia(m: EnMochila?, o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk) + Runas.bono(m?.runas, "matk") +
+        fun magia(m: EnMochila?, o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk, m?.refino ?: 0) + Runas.bono(m?.runas, "matk") +
             Runas.bono(m?.runas, "matk%") * baseMatk.coerceAtLeast(0) / 100.0
         fun atk(m: EnMochila?, o: DatosDelJuego.Objeto) = atkCon(o, m?.refino ?: 0) + Runas.bono(m?.runas, "atk")
         fun runas(m: EnMochila?) = Runas.valor(m?.runas?.filter { it.id !in RUNAS_DEL_ARMA }, magia, yo.aDistancia)
@@ -494,7 +581,8 @@ object DirectorDeEquipo {
         // Lo que la build prepara en la mochila se refina ahí; lo puesto que se va a cambiar, ya no (v1.184).
         val preparacion = EquipoDeBuild.preparacion(revision, datos)
         val primero = if (refinoPorIgual) null else EquipoDeBuild.refinoPrimero(build, yo.nivel, apoyo, datos)
-        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar, primero = primero)
+        val refinos = PlanDeRefino.evaluar(mochila, datos, zeny, reserva, apoyo, preparacion.piezas, preparacion.reemplazar,
+            limite = CartasQuePierden::limite, primero = primero)
         val purificacion = PlanDeRefino.purificar(mochila)
         val notasRefino = refinos.take(3).map { it.texto(datos) }.toMutableList()
         if (purificacion != null) notasRefino += purificacion.texto()
@@ -547,7 +635,7 @@ object DirectorDeEquipo {
         // Con las runas de esa copia (ATK mágico fijo y %, INT): v1.185.
         fun magiaDe(o: DatosDelJuego.Objeto?, m: EnMochila?): Double {
             val base = (yo.matkMin + yo.matkMax) / 2
-            return magiaDeArma(o, base) + Runas.bono(m?.runas, "matk") + Runas.bono(m?.runas, "matk%") * base.coerceAtLeast(0) / 100.0 +
+            return magiaDeArma(o, base, m?.refino ?: 0) + Runas.bono(m?.runas, "matk") + Runas.bono(m?.runas, "matk%") * base.coerceAtLeast(0) / 100.0 +
                 ((o?.bonus?.get("int") ?: 0) + Runas.bono(m?.runas, "int")) * 5
         }
         for (o in opciones) {
@@ -572,7 +660,7 @@ object DirectorDeEquipo {
             // que entra (la de la mochila; la de tienda no trae) se suman.
             val l0 = Proyeccion.conPieza(yo,mochila,o,datos,propia?.runas.orEmpty()) ?: continue
             val ref = propia?.refino ?: 0
-            val l = if (e.donde and 2 != 0) l0.copy(atkRefino = ref * Luchador.refinoArma(e.nivel))
+            val l = if (e.donde and 2 != 0) l0.conRefinoDelArma(0, ref)
                 else l0.copy(defEquipo = l0.defEquipo + (ref * 0.7).toInt())
             // Menos DEF solo si es el arma de dos manos que pide la build (sale el escudo; «VIT compensa») y el riesgo no sube
             // (eso se mira abajo). Antes nunca: un espadachín de build de dos manos no dejaba el escudo nunca.

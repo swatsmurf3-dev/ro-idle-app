@@ -110,6 +110,30 @@ ARMA = {"Espada 1M": "1hSword", "Espada 2M": "2hSword", "Adaga": "Dagger", "Kata
         "Espingarda": "Shotgun", "Metralhadora": "Gatling", "Lança-granadas": "Grenade", "Shuriken Huuma": "Huuma"}
 MASCARA = {"escudo": 32, "meio": 512, "topo": 256, "baixo": 1, "armadura": 16, "calcado": 64, "capa": 4, "acessorio": 136}
 CLASE = {"Supernovice": "SuperNovice", "Bard": "BardDancer", "Dancer": "BardDancer", "Star_Gladiator": "StarGladiator", "Soul_Linker": "SoulLinker"}
+#: Cada clase trascendida y su clase base (como `Trascendidas.BASE` en la app).
+TRASCENDIDAS = {"Novice_High": "Novice", "Swordman_High": "Swordman", "Mage_High": "Mage", "Archer_High": "Archer", "Acolyte_High": "Acolyte",
+                "Merchant_High": "Merchant", "Thief_High": "Thief", "Lord_Knight": "Knight", "High_Priest": "Priest", "High_Wizard": "Wizard",
+                "Whitesmith": "Blacksmith", "Sniper": "Hunter", "Assassin_Cross": "Assassin", "Paladin": "Crusader", "Champion": "Monk",
+                "Professor": "Sage", "Stalker": "Rogue", "Creator": "Alchemist", "Clown": "Bard", "Gypsy": "Dancer"}
+
+
+def quien_la_usa(chaves):
+    """Las clases de un objeto de la wiki (`classesChave`: las normales y las trascendidas, cada una por su nombre) como las guarda la
+    app (v1.346): los trabajos (la clase base de cada una, sin repetir, con los nombres del motor) y la marca de quiénes: [1] si son
+    todas trascendidas (la Malla Mejorada: Archer_High, Sniper, Clown y Gypsy → Archer, Hunter y BardDancer, solo trascendidas), [2] si
+    ninguna lo es y alguna tiene trascendida, y nada si son las dos. Antes iba la lista tal cual y, como la app trata a la trascendida
+    como su clase base, no se la ponía a nadie. datos-del-motor.py lo deja después como diga el motor."""
+    trabajos, trascendida, normal = [], False, False
+    for c in chaves or []:
+        base = TRASCENDIDAS.get(c)
+        if base:
+            trascendida = True
+        elif c in TRASCENDIDAS.values():
+            normal = True
+        t = CLASE.get(base or c, base or c)
+        if t not in trabajos:
+            trabajos.append(t)
+    return trabajos, ([1] if trascendida and not normal else [2] if normal and not trascendida else [])
 
 cambios = []
 
@@ -321,14 +345,15 @@ for iid in sorted(necesarios):
     if not i:
         continue
     equipo = 0
+    trabajos, quienes = quien_la_usa(i.get("classesChave"))
     if i["slotChave"] == "arma":
         equipo = ["Weapon", i.get("nivelArma") or 1, 1 if i.get("refinavel") else 0, i.get("atk") or 0, 0, ARMA.get(i.get("subtipo"), ""),
-                  34 if i.get("duasMaos") else 2, [CLASE.get(c, c) for c in i.get("classesChave") or []], i.get("encaixes") or 0, i.get("nivelMin") or 0,
-                  {"Masculino": "M", "Feminino": "F"}.get(i.get("genero"), "")]
+                  34 if i.get("duasMaos") else 2, trabajos, i.get("encaixes") or 0, i.get("nivelMin") or 0,
+                  {"Masculino": "M", "Feminino": "F"}.get(i.get("genero"), "")] + quienes
     elif i["slotChave"] in MASCARA:
         equipo = ["Armor", 1, 1 if i.get("refinavel") else 0, 0, i.get("def") or 0, "", MASCARA[i["slotChave"]],
-                  [CLASE.get(c, c) for c in i.get("classesChave") or []], i.get("encaixes") or 0, i.get("nivelMin") or 0,
-                  {"Masculino": "M", "Feminino": "F"}.get(i.get("genero"), "")]
+                  trabajos, i.get("encaixes") or 0, i.get("nivelMin") or 0,
+                  {"Masculino": "M", "Feminino": "F"}.get(i.get("genero"), "")] + quienes
     precio = i.get("preco") or {}
     # [id, nombre, nombre en portugués, tipo, dónde cae (lo rehace el Codex del servidor), venta al NPC, equipo, tiendas, compra, peso ×10]
     objetos.append([iid, nombre_oficial(i["nome"]), i["nome"], traducir(i.get("tipo") or ""), [], precio.get("venda") or 0, equipo, [],
@@ -376,6 +401,14 @@ for i in o_itens:
 if recetas:
     juego["culinaria"] = sorted(recetas)
     cambios.append(f"culinaria: {len(recetas)} recetas")
+
+# ── Las cartas que van en el arma (v1.342) ─────────────────────────────────────────────────────
+# Los ids de las cartas que encajan en un arma («encaixaEmChaves» de la wiki): con ellas la app compara con el motor cuál le conviene a cada
+# personaje (CartasDeArma.kt).
+de_arma = sorted(i["id"] for i in o_itens if "arma" in (i.get("encaixaEmChaves") or []))
+if de_arma:
+    juego["cartasDeArma"] = de_arma
+    cambios.append(f"cartasDeArma: {len(de_arma)}")
 
 # ── Las tiendas de NPC (v1.213) ─────────────────────────────────────────────────────────────────
 # Lo que vende cada tienda según la wiki oficial (fontes.lojas de cada objeto: la tienda, su mapa, su casilla y el precio). La

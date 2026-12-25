@@ -35,6 +35,8 @@ class DatosDelJuego(
     val recetas: List<Culinaria.Receta> = emptyList(),
     /** Los conjuntos del juego (v1.229; los «combos» de su motor): con todas sus piezas o cartas puestas suman algo más ([Conjuntos]). */
     val conjuntos: List<Conjunto> = emptyList(),
+    /** Las cartas que encajan en un arma (v1.342; herramientas/wiki-oficial.py, «encaixaEm» de la wiki; [CartasDeArma]). */
+    val cartasDeArma: Set<Int> = emptySet(),
 ) {
     /** Las piezas y cartas que son parte de algún conjunto (para no buscar conjuntos donde no hay). */
     val piezasDeConjuntos: Set<Int> by lazy { conjuntos.flatMap { it.piezas }.toSet() }
@@ -129,6 +131,13 @@ class DatosDelJuego(
         val nivelMinimo: Int = 0,
         /** "M", "F" o "" (ambos). */
         val genero: String = "",
+        /**
+         * Solo para las clases trascendidas (v1.346; en el motor del juego, `classes: ["Upper"]`): la Malla Mejorada, lo de Valquiria, las
+         * piezas de Diabolus… (90). Una clase normal no se la puede poner hasta renacer, aunque su trabajo esté en [clases].
+         */
+        val soloTrascendidas: Boolean = false,
+        /** Al revés: las trascendidas no pueden (`classes` sin «Upper»). El juego no trae ninguna todavía. */
+        val soloNormales: Boolean = false,
     )
 
     /** [spawn]: (monstruo, cuántos) según la wiki. */
@@ -225,7 +234,8 @@ class DatosDelJuego(
                         it.optDouble(2), it.optInt(3) == 1, it.optInt(3) == 2) } }
                 } ?: emptyList()
                 val equipo = o.optJSONArray(6)?.let { e -> Equipo(e.getString(0), e.optInt(1, 1), e.optInt(2) == 1, e.optInt(3), e.optInt(4), e.optString(5),
-                    e.optInt(6), e.optJSONArray(7)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), e.optInt(8), e.optInt(9), e.optString(10)) }
+                    e.optInt(6), e.optJSONArray(7)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(), e.optInt(8), e.optInt(9), e.optString(10),
+                    soloTrascendidas = e.optInt(11) == 1, soloNormales = e.optInt(11) == 2) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
                 val bonus = o.optJSONObject(10)?.let { b -> b.keys().asSequence().associateWith { k -> b.optInt(k) }.filterValues { it != 0 } } ?: emptyMap()
                 objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0), bonus,
@@ -242,8 +252,11 @@ class DatosDelJuego(
             val oficiales = BuildsOficiales.leer(j.optJSONArray("buildsOficiales"))
             val porIdObj = objs.associateBy { it.id }
             // Y las calculadas con el motor del juego (reemplazan a las de su mismo id; las nuevas se agregan): ya traen su equipo.
+            // Sin lo que nadie de su camino puede ponerse (v1.346: el Manto del Hechicero, el Yelmo del Herrero…), antes y después de completarlas.
+            val objetoDe = { id: Int -> porIdObj[id] ?: ArmasReferencia.objetos[id] }
             val conCalculadas = BuildsCalculadas.aplicar(BuildsClases.ampliar(BuildsPistolero.ampliar(builds)), j.optJSONArray("buildsCalculadas"))
-            val completas = BuildsOficiales.completar(conCalculadas, oficiales) { porIdObj[it] ?: ArmasReferencia.objetos[it] }
+                .map { DirectorDeEquipo.sinLoAjeno(it, objetoDe) }
+            val completas = BuildsOficiales.completar(conCalculadas, oficiales, objetoDe).map { DirectorDeEquipo.sinLoAjeno(it, objetoDe) }
             // Y lo que sigue después del renacimiento (v1.239), ya con el equipo de la base, que la parte trascendida hereda.
             // Las habilidades de cada build y de su parte trascendida, con el nombre que les da el juego en español (v1.240).
             val nombresHab = j.optJSONObject("nombresHabilidades")?.let { m -> m.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to m.optString(k) } }
@@ -262,7 +275,8 @@ class DatosDelJuego(
                 clases,
                 j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 Culinaria.leer(j.optJSONArray("culinaria")),
-                Conjuntos.leer(j.optJSONArray("conjuntos")))
+                Conjuntos.leer(j.optJSONArray("conjuntos")),
+                j.optJSONArray("cartasDeArma")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
         }
     }
 }

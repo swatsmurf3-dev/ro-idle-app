@@ -11,7 +11,18 @@ object RefinoServidor {
     const val LISTA = 2722
     const val FICHA = 4051
     data class Material(val id: Long, val chance: Int, val zeny: Long)
-    data class Lista(val indice: Int, val materiales: List<Material>)
+    data class Lista(val indice: Int, val materiales: List<Material>) {
+        /**
+         * Lo que se anota al recibirla (v1.346): la pieza ([itemId], la que está en ese índice de la mochila) y cada material por su
+         * nombre. Antes salían sus números («para índice 5: #985: 2000 z»).
+         */
+        fun texto(itemId: Int?, datos: DatosDelJuego?): String =
+            "Refino: materiales del servidor para ${itemId?.let { nombreDe(it, datos) } ?: "índice $indice"}: " +
+                materiales.joinToString(" · ") { "${nombreDe(it.id.toInt(), datos)}: ${it.zeny} z" }
+    }
+
+    /** El nombre del juego de [id]; sin datos (o si no lo traen), su número. */
+    private fun nombreDe(id: Int, datos: DatosDelJuego?): String = datos?.objeto(id)?.nombre?.takeIf { it.isNotBlank() } ?: "#$id"
     fun lista(p: Fragmento.Paquete): Lista? {
         if (p.id != LISTA || p.datos.size < 7 || (p.datos.size - 7) % 9 != 0) return null
         val r = p.lector(true)
@@ -30,8 +41,9 @@ object RefinoServidor {
     data class Ficha(val indice: Int, val itemId: Int, val refino: Int, val motivo: String,
         val material: Int, val cantidad: Int, val disponibles: Int, val precio: Long,
         val tasa: Int, val pierde: Int?, val retroceso: Int?, val zeny: Long?, val balcao: Boolean, val sinPaso: Boolean = false) {
-        fun texto(): String = if (sinPaso) "Refino servidor: #$itemId índice $indice +$refino · sin paso siguiente · $motivo"
-            else "Refino servidor: #$itemId índice $indice +$refino · material #$material $disponibles/$cantidad · $precio z · tasa ${tasa / 100.0}% · $motivo"
+        /** Lo que se anota al recibirla. Con [datos], la pieza y el material por su nombre (v1.346: antes salían sus números). */
+        fun texto(datos: DatosDelJuego? = null): String = if (sinPaso) "Refino servidor: ${nombreDe(itemId, datos)} índice $indice +$refino · sin paso siguiente · $motivo"
+            else "Refino servidor: ${nombreDe(itemId, datos)} índice $indice +$refino · material ${nombreDe(material, datos)} $disponibles/$cantidad · $precio z · tasa ${tasa / 100.0}% · $motivo"
     }
     fun leer(texto: String): Ficha? = runCatching {
         val o = JSONObject(texto)

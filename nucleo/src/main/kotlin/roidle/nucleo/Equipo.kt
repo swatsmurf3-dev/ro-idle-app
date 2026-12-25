@@ -157,6 +157,27 @@ class TablaDeRefino(
         )
     }
 
+    /** Lo que se espera gastar en subir un nivel ([esperado]): los intentos, el zeny y las unidades del material. */
+    data class Esperado(val intentos: Double, val zeny: Double, val material: Double)
+
+    /**
+     * Lo que se espera gastar en llevar [itemId] ([equipo]) de +[de] a +([de] + 1), contando lo que cuesta volver a subir cada nivel que baja
+     * al fallar (v1.337): K = (c + (1 − p)·b·K anterior) / p, con c lo de un intento, p la probabilidad, b la de bajar un nivel y K anterior lo
+     * mismo del nivel de abajo, desde +0. Con lo que ya dijo el servidor de esa pieza ([RefinoServidor]). Un arma de nivel 4, de +8 a +9: unos
+     * 178 intentos y 5,4 millones de zeny; el intento entre la probabilidad (lo de antes) daba 6 intentos y 212.500 z. null si no se refina más.
+     */
+    fun esperado(equipo: DatosDelJuego.Equipo, itemId: Int, de: Int): Esperado? {
+        var k = Esperado(0.0, 0.0, 0.0)
+        for (n in 0..de) {
+            val p = siguiente(equipo, n)?.let { RefinoServidor.conCostoVisto(itemId, it) } ?: return null
+            val chance = (RefinoServidor.tasaVista(itemId, n)?.div(100.0) ?: p.chancePct).coerceAtMost(100.0) / 100.0
+            if (chance <= 0.0 || p.porIntento <= 0 || p.zeny < 0) return null
+            val baja = (1 - chance) * p.bajaPct / 100.0
+            k = Esperado((1 + baja * k.intentos) / chance, (p.zeny + baja * k.zeny) / chance, (p.porIntento + baja * k.material) / chance)
+        }
+        return k
+    }
+
     companion object {
         fun leer(o: JSONObject?): TablaDeRefino? {
             o ?: return null

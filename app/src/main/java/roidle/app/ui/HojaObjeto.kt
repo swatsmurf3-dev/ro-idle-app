@@ -231,6 +231,7 @@ private fun LimiteAutomatico(f: FilaEquipo, r: RefinoVista, alCambiar: (Int) -> 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Texto("Refina sola hasta", letra(14.5f, 600, c.tinta))
             Texto(if (arriesgado) "Más allá de +${r.seguroHasta} puede bajar de nivel." else "Solo pasos seguros.", letra(12f, 500, if (arriesgado) c.ambar else c.verde))
+            r.avisoCarta?.let { Texto(it, letra(12f, 500, c.ambar)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             BotonPaso("−", limite > minimo) { limite = (limite - 1).coerceAtLeast(minimo); alCambiar(limite) }

@@ -72,8 +72,13 @@ object Maestrias {
     /** Lo que da cada nivel de Maestría en Lanza: 5 montado en el Peco Peco, 4 a pie (motor del juego, `atkPorNivelMontado`). */
     fun lanzaPorNivel(montado: Boolean): Int = if (montado) 5 else 4
 
-    /** Las clases de la rama del Ladrón que con daga suman 2,5 de ATK por nivel de Ataque Doble (motor del juego, `nc`; v1.217). */
-    private val DAGA_DEL_LADRON = setOf("assassin", "assassincross", "rogue", "stalker")
+    /**
+     * Lo que suma con daga cada nivel de Ataque Doble en la rama del Ladrón, en décimas de ATK (motor del juego, `b3`; v1.217). v1.331: el
+     * Asesino Cruzado, 3,5 (juego 1.2.5; antes 2,5 como los demás).
+     */
+    private val DAGA_DEL_LADRON = mapOf("assassin" to 25, "assassincross" to 35, "rogue" to 25, "stalker" to 25)
+    private fun dagaDelLadron(arma: String, nivel: Int, clase: String): Int =
+        if (arma == "Dagger") nivel.coerceIn(0, 10) * (DAGA_DEL_LADRON[AjustesDelJuego.clave(clase)] ?: 0) / 10 else 0
 
     private val CON_HACHA_O_MAZA = setOf("1hAxe", "2hAxe", "Mace", "2hMace")
 
@@ -89,14 +94,13 @@ object Maestrias {
 
     /**
      * El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). Con daga, el Asesino, el Algoz,
-     * el Desordeiro y el Perseguidor suman además 2,5 por nivel de Ataque Doble (sin decimales; motor del juego, v1.217) según su [clase].
+     * el Desordeiro y el Perseguidor suman además 2,5 por nivel de Ataque Doble (3,5 el Asesino Cruzado desde la 1.2.5; sin decimales; motor del juego, v1.217) según su [clase].
      * v1.238: también la Maestría en Hacha, el Estudio de Libros y las Lecciones de Música y de Baile (desde el parche 1.1.13). v1.240:
      * la lanza da 5 por nivel [montado] en el Peco Peco, y sin arma la Velocidad del Taekwon suma 10 por nivel.
      */
     fun atkDeArma(arma: String, niveles: Map<Int, Int>, clase: String = "", montado: Boolean = false): Int {
         fun nv(id: Int) = niveles[id] ?: 0
-        val dagaDelLadron = if (arma == "Dagger" && AjustesDelJuego.clave(clase) in DAGA_DEL_LADRON) nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10 else 0
-        return dagaDelLadron + (if (arma == "1hSword" || arma == "Dagger") 4 * nv(MAESTRIA_ESPADA) else 0) +
+        return dagaDelLadron(arma, nv(ATAQUE_DOBLE), clase) + (if (arma == "1hSword" || arma == "Dagger") 4 * nv(MAESTRIA_ESPADA) else 0) +
             (if (arma == "2hSword") 4 * nv(MAESTRIA_DOS_MANOS) else 0) +
             (if (arma == "1hSpear" || arma == "2hSpear") lanzaPorNivel(montado) * nv(MAESTRIA_LANZA) else 0) +
             (if (arma == "Mace" || arma == "2hMace") 3 * nv(MAESTRIA_MAZA) else 0) +
@@ -160,10 +164,11 @@ object Maestrias {
 
     /**
      * La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). v1.217: el Pícaro y el
-     * Acosador con daga, 7 % por nivel (70 % en el 10; antes 50 % y su golpe salía un 10 % más bajo que en el juego).
+     * Acosador con daga, 7 % por nivel (70 % en el 10; antes 50 % y su golpe salía un 10 % más bajo que en el juego). v1.331: el Asesino
+     * Cruzado, 6 % por nivel (juego 1.2.5; antes 5 %).
      */
     fun dobleDeArma(arma: String, niveles: Map<Int, Int>, clase: String = ""): Double = when (arma) {
-        "Dagger" -> (if (AjustesDelJuego.clave(clase) in DOBLE_DEL_PICARO) 0.07 else 0.05) * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
+        "Dagger" -> (when (AjustesDelJuego.clave(clase)) { in DOBLE_DEL_PICARO -> 0.07; "assassincross" -> 0.06; else -> 0.05 }) * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
         "Revolver" -> 0.05 * (niveles[511] ?: 0).coerceIn(0, 10) // Reacción en Cadena: estimación clásica
         else -> 0.0
     }
@@ -202,8 +207,7 @@ object Maestrias {
         suma(LECCIONES_DANZA, 4, arma == "Whip", nombre(LECCIONES_DANZA))
         suma(CORRER, 10, arma == "Fist", nombre(CORRER))
         suma(PUNO_FIRME, 4, true, nombre(PUNO_FIRME))
-        if (arma == "Dagger" && AjustesDelJuego.clave(yo.clase) in DAGA_DEL_LADRON && nv(ATAQUE_DOBLE) > 0) {
-            val d = nv(ATAQUE_DOBLE).coerceIn(0, 10) * 25 / 10
+        dagaDelLadron(arma, nv(ATAQUE_DOBLE), yo.clase).takeIf { it > 0 }?.let { d ->
             atk += d; notas += "${nombre(ATAQUE_DOBLE)} con daga +$d ATQ"
         }
         if (nv(FLAGELO) > 0) notas += "${nombre(FLAGELO)} Nv ${nv(FLAGELO)} (no muertos y demonios)"
