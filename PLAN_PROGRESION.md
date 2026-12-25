@@ -823,6 +823,15 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     mapas más difíciles, con más EXP: el Monasterio maldito (3), unos 6 millones por hora entre los dos, contra 2,7 a 4,5 del mejor que hoy aguantan según la cuenta.
 
   Detalle en `ESPECIFICACION.md`, sección v1.358.
+- ✓ v1.359 · **Las misiones del pase se hacen, rindan lo que rindan** (pedido del 25-dic: «Arregla este error, así entonces no terminará de hacer las misiones del pase si ni siquiera las inicia»):
+  - ya no se deja un monstruo del pase porque en otro mapa gane más. Con esa regla (menos del 40 % de su mejor mapa) GrinSluner dejaba todas sin empezar ninguna. Mientras las hace sube más lento;
+  - primero la que antes se termina: lo que falta, lo que se mata por hora y a cuántos les cuenta;
+  - solo espera lo que no tiene un mapa seguro o no avanza, y se vuelve a probar;
+  - a quién ignora el bot se decide con la flecha que sirve contra todos los que pelea, no solo contra el de la misión (el Draco se quedaba sin mapa).
+  - Lo de las curas en un grupo sin tanque (v1.358, para decidir) también le quita misiones al pase: con GrinSluner y MordeSlime, 10 de 45 monstruos de su nivel tienen mapa seguro según la cuenta; con las
+    curas, 33.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.359.
 
 ---
 
@@ -960,7 +969,7 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   compra y refina con él (antes, 1 zeny = 10 EXP siempre). Con ese precio:
   - se elige el mapa: solo, en grupo (el promedio de los que pegan) y quien juega por su cuenta;
   - se compran primero las piezas que más suben la EXP por zeny;
-  - el Pase de Batalla mide si una misión compensa.
+  - el Pase de Batalla mide si una misión compensa (hasta la v1.358: desde la v1.359 se hacen todas las que tienen un mapa seguro).
   La ruta al 99 muestra lo que se compra por el camino y las horas con eso.
   ✓ v1.337 · un refino arriesgado cuesta también lo de recuperar cada nivel que baja (de +8 a +9, 25 veces más), y el del arma da MATQ.
 - ✓ v1.273 · **10.2 La app se adapta sola cuando cambia el juego** (`herramientas/adaptar.py`, `CLAUDE.md` «La sesión

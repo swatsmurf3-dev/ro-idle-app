@@ -53,24 +53,30 @@ class PaseDeBatallaTest {
     private fun mision(id: String, mob: Int?, alvo: Int, prog: Int, semanal: Boolean = false, paga: Boolean = true, concluida: Boolean = false) =
         MisionDelPase(id, "x", mob, alvo, prog, concluida, paga, semanal, true, "")
 
-    @Test fun eligeElMonstruoQueMasPersonajesNecesitanYSigueConEl() {
+    /** Lo que elige si en su mapa se matan [porHora] de cada monstruo por hora (100 si no dice). */
+    private fun elige(quienes: Map<String, EstadoDelPase?>, actual: Int? = null, fuera: Set<Int> = emptySet(), porHora: Map<Int, Double> = emptyMap()) =
+        PilotoDelPase.elegir(quienes, actual, fuera, datos) { PilotoDelPase.Mapa("prt_fild08", porHora[it] ?: 100.0, emptyList(), Riesgo.SEGURO) }.elegido?.first
+
+    @Test fun eligeLoQueAntesTerminaMisionesYSigueConEl() {
         val jefe = datos.monstruos.values.first { it.jefe }.id
         val grupo = mapOf(
-            "Rendingo" to estado(mision("a", 1002, 50, 0), mision("b", 1113, 30, 29, semanal = true), mision("c", jefe, 1, 0), mision("d", 1063, 10, 10, concluida = true)),
-            "Acolito" to estado(mision("e", 1113, 40, 0, semanal = true), mision("f", 1049, 20, 0, paga = false)),
+            "Rendingo" to estado(mision("a", 1002, 30, 0), mision("b", 1113, 30, 29), mision("c", jefe, 1, 0), mision("d", 1063, 10, 10, concluida = true)),
+            "Acolito" to estado(mision("e", 1113, 40, 0), mision("f", 1049, 20, 0, paga = false)),
             "Otro" to null,
         )
-        // 1113 lo necesitan dos (aunque sean semanales); el jefe, lo terminado y lo que no suma XP no cuentan.
-        val o = assertNotNull(PilotoDelPase.elegir(grupo, null, emptySet(), datos))
+        // Con 40 de 1113 terminan los dos; con 30 de 1002, uno solo. El jefe, lo terminado y lo que no suma XP no cuentan.
+        val o = assertNotNull(elige(grupo))
         assertEquals(1113, o.mobId); assertEquals(setOf("Rendingo", "Acolito"), o.pendientes.map { it.quien }.toSet()); assertEquals(41, o.faltan)
+        // Si el 1002 se mata el doble de rápido, él primero: 30/200 de hora contra 40/100 para dos.
+        assertEquals(1002, elige(grupo, porHora = mapOf(1002 to 200.0))!!.mobId)
         // Misión por misión: si ya va por 1002, sigue con él mientras alguien lo necesite.
-        assertEquals(1002, PilotoDelPase.elegir(grupo, 1002, emptySet(), datos)!!.mobId)
-        // Descartado (sin mapa seguro): el siguiente.
-        assertEquals(1002, PilotoDelPase.elegir(grupo, null, setOf(1113), datos)!!.mobId)
-        assertNull(PilotoDelPase.elegir(grupo, null, setOf(1113, 1002), datos))
-        // Empate de personajes: primero las diarias, luego lo que menos falta.
-        val empate = mapOf("A" to estado(mision("x", 1063, 100, 0, semanal = true), mision("y", 1008, 100, 0), mision("z", 1010, 5, 0)))
-        assertEquals(1010, PilotoDelPase.elegir(empate, null, emptySet(), datos)!!.mobId)
+        assertEquals(1002, elige(grupo, actual = 1002)!!.mobId)
+        // Descartado: el siguiente.
+        assertEquals(1002, elige(grupo, fuera = setOf(1113))!!.mobId)
+        assertNull(elige(grupo, fuera = setOf(1113, 1002)))
+        // Primero las diarias (se reinician antes que las semanales) y, de ellas, la que menos falta.
+        val solo = mapOf("A" to estado(mision("x", 1063, 3, 0, semanal = true), mision("y", 1008, 100, 0), mision("z", 1010, 5, 0)))
+        assertEquals(1010, elige(solo)!!.mobId)
     }
 
     @Test fun elMapaEsElQueMasLoMataSinRiesgoYAbiertoParaTodos() {

@@ -58,7 +58,7 @@ class CazaPorSuCuentaV274Test {
         val e = CazaPorSuCuenta.elegir("Redingo", 70, d, null, equipo = null, cartas = null, pase = null) { _, _ -> 100.0 to Riesgo.SEGURO }
         assertNull(e.objetivo)
         assertEquals("", e.motivo)
-        assertTrue(e.descartes.isEmpty())
+        assertNull(e.descarte)
     }
 
     @Test fun `sus piezas van primero, solo y con lo que suelta su pieza`() {
@@ -127,7 +127,7 @@ class CazaPorSuCuentaV274Test {
         assertTrue(nada.motivo.startsWith("Cartas: ninguna"), nada.motivo)
     }
 
-    @Test fun `su pase, el monstruo con mapa seguro que compensa, el que no se deja una hora y el que no tiene mapa seguro, seis`() {
+    @Test fun `su pase, el monstruo con mapa seguro, y el que no tiene ninguno se deja seis horas`() {
         // Poring (1002): diaria y le falta poco, va primero. Fabre (1007), después.
         val pase = estado(mision("a", 1002, 20, 15), mision("b", 1007, 50, 0, semanal = true))
         val simple = simple()
@@ -139,33 +139,21 @@ class CazaPorSuCuentaV274Test {
         assertTrue(o.texto.startsWith("Pase: caza Poring en "), o.texto)
         assertTrue(o.texto.endsWith("· 15/20"), o.texto)
         assertTrue(1002 !in o.mapa.ignorar && o.mapa.ignorar.isNotEmpty())
-        assertTrue(e.descartes.isEmpty())
+        assertNull(e.descarte)
 
-        // Cazar Porings vale menos del 40 % de su mejor mapa: se deja una hora y sigue con el Fabre.
-        val noCompensa = CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase,
-            valor = { mapa, i -> if (cazado(mapa, i) == 1002) 30.0 else 80.0 }, valorMejor = 100.0, simular = simple)
-        assertEquals(1007, noCompensa.objetivo?.mob)
-        val dejado = noCompensa.descartes.single()
-        assertEquals(1002, dejado.mob)
-        assertEquals(CazaPorSuCuenta.HORAS_NO_COMPENSA, dejado.horas)
-        assertTrue(dejado.motivo.contains("menos del 40 %"), dejado.motivo)
-        // Al 40 % justo o más, compensa.
-        assertEquals(1002, CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase,
-            valor = { _, _ -> 40.0 }, valorMejor = 100.0, simular = simple).objetivo?.mob)
-        // Sin lo que vale su mejor mapa no se compara.
-        assertEquals(1002, CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase,
-            valor = { _, _ -> 1.0 }, valorMejor = null, simular = simple).objetivo?.mob)
-
-        // Donde hay Porings es peligroso para él: seis horas y el Fabre (si tiene un mapa seguro).
+        // Donde hay Porings es peligroso para él: se deja (seis horas) y el Fabre (si tiene un mapa seguro).
         val sinMapa = CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase, simular = simple(peligrosos = setOf(1002)))
         assertEquals(1007, sinMapa.objetivo?.mob)
-        assertEquals(CazaPorSuCuenta.HORAS_SIN_MAPA, sinMapa.descartes.single { it.mob == 1002 }.horas)
+        assertEquals(CazaPorSuCuenta.Descarte(listOf(1002), "Poring: ningún mapa de su nivel donde lo cace solo sin riesgo"), sinMapa.descarte)
 
-        // Los dos dejados: nada que cazar, y por qué.
+        // Los dos dejados: nada que cazar, y por qué; igual cuando ya los había dejado (v1.359: decía que no le quedaban misiones).
         val ninguno = CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase) { _, _ -> 50.0 to Riesgo.MORTAL }
         assertNull(ninguno.objetivo)
-        assertEquals(setOf(1002, 1007), ninguno.descartes.map { it.mob }.toSet())
-        assertTrue(ninguno.motivo.startsWith("Pase: no le quedan misiones de cazar que le convengan ("), ninguno.motivo)
+        assertEquals(CazaPorSuCuenta.Descarte(listOf(1002, 1007), "Poring y Fabre: ningún mapa de su nivel donde los cace solo sin riesgo"), ninguno.descarte)
+        assertEquals("Pase: lo que le queda por cazar espera (sin un mapa seguro, o no avanzaba): Poring y Fabre.", ninguno.motivo)
+        val despues = CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase, descartados = setOf(1002, 1007), simular = simple)
+        assertNull(despues.objetivo); assertNull(despues.descarte)
+        assertEquals(ninguno.motivo, despues.motivo)
         // Lo ya descartado no se vuelve a mirar; los mapas descartados (murió o no llegó) tampoco.
         assertEquals(1007, CazaPorSuCuenta.elegir("Acolito", 10, d, null, null, null, pase, descartados = setOf(1002), simular = simple).objetivo?.mob)
         val mapaPoring = o.mapa.mapa

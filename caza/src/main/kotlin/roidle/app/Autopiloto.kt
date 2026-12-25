@@ -623,8 +623,6 @@ object Autopiloto {
     val precioZeny: roidle.nucleo.PlanALargoPlazo.Precio? get() = preciosZeny[Registro.nombrePersonaje.lowercase()]
     /** Lo que vale el zeny en EXP para [nombre]; null sin plan. */
     fun precioZenyDe(nombre: String): Double? = preciosZeny[nombre.lowercase()]?.expPorZeny
-    /** Lo que valió el zeny en la última elección de mapa (en grupo, el promedio; null = sin plan, como siempre): lo usa el pase de batalla. */
-    @Volatile var expPorZenyElegido: Double? = null
     @Volatile var acciones: List<Accion> = emptyList()
     /**
      * Lo que dejaste para después con «Ahora no» en Bot (v1.258): la clave de la acción y hasta cuándo no se vuelve a proponer (1 h).
@@ -1314,7 +1312,6 @@ object Autopiloto {
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
         decisionMapa = dm
-        expPorZenyElegido = if (porExp) null else if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP
         // Donde se usan los objetos de EXP (v1.264): el mapa que eligió la EXP (no uno que solo se está probando). La sesión los usa al cazar ahí.
         porQueExp = quiereExp
         mapaMasExp = dm?.takeIf { porExp && !it.explorar }?.mapa

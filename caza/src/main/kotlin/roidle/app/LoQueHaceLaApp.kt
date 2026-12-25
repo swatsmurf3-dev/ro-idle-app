@@ -216,13 +216,14 @@ object LoQueHaceLaApp {
         "(también los de quien juega por su cuenta). Apagado, lo que tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la " +
         "prueba de clase siguen."
 
-    const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes. Con el grupo, junta las de " +
-        "todos los que van juntos y las hace una por una: primero el monstruo que más personajes necesitan; el grupo va al mapa donde " +
-        "más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Quien juega " +
-        "por su cuenta hace las suyas él solo, en el mapa de su nivel donde más rápido lo mata sin riesgo, si le conviene: si ahí gana " +
-        "menos del 40 % de lo que le da su mejor mapa (la EXP y el zeny, a lo que valen en su plan), ese monstruo espera 1 h; sin un mapa " +
-        "donde lo cace solo sin riesgo, o si en 20 min ahí no avanza, 6 h. Al terminar o al apagarlo, los monstruos ignorados vuelven a " +
-        "como estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras caza (como " +
+    const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes, todas las que pueda: ninguna se " +
+        "salta porque en otro mapa ganarían más EXP o zeny (mientras las hacen suben más lento que en su mejor mapa). Van una por una, " +
+        "primero la que antes se termina, en el mapa donde más rápido se mata a ese monstruo sin riesgo, y el bot caza solo a ese; cuando " +
+        "ya no hace falta, sigue con la siguiente. Con el grupo, junta las de todos los que van juntos: cada monstruo le cuenta a todos los " +
+        "que lo necesitan. Quien juega por su cuenta hace las suyas él solo, en los mapas de su nivel. Solo espera el monstruo que no se " +
+        "puede cazar sin riesgo en ningún mapa abierto (se vuelve a mirar al subir de nivel y pasado un rato), el que en 20 min no avanza " +
+        "(6 h) y el que mata al grupo dos veces en una hora (6 h). Al terminar o al apagarlo, los monstruos ignorados vuelven a como " +
+        "estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras caza (como " +
         "«Recoger todos»), esté encendido o no."
 
     const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que les faltan a tus personajes y elige la que más cartas útiles da " +

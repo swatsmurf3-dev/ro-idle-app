@@ -14802,3 +14802,63 @@ como en la v307:
   mide) y elegir otra vez al medirse, una sola vez, en los dos tipos de grupo.
 - Quitando cada regla por separado (11 cambios al revés), siempre falla al menos una de las nuevas.
 - El núcleo (1.818) y la caza (58), enteros. Los tiers de las builds no cambian.
+
+## Las misiones del pase se hacen, rindan lo que rindan (v1.359, 25-dic-2026)
+
+Angel, con una captura de Actividad de las 2:55: «Arregla este error, así entonces no terminará de hacer las misiones del pase si ni siquiera las inicia». En la captura, GrinSluner deja cinco
+misiones de cazar del Pase de Batalla en el mismo minuto, todas por lo mismo: «Pase: dejo Succubus: cazarlo en Geffenia (2) vale 430.342 por hora y su mejor mapa 5.922.883 (menos del 40 %) (1 h);
+sigo con otra cosa.».
+
+### 1. Ninguna se salta porque otro mapa dé más
+
+- **Qué pasaba.** Un monstruo del pase se dejaba una hora si cazarlo valía menos del 40 % de una hora en el mejor mapa. Venía de la v1.192 en el grupo del autopiloto, de la v1.274 en quien juega por
+  su cuenta y de la v1.294 en los grupos que lleva otra de tus cuentas. Buscar a un solo monstruo casi siempre da mucho menos que cazar todo lo de un buen mapa: cuanto mejor era su mapa, menos
+  misiones pasaban. A GrinSluner no le quedaba ninguna, y a la hora las volvía a mirar y a dejar.
+- **Cómo queda.** Esa comparación ya no existe, en ninguno de los tres casos. Se hacen todas las que tienen un mapa seguro, una por una.
+- **Lo que cuesta.** Mientras hace el pase sube más lento que en su mejor mapa. A quien prefieras que solo suba de nivel se le apaga «Misiones del Pase de Batalla» en su ficha.
+- «Farmear el equipo» sigue yendo antes que el pase, y las cartas, después.
+
+### 2. Primero la que antes se termina
+
+- **Qué pasaba.** Iba primero el monstruo que más personajes necesitaban, aunque fuera el más lento de todos.
+- **Cómo queda** (`PilotoDelPase.elegir`). Primero las diarias, que se reinician antes. Entre ellas, la que menos horas cuesta por misión: lo que falta, según lo que se mata por hora en su mejor mapa seguro,
+  repartido entre las misiones que se terminan a la vez (en grupo, cada monstruo le cuenta a todos los que lo necesitan). La lenta va al final, pero va.
+- Empezada una, sigue con ella hasta terminarla.
+
+### 3. Lo que espera, y cuánto
+
+- Solo espera el monstruo que no se puede cazar ahora: sin un mapa seguro o sin que baje lo que falta en 20 minutos.
+- **Quien juega por su cuenta o lleva otro grupo:** 6 horas, como antes. Ahora se vuelve a probar al subir de nivel y cuando cambian los de su grupo. Con dos muertes en una hora o tres viajes sin
+  llegar deja ese mapa, no el monstruo: si hay otro seguro, va ahí.
+- **El grupo del autopiloto:** 6 horas, también tras dos muertes en una hora o tres viajes sin llegar; antes, hasta subir de nivel. Sin un mapa seguro, 15 minutos: puede que en ese momento faltara el
+  Sacerdote.
+- **En Actividad** van juntos y una vez, mientras sean los mismos: «Pase: dejo Succubus y Acidus: ningún mapa de su nivel donde los cace solo sin riesgo (6 h); sigo con otra cosa.».
+- **En su ficha**, cuando no puede cazar ninguna: «Pase: lo que le queda por cazar espera (sin un mapa seguro, o no avanzaba): Succubus.». Antes, a los 15 minutos decía que no le quedaban misiones.
+
+### 4. La flecha para todos los que pelea, no solo para el de la misión
+
+- **Qué pasaba.** Desde la v1.357 a quién ignora el bot se decide con la flecha que llevaría en ese mapa, y se miraba solo la mejor contra el monstruo de la misión: por el Draco, la de Fuego. Con ella
+  GrinSluner no puede con los Aqua Elemental de Raíz de Yggdrasil (1), así que quedaban ignorados. Pero atacan primero y se le juntan: el mapa pasaba a «arriesgado» y la misión no se empezaba.
+- **Cómo queda** (`Ignorados.juzgar`). Si con esa flecha queda alguno peligroso, se mira otra vez con la que llevaría peleando también con los que atacan primero. Si con ella los vence a todos, y también al de
+  la misión, es esa: con la Flecha sagrada puede con todos y no ignora a ninguno.
+- Si la flecha contra todos no le hace nada al de la misión, se queda la de antes: el Geographer de Academia Kiel Hyre es de tierra, y contra los Uzhas llevaría la de Viento.
+- Vale para todo lo que caza a unos y a otros no: el pase, las misiones, las cartas y «Farmear el equipo».
+
+### Lo que queda
+
+- **Las curas en un grupo sin tanque** (lo que la v1.358 dejó para decidir) también le quitan misiones al pase. De los 45 monstruos de nivel 73 a 95 que hay en los mapas abiertos para GrinSluner y
+  MordeSlime, la cuenta le encuentra un mapa seguro a 10; con las curas del Sacerdote contadas (unas 300 HP por segundo), a 33. El teléfono descuenta además el daño que ya midió y encuentra más: los cinco
+  de la captura lo tenían.
+- **Cambiar una misión por otra.** El juego deja cambiar una misión del pase por zeny («Trocar missão»; el precio lo manda el servidor). La app no lo hace. Podría hacerlo con las que no tienen un mapa
+  seguro, con un tope de zeny al día. Queda como propuesta.
+- El PR #25 (v1.324) toca una línea de la regla que se quitó (`paseCaros.clear()`): al unirlo hay que borrarla.
+
+### Comprobado
+
+- `ElPaseSeHaceV359Test` (6 pruebas, en la caza), con lo que lleva puesto GrinSluner: solo, hace las cinco que tienen un mapa seguro (antes, dos); con su Sacerdote, junta las de los dos y vuelve a probar la que
+  solo no podía; al subir de nivel o cambiar quién va con él las vuelve a mirar; si el mapa deja de ser seguro, lo deja y lo dice una vez; y el grupo del autopiloto tampoco las salta. Con el código de la
+  v1.358 fallan las seis.
+- `LaFlechaDeTodosV359Test` (3 pruebas, en el núcleo): el Draco con su mapa seguro. Las otras dos cuidan lo que ya iba bien: el Geographer con la flecha que sí lo hiere, y Geffenia (1), donde la otra flecha
+  llevaría el mapa de arriesgado a mortal.
+- Quitando cada regla por separado (17 cambios al revés), siempre falla al menos una.
+- El núcleo (1.821), la caza (64) y la app (155), enteros. Los tiers y el equipo medido de las builds no cambian.

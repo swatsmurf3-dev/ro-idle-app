@@ -219,8 +219,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         var firmaDeSuObjetivo = ""
         /** Las de su grupo que usan su Goma de Mascar buscando las piezas del grupo (v1.294: las que pegan, en minúsculas). */
         @Volatile var contadosDelGrupo = roidle.nucleo.BonoDeDrop.Contados()
-        /** Los monstruos que deja hasta cuándo (sin mapa seguro para él, no compensa, no avanza o no llegó al mapa). */
+        /** Los monstruos del pase que deja, hasta cuándo (sin mapa seguro para él o no avanza); con otro nivel u otras en su grupo, se olvidan. */
         val objetivosDejados = HashMap<Int, Long>()
+        /** Los que no tenían un mapa seguro la última vez que se anotó (se vuelven a mirar en cada nivel: al registro, solo si cambian). */
+        var sinMapaAnotados = emptySet<Int>()
         /** Si cazando lo de su pase no baja lo que falta (20 min en su mapa sin avance: se deja). */
         val avanceDelPase = roidle.nucleo.CazaPorSuCuenta.Avance()
         /** El viaje a su mapa: qué objetivo, cuándo se pidió y cuántos terminaron sin llegar (a los 3, ese mapa se deja 6 h). */
@@ -1700,6 +1702,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val firma = conQuienesLoSuyo(c).drop(1).joinToString(",") { it.a.ranura.toString() }
         if (firma != c.firmaDeSuObjetivo) {
             c.firmaDeSuObjetivo = firma
+            // Lo que no tenía un mapa seguro para ella sola puede tenerlo con su Sacerdote (v1.359).
+            c.objetivosDejados.clear(); c.sinMapaAnotados = emptySet()
             if (c.objetivo != null) soltarObjetivo(c, if (firma.isEmpty()) "ya no lleva a nadie: lo vuelvo a elegir para ella sola"
                 else "cambiaron las de su grupo: lo vuelvo a elegir para todas") else c.objetivoEn = 0L
         }
@@ -1934,7 +1938,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (!a.independiente || a.mapaFijado != null || c.mapaDelPiloto != null || enSuPruebaSolo(c)) return
         val nombre = { m: String -> Registro.datos.mapas[m]?.nombre ?: m }
         c.opcionesPropias = r.ranking
-        // Cazando lo suyo (v1.274: su equipo, una carta, su pase), su mapa espera; el ranking queda para comparar lo del pase.
+        // Cazando lo suyo (v1.274: su equipo, una carta, su pase), su mapa espera; el ranking queda para lo que cuesta buscar una pieza y por si muere.
         if (c.objetivo != null) return
         c.mapaPorExp = r.mapa?.takeIf { r.porExp }
         val aqui = roidle.nucleo.Lugar.base(c.sesion.mapaConCanal)
@@ -2072,8 +2076,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Y cuando cambia con qué se valoran sus piezas (v1.358): la primera elección va segundos después de conectar y la primera medida, al
         // minuto; hasta la v1.357 lo elegido sin medir («a ninguna de su grupo le falta una pieza…») se quedaba 15 minutos.
         if (!c.calculandoObjetivo && otraMedida(c.valoradas, comoSeValoran(todas))) c.objetivoEn = 0L
-        if (!c.calculandoObjetivo && nivel > 0 && (c.objetivoEn == 0L || nivel != c.objetivoNivel || ahora - c.objetivoEn >= 15 * 60_000L))
+        if (!c.calculandoObjetivo && nivel > 0 && (c.objetivoEn == 0L || nivel != c.objetivoNivel || ahora - c.objetivoEn >= 15 * 60_000L)) {
+            // Al subir de nivel se abren mapas: lo que dejó se vuelve a probar, como en el grupo del autopiloto.
+            if (nivel != c.objetivoNivel) c.objetivosDejados.clear()
             if (enGrupo) pedirObjetivoDelGrupo(c, todas, nivel, ahora) else pedirObjetivo(c, nivel, ahora)
+        }
         return true
     }
 
@@ -2253,11 +2260,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val vetados = c.mapasVetados.filterValues { it > ahora }.keys.toSet()
         val actual = c.objetivo
         val mejores = c.opcionesPropias.take(3)
-        val nombre = a.nombre
         val h = hilo ?: return
         c.calculandoObjetivo = true
         val pedido = Runnable {
-            val r = try { elegirObjetivo(nombre, nivel, solo, evitar, equipo, cartas, pase, actual, dejados, vetados, mejores, paraSuArma) }
+            val r = try { elegirObjetivo(nivel, solo, evitar, equipo, cartas, pase, actual, dejados, vetados, mejores, paraSuArma) }
                 catch (e: Throwable) { ObjetivoElegido(roidle.nucleo.CazaPorSuCuenta.Eleccion(null, "No pude elegir qué cazar (${e.javaClass.simpleName}).")) }
             if (!alHilo(h) { c.calculandoObjetivo = false; if (c in companeros) aplicarObjetivo(c, r) }) c.calculandoObjetivo = false
         }
@@ -2267,41 +2273,38 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /**
      * Lo suyo para quien juega por su cuenta (v1.274, [roidle.nucleo.CazaPorSuCuenta.elegir]), con lo que rinde él solo (sus números, sus
      * habilidades, sus pociones) en los mapas de su nivel, sin los que dejó ([vetados]: murió dos veces en una hora o no llegó), con los
-     * agresivos que vence protegidos. Lo del pase se compara con su mejor mapa ([mejores], los de su última elección de mapa) con la EXP y el
-     * zeny a lo que valen en su plan (v1.272), como el pase de la principal. Corre fuera del hilo de las sesiones: no toca la sesión.
+     * agresivos que vence protegidos. Lo que cuesta buscar una pieza se mide contra su mejor mapa ([mejores], los de su última elección de mapa).
+     * Corre fuera del hilo de las sesiones: no toca la sesión.
      */
-    private fun elegirObjetivo(nombre: String, nivel: Int, yo: roidle.nucleo.CazaEnGrupo.Miembro, evitar: Set<Int>, equipo: roidle.nucleo.CazaPorSuCuenta.Equipo?,
+    private fun elegirObjetivo(nivel: Int, yo: roidle.nucleo.CazaEnGrupo.Miembro, evitar: Set<Int>, equipo: roidle.nucleo.CazaPorSuCuenta.Equipo?,
                                cartas: Set<Int>?, pase: roidle.nucleo.EstadoDelPase?, actual: roidle.nucleo.CazaPorSuCuenta.Objetivo?, dejados: Set<Int>,
                                vetados: Set<String>, mejores: List<String>, paraSuArma: Set<Int>): ObjetivoElegido {
         val d = Registro.datos; val cat = Registro.catalogo; val cal = Registro.calibracion
         val solo = listOf(yo)
         fun rend(m: String, ignorar: Set<Int>) = roidle.nucleo.MotorDeCaza.rendimiento(m, yo.en(m, d, ignorar).yo, d, cat, ignorar,
             yo.pocion ?: roidle.nucleo.Pociones.de(emptyList(), d), cal, null, yo.habilidades, yo.spMax)
-        val epz = Autopiloto.precioZenyDe(nombre)
-        fun valor(m: String, ignorar: Set<Int>): Double? = rend(m, ignorar)?.takeIf { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
-            ?.let { roidle.nucleo.BonoDeExp.valorDelMapa(it.zenyHora, it.expHora, 0.0, 0.0, false, epz) }
         // Su mejor mapa: los de su última elección de mapa o, si todavía no eligió (recién conectado), los de su nivel.
         val dondeComparar = mejores.ifEmpty {
             roidle.nucleo.PlanificadorDeRuta.mapasPara(nivel, d, cat).filter { Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, nivel, d, cat) }
         }
             .filter { it !in vetados }
-        val valorMejor = dondeComparar.mapNotNull { valor(it, evitar) }.maxOrNull()
         // La EXP que deja de ganar mientras busca una pieza (v1.357).
         val expMejor = if (equipo == null) null else roidle.nucleo.PlanDeFarmeo.expDelMejorMapa(dondeComparar, solo, d, cat, false, cal, evitar)
-        val juicios = ArrayList<Pair<String, roidle.nucleo.Ignorados.Juicio>>()
+        // Lo decidido con los ignorados en cada mapa y para cada monstruo (dos del pase pueden vivir en el mismo).
+        val juicios = ArrayList<Triple<String, Set<Int>, roidle.nucleo.Ignorados.Juicio>>()
         val e = roidle.nucleo.CazaPorSuCuenta.elegir(yo.nombre, nivel, d, cat, equipo, cartas, pase, actual, dejados, vetados, cal,
-            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, solo, d).also { synchronized(juicios) { juicios += m to it } }.ignorar.toSet() },
-            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, deArma = { paraSuArma }, expMejor = expMejor) { m, ignorar ->
+            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, solo, d).also { synchronized(juicios) { juicios += Triple(m, l, it) } }.ignorar.toSet() },
+            deArma = { paraSuArma }, expMejor = expMejor) { m, ignorar ->
                 rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
         val o = e.objetivo
-        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
+        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, ignoraba, j) -> m == x.mapa.mapa && x.mob !in ignoraba && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.third } }
         return ObjetivoElegido(e, juicio, integrantes = listOfNotNull(equipo?.integrante))
     }
 
     /** Lo del grupo que lleva una de tus cuentas para elegir qué caza (v1.294), leído en el hilo de las sesiones. */
     private class ParaLoDelGrupo(val nivelMin: Int, val miembros: List<roidle.nucleo.CazaEnGrupo.Miembro>, val equipo: roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo?,
                                  val cartas: Map<String, Set<Int>>, val pases: Map<String, roidle.nucleo.EstadoDelPase?>, val expRepartida: Boolean,
-                                 val expPorZeny: Double?, val evitar: Set<Int>,
+                                 val evitar: Set<Int>,
                                  /** Las cartas que cada una busca para su arma (v1.342). */
                                  val paraSuArma: Map<String, Set<Int>>)
 
@@ -2342,8 +2345,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Su mejor mapa: los de la última elección del mapa del grupo, con lo que ignora ella (lo que ignora su grupo).
         val mejores = c.opcionesPropias.take(3)
         val evitar = (a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) } ?: a.config?.let { EditarConfig.evitadosDe(it) }.orEmpty()).toSet()
-        val g = ParaLoDelGrupo(todas.minOf { it.a.nivel?.toInt() ?: 0 }, miembros, equipo, cartas, pases, reglas?.expRepartida ?: true,
-            todas.mapNotNull { Autopiloto.precioZenyDe(it.a.nombre) }.takeIf { it.isNotEmpty() }?.average(), evitar,
+        val g = ParaLoDelGrupo(todas.minOf { it.a.nivel?.toInt() ?: 0 }, miembros, equipo, cartas, pases, reglas?.expRepartida ?: true, evitar,
             todas.associate { it.a.quien() to quiereParaSuArma(it.a.nombre, it.a.mochila) })
         val firma = c.firmaDeSuObjetivo
         val contados = roidle.nucleo.BonoDeDrop.contados(integrantes)
@@ -2360,35 +2362,33 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /**
      * Lo del grupo que lleva una de tus cuentas (v1.294, [roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo]), con lo que rinde el grupo entero
      * ([roidle.nucleo.CazaEnGrupo]: sus papeles, los buffs que se dan y la regla de EXP de su grupo) en los mapas que le abren a la de menos
-     * nivel, sin los que dejó ([vetados]), con los agresivos que el grupo vence protegidos. Lo del pase se compara con su mejor mapa
-     * ([mejores]), con la EXP de todas y el zeny a lo que valen en sus planes. Corre fuera del hilo de las sesiones: no toca la sesión.
+     * nivel, sin los que dejó ([vetados]), con los agresivos que el grupo vence protegidos. Lo que cuesta buscar una pieza se mide contra su
+     * mejor mapa ([mejores]). Corre fuera del hilo de las sesiones: no toca la sesión.
      */
     private fun elegirObjetivoDelGrupo(g: ParaLoDelGrupo, actual: roidle.nucleo.CazaPorSuCuenta.Objetivo?, dejados: Set<Int>, vetados: Set<String>,
                                        mejores: List<String>, firma: String, contados: roidle.nucleo.BonoDeDrop.Contados, quienes: List<roidle.nucleo.PlanDeFarmeo.Integrante>): ObjetivoElegido {
         val d = Registro.datos; val cat = Registro.catalogo; val cal = Registro.calibracion
         fun rend(m: String, ignorar: Set<Int>) = roidle.nucleo.CazaEnGrupo.rendimiento(m, g.miembros, d, cat, g.expRepartida, cal, ignorar)
-        fun valor(m: String, ignorar: Set<Int>): Double? = rend(m, ignorar)?.takeIf { it.riesgo.orden <= roidle.nucleo.Riesgo.POCIONES.orden }
-            ?.let { roidle.nucleo.BonoDeExp.valorDelMapa(it.zenyHoraGrupo, it.expHora.values.sum(), 0.0, 0.0, false, g.expPorZeny) }
         // Su mejor mapa: los de la última elección del mapa del grupo o, si todavía no eligió, los que le abren a la de menos nivel.
         val dondeComparar = mejores.ifEmpty {
             roidle.nucleo.PlanificadorDeRuta.mapasPara(g.nivelMin, d, cat).filter { Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, g.nivelMin, d, cat) }
         }
             .filter { it !in vetados }
-        val valorMejor = dondeComparar.mapNotNull { valor(it, g.evitar) }.maxOrNull()
         // La EXP que deja de ganar el grupo mientras busca una pieza (v1.357).
         val expMejor = if (g.equipo == null) null else roidle.nucleo.PlanDeFarmeo.expDelMejorMapa(dondeComparar, g.miembros, d, cat, g.expRepartida, cal, g.evitar)
-        val juicios = ArrayList<Pair<String, roidle.nucleo.Ignorados.Juicio>>()
+        // Lo decidido con los ignorados en cada mapa y para cada monstruo (dos del pase pueden vivir en el mismo).
+        val juicios = ArrayList<Triple<String, Set<Int>, roidle.nucleo.Ignorados.Juicio>>()
         val e = roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo(g.nivelMin, d, cat, g.equipo, g.cartas, g.pases, g.expRepartida, actual, dejados, vetados, cal,
-            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, g.miembros, d).also { synchronized(juicios) { juicios += m to it } }.ignorar.toSet() },
-            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, deArma = { g.paraSuArma[it].orEmpty() }, expMejor = expMejor) { m, ignorar ->
+            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, g.miembros, d).also { synchronized(juicios) { juicios += Triple(m, l, it) } }.ignorar.toSet() },
+            deArma = { g.paraSuArma[it].orEmpty() }, expMejor = expMejor) { m, ignorar ->
                 rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
         val o = e.objetivo
-        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
+        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, ignoraba, j) -> m == x.mapa.mapa && x.mob !in ignoraba && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.third } }
         return ObjetivoElegido(e, juicio, firma, contados, quienes)
     }
 
     /**
-     * Lo elegido por [elegirObjetivo] para [c] (en el hilo de las sesiones): lo que se dejó (al registro, una vez por monstruo mientras dure),
+     * Lo elegido por [elegirObjetivo] para [c] (en el hilo de las sesiones): lo que se dejó (al registro, junto y una vez por cambio),
      * lo nuevo que caza (al registro, con lo decidido con los ignorados) o, sin nada, por qué (en su ficha y una vez por cambio al registro).
      */
     private fun aplicarObjetivo(c: Companero, r: ObjetivoElegido) {
@@ -2398,10 +2398,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (r.firma != c.firmaDeSuObjetivo) { c.objetivoEn = 0L; return }
         val conGrupo = r.firma.isNotEmpty()
         val ahora = System.currentTimeMillis()
-        for (x in r.e.descartes) {
-            val nuevo = (c.objetivosDejados[x.mob] ?: 0L) <= ahora
-            dejarMonstruo(c, x.mob, x.horas)
-            if (nuevo) Registro.anotar("[${a.quien()}] Pase: dejo ${x.motivo} (${if (x.horas >= 2) "${x.horas.toInt()} h" else "1 h"}); sigo con otra cosa.")
+        r.e.descarte?.let { x ->
+            val horas = roidle.nucleo.CazaPorSuCuenta.HORAS_SIN_MAPA
+            x.mobs.forEach { dejarMonstruo(c, it, horas) }
+            if (x.mobs.toSet() != c.sinMapaAnotados) {
+                c.sinMapaAnotados = x.mobs.toSet()
+                Registro.anotar("[${a.quien()}] Pase: dejo ${x.motivo} (${horas.toInt()} h); sigo con otra cosa.")
+            }
         }
         val o = r.e.objetivo
         val antes = c.objetivo
@@ -2413,7 +2416,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             if (antes != null) {
                 val objetivoEn = c.objetivoEn
-                soltarObjetivo(c, "ya no le conviene")
+                // Lo del pase que se quedó sin un mapa seguro ya está dicho arriba.
+                soltarObjetivo(c, "ya no le conviene".takeUnless { antes.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE && antes.mob in c.sinMapaAnotados })
                 c.objetivoEn = objetivoEn
             }
             return
@@ -3759,8 +3763,18 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var paseMapaDe: Triple<Int, Int, String>? = null
     /** Quiénes necesitan el monstruo que caza el pase (como los nombra el pase); null = todavía no se sabe. */
     @Volatile private var paseQuienes: Set<String>? = null
-    /** Monstruos que no se pueden cazar ahora (sin mapa seguro y abierto para todos), con el motivo. */
-    private val paseDescartados = LinkedHashMap<Int, String>()
+    /**
+     * Los monstruos (del pase o de una carta) que el grupo no caza ahora: por qué y hasta cuándo (v1.359; antes, hasta subir de nivel). Sin un
+     * mapa seguro, [SIN_MAPA_MS]: puede que en ese momento faltara alguien (sin el Sacerdote casi ninguno lo es). Si murieron dos veces en una
+     * hora, no llegaron o no avanzaba, lo mismo que quien juega por su cuenta ([roidle.nucleo.CazaPorSuCuenta.HORAS_SIN_MAPA]).
+     */
+    private val paseDescartados = LinkedHashMap<Int, Espera>()
+    private class Espera(val motivo: String, val hasta: Long)
+    private fun dejarDelPase(mob: Int, motivo: String) {
+        paseDescartados[mob] = Espera(motivo, System.currentTimeMillis() + (roidle.nucleo.CazaPorSuCuenta.HORAS_SIN_MAPA * 3_600_000L).toLong())
+    }
+    /** Los que no tenían un mapa seguro la última vez que se anotó (al registro, solo si cambian: se vuelven a mirar cada [SIN_MAPA_MS]). */
+    private var paseSinMapaAnotados = emptySet<Int>()
     /** Viajes al mapa del objetivo del pase o de las cartas que terminaron sin llegar («mob|mapa» → cuántos; v1.200). */
     private val paseViajesSinLlegar = HashMap<String, Int>()
     private var paseNivelDescartes = 0
@@ -4232,13 +4246,6 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var paseAvanceFaltan = Int.MAX_VALUE
     private var paseSinAvanceMs = 0L
     private var paseUltimoTic = 0L
-    /**
-     * Monstruos del pase que se dejan un rato porque cazarlos cuesta demasiada EXP (v1.192): el pase da su propia XP, pero si en su mapa el
-     * grupo gana menos de [PASE_EXP_MINIMA] de lo que ganaría en el mejor mapa del autopiloto, se deja 1 h y sigue con otra misión.
-     */
-    private val paseCaros = HashMap<Int, Long>()
-    private var paseCostoRevisado = 0L
-    private fun paseApartados(): Set<Int> { val ahora = System.currentTimeMillis(); paseCaros.values.removeAll { it <= ahora }; return paseDescartados.keys + paseCaros.keys }
 
     private fun paseOrden(clave: String, espera: Long, f: () -> Unit) {
         val ahora = System.currentTimeMillis()
@@ -4347,7 +4354,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
     /**
      * El piloto del pase: junta las misiones de matar de la principal y de los acompañantes que cazan con ella, elige
-     * un monstruo (el que más personajes necesitan; se sigue con él hasta que nadie lo necesite), lleva al grupo al mapa
+     * un monstruo (el que antes termina misiones; se sigue con él hasta que nadie lo necesite), lleva al grupo al mapa
      * donde más rápido lo matan sin riesgo y el bot caza solo a ese (los acompañantes copian los ignorados de la principal).
      * También el farmeo del equipo y el de cartas, en este orden (v1.277): el equipo, el pase y, aparte de las
      * misiones, las cartas (cuando ni el pase ni el piloto de misiones tienen nada que cazar).
@@ -4388,6 +4395,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // descartado sigue descartado (antes se borraba también, y un monstruo dejado por 2 muertes se volvía a probar).
         if (nivelMin > paseNivelDescartes) paseDescartados.clear()
         paseNivelDescartes = nivelMin
+        val ahora = System.currentTimeMillis()
+        paseDescartados.values.removeAll { it.hasta <= ahora }
         // La salida a farmear el equipo, primero; mientras dura (sin límite de tiempo desde la v1.352), el pase y las cartas esperan.
         if (conEquipo && farmearEquipo(s, comps, yo, nivelMin)) return
         if (!conPase && !conCartas) { if (paseEnCurso || Registro.paseObjetivo != null || evitadosAntesDelPase() != null) terminarPase(s, null); return }
@@ -4450,9 +4459,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * Las misiones de cazar del Pase de Batalla, en [pasear] (v1.277: antes que las cartas): elige el monstruo que más personajes necesitan y
-     * el mapa donde más rápido lo matan sin riesgo, y lo caza. Null si caza (o si dejó un monstruo y elige otro en la vuelta siguiente); si no
-     * hay nada del pase que cazar, el porqué ([PIDIENDO_PASE] mientras no llega su estado).
+     * Las misiones de cazar del Pase de Batalla, en [pasear] (v1.277: antes que las cartas): elige el monstruo que antes termina misiones y el
+     * mapa donde más rápido lo matan sin riesgo ([roidle.nucleo.PilotoDelPase.elegir]), y lo caza, rinda lo que rinda ahí (v1.359: desde la
+     * v1.192 dejaba 1 h el que daba menos del 40 % del mejor mapa). Null si caza (o si dejó un monstruo y elige otro en la vuelta siguiente);
+     * si no hay nada del pase que cazar, el porqué ([PIDIENDO_PASE] mientras no llega su estado).
      */
     private fun cazarElPase(s: Sesion, comps: List<Companero>, yo: roidle.nucleo.Luchador, nivelMin: Int): String? {
         val d = Registro.datos
@@ -4462,80 +4472,54 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         comps.forEach { if (haceSolo("pase", it.a.nombre)) porPersonaje[it.a.quien()] = it.a.pase }
         if (porPersonaje.isEmpty()) return "Nadie del grupo hace las misiones del pase (apagadas en su ficha)."
         if (porPersonaje.values.all { it == null }) return PIDIENDO_PASE
-        var obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseApartados(), d)
+        val ahoraP = System.currentTimeMillis()
         // Quiénes cazan: si uno se va a su praça (de a uno, durante el pase), el mapa se recalcula para los que quedan (sin el tanque
         // puede convenir otro) y al volver, con él.
         val firmaGrupo = comps.map { it.a.ranura }.sorted().joinToString(",")
-        while (obj != null) {
-            if (obj.mobId != paseMob) { paseMob = obj.mobId; paseMapa = null }
-            if (paseMapa != null && paseMapaDe == Triple(obj.mobId, nivelMin, firmaGrupo)) break
-            val grupo = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
-            // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata para que no se junten.
-            val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
-            val m = roidle.nucleo.PilotoDelPase.mapaPara(obj.mobId, nivelMin, d, Registro.catalogo,
-                proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false).also { juicios[mapa] = it }.ignorar.toSet() }) { mapa, ignorar ->
-                if (grupo != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
+        val grupo by lazy { if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null }
+        // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata para que no se junten.
+        val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
+        val e = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d) { mob ->
+            paseMapa?.takeIf { paseMapaDe == Triple(mob, nivelMin, firmaGrupo) } ?: roidle.nucleo.PilotoDelPase.mapaPara(mob, nivelMin, d, Registro.catalogo,
+                proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false).also { juicios["$mob|$mapa"] = it }.ignorar.toSet() }) { mapa, ignorar ->
+                val g = grupo
+                if (g != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, g, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
                 else roidle.nucleo.MotorDeCaza.rendimiento(mapa, Registro.enElMapa(yo, mapa, ignorar), d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.abatesHora to it.riesgo }
             }
-            if (m != null) {
-                juicios[m.mapa]?.let { Autopiloto.anotarIgnorados(null, m.mapa, it) }
-                paseMapa = m; paseMapaDe = Triple(obj.mobId, nivelMin, firmaGrupo); break
+        }
+        if (e.sinMapa.isNotEmpty()) {
+            val motivo = roidle.nucleo.PilotoDelPase.textoSinMapa(e.sinMapa, d) { lo ->
+                "ningún mapa abierto para nivel $nivelMin donde ${if (grupo != null) "el grupo $lo cace" else "$lo caces"} sin riesgo"
             }
-            val motivo = "${d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"}: ningún mapa abierto para nivel $nivelMin donde ${if (grupo != null) "el grupo lo cace" else "lo caces"} sin riesgo"
-            paseDescartados[obj.mobId] = motivo
-            Registro.anotar("Pase: $motivo; sigo con otra misión.")
-            paseMob = null; paseMapa = null
-            obj = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, null, paseApartados(), d)
+            e.sinMapa.forEach { paseDescartados[it] = Espera(motivo, ahoraP + SIN_MAPA_MS) }
+            if (e.sinMapa.toSet() != paseSinMapaAnotados) { paseSinMapaAnotados = e.sinMapa.toSet(); Registro.anotar("Pase: $motivo; sigo con otra misión.") }
+            if (paseMob in e.sinMapa) { paseMob = null; paseMapa = null; paseMapaDe = null }
         }
-        if (obj == null) {
-            val faltanOtras = paseDescartados.values.joinToString("; ")
-            return "No quedan misiones de cazar del pase que sumen XP" + (if (faltanOtras.isNotEmpty()) " (sin mapa seguro: $faltanOtras)" else "") + "."
+        val (obj, m) = e.elegido ?: run {
+            val esperan = roidle.nucleo.PilotoDelPase.pendientes(porPersonaje, emptySet(), d).mapNotNull { paseDescartados[it.mision.mobId]?.motivo }.distinct()
+            return if (esperan.isEmpty()) "No quedan misiones de cazar del pase que sumen XP."
+                else "Las misiones de cazar del pase que quedan esperan (${esperan.joinToString("; ")})."
         }
-        val m = paseMapa ?: return null
+        paseMob = obj.mobId; paseMapa = m; paseMapaDe = Triple(obj.mobId, nivelMin, firmaGrupo)
+        juicios["${obj.mobId}|${m.mapa}"]?.let { Autopiloto.anotarIgnorados(null, m.mapa, it) }
         // Sin avance: si cazando en su mapa no baja lo que falta en 20 min (el servidor no lo cuenta, o casi no sale), ese monstruo
         // se deja y sigue con otra misión (o, si no hay, el autopiloto vuelve a elegir mapa). Antes se quedaba ahí para siempre.
-        val ahoraP = System.currentTimeMillis()
         // Cualquier cambio en lo que falta cuenta como un punto de partida nuevo: si baja, avanzó; si sube, volvió alguien con lo suyo
         // pendiente (antes solo contaba si bajaba del mínimo visto: al volver un acompañante parecía que no avanzaba y se dejaba).
         if (obj.mobId != paseAvanceMob || obj.faltan != paseAvanceFaltan) { paseAvanceMob = obj.mobId; paseAvanceFaltan = obj.faltan; paseSinAvanceMs = 0L }
         val enSuMapa = Registro.mapaActual == m.mapa
         if (enSuMapa && paseUltimoTic > 0L) paseSinAvanceMs += minOf(ahoraP - paseUltimoTic, 120_000L).coerceAtLeast(0L)
         paseUltimoTic = if (enSuMapa) ahoraP else 0L
+        val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
+        val mapaNombreP = d.mapas[m.mapa]?.nombre ?: m.mapa
         if (paseSinAvanceMs > 20 * 60_000L) {
-            val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
-            val mapaNombreP = d.mapas[m.mapa]?.nombre ?: m.mapa
-            paseDescartados[obj.mobId] = "$nombreMob: 20 min en $mapaNombreP sin que avance la misión"
-            Registro.anotar("Pase: 20 min cazando $nombreMob en $mapaNombreP sin que avance la misión; lo dejo y sigo con otra.")
+            dejarDelPase(obj.mobId, "$nombreMob: 20 min en $mapaNombreP sin que avance la misión")
+            Registro.anotar("Pase: 20 min cazando $nombreMob en $mapaNombreP sin que avance la misión; lo dejo 6 h y sigo con otra.")
             paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
             return null
         }
-        // ¿Compensa? (v1.192) Cada 10 min: la EXP por hora del grupo en el mapa del pase contra la del mejor mapa del autopiloto. Solo con el
-        // pase (el farmeo de cartas ya elige por cartas por hora).
-        val mejorMapa = Autopiloto.decisionMapa?.opciones?.maxByOrNull { it.esperado }?.mapa
-        if (mejorMapa != null && mejorMapa != m.mapa && ahoraP - paseCostoRevisado >= 10 * 60_000L) {
-            paseCostoRevisado = ahoraP
-            val grupoC = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
-            val evitarFuera = (evitadosAntesDelPase() ?: emptyList()).toSet()
-            // El valor de una hora, como lo mide el autopiloto (v1.193; antes solo la EXP): desde la v1.272, la EXP y el zeny a lo que vale en
-            // el plan a largo plazo con que se eligió el mapa (sin plan, zeny + EXP × 0,1).
-            val epz = Autopiloto.expPorZenyElegido
-            fun valor(z: Double, e: Double) = roidle.nucleo.BonoDeExp.valorDelMapa(z, e, 0.0, 0.0, false, epz)
-            fun expHora(mapa: String, ignorar: Set<Int>): Double? =
-                if (grupoC != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupoC, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { valor(it.zenyHoraGrupo, it.expHora.values.sum()) }
-                else roidle.nucleo.MotorDeCaza.rendimiento(mapa, Registro.enElMapa(yo, mapa, ignorar), d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { valor(it.zenyHora, it.expHora) }
-            val enPase = expHora(m.mapa, m.ignorar.toSet())
-            val fuera = expHora(mejorMapa, evitarFuera)
-            if (enPase != null && fuera != null && fuera > 0 && enPase < fuera * PASE_EXP_MINIMA) {
-                val nombreMob = d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"
-                paseCaros[obj.mobId] = ahoraP + 60 * 60_000L
-                val como = epz?.let { "EXP + zeny × ${"%.2f".format(maxOf(it, roidle.nucleo.PlanALargoPlazo.EXP_POR_ZENY_MIN))}, lo que vale el zeny en tu plan" } ?: "zeny + EXP × 0,1"
-                Registro.anotar("Pase: cazar $nombreMob rinde %,.0f por hora ($como) y en ${d.mapas[mejorMapa]?.nombre ?: mejorMapa} %,.0f (menos del %d %%): lo dejo 1 h y sigo con otra misión.".format(enPase, fuera, (PASE_EXP_MINIMA * 100).toInt()))
-                paseMob = null; paseMapa = null; paseMapaDe = null; paseAvanceMob = -1; paseSinAvanceMs = 0L; paseUltimoTic = 0L
-                return null
-            }
-        }
         val faltanPase = obj.pendientes.joinToString(" · ") { "${it.quien} ${it.mision.progreso}/${it.mision.alvo}" }
-        cazarObjetivo(s, comps, obj.mobId, m, "Pase", "${d.monstruos[obj.mobId]?.nombre ?: "monstruo ${obj.mobId}"} en ${d.mapas[m.mapa]?.nombre ?: m.mapa} · $faltanPase",
+        cazarObjetivo(s, comps, obj.mobId, m, "Pase", "$nombreMob en $mapaNombreP · $faltanPase",
             obj.pendientes.map { it.quien }.toSet(), "van: $faltanPase")
         return null
     }
@@ -4570,8 +4554,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 paseViajesSinLlegar[claveViaje] = n
                 if (n > 3) {
                     paseViajesSinLlegar.remove(claveViaje)
-                    paseDescartados[mob] = "$nombre: no llegué a $mapaNombre (3 viajes)"
-                    Registro.anotar("$etiqueta: pedí 3 veces el viaje a $mapaNombre y no llegué; dejo $nombre y sigo con otro.")
+                    dejarDelPase(mob, "$nombre: no llegué a $mapaNombre (3 viajes)")
+                    Registro.anotar("$etiqueta: pedí 3 veces el viaje a $mapaNombre y no llegué; dejo $nombre 6 h y sigo con otro.")
                     paseMob = null; paseMapa = null; paseMapaDe = null
                     if (etiqueta == "Cartas") cartaActual = null
                     return@paseOrden
@@ -7596,9 +7580,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val nombre = Registro.datos.monstruos[mob]?.nombre ?: "monstruo $mob"
         val mapaNombre = Registro.datos.mapas[mapa]?.nombre ?: mapa
         val murieron = if (quien == null) "moriste" else "el grupo murió (la última, $quien)"
-        paseDescartados[mob] = "$nombre: $murieron $n veces en $mapaNombre"
-        Registro.anotar(if (Registro.objetivoDeCarta) "Cartas: $murieron $n veces en $mapaNombre cazando $nombre; dejo su carta y sigo con otra."
-            else "Pase: $murieron $n veces en $mapaNombre cazando $nombre; lo dejo y sigo con otra misión.")
+        dejarDelPase(mob, "$nombre: $murieron $n veces en $mapaNombre")
+        Registro.anotar(if (Registro.objetivoDeCarta) "Cartas: $murieron $n veces en $mapaNombre cazando $nombre; dejo su carta 6 h y sigo con otra."
+            else "Pase: $murieron $n veces en $mapaNombre cazando $nombre; lo dejo 6 h y sigo con otra misión.")
         paseMob = null; paseMapa = null; paseMapaDe = null
         muertesDirigidas.remove(k)
     }
@@ -8284,7 +8268,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 }
 
-/** El pase cede si en su mapa el grupo gana menos de esta parte de la EXP del mejor mapa (v1.192). */
-private const val PASE_EXP_MINIMA = 0.4
+/** Cada cuánto se vuelven a mirar los monstruos del pase sin un mapa seguro para el grupo de la principal (v1.359). */
+private const val SIN_MAPA_MS = 15 * 60_000L
 /** Lo que dice el piloto del pase mientras no llega el estado del pase (v1.277: las cartas lo esperan hasta 2 min, [Caza.pasear]). */
 private const val PIDIENDO_PASE = "Pidiendo las misiones del pase…"

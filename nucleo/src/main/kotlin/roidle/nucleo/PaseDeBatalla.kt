@@ -139,15 +139,25 @@ class TemporadaDelServidor {
 }
 
 /**
- * Las misiones de cazar del pase, una a la vez con todo el grupo: se elige un monstruo (el que más personajes
- * necesitan), el grupo va al mapa donde más rápido lo matan sin riesgo y caza solo a ese monstruo; cuando nadie lo
- * necesita, sigue con el siguiente.
+ * Las misiones de cazar del pase, una a la vez con todo el grupo: se elige un monstruo (el que antes termina misiones, [elegir]), el grupo
+ * va al mapa donde más rápido lo matan sin riesgo y caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Ninguna se
+ * salta por lo que rinda su mapa (v1.359).
  */
 object PilotoDelPase {
     data class Pendiente(val quien: String, val mision: MisionDelPase)
     data class Objetivo(val mobId: Int, val pendientes: List<Pendiente>) {
         val faltan: Int get() = pendientes.sumOf { it.mision.faltan }
+        /** De la misión diaria de alguno (se reinician antes que las semanales). */
+        val diaria: Boolean get() = pendientes.any { !it.mision.semanal }
+        /**
+         * Lo que cuesta cada misión, en horas, matando [abatesHora] por hora: en grupo cada baja les cuenta a todos los que la necesitan, así
+         * que en lo que tarda la del que más le falta se terminan todas.
+         */
+        fun horasPorMision(abatesHora: Double): Double = pendientes.maxOf { it.mision.faltan } / abatesHora / pendientes.size
     }
+
+    /** Lo que eligió [elegir]: qué cazar y dónde (null = nada ahora) y, de lo que miró, lo que no tiene un mapa seguro ([sinMapa]). */
+    data class Eleccion(val elegido: Pair<Objetivo, Mapa>?, val sinMapa: List<Int> = emptyList())
 
     /** Lo que cuenta: misiones de matar sin terminar que suman XP, sin jefes (el bot no los caza) ni [descartados]. */
     fun pendientes(porPersonaje: Map<String, EstadoDelPase?>, descartados: Set<Int>, datos: DatosDelJuego): List<Pendiente> =
@@ -158,21 +168,35 @@ object PilotoDelPase {
         }
 
     /**
-     * El monstruo a cazar: se sigue con [actual] mientras alguien lo necesite (misión por misión); si no, el que más
-     * personajes necesitan, luego el de alguna diaria (se reinician antes), luego el que menos falta.
+     * El monstruo a cazar y dónde ([mapaDe]: [mapaPara] con los que cazan). Se sigue con [actual] mientras alguien lo necesite (misión por
+     * misión); si no, primero los de alguna diaria (se reinician antes) y, de esos, el que menos horas cuesta por misión: el que más rápido se
+     * mata, menos falta y más personajes necesitan ([Objetivo.horasPorMision]). Así se terminan más en el día.
+     *
+     * Ninguno se salta por lo que rinde: el lento va después. Hasta la v1.358 se dejaba 1 h al que daba menos del 40 % de su mejor mapa, y como
+     * cazar a uno solo casi siempre da menos, quien juega por su cuenta podía dejarlos todos sin empezar ninguno (Angel, 25-dic).
      */
-    fun elegir(porPersonaje: Map<String, EstadoDelPase?>, actual: Int?, descartados: Set<Int>, datos: DatosDelJuego): Objetivo? {
-        val porMob = pendientes(porPersonaje, descartados, datos).groupBy { it.mision.mobId!! }
-        if (porMob.isEmpty()) return null
-        actual?.let { a -> porMob[a]?.let { return Objetivo(a, it) } }
-        val (mob, l) = porMob.entries.sortedWith(compareBy<Map.Entry<Int, List<Pendiente>>>(
-            { e -> -e.value.map { it.quien }.distinct().size },
-            { e -> if (e.value.any { !it.mision.semanal }) 0 else 1 },
-            { e -> e.value.sumOf { it.mision.faltan } },
-            { e -> e.key },
-        )).first().toPair()
-        return Objetivo(mob, l)
+    fun elegir(porPersonaje: Map<String, EstadoDelPase?>, actual: Int?, descartados: Set<Int>, datos: DatosDelJuego, mapaDe: (Int) -> Mapa?): Eleccion {
+        val sinMapa = ArrayList<Int>()
+        fun donde(o: Objetivo): Pair<Objetivo, Mapa>? {
+            val m = mapaDe(o.mobId)
+            if (m == null) sinMapa += o.mobId
+            return m?.let { o to it }
+        }
+        val (elActual, otros) = pendientes(porPersonaje, descartados, datos).groupBy { it.mision.mobId!! }.map { (mob, l) -> Objetivo(mob, l) }
+            .partition { it.mobId == actual }
+        elActual.firstOrNull()?.let { donde(it) }?.let { return Eleccion(it) }
+        return Eleccion(otros.mapNotNull { donde(it) }.minWithOrNull(compareBy<Pair<Objetivo, Mapa>>(
+            { (o, _) -> if (o.diaria) 0 else 1 },
+            { (o, m) -> o.horasPorMision(m.abatesHora) },
+            { (o, _) -> o.mobId },
+        )), sinMapa)
     }
+
+    /** Los de [mobs], que no tienen un mapa seguro, y por qué ([donde], con «lo» o «los»): «Draco y Succubus: ningún mapa… donde los cace…». */
+    fun textoSinMapa(mobs: List<Int>, datos: DatosDelJuego, donde: (lo: String) -> String): String =
+        nombres(mobs, datos) + ": " + donde(if (mobs.size == 1) "lo" else "los")
+
+    fun nombres(mobs: List<Int>, datos: DatosDelJuego): String = Ignorados.enLista(mobs.map { datos.monstruos[it]?.nombre ?: "monstruo $it" })
 
     /** [abatesHora]: los de ese monstruo por hora (sin los demás que el bot mata para defenderse, v1.271). */
     data class Mapa(val mapa: String, val abatesHora: Double, val ignorar: List<Int>, val riesgo: Riesgo)

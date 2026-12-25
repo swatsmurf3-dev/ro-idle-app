@@ -29,13 +29,13 @@ class CazaPorSuCuentaV294Test {
 
     // Arkan: el Poring en una diaria. Bruma: el Fabre en una diaria y el Poring en una semanal.
     private val paseArkan = estado(mision("a1", 1002, 20, 15))
-    private val paseBruma = estado(mision("b1", 1007, 5, 0), mision("b2", 1002, 20, 2, semanal = true))
+    private val paseBruma = estado(mision("b1", 1007, 50, 0), mision("b2", 1002, 20, 2, semanal = true))
 
-    @Test fun `el pase del grupo es el monstruo que mas de ellas necesitan, con quien y cuanto le falta a cada una`() {
-        // Bruma sola iría por el Fabre (las dos le faltan a una sola: primero la diaria).
+    @Test fun `el pase del grupo es el monstruo que antes termina misiones de todas, con quien y cuanto le falta a cada una`() {
+        // Bruma sola iría por el Fabre: primero la diaria, aunque le falte más.
         val sola = CazaPorSuCuenta.elegir("Bruma", 10, d, null, null, null, paseBruma, simular = simple)
         assertEquals(1007, sola.objetivo?.mob, sola.motivo)
-        // Con Arkan en su grupo, el Poring: lo necesitan las dos.
+        // Con Arkan en su grupo, el Poring: con 18 terminan las dos, y el Fabre pide 50 para una.
         val e = CazaPorSuCuenta.elegirEnGrupo(10, d, null, null, null, mapOf("Arkan" to paseArkan, "Bruma" to paseBruma), simular = simple)
         val o = assertNotNull(e.objetivo, e.motivo)
         assertEquals(CazaPorSuCuenta.Tipo.PASE, o.tipo)
@@ -48,7 +48,7 @@ class CazaPorSuCuentaV294Test {
         val unaSola = CazaPorSuCuenta.elegir("Arkan", 10, d, null, null, null, paseArkan, simular = simple).objetivo!!
         assertEquals(unaSola.mapa, o.mapa)
         assertTrue(unaSola.texto.endsWith(" · 15/20"), unaSola.texto)
-        // Mientras le falte a alguna, sigue con el mismo, aunque ya no sea el que más necesitan.
+        // Mientras le falte a alguna, sigue con el mismo, aunque ya no sea el que antes termina.
         val soloBruma = estado(mision("b1", 1007, 5, 0), mision("b2", 1002, 20, 2, semanal = true), mision("b3", 1007, 30, 0))
         val sigue = CazaPorSuCuenta.elegirEnGrupo(10, d, null, null, null, mapOf("Arkan" to estado(), "Bruma" to soloBruma), actual = o, simular = simple)
         assertEquals(1002, sigue.objetivo?.mob)
@@ -58,15 +58,9 @@ class CazaPorSuCuentaV294Test {
         val pases = mapOf("Arkan" to paseArkan, "Bruma" to paseBruma)
         val ninguno = CazaPorSuCuenta.elegirEnGrupo(10, d, null, null, null, pases) { _, _ -> 50.0 to Riesgo.MORTAL }
         assertNull(ninguno.objetivo)
-        assertEquals(setOf(1002, 1007), ninguno.descartes.map { it.mob }.toSet())
-        assertTrue(ninguno.descartes.all { it.motivo.endsWith(": ningún mapa abierto para el nivel 10 donde su grupo lo cace sin riesgo") },
-            ninguno.descartes.joinToString { it.motivo })
-        assertTrue(ninguno.motivo.startsWith("Pase: no les quedan misiones de cazar que les convengan ("), ninguno.motivo)
-        // No compensa (menos del 40 % de su mejor mapa): se deja una hora, como el de una sola.
-        val caro = CazaPorSuCuenta.elegirEnGrupo(10, d, null, null, null, pases, valor = { m, i -> if (cazado(m, i) == 1002) 30.0 else 80.0 },
-            valorMejor = 100.0, simular = simple)
-        assertEquals(1007, caro.objetivo?.mob)
-        assertEquals(CazaPorSuCuenta.HORAS_NO_COMPENSA, caro.descartes.single { it.mob == 1002 }.horas)
+        assertEquals(CazaPorSuCuenta.Descarte(listOf(1002, 1007), "Poring y Fabre: ningún mapa abierto para el nivel 10 donde su grupo los cace sin riesgo"),
+            ninguno.descarte)
+        assertEquals("Pase: lo que les queda por cazar espera (sin un mapa seguro, o no avanzaba): Poring y Fabre.", ninguno.motivo)
         // Sin misiones de cazar que sumen XP en ninguna.
         val hechas = mapOf("Arkan" to estado(mision("a1", 1002, 20, 20)), "Bruma" to estado(mision("b1", 1007, 5, 0, paga = false)))
         assertEquals("Pase: a ninguna de su grupo le quedan misiones de cazar que sumen XP.",
