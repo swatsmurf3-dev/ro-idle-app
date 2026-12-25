@@ -6,19 +6,27 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `e802374` (24-dic-2026, el merge del PR #33). Se revisó en la corrida de las 00:26 del 25-dic: la v1.337, la
-  v1.340 a la v1.346 y la 1.2.5 y la 1.2.6 (v1.331 y v1.343). Dos errores de ahí, de la v1.337 y de la v1.342, se corrigieron en la
-  v1.347; lo dudoso quedó en «Sospechas». Antes, `6fd0f47` (24-dic-2026, el merge del PR #29: la v1.334 y la v1.335), revisado el 24-dic a
-  las 18:26, con su muerte en la Sala de MVP corregida en la v1.339. Antes, `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la
-  1.2.4). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la
-  v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del
-  cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La
-  v1.324 (PR #25) y la v1.326 (PR #27) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 3.
-- **Última corrida:** 25-dic-2026, la de las 00:26 UTC (v1.347), con lo nuevo de `main` y el área 2 (la sesión desde `procesar`). La
-  «Copia del cliente del juego» de las 18:23 del 24-dic arrancó a las 18:59 y trajo la 1.2.6, que ya está en `main` (v1.343). La de las
-  00:23 del 25-dic todavía no había arrancado a las 00:59. El issue #30 («El motor del juego cambió…») sigue abierto, aunque `main` ya
-  va con el motor 288: lo cierra esa copia cuando corra.
+- **`main` revisado hasta:** `b38715f` (25-dic-2026, la v1.351, subida directo a `main`). Se revisó en la corrida de las 06:26 del 25-dic:
+  la v1.348 (PR #34, «Ver en vivo») y la v1.349 a la v1.351. Un error de la v1.348 se corrigió en la v1.356; lo dudoso quedó en
+  «Sospechas». La v1.352 a la v1.355 (`5ec856b`, `dcdcbee`, `722f2ec`, `78dd916` y `f705110`) llegaron mientras tanto: están en la rama
+  sin revisar, para la corrida siguiente. Ahí, mirar `EfectosDeEquipo.kt`: la v1.354 arma lo que mira un guion de efectos con
+  `cartasPuestas`, que en lo forjado es la firma. Y la v1.353: el catálogo en español trae un texto de +100 % de botín por 1 hora, «la
+  misma bonificación que la Bendición de la Fortuna y el Chicle: no se suma con ellas», que no está en el cliente y no dice de qué objeto
+  es; el 9000174 («Bônus de Drop (1 hora)», `Bonus_De_Drop_Da_Live_1h`) da el estado 1921 del cliente, «+15 % de drop. Soma com a Bênção
+  da Fortuna e a Goma de Mascar», como lo tiene la v1.353. Antes, `e802374` (24-dic-2026, el merge del PR #33). Se revisó en la corrida de
+  las 00:26 del 25-dic: la v1.337, la v1.340 a la v1.346 y la 1.2.5 y la 1.2.6 (v1.331 y v1.343). Dos errores de ahí, de la v1.337 y de la
+  v1.342, se corrigieron en la v1.347; lo dudoso quedó en «Sospechas». Antes, `6fd0f47` (24-dic-2026, el merge del PR #29: la v1.334 y la
+  v1.335), revisado el 24-dic a las 18:26, con su muerte en la Sala de MVP corregida en la v1.339. Antes, `525d67f` (23-dic-2026, el merge
+  del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la corrida de las 06:26 del 21-dic, sin
+  regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra `premiosDeAntes` y
+  `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad) contra el motor 287:
+  sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras sesiones y siguen abiertas.
+- **Próxima área de la rotación:** 4.
+- **Última corrida:** 25-dic-2026, la de las 06:26 UTC (v1.356), con lo nuevo de `main` y el área 3 (el protocolo). `main` recibe
+  versiones directo, sin PR (la v1.349 a la v1.355, de otra sesión): la versión de esta corrida cambió dos veces mientras corría (de la
+  v1.352 a la v1.356). La «Copia del cliente del juego» de las 00:23 no arrancó; la de las 06:23 arrancó a las 06:33 y no trajo nada nuevo
+  (sigue la 1.2.6). El issue #30 («El motor del juego cambió…») sigue abierto aunque `main` ya va con el motor 288: lo cierra la copia
+  cuando cambie algo.
 - **La descripción del PR #22** va por unos 48.300 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
   así las siguientes más viejas.
@@ -31,7 +39,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 |---|---|---|---|
 | 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta `procesar`, la línea 2300) | 24-dic-2026 (v1.339) |
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde `procesar`, la línea 2400) | 25-dic-2026 (v1.347) |
-| 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 21-dic-2026 (v1.312) |
+| 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 25-dic-2026 (v1.356) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
@@ -162,6 +170,11 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - Lo forjado no lleva cartas en el informe del equipo ni en el límite del refino por cartas (v1.337).
   - Con el arma final puesta y llena, una copia en la mochila ya no deja del álbum todas las cartas de arma (v1.342).
   - Los tiers, calculados otra vez con la regla de la v1.321 («Ataque Generalizado», solo con escopeta).
+- **v1.356** (25-dic-2026): «Ver en vivo» y el protocolo.
+  - «Ver en vivo» ya no vuelve a entrar al mapa con el personaje en la fila de la Plaza de EXP o con su turno: la reentrada los borraba.
+  - La línea del estado del bot con los 12 estados del juego que salían en portugués («Indo ao armazem»), como los dice en español.
+  - Los bonos de las piezas con guion (v1.354) dicen el daño crítico, el ATQ % y el retraso tras el lanzamiento en español: salían con la
+    clave de los efectos («critDano% +15», la Carta Mafioso).
 
 ## Sospechas (para Angel)
 
@@ -275,6 +288,38 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     arregla sola.
   - Un catálogo con 0 mapas se volvería a pedir cada 30 s (2362), y uno que nunca trae `mapaAtual`, en cada cambio de mapa.
   - `HC_CHARLIST_NOTIFY` se atiende una vez por conexión, y el cliente, cada vez: sin efecto mientras el servidor mande uno solo.
+- **Volver a entrar con «Ver en vivo» pierde lo que se pidió al servidor y no llegó** (`Sesion.reentrar`, que pasa por `falla(…,
+  reintentar = true)`, como un corte; v1.348). La v1.356 hizo que no vuelva a entrar con la fila o el turno de la Plaza de EXP. Quedan:
+  - la ventana de la Torre sin Fin pedida (hasta 60 s): `torrePedidaEn` vuelve a 0 y la revisión de la semana se corre 1 h;
+  - un pedido del Álbum en camino: la respuesta se pierde y la app anota «no contestó» a los 2 min;
+  - `noReentrarPor` no mira si está muerto. La copia no dice qué hace el servidor con una entrada así.
+  Esperar a que lleguen cambia cuándo empieza el juego en pantalla: para Angel.
+- **Poco** (v1.356, «Ver en vivo», v1.348):
+  - Un marco del mismo sitio que navega a otra página depende de que el guion entre al empezar el documento o de la vuelta de cada 2 s.
+    Vale un caso en `herramientas/en-vivo/probar.js`.
+  - Los `Worker` y el service worker de la página siguen con el `WebSocket` de verdad: la página no los usa para el juego.
+  - `Caza.enServicio` (7854) anota cualquier fallo como «Grupo: …», aunque la acción no sea del grupo, y no atrapa los `Error`.
+  - `Sesion.testigo` (144) no es `@Volatile`, y `EnVivo` lo cambia desde otro hilo: el de la sesión puede verlo tarde.
+  - Cuando `PuenteEnVivo` suelta un canal por viejo, no se lo dice al `Espejo`.
+  - `EnVivoActivity.preparar` recarga sin pasar por el tope de recargas (`MAX_RECARGAS`, 6).
+  - Una expulsión con el código 2 que llega después de que el servidor acepta la reentrada cuenta como «a mano».
+  - Las pruebas de `ArnesEnVivo` no cubren la recarga con el marco ya cargado ni un corte en medio de la reentrada.
+- **Poco** (v1.356, el protocolo, el área 3):
+  - El caché de `Traductor` (25) es un `HashMap` sin candado y lo usan varios hilos: en una carrera se pierden entradas del caché o se rompe
+    el mapa. Es una línea, pero no hay una prueba que falle siempre sin ella.
+  - El umbral de las pociones deja guardar 100, y el cliente lo deja entre 0 y 99.
+  - Los textos de varias líneas se traducen enteros, y el cliente (`traduzir`) los traduce línea por línea: una línea conocida pegada a otra
+    nueva sale sin traducir.
+  - `EditarConfig.pociones` guarda hasta 6 pociones; no está en la copia cuántas deja el juego.
+  - Al morir fuera de la Sala de MVP, la vuelta manda `CZ_RESTART` (tipo 0), y el cliente, solo `CZ_RAGIDLE_RENASCER`.
+  - La tabla de tamaños de `Fragmentador` no se compara con la del cliente; la de `TablaDeTamanos` sí (las 1.730 iguales).
+  - Siguen las de la v1.312.
+- **Poco** (v1.356, de lo nuevo de `main`, la v1.349 a la v1.351):
+  - El equipo medido (v1.350) deja la carta de la fase donde la pieza medida no tiene huecos: unas 150 fases (bardo-aspd 60, Correa de
+    Matyr y la Carta Zerom; cacador-dex 95, Botas de Vidar y la Carta Verit; cavaleiro-agi 95, Muramasa y las Cartas Hidra y Minorous).
+    `Encaje.reservadas` guarda esas cartas para la build y no las pone en el Álbum.
+  - `ArmaQueCae.buscarGuardado` (100; la clave, en `PlanDeFarmeo`, 233): no lleva el zeny, que `ArmaQueCae.buscar` sí usa. Con otro zeny,
+    la respuesta guardada sigue hasta 30 min.
 - **Los boletos de la Plaza de EXP se cuentan al empezar la visita** (`Caza`, `pracaConBoleto.anotar`, cerca de la línea 2794; v1.334, de
   `main`). La app deja 2 visitas con boleto por día, como el servidor («Você já usou 2 Tickets da Praça de EXP hoje»). La anota al salir,
   aunque termine sin entrar y sin gastar el boleto: ese día le queda 1. Y la que entra con boleto desde el turno de la fila

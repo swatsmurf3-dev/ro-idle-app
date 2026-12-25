@@ -136,8 +136,21 @@ data class EstadoBot(
             "coletando" -> "Recogiendo"
             "indo-ate-alvo", "andando" -> "Yendo al objetivo"
             "controle-manual" -> "Control manual"
-            "descansando" -> "Descansando"
+            "descansando", "sentado" -> "Descansando"
             "morto" -> "Murió"
+            // Los que faltaban de la tabla de estados del cliente (v1.356), como los dice el juego en español (su catálogo): antes salía el
+            // código en portugués («Indo ao armazem», «Suspenso manual»).
+            "suspenso-manual" -> "Pausado por el control manual"
+            "falha-operacional" -> "Falla operativa"
+            "preparando-municao" -> "Cambiando de flecha"
+            "flecha-fixa-indisponivel" -> "La flecha elegida se acabó"
+            "habilidade-vetada-na-area" -> "Habilidad vetada en el área"
+            "indo-ao-armazem" -> "Yendo al almacén"
+            "guardando-itens" -> "Guardando objetos en el almacén"
+            "comprando" -> "Comprando en la tienda"
+            "voltando-a-caca" -> "Volviendo a la caza"
+            "armazem-indisponivel" -> "Almacén no disponible"
+            "usando-asa-de-mosca" -> "Usando Ala de mosca"
             else -> estado.replace('-', ' ').replaceFirstChar { it.uppercase() }
         }
         return if (objetivo != null) "$e $objetivo" else e

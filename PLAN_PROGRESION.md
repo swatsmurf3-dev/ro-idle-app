@@ -599,6 +599,13 @@ Con el próximo diagnóstico confirmar:
       - los tiers, otra vez con «Ataque Generalizado» solo con escopeta.
       *Comprobar:* `ElCanalDeLaPrincipalV347Test`, `LoForjadoSinCartasV347Test`, `LaCopiaDelArmaV347Test`; en el registro, «me cambio al N
       (el grupo viene conmigo)». Detalle en `ESPECIFICACION.md`, sección v1.347.
+    - ✓ v1.356 · *«Ver en vivo», el protocolo y lo nuevo de `main`* (la corrida de las 06:26 del 25-dic):
+      - «Ver en vivo» espera con el personaje en la fila de la Plaza de EXP o con su turno, en vez de borrárselos al volver a entrar;
+      - los 12 estados del bot que salían en portugués («Indo ao armazem») van como los dice el juego en español;
+      - los bonos de las piezas con guion (v1.354) dicen en español el daño crítico, el ATQ % y el retraso tras el lanzamiento.
+      *Comprobar:* `LaPlazaEnVivoV356Test`, `ElEstadoDelBotV356Test`, `NombresDeBonosV356Test`; con la fila de la Plaza, «Ver en
+      vivo» dice «… está en la fila de la Plaza de EXP: el juego en vivo empieza apenas termine». Detalle en `ESPECIFICACION.md`, sección
+      v1.356.
 
 ---
 

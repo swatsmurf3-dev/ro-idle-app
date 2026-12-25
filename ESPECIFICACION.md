@@ -15891,3 +15891,88 @@ Angel: «Revisa el reporte a ver si todo está bien ahora», con el informe de l
   refino y las flechas.
 - `LoDelDiaV355Test` (3 pruebas, en la caza): el día durante una salida del equipo, el objetivo de quien juega en otro grupo y qué cuenta como misión del pase.
 - El núcleo (1.785), la caza (39) y la app (155), enteros. Los tiers de las builds no cambian.
+
+## La revisión de errores: «Ver en vivo», el protocolo y lo nuevo de `main` (v1.356, 25-dic-2026)
+
+La corrida de las 06:26 UTC del 25-dic. A `main` llegaron, y están en la rama:
+- la v1.348 (PR #34): «Ver en vivo», el juego en pantalla mientras la app sigue jugando;
+- la v1.349 a la v1.355, subidas directo a `main`: el mejor equipo calculado, el equipo medido de las 54 builds, el botín en las salidas
+  y en su zona, «Farmear el equipo» sin límite de tiempo, la Bendición que no se usó, todos los bonos de cada pieza y el informe de la
+  v307 (el día en cero, el pase que no era y el daño medido).
+
+Al juntarlas:
+- **La ayuda de «Farmear el equipo»** va sin la fila de los minutos por día, que quitó la v1.352. Lleva el nombre del juego en español,
+  «Farmear por mi cuenta» (v1.336); en `main` dice «Farmar por conta própria».
+- **Los efectos de lo puesto y lo que suma una pieza** (`EfectosDeEquipo`, `Asesor`) llevan lo de la v1.354: el refino, la clase y los
+  atributos de quien lo lleva. Siguen sin leer la firma de lo forjado como cartas (v1.318).
+- **La cuenta que deja de elegir su mapa** (`Caza`) suelta el bono de botín como en la v1.352 (`sinBonoDeDrop`), y lo de su piloto como
+  en la v1.327.
+- **`MainActivity`:** el camino de la build con los nombres del juego (v1.333) y «Ver en vivo» (v1.348), las dos.
+- **`LaCopiaDelArmaV347Test`** usa las piezas de la guía sin lo medido (`GuiaSinMedir.datos`, v1.350), como las demás pruebas de la carta
+  del arma: con lo medido, la build de lanza cambia de arma a nivel 95.
+- **Los tiers** se calcularon otra vez, dos veces: los de `main` siguen sin la regla de la v1.321.
+- **`NombresDeBonosV332Test` falló** con lo de la v1.354: un bono sin su nombre en español. Es la tercera corrección, abajo.
+- **Mapas, en una salida de «Farmear el equipo»,** dice el texto nuevo de la v1.355 («Se quedan mientras buscan las piezas de «Farmear el
+  equipo»»), y `LaPantallaV332Test` lo cita así.
+
+«Compilar APK» de `main` está en verde en el último commit (`f705110`), y este PR no tiene comentarios. La copia del cliente de las
+00:23 no arrancó; la de las 06:23 arrancó a las 06:33 y no trajo nada nuevo (sigue la 1.2.6). El issue #30, del motor, sigue abierto
+aunque ya no hace falta.
+
+Revisó la v1.348 a la v1.351 de `main` y el área 3, el protocolo: los paquetes, el bot, la config del juego, lo que se recoge, el catálogo
+y el traductor, contra el cliente 2.0.0-20261224115506. La v1.352 a la v1.355 llegaron mientras tanto y quedan para la corrida
+siguiente. Es la v1.356 porque `main` llega a la v1.355.
+
+### Lo que estaba mal
+
+**«Ver en vivo» le borraba la fila y el turno de la Plaza de EXP** (`Sesion.noReentrarPor`; v1.348):
+- **Volver a entrar al mapa borra la fila y el turno.** La app lo hace para que el juego en pantalla lo reciba todo desde el principio, y
+  pasa por lo mismo que un corte de la conexión: se pierden el lugar en la fila de la Plaza de EXP y el turno de 60 s.
+- **La guarda no los veía.** Es la que no deja volver a entrar con algo a medias, y miraba solo la visita a la plaza, que en la fila ya
+  cuenta como terminada. El turno no lo miraba.
+- **Con el turno,** la app ya no iba a la plaza: se le pasaban los 60 s, sin el aviso de «se me pasó el turno».
+- **En la fila,** la daba por libre: dejaba de esperar la entrada sola del servidor, y la Torre sin Fin, el grupo y otra visita la contaban
+  libre hasta el aviso siguiente de la fila.
+- **Contradecía lo que dice la app:** el diálogo de «Ver en vivo» dice que con una Plaza a medias hay que esperar, y la KDoc de `reentrar`,
+  «sin nada a medias».
+
+**La línea del estado del bot salía en portugués con 12 estados del juego** (`EstadoBot.frase`):
+- La tabla de estados del cliente tiene 36 y la app conocía 24. Los otros salían con el código: «Indo ao armazem», «Suspenso manual»,
+  «Voltando a caca»…
+- Salen en la pantalla y en la línea del estado cuando el bot va al almacén, compra, vuelve a la caza, usa el Ala de mosca, se pausa por el
+  control manual o cambia de flecha.
+
+**Tres bonos salían con la clave de los datos** (`EquipoDeBuild.nombreDeBono`; desde la v1.354):
+- **La v1.354 arma los bonos con los efectos.** En las piezas cuyo efecto depende del refino, la clase o los atributos (111 con guion),
+  `bonus` y `bonusDe` salen de `Conjuntos.bonos`, con las claves de los efectos.
+- **Tres claves no tenían nombre:** «critDano%», «atk%» y «posConjuracao%». Salían así en los datos y los bonos de un objeto, en la build,
+  en los cambios de pieza, en los conjuntos y en los pesos de las runas. Por ejemplo, la Carta Mafioso: «critDano% +15».
+- **La prueba de la v1.332** solo mira los bonos a +0, y vio el primero.
+
+### Cómo queda
+
+- **La fila y el turno** cuentan como algo a medias. «Ver en vivo» dice «… está en la fila de la Plaza de EXP: el juego en vivo empieza
+  apenas termine, sin cortarle nada» (o «tiene su turno en la Plaza de EXP») y espera.
+- **Los 12 estados** van como los dice el juego en español (su catálogo): «Yendo al almacén», «Guardando objetos en el almacén», «Comprando
+  en la tienda», «Volviendo a la caza», «Usando Ala de mosca», «Pausado por el control manual», «Cambiando de flecha», «La flecha elegida
+  se acabó», «Habilidad vetada en el área», «Almacén no disponible», «Falla operativa» y, sentado, «Descansando». Los 24 de antes, igual.
+- **Los tres bonos** van como en las runas, que los dicen como el juego en español: «daño crítico %», «ATQ %» y «retraso tras el
+  lanzamiento %».
+- **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
+  - `LaPlazaEnVivoV356Test` (2): con el turno y en la fila, `reentrar` dice por qué no, no suelta el mapa, y el turno y la fila siguen.
+    Fuera de la fila, ya puede.
+  - `ElEstadoDelBotV356Test` (2): los 12 como en el juego, y los 24 de antes, igual.
+  - `NombresDeBonosV356Test` (2): todas las claves que arma `Conjuntos.bonos` (29) tienen su nombre, y la Carta Mafioso dice «daño
+    crítico % +15».
+- **En esta sesión, todo bien:** el núcleo (304 clases, 1.844 pruebas), la caza (16, 69) y la app (17, 182).
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **De «Ver en vivo»:** volver a entrar con la ventana de la Torre o el álbum pedidos pierde la respuesta. Tampoco mira si está muerto.
+- **Del protocolo:**
+  - el caché del traductor no tiene candado entre hilos: se pierden entradas del caché, y no hay una prueba que falle siempre;
+  - el umbral de las pociones llega a 100, y el cliente, a 99;
+  - los textos de varias líneas, que el cliente traduce línea por línea.
+- **Del equipo medido (v1.350):** en unas 150 fases, la pieza medida no tiene huecos y la fase sigue pidiendo su carta: la app la guarda
+  para la build y no la pone en el Álbum.

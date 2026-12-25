@@ -453,11 +453,15 @@ object EquipoDeBuild {
         "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %",
         "esquivaPerfeita" to "esquiva perfecta", "cura%" to "curación %", "regenSp%" to "regeneración de SP %", "regenHp%" to "regeneración de HP %",
         "reducaoDistancia%" to "menos daño a distancia %", "aspd" to "velocidad de ataque", "conjuracao%" to "tiempo de lanzamiento %",
-        "custoSp%" to "costo de SP %", "danoCritico%" to "daño crítico %", "distancia%" to "daño físico a distancia %")
+        "custoSp%" to "costo de SP %", "danoCritico%" to "daño crítico %", "distancia%" to "daño físico a distancia %",
+        // Las claves de los efectos ([Conjuntos.bonos]), como las runas ([Runas.texto]): desde la v1.354 dan los bonos de lo que tiene guion.
+        "atk%" to "ATQ %", "critDano%" to "daño crítico %", "posConjuracao%" to "retraso tras el lanzamiento %")
 
     /**
      * El nombre de un bono para la pantalla («des» → «DES», como en el juego en español). v1.332: con el daño crítico y el daño a distancia
-     * (antes salían como la clave, «danoCritico% +10»); `NombresDeBonosV332Test` revisa que todos los de los datos tengan el suyo.
+     * (antes salían como la clave, «danoCritico% +10»); `NombresDeBonosV332Test` revisa que todos los de los datos tengan el suyo. v1.356:
+     * con las tres claves de los efectos que faltaban («critDano% +15» en la Carta Mafioso); `NombresDeBonosV356Test` revisa todas las de
+     * [Conjuntos.bonos].
      */
     fun nombreDeBono(k: String): String = NOMBRES_DE_BONOS[k] ?: k
 

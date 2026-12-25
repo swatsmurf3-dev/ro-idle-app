@@ -2188,9 +2188,10 @@ class Sesion(
      * alrededor), que es lo que la pantalla del juego necesita para mostrarse. Mientras tanto el bot del juego sigue cazando en el
      * servidor, como en cualquier reconexión.
      *
-     * Solo cazando y sin nada a medias (un mandado, un viaje, un guardado, una comida): devuelve por qué no se puede ahora, o null si ya
-     * va. Si el servidor no acepta la sesión, o algo corta la reentrada antes de que el mapa la acepte (un rechazo de los que no se
-     * reintentan también), la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión: mirar nunca deja la sesión detenida.
+     * Solo cazando y sin nada a medias (un mandado, un viaje, un guardado, una comida, la fila de la Plaza de EXP): devuelve por qué no se
+     * puede ahora, o null si ya va. Si el servidor no acepta la sesión, o algo corta la reentrada antes de que el mapa la acepte (un
+     * rechazo de los que no se reintentan también), la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión: mirar
+     * nunca deja la sesión detenida.
      */
     fun reentrar(): String? {
         if (paso != Paso.CAZANDO || !conectada) return "todavía no está en el mapa"
@@ -2204,6 +2205,10 @@ class Sesion(
     /** Lo que la sesión tiene a medias y una reentrada cortaría (v1.348); null si se puede reentrar ya. */
     private fun noReentrarPor(): String? = when {
         pracaActiva?.terminado == false -> "está en una Plaza"
+        // La fila y el turno de la Plaza de EXP (v1.356): en la fila la visita ya cuenta como terminada, y la reentrada pasa por [falla],
+        // que borra los dos. Con el turno ya no iba a la plaza (se le pasaban los 60 s); con la fila, la daba por libre.
+        turnoDePraca != null -> "tiene su turno en la Plaza de EXP"
+        filaDePraca != null -> "está en la fila de la Plaza de EXP"
         torreActiva?.terminado == false -> "está en la Torre sin Fin"
         monedaActiva?.terminado == false -> "está en la Sala de MVP"
         claseActiva?.terminado == false -> "está con el Maestro de la clase"
