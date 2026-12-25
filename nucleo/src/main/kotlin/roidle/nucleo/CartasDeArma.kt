@@ -38,7 +38,7 @@ object CartasDeArma {
     /** Las cartas de arma que suelta algún monstruo que no es jefe: las de MVP y mini jefe no se gastan solas. */
     @Synchronized fun comunes(datos: DatosDelJuego): Set<Int> = comunesDe.getOrPut(datos) {
         val caen = datos.monstruos.values.filter { !it.jefe }.flatMap { m -> m.drops.map { it.first } }.toSet()
-        datos.cartasDeArma.filter { it in caen && datos.objeto(it)?.efectos != null }.toSet()
+        datos.cartasDeArma.filter { it in caen && datos.objeto(it)?.let { o -> o.efectos != null || o.guion != null } == true }.toSet()
     }
 
     /** El arma puesta en la que se encaja: la que la build ya no cambia desde [nivel], con un encaje libre. Null si no hay. */
@@ -60,9 +60,9 @@ object CartasDeArma {
 
     /** [yo] con la carta [carta] encajada en su [arma]: lo que suma a sus números y, al pegar, el % contra cada raza, tamaño o elemento. */
     fun con(yo: Luchador, equipado: List<EnMochila>, arma: EnMochila, carta: Int, datos: DatosDelJuego, spMax: Int = 0): Luchador {
-        val ef = datos.objeto(carta)?.efectos ?: return yo
+        val ef = datos.objeto(carta)?.efectosDe(arma.refino, yo.quien) ?: return yo
         val nuevo = equipado.map { if (it.indice == arma.indice && it.itemId == arma.itemId) it.copy(cartas = it.cartasPuestas + carta) else it }
-        val todos = Efectos.de(nuevo, datos, yo.clase)
+        val todos = Efectos.de(nuevo, datos, yo.clase, yo.quien)
         return Proyeccion.conEstadisticas(yo, ef, 1, spMax).copy(efectos = todos + yo.album, sinCastigoDeTamano = yo.sinCastigoDeTamano || todos.sinTam,
             elementoAtaque = if (ef.elemAtk != null) ef.elemAtk else yo.elementoAtaque)
     }

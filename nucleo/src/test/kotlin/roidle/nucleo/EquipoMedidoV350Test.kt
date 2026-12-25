@@ -51,7 +51,7 @@ class EquipoMedidoV350Test {
         }
     }
 
-    /** El Rosario y el Anillo espiritual hacen conjunto (Curación +50 %, Magnus Exorcismus +30 %); la guía pedía dos anillos. */
+    /** El Rosario y el Anillo espiritual hacen conjunto (recuperación de SP +9 %, Magnus Exorcismus +30 %); la guía pedía dos anillos. */
     @Test fun `los Sacerdotes que curan piden el conjunto del Anillo espiritual`() {
         for (id in listOf("sacerdote-suporte", "sacerdote-tu", "sacerdote-fastcast", "sacerdote-magnus")) {
             val a = piezas(id, RanuraDeBuild.ACCESORIO).map { it.item }

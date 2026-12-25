@@ -19,11 +19,12 @@ MINIMO_ARMA = 0.025  # Cambiar el arma principal cuesta más: a la que se va a d
 MINIMO = 0.01      # Lo que tiene que ganarle a la primera de la guía (1 % de la nota: daño y, con menos peso, aguante y SP).
 CUANTAS = 3
 ARMA_PIERDE = 2.0  # El arma es para pegar: una que pega más de un 2 % menos que la de la guía no pasa delante por lo que aguanta.
-# Los Sacerdotes que curan: el conjunto del Rosario (o el Clip) con el Anillo espiritual da Curación +50 % (y Magnus Exorcismus +30 %). El
-# Anillo espiritual es de jefes, así que la medida no lo busca, pero la guía pedía dos, y dos no hacen conjunto.
+# Los Sacerdotes que curan: el conjunto del Rosario (o el Clip) con el Anillo espiritual da recuperación de SP +9 % y Magnus Exorcismus +30 %.
+# Curar +50 % es solo el daño a los muertos vivientes, no lo que cura (v1.354; la v1.350 lo decía al revés): cura lo mismo que con dos anillos
+# y un 2 % más por minuto, por el SP. El Anillo espiritual es de jefes, así que la medida no lo busca, pero la guía pedía dos.
 CURAN = ('sacerdote-suporte', 'sacerdote-tu', 'sacerdote-fastcast', 'sacerdote-magnus')
 ANILLO, ROSARIOS = 2677, [2608, 2607, 2626]
-POR_EL_ANILLO = 'Hace conjunto con {}: Curación +50 % y Magnus Exorcismus +30 %, y más SP por minuto. Dos iguales no lo hacen.'
+POR_EL_ANILLO = 'Hace conjunto con {}: recuperación de SP +9 %, Magnus Exorcismus +30 % y daño de Curar +50 % (a los muertos vivientes: lo que cura no cambia). Dos iguales no lo hacen.'
 
 def facil(x):
     '''Lo que suma a la nota conseguirla antes, para decidir entre dos casi iguales: nada una de 0,02 %, más cuanto más cae, y la que se vende.'''

@@ -33,7 +33,7 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   python3 herramientas/pesos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz
   ```
   (monstruos con su botín, mapas con su población y su reaparición, «dónde cae» cada objeto, % y factor por clase de cada habilidad,
-  efectos, pesos y, desde la v1.346, quién se pone cada pieza —los trabajos, el nivel, el género, el lugar y si es solo para clases
+  efectos —los que dependen del refino, la clase o los atributos, con su texto: `GuionDeEfectos`, v1.354—, pesos y, desde la v1.346, quién se pone cada pieza —los trabajos, el nivel, el género, el lugar y si es solo para clases
   trascendidas— a `juego.json`; la versión del motor queda en su clave `motor`). `wiki-oficial.py` también pone los nombres como
   en el juego en español (objetos, monstruos, mapas, habilidades, tiendas, clases y `nombresHabilidades` para las builds) con
   `i18n/es/catalogo.json.gz`, el de la copia junto a `wiki/` (`herramientas/catalogo_oficial.py` lo usa como el cliente), y deja ese

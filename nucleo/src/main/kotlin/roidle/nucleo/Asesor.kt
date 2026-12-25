@@ -71,6 +71,8 @@ object Proyeccion {
         val dN = nivel2 - yo.nivel
         return yo.copy(
             nivel = nivel2, atributos = atr2,
+            atributosBase = yo.atributosBase?.let { b -> Atributos(b.str + atr2.str - a.str, b.agi + atr2.agi - a.agi, b.vit + atr2.vit - a.vit,
+                b.int + atr2.int - a.int, b.dex + atr2.dex - a.dex, b.luk + atr2.luk - a.luk) },
             hpMax = HpDeClase.proyectar(clase, yo.hpMax, yo.nivel, a.vit, nivel2, atr2.vit),
             atkStatus = yo.atkStatus + atkEst(atr2, yo.aDistancia) - atkEst(a, yo.aDistancia),
             defVit = yo.defVit + (atr2.vit - a.vit),
@@ -100,18 +102,20 @@ object Proyeccion {
      * esquiva, crítico, ATK y HP. Lo que dan las que salen ya está en tus números del servidor: se quita y se suma lo de la nueva.
      * Antes no se contaban: un arco con DEX +2 rendía igual que uno sin nada, y el revólver del Eden (precisión −5) parecía mejor.
      */
-    private fun conBonos(yo: Luchador, sale: List<EnMochila>, entra: DatosDelJuego.Objeto, datos: DatosDelJuego, runasEntra: List<Runa>): Luchador {
+    private fun conBonos(yo: Luchador, sale: List<EnMochila>, entra: DatosDelJuego.Objeto, datos: DatosDelJuego, runasEntra: List<Runa>, refino: Int = 0): Luchador {
+        // Lo que depende del refino, de los atributos o de la clase, con lo suyo (v1.354).
+        val bonosEntra = entra.bonusDe(refino, yo.quien)
+        val bonosSale = sale.map { (datos.objeto(it.itemId)?.bonusDe(it.refino, yo.quien) ?: emptyMap()) to it.runas }
         // Con las runas (v1.185): las de lo que sale ya están en tus números del servidor (se quitan); las de la que entra, se suman.
-        fun cambio(k: String) = (entra.bonus[k] ?: 0) + Runas.bono(runasEntra, k) -
-            sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
+        fun cambio(k: String) = (bonosEntra[k] ?: 0) + Runas.bono(runasEntra, k) - bonosSale.sumOf { (b, r) -> (b[k] ?: 0) + Runas.bono(r, k) }
         val l = Buffs.atributos(yo, str = cambio("for"), agi = cambio("agi"), dex = cambio("des"), int = cambio("int"), luk = cambio("sor"))
         // La velocidad de ataque en porcentaje (runas y algunas piezas): −10 milésimas por cada % en la suma de las tasas del retraso, con
         // la montura y los buffs (v1.243; antes el golpe tardaba ese % menos de lo que tardaba).
         val aspd = cambio("aspd%")
         // El ATK mágico fijo y en % (piezas y runas): el del servidor ya trae el de lo que sale; se quita y se pone el de lo que entra.
-        fun de(k: String) = sale.sumOf { (datos.objeto(it.itemId)?.bonus?.get(k) ?: 0) + Runas.bono(it.runas, k) }
+        fun de(k: String) = bonosSale.sumOf { (b, r) -> (b[k] ?: 0) + Runas.bono(r, k) }
         val pctSale = de("matk%"); val fijoSale = de("matk")
-        val pctEntra = (entra.bonus["matk%"] ?: 0) + Runas.bono(runasEntra, "matk%"); val fijoEntra = (entra.bonus["matk"] ?: 0) + Runas.bono(runasEntra, "matk")
+        val pctEntra = (bonosEntra["matk%"] ?: 0) + Runas.bono(runasEntra, "matk%"); val fijoEntra = (bonosEntra["matk"] ?: 0) + Runas.bono(runasEntra, "matk")
         // El del refino del arma que sale (v1.337), que ese % también multiplica: se quita (la que entra va a +0; el suyo lo pone
         // [Luchador.conRefinoDelArma]). Antes el bastón +7 que se quitaba dejaba su MATQ en la cuenta del nuevo.
         val (refMin, refMax) = sale.mapNotNull { o -> datos.objeto(o.itemId)?.equipo?.takeIf { it.grupo == "Weapon" }?.let { Luchador.matkDeRefino(it.armaTipo, it.nivel, o.refino) } }
@@ -125,10 +129,10 @@ object Proyeccion {
         val vitAntes = yo.atributos.vit
         val conVit = if (vit == 0) l else l.copy(atributos = l.atributos.copy(vit = vitAntes + vit), defVit = l.defVit + vit,
             hpMax = max(1, (l.hpMax * (100.0 + vitAntes + vit) / (100.0 + vitAntes).coerceAtLeast(1.0)).toInt()))
-        val hpPctSale = de("hp%"); val hpPctEntra = (entra.bonus["hp%"] ?: 0) + Runas.bono(runasEntra, "hp%")
+        val hpPctSale = de("hp%"); val hpPctEntra = (bonosEntra["hp%"] ?: 0) + Runas.bono(runasEntra, "hp%")
         val hp = if (hpPctSale == hpPctEntra) conVit.hpMax else (conVit.hpMax * (100.0 + hpPctEntra) / (100.0 + hpPctSale).coerceAtLeast(1.0)).toInt()
         // La DEF de los bonos de la pieza (la de algunas armas: la Espada Ancha, DEF +5); la de las runas ya va con la de la pieza ([defDe]).
-        val defBonos = (entra.bonus["def"] ?: 0) - sale.sumOf { datos.objeto(it.itemId)?.bonus?.get("def") ?: 0 }
+        val defBonos = (bonosEntra["def"] ?: 0) - bonosSale.sumOf { (b, _) -> b["def"] ?: 0 }
         // El SP máximo (v1.223): el fijo y el %, de la pieza y de sus runas. La Recuperação de SP, el costo de SP y la conjuración van en
         // los efectos de lo puesto ([Efectos.de], con las runas), que [conPieza] rehace con la pieza nueva.
         return conVit.copy(hit = l.hit + cambio("hit"), flee = l.flee + cambio("flee"), criticoPct = l.criticoPct + cambio("crit"),
@@ -191,17 +195,18 @@ object Proyeccion {
     /**
      * [yo] con [obj] puesto en lugar de lo que ocupe su lugar; null si no se puede (escudo con arma de dos manos) o si la app no sabe qué
      * da (un arma sin ATK). Desde la v1.230 también la pieza sin DEF que solo trae bonos (un accesorio, un casco de abajo): sus atributos,
-     * su HP, su SP, su precisión… ([conBonos]).
+     * su HP, su SP, su precisión… ([conBonos]). [refino]: el suyo, solo para los bonos que dependen de él (v1.354; la DEF y el ATQ del refino los
+     * pone quien llama).
      */
-    fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa> = emptyList()): Luchador? {
-        val sinEfectos = conPiezaSinEfectos(yo, equipado, obj, datos, runas) ?: return null
+    fun conPieza(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa> = emptyList(), refino: Int = 0): Luchador? {
+        val sinEfectos = conPiezaSinEfectos(yo, equipado, obj, datos, runas, refino) ?: return null
         // Los efectos del equipo (v1.188): los de lo que sale (con sus cartas) se van y entran los de la pieza nueva (sin cartas: es la que
         // se compra o cayó). Con ellos, el % contra raza, tamaño o elemento, el elemento del arma y el «sin castigo de tamaño».
         val e = obj.equipo ?: return sinEfectos
         val salen = if (e.donde and 2 != 0) equipado.filter { it.equipado && it.puesto.toInt() and (2 or (if (e.donde and 32 != 0) 32 else 0)) != 0 }
             else quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
-        val nuevo = equipado.filter { it.equipado && it !in salen } + EnMochila(-1, obj.id, 0, 1, e.donde.toLong(), 0, runas = runas)
-        val ef = Efectos.de(nuevo, datos, yo.clase)
+        val nuevo = equipado.filter { it.equipado && it !in salen } + EnMochila(-1, obj.id, 0, 1, e.donde.toLong(), refino, runas = runas)
+        val ef = Efectos.de(nuevo, datos, yo.clase, yo.quien)
         // Los conjuntos (v1.229): lo que suma el que se completa con la pieza nueva y lo que deja de sumar el que se rompe. Sus atributos, HP,
         // DEF… ya están en tus números del servidor si estaba completo: se quitan y se pone lo del que queda.
         val conjAntes = Conjuntos.efectos(equipado.filter { it.equipado }, datos, yo.clase)
@@ -234,7 +239,7 @@ object Proyeccion {
         val antes = Conjuntos.efectos(lleva, datos, yo.clase)
         val despues = Conjuntos.efectos(nuevo, datos, yo.clase)
         val r = if (antes == despues) yo else conEstadisticas(conEstadisticas(yo, antes, -1), despues, 1)
-        val ef = Efectos.de(nuevo, datos, yo.clase)
+        val ef = Efectos.de(nuevo, datos, yo.clase, yo.quien)
         return r.copy(atkMunicion = t.atk, elementoAtaque = t.elemento.takeIf { it != 0 } ?: ef.elemAtk ?: 0, efectos = ef + r.album)
     }
 
@@ -258,20 +263,20 @@ object Proyeccion {
         if (e.donde and 2 != 0 || e.donde == 0) return null
         val ranura = if (donde != 0 && donde and e.donde == donde) donde else e.donde
         val o = if (ranura == e.donde) obj else obj.copy(equipo = e.copy(donde = ranura))
-        val sinCartas = conPieza(yo, equipado, o, datos, pieza.runas) ?: return null
+        val sinCartas = conPieza(yo, equipado, o, datos, pieza.runas, pieza.refino) ?: return null
         // Lo que sale: lo mismo que quita [conPieza] (un accesorio sin ranura dada, el de menos DEF).
         val salen = quita(equipado, ranura).let { if (ranura == 136) it.sortedBy { x -> defDe(x, datos) }.take(1) else it }
-        fun cartas(l: List<Int>) = l.filter { it > 0 }.mapNotNull { datos.objeto(it)?.efectos }.fold(Efectos()) { a, b -> a + b }
+        fun cartas(l: List<EnMochila>) = l.flatMap { x -> x.cartasPuestas.mapNotNull { datos.objeto(it)?.efectosDe(x.refino, yo.quien) } }.fold(Efectos()) { a, b -> a + b }
         val refino = if (e.grupo == "Armor") (pieza.refino * 0.7).toInt() else 0
         var l = if (refino == 0) sinCartas else sinCartas.copy(defEquipo = sinCartas.defEquipo + refino)
-        l = conEstadisticas(l, cartas(salen.flatMap { it.cartas }), -1, spMax)
-        l = conEstadisticas(l, cartas(pieza.cartas), 1, spMax)
+        l = conEstadisticas(l, cartas(salen), -1, spMax)
+        l = conEstadisticas(l, cartas(listOf(pieza)), 1, spMax)
         // Los efectos de lo puesto, ya con la pieza de verdad (sus cartas y sus runas): [conPieza] los hizo con una a +0 y sin cartas.
         val nuevo = equipado.filter { it.equipado && it !in salen } + pieza.copy(puesto = ranura.toLong())
-        return l.copy(efectos = Efectos.de(nuevo, datos, yo.clase) + l.album)
+        return l.copy(efectos = Efectos.de(nuevo, datos, yo.clase, yo.quien) + l.album)
     }
 
-    private fun conPiezaSinEfectos(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa>): Luchador? {
+    private fun conPiezaSinEfectos(yo: Luchador, equipado: List<EnMochila>, obj: DatosDelJuego.Objeto, datos: DatosDelJuego, runas: List<Runa>, refino: Int): Luchador? {
         val e = obj.equipo ?: return null
         if (e.donde == 0 || (e.donde and 2 != 0 && e.atk == 0 && e.def == 0)) return null
         val arma = equipado.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }
@@ -320,13 +325,13 @@ object Proyeccion {
                 amotionMs = yo.retrasoConTasa(tasaArma, Luchador.amotionBase(yo.clase, tipo).toDouble() / Luchador.amotionBase(yo.clase, tipoAntes)),
                 atkMunicion = municion,
                 defEquipo = (yo.defEquipo - (escudo?.let { defDe(it, datos) } ?: 0.0)).toInt().coerceAtLeast(0),
-            ), listOfNotNull(arma, escudo), obj, datos, runas)
+            ), listOfNotNull(arma, escudo), obj, datos, runas, refino)
         }
         if (e.donde and 32 != 0 && arma != null && arma.puesto.toInt() and 32 != 0) return null
         // Un accesorio (va en cualquiera de las dos ranuras) saca uno solo, el de menos DEF; antes se restaban los dos.
         val salen = quita(equipado, e.donde).let { if (e.donde == 136) it.sortedBy { o -> defDe(o, datos) }.take(1) else it }
         val sale = salen.sumOf { defDe(it, datos) }
-        return conBonos(yo.copy(defEquipo = (yo.defEquipo - sale + e.def + Runas.bono(runas, "def")).toInt().coerceAtLeast(0)), salen, obj, datos, runas)
+        return conBonos(yo.copy(defEquipo = (yo.defEquipo - sale + e.def + Runas.bono(runas, "def")).toInt().coerceAtLeast(0)), salen, obj, datos, runas, refino)
     }
 }
 

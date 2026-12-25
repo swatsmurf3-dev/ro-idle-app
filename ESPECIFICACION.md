@@ -14184,8 +14184,9 @@ En el juego tiene cuatro personajes, ya revisados en la v1.349: «los demás» s
 - **Conjuntos de jefe**: no se piden, porque alguna de sus piezas solo cae de jefes. Medidos encima del equipo elegido, algunos suman: el de Goibne
   entero da más aguante en 27 builds (del +4 % al +26 %; las que más, los Sacerdotes de curar); los de la Bendición de Odín, en 12; Grilletes + Bola de
   Hierro Sangrienta, más daño en 22 (del +8 % al +38 %), a costa de un 9–15 % de aguante. Si cae uno, conviene.
-- **Los Sacerdotes que curan pedían dos Anillos espirituales**, que no hacen conjunto. Un Anillo con el Rosario (30.000 z) o con el Clip da Curación
-  +50 % y Magnus Exorcismus +30 %. El Anillo solo cae de dos MVP: hasta tenerlo, el Rosario ya va puesto. La medida de caza no ve la Curación, así que esos dos accesorios están fijos.
+- **Los Sacerdotes que curan pedían dos Anillos espirituales**, que no hacen conjunto. Un Anillo con el Rosario (30.000 z) o con el Clip da
+  recuperación de SP +9 % y Magnus Exorcismus +30 %. El Anillo solo cae de dos MVP: hasta tenerlo, el Rosario ya va puesto. La medida de caza no ve lo que cura, así que esos dos accesorios están
+  fijos. (Aquí decía «Curación +50 %». Es el daño de Curar a los muertos vivientes, no lo que cura: corregido en la v1.354.)
 
 ### Cuánto cambia
 
@@ -14464,4 +14465,70 @@ a rendir 1,5 veces más, o ese deja de llegar a una pieza cada 5 h, y el grupo s
 - `PiezasEmpezadasV353Test` (5 pruebas): con lo de antes, el grupo se iba al otro mapa cuando le caía a uno; ahora sigue hasta que le cae al otro y después cambia. También en el grupo
   de otra cuenta, al reiniciar y por debajo del mínimo.
 - `QuienCuentaEnLaSalidaV353Test` (2 pruebas, en la caza).
+- El núcleo, la caza y la app, enteros.
+
+## Todos los bonos de cada pieza, también los que dependen del refino, la clase o los atributos (v1.354, 25-dic-2026)
+
+Angel: «¿Si tomaste en cuenta todos los beneficios de los atributos de los equipos?», con dos capturas de MordeSlime: el Rosario (con su conjunto) y la Varita de hueso de
+Lich [2] («Refinamiento +9 o más: SP máximo +300, daño mágico +3 %»).
+
+### La respuesta: casi todos, no todos
+
+- **Los conjuntos**, sí: en la medida del equipo por build y en la cuenta de la app.
+- **El equipo de cada build** (v1.350) se midió con el motor del juego, que cuenta todo.
+- **La cuenta de la app en el teléfono** (qué ponerse, qué guardar, qué mapa conviene) no sumaba nada de 118 piezas y cartas cuyo bono depende del refino, de los atributos, del nivel, de la
+  clase o del arma: 67 cartas, 37 armas y 14 piezas de armadura. La herramienta de datos las dejaba fuera. Entre ellas, la Varita de hueso de Lich, la Carta Bebé orco, la Carta Aliot y las
+  Botas diabólicas.
+- Tampoco contaba el crítico contra una raza, la esquiva perfecta de las piezas, el daño contra un monstruo o un grupo de monstruos (orcos, duendes, kobolds, gólems) ni la parte de
+  la DEF mágica que algunas ignoran.
+
+### Un error de la v1.350
+
+La v1.350 decía que el Rosario con el Anillo espiritual da «Curación +50 %». La captura dice «Daño de [Curar] +50 %», y el motor lo confirma: es lo que Curar les quita a los muertos vivientes. Lo que
+cura no cambia. La recomendación queda igual, porque el conjunto sigue siendo lo mejor para los Sacerdotes que curan: con sus atributos a nivel 95 cura lo mismo que con dos Anillos espirituales (2.016), un 2 % más por
+segundo gracias a la recuperación de SP +9 %, y pide un solo Anillo de MVP. Cambian el texto y el motivo.
+
+### Cómo queda
+
+- **`GuionDeEfectos`**: lee el texto con que el juego calcula cada pieza (el refino, `readparam`, la clase, el nivel, el arma) y da lo mismo que el juego. Las que dependen de quien las lleva se
+  calculan con su clase, su nivel, su nivel de clase y sus atributos base, que son los que mira el juego.
+- **Dónde cuenta**: al pegar y recibir golpes, al probar una pieza o una carta, al elegir el arma, al comparar lo puesto con lo de la mochila y al decidir qué se guarda.
+- **`Efectos`** suma además el crítico contra una raza, la esquiva perfecta, el daño contra un monstruo o un grupo y la DEF mágica que se ignora.
+- **`herramientas/datos-del-motor.py`** deja en `juego.json` el texto de esas piezas (`objetos[i][11].s`). Si el juego agrega una con algo que la app no sabe leer, `EfectosDelRefinoV354Test` avisa.
+
+### El equipo medido, otra vez
+
+El segundo filtro (la EXP por hora con la cuenta de la app) se repitió con los bonos completos. En 38 de las 54 builds elige lo mismo. En las otras 16 cambia una pieza o su orden, casi siempre
+entre dos que rinden parecido:
+
+- Bardo de ASPD: dos Dactileras, no el Collar y el Guante del celebrante.
+- Cazador de halcón: Dactilera antes que Broche en una de las dos ranuras.
+- Bardo y Bailarina de Njord y de Tambor, y Bailarina de SP: la Bufanda de halcón (esquiva perfecta +5) antes que el Manto de Vali, o un Broche por una Dactilera.
+- Asesino crítico, Pistolero de rifle y Taekwon de patadas: una pieza de su guía rinde igual o más que la medida.
+- Pistolero de rifle crítico: Gorro de Magni y Guante. Hechicero de Ventisca: Gorro de Magni. Cruzado de Rapidez con Lanza: Bufanda de halcón.
+
+Los tiers de la Guía de builds están rehechos. Sola cambia una (Pícaro de arco, de B a C); en pareja suben cuatro (Asesino de katar y Cazador de halcón, a SS; Pistolero de rifle crítico y Ninja de
+lanzamiento, a S); en grupo cambian nueve, todas por una letra. En horas del 1 al 99, las que más ganan son el Pistolero de escopeta (de 16.064 a 11.148), el Pistolero de rifle crítico (de 7.030 a 5.644) y el
+Ninja de lanzamiento (de 13.810 a 11.721). El Pistolero de pistola, el de rifle y el Hechicero de Ventisca suman más horas que antes porque ahora tienen mapa en un tramo de niveles donde antes no podían
+cazar en ninguno.
+
+### Lo que sigue sin contarse en el teléfono
+
+No es un número fijo, así que la app no lo suma. La medida del equipo por build, que simula las peleas con el motor, sí lo ve:
+
+- habilidades que se lanzan solas al golpear o al recibir un golpe (63 piezas y cartas; la del Espíritu de los condenados de la Varita, por ejemplo);
+- estados al golpear (54) y resistencia a estados (43);
+- objetos extra al matar (35), HP o SP por monstruo y reflejo de daño;
+- los bonos de unos segundos («por 7 segundos, velocidad de ataque +7 %»).
+
+Los bonos que dependen del nivel de una habilidad (el Báculo de Burdeos y el Chakram) cuentan solo su parte fija.
+
+### Lo que hay que saber de la captura
+
+La Varita de hueso de Lich es solo para clases trascendidas de nivel 70 o más. MordeSlime es Sacerdote sin trascender: no se la puede poner.
+
+### Comprobado
+
+- `EfectosDelRefinoV354Test` (8 pruebas). La primera compara las 118 piezas y cartas con el motor del juego en 7 personajes distintos (826 casos): todos iguales. Las otras: la Varita a +8 y a +9, la Carta
+  Aliot por clase, la Krasnaya con FUE 94 y 95, las Botas diabólicas por nivel, la Carta Bebé orco en una pelea y el conjunto del Rosario, que no sube lo que cura.
 - El núcleo, la caza y la app, enteros.

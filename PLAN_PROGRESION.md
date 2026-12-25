@@ -765,7 +765,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.350 · **El equipo de las 54 builds, medido** (pedido del 25-dic: «enfócate en los demás personajes, que las builds y equipamiento sean los
   indicados, calcula todos los efectos, efectos de conjuntos»): cada ranura con el motor del juego y después con la EXP por hora de la app.
   - la mitad de las builds gana más de un 32 % de EXP por hora con el equipo conseguido; las que más, Ninja mágico, Alquimista y Asesino;
-  - los Sacerdotes que curan piden el conjunto del Anillo espiritual con el Rosario (Curación +50 %), no dos anillos;
+  - los Sacerdotes que curan piden el conjunto del Anillo espiritual con el Rosario (recuperación de SP +9 % y Magnus Exorcismus +30 %; no «Curación +50 %»,
+    como decía aquí: v1.354), no dos anillos;
   - atributos: cambian tres builds (los dos Superprincipiantes y el Herrero de zeny); las demás ya estaban bien repartidas;
   - lo que cae y es de una build se guarda siempre.
 
@@ -784,6 +785,12 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - **Propuesta:** guardar el repetido de una pieza que a otro de tus personajes todavía le falta, y avisar, en vez de venderlo.
 
   Detalle en `ESPECIFICACION.md`, sección v1.353.
+- ✓ v1.354 · **Todos los bonos de cada pieza** (pedido del 25-dic: «¿si tomaste en cuenta todos los beneficios de los atributos de los equipos?»): la cuenta de la app
+  suma lo que depende del refino, de la clase, del nivel y de los atributos (118 piezas y cartas), el crítico contra una raza, la esquiva perfecta y el daño contra
+  un grupo de monstruos, igual que el motor del juego. Con eso cambia una pieza en 16 de las 54 builds.
+  - Queda fuera lo que solo pasa a veces: habilidades que se lanzan solas, estados al golpear, objetos extra.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.354.
 
 ---
 

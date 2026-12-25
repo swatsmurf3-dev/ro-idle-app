@@ -331,8 +331,10 @@ object DirectorDeEquipo {
      * motor 271 el diccionario, las dagas y la shuriken del Éden no traen ATQ mágico; entre cajados decide la INT (y la DEX).
      * v1.337: también lo de su [refino], que da tanto MATQ como ATQ (menos en el arco).
      */
-    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int, refino: Int = 0): Double =
-        (o?.bonus?.get("matk") ?: 0) + (o?.bonus?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0 + Luchador.matkDeRefinoProm(o?.equipo, refino)
+    fun magiaDeArma(o: DatosDelJuego.Objeto?, baseMatk: Int, refino: Int = 0, quien: Quien? = null): Double {
+        val b = o?.bonusDe(refino, quien)
+        return (b?.get("matk") ?: 0) + (b?.get("matk%") ?: 0) * baseMatk.coerceAtLeast(0) / 100.0 + Luchador.matkDeRefinoProm(o?.equipo, refino)
+    }
 
     /**
      * El arma de la mochila que rinde igual o más en todo que la puesta (ATK con refino, ATK mágico, atributos, HP, SP…) y más en
@@ -354,11 +356,13 @@ object DirectorDeEquipo {
         val tipoPuesta = vieja?.equipo?.armaTipo
         val conEscudo = mochila.any { it.equipado && it.puesto and 32L != 0L && it.puesto and 2L == 0L }
         val baseMatk = (yo.matkMin + yo.matkMax) / 2
-        fun b(o: DatosDelJuego.Objeto?, k: String) = o?.bonus?.get(k) ?: 0
+        // Con lo que da cada una a su refino y a quien la lleva (v1.354).
+        val bv = vieja?.bonusDe(puesta.refino, yo.quien).orEmpty()
+        fun b(m: Map<String, Int>, k: String) = m[k] ?: 0
         // Con las runas de cada copia (v1.185): las de ATK y ATK mágico, sumadas a lo que da el arma; las demás, como un solo valor
         // que puede ganar (y perder hasta una runa chica: casi toda arma que cae trae alguna; si no, el bastón del Eden no se ponía
         // nunca por un HP +20 del que se lleva).
-        fun magia(m: EnMochila?, o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk, m?.refino ?: 0) + Runas.bono(m?.runas, "matk") +
+        fun magia(m: EnMochila?, o: DatosDelJuego.Objeto?) = magiaDeArma(o, baseMatk, m?.refino ?: 0, yo.quien) + Runas.bono(m?.runas, "matk") +
             Runas.bono(m?.runas, "matk%") * baseMatk.coerceAtLeast(0) / 100.0
         fun atk(m: EnMochila?, o: DatosDelJuego.Objeto) = atkCon(o, m?.refino ?: 0) + Runas.bono(m?.runas, "atk")
         fun runas(m: EnMochila?) = Runas.valor(m?.runas?.filter { it.id !in RUNAS_DEL_ARMA }, magia, yo.aDistancia)
@@ -374,16 +378,18 @@ object DirectorDeEquipo {
                         val atk = atk(m, o) - atk(puesta, vieja)
                         val mag = magia(m, o) - magia(puesta, vieja)
                         val dr = runas(m) - runas(puesta)
-                        val claves = (vieja.bonus.keys + o.bonus.keys) - setOf("matk", "matk%")
-                        atk >= 0 && mag >= -0.01 && dr >= -1.0 && claves.all { k -> noPierde(k, b(o, k), b(vieja, k)) } &&
-                            (atk > 0 || mag > 0.01 || dr > 0.01 || claves.any { k -> gana(k, b(o, k), b(vieja, k)) })
+                        val bo = o.bonusDe(m.refino, yo.quien)
+                        val claves = (bv.keys + bo.keys) - setOf("matk", "matk%")
+                        atk >= 0 && mag >= -0.01 && dr >= -1.0 && claves.all { k -> noPierde(k, b(bo, k), b(bv, k)) } &&
+                            (atk > 0 || mag > 0.01 || dr > 0.01 || claves.any { k -> gana(k, b(bo, k), b(bv, k)) })
                     })
             }
-        val (m, o) = mejores.maxWithOrNull(compareBy({ magia(it.first, it.second) + b(it.second, "int") * 5 }, { atk(it.first, it.second) })) ?: return null
+        val (m, o) = mejores.maxWithOrNull(compareBy({ magia(it.first, it.second) + b(it.second.bonusDe(it.first.refino, yo.quien), "int") * 5 }, { atk(it.first, it.second) })) ?: return null
+        val bo = o.bonusDe(m.refino, yo.quien)
         val cambios = (listOf(Triple("ATQ", vieja?.let { atk(puesta, it) } ?: 0, atk(m, o)),
                 Triple("MATQ", magia(puesta, vieja).toInt(), magia(m, o).toInt())) +
-            ((vieja?.bonus?.keys.orEmpty() + o.bonus.keys) - setOf("matk", "matk%")).sorted()
-                .map { k -> Triple(EquipoDeBuild.nombreDeBono(k), b(vieja, k), b(o, k)) }).filter { it.second != it.third }
+            ((bv.keys + bo.keys) - setOf("matk", "matk%")).sorted()
+                .map { k -> Triple(EquipoDeBuild.nombreDeBono(k), b(bv, k), b(bo, k)) }).filter { it.second != it.third }
         val mejora = vieja?.let { v -> atk(puesta, v).takeIf { it > 0 }?.let { 100.0 * (atk(m, o) - it) / it } } ?: 100.0
         val razon = "${o.nombre} · mochila · " + (if (vieja != null) "rinde igual o más en todo que ${vieja.nombre}" else "no llevaba arma") + " (" +
             cambios.joinToString(", ") { (n, a, d) -> "$n $a → $d" } + ")" +
@@ -527,7 +533,7 @@ object DirectorDeEquipo {
         // El equipo de la build, ranura por ranura (cascos, armadura, escudo, capa, calzado y accesorios). Con él, lo genérico
         // solo decide el arma (antes elegía armaduras por defensa y nunca accesorios: no sabía de bonos como DES +2).
         // Con lo que vale cada bono de sus piezas y cartas para él, recién medido (v1.225; [EquipoDeBuild.valor]).
-        val perfilGuia = PerfilDeRunas(magiaBuild, distanciaBuild, pesos ?: PesosDeRunas.de(build?.id))
+        val perfilGuia = PerfilDeRunas(magiaBuild, distanciaBuild, pesos ?: PesosDeRunas.de(build?.id), yo.quien)
         // Lo puesto, en su mapa (para comparar lo de fuera de la build y, abajo, las armas).
         val antes by lazy { if (apoyo || mapa !in datos.mapas) null else MotorDeCaza.rendimiento(mapa,yo,datos,cat,evitar,pocion,calibracion,null,habilidades,spMax) }
         // Lo de fuera de la build que se compraría (v1.230): con el motor, que la EXP por hora en su mapa no baje (medio por ciento de margen,
@@ -610,7 +616,7 @@ object DirectorDeEquipo {
             (if (preferidas.isNotEmpty()) preferidas.any { it in ArmaDeRecompensa.MAGIA } else yo.armaTipo in ArmaDeRecompensa.MAGIA)
         // La copia que más rinde: refino y runas (v1.185; antes solo el refino). Con lo que vale cada runa para él, medido con el motor
         // (v1.223): el refino en el ATK o la DEF que da, y las runas con sus pesos.
-        val perfilRunas = PerfilDeRunas(magiaPerfil, yo.aDistancia, pesos)
+        val perfilRunas = PerfilDeRunas(magiaPerfil, yo.aDistancia, pesos, yo.quien)
         fun propia(o: DatosDelJuego.Objeto) = mochila.filter { it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }
             .let { l -> if (pesos != null) l.maxByOrNull { valorDeCopia(it, datos, perfilRunas) }
                 else l.maxWithOrNull(compareBy({ it.refino }, { Runas.valor(it.runas, magiaPerfil, yo.aDistancia) })) }
@@ -643,8 +649,8 @@ object DirectorDeEquipo {
         // Con las runas de esa copia (ATK mágico fijo y %, INT): v1.185.
         fun magiaDe(o: DatosDelJuego.Objeto?, m: EnMochila?): Double {
             val base = (yo.matkMin + yo.matkMax) / 2
-            return magiaDeArma(o, base, m?.refino ?: 0) + Runas.bono(m?.runas, "matk") + Runas.bono(m?.runas, "matk%") * base.coerceAtLeast(0) / 100.0 +
-                ((o?.bonus?.get("int") ?: 0) + Runas.bono(m?.runas, "int")) * 5
+            return magiaDeArma(o, base, m?.refino ?: 0, yo.quien) + Runas.bono(m?.runas, "matk") + Runas.bono(m?.runas, "matk%") * base.coerceAtLeast(0) / 100.0 +
+                ((o?.bonusDe(m?.refino ?: 0, yo.quien)?.get("int") ?: 0) + Runas.bono(m?.runas, "int")) * 5
         }
         for (o in opciones) {
             val e = o.equipo!!
@@ -666,7 +672,7 @@ object DirectorDeEquipo {
                     compra.first.mapa != "prontera" || compra.first.npc.isBlank() || compra.first.x <= 0 || compra.first.y <= 0)) { fueraPresupuesto++; continue }
             // La proyección no modela cartas ni todos los scripts; las runas sí (v1.185): las de lo que sale se quitan, las de la
             // que entra (la de la mochila; la de tienda no trae) se suman.
-            val l0 = Proyeccion.conPieza(yo,mochila,o,datos,propia?.runas.orEmpty()) ?: continue
+            val l0 = Proyeccion.conPieza(yo,mochila,o,datos,propia?.runas.orEmpty(),propia?.refino ?: 0) ?: continue
             val ref = propia?.refino ?: 0
             val l = if (e.donde and 2 != 0) l0.conRefinoDelArma(0, ref)
                 else l0.copy(defEquipo = l0.defEquipo + (ref * 0.7).toInt())

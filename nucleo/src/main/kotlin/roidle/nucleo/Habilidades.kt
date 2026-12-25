@@ -420,7 +420,7 @@ object EstrategiaDeHabilidades {
             // v1.206: con lo que la wiki suma según el blanco o tu nivel (Magnus 130 % contra Muertos vivientes y Demonios, 50 % contra los demás).
             val razonGolpe = h.multiplicador / golpes * h.factorContra(m, yo.nivel)
             // v1.188: el % del equipo en esta habilidad multiplica la % del golpe (antes de la MDEF) y las cartas de magia contra raza, al final.
-            porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)) * elem *
+            porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - yo.efectos.mdefDe(m)) / 100.0 - (m.int + m.vit / 2)) * elem *
                 h.ajuste(yo.clase) * yo.efectos.multMagico(m)
         } else if (h.clave == TERROR_ACIDO) {
             // v1.217 (motor del juego y wiki de la habilidad): (ATQ − VIT del monstruo) × la %, sin DEF, sin refino ni maestrías y sin fallar.

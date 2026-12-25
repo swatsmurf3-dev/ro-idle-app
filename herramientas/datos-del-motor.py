@@ -13,8 +13,9 @@ De ahí salen:
     HP y el SP base de cada nivel de base (sin VIT ni INT; la transclase suma su 25 % aparte).
   · objetos[i][11]: lo que suma cada pieza y cada carta puesta, ya leído de su script por el motor (atributos, ATK y
     MATK, % contra raza, tamaño, elemento y clase del monstruo, reducciones, HP/SP, HIT, FLEE, crítico, velocidad,
-    lanzamiento, % por habilidad, EXP extra por raza…). Solo los efectos que el motor da por «aceito»; los que dependen
-    del refino o del arma quedan fuera (los marca «ef?»).
+    lanzamiento, % por habilidad, EXP extra por raza…). Solo los efectos que el motor da por «aceito». Los que dependen del refino,
+    de los atributos, del nivel o de la clase llevan su texto en "s" (v1.354; la app lo calcula como el juego: GuionDeEfectos.kt, y
+    EfectosDelRefinoV354Test avisa si trae algo que no sabe leer). La munición, que depende del arma, queda fuera («ef?»).
   · mapas[k].pc: casillas pisables del mapa (de su .gat, el mismo archivo que baja el cliente de
     assets.roclassicidle.com.br/data/<mapa>.gat), para saber cuántos monstruos quedan cerca en una habilidad de área.
     Solo si se pasa CARPETA_GAT con los .gat.
@@ -99,6 +100,12 @@ def tabla(lista, clave, conv=lambda x: x):
     return {k: v for k, v in out.items() if v}
 
 
+GRUPOS = {}
+for _m in motor["monstros"]:
+    for _g in _m["snapshot"].get("gruposDeRaca") or []:
+        GRUPOS.setdefault(_g, []).append(_m["snapshot"]["mobId"])
+
+
 def efectos(e):
     ef = {}
     a = e.get("atributos") or {}
@@ -140,6 +147,8 @@ def efectos(e):
         ("ignorarDefesaPorRaca", "ignDefRaza", "raca", lambda x: x),
         ("ignorarDefesaPorClasse", "ignDefCls", "classe", lambda x: x),
         ("criticoExtraPorRacaDoAlvo", "critRaza", "raca", lambda x: x),
+        ("ignorarMdefPorRaca", "ignMdefRaza", "raca", lambda x: x),
+        ("ignorarMdefPorClasse", "ignMdefCls", "classe", lambda x: x),
     ):
         t = tabla(e.get(k), clave, conv)
         if t:
@@ -148,6 +157,16 @@ def efectos(e):
         v = e.get(k)
         if isinstance(v, list) and v:
             ef[n] = [x for x in v if isinstance(x, str)]
+    # El crítico contra una raza viene en milésimas (v1.354): aquí, en %.
+    if "critRaza" in ef:
+        ef["critRaza"] = {k: v / 10 if v % 10 else v // 10 for k, v in ef["critRaza"].items()}
+    # Contra un monstruo y contra los de un grupo (orcos, duendes…), por el id del monstruo (v1.354).
+    t = {str(x["mobId"]): x["porcentagem"] for x in e.get("danoPorMonstro") or [] if x.get("porcentagem")}
+    if t:
+        ef["mob"] = t
+    t = {str(i): x["valor"] for x in e.get("bonusPorGrupoDoAlvo") or [] for i in GRUPOS.get(x.get("grupo"), [])}
+    if t:
+        ef["grupo"] = t
     if isinstance(e.get("reducaoDeTodoElemento"), (int, float)) and e["reducaoDeTodoElemento"]:
         ef["rtodo"] = e["reducaoDeTodoElemento"]
     return ef
@@ -170,6 +189,9 @@ for o in juego["objetos"]:
             con += 1
     elif es.get("estado") in ("depende-do-refino", "depende-da-arma"):
         o[11] = {"ef?": es.get("estado")}
+        # Los de la pieza o la carta: el texto con que el juego los calcula al ponérsela (v1.354; la app lo lee con GuionDeEfectos.kt).
+        if es.get("estado") == "depende-do-refino" and x.get("script"):
+            o[11]["s"] = " ".join(x["script"].split())
         dinamicos += 1
 
 # ── Quién se pone cada pieza (v1.346) ───────────────────────────────────────────────────────────────────────────────
