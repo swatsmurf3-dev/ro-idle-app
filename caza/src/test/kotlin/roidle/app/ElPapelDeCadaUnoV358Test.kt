@@ -34,11 +34,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
 /**
- * v1.357 (Angel, con la v309, con «Farmear el equipo» encendido: «a ninguna de su grupo le falta una pieza de su build»; «Pero grin es arquero, no
+ * v1.358 (Angel, con la v309, con «Farmear el equipo» encendido: «a ninguna de su grupo le falta una pieza de su build»; «Pero grin es arquero, no
  * tanke»): las piezas de las que van en un grupo que lleva otra de tus cuentas se valoraban como si cada una cazara sola y recibiera los golpes. Y
  * lo elegido antes de medirlas, segundos después de conectar, se quedaba 15 minutos.
  */
-class ElPapelDeCadaUnoV357Test {
+class ElPapelDeCadaUnoV358Test {
     @get:Rule val tmp = TemporaryFolder()
 
     private class LadoDeMentira : LadoDeLaCaza {
@@ -202,7 +202,7 @@ class ElPapelDeCadaUnoV357Test {
             }
             // Segundos después de conectar, sin medir: no dice que no falta nada.
             assertTrue(vuelta())
-            assertEquals("Equipo: " + PlanDeFarmeo.SIN_MEDIR.replaceFirstChar { it.lowercase() }, g.objetivoMotivo)
+            assertEquals("Equipo: " + PlanDeFarmeo.TODAVIA_MIDO.replaceFirstChar { it.lowercase() }, g.objetivoMotivo)
             assertFalse("sin medir no insiste", vuelta())
             // Al minuto, medidas: se elige otra vez, y ya dice lo que le falta a cada una.
             medir()

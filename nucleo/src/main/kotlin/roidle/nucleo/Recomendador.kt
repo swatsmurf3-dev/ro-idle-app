@@ -394,10 +394,13 @@ object Recomendador {
         evitarBase: Set<Int> = emptySet(),
         /** El nivel del que menos tiene en tu grupo ([AccesoDelGrupo.nivel]): no se proponen mapas que abran por encima. */
         nivelDeAcceso: Int = nivel,
+        /** Su mochila y su zeny (v1.357): con ellos, en cada mapa cuenta con la munición que la app le pondría ahí ([ArmaQueCae.conSuMunicion]). */
+        mochila: List<EnMochila>? = null, zeny: Long? = null,
     ): List<Sugerencia> {
         val tope = minOf(nivel, nivelDeAcceso)
         if (yo != null && datos.combate != null && datos.monstruos.isNotEmpty()) {
-            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax, grupo?.takeIf { it.size > 1 }, expRepartida, evitarBase, tope)
+            val l = simular(meta, nivel, catalogo, datos, objetoId, yo, pocion ?: Pociones.de(emptyList(), datos), calibracion, habilidades, spMax, grupo?.takeIf { it.size > 1 }, expRepartida, evitarBase, tope,
+                mochila, zeny)
             if (l.isNotEmpty()) return l.take(max)
         }
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= tope && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
@@ -454,7 +457,7 @@ object Recomendador {
 
     private fun simular(meta: Meta, nivel: Int, catalogo: Catalogo, datos: DatosDelJuego, objetoId: Int?, yo: Luchador, pocion: Pocion, calibracion: Double,
                         habilidades: List<HabilidadOfensiva>?, spMax: Int, grupo: List<CazaEnGrupo.Miembro>? = null, expRepartida: Boolean = true,
-                        evitarBase: Set<Int> = emptySet(), tope: Int = nivel): List<Sugerencia> {
+                        evitarBase: Set<Int> = emptySet(), tope: Int = nivel, mochila: List<EnMochila>? = null, zeny: Long? = null): List<Sugerencia> {
         val abiertos = catalogo.mapas.filter { it.nivelQueAbre <= tope && it.monstruos.isNotEmpty() && !it.region.startsWith("Covil") }
         return abiertos.mapNotNull { m ->
             val info = datos.mapas[m.id] ?: return@mapNotNull null
@@ -464,7 +467,8 @@ object Recomendador {
                 if (sueltan.isEmpty()) return@mapNotNull null
                 info.spawn.map { it.first }.filter { it !in sueltan }.toSet()
             } else evitarBase
-            val r = MotorDeCaza.rendimiento(m.id, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax) ?: return@mapNotNull null
+            val ahi = mochila?.let { ArmaQueCae.conSuMunicion(yo, it, it, m.id, datos, evitar, zeny).first } ?: yo
+            val r = MotorDeCaza.rendimiento(m.id, ahi, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax) ?: return@mapNotNull null
             // En grupo: lo que rinde el grupo junto (EXP total con el bono de reparto, botín de todos, riesgo del tanque).
             val g = grupo?.let { CazaEnGrupo.rendimiento(m.id, it, datos, catalogo, expRepartida, calibracion, evitar) }
             if (grupo != null && g != null) {

@@ -329,9 +329,9 @@ object DecisorDeRoles {
 }
 
 /**
- * Con qué papel se valora el equipo de un personaje (v1.357; [PesosDeRunas.medir], [EquipoDelMapa.elegir]): si recibe los golpes (la DEF, la
+ * Con qué papel se valora el equipo de un personaje (v1.358; [PesosDeRunas.medir], [EquipoDelMapa.elegir]): si recibe los golpes (la DEF, la
  * esquiva y los HP le valen enteros; a los demás, la cuarta parte) y entre cuántos matan (la EXP que le sube lo demás es su parte de la del
- * grupo). La misma regla para todos los grupos: hasta la v1.356 solo la usaba el del autopiloto, y en los que lleva otra de tus cuentas un
+ * grupo). La misma regla para todos los grupos: hasta la v1.357 solo la usaba el del autopiloto, y en los que lleva otra de tus cuentas un
  * Cazador y su Sacerdote se valoraban como si cada uno recibiera los golpes (Angel: «Pero grin es arquero, no tanke»).
  */
 data class PapelParaElEquipo(val recibeGolpes: Boolean, val atacantes: Int) {

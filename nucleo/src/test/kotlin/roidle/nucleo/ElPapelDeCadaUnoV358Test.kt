@@ -10,11 +10,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.357 (Angel, con la v309: «revisa a fondo el porque la app menciona "a ninguna de su grupo le falta una pieza de su build"» y «Pero grin es
+ * v1.358 (Angel, con la v309: «revisa a fondo el porque la app menciona "a ninguna de su grupo le falta una pieza de su build"» y «Pero grin es
  * arquero, no tanke»): GrinSluner (Cazador) y MordeSlime (Sacerdote que solo apoya), con lo que llevaban puesto en su informe. Sus piezas se
  * valoraban como si cada uno cazara solo y recibiera los golpes: una runa de DEF +3 le pesaba más que la Dactilera, que le sube la EXP.
  */
-class ElPapelDeCadaUnoV357Test {
+class ElPapelDeCadaUnoV358Test {
     private val d = DatosDelJuego.delRecurso()
     private val DACTILERA = 2619; private val MORFEO = 2518
     private var n = 0
@@ -51,15 +51,17 @@ class ElPapelDeCadaUnoV357Test {
         val da = mapOf(28 to 7, 34 to 10, 29 to 10, 74 to 5, 33 to 2, 73 to 10, 66 to 5, 75 to 5).mapValues { Buffs.Dado(it.value, true) }
         val con = Buffs.deGrupo(listOf(Buffs.Persona("GrinSluner", grin, emptyMap(), emptyMap(), false, 682),
             Buffs.Persona("MordeSlime", Buffs.propios(morde, da, emptyMap()), da, emptyMap(), false, 1259)))
-        listOf(CazaEnGrupo.Miembro("GrinSluner", con.getValue("GrinSluner"), habilidades = doble, spMax = 682, pocion = pocion),
-            CazaEnGrupo.Miembro("MordeSlime", con.getValue("MordeSlime"), ataca = false, spMax = 1259))
+        listOf(CazaEnGrupo.Miembro("GrinSluner", con.getValue("GrinSluner"), habilidades = doble, spMax = 682, pocion = pocion, mochila = deGrin, zeny = 9_093_629),
+            CazaEnGrupo.Miembro("MordeSlime", con.getValue("MordeSlime"), ataca = false, spMax = 1259, mochila = deMorde, zeny = 11_148_460))
     }
     private fun integrantes(botin: Double = 1.0) = listOf(
         PlanDeFarmeo.Integrante("GrinSluner", grin, "Hunter", cazador, deGrin, lider = true, habilidades = doble, spMax = 682, pocion = pocion, zeny = 9_093_629, botin = BonosDeBotin(botin)),
         PlanDeFarmeo.Integrante("MordeSlime", morde, "Priest", cura, deMorde, apoyo = true, spMax = 1259, zeny = 11_148_460))
     private fun faltan() = integrantes().associate { i -> i.nombre to PlanDeFarmeo.piezas(i, d).map { it.itemId } }
-    private fun elegir(botin: Double, comun: Boolean, sinMedir: Boolean = false) = CazaPorSuCuenta.elegirEnGrupo(92, d, null,
-        CazaPorSuCuenta.EquipoDelGrupo(integrantes(botin), miembros, comun, sinMedir = sinMedir), null, null, true,
+    /** Lo que ganan en su mejor mapa, para lo que cuesta salir (v1.357). */
+    private val expMejor by lazy { PlanDeFarmeo.expDelMejorMapa(PlanificadorDeRuta.mapasPara(92, d, null).filter { AccesoDelGrupo.entran(it, 92, d, null) }, miembros, d, null, true)!! }
+    private fun elegir(botin: Double, comun: Boolean, sinMedir: Boolean = false, expMejor: Double? = null) = CazaPorSuCuenta.elegirEnGrupo(92, d, null,
+        CazaPorSuCuenta.EquipoDelGrupo(integrantes(botin), miembros, comun, sinMedir = sinMedir), null, null, true, expMejor = expMejor,
         proteger = { m, l -> Ignorados.proteger(l, m, miembros, d).ignorar.toSet() }) { m, ig -> CazaEnGrupo.rendimiento(m, miembros, d, null, true, 1.0, ig)?.let { it.abatesHora to it.riesgo } }
 
     private val comoVenia = EquipoDeBuild.soloLaBuild
@@ -113,6 +115,19 @@ class ElPapelDeCadaUnoV357Test {
         // Lo de antes.
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
         assertTrue(NADIE in elegir(botin = 2.0, comun = false).motivo)
+    }
+
+    @Test fun `lo que le mejora, como arquero, decide si la salida vale la EXP que cuesta`() {
+        medir(papelDeGrin, papelDeMorde)
+        assertTrue(PlanDeFarmeo.piezas(integrantes().first(), d).single().mejora!! > PlanDeFarmeo.SIN_MEDIR)
+        // Para quien la recoge y con el bono, la devuelve a tiempo: sale.
+        val sale = elegir(botin = 2.0, comun = false, expMejor = expMejor)
+        assertEquals(listOf(DACTILERA), assertNotNull(sale.objetivo, sale.motivo).piezas.map { it.pieza.itemId })
+        assertTrue("menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in sale.objetivo!!.texto, sale.objetivo!!.texto)
+        // En la bolsa común y sin el bono, no; y dice por qué, no que no le falte nada.
+        val no = elegir(botin = 1.0, comun = true, expMejor = expMejor)
+        assertNull(no.objetivo)
+        assertTrue(no.motivo.startsWith("Equipo: Por farmear: GrinSluner: Dactilera (lo más, una cada ") && "; no compensa: un " in no.motivo, no.motivo)
     }
 
     @Test fun `sin medir lo que valen sus piezas no dice que no falta nada`() {

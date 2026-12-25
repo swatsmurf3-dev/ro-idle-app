@@ -806,13 +806,23 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Los tres números de Límites, explicados en su pantalla.
 
   Detalle en `ESPECIFICACION.md`, sección v1.356.
-- ✓ v1.357 · **Cada uno con su papel al valorar su equipo** (pedido del 25-dic: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build"»;
-  «Pero grin es arquero, no tanke»): en los grupos que lleva otra de tus cuentas, las piezas se valoraban como si cada uno recibiera los golpes, y a GrinSluner le pesaba más una DEF +3 que
-  la Dactilera. Ahora cuenta el papel de cada uno, y lo que se elige al conectar se vuelve a elegir en cuanto se mide lo que vale cada pieza.
-  - Para decidir (Angel): en un grupo sin tanque la app no cuenta lo que cura el Sacerdote, y los mapas le parecen más peligrosos de lo que son. Contarlo podría llevar a GrinSluner y
-    MordeSlime a mapas más difíciles, con más EXP (Monasterio maldito (3)), y a buscar la Dactilera también en bolsa común.
+- ✓ v1.357 · **Lo que cuesta buscar una pieza y el mapa con su flecha** (pedido del 25-dic: «Solo para que veas desde hace cuánto tiempo sigue farmeandonel mismo equipo y cuánto
+  tardo el otro grupo en cambiar de mapa»):
+  - se busca solo lo que mejora de verdad (la segunda Correa de Matyr de Draus no) y si lo que mejora devuelve en 150 horas de caza la EXP que cuesta buscarlo. No es un límite de tiempo;
+  - cada mapa se mide con la flecha que la app le pondría ahí, y no con la que lleva puesta;
+  - se cambia de mapa a los 10 minutos si el otro rinde al menos un 50 % más (antes, siempre media hora);
+  - el informe de la salida cuenta solo a los de su grupo.
+  - La cuenta del riesgo no mira a los MVP que viven en el mapa (en el Lago del abismo (F3), Detardeurus los mató a los dos en 90 segundos con el mapa en «seguro»). Decidido por Angel el 25-dic: «No
+    quiero que huya de los mvp». Se queda así.
 
   Detalle en `ESPECIFICACION.md`, sección v1.357.
+- ✓ v1.358 · **Cada uno con su papel al valorar su equipo** (pedido del 25-dic: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build"»;
+  «Pero grin es arquero, no tanke»): en los grupos que lleva otra de tus cuentas, las piezas se valoraban como si cada uno recibiera los golpes, y a GrinSluner le pesaba más una DEF +3 que
+  la Dactilera. Ahora cuenta el papel de cada uno, y lo que se elige al conectar se vuelve a elegir en cuanto se mide lo que vale cada pieza.
+  - Para decidir (Angel): en un grupo sin tanque la app no cuenta lo que cura el Sacerdote, y los mapas le parecen más peligrosos de lo que son. Contarlo llevaría a GrinSluner y MordeSlime a
+    mapas más difíciles, con más EXP: el Monasterio maldito (3), unos 6 millones por hora entre los dos, contra 2,7 a 4,5 del mejor que hoy aguantan según la cuenta.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.358.
 
 ---
 

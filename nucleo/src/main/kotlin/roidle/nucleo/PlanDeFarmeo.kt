@@ -30,6 +30,13 @@ package roidle.nucleo
  * en «con pociones»: nunca se salía a buscarlo. Contra un mini jefe la salida también puede ser «arriesgada» solo por las pociones (cada
  * pelea se aguanta, pero se toman más de 400 por hora) si se reponen a tiempo ([TOPE_POCIONES_HORA]), nadie murió ahí hace poco y el que
  * más toma puede pagarlas ([noSale]). Sin salida, cada pieza dice por qué no ([porQueNo]: el mapa no abre, el grupo no aguanta…).
+ *
+ * Solo lo que vale lo que cuesta (v1.357; Angel, con la v307: «para que veas desde hace cuánto tiempo sigue farmeando el mismo equipo»). Hasta la
+ * v1.356 todas las piezas valían lo mismo: Draus pasó más de una hora y media buscando una segunda Correa de Matyr que no le mejoraba nada (su
+ * build la pone antes que el Rosario que llevaba), con el grupo ganando la cuarta parte de la EXP de su mejor mapa. Ahora cada una dice cuánto
+ * mejora ([Pieza.mejora]): por la que casi no mejora ([MEJORA_MINIMA]) no se sale, y a un mapa se va si lo que mejoran las que caen ahí devuelve,
+ * en [HORAS_DE_USO] horas de caza con ellas, la EXP que se deja de ganar buscándolas ([Salida.compensa]). No es un límite de tiempo: la que compensa se
+ * busca hasta que cae.
  */
 object PlanDeFarmeo {
     enum class Modo { GRUPO, SOLO }
@@ -62,8 +69,11 @@ object PlanDeFarmeo {
         val botin: BonosDeBotin = BonosDeBotin(),
     )
 
-    /** Una pieza de la build de [quien] que no tiene y cae de monstruos; [razon]: por qué la quiere ([EquipoDeBuild.Objetivo]). */
-    data class Pieza(val quien: String, val itemId: Int, val nombre: String, val razon: String = "")
+    /**
+     * Una pieza de la build de [quien] que no tiene y cae de monstruos; [razon]: por qué la quiere y [mejora]: cuánto le mejora, en % de la EXP por
+     * hora del grupo (v1.357; [EquipoDeBuild.Objetivo]; null = no se sabe, cuenta como [SIN_MEDIR]).
+     */
+    data class Pieza(val quien: String, val itemId: Int, val nombre: String, val razon: String = "", val mejora: Double? = null)
 
     /** Cuántas de [pieza] le llegan a su dueño por hora (ya contando la regla del botín). */
     data class Aporte(val pieza: Pieza, val porHora: Double)
@@ -108,10 +118,22 @@ object PlanDeFarmeo {
         val contando: String = "",
         /** Las que se están terminando (v1.353; [PiezasEmpezadas]): ya le cayeron a otro que las buscaba y a estos todavía no. */
         val terminando: List<Pieza> = emptyList(),
+        /**
+         * La EXP que deja de ganar el grupo mientras dura, en % de la de su mejor mapa (v1.357; [expDelMejorMapa]); null = no se sabe, y no se compara.
+         */
+        val cuesta: Double? = null,
     ) {
         val piezasHora: Double get() = aportes.sumOf { it.porHora }
         /** La EXP base por hora de todo el grupo mientras dura (v1.226). */
         val expHoraGrupo: Double get() = expHora.values.sum()
+        /** Lo que suben la EXP por hora (en %) las piezas que caen en una hora de búsqueda (v1.357). */
+        val mejoraHora: Double get() = aportes.sumOf { it.porHora * (it.pieza.mejora ?: SIN_MEDIR) }
+        /** Las horas de caza con las piezas que devuelven la EXP que cuesta buscarlas (v1.357); null si no se sabe lo que cuesta. */
+        val sePagaEn: Double? get() = cuesta?.let { c -> if (c <= 0) 0.0 else if (mejoraHora <= 0) Double.POSITIVE_INFINITY else c / mejoraHora }
+        /** Si vale lo que cuesta (v1.357): se paga en [horas] de caza, o no se sabe lo que cuesta. */
+        fun compensa(horas: Double = HORAS_DE_USO): Boolean = (sePagaEn ?: 0.0) <= horas
+        /** Lo que queda de una hora de búsqueda (v1.357), en % de una hora de EXP: lo que dan sus piezas en [HORAS_DE_USO] horas menos lo que cuesta. */
+        val provecho: Double get() = mejoraHora * HORAS_DE_USO - (cuesta ?: 0.0)
 
         fun texto(datos: DatosDelJuego): String {
             // Cada uno que farmea, con lo que caza en su zona (v1.228): «Redingo (solo Momia)».
@@ -124,19 +146,40 @@ object PlanDeFarmeo {
                 "$q: " + l.sortedByDescending { it.porHora }.joinToString(", ") { "${it.pieza.nombre} (una cada ${cada(it.porHora)})" }
             }
             return "${datos.mapas[mapa]?.nombre ?: mapa} · $como · $porQuien" + (gasto?.let { " · ${it.texto()}" } ?: "") +
-                (if (contando.isNotEmpty()) " · contando $contando" else "") + (if (terminando.isNotEmpty()) " · ${terminar()}" else "")
+                (if (contando.isNotEmpty()) " · contando $contando" else "") + listOf(terminar(), pago()).filter { it.isNotEmpty() }.joinToString("") { " · $it" }
         }
 
         /** «sigue hasta que también le caiga Manto de Vali a Lanza» (v1.353), o vacío. */
         fun terminar(): String = if (terminando.isEmpty()) "" else "sigue hasta que también " + terminando.groupBy { it.nombre }.entries
             .joinToString(" y ") { (n, l) -> "le caiga $n a ${l.map { it.quien }.distinct().joinToString(" y ")}" }
+
+        /** «un 42 % menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ 15 h de caza» (v1.357); vacío si no se sabe o no cuesta. */
+        fun pago(): String {
+            val c = cuesta?.takeIf { it >= 0.5 } ?: return ""
+            val h = sePagaEn ?: return ""
+            return "un ${"%.0f".format(c)} % menos de EXP que en su mejor mapa; lo que ${if (aportes.size == 1) "mejora" else "mejoran"} la devuelve en " +
+                (if (h > 9999) "más de 10.000 h" else "≈ ${miles(maxOf(h, 1.0))} h") + " de caza"
+        }
     }
 
     /** Menos que esto (piezas útiles por hora entre todos), no se sale: en una hora casi nunca caería nada. */
     const val MINIMO_PIEZAS_HORA = 0.2
 
-    /** Se cambia de mapa a mitad de una salida solo si otro da esto más veces piezas (como el farmeo de cartas). */
+    /** Se cambia de mapa a mitad de una salida solo si otro deja esto más veces provecho ([Salida.provecho]; como el farmeo de cartas). */
     const val CAMBIO = 1.5
+
+    /**
+     * Lo menos que tiene que mejorar una pieza para salir por ella (v1.357), en % de la EXP por hora del grupo (o puntos de DEF de quien recibe los
+     * golpes): por menos, ni se nota. La segunda Correa de Matyr de Draus frente a su Rosario daba −0,2.
+     */
+    const val MEJORA_MINIMA = 0.2
+    /** Lo que cuenta la pieza que no se sabe cuánto mejora (v1.357: el arma de apoyo o de magia, la que pega más con una habilidad). */
+    const val SIN_MEDIR = 1.0
+    /**
+     * Las horas de caza que se le da a lo que mejora para devolver la EXP que cuesta buscarlo (v1.357): más o menos lo que le falta a uno de nivel 80
+     * hasta el 99. De las salidas de cada build, la mayoría se paga antes; las que no, casi todas no se pagan nunca.
+     */
+    const val HORAS_DE_USO = 150.0
 
     /** Lo que tarda como mínimo en volver a la tienda por pociones (cada 10 min como mucho) y lo que tarda el viaje, en minutos (v1.248). */
     const val MIN_ENTRE_TIENDAS = 10.0
@@ -169,6 +212,9 @@ object PlanDeFarmeo {
     /** Lo que hace falta para salir (v1.248: contra un mini jefe, también «arriesgado» solo por las pociones). */
     const val PARA_SALIR = "Para salir, un mapa con riesgo hasta «con pociones» (contra un mini jefe, también «arriesgado» solo por las pociones, " +
         "si se reponen a tiempo) tiene que dar al menos una pieza cada 5 h entre todos."
+
+    /** Lo que se le pide además a una salida que cuesta EXP (v1.357; [Salida.compensa]). */
+    val PARA_COMPENSAR = "Y lo que mejoran sus piezas tiene que devolver en ${miles(HORAS_DE_USO)} h de caza la EXP que el grupo deja de ganar buscándolas."
 
     /** «1.390» (v1.248): miles con punto, como en el juego. */
     fun miles(v: Double): String = String.format(java.util.Locale.US, "%,.0f", v).replace(',', '.')
@@ -217,17 +263,20 @@ object PlanDeFarmeo {
     /**
      * Las piezas de la build de [i] que no tiene, caen de monstruos y se pondría si cayeran ([EquipoDeBuild.paraFarmear]; el arma, si es de
      * los que no simulan su arma: [Integrante.apoyo] o una build de magia; desde la v1.349, también la del que pega, si el motor dice que le sube
-     * la EXP por hora: [ArmaQueCae]).
+     * la EXP por hora: [ArmaQueCae]). Las que casi no mejoran lo que tiene, no (v1.357; [MEJORA_MINIMA]). [pegan]: cuántos del grupo pegan.
      */
-    fun piezas(i: Integrante, datos: DatosDelJuego): List<Pieza> = if (!i.buscaPiezas) emptyList() else
+    fun piezas(i: Integrante, datos: DatosDelJuego, pegan: Int = 1): List<Pieza> = if (!i.buscaPiezas) emptyList() else
         (EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo, fueraDeLaBuild = i.fueraDeLaBuild) +
-            listOfNotNull(armaQueCae(i, datos)))
-            .filter { datos.objeto(it.itemId)?.tipo != "Carta" }
-            .map { Pieza(i.nombre, it.itemId, EquipoDeBuild.nombreConRanuras(datos.objeto(it.itemId), it.itemId), it.razon) }
+            listOfNotNull(armaQueCae(i, datos, pegan)))
+            .filter { datos.objeto(it.itemId)?.tipo != "Carta" && (it.mejora ?: SIN_MEDIR) >= MEJORA_MINIMA }
+            .map { Pieza(i.nombre, it.itemId, EquipoDeBuild.nombreConRanuras(datos.objeto(it.itemId), it.itemId), it.razon, it.mejora) }
             .distinctBy { it.itemId }
 
-    /** El arma de su build que cae y que más le sube la EXP por hora (v1.349; [ArmaQueCae.buscar]); null si apoya, pega con magia o ninguna rinde. */
-    private fun armaQueCae(i: Integrante, datos: DatosDelJuego): EquipoDeBuild.Objetivo? {
+    /**
+     * El arma de su build que cae y que más le sube la EXP por hora (v1.349; [ArmaQueCae.buscar]); null si apoya, pega con magia o ninguna rinde. Lo que
+     * le sube a él es su parte de lo que mata el grupo: entre los que [pegan] (v1.357).
+     */
+    private fun armaQueCae(i: Integrante, datos: DatosDelJuego, pegan: Int): EquipoDeBuild.Objetivo? {
         if (i.apoyo || i.build == null || Runas.perfil(i.build, datos).first) return null
         val puesta = i.mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L } ?: return null
         val suyas = i.build.equipoCompleto.flatMap { f -> f.piezas.filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas } }.toSet()
@@ -237,7 +286,7 @@ object PlanDeFarmeo {
         val m = ArmaQueCae.buscarGuardado(i.nombre, clave) {
             ArmaQueCae.buscar(i.yo, i.clase, i.build, i.mochila, datos, i.habilidades, i.spMax, i.pocion, i.evitar, i.zeny)
         } ?: return null
-        return EquipoDeBuild.Objetivo(m.itemId, RanuraDeBuild.ARMA, ArmaQueCae.razon(m, puesta, datos))
+        return EquipoDeBuild.Objetivo(m.itemId, RanuraDeBuild.ARMA, ArmaQueCae.razon(m, puesta, datos), m.mejoraPct / pegan.coerceAtLeast(1))
     }
 
     /**
@@ -245,19 +294,20 @@ object PlanDeFarmeo {
      * donde el grupo aguanta (o cae menos de [MINIMO_PIEZAS_HORA] por hora).
      */
     fun sinSalida(integrantes: List<Integrante>, datos: DatosDelJuego): String {
-        val listas = integrantes.associate { it.nombre to piezas(it, datos) }.filterValues { it.isNotEmpty() }
+        val pegan = integrantes.count { !it.apoyo }
+        val listas = integrantes.associate { it.nombre to piezas(it, datos, pegan) }.filterValues { it.isNotEmpty() }
         if (listas.isEmpty()) return "Nadie tiene piezas de la build por farmear: lo que le falta a cada uno se compra en la plaza de Prontera, ya lo tiene " +
-            "o no rinde más que lo que lleva (las alternativas con encaje cuentan cuando ya tiene la carta)."
+            "o no rinde más que lo que lleva, o casi nada (las alternativas con encaje cuentan cuando ya tiene la carta)."
         return "Por farmear: " + listas.entries.joinToString(" · ") { (q, l) -> "$q: " + l.joinToString(", ") { it.nombre } } +
             ". Pero ningún mapa donde caen deja al grupo a salvo (riesgo hasta «con pociones»; contra un mini jefe, también «arriesgado» solo " +
             "por las pociones) o da al menos una pieza cada 5 h."
     }
 
     /**
-     * Sin piezas por farmear, pero sin haber medido todavía lo que vale cada bono para alguno ([PesosDeRunas]; v1.357): no se puede decir que a
+     * Sin piezas por farmear, pero sin haber medido todavía lo que vale cada bono para alguno ([PesosDeRunas]; v1.358): no se puede decir que a
      * nadie le falta nada. Pasa los primeros minutos después de conectar; al medirse se vuelve a elegir.
      */
-    const val SIN_MEDIR = "Todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar."
+    const val TODAVIA_MIDO = "Todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar."
 
     /** Lo que busca cada uno y por qué, para el registro (v1.224). */
     fun porQue(aportes: List<Aporte>): String = aportes.map { it.pieza }.distinctBy { it.quien to it.itemId }.groupBy { it.quien }.entries
@@ -288,9 +338,19 @@ object PlanDeFarmeo {
         BonosDeBotin.texto(integrantes.filter { it.nombre.lowercase() in matan }.map { it.nombre to it.botin })
 
     /**
+     * La EXP base por hora de todo [grupo] en el de [mapas] que más le da (v1.357), sin más riesgo que «con pociones» y con lo que ignora siempre
+     * ([evitar]): lo que deja de ganar mientras busca una pieza en otro ([Salida.cuesta]). Null si no aguanta ninguno.
+     */
+    fun expDelMejorMapa(mapas: Collection<String>, grupo: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean,
+                        calibracion: Double = 1.0, evitar: Set<Int> = emptySet()): Double? =
+        mapas.mapNotNull { CazaEnGrupo.rendimiento(it, grupo, datos, catalogo, expRepartida, calibracion, evitar) }
+            .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.maxOfOrNull { it.expHora.values.sum() }?.takeIf { it > 0 }
+
+    /**
      * La salida: de los mapas donde cae alguna pieza de la lista de alguien, abiertos para todos ([nivelMin]) y no [descartados] (la app deja
-     * los mapas a los que no llega y, v1.248, donde se murió en la salida), el que más piezas útiles da por hora a los que las necesitan.
-     * Con [actual] se sigue en él mientras otro no dé [CAMBIO] veces más. Null si ninguno llega a [MINIMO_PIEZAS_HORA]. [grupo]: el mismo
+     * los mapas a los que no llega y, v1.248, donde se murió en la salida), el que más les mejora el equipo por hora a los que las necesitan,
+     * descontada la EXP que cuesta ([Salida.provecho], v1.357; antes, el que más piezas daba, valieran lo que valieran). Con [actual] se sigue en él
+     * mientras otro no dé [CAMBIO] veces más. Null si ninguno llega a [MINIMO_PIEZAS_HORA] ni compensa ([Salida.compensa]). [grupo]: el mismo
      * grupo con que el autopiloto elige el mapa (el líder primero), con los mismos nombres que [integrantes]; [botinComun]: la regla del
      * botín que tienes elegida (vale para las salidas en grupo).
      */
@@ -313,15 +373,18 @@ object PlanDeFarmeo {
 
     /**
      * Como [elegir], con lo que se miró ([Evaluacion]). [empezadas] (v1.353): las que ya le cayeron a uno de los que las buscaban y a otro no
-     * ([PiezasEmpezadas]); van antes que lo demás ([terminar]).
+     * ([PiezasEmpezadas]); van antes que lo demás ([terminar]). [expMejor] (v1.357; [expDelMejorMapa]): la EXP por hora del grupo en su mejor mapa,
+     * para lo que cuesta cada salida; null, no se compara.
      */
     fun evaluar(
         integrantes: List<Integrante>, grupo: List<CazaEnGrupo.Miembro>, modo: Modo, botinComun: Boolean,
         nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
         actual: String? = null, descartados: Set<String> = emptySet(), empezadas: Set<PiezasEmpezadas.Una> = emptySet(),
+        expMejor: Double? = null,
     ): Evaluacion {
         if (integrantes.isEmpty() || grupo.isEmpty()) return Evaluacion(null, emptyList(), emptyMap())
-        val listas = integrantes.associate { it.nombre to piezas(it, datos) }
+        val pegan = grupo.count { it.ataca }
+        val listas = integrantes.associate { it.nombre to piezas(it, datos, pegan) }
         val todas = listas.values.flatten()
         if (todas.isEmpty()) return Evaluacion(null, emptyList(), listas)
         // Por qué no sirve cada mapa donde cae algo (v1.248): para decirlo pieza por pieza sin salida.
@@ -337,13 +400,15 @@ object PlanDeFarmeo {
         val opciones = mapas.mapNotNull { m ->
             (if (modo == Modo.SOLO) enSuZona(m, integrantes, listas, grupo, datos, catalogo, expRepartida, calibracion) else null)
                 ?: juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion, porQue)
-        }
+        }.map { s -> if (expMejor == null || expMejor <= 0) s else s.copy(cuesta = ((1 - s.expHoraGrupo / expMejor) * 100).coerceAtLeast(0.0)) }
         opciones.forEach { porQue.remove(it.mapa) }
         terminar(opciones, empezadas, actual, integrantes.size)?.let { return Evaluacion(it, opciones, listas, porQue) }
-        val mejor = opciones.maxByOrNull { it.piezasHora } ?: return Evaluacion(null, opciones, listas, porQue)
-        val sigue = actual?.let { a -> opciones.firstOrNull { it.mapa == a } }
-        val elegida = if (sigue != null && mejor.piezasHora < sigue.piezasHora * CAMBIO) sigue else mejor
-        return Evaluacion(elegida.takeIf { it.piezasHora >= MINIMO_PIEZAS_HORA }, opciones, listas, porQue)
+        // Las que dan alguna pieza cada tanto y valen lo que cuestan (v1.357); la de ahora, con margen: lo que cuesta cambia un poco en cada cuenta y
+        // el grupo saldría y volvería.
+        val salen = opciones.filter { it.piezasHora >= MINIMO_PIEZAS_HORA && it.compensa(if (it.mapa == actual) HORAS_DE_USO * CAMBIO else HORAS_DE_USO) }
+        val mejor = salen.maxByOrNull { it.provecho } ?: return Evaluacion(null, opciones, listas, porQue)
+        val sigue = salen.firstOrNull { it.mapa == actual }
+        return Evaluacion(if (sigue != null && mejor.provecho < sigue.provecho * CAMBIO) sigue else mejor, opciones, listas, porQue)
     }
 
     /**
@@ -377,11 +442,13 @@ object PlanDeFarmeo {
             val mejor = e.opciones.mapNotNull { s -> s.aportes.filter { it.pieza.quien == p.quien && it.pieza.itemId == p.itemId }.sumOf { it.porHora }
                 .takeIf { it > 0 }?.let { s to it } }.maxByOrNull { it.second }
             p.nombre + (mejor?.let { (s, ph) -> " (lo más, una cada ${cada(ph)}: ${datos.mapas[s.mapa]?.nombre ?: s.mapa}, " +
-                (if (s.modo == Modo.SOLO && s.farmean.any { it.equals(q, ignoreCase = true) }) "en su zona" else "en grupo") + ")" }
+                (if (s.modo == Modo.SOLO && s.farmean.any { it.equals(q, ignoreCase = true) }) "en su zona" else "en grupo") +
+                (if (s.compensa()) "" else "; no compensa: ${s.pago()}") + ")" }
                 ?: " (${dondeNo(p, e, datos) ?: "donde cae, el grupo no aguanta o no le abre a todos"})")
         } }
         val bonos = BonosDeBotin.texto(integrantes.filter { !it.apoyo }.map { it.nombre to it.botin })
-        return "Por farmear: $piezas" + (if (bonos.isEmpty()) "" else " · contando $bonos") + ". $PARA_SALIR"
+        return "Por farmear: $piezas" + (if (bonos.isEmpty()) "" else " · contando $bonos") + ". $PARA_SALIR" +
+            (if (e.opciones.all { it.compensa() }) "" else " $PARA_COMPENSAR")
     }
 
     /**
@@ -470,15 +537,17 @@ object PlanDeFarmeo {
             if (suyas.isEmpty()) continue
             // Solo los monstruos que sueltan sus piezas (v1.228): el resto del mapa, ignorado.
             val objetivos = enMapa.filter { mob -> comun(mob) && suyas.any { chance(mob, it.itemId, datos) > 0 } }.toSet()
+            // Él, con la munición que la app le pondría ahí (v1.357).
+            val solo = CazaEnGrupo.Miembro(c.nombre, c.yo, habilidades = c.habilidades, spMax = c.spMax, pocion = c.pocion, mochila = c.mochila, zeny = c.zeny)
+                .en(mapa, datos, enMapa - objetivos)
             // Sin los agresivos que le hacen daño y vence (v1.271, [Ignorados]): solo en su zona, nadie más los mata.
-            val ignora = Ignorados.juzgar(enMapa - objetivos, mapa, listOf(CazaEnGrupo.Miembro(c.nombre, c.yo, habilidades = c.habilidades, spMax = c.spMax,
-                pocion = c.pocion)), datos, Ignorados.enCautela(c.nombre, mapa)).ignorar.toSet()
+            val ignora = Ignorados.juzgar(enMapa - objetivos, mapa, listOf(solo), datos, Ignorados.enCautela(c.nombre, mapa)).ignorar.toSet()
             val pocion = c.pocion ?: Pociones.de(emptyList(), datos)
-            val r = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
+            val r = MotorDeCaza.rendimiento(mapa, solo.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
             if (r.abatesHora <= 0) continue
             if (noSale(r.riesgo, r.arriesgadoPorPociones, r.pocionesHora, objetivos.any { mini(it) }, mapa, c.nombre, c.nombre, c, pocion, datos) != null) continue
             val propios = suyas.mapNotNull { p ->
-                val ph = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, ignora, pocion, calibracion, p.itemId, c.habilidades, c.spMax)?.objetoHora ?: 0.0
+                val ph = MotorDeCaza.rendimiento(mapa, solo.yo, datos, catalogo, ignora, pocion, calibracion, p.itemId, c.habilidades, c.spMax)?.objetoHora ?: 0.0
                 // Lo que mata en su zona es suyo, con sus bonos (v1.352); nunca un MVP.
                 Aporte(p, ph * c.botin.para(false)).takeIf { ph > 0 }
             }

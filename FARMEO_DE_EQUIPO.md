@@ -496,6 +496,11 @@ El juego no publica las probabilidades, así que esto solo sirve para ver el tam
 
 > **✓ v1.223:** los puntos 1 (`RegistroDeRunas` y el panel «RUNAS» de Diagnóstico) y 2 (`PesosDeRunas`, y las runas de SP en el
 > motor). Los demás siguen pendientes.
+>
+> **v1.357:** parte de los puntos 3 y 4. Por cada pieza se sabe cuánto mejora y cada cuánto cae, y se sale solo si lo que mejora devuelve en 150 horas de caza la EXP que
+> cuesta buscarla. Las runas que podría traer todavía no cuentan.
+>
+> **v1.358:** cada pieza se valora con el papel de su dueño (si recibe los golpes o no) en todos los grupos, también en los que lleva otra de tus cuentas.
 
 1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo
    medido: cuántas runas trae una pieza y qué tan seguido sale cada rareza y cada efecto. Esto no cambia cómo cazan.

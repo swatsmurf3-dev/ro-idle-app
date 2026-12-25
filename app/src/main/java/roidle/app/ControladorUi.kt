@@ -2026,7 +2026,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** Lo que necesita un cálculo de mapas, leído aquí (en el hilo principal). */
     private class Entrada(val nivel: Int, val acceso: Int, val yo: roidle.nucleo.Luchador?, val pocion: roidle.nucleo.Pocion?,
                           val hab: List<roidle.nucleo.HabilidadOfensiva>?, val sp: Int, val grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>?,
-                          val expRep: Boolean, val evitar: Set<Int>, val paraQuien: String, val quien: String)
+                          val expRep: Boolean, val evitar: Set<Int>, val paraQuien: String, val quien: String,
+                          val mochila: List<roidle.nucleo.EnMochila>, val zeny: Long?)
 
     private fun entradaDe(x: Personaje): Entrada? {
         val d = Registro.datos
@@ -2044,13 +2045,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val acceso = (suyas.mapNotNull { it.nivel?.toInt() } + nivel).min()
             val expRep = a.numeroDeGrupo?.let { Preferencias.reparto(act).grupo(it).expRepartida } ?: true
             return Entrada(nivel, acceso, yo, poc, hab, a.spMax(), grupo, expRep, a.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
-                if (grupo != null) "Para el grupo de ${grupo.size} · los mueve a todos" else "Para ${x.quien}", x.quien)
+                if (grupo != null) "Para el grupo de ${grupo.size} · los mueve a todos" else "Para ${x.quien}", x.quien, x.mochila, x.parametro("Zeny"))
         }
         val yo = try { Registro.luchador() } catch (e: Exception) { null }
         val grupo = yo?.let { Autopiloto.miembrosDelGrupo(it) }?.takeIf { it.size > 1 }
         return Entrada(nivel, Autopiloto.nivelDeAcceso(nivel), yo, Registro.pocion(), Registro.habilidades(), Registro.spMax(), grupo,
             Preferencias.grupo(act).expRepartida, Registro.config?.let { EditarConfig.evitadosDe(it).toSet() }.orEmpty(),
-            if (grupo != null) "Para el grupo de ${grupo.size} · los mueve a todos" else "Para ${x.quien}", x.quien)
+            if (grupo != null) "Para el grupo de ${grupo.size} · los mueve a todos" else "Para ${x.quien}", x.quien, x.mochila, x.parametro("Zeny"))
     }
 
     private fun lanzar(k: String, base: String, en: java.util.concurrent.ExecutorService = calculador, trabajo: () -> Any) {
@@ -2093,7 +2094,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val fijable = sePuedeFijar(x)
         val m = when (meta) { MetaMapa.EXP -> Recomendador.Meta.EXP; MetaMapa.ZENY -> Recomendador.Meta.ZENY; MetaMapa.MEJORA -> Recomendador.Meta.MEJORA; MetaMapa.OBJETO -> Recomendador.Meta.EXP }
         lanzar(k, base) {
-            val l = Recomendador.sugerir(m, e.nivel, cat, d, null, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso)
+            val l = Recomendador.sugerir(m, e.nivel, cat, d, null, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso, e.mochila, e.zeny)
             val filas = l.map { s ->
                 val v = valorDe(s, meta)
                 val enCat = cat.mapa(s.mapa)
@@ -2299,7 +2300,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 else -> "Conviene $otro: el autopiloto espera tu OK en Grupo."
             }
             Autopiloto.Modo.AUTO -> {
-                val falta = if (a.urgente) 0 else 30 * 60_000 - (System.currentTimeMillis() - Autopiloto.ultimoCambioDeMapa)
+                val falta = Autopiloto.faltaParaCambiar(a)
                 if (falta > 0) "El autopiloto se cambia solo a $otro en ~${falta / 60_000 + 1} min." else "El autopiloto se cambia a $otro en la próxima revisión."
             }
         }
@@ -2325,7 +2326,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val e = entradaDe(x) ?: return VistaObjeto(buscable, "Todavía no sé su nivel.", emptyList(), null)
         val cal = Registro.calibracion
         lanzar(k, base) {
-            val l = Recomendador.sugerir(Recomendador.Meta.OBJETO, e.nivel, cat, d, id, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso)
+            val l = Recomendador.sugerir(Recomendador.Meta.OBJETO, e.nivel, cat, d, id, 10, e.yo, e.pocion, cal, e.hab, e.sp, e.grupo, e.expRep, e.evitar, e.acceso, e.mochila, e.zeny)
             val filas = l.map { s ->
                 val r = s.rendimiento
                 val g = s.grupo

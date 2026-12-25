@@ -14667,7 +14667,73 @@ vista, «Son para lo que compra, no para lo que ya está en la mochila. Si no sa
 - Quitando cada regla por separado (10 pruebas de más), siempre falla al menos una de las nuevas.
 - El núcleo (1.800), la caza (44) y la app (155), enteros.
 
-## Cada uno con su papel al valorar su equipo (v1.357, 25-dic-2026)
+## Lo que cuesta buscar una pieza y el mapa con su flecha (v1.357, 25-dic-2026)
+
+Angel, con la v307: «Solo para que veas desde hace cuánto tiempo sigue farmeandonel mismo equipo y cuánto tardo el otro grupo en cambiar de mapa». Su informe, de las 2:27, dice:
+
+- **Draus y SandSliner:** 1 hora y 10 minutos seguidos en la Esfinge (F2) por la Correa de Matyr (1 hora y 35 minutos contando desde la primera vez que fueron). A Draus la primera le
+  cayó entre la 1:14 y la 1:26. Desde ahí buscaban la segunda, una cada 54 minutos, para quitarle el Rosario.
+- **GrinSluner y MordeSlime:** media hora en la Mazmorra de gremio subterránea, de la 1:27 a la 1:57, antes de ir al Monasterio maldito (3), que les daba más del doble.
+
+### 1. Solo se busca lo que mejora
+
+- **Qué pasaba.** Se buscaba cualquier pieza que su build pusiera antes que la que lleva, mejorara algo o no. La segunda Correa va antes que el Rosario en la build de Draus, pero la cuenta
+  de la app dice que no le mejora nada (−0,2), y cazando solo Matyr el grupo ganaba la cuarta parte de la EXP de su mejor mapa (unos 293.000 por hora contra 1,15 millones).
+- **Cómo queda.** Cada pieza lleva lo que mejora (`Objetivo.mejora`), en % de la EXP por hora del grupo o en puntos de DEF para quien recibe los golpes: la nueva contra la que va en ese lugar,
+  las dos con el refino de lo puesto, hasta donde se sube sin riesgo. Por la que mejora menos de 0,2 no se sale (`PlanDeFarmeo.MEJORA_MINIMA`).
+- Las que completan un conjunto entre varias se reparten lo que suma el conjunto. A quien ya lleva la Bendición de Odín, el Manto de Vali y las Botas de Vidar le valen, además, la mitad cada una.
+- Lo que no se puede medir cuenta como una mejora de 1.
+
+### 2. Y que lo que mejora valga lo que cuesta
+
+- **La cuenta** (`Salida.compensa`): lo que cuesta la salida es la EXP que el grupo deja de ganar contra su mejor mapa (`expDelMejorMapa`: el de la última elección que aguanta ahora). Lo que da, lo que mejoran
+  las piezas que caen por hora. Se sale si lo que mejoran devuelve ese costo en 150 horas de caza o menos (la ruta de Draus al 99 son unas 138). Entre las que valen, la que más deja.
+- **No es un límite de tiempo.** Lo que compensa se busca hasta que cae, como desde la v1.352. Ya en una salida, no se deja por un poco: hace falta que pase de 225 horas o que otra deje una vez y media más.
+- **Lo que le cayó a uno y le falta al otro no pasa por esta cuenta:** se busca hasta que lo tengan los dos (v1.353).
+- **Se ve en el texto de la salida:** «Manto de Vali (una cada 2.0 h) · un 60 % menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ 60 h de caza». Y si no se sale, el motivo: «no
+  compensa: un 80 % menos de EXP que en su mejor mapa; lo que mejoran la devuelve en ≈ 293 h de caza».
+- Vale para los tres casos: el grupo del autopiloto, el grupo que lleva otra de sus cuentas y quien juega por su cuenta.
+- **Con el equipo de los cuatro:** Draus busca el Manto de Vali y las Botas de Vidar, y ya no la Correa ni el Broche. A GrinSluner y MordeSlime, si no lo tuvieran, el Manto (uno cada 6,6 horas para
+  cada uno) no les compensaría.
+
+### 3. Cada mapa, con la flecha que la app le pondría ahí
+
+- **Qué pasaba.** Los mapas se comparaban con la flecha que llevaba puesta, la del mapa anterior. Con la Flecha Sombría, el Monasterio maldito (3) le salía al grupo de GrinSluner en 34 de EXP por hora, y se
+  quedaba fuera de la lista. Con la Flecha sagrada, que lleva en la mochila, son 6,3 millones; la Mazmorra de gremio subterránea, 3,1.
+- **Cómo queda** (`CazaEnGrupo.Miembro.en`, `Registro.enElMapa`, `Acompanante.enElMapa`): en cada mapa cuenta con la munición que la app le pondría al llegar, entre la que tiene y la que puede
+  comprar. Vale para la elección de mapa (sola, en grupo y por la EXP), la pantalla de Mapas, la ruta al 99 sola y en grupo, lo que ignora el bot, el pase, las cartas y las misiones.
+- El mapa donde están se compara siempre, aunque no esté entre los 12 mejores: sin él no se sabía cuánto se ganaba al cambiar, y se cambiaba por menos del 15 %.
+
+### 4. Diez minutos en lugar de media hora si el otro rinde mucho más
+
+- **Qué pasaba.** Al llegar a un mapa se quedaban ahí media hora como mínimo, rindiera lo que rindiera otro.
+- **Cómo queda** (`EleccionDeMapa.espera`): 10 minutos si el otro rinde al menos un 50 % más, o si donde están ya no conviene cazar. Media hora si gana por menos: cada viaje corta la caza.
+- Donde los mandas tú se quedan siempre su media hora.
+- El que juega por su cuenta o lleva otro grupo se va en cuanto se cumple; antes esperaba a la cuenta siguiente, hasta 10 minutos más.
+
+### 5. El informe de la salida cuenta solo a los de su grupo
+
+Decía «EXP del grupo: +2,42 M (cazando como antes de salir, ≈ +178 k: nada menos)» de Draus y SandSliner. Sumaba también lo de GrinSluner y MordeSlime, que cazaban en otro mapa. Ahora
+cuenta solo a los que van con la principal (`Autopiloto.deSuGrupo`).
+
+### Lo que queda
+
+- **Los MVP que viven en el mapa.** El Lago del abismo (F3), que eligió GrinSluner a la 1:24, los mató a los dos en 90 segundos con el riesgo calculado en «seguro». Ahí vive un MVP, Detardeurus, y la
+  cuenta del riesgo no mira a los MVP: el bot no los ataca, pero ellos a él sí. A MordeSlime le entró un golpe de 2.449; un Acidus le pega unos 240 y el MVP unos 2.800. Hoy la app deja el mapa 6
+  horas después de dos muertes en una hora.
+- **Decidido: no se huye de los MVP** (Angel, el 25-dic: «No quiero que huya de los mvp»). La app no enciende «Fugir de MVP» del bot (la Asa de Mosca, con VIP) ni deja un mapa porque tenga un
+  MVP. Sigue solo lo de las 6 horas.
+- Las 150 horas y la mejora mínima son números elegidos con el equipo de los cuatro. Se pueden cambiar si Angel prefiere que salgan más o menos.
+
+### Comprobado
+
+- `LoQueValeLaPenaV357Test` (13 pruebas), con lo que llevaban puesto en el informe: la segunda Correa, las partes de un conjunto, lo que cuesta y en cuánto se paga, lo empezado, quien juega por su cuenta,
+  y cada mapa con su flecha. En el Lago del abismo (F3) la cuenta da 3.838.575 de EXP por hora; el teléfono anotó 3.837.816.
+- `EsperaYGrupoV357Test` (7 pruebas, en la caza): la vuelta de «Farmear el equipo», el mapa del grupo con cada flecha, los 10 y los 30 minutos, el viaje a mano y el informe.
+- Quitando cada regla por separado (31 cambios al revés), siempre falla al menos una de las nuevas.
+- El núcleo (1.813), la caza (51) y la app (155), enteros. Los tiers y el equipo medido de las builds no cambian.
+
+## Cada uno con su papel al valorar su equipo (v1.358, 25-dic-2026)
 
 Angel, con la v309 y su informe: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build" mientras tengo activado el farmeo de equipo»; y después:
 «Pero grin es arquero, no tanke».
@@ -14685,7 +14751,8 @@ v1.356 («a GrinSluner y MordeSlime no les queda pieza de su build que caiga y v
   - en un grupo que lleva otra de tus cuentas, con las que van con ella;
   - siguiendo a quien juegas a mano, o sin la principal en la app, con los del grupo del juego que están conectados;
   - quien de verdad caza solo sigue contando como quien recibe los golpes.
-- A quien solo apoya se le mide además lo que tiene que curar en su grupo (antes, un valor supuesto). A MordeSlime le falta el Manto de Morfeo.
+- A quien solo apoya se le mide además lo que tiene que curar en su grupo (antes, un valor supuesto). A MordeSlime, según el mapa donde estén, le falta el Manto de Morfeo.
+- Con esos valores se cuenta también lo que mejora cada pieza y si la salida vale lo que cuesta (v1.357).
 - También cambia lo que se pone, compra y refina, porque usa los mismos valores.
 - Dos casos del grupo del autopiloto que caían en lo mismo: quien no estaba a su lado en ese momento (en la tienda, llegando) y todos mientras la principal se reconecta. Conservan su papel.
 
@@ -14699,35 +14766,39 @@ v1.356 («a GrinSluner y MordeSlime no les queda pieza de su build que caiga y v
 
 ### Lo que verá Angel
 
-- La Dactilera cae en Glast Heim (02), al 0,0157 %. Para salir hace falta al menos una pieza cada 5 horas. Con lo que llevan los dos:
+- La Dactilera cae en Glast Heim (02), al 0,0157 %. Para salir hacen falta dos cosas: al menos una pieza cada 5 horas y que lo que mejora (entre un 1,4 y un 2,3 % de EXP por hora) devuelva
+  en 150 horas de caza la EXP que cuesta buscarla (v1.357). Ahí los dos ganan más de un 60 % menos que en su mejor mapa. Con lo que llevan puesto, la cuenta varía un poco según los números
+  que mande el servidor:
 
   | Bono de botín | En bolsa común | Quien lo recoge |
   |---|---|---|
-  | ninguno | una cada 12,0 h | una cada 6,0 h |
-  | +100 % | una cada 6,0 h | una cada 3,0 h: sale |
-  | +100 % y el evento de +10 % | una cada 5,4 h | una cada 2,7 h: sale |
+  | ninguno | una cada 11 a 12 h: no sale | una cada 5,5 a 6 h: no sale |
+  | +100 % y el evento de +10 %, los del informe | una cada 5,0 a 5,4 h: en el límite | una cada 2,5 a 2,7 h: sale |
 
-- Su grupo va en bolsa común (en el informe, a MordeSlime le llegan objetos sin matar): el mensaje pasa a ser «Por farmear: GrinSluner: Dactilera (lo más, una cada 5.4 h: Glast Heim (02), en
-  grupo) · MordeSlime: Manto de Morfeo (…)» y todavía no sale.
-- Lo demás que lleva GrinSluner está bien: el Arco del Edén III, el Uniforme del Edén IV, el Manto de Vali, las Botas de Vidar, la Diadema de Fricca y el Anillo de oro.
+- Su grupo va en bolsa común (en el informe, a MordeSlime le llegan objetos sin matar). El mensaje pasa a ser «busca Dactilera para GrinSluner (una cada 5.0 h) en Glast Heim (02) · …» o, si no
+  llega, «Por farmear: GrinSluner: Dactilera (lo más, una cada 5.4 h: Glast Heim (02), en grupo; no compensa: …)».
+- Lo demás que lleva GrinSluner está bien: el Uniforme del Edén IV, el Manto de Vali, las Botas de Vidar, la Diadema de Fricca y el Anillo de oro. El Arco de Arquero orco le rinde entre un 3 y
+  un 9 % más que su Arco del Edén III, según los números que mida el teléfono, y se busca desde un 5 % (v1.356): puede aparecer también en la lista.
 
 ### Para decidir: las curas en un grupo sin tanque
 
 La cuenta de un grupo le da los golpes al tanque o, si no hay, a quien más aguanta. Pero lo que cura el Sacerdote y su Kyrie solo se suman si alguien tiene el papel de tanque (`Buffs.deGrupo`). En
-GrinSluner y MordeSlime no lo tiene nadie, así que esas curas (unos 300 HP por segundo) no cuentan y los mapas parecen más peligrosos de lo que son. En el informe se nota: el medidor del juego no le
-anota a GrinSluner ningún daño recibido en 11 minutos, y la cuenta le calcula 254 pociones por hora en ese mapa. No se tocó, porque decide a qué mapas va el grupo. Lo que cambiaría, según el
-cálculo:
+GrinSluner y MordeSlime no lo tiene nadie, así que esas curas (unos 300 HP por segundo) no cuentan y los mapas parecen más peligrosos de lo que son. Cuadra con el informe: el medidor del juego no le
+anota a GrinSluner ningún daño recibido en 11 minutos. Las pruebas de la v1.357 en el núcleo sí las cuentan, porque marcan a GrinSluner como tanque; la app no lo marca.
+
+No se tocó, porque decide a qué mapas va el grupo. Lo que cambiaría, según el cálculo con el equipo del informe. Entre paréntesis, si el teléfono ya midió que recibe la mitad del daño calculado,
+como en la v307:
 
 | | Hoy | Con las curas |
 |---|---|---|
-| Sótano de la Torre del Reloj (3), donde estaban | 254 pociones por hora | ninguna |
-| Monasterio maldito (3), 2,5 M de EXP por hora cada uno | arriesgado, 1.746 pociones por hora | «con pociones», 329 por hora |
-| La Dactilera, con el bono, el evento y la bolsa común | una cada 5,4 h | una cada 4,4 h: sale |
+| Monasterio maldito (3), 6,0 M de EXP por hora entre los dos | arriesgado, 1.556 pociones por hora (754) | «con pociones», 289 por hora (ninguna) |
+| Lago del abismo (F3), 4,5 M | arriesgado, 641 pociones por hora (296, «con pociones») | seguro |
+| El mejor de los que aguanta | Campo de Splendide (02), 2,7 M (Lago del abismo (F3), 4,5 M) | Monasterio maldito (3), 6,0 M |
 
 ### Comprobado
 
-- `ElPapelDeCadaUnoV357Test` en el núcleo (4 pruebas): con el equipo exacto del informe, el papel de cada uno, la pieza que le falta, cuándo sale el grupo y qué dice antes de medir.
-- `ElPapelDeCadaUnoV357Test` en la caza (7 pruebas): el grupo que lleva el Cazador, quien caza solo, quien va con alguien que juegas a mano, la principal reconectándose, la ciudad (donde no se
+- `ElPapelDeCadaUnoV358Test` en el núcleo (5 pruebas): con el equipo exacto del informe, el papel de cada uno, la pieza que le falta, cuándo sale el grupo, lo que cuesta y qué dice antes de medir.
+- `ElPapelDeCadaUnoV358Test` en la caza (7 pruebas): el grupo que lleva el Cazador, quien caza solo, quien va con alguien que juegas a mano, la principal reconectándose, la ciudad (donde no se
   mide) y elegir otra vez al medirse, una sola vez, en los dos tipos de grupo.
-- Quitando cada regla por separado (10 pruebas de más), siempre falla al menos una de las nuevas.
-- El núcleo (1.804) y la caza (51), enteros. Los tiers de las builds no cambian.
+- Quitando cada regla por separado (11 cambios al revés), siempre falla al menos una de las nuevas.
+- El núcleo (1.818) y la caza (58), enteros. Los tiers de las builds no cambian.
