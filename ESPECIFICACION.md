@@ -14718,8 +14718,11 @@ cuenta solo a los que van con la principal (`Autopiloto.deSuGrupo`).
 
 ### Lo que queda
 
-- El Lago del abismo (F3), que eligió GrinSluner a la 1:24, los mató dos veces en 90 segundos con el riesgo calculado en «seguro». La app lo descarta 6 horas después de dos muertes, pero la cuenta
-  del riesgo de ese mapa está mal y falta ver por qué.
+- **Los MVP que viven en el mapa.** El Lago del abismo (F3), que eligió GrinSluner a la 1:24, los mató a los dos en 90 segundos con el riesgo calculado en «seguro». Ahí vive un MVP, Detardeurus, y la
+  cuenta del riesgo no mira a los MVP: el bot no los ataca, pero ellos a él sí. A MordeSlime le entró un golpe de 2.449; un Acidus le pega unos 240 y el MVP unos 2.800. Hoy la app deja el mapa 6
+  horas después de dos muertes en una hora.
+- **Decidido: no se huye de los MVP** (Angel, el 25-dic: «No quiero que huya de los mvp»). La app no enciende «Fugir de MVP» del bot (la Asa de Mosca, con VIP) ni deja un mapa porque tenga un
+  MVP. Sigue solo lo de las 6 horas.
 - Las 150 horas y la mejora mínima son números elegidos con el equipo de los cuatro. Se pueden cambiar si Angel prefiere que salgan más o menos.
 
 ### Comprobado

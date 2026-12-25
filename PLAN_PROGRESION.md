@@ -812,7 +812,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - cada mapa se mide con la flecha que la app le pondría ahí, y no con la que lleva puesta;
   - se cambia de mapa a los 10 minutos si el otro rinde al menos un 50 % más (antes, siempre media hora);
   - el informe de la salida cuenta solo a los de su grupo.
-  - Queda por mirar: el riesgo del Lago del abismo (F3), que salió «seguro» y los mató dos veces en 90 segundos.
+  - La cuenta del riesgo no mira a los MVP que viven en el mapa (en el Lago del abismo (F3), Detardeurus los mató a los dos en 90 segundos con el mapa en «seguro»). Decidido por Angel el 25-dic: «No
+    quiero que huya de los mvp». Se queda así.
 
   Detalle en `ESPECIFICACION.md`, sección v1.357.
 
