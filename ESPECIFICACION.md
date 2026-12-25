@@ -13947,3 +13947,146 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
 - **La letra de la etapa 10–48 en la Guía de builds** bajó en 43 builds por el reescalado de arriba. Es lo que da la medición con el equipo que cada
   build puede ponerse; si prefieres que una sola build muy rápida en una etapa no mueva las letras de las demás, se puede medir contra otra referencia.
 - En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y cada vez más espaciado.
+
+## Ver en vivo: el juego en pantalla mientras la app sigue jugando (v1.348, 25-dic-2026)
+
+Angel: «Habrá algún modo o forma a implementar para que desde la app, haya una opción de poder entrar como la forma "manual" Pero que el bot siga
+funcionando todo automatizado y poder ver "en vivo"?». Y después: «Si es lo que busco, ver la pantalla como si fuera el juego y ver todo lo que
+hacen, no importa que no pueda tocar nada o etc, solo quiero mirar en vivo».
+
+### Lo que impone el juego
+
+- **Una sola conexión por cuenta.** «Jugar a mano» funciona porque la app suelta al personaje. Si el juego se abre con la app conectada, el servidor
+  saca a la app (el código 2, «entró desde otro lugar»). La pantalla del juego no puede tener su propia conexión.
+- **El cliente se dibuja con lo que el servidor manda al entrar**: la lista de personajes, la entrada al mapa, la mochila, lo que hay alrededor. Una
+  conexión que ya va por la mitad no alcanza para armar la pantalla.
+
+### Cómo queda
+
+En la ficha de cada personaje que la app tiene conectado, debajo de sus mandos: **«Ver en vivo · Mira el juego sin soltarlo»**. Pregunta una vez
+(explica lo de abajo) y abre el juego oficial dentro de la app. La app sigue llevando al personaje: el autopiloto, las misiones, las compras y todo
+lo demás no cambian.
+
+- **La página del juego no se conecta.** Antes que cualquier script suyo corre un guion de la app (`ver-en-vivo.js`) que cambia su `WebSocket` por
+  uno de mentira. Ese habla con la app por mensajes de texto y la app le da lo mismo que el servidor le manda a ella, tal cual y en el mismo orden.
+  Sin la app del otro lado, el de mentira se cierra solo: nunca hay una conexión de verdad.
+- **De la pantalla al servidor no pasa nada.** Lo que la página «manda» (un toque en el suelo, un objeto, el chat) llega hasta el espejo y ahí se
+  queda: el espejo (`Espejo`) no conoce la red, no tiene cómo mandar. Solo le sirve para saber en qué va la página (ya eligió al personaje, ya cargó
+  el mapa). Se puede mover la cámara y abrir ventanas; lo que se toque no llega al juego.
+- **La página entra sola, sin cuenta ni contraseña.** Encuentra guardado lo que su propio cliente deja al recargarse (su «retomada»): la cuenta, el
+  servidor de personajes y el personaje. El código de la sesión y la ficha de la web no van (un 1 y vacío): la página no tiene con qué entrar por
+  su cuenta aunque quisiera.
+- **La app vuelve a entrar al mapa una vez** (`Sesion.reentrar`), para que el servidor mande todo desde el principio: suelta el mapa sin avisar que
+  sale y, a los 2 s, entra por el servidor de personajes con la misma sesión de la cuenta, como el juego cuando recarga su página. Sin pasar por la
+  cuenta ni por la fila. Son unos segundos, como una reconexión corta; el bot del juego sigue cazando en el servidor. No cuenta como un intento
+  fallido y, si el servidor no acepta la sesión, la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión.
+- **Mirar nunca deja la sesión detenida.** Si algo corta la reentrada antes de que el mapa la acepte, también un no de los que en una entrada
+  normal no se reintentan (el servidor no deja entrar con el personaje, por ejemplo), la app entra con la cuenta, y es esa entrada la que dice si
+  hay un problema de verdad. Un «entraron desde otro lugar» en plena reentrada no se toma como que la juegas a mano ni dispara el aviso de la
+  cuenta (puede ser por la conexión que la app acaba de soltar): se entra con la cuenta y, si de verdad hay otro, esa entrada lo dice. La única
+  excepción: si la desconecta un administrador, se queda detenida y avisa, como siempre.
+- **Nunca le corta nada al personaje.** La reentrada solo se pide cazando y sin nada a medias: una compra, un viaje, una Plaza, la Torre sin Fin, la
+  Sala de MVP, el Maestro de la clase, el almacén, la forja, la Cocina o un guardado de la configuración del bot. Si está en algo de eso, la pantalla
+  lo dice («Angelito está en la Torre sin Fin: el juego en vivo empieza apenas termine, sin cortarle nada») y espera. Abierta antes, la pantalla sí
+  lo sigue adentro: los cambios de mapa y de servidor de mapa pasan por el espejo.
+- **A su ritmo, como con el servidor de verdad.** El espejo graba cada entrada de la sesión (su paso por el servidor de personajes y los servidores
+  de mapa que siguen) desde el primer byte, en mensajes de paquetes enteros. A la página le da el servidor de mapa cuando eligió al personaje, y lo
+  que sigue a cada entrada o cambio de mapa cuando terminó de cargarlo (su «ya cargué»). El latido de la página lo contesta el espejo con la hora
+  del servidor. Lo que la app no conoce (un paquete nuevo del juego) pasa igual.
+- **Si la app se reconecta** (se cae la conexión, el reinicio diario del servidor, reacomodas tus grupos), la página se carga de nuevo y sigue con la
+  entrada nueva de la app, sin pedir otra reentrada si llega a tiempo (90 s). Si la app suelta al personaje para jugarlo a mano o se detiene, la
+  pantalla se cierra diciéndolo.
+- **Límites para que mirar no moleste a la caza**: 20 s entre dos reentradas y 5 en 10 minutos como mucho (después la pantalla se cierra y lo dice);
+  la página se carga de nuevo hasta 6 veces en 10 minutos (después pregunta «Reintentar» o «Cerrar»); lo grabado sin leer no pasa de 1 MB y la cola
+  de una página que lee, de 4 MB; una página que no carga el mapa o no elige al personaje en 2 minutos se carga de nuevo.
+- **La pantalla** (`EnVivoActivity`): una cortina dice en qué va («Cargando el juego…», «La app vuelve a entrar al mapa con…», «Cargando el mapa…»)
+  y se quita al entrar; un toque la quita antes, para ver cómo carga. Una pantalla a la vez: pedirla para otro personaje la pasa a él. Con la
+  pantalla un minuto sin mirar se cierra sola. Mientras está abierta la app no se actualiza sola. Los enlaces de afuera van al navegador.
+- **Corre en el proceso de la caza y no puede tumbarlo**: un error del espejo lo suelta la sesión y sigue (`Sesion.alTestigo`); uno de quien mira
+  cierra la pantalla (`Caza.atenderMirada`); todo lo que la pantalla hace en su hilo va cuidado (`EnVivoActivity.cuidando`: si falla, se cierra
+  diciéndolo). Sin lo que hace falta de la «WebView del sistema Android» (correr un guion antes que la página y hablar con ella por mensajes), lo
+  dice y no abre nada.
+- **Si al teléfono le falta memoria.** El juego pesa. Android dibuja la página en un motor aparte y, cuando falta memoria, lo cierra; si la
+  pantalla no atiende ese aviso (`onRenderProcessGone`), Android cierra la app entera, con la caza. «Ver en vivo» lo atiende: quita la página,
+  se cierra diciéndolo («Android cerró el juego en vivo: al teléfono le faltaba memoria. La caza sigue igual…») y lo anota. Ese motor es uno
+  solo para todas las páginas de la app, y basta que una pantalla no atienda el aviso para que la app se cierre. Así que desde ahora lo
+  atienden las cuatro que tienen una página (`MotorDePaginas`): **«Jugar a mano»** (antes no: ahí la app se cerraba, con la caza de los demás
+  personajes; ahora su pantalla se cierra diciéndolo y el personaje sigue a mano), crear la cuenta y el motor de la wiki.
+- **El diagnóstico** lleva «Ver en vivo: mira a la cuenta N · en qué va · KB en cola · lo último de la pantalla · la página: cómo quedó
+  enganchada».
+
+### El marco del juego
+
+La primera vez el juego corre en la página. Desde la segunda (deja anotado `casca` en `ragidle:interruptores`) la página de arriba es solo una
+«casca» y el juego corre en un marco suyo, `quadro.html`, que nace en blanco y carga su página en la misma ventana; al actualizarse el cliente la
+casca cambia solo el marco. Si el guion no llegara a correr ahí, el juego abriría una conexión de verdad con la cuenta de la app. Por eso el guion:
+
+- anota los canales de todos los marcos en la ventana de arriba, y ahí corren sus relojes;
+- busca el objeto de la app cada vez (el del marco o, si no lo tiene, el de arriba); un canal que no recibe respuesta en 6 s insiste por el de
+  arriba y, si en 24 s más nadie contesta, se cierra (el juego lo ve como una conexión que no abrió);
+- le pone el `WebSocket` de mentira a cada marco del juego que nace dentro de su ventana, antes de que cargue su página, y lo deja fijo (la página
+  no puede volver a poner el de verdad); si el guion corre después ahí, encuentra que ya está y solo repasa;
+- le dice a la app cómo quedó enganchado («el juego en su marco», «un marco quedó protegido desde la página que lo creó»…), para el diagnóstico.
+
+### Comprobado
+
+- **Con la página real del juego en Chromium** (`node herramientas/en-vivo/probar.js`; del lado de la app, `ArnesEnVivo`: la sesión, quien mira, el
+  espejo y el puente de verdad contra un servidor de mentira). No toca el servidor del juego: de su sitio solo baja la página, y lo que fuera a su
+  puente de conexiones se manda a un proxy que no existe. La página entra sola hasta el mapa y muestra al personaje (su ventana de estado con el
+  nombre, el nivel y el HP que manda el servidor de mentira, el mapa, sus pasos). Con la versión final, 12 corridas de 12 bien y **0 conexiones
+  de verdad** (y, después de los últimos cambios de la sesión, otra pasada de básico y corte: 3 de 3):
+
+  | Caso | Qué pasa | Modos | Resultado |
+  |---|---|---|---|
+  | básico | entra y mira | todos | en vivo |
+  | mapa | el personaje cambia de mapa y después de servidor de mapa | todos, soloarriba | la pantalla lo sigue (3 «ya cargué», 2 entradas al mapa) |
+  | corte | se cae la conexión de la app y vuelve | todos, nuevo, arriba, soloarriba, mudo | en vivo las 2 veces; la segunda, el juego en su marco |
+  | recarga | la página se recarga sola | todos, nuevo | en vivo las 2 veces; la segunda, el juego en su marco |
+  | espera | el personaje está ocupado: la página espera sin respuesta | todos, soloarriba | espera 1 minuto y entra en cuanto la app puede |
+
+  La espera se probó además con 2 minutos y medio y con 11 minutos: la página no se rinde ni vuelve a su ventana de entrada, y entra apenas la app
+  vuelve a entrar al mapa. Los modos son las maneras en que una WebView puede poner el objeto de la app y el guion en un marco (en cada ventana;
+  otra vez al cargar su página; el objeto solo arriba; todo solo arriba; un objeto de marco que no contesta): la del teléfono hará alguna de esas.
+- **Núcleo, `VerEnVivoV348Test` (47)**: la reentrada (por el servidor de personajes con la misma sesión, no cuenta como fallo, con la cuenta si la
+  rechazan, nunca con algo a medias, detenida a la mitad; cortada con un no de los que no se reintentan o con un «entraron desde otro lugar» no
+  deja la sesión detenida ni avisa; un administrador sí la detiene; una que resultó no cambia nada de lo que pasa después); quien mira la
+  conexión y que un error suyo no la toca; el espejo (todo desde el
+  principio y a su ritmo, nada de la pantalla al servidor, el cambio de mapa y de servidor, los paquetes partidos, los desconocidos, el latido, una
+  entrada reciente o vieja, la página que tarda más que la app en reconectarse, otra carga de la página, la conexión de la app que se cae, una
+  reentrada rechazada, la reconexión propia del cliente, las colas que no crecen sin fin); con qué arranca la página (sin la contraseña ni el
+  código de la sesión, y lo mismo aunque la app vuelva a entrar con la cuenta: no se carga de más); de punta a punta con el puente; el personaje
+  a medias de algo; los límites de reentradas; otra sesión para el mismo personaje; sin sesión que mirar; el puente (solo las conexiones del
+  juego, cada marco con sus canales, el canal que insiste por otro marco, el cupo, el diagnóstico, la vuelta a la ventana de entrada).
+- **Caza, `VerEnVivoV348Test` (2)**: con la caza sin andar la pantalla recibe un no y no queda nada enganchado.
+- **App** (Robolectric): `VerEnVivoV348Test` (7: sin lo que hace falta de la WebView lo dice y se cierra; si no puede preparar la página se cierra
+  diciéndolo y no se cae; si el motor de la página se cae o Android lo cierra por memoria, «Ver en vivo», «Jugar a mano», crear la cuenta y el
+  motor de la wiki lo atienden y la app no se cierra; lo que llega a una pantalla ya cerrada no hace nada) y `AppRealTest.verEnVivoEnLaFicha`
+  (el mando en la ficha y qué dice sin la caza andando).
+- **Las suites completas**, en la sesión: núcleo 1729, caza 34 y app 155, sin fallas. El APK de release compila y trae el guion de la página
+  (`roidle/nucleo/ver-en-vivo.js`).
+
+### Sin comprobar en vivo
+
+- **Que el servidor acepte la reentrada** por el servidor de personajes con la misma sesión. Es lo que hace el juego al recargar su página; si no la
+  acepta, la app entra con la cuenta como en cualquier reconexión (más lenta, y con fila si la hay) y la pantalla recibe esa entrada.
+- **El juego de verdad por el espejo**: los monstruos, las habilidades, el daño y los paquetes propios del juego pasan tal cual, también los que la
+  app no conoce, pero el servidor de mentira de la prueba manda lo justo (la entrada, el mapa, los pasos del personaje, su HP).
+- **Las ventanas que piden datos al servidor** (misiones, el menú del bot, el almacén): muestran lo que el servidor le mande a la app; lo que solo
+  pide la página no tiene respuesta y puede quedar vacío o cargando.
+- **La WebView del teléfono**: correr el guion antes que la página y hablar con ella por mensajes (`androidx.webkit`) no se puede ejercitar con
+  Robolectric. La página y el guion se probaron en Chromium, que es el motor de esa WebView.
+- **El rendimiento y la memoria**: el cliente del juego pesa (3D). Su página se dibuja en un motor aparte, y que Android lo cierre ya no se lleva
+  a la app (arriba). Pero la parte de la WebView que pinta en la pantalla sí corre dentro del proceso de la app, igual que al jugar a mano: una
+  falla ahí (del controlador de gráficos del teléfono, por ejemplo) cerraría la app, y con ella la caza hasta que Android la vuelva a levantar o la
+  abras. No pasó en ninguna prueba, pero aquí no hay un teléfono para probarlo.
+
+### Lo que queda para Angel
+
+- **Probarlo con una cuenta de prueba.** Lo que hay que mirar: que entre al mapa; cuánto tarda la reentrada; que la caza siga igual después; qué
+  ventanas del juego quedan vacías. Si algo no anda, «Copiar todo» trae la línea «Ver en vivo: …» con en qué se quedó.
+- **El juego ve que su página se abrió** (le pide sus archivos a su sitio, como al jugar a mano), pero no una segunda conexión. La advertencia de
+  siempre sigue: los Términos de Uso prohíben automatizar más allá de lo que el juego ofrece.
+- **Lo que se puede agregar si lo pides**: empezar a mirar a mitad de una Plaza o de la Torre (hoy espera a que termine); varios personajes a la vez;
+  una ventana flotante para mirar con la app delante; y, si en tu teléfono la app llegara a cerrarse mirando, pasar la pantalla del juego a un
+  proceso propio (la caza quedaría del todo aparte de la WebView; es un cambio más grande, con la página hablando con la caza entre procesos).
+- **Cuando cambie el cliente del juego**: `node herramientas/en-vivo/probar.js` (los cinco casos) dice si su página todavía entra por el espejo.

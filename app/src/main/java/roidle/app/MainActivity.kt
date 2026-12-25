@@ -379,6 +379,24 @@ class MainActivity : ComponentActivity() {
             }.show()
     }
 
+    /**
+     * «Ver en vivo» (v1.348): abre el juego para mirar a [nombre] ([ranura] null = la del lugar 0) mientras la app lo sigue llevando. No
+     * suelta nada: la pantalla del juego no se conecta, muestra lo que le llega a la app ([EnVivoActivity]).
+     */
+    internal fun verEnVivo(nombre: String, ranura: Int?) {
+        if (!Caza.loLlevaLaApp(ranura ?: -1)) { aviso("La app no tiene conectado a $nombre ahora: no hay nada que mirar."); return }
+        if (!EnVivoActivity.soportado()) { aviso(EnVivoActivity.FALTA_WEBVIEW); return }
+        android.app.AlertDialog.Builder(this).setTitle("Ver en vivo: $nombre")
+            .setMessage("Abre el juego aquí para mirar a $nombre mientras la app lo sigue llevando: el autopiloto no cambia nada.\n\n" +
+                "El juego deja una sola conexión por cuenta, así que esta pantalla no se conecta: muestra lo que el servidor le manda a la app. " +
+                "Para que el servidor lo mande todo desde el principio, la app vuelve a entrar al mapa una vez (unos segundos, como una reconexión corta; el bot del juego sigue cazando). " +
+                "Si $nombre está a medias de algo (una compra, un viaje, una Plaza, la Torre sin Fin), espera a que termine.\n\n" +
+                "Es solo para mirar: puedes mover la cámara y abrir ventanas, pero lo que toques no llega al servidor. Para jugarlo tú, «Jugar a mano».")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Ver en vivo") { _, _ -> EnVivoActivity.abrir(this, nombre, ranura) }
+            .show()
+    }
+
     private fun armarGuiaBuilds(col: LinearLayout) {
         val todas = Registro.datos.builds
         val elegida = buildAbierta?.let { id -> todas.firstOrNull { it.id == id } }

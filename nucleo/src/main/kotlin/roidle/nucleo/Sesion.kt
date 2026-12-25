@@ -96,6 +96,19 @@ interface Red {
 }
 
 /**
+ * Quien mira la conexión de una sesión sin tocarla (v1.348, «Ver en vivo», [Espejo]): qué conexión abre y para qué, lo que le llega
+ * por la vigente, tal cual, y cuándo la suelta. Se llama desde el hilo de la sesión.
+ */
+interface TestigoDeRed {
+    /** La sesión abrió [conexion] (todavía sin contestar) para [paso]: la cuenta, los personajes o el mapa. */
+    fun abierta(conexion: Int, paso: Paso)
+    /** Llegó [datos] por [conexion], la vigente, antes de que la sesión lo lea. */
+    fun recibido(conexion: Int, datos: ByteArray)
+    /** La sesión soltó [conexion]: se cerró, falló o ya no hace falta. */
+    fun cerrada(conexion: Int)
+}
+
+/**
  * Entra al juego y se queda en el mapa con el latido, como el cliente del navegador.
  *
  * No tiene hilos ni relojes propios: la plataforma le pasa lo que llega ([alAbrir], [alRecibir],
@@ -123,6 +136,21 @@ class Sesion(
 
     private fun describir(t: Throwable): String =
         "${t.javaClass.simpleName}: ${t.message ?: ""}" + (t.stackTrace.firstOrNull { it.className.startsWith("roidle") }?.let { " (${it.fileName}:${it.lineNumber})" } ?: "")
+
+    /**
+     * «Ver en vivo» (v1.348): quien mira esta conexión para mostrarla en la pantalla del juego ([Espejo]). No cambia nada de lo que hace
+     * la sesión. Se pone y se quita desde el hilo de la sesión.
+     */
+    var testigo: TestigoDeRed? = null
+
+    /** Un error de quien mira no debe tocar la conexión: se lo suelta, se anota y la sesión sigue. */
+    private inline fun alTestigo(f: (TestigoDeRed) -> Unit) {
+        val t = testigo ?: return
+        try { f(t) } catch (e: Throwable) {
+            testigo = null
+            try { oyente(Evento.Linea("Ver en vivo: falló el espejo de la conexión (${describir(e)}); lo suelto y la caza sigue.")) } catch (_: Throwable) {}
+        }
+    }
 
     var paso: Paso = Paso.DETENIDO
         private set
@@ -184,6 +212,13 @@ class Sesion(
     private var entradaAlMapa = 0L
     private var reintentarEn = 0L
     private var intentos = 0
+    /** «Ver en vivo» (v1.348): la espera de ahora es la de una reentrada ([reentrar]): al vencer va directo al servidor de personajes. */
+    private var reentrando = false
+    /**
+     * La entrada en curso es la de una reentrada ([entrarAPersonajes]) y el mapa todavía no la aceptó. Si algo la corta, sea lo que sea,
+     * la sesión no queda detenida por haber mirado: entra con la cuenta, como en cualquier reconexión ([falla]).
+     */
+    private var entradaDeReentrada = false
     private var cazandoDesde = 0L
 
     // Cuentas del mapa
@@ -2075,6 +2110,7 @@ class Sesion(
         this.cuenta = cuenta
         this.config = config
         intentos = 0
+        reentrando = false; entradaDeReentrada = false
         creacionMandada = false; creacionTerminada = false
         abates = 0; abatesPropios = 0; abatesCompartidos = 0
         combateObservado.limpiar()
@@ -2109,6 +2145,42 @@ class Sesion(
         cerrarConexion()
         cambiarPaso(Paso.DETENIDO)
         alEvento(Evento.Detenida(motivo))
+    }
+
+    /**
+     * «Ver en vivo» (v1.348): vuelve a entrar al mapa con la misma sesión de la cuenta, como el juego al recargar la página (su
+     * «retomada»): suelta el mapa sin avisar que sale y, a los 2 s, entra por el servidor de personajes, sin pasar por la cuenta ni por
+     * la fila. Así el servidor manda otra vez todo desde el principio (la lista de personajes, el mapa, la mochila, lo que hay
+     * alrededor), que es lo que la pantalla del juego necesita para mostrarse. Mientras tanto el bot del juego sigue cazando en el
+     * servidor, como en cualquier reconexión.
+     *
+     * Solo cazando y sin nada a medias (un mandado, un viaje, un guardado, una comida): devuelve por qué no se puede ahora, o null si ya
+     * va. Si el servidor no acepta la sesión, o algo corta la reentrada antes de que el mapa la acepte (un rechazo de los que no se
+     * reintentan también), la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión: mirar nunca deja la sesión detenida.
+     */
+    fun reentrar(): String? {
+        if (paso != Paso.CAZANDO || !conectada) return "todavía no está en el mapa"
+        if (login?.servidores?.firstOrNull() == null) return "no tiene la sesión de la cuenta"
+        noReentrarPor()?.let { return it }
+        reentrando = true
+        falla("Ver en vivo: vuelvo a entrar al mapa para que el juego mande todo desde el principio (unos segundos; el bot sigue cazando).", reintentar = true)
+        return null
+    }
+
+    /** Lo que la sesión tiene a medias y una reentrada cortaría (v1.348); null si se puede reentrar ya. */
+    private fun noReentrarPor(): String? = when {
+        pracaActiva?.terminado == false -> "está en una Plaza"
+        torreActiva?.terminado == false -> "está en la Torre sin Fin"
+        monedaActiva?.terminado == false -> "está en la Sala de MVP"
+        claseActiva?.terminado == false -> "está con el Maestro de la clase"
+        armazemActivo?.terminado == false -> "está en el almacén"
+        refinoActivo?.terminado == false || purificacionActiva?.terminado == false -> "está en la forja"
+        enMandado -> "está en un mandado"
+        viajando -> "está viajando"
+        regresoPendiente != null -> "está volviendo a su mapa"
+        configuracionPendiente -> "está guardando la configuración del bot"
+        cocina.cocinando != null -> "está cocinando"
+        else -> null
     }
 
     /** El servidor la sacó porque alguien entró con esta cuenta desde otro lugar (código 2): la juegas tú en el navegador. */
@@ -2163,6 +2235,7 @@ class Sesion(
     fun alRecibir(id: Int, datos: ByteArray) {
         if (id != conexion) return
         ultimoRecibido = ahora
+        alTestigo { it.recibido(id, datos) }
         val fragmentos = fragmentador.alimentar(datos)
         // Diagnóstico: los primeros paquetes de cada servidor de mapa quedan en la bitácora.
         if ((paso == Paso.MAPA || paso == Paso.CAZANDO) && paquetesAnotados < MAX_ANOTADOS) {
@@ -2251,7 +2324,7 @@ class Sesion(
             }
         }
         when (paso) {
-            Paso.ESPERANDO -> if (ahora >= reintentarEn) entrarALaCuenta()
+            Paso.ESPERANDO -> if (ahora >= reintentarEn) { if (reentrando) entrarAPersonajes() else entrarALaCuenta() }
             Paso.CUENTA, Paso.FILA -> latido(10_000) {
                 if (paso == Paso.FILA) Armar.czRequestTime2(ahora) else Armar.caConnectInfoChanged(cuenta?.usuario ?: "")
             }
@@ -2494,6 +2567,7 @@ class Sesion(
 
             // Mapa
             Id.ZC_ACCEPT_ENTER, Id.ZC_ACCEPT_ENTER2, Id.ZC_ACCEPT_ENTER3 -> {
+                entradaDeReentrada = false // la reentrada, si era una, ya resultó
                 linea("Entré al mapa $mapa. Aviso al servidor que ya cargué.")
                 mochila.vaciar() // el servidor manda la mochila completa tras entrar
                 // Y los estados que siguen puestos: los de antes se sueltan. Antes quedaban como activos los que vencieron
@@ -2529,9 +2603,14 @@ class Sesion(
                 val c = Leer.codigo(p)
                 // 2 = entraste con esta cuenta desde otro lugar (el navegador): no se insiste, la app la deja «a mano».
                 // 8 = la cuenta seguía conectada en otro lado: el juego la suelta al intentar, así que se reintenta.
-                expulsadaDesdeOtroLugar = c == 2
+                // En plena reentrada ([reentrar], v1.348) un «entraron desde otro lugar» puede ser por la conexión que la app acaba de soltar:
+                // ni se da por jugada a mano ni se avisa; se entra con la cuenta ([falla]) y, si de verdad hay otro, esa entrada lo dice.
+                val porLaReentrada = entradaDeReentrada && c == 2
+                // Si la desconectó un administrador (15), en cambio, se queda detenida como siempre: no se vuelve a entrar sola.
+                if (c == 15) entradaDeReentrada = false
+                expulsadaDesdeOtroLugar = c == 2 && !porLaReentrada
                 // v1.267: otro entró con la cuenta (2) o la desconectó un administrador (15): se avisa (puede no haber sido el jugador).
-                AlertasDeCuenta.deExpulsion(c)?.let { alEvento(Evento.AlertaDeCuenta(it, c)) }
+                if (!porLaReentrada) AlertasDeCuenta.deExpulsion(c)?.let { alEvento(Evento.AlertaDeCuenta(it, c)) }
                 // 0 (sin motivo) y 3 (problema de tiempo o mucho retraso) también son pasajeros: se reintenta con las esperas normales
                 // (v1.200: antes la principal quedaba detenida y apagaba a todo el equipo hasta que lo vieras).
                 // 106 (v1.312) es el límite de 4 cuentas por persona, contando las que duermen: como el cliente, no se reintenta.
@@ -4303,7 +4382,20 @@ class Sesion(
     // ── Conexión y estados ───────────────────────────────────────────────────────────────────────
 
     private fun entrarALaCuenta() {
+        reentrando = false; entradaDeReentrada = false
         login = null
+        olvidarLaLista()
+        if (intentos > 0) refrescarConfig?.let { refrescar ->
+            val nueva = refrescar()
+            if (nueva != config) linea("El juego cambió: versión ${config.version} → ${nueva.version}, puente ${nueva.proxy}.")
+            config = nueva
+        }
+        cambiarPaso(Paso.CUENTA)
+        abrir(config.direccion, config.puerto)
+    }
+
+    /** Lo que se sabía de la lista de personajes: cada entrada al servidor de personajes la lee de nuevo. */
+    private fun olvidarLaLista() {
         personajes = emptyList()
         elegido = null
         paginasPedidas = false
@@ -4313,13 +4405,20 @@ class Sesion(
         seleccionEnviada = false
         listaEntera = false; espacios = 0; listaNoticiaEn = 0L
         creacionEnviadaEn = 0L; ranuraDeCreacion = -1; listaPedidaTrasEspera = 0L
-        if (intentos > 0) refrescarConfig?.let { refrescar ->
-            val nueva = refrescar()
-            if (nueva != config) linea("El juego cambió: versión ${config.version} → ${nueva.version}, puente ${nueva.proxy}.")
-            config = nueva
-        }
-        cambiarPaso(Paso.CUENTA)
-        abrir(config.direccion, config.puerto)
+    }
+
+    /**
+     * La reentrada ([reentrar], v1.348): directo al servidor de personajes con la sesión de la cuenta que ya tenía, como la «retomada» del
+     * cliente. Desde aquí es una entrada como cualquiera: si el servidor la rechaza o no contesta, se reintenta con la cuenta.
+     */
+    private fun entrarAPersonajes() {
+        reentrando = false
+        val s = login?.servidores?.firstOrNull() ?: return entrarALaCuenta()
+        entradaDeReentrada = true
+        olvidarLaLista()
+        linea("Ver en vivo: entro de nuevo por el servidor de personajes (${s.nombre}) con la misma sesión de la cuenta.")
+        cambiarPaso(Paso.PERSONAJES)
+        abrir(s.ip, s.puerto)
     }
 
     /**
@@ -4352,6 +4451,7 @@ class Sesion(
         linea("Abriendo $url")
         abiertaEn = ahora
         conexion = red.abrir(url)
+        alTestigo { it.abierta(conexion, paso) }
     }
 
     private fun cerrarAnterior() {
@@ -4359,6 +4459,7 @@ class Sesion(
             val c = anterior
             anterior = -1
             red.cerrar(c)
+            alTestigo { it.cerrada(c) }
         }
     }
 
@@ -4369,6 +4470,7 @@ class Sesion(
             conexion = -1
             conectada = false
             red.cerrar(c)
+            alTestigo { it.cerrada(c) }
         }
     }
 
@@ -4383,9 +4485,13 @@ class Sesion(
     }
 
     private fun falla(motivo: String, reintentar: Boolean) {
+        // Una reentrada ([reentrar], v1.348) que algo corta no deja la sesión detenida por haber mirado: se entra con la cuenta, como en
+        // cualquier reconexión, y es esa entrada la que dice si hay un problema de verdad. (Salvo que la desconecte un administrador.)
+        val deReentrada = entradaDeReentrada && !reintentar
+        entradaDeReentrada = false
         // Entrando a crear un personaje (v1.256): dos reintentos como mucho; después se avisa que no se pudo.
         val creando = cuenta?.crear?.takeIf { !creacionTerminada }
-        val vuelve = reintentar && (creando == null || intentos < 2)
+        val vuelve = (reintentar || deReentrada) && (creando == null || intentos < 2)
         if (creando != null && !vuelve) {
             creacionTerminada = true
             alEvento(Evento.Creacion(false, CrearPersonaje.normalizar(creando.nombre), motivo = motivo))
@@ -4437,9 +4543,16 @@ class Sesion(
         cerrarConexion()
         CoordinadorDeGrupo.anotarListo(miNombre, -1)
         linea(motivo)
+        if (deReentrada) linea("Ver en vivo: la reentrada no resultó; entro con la cuenta, como en cualquier reconexión.")
         if (!vuelve) {
             cambiarPaso(Paso.DETENIDO)
             alEvento(Evento.Detenida(motivo))
+            return
+        }
+        if (reentrando) {
+            // Una reentrada pedida ([reentrar], v1.348): no es una caída, no cuenta como intento y vuelve enseguida.
+            reintentarEn = ahora + ESPERA_DE_REENTRADA_MS
+            cambiarPaso(Paso.ESPERANDO)
             return
         }
         val espera = ESPERAS[minOf(intentos, ESPERAS.lastIndex)]
@@ -4459,6 +4572,7 @@ class Sesion(
             publicarCombate(true)
         }
         paso = nuevo
+        if (nuevo == Paso.DETENIDO) { reentrando = false; entradaDeReentrada = false } // detenida a mitad de una reentrada: la próxima entrada es con la cuenta
         alEvento(Evento.CambioDePaso(nuevo))
     }
 
@@ -4470,6 +4584,11 @@ class Sesion(
 
         /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)
+        /**
+         * Lo que espera una reentrada ([reentrar], v1.348) entre soltar el mapa y volver al servidor de personajes: que el servidor
+         * registre que salió (si no, la cuenta «sigue conectada»). El cliente tarda más: recarga la página entera.
+         */
+        const val ESPERA_DE_REENTRADA_MS = 2_000L
         /** Cada cuánto revisa, cazando, si otro canal de su mapa tiene bastante menos gente (ver [revisarCanales]). */
         const val REVISAR_CANAL_MS = 15 * 60_000L
         /** Lo más que se espera para volver a pedir ponerse una pieza que el servidor no deja (v1.346): un día. */

@@ -574,6 +574,33 @@ class AppRealTest {
     }
 
     /**
+     * «Ver en vivo» (v1.348): en la ficha de un personaje conectado, debajo de sus mandos. Un toque con la caza sin andar dice que no hay
+     * nada que mirar y no abre nada (con la caza andando pregunta y abre la pantalla del juego, que no suelta al personaje).
+     */
+    @Test
+    fun verEnVivoEnLaFicha() {
+        simularPrincipal()
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        ctl.refrescarYa()
+        esperar()
+        val p = ctl.vista.personajes.first()
+        assertTrue(p.conectado)
+        nav.verPersonaje(p.clave); esperar(600)
+        val mando = ultimo(act) { descripcion(it).startsWith("Ver en vivo:") }
+        assertEquals("Ver en vivo: Mira el juego sin soltarlo. Toca para ver el juego de Prueba mientras la app lo sigue llevando", descripcion(mando))
+        // Sigue estando «Lo juega: La app» (jugar a mano es otra cosa: ahí la app lo suelta).
+        assertEquals("Lo juega: La app. Toca para jugarlo a mano", descripcion(ultimo(act) { descripcion(it).startsWith("Lo juega:") }))
+        capturar(act, "47-real-ver-en-vivo")
+        tocar(act) { descripcion(it).startsWith("Ver en vivo:") }
+        assertEquals("La app no tiene conectado a Prueba ahora: no hay nada que mirar.", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertNull(shadowOf(act).nextStartedActivity)
+        assertNull(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog())
+        assertFalse(EnVivoActivity.hayAbierta())
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
      * Las misiones con cada objetivo (v1.250): lo que caza, cuánto lleva y dónde, si la hace el piloto, el premio, la lista para entregar
      * y, arriba de Grupo, lo que hace el grupo ahora (sin repetir el texto del piloto, que es el del objetivo).
      */

@@ -742,6 +742,18 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     o peso, o no hay tienda que las venda); «Pocas pociones» tampoco.
 
   Detalle en `ESPECIFICACION.md`, sección v1.270.
+- ✓ v1.348 · **«Ver en vivo»** (pedido del 25-dic: «ver la pantalla como si fuera el juego y ver todo lo que hacen… solo quiero mirar en
+  vivo»): en la ficha de cada personaje conectado, el juego oficial en pantalla mientras la app lo sigue llevando.
+  - el juego deja una sola conexión por cuenta, así que la página del juego no se conecta: muestra lo que el servidor le manda a la app (un
+    espejo de su conexión) y de la pantalla al servidor no pasa nada;
+  - para que el servidor mande todo desde el principio, la app vuelve a entrar al mapa una vez (unos segundos), nunca con algo a medias, y
+    si esa reentrada no resulta entra con la cuenta: mirar nunca deja la sesión detenida;
+  - si Android cierra el motor de la página por falta de memoria, la pantalla se cierra y la app sigue (antes de esta versión, jugando a
+    mano, eso cerraba la app entera: «Jugar a mano», crear la cuenta y el motor de la wiki también lo atienden desde ahora);
+  - probado con la página real del juego en Chromium contra un servidor de mentira (`herramientas/en-vivo/probar.js`); **falta probarlo en
+    vivo** con una cuenta de prueba (decisión 20).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.348.
 
 ---
 
@@ -1202,3 +1214,9 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
     Recomiendo la primera para empezar: las contraseñas solo están en tu celular y en tu máquina.
 19. **Que el servidor se actualice solo** (fase 11.2). Necesita una llave de GitHub en la máquina, porque el repositorio es privado, y que el
     workflow que publica el APK publique también el `.jar`. Recomiendo que sí: si no, cada versión la subes tú a mano.
+20. **«Ver en vivo», en vivo** (v1.348). Está probado con la página real del juego contra un servidor de mentira, no con el juego: ¿lo
+    pruebas con una cuenta de prueba? Lo que hay que mirar: que entre al mapa, cuánto tarda la reentrada (unos segundos si el servidor
+    acepta la misma sesión; si no, entra con la cuenta, más lento), que la caza siga igual después y qué ventanas del juego quedan vacías.
+    Si algo no anda, «Copiar todo» trae la línea «Ver en vivo: …». Después se puede agregar: empezar a mirar a mitad de una Plaza o de la
+    Torre sin Fin (hoy espera a que termine), varios personajes a la vez, una ventana flotante o, si en tu teléfono la app llegara a cerrarse
+    mirando, la pantalla del juego en un proceso propio.

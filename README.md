@@ -25,6 +25,7 @@ el bot del juego (que corre en el servidor) siga cazando. Qué hace y hacia dón
 | `app/` | La app Android: la pantalla y el servicio en primer plano, que corre la caza en el celular |
 | `herramientas/generar-tamanos.py` | Regenera la tabla de tamaños de paquetes desde el cliente del juego |
 | `herramientas/con-context.py` | Escribe las funciones de lo guardado con el `Context` de Android, para la pantalla (v1.308) |
+| `herramientas/en-vivo/probar.js` | Prueba «Ver en vivo» con la página real del juego en Chromium, contra un servidor de mentira (v1.348) |
 | `.github/workflows/build-apk.yml` | Pruebas + APK + Release con cada push a `main` |
 
 Compilar aquí: Java 17 y el SDK de Android (`sdk.dir` en `local.properties`), luego

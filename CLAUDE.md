@@ -106,6 +106,27 @@ terminar un punto, marcarlo ahí con su versión.
   repetir. Igual, el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo, caza y app, sin publicar nada): mirarlo antes de
   pasar a `main`, porque los teléfonos se actualizan solos desde Releases.
 
+## Ver en vivo
+
+«Ver en vivo» (v1.348) muestra el juego oficial dentro de la app mientras la app sigue llevando al personaje. El juego deja una sola
+conexión por cuenta, así que su página no se conecta: `nucleo/src/main/resources/roidle/nucleo/ver-en-vivo.js` le cambia el `WebSocket` por
+uno que habla con la app, y la app le da lo que el servidor le manda a su sesión (`Espejo`, `Mirada`, `PuenteEnVivo`, `EnVivoActivity`;
+`Sesion.reentrar` para que el servidor mande todo desde el principio). Dos reglas que no se rompen: de la página al servidor no pasa nada (el
+espejo no conoce la red) y la página nunca abre una conexión de verdad. Si cambia el cliente del juego (su página, su marco `quadro.html`,
+cómo vuelve a entrar tras recargarse, cómo abre su conexión) o se toca algo de esto, probar la página real del juego contra el arnés
+(`ArnesEnVivo`, en las pruebas del núcleo):
+
+```
+node herramientas/en-vivo/probar.js basico      # también mapa, corte, recarga y espera; --puente=todos|nuevo|arriba|soloarriba|mudo
+```
+
+Sale con 0 si la página llegó al mapa y no abrió ninguna conexión de verdad. Usa Playwright con su Chromium, Java y gradle; no toca el
+servidor del juego (de su sitio solo baja la página).
+
+Las pantallas con una página (`WebView`) corren en el proceso de la caza y comparten un solo motor. Si Android lo cierra (falta de memoria) y
+una sola pantalla no atiende el aviso, cierra la app entera: toda pantalla con una `WebView` lleva en su `WebViewClient`
+`onRenderProcessGone` con `MotorDePaginas.seCerro` (v1.348; `VerEnVivoV348Test`, en la app).
+
 ## La sesión automática
 
 Desde la v1.273 una tarea programada de Claude («RO Idle · la app al día con el juego», cada 6 h, a las :47 de 1, 7, 13 y 19 UTC:

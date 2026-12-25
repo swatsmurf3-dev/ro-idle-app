@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -101,6 +102,11 @@ class JuegoActivity : Activity() {
                 val u = Uri.parse(url)
                 if (u.scheme == "https" && u.host == HOST) view.evaluateJavascript(vigia, null)
             }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                motorCaido(view)
+                // Atendido (v1.348): sin esto Android cierra la app entera, y con ella la caza de los demás personajes.
+                return true
+            }
         }
         if (savedInstanceState != null) { web.restoreState(savedInstanceState); cortina.visibility = View.GONE; return }
         web.loadUrl(URL)
@@ -142,6 +148,16 @@ class JuegoActivity : Activity() {
 
     private fun soltarRegistro() { synchronized(abiertas) { if (abiertas[ranura ?: -1]?.get() === this) abiertas.remove(ranura ?: -1) } }
 
+    /**
+     * El motor que dibuja la página dejó de existir (se cayó, o Android lo cerró porque al teléfono le faltaba memoria): esa WebView ya no
+     * sirve. La pantalla se cierra diciéndolo; el personaje sigue a mano, como al salir sin volver (v1.348, [MotorDePaginas]: el motor es
+     * el mismo de «Ver en vivo»).
+     */
+    private fun motorCaido(view: WebView) {
+        soltarRegistro()
+        MotorDePaginas.seCerro(this, view, "Jugar a mano (${nombre.ifBlank { "el personaje" }} sigue a mano)", MOTOR_CAIDO)
+    }
+
     private fun salir(volver: Boolean) {
         // Primero se cierra el juego (su conexión), después la app reconecta al personaje (si la app ya se había parado,
         // la arranca: por eso se pide con esta pantalla todavía a la vista).
@@ -160,6 +176,7 @@ class JuegoActivity : Activity() {
     companion object {
         const val HOST = "play.roclassicidle.com.br"
         const val URL = "https://$HOST/"
+        const val MOTOR_CAIDO = "La página del juego se cerró sola (al teléfono le faltó memoria, o falló). Tu personaje sigue a mano: vuelve a entrar desde «Estado»."
         private const val EXTRA_RANURA = "ranura"
         private const val EXTRA_NOMBRE = "nombre"
         private const val EXTRA_RECARGAR = "recargar"

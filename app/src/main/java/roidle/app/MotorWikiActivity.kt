@@ -60,6 +60,9 @@ class MotorWikiActivity : Activity() {
         web.settings.setSupportMultipleWindows(false)
         web.webViewClient=object: WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+            // v1.348: sin atenderlo, Android cierra la app entera, con la caza ([MotorDePaginas]).
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean =
+                MotorDePaginas.seCerro(this@MotorWikiActivity, view, "Motor de la wiki", MOTOR_CAIDO)
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse {
                 fun respuesta(tipo:String, bytes:ByteArray)=WebResourceResponse(tipo,"UTF-8",ByteArrayInputStream(bytes))
                 fun denegado()=WebResourceResponse("text/plain","UTF-8",403,"Forbidden",emptyMap(),ByteArrayInputStream(byteArrayOf()))
@@ -118,8 +121,12 @@ class MotorWikiActivity : Activity() {
             runOnUiThread { if(!isFinishing) { importar.isEnabled=true; if(r.isSuccess) abrir() else estado.text=r.exceptionOrNull()?.message ?: "Error al importar" } }
         }.start()
     }
-    override fun onDestroy() { web.destroy(); super.onDestroy() }
+    override fun onDestroy() { try { web.destroy() } catch (e: Exception) { }; super.onDestroy() }
     // Mientras la miras, la app no se instala sola encima (v1.211).
     override fun onStart() { super.onStart(); Actualizador.pantallasVisibles++ }
     override fun onStop() { super.onStop(); Actualizador.pantallasVisibles-- }
+
+    companion object {
+        const val MOTOR_CAIDO = "La página se cerró sola (al teléfono le faltó memoria, o falló). Vuelve a abrirla."
+    }
 }

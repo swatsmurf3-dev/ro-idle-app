@@ -2963,6 +2963,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return null
     }
 
+    override fun verEnVivo(clave: String): String? {
+        val x = personaje(clave) ?: return "No lo encuentro."
+        act.verEnVivo(x.quien, x.ranura)
+        return null
+    }
+
     override fun volverAlAutomatico(ranura: Int?): String? {
         act.pedirPermisos()
         ServicioCaza.volverAlAutomatico(act, ranura)
