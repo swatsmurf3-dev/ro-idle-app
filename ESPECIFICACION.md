@@ -16672,7 +16672,8 @@ de la rotación, los grupos (`Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `Lo
   - Quién se queda arriba.
   Las dos primeras fallan sin la corrección: avisaban del Bardo.
 - **En esta sesión:** todo bien: el núcleo (318 clases, 1.919 pruebas), la caza (21, 90) y la app (17, 182).
-- **«Pruebas»:** se anota cuando termine.
+- **«Pruebas»** ([51833308522](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51833308522), sobre `4cc0b3b`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
 
 ### Lo de `main` que se revisó
 
