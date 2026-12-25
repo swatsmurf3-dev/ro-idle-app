@@ -874,7 +874,7 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.353 · **La Bendición que no se usó y la pieza que le falta al otro** (pedidos del 25-dic): la Bonificación de Drop (1 hora) es otro bono (+15 %, el de Twitch)
   y ya no frena a la Bendición; la de EXP (+10 %) se suma con los manuales; cada uno usa lo suyo por el mapa donde está. Y una pieza que buscan varios se busca
   hasta que la tengan todos.
-  - **Propuesta:** guardar el repetido de una pieza que a otro de tus personajes todavía le falta, y avisar, en vez de venderlo.
+  - Descartado: guardar el repetido para otro personaje (Angel, 25-dic: «No, porque solo es de vip y no tengo en todas las cuentas»).
 
   Detalle en `ESPECIFICACION.md`, sección v1.353.
 - ✓ v1.354 · **Todos los bonos de cada pieza** (pedido del 25-dic: «¿si tomaste en cuenta todos los beneficios de los atributos de los equipos?»): la cuenta de la app
@@ -883,6 +883,12 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Queda fuera lo que solo pasa a veces: habilidades que se lanzan solas, estados al golpear, objetos extra.
 
   Detalle en `ESPECIFICACION.md`, sección v1.354.
+- ✓ v1.355 · **El informe de la v307** (pedido del 25-dic: «Revisa el reporte a ver si todo está bien ahora»): el día cuenta también lo que se caza por un objetivo (salía
+  «0 min cazando»), la verificación del pase ya no corre sobre las salidas del equipo, el daño medido se compara con los apoyos puestos (el grupo los sumaba dos
+  veces) e Impositio Manus cuenta como ATQ del arma, que con arco vale el triple.
+  - Queda por mirar: la EXP por hora calculada del grupo sale bastante más baja que la real (1,24 M contra 2,25 M).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.355.
 
 ---
 

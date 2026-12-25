@@ -226,22 +226,14 @@ class BotParadoEnLaCiudadV305Test {
 
     @Test
     fun `el golpe basico de un Monje guardado antes se vuelve a medir`() {
+        // Desde la v1.355, lo que pega guardado con otra versión se suelta al cargarlo (el de cualquiera): queda el daño recibido.
         val m = MedidorDeCombate().also { it.desdeTexto(guardado) }
-        assertEquals(0.5, m.factores[AjusteMedido.BASICO])
-        assertTrue(m.revisarBasico(draus))
         assertEquals(mapOf(AjusteMedido.RECIBIDO to 0.52), m.factores)
         assertEquals("Daño recibido ×0.52 (medido 29 contra 59 calculado, 1015)", m.texto)
-        assertFalse(m.revisarBasico(draus))
-        // Lo guardado desde ahora lleva su versión: no se vuelve a soltar.
-        val otra = MedidorDeCombate().also { it.desdeTexto(MedidorDeCombate().also { x -> x.desdeTexto(guardado) }.aTexto()) }
-        assertEquals(MedidorDeCombate.VERSION, JSONObject(otra.aTexto()).getInt("_v"))
-        assertFalse(otra.revisarBasico(draus))
-        assertEquals(0.5, otra.factores[AjusteMedido.BASICO])
-        // Quien no tiene la Trifecta se queda con lo suyo.
-        val cazador = luchador("Hunter", 59, Atributos(1, 60, 20, 10, 60, 1), d.objetos.first { it.equipo?.armaTipo == "Bow" }.id)
-        val c = MedidorDeCombate().also { it.desdeTexto(guardado) }
-        assertFalse(c.revisarBasico(cazador))
-        assertEquals(0.5, c.factores[AjusteMedido.BASICO])
+        // Lo guardado desde ahora lleva su versión: no se suelta.
+        val texto = JSONObject(m.aTexto()).put("-1", 0.5)
+        assertEquals(MedidorDeCombate.VERSION, texto.getInt("_v"))
+        assertEquals(0.5, MedidorDeCombate().also { it.desdeTexto(texto.toString()) }.factores[AjusteMedido.BASICO])
     }
 
     @Test

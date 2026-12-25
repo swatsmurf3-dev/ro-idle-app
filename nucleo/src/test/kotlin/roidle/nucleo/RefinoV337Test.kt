@@ -188,7 +188,8 @@ class RefinoV337Test {
         val t = EquipoPuesto.texto(m, d)
         val baston = d.objeto(BASTON)!!.nombre
         assertTrue(t.startsWith("Arma: $baston +7 [${d.objeto(CABRA)!!.nombre}; 1 encaje libre] · Escudo: ${d.objeto(ESCUDO)!!.nombre} +4 · Armadura: ${d.objeto(COTA)!!.nombre} +5 · "), t)
-        assertTrue("Munición: ${d.objeto(1750)!!.nombre} ×1,234" in t, t)
+        // Con un bastón no se gastan flechas: el juego las marca puestas igual (v1.355).
+        assertTrue("Munición" !in t, t)
         assertTrue("vacío: Capa, Zapatos, Cabeza (arriba), Cabeza (medio), Cabeza (abajo), Accesorio der." in t, t)
         assertTrue(t.endsWith("el refino suma ATQ +35 (y de 1 a 16 más al azar en cada golpe), MATQ +36 a +50, DEF +6"), t)
         assertTrue(d.objeto(ELUNIUM)!!.nombre !in t, t)

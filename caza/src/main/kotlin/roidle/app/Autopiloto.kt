@@ -1342,18 +1342,15 @@ object Autopiloto {
             cargar(Registro.nombrePersonaje, Registro.medidor)
         }
         Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
-        if (conPrincipal) Registro.luchadorSinAjuste()?.let { yo ->
+        if (conPrincipal) Registro.luchadorComoEsta()?.let { yo ->
             val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            // El golpe básico de un Monje guardado antes de la v1.305 se vuelve a medir (pudo medirse contra el golpe con la Trifecta).
-            val revisado = Registro.medidor.revisarBasico(yo)
-            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre) || revisado)
+            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
                 alGuardarMedidor?.invoke(Registro.nombrePersonaje, Registro.medidor)
         }
         for (a in Acompanantes.cazando()) {
-            val yo = a.luchadorSinAjuste(d) ?: continue
+            val yo = a.luchadorComoEsta(d) ?: continue
             val evitar = a.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            val revisado = a.medidor.revisarBasico(yo)
-            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) } || revisado)
+            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) })
                 alGuardarMedidor?.invoke(a.nombre, a.medidor)
         }
     }

@@ -3768,7 +3768,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun revisarManualPase(s: Sesion) {
         val ahora=roidle.caza.Plataforma.ahora()
         val x=ensayoManual
-        val mob=Registro.paseObjetivo
+        val mob=Registro.objetivoDelPase()
         val lugar=lugarConfirmado(s)
         val habilitada=Preferencias.pruebaManualPase(this) && Preferencias.paseActivo(this) && paseEnCurso &&
             !Registro.piloto.activo && !Registro.grupoMiembro && Preferencias.grupo(this).activo && ranurasExternas==null &&
@@ -3872,7 +3872,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (ahora-canalUltimoTic < 5_000) return
         canalUltimoTic = ahora
         val x = pruebaCanal
-        val mob = Registro.paseObjetivo
+        val mob = Registro.objetivoDelPase()
         val lugar = lugarConfirmado(s)
         val m = paseMapa
         val habilitada = Preferencias.pruebaCanalPase(this) && Preferencias.paseActivo(this) && paseEnCurso &&
@@ -3961,10 +3961,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var verificadorAvisos = emptyMap<String,String>()
 
     private fun verificarContextoPase(s: Sesion): roidle.nucleo.VerificadorDelPase? {
-        val mob = Registro.paseObjetivo
+        // Con una carta del álbum de objetivo no hay misión que verificar, ni con las piezas de «Farmear el equipo» (v1.355): lo que matan no cuenta
+        // para el pase, y el informe decía «baja ajena al objetivo» de cada uno.
+        val mob = Registro.objetivoDelPase()
         val lugar = s.mapaConCanal
-        // Con una carta del álbum de objetivo no hay misión que verificar (sus abates no cuentan para el pase).
-        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.objetivoDeCarta || Registro.piloto.activo ||
+        if (!Preferencias.paseActivo(this) || !paseEnCurso || mob == null || Registro.piloto.activo ||
             s.paso != Paso.CAZANDO || s.muerto || s.enMandado || s.viajando ||
             roidle.nucleo.Lugar.base(lugar) != paseMapa?.mapa) return null
         val anterior = verificadorPase

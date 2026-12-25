@@ -133,6 +133,8 @@ object Registro {
     @Volatile var paseObjetivo: Int? = null
     /** El objetivo del piloto es una carta del Álbum (farmear cartas), no una misión del pase: cambia la etiqueta en pantalla. */
     @Volatile var objetivoDeCarta: Boolean = false
+    /** El monstruo de una misión del pase que caza el grupo (v1.355): null si caza por una carta del álbum o por «Farmear el equipo». */
+    fun objetivoDelPase(): Int? = paseObjetivo?.takeIf { !objetivoDeCarta && FarmeoDeEquipo.salida == null }
     /** La Historia del juego y la escena abierta, ya traducidas. */
     @Volatile var historia: roidle.nucleo.Historia? = null
     @Volatile var escena: roidle.nucleo.Escena? = null
@@ -235,10 +237,11 @@ object Registro {
     /** Tus números con tus propios buffs (los que te pones tú; los que tenías de otro y nadie mantiene, fuera). */
     fun luchador(): roidle.nucleo.Luchador? = luchadorSinAjuste()?.let { roidle.nucleo.AjusteMedido.aplicar(it, medidor.factores) }
 
-    /** Como [luchador], sin el daño medido de cada habilidad ([medidor]): con esto se calcula ese mismo ajuste. */
-    fun luchadorSinAjuste(): roidle.nucleo.Luchador? = luchadorBase()?.let { b ->
-        roidle.nucleo.Buffs.propios(b, roidle.nucleo.Buffs.queDa(config, skills.associate { it.id to it.nivel }), estados)
-    }
+    /** Como [luchador], sin el daño medido de cada habilidad ([medidor]). */
+    fun luchadorSinAjuste(): roidle.nucleo.Luchador? = luchadorBase()?.let { roidle.nucleo.Buffs.propios(it, buffsQueDa(), estados) }
+
+    /** Tus números como estás ahora, con los buffs que tienes puestos (v1.355): contra esto se mide el daño que se ve en el juego. */
+    fun luchadorComoEsta(): roidle.nucleo.Luchador? = luchadorBase()?.let { roidle.nucleo.Buffs.comoEsta(it, buffsQueDa(), estados) }
 
     /** Lo medido en el juego: daño de cada habilidad, golpe básico y daño recibido (v1.192–v1.193). Lo actualiza el autopiloto. */
     @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
@@ -354,28 +357,41 @@ object Registro {
             .any { (n, m) -> n.isNotBlank() && !n.equals(nombre, ignoreCase = true) && m == mapa }
     }
 
+    /** El grupo del autopiloto caza por un objetivo (el pase, las cartas, «Farmear el equipo» o una misión): el bot busca solo algunos monstruos. */
+    fun cazaPorObjetivo(): Boolean = paseObjetivo != null || piloto.activo
+
+    /**
+     * Lo mismo para [a] (v1.355): quien va con el grupo, el del grupo; quien juega por su cuenta o en otro de tus grupos, lo suyo o lo de quien
+     * lo lleva. Antes todos miraban lo del grupo del autopiloto, aunque cazaran aparte.
+     */
+    fun cazaPorObjetivo(a: Acompanante): Boolean {
+        if (!a.independiente) return cazaPorObjetivo()
+        val lleva = a.sigueA?.let { r -> Acompanantes.lista.firstOrNull { it.ranura == r } } ?: a
+        return lleva.mapaDeSuObjetivo != null || lleva.piloto.activo
+    }
+
     /**
      * Una foto de cada personaje para el progreso del día (v1.235; cada 15 s, con el historial): si caza, dónde, con qué equipo, si en
-     * grupo, y su EXP ganada, sus abates propios, sus muertes y sus pociones de cura. Con el pase o el piloto de misiones no cuenta
-     * como caza (cazan un solo monstruo). true si sumó algo.
+     * grupo, y su EXP ganada, sus abates propios, sus muertes y sus pociones de cura. Lo que caza por un objetivo cuenta en el día, aparte
+     * (v1.355; [roidle.nucleo.ProgresoDiario.Clave.dirigido]): antes no contaba y, con «Farmear el equipo» sin límite de tiempo, el día se
+     * quedaba en «0 min cazando». true si sumó algo.
      */
     fun anotarProgreso(): Boolean {
         val ahora = System.currentTimeMillis()
         val dia = hoy()
-        val dirigido = paseObjetivo != null || piloto.activo
         fun pociones(m: List<roidle.nucleo.EnMochila>) = m.filter { it.itemId in roidle.nucleo.Pociones.CURA && !it.equipado }.sumOf { it.cantidad }
         var sumo = false
         if (nombrePersonaje.isNotBlank()) {
-            val caza = !dirigido && paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && mapaActual.isNotBlank()
+            val caza = paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && mapaActual.isNotBlank()
             sumo = progreso.anotar(nombrePersonaje, dia, roidle.nucleo.ProgresoDiario.Foto(ahora, caza, mapaActual,
                 roidle.nucleo.ProgresoDiario.firma(mochila), cazaEnGrupo(nombrePersonaje, mapaActual), expGanada, abatesPropiosHistorial,
-                muertesSesion, pociones(mochila)))
+                muertesSesion, pociones(mochila), cazaPorObjetivo()))
         }
         for (a in Acompanantes.lista) {
             if (a.nombre.isBlank()) continue
-            val caza = !dirigido && a.paso == Paso.CAZANDO && a.botLigado == true && a.mapa.isNotBlank()
+            val caza = a.paso == Paso.CAZANDO && a.botLigado == true && a.mapa.isNotBlank()
             sumo = progreso.anotar(a.nombre, dia, roidle.nucleo.ProgresoDiario.Foto(ahora, caza, a.mapa, roidle.nucleo.ProgresoDiario.firma(a.mochila),
-                cazaEnGrupo(a.nombre, a.mapa), a.expGanada, a.abatesPropiosHistorial, a.muertesSesion, pociones(a.mochila))) || sumo
+                cazaEnGrupo(a.nombre, a.mapa), a.expGanada, a.abatesPropiosHistorial, a.muertesSesion, pociones(a.mochila), cazaPorObjetivo(a))) || sumo
         }
         return sumo
     }
@@ -408,8 +424,7 @@ object Registro {
         val m = resumenObservado()
         // Con el pase o el piloto de misiones el bot caza solo a un monstruo: no es lo que rinde el mapa y no se mezcla con
         // lo normal (las comparaciones de mapas y builds usan este historial).
-        val dirigido = paseObjetivo != null || piloto.activo
-        if (!dirigido && paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && nombrePersonaje.isNotBlank() && m != null && mapa.isNotBlank()) {
+        if (!cazaPorObjetivo() && paso == Paso.CAZANDO && bot?.ligado == true && !tiendaEnCurso && nombrePersonaje.isNotBlank() && m != null && mapa.isNotBlank()) {
             val c = captura(m,abatesPropiosHistorial,parametros["Zeny"],botin.zeny(datos).toLong(),parametros["SP"])
             cambio = historial.capturar("principal",perfilHistorial() + "|grupo:" + (grupoKey ?: "solo/no medido"),nombrePersonaje,mapa,ahora,c) || cambio
             if (grupoKey != null) {
@@ -422,7 +437,7 @@ object Registro {
         Acompanantes.lista.forEach { a ->
             val am = a.resumenObservado()
             val id = "acompanante:${a.ranura}"
-            if (!dirigido && a.paso == Paso.CAZANDO && a.botLigado == true && a.nombre.isNotBlank() && a.mapa.isNotBlank() && am != null)
+            if (!cazaPorObjetivo(a) && a.paso == Paso.CAZANDO && a.botLigado == true && a.nombre.isNotBlank() && a.mapa.isNotBlank() && am != null)
                 cambio = historial.capturar(id,a.perfilHistorial()+"|grupo:"+(grupoKey ?: "no medido"),a.nombre,a.mapa,ahora,captura(am,a.abatesPropiosHistorial,a.parametro("Zeny"),a.botin.zeny(datos).toLong(),a.parametro("SP"))) || cambio
             else historial.interrumpir(id)
         }

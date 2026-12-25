@@ -2297,7 +2297,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
         // En el orden de [porQueAqui] (v1.332: la salida a farmear el equipo, que también caza un solo monstruo, decía «el monstruo del pase»).
         if (Registro.paseObjetivo != null) return when {
-            FarmeoDeEquipo.salida != null -> "Se quedan mientras farmean el equipo."
+            FarmeoDeEquipo.salida != null -> "Se quedan mientras buscan las piezas de «Farmear el equipo»."
             Registro.objetivoDeCarta -> "Se quedan mientras cazan la carta del álbum."
             else -> "Se quedan mientras cazan el monstruo del pase."
         }

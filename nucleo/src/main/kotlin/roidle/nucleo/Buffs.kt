@@ -17,6 +17,9 @@ import kotlin.math.max
  * Lo que el servidor ya muestra en tus números (ATK, HIT, ASPD, DEF de VIT…) incluye los buffs que tienes
  * puestos en ese momento: un buff activo que nadie te va a mantener se quita del cálculo, y uno que ya está
  * activo no se suma otra vez.
+ *
+ * El +25 de Impositio Manus llega sumado al ATK de la izquierda, el mismo número de los atributos, pero es ATK del arma (v1.355): en un
+ * arco de 140, que se multiplica por sí mismo ([MotorDeCaza.golpe]), vale +76. Antes quedaba con el de los atributos.
  */
 object Buffs {
     // Habilidades (id del juego).
@@ -104,6 +107,16 @@ object Buffs {
     fun propios(yo: Luchador, da: Map<Int, Dado>, activos: Map<Int, Int>, solo: Boolean = true): Luchador =
         aplicar(yo, da.mapValues { it.value.nivel }, activos, tanque = solo)
 
+    /**
+     * [yo] como está ahora (v1.355): con los buffs que tiene puestos, sean de quien sean, y los suyos. Contra esto se compara el daño que se ve
+     * en el juego ([AjusteMedido]), que sale con ellos. Antes se comparaba con [propios], sin los del Sacerdote: el Disparo Doble de un Cazador
+     * con Bendición, Gloria e Impositio Manus daba ×1,44 y el cálculo del grupo le sumaba además esos mismos buffs.
+     */
+    fun comoEsta(yo: Luchador, da: Map<Int, Dado>, activos: Map<Int, Int>): Luchador {
+        val puestos = SE_VEN.mapNotNull { id -> activoNivel(id, activos)?.let { id to it } }
+        return aplicar(yo, da.mapValues { it.value.nivel } + puestos, activos, tanque = true)
+    }
+
     /** Lo que le dan los demás del grupo: id → el mejor nivel, solo lo que él no se da igual o mejor. */
     fun recibeDeOtros(p: Persona, gente: List<Persona>): Map<Int, Int> {
         val out = HashMap<Int, Int>()
@@ -175,11 +188,11 @@ object Buffs {
      * Los del Herrero que se da a sí mismo ya los cuenta [Maestrias].
      */
     fun aplicar(yo: Luchador, recibe: Map<Int, Int>, activos: Map<Int, Int>, tanque: Boolean): Luchador {
-        var l = yo
+        // El de Impositio Manus, al arma (v1.355): el servidor lo manda junto con el de los atributos.
+        var l = activoNivel(IMPOSITIO, activos)?.let { nv -> minOf(5 * nv, yo.atkStatus).let { yo.copy(atkStatus = yo.atkStatus - it, atkArma = yo.atkArma + it) } } ?: yo
         val notas = ArrayList<String>()
-        fun activoNivel(id: Int): Int? = EFST[id]?.let { activos[it] }?.let { v -> if (v in 1..(NIVEL_MAX[id] ?: 10)) v else NIVEL_MAX[id] ?: 10 }
         for (id in SE_VEN) {
-            val puesto = activoNivel(id) ?: 0
+            val puesto = activoNivel(id, activos) ?: 0
             val quiere = recibe[id] ?: 0
             if (puesto == quiere) { if (quiere > 0) notas += "${nombre(id)} ${quiere} (ya puesto)"; continue }
             if (puesto > 0) l = efecto(l, id, puesto, -1)
@@ -196,6 +209,10 @@ object Buffs {
         }
         return if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
     }
+
+    /** El nivel de [id] entre los [activos] (el más alto, si el juego no lo dijo); null si no está puesto. */
+    private fun activoNivel(id: Int, activos: Map<Int, Int>): Int? =
+        EFST[id]?.let { activos[it] }?.let { v -> if (v in 1..(NIVEL_MAX[id] ?: 10)) v else NIVEL_MAX[id] ?: 10 }
 
     fun nombre(id: Int) = CatalogoDeApoyo.TABLA[id]?.nombre ?: when (id) { CONCENTRACION -> "Mejorar Concentración"; else -> "habilidad $id" }
 

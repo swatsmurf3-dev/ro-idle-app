@@ -174,7 +174,7 @@ class LaPantallaV332Test {
         Registro.paseObjetivo = 1063
         FarmeoDeEquipo.salida = PlanDeFarmeo.Salida("pay_fild01", PlanDeFarmeo.Modo.SOLO, emptyList(), setOf("Prueba"), emptyMap(), emptyList(),
             100.0, roidle.nucleo.Riesgo.SEGURO, 1063)
-        assertEquals("Se quedan mientras farmean el equipo.", act.controlador.ahoraMapa(null)?.siguiente)
+        assertEquals("Se quedan mientras buscan las piezas de «Farmear el equipo».", act.controlador.ahoraMapa(null)?.siguiente)
         FarmeoDeEquipo.salida = null
         assertEquals("Se quedan mientras cazan el monstruo del pase.", act.controlador.ahoraMapa(null)?.siguiente)
     }
