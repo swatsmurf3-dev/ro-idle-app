@@ -100,8 +100,8 @@ object LoQueHaceLaApp {
 
     // ── Qué hace cada uno (la ayuda de cada uno en Ajustes › Lo que hace solo) ──────────────────────────────────────────────
 
-    const val EXPLICA_MODO = "Automático cambia de mapa cuando conviene (como mucho cada 30 min; antes si alguien del grupo no puede " +
-        "entrar o si ahí se muere seguido), elige la poción y el umbral más baratos que lo mantienen a salvo y reparte papeles y " +
+    const val EXPLICA_MODO = "Automático cambia de mapa cuando conviene (como mucho cada 30 min, o cada 10 si otro mapa rinde al menos un " +
+        "50 % más; antes si alguien del grupo no puede entrar o si ahí se muere seguido), elige la poción y el umbral más baratos que lo mantienen a salvo y reparte papeles y " +
         "habilidades según el monstruo. «Me pregunta» calcula lo mismo cada 3 min y te deja cada cambio con «Hazlo». Apagado no cambia " +
         "nada de eso. Quien juega por su cuenta elige su mapa con el mismo modo, para él solo (con «Me pregunta» o apagado, te lo " +
         "propone en su ficha con «Ir»). Mientras el farmeo del equipo, el de cartas, el pase o el piloto de misiones cazan algo, ellos " +
@@ -235,7 +235,8 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: " +
         "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
-        "para todos donde más de esas piezas les caen por hora a los que las necesitan. «En grupo»: van todos juntos y cazan solo a " +
+        "para todos donde lo que les cae por hora mejora más su equipo. Solo sale por una pieza que mejora de verdad lo que llevan, y si " +
+        "lo que mejora devuelve en 150 h de caza la EXP que cuesta buscarla; esa la busca hasta que cae. «En grupo»: van todos juntos y cazan solo a " +
         "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa común la pieza le toca a cualquiera por " +
         "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmar por " +
         "conta própria» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quem pega, fica» mientras dura: lo que cae " +
@@ -250,7 +251,7 @@ object LoQueHaceLaApp {
         "su plaza no empieza uno antes: adentro de la de EXP no cae nada. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
         "el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. Para salir, el mapa tiene que dar al " +
         "menos una pieza cada 5 h entre todos, contando el VIP, el objeto de botín que usarían y el Evento de Botín del servidor; si " +
-        "no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
+        "no, dice cada cuánto le caería cada pieza en el mejor mapa seguro y si no compensa. Apagado, debajo " +
         "dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP costaría); " +
         "después de cada salida, lo que dejó (lo que cayó y a quién, lo que se puso, las cartas encajadas, la EXP y el zeny)."
 }

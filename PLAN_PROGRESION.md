@@ -806,6 +806,15 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Los tres números de Límites, explicados en su pantalla.
 
   Detalle en `ESPECIFICACION.md`, sección v1.356.
+- ✓ v1.357 · **Lo que cuesta buscar una pieza y el mapa con su flecha** (pedido del 25-dic: «Solo para que veas desde hace cuánto tiempo sigue farmeandonel mismo equipo y cuánto
+  tardo el otro grupo en cambiar de mapa»):
+  - se busca solo lo que mejora de verdad (la segunda Correa de Matyr de Draus no) y si lo que mejora devuelve en 150 horas de caza la EXP que cuesta buscarlo. No es un límite de tiempo;
+  - cada mapa se mide con la flecha que la app le pondría ahí, y no con la que lleva puesta;
+  - se cambia de mapa a los 10 minutos si el otro rinde al menos un 50 % más (antes, siempre media hora);
+  - el informe de la salida cuenta solo a los de su grupo.
+  - Queda por mirar: el riesgo del Lago del abismo (F3), que salió «seguro» y los mató dos veces en 90 segundos.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.357.
 
 ---
 

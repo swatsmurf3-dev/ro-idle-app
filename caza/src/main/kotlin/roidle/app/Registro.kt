@@ -214,6 +214,12 @@ object Registro {
 
     @Volatile private var cacheRend: Pair<List<Any?>, roidle.nucleo.Rendimiento?>? = null
 
+    /**
+     * [yo] cazando en [mapa], uno que no es el de ahora, con la munición que la app le pondría ahí (v1.357; [roidle.nucleo.ArmaQueCae.conSuMunicion]).
+     */
+    fun enElMapa(yo: roidle.nucleo.Luchador, mapa: String, ignorar: Set<Int> = emptySet()): roidle.nucleo.Luchador =
+        roidle.nucleo.ArmaQueCae.conSuMunicion(yo, mochila, mochila, mapa, datos, ignorar, parametro("Zeny")).first
+
     /** Nombre de la clase en español (los ids del juego). */
     fun claseNombre(): String? = clase?.let { claseNombre(it) }
     // Las trascendidas con su nombre del juego (Lord Caballero, Principiante T.…), no el de su clase base (v1.185). Desde la v1.242, todas
