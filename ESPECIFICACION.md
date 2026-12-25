@@ -14835,14 +14835,16 @@ sigo con otra cosa.».
 - **En Actividad** van juntos y una vez, mientras sean los mismos: «Pase: dejo Succubus y Acidus: ningún mapa de su nivel donde los cace solo sin riesgo (6 h); sigo con otra cosa.».
 - **En su ficha**, cuando no puede cazar ninguna: «Pase: lo que le queda por cazar espera (sin un mapa seguro, o no avanzaba): Succubus.». Antes, a los 15 minutos decía que no le quedaban misiones.
 
-### 4. La flecha para todos los que pelea, no solo para el de la misión
+### 4. Las dos formas de cazar a uno solo en un mapa
 
 - **Qué pasaba.** Desde la v1.357 a quién ignora el bot se decide con la flecha que llevaría en ese mapa, y se miraba solo la mejor contra el monstruo de la misión: por el Draco, la de Fuego. Con ella
   GrinSluner no puede con los Aqua Elemental de Raíz de Yggdrasil (1), así que quedaban ignorados. Pero atacan primero y se le juntan: el mapa pasaba a «arriesgado» y la misión no se empezaba.
-- **Cómo queda** (`Ignorados.juzgar`). Si con esa flecha queda alguno peligroso, se mira otra vez con la que llevaría peleando también con los que atacan primero. Si con ella los vence a todos, y también al de
-  la misión, es esa: con la Flecha sagrada puede con todos y no ignora a ninguno.
-- Si la flecha contra todos no le hace nada al de la misión, se queda la de antes: el Geographer de Academia Kiel Hyre es de tierra, y contra los Uzhas llevaría la de Viento.
-- Vale para todo lo que caza a unos y a otros no: el pase, las misiones, las cartas y «Farmear el equipo».
+- **Cómo queda** (`Ignorados.juzgar`, `PilotoDelPase.mapaPara`). Si con esa flecha queda alguno peligroso, se mira también con la que llevaría peleando con todos los que atacan primero, si con ella los vence, y
+  también al de la misión. De las dos, la que más de ese monstruo mata por hora sin riesgo:
+  - por el Draco, la Flecha sagrada: puede con todos y no ignora a ninguno. Pasa de no tener un mapa seguro a unos 170 por hora;
+  - por el Driller, la mejor contra él: los Minorous le pegan, pero las pociones alcanzan y mata el doble.
+- Si la flecha contra todos no le hace nada al de la misión, no cuenta: el Geographer de Academia Kiel Hyre es de tierra, y contra los Uzhas llevaría la de Viento.
+- Vale para el pase y las cartas, que eligen el mapa así. Las misiones y «Farmear el equipo» siguen como en la v1.358.
 
 ### Lo que queda
 
@@ -14858,7 +14860,9 @@ sigo con otra cosa.».
 - `ElPaseSeHaceV359Test` (6 pruebas, en la caza), con lo que lleva puesto GrinSluner: solo, hace las cinco que tienen un mapa seguro (antes, dos); con su Sacerdote, junta las de los dos y vuelve a probar la que
   solo no podía; al subir de nivel o cambiar quién va con él las vuelve a mirar; si el mapa deja de ser seguro, lo deja y lo dice una vez; y el grupo del autopiloto tampoco las salta. Con el código de la
   v1.358 fallan las seis.
-- `LaFlechaDeTodosV359Test` (3 pruebas, en el núcleo): el Draco con su mapa seguro. Las otras dos cuidan lo que ya iba bien: el Geographer con la flecha que sí lo hiere, y Geffenia (1), donde la otra flecha
-  llevaría el mapa de arriesgado a mortal.
-- Quitando cada regla por separado (17 cambios al revés), siempre falla al menos una.
-- El núcleo (1.821), la caza (64) y la app (155), enteros. Los tiers y el equipo medido de las builds no cambian.
+- `LaFlechaDeTodosV359Test` (4 pruebas, en el núcleo): el Draco con su mapa seguro. Las otras tres cuidan lo que ya iba bien: el Driller con la flecha que más lo mata, el Geographer con la que sí lo hiere, y
+  Geffenia (1), donde la otra flecha llevaría el mapa de arriesgado a mortal.
+- Los 375 monstruos (sin jefes) de los mapas abiertos al nivel 93, uno por uno con la v1.358 y con esta: ninguno queda peor. GrinSluner solo pasa de 298 con un mapa seguro a 301, y con MordeSlime, de 307
+  a 309.
+- Quitando cada regla por separado (22 cambios al revés), siempre falla al menos una.
+- El núcleo (1.822), la caza (64) y la app (155), enteros. Los tiers y el equipo medido de las builds no cambian.

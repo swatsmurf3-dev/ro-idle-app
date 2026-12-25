@@ -62,7 +62,7 @@ class ElPapelDeCadaUnoV358Test {
     private val expMejor by lazy { PlanDeFarmeo.expDelMejorMapa(PlanificadorDeRuta.mapasPara(92, d, null).filter { AccesoDelGrupo.entran(it, 92, d, null) }, miembros, d, null, true)!! }
     private fun elegir(botin: Double, comun: Boolean, sinMedir: Boolean = false, expMejor: Double? = null) = CazaPorSuCuenta.elegirEnGrupo(92, d, null,
         CazaPorSuCuenta.EquipoDelGrupo(integrantes(botin), miembros, comun, sinMedir = sinMedir), null, null, true, expMejor = expMejor,
-        proteger = { m, l -> Ignorados.proteger(l, m, miembros, d).ignorar.toSet() }) { m, ig -> CazaEnGrupo.rendimiento(m, miembros, d, null, true, 1.0, ig)?.let { it.abatesHora to it.riesgo } }
+        proteger = { m, l -> Ignorados.proteger(l, m, miembros, d) }) { m, ig -> CazaEnGrupo.rendimiento(m, miembros, d, null, true, 1.0, ig)?.let { it.abatesHora to it.riesgo } }
 
     private val comoVenia = EquipoDeBuild.soloLaBuild
     @Before fun soloLaBuild() { PesosDeRunas.olvidar(); EquipoDeBuild.soloLaBuild = true }

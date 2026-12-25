@@ -58,6 +58,12 @@ object Ignorados {
         val inofensivos: List<MonstruoInfo> = emptyList(),
         val peligrosos: List<MonstruoInfo> = emptyList(),
         val cautela: Boolean = false,
+        /**
+         * Lo mismo con la munición que llevaría peleando también con los agresivos (v1.359), si con la mejor contra el que busca queda alguno
+         * peligroso y con esta los vence a todos: por el Draco, con la Flecha de Fuego no puede con los Aqua Elemental de su mapa, y con la sagrada
+         * sí. Al que busca le pega menos, así que quien elige el mapa compara las dos ([PilotoDelPase.mapaPara]). Null: no la hay.
+         */
+        val peleando: Juicio? = null,
     ) {
         /** Hay algo que contar: a quién mata además o de quién cuidarse. */
         val dice: Boolean get() = defender.isNotEmpty() || peligrosos.isNotEmpty()
@@ -106,10 +112,7 @@ object Ignorados {
      * uno con la munición que llevaría ahí ([CazaEnGrupo.Miembro.en], v1.357).
      * Sin nadie, sin las tablas de combate o sin nada que ignorar, la lista tal cual. Solo se miran los que viven en ese mapa (si el mapa no
      * está en los datos, todos los de la lista).
-     *
-     * La munición depende de a quiénes se pelea (v1.359): con la mejor contra el que busca (la Flecha de Fuego, por el Draco) puede no vencer a
-     * los agresivos del mapa (los Aqua Elemental), y con la que llevaría peleando también con ellos, sí. Si así los vence a todos, y al que busca,
-     * esa: ignorados se le juntan, y el Draco se quedaba sin un mapa seguro.
+     * Si queda alguno peligroso, también lo que se haría con la munición para pelear con todos ([Juicio.peleando], v1.359).
      */
     fun juzgar(ignorar: Collection<Int>, mapa: String, miembros: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego, cautela: Boolean = false): Juicio {
         val lista = ignorar.distinct()
@@ -120,10 +123,10 @@ object Ignorados {
         val j = juzgarCon(miembros.map { it.en(m0, datos, lista.toSet()) }, lista, m0, enMapa, t, datos, cautela)
         if (j.peligrosos.isEmpty()) return j
         val hacenDano = (j.defender + j.peligrosos).mapTo(HashSet()) { it.id }
-        val peleando = miembros.map { it.en(m0, datos, lista.toSet() - hacenDano) }
-        val otro = juzgarCon(peleando, lista, m0, enMapa, t, datos, cautela)
+        val conTodos = miembros.map { it.en(m0, datos, lista.toSet() - hacenDano) }
+        val otro = juzgarCon(conTodos, lista, m0, enMapa, t, datos, cautela)
         val busca = enMapa.orEmpty().keys.filter { it !in lista }.mapNotNull { datos.monstruo(it, m0) }.filter { !it.jefe }
-        return if (otro.peligrosos.isEmpty() && busca.all { vencen(peleando, it, t, datos) }) otro else j
+        return if (otro.peligrosos.isEmpty() && busca.all { vencen(conTodos, it, t, datos) }) j.copy(peleando = otro) else j
     }
 
     /** [juzgar] con la munición que ya llevan [quienes]. */
@@ -231,8 +234,11 @@ object Ignorados {
             if (juicios.size >= GUARDADOS_MAX) juicios.clear()
             juicios[clave] = ahora to nuevo
         }
-        val fuera = j.defender.mapTo(HashSet()) { it.id }
-        return j.copy(ignorar = lista.filter { it !in fuera })
+        fun conSuLista(x: Juicio): Juicio {
+            val fuera = x.defender.mapTo(HashSet()) { it.id }
+            return x.copy(ignorar = lista.filter { it !in fuera })
+        }
+        return conSuLista(j).copy(peleando = j.peleando?.let { conSuLista(it) })
     }
 
     /**

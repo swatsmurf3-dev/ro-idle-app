@@ -827,7 +827,7 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - ya no se deja un monstruo del pase porque en otro mapa gane más. Con esa regla (menos del 40 % de su mejor mapa) GrinSluner dejaba todas sin empezar ninguna. Mientras las hace sube más lento;
   - primero la que antes se termina: lo que falta, lo que se mata por hora y a cuántos les cuenta;
   - solo espera lo que no tiene un mapa seguro o no avanza, y se vuelve a probar;
-  - a quién ignora el bot se decide con la flecha que sirve contra todos los que pelea, no solo contra el de la misión (el Draco se quedaba sin mapa).
+  - el mapa se elige mirando las dos flechas, la mejor contra el de la misión y la que sirve contra todos los que atacan primero (el Draco se quedaba sin mapa).
   - Lo de las curas en un grupo sin tanque (v1.358, para decidir) también le quita misiones al pase: con GrinSluner y MordeSlime, 10 de 45 monstruos de su nivel tienen mapa seguro según la cuenta; con las
     curas, 33.
 

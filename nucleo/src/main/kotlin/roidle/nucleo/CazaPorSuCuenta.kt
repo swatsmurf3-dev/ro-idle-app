@@ -78,7 +78,7 @@ object CazaPorSuCuenta {
         equipo: Equipo?, cartas: Set<Int>?, pase: EstadoDelPase?,
         actual: Objetivo? = null, descartados: Set<Int> = emptySet(), mapasDescartados: Set<String> = emptySet(),
         calibracion: Double = 1.0,
-        proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
+        proteger: ((mapa: String, ignorar: Set<Int>) -> Ignorados.Juicio)? = null,
         /** Las que cada uno quiere para su arma (v1.342; [PilotoDeCartas.vale]). */
         deArma: (String) -> Set<Int> = { emptySet() },
         /** Su EXP por hora en su mejor mapa (v1.357; [PlanDeFarmeo.expDelMejorMapa]): para saber si sus piezas valen lo que cuestan. */
@@ -104,7 +104,7 @@ object CazaPorSuCuenta {
         equipo: EquipoDelGrupo?, cartas: Map<String, Set<Int>>?, pases: Map<String, EstadoDelPase?>?, expRepartida: Boolean = true,
         actual: Objetivo? = null, descartados: Set<Int> = emptySet(), mapasDescartados: Set<String> = emptySet(),
         calibracion: Double = 1.0,
-        proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
+        proteger: ((mapa: String, ignorar: Set<Int>) -> Ignorados.Juicio)? = null,
         deArma: (String) -> Set<Int> = { emptySet() }, expMejor: Double? = null,
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion = elegirPara(true, nivelMin, datos, catalogo, equipo, cartas?.takeIf { it.isNotEmpty() }, pases?.takeIf { it.isNotEmpty() },
@@ -115,7 +115,7 @@ object CazaPorSuCuenta {
         enGrupo: Boolean, nivel: Int, datos: DatosDelJuego, catalogo: Catalogo?,
         equipo: EquipoDelGrupo?, cartas: Map<String, Set<Int>>?, pases: Map<String, EstadoDelPase?>?, expRepartida: Boolean,
         actual: Objetivo?, descartados: Set<Int>, mapasDescartados: Set<String>, calibracion: Double,
-        proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)?, deArma: (String) -> Set<Int>, expMejor: Double?,
+        proteger: ((mapa: String, ignorar: Set<Int>) -> Ignorados.Juicio)?, deArma: (String) -> Set<Int>, expMejor: Double?,
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion {
         val motivos = ArrayList<String>()

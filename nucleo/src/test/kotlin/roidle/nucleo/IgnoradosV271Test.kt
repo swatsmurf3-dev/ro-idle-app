@@ -210,7 +210,7 @@ class IgnoradosV271Test {
         assertEquals(geffen, sin.mapa)
         assertEquals(100.0, sin.abatesHora, 1e-9)
         assertTrue(orco in sin.ignorar)
-        val con = assertNotNull(PilotoDelPase.mapaPara(yoyo, 30, datos, null, proteger = { m, l -> Ignorados.proteger(l, m, quien("Ana", yo), datos).ignorar.toSet() },
+        val con = assertNotNull(PilotoDelPase.mapaPara(yoyo, 30, datos, null, proteger = { m, l -> Ignorados.proteger(l, m, quien("Ana", yo), datos) },
             simular = simular))
         // Se defiende del Orc Warrior: el Yoyo es 10 de los 70 que mata (Coco y Smokie, ignorados; el Orc Hero es MVP).
         assertEquals(listOf(coco, smokie, heroe).sorted(), con.ignorar)

@@ -2208,12 +2208,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * Lo que eligió [elegirObjetivo] (o [elegirObjetivoDelGrupo]): la elección y, del mapa elegido, lo decidido con los monstruos que ignora
-     * (para el registro). Con su grupo (v1.294), las que la siguen con que se eligió ([firma]: si cambian mientras se calcula, no vale) y las
-     * que usan lo que sube el botín buscando las piezas ([contados]).
+     * Lo que eligió [elegirObjetivo] (o [elegirObjetivoDelGrupo]). Con su grupo (v1.294), las que la siguen con que se eligió ([firma]: si
+     * cambian mientras se calcula, no vale) y las que usan lo que sube el botín buscando las piezas ([contados]).
      */
-    private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val juicio: roidle.nucleo.Ignorados.Juicio? = null,
-                                  val firma: String = "", val contados: roidle.nucleo.BonoDeDrop.Contados = roidle.nucleo.BonoDeDrop.Contados(),
+    private class ObjetivoElegido(val e: roidle.nucleo.CazaPorSuCuenta.Eleccion, val firma: String = "",
+                                  val contados: roidle.nucleo.BonoDeDrop.Contados = roidle.nucleo.BonoDeDrop.Contados(),
                                   /** Con quiénes se eligió (él solo o los de su grupo), con lo que llevaban (v1.353, [buscanAhora]; v1.356). */
                                   val integrantes: List<roidle.nucleo.PlanDeFarmeo.Integrante> = emptyList())
 
@@ -2290,15 +2289,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             .filter { it !in vetados }
         // La EXP que deja de ganar mientras busca una pieza (v1.357).
         val expMejor = if (equipo == null) null else roidle.nucleo.PlanDeFarmeo.expDelMejorMapa(dondeComparar, solo, d, cat, false, cal, evitar)
-        // Lo decidido con los ignorados en cada mapa y para cada monstruo (dos del pase pueden vivir en el mismo).
-        val juicios = ArrayList<Triple<String, Set<Int>, roidle.nucleo.Ignorados.Juicio>>()
         val e = roidle.nucleo.CazaPorSuCuenta.elegir(yo.nombre, nivel, d, cat, equipo, cartas, pase, actual, dejados, vetados, cal,
-            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, solo, d).also { synchronized(juicios) { juicios += Triple(m, l, it) } }.ignorar.toSet() },
+            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, solo, d) },
             deArma = { paraSuArma }, expMejor = expMejor) { m, ignorar ->
                 rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
-        val o = e.objetivo
-        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, ignoraba, j) -> m == x.mapa.mapa && x.mob !in ignoraba && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.third } }
-        return ObjetivoElegido(e, juicio, integrantes = listOfNotNull(equipo?.integrante))
+        return ObjetivoElegido(e, integrantes = listOfNotNull(equipo?.integrante))
     }
 
     /** Lo del grupo que lleva una de tus cuentas para elegir qué caza (v1.294), leído en el hilo de las sesiones. */
@@ -2376,15 +2371,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             .filter { it !in vetados }
         // La EXP que deja de ganar el grupo mientras busca una pieza (v1.357).
         val expMejor = if (g.equipo == null) null else roidle.nucleo.PlanDeFarmeo.expDelMejorMapa(dondeComparar, g.miembros, d, cat, g.expRepartida, cal, g.evitar)
-        // Lo decidido con los ignorados en cada mapa y para cada monstruo (dos del pase pueden vivir en el mismo).
-        val juicios = ArrayList<Triple<String, Set<Int>, roidle.nucleo.Ignorados.Juicio>>()
         val e = roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo(g.nivelMin, d, cat, g.equipo, g.cartas, g.pases, g.expRepartida, actual, dejados, vetados, cal,
-            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, g.miembros, d).also { synchronized(juicios) { juicios += Triple(m, l, it) } }.ignorar.toSet() },
+            proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, g.miembros, d) },
             deArma = { g.paraSuArma[it].orEmpty() }, expMejor = expMejor) { m, ignorar ->
                 rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
-        val o = e.objetivo
-        val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, ignoraba, j) -> m == x.mapa.mapa && x.mob !in ignoraba && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.third } }
-        return ObjetivoElegido(e, juicio, firma, contados, quienes)
+        return ObjetivoElegido(e, firma, contados, quienes)
     }
 
     /**
@@ -2427,7 +2418,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // Con su etiqueta delante («Pase: …», «Cartas: busca …», «Equipo: busca …»): en Ajustes, lo último de cada interruptor dice quién.
             val deAntes = antes?.let { x -> "; antes: ${x.tipo.etiqueta.lowercase()}, ${Registro.datos.monstruos[x.mob]?.nombre ?: "monstruo ${x.mob}"}" } ?: ""
             Registro.anotar("[${a.quien()}] ${o.texto} (" + (if (conGrupo) "con su grupo" else "por su cuenta") + "$deAntes).")
-            r.juicio?.let { Autopiloto.anotarIgnorados(a.quien(), o.mapa.mapa, it) }
+            o.mapa.juicio?.let { Autopiloto.anotarIgnorados(a.quien(), o.mapa.mapa, it) }
             c.claveObjetivo = ""; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L
             if (antes == null || antes.tipo != o.tipo || antes.mob != o.mob) c.avanceDelPase.reiniciar()
         }
@@ -4478,10 +4469,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val firmaGrupo = comps.map { it.a.ranura }.sorted().joinToString(",")
         val grupo by lazy { if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null }
         // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata para que no se junten.
-        val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
         val e = roidle.nucleo.PilotoDelPase.elegir(porPersonaje, paseMob, paseDescartados.keys, d) { mob ->
             paseMapa?.takeIf { paseMapaDe == Triple(mob, nivelMin, firmaGrupo) } ?: roidle.nucleo.PilotoDelPase.mapaPara(mob, nivelMin, d, Registro.catalogo,
-                proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false).also { juicios["$mob|$mapa"] = it }.ignorar.toSet() }) { mapa, ignorar ->
+                proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false) }) { mapa, ignorar ->
                 val g = grupo
                 if (g != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, g, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
                 else roidle.nucleo.MotorDeCaza.rendimiento(mapa, Registro.enElMapa(yo, mapa, ignorar), d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.abatesHora to it.riesgo }
@@ -4500,8 +4490,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             return if (esperan.isEmpty()) "No quedan misiones de cazar del pase que sumen XP."
                 else "Las misiones de cazar del pase que quedan esperan (${esperan.joinToString("; ")})."
         }
+        // Recién elegido el mapa (no en cada vuelta): a quién más mata el bot ahí, al registro.
+        if (m !== paseMapa) m.juicio?.let { Autopiloto.anotarIgnorados(null, m.mapa, it) }
         paseMob = obj.mobId; paseMapa = m; paseMapaDe = Triple(obj.mobId, nivelMin, firmaGrupo)
-        juicios["${obj.mobId}|${m.mapa}"]?.let { Autopiloto.anotarIgnorados(null, m.mapa, it) }
         // Sin avance: si cazando en su mapa no baja lo que falta en 20 min (el servidor no lo cuenta, o casi no sale), ese monstruo
         // se deja y sigue con otra misión (o, si no hay, el autopiloto vuelve a elegir mapa). Antes se quedaba ahí para siempre.
         // Cualquier cambio en lo que falta cuenta como un punto de partida nuevo: si baja, avanzó; si sube, volvió alguien con lo suyo
@@ -4922,10 +4913,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Todas: las cartas comunes caen casi todas con la misma probabilidad (0,01 %), así que lo que decide es cuántos de su monstruo
         // mata el grupo por hora, y eso solo lo dice la simulación (todas juntas tardan menos de 0,1 s en la PC; se hace cada 15 min).
         // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata; de lo que mata, al de la carta le toca su parte.
-        val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
         val evaluadas = roidle.nucleo.PilotoDeCartas.candidatos(porPersonaje, nivelMin, d, Registro.catalogo, paseDescartados.keys, { paraSuArma[it].orEmpty() }).mapNotNull { o ->
             roidle.nucleo.PilotoDelPase.mapaPara(o.mobId, nivelMin, d, Registro.catalogo,
-                proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false).also { juicios["${o.mobId}|$mapa"] = it }.ignorar.toSet() }) { mapa, ignorar ->
+                proteger = { mapa, l -> Autopiloto.juicioIgnorados(mapa, l, anotar = false) }) { mapa, ignorar ->
                 if (grupo != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
                 else roidle.nucleo.MotorDeCaza.rendimiento(mapa, Registro.enElMapa(yo, mapa, ignorar), d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.abatesHora to it.riesgo }
             }?.let { m -> Triple(o, m, roidle.nucleo.PilotoDeCartas.vale(o, m.abatesHora, porPersonaje.size)) }
@@ -4940,7 +4930,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             Registro.anotar("Cartas: farmeo ${d.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${d.monstruos[o.mobId]?.nombre ?: "monstruo ${o.mobId}"} " +
                 "(${"%.4f".format(roidle.nucleo.PilotoDeCartas.probabilidad(o.chance) / 100.0)} % por monstruo; ≈ ${"%.2f".format(roidle.nucleo.PilotoDeCartas.rinde(o, elegida.second.abatesHora, porPersonaje.size))} útiles por hora; la necesitan: ${o.quienes.joinToString(", ") { if (o.carta in paraSuArma[it].orEmpty()) "$it (para su arma)" else it }}).")
         }
-        juicios["${elegida.first.mobId}|${elegida.second.mapa}"]?.let { Autopiloto.anotarIgnorados(null, elegida.second.mapa, it) }
+        elegida.second.juicio?.let { Autopiloto.anotarIgnorados(null, elegida.second.mapa, it) }
         cartaActual = elegida.first to elegida.second
         cartaRinde = roidle.nucleo.PilotoDeCartas.rinde(elegida.first, elegida.second.abatesHora, porPersonaje.size)
         cartaMotivo = ""

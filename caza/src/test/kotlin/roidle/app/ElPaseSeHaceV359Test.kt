@@ -22,6 +22,7 @@ import roidle.nucleo.EleccionDeMapa
 import roidle.nucleo.EnMochila
 import roidle.nucleo.EstadoDelPase
 import roidle.nucleo.Evento
+import roidle.nucleo.Ignorados
 import roidle.nucleo.MemoriaDeMapas
 import roidle.nucleo.MisionDelPase
 import roidle.nucleo.Paso
@@ -65,6 +66,8 @@ class ElPaseSeHaceV359Test {
         Registro.nuevaSesion(); Registro.nombrePersonaje = ""; Registro.clase = null; Registro.atributos = null; Registro.skills = emptyList(); Registro.config = null
         Registro.paso = Paso.DETENIDO; Registro.pase = null; Registro.paseObjetivo = null; Registro.paseTexto = ""
         Acompanantes.lista.clear(); Autopiloto.decisionMapa = null
+        // Lo juzgado y lo anotado de los que ignora el bot se guardan entre una prueba y otra (los personajes se llaman igual).
+        Ignorados.olvidar(); Autopiloto.ignoradosDecididos.clear(); (Autopiloto.leer("ignoradosAnotados") as MutableMap<*, *>).clear()
     }
     /** Lo que anotó esta prueba. */
     private fun lineas() = Registro.bitacora(400).substringAfterLast(marca).lines()
@@ -213,6 +216,7 @@ class ElPaseSeHaceV359Test {
         val c = companero(a); conectadas(caza) += c
         vuelta(caza, c)
         assertEquals(DRACO, objetivo(c)?.mob)
+        assertEquals("a quién más mata ahí", 1, lineas().count { "el bot también mata a Aqua Elemental y Dark Pinguicula (" in it })
         // Se quitó lo que le daba la vida: a los 15 min se vuelve a mirar.
         a.aplicar(Evento.Parametro("HP máximo", 900)); c.poner("objetivoEn", 0L)
         vuelta(caza, c)
@@ -264,5 +268,6 @@ class ElPaseSeHaceV359Test {
         pasear()
         assertEquals(DARK, Registro.paseObjetivo)
         assertEquals(1, lineas().count { "Pase: Succubus: ningún mapa abierto para nivel 93 donde lo caces sin riesgo; sigo con otra misión." in it })
+        assertEquals("a quién más mata el bot donde la caza", 1, lineas().count { "Ignorados en Raíz de Yggdrasil (1): el bot también mata a Aqua Elemental (" in it })
     }
 }
