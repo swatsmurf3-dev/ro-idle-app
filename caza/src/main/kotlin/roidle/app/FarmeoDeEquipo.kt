@@ -15,7 +15,7 @@ object FarmeoDeEquipo {
     @Volatile var salida: PlanDeFarmeo.Salida? = null
     /** El líder ya llegó al mapa de la salida: hasta entonces todos siguen al líder. */
     @Volatile var enElMapa = false
-    /** Los de la salida que usan la Goma de Mascar al llegar (v1.232; [roidle.nucleo.BonoDeDrop.quienes]): los que pegan, en minúsculas. */
+    /** Los de la salida que usan lo que sube el botín al llegar (v1.232; [roidle.nucleo.BonoDeDrop.quienes]): los que pegan, en minúsculas. */
     @Volatile var usanBonoDeDrop: Set<String> = emptySet()
     /** Lo que se muestra: la salida, o por qué no hay. */
     @Volatile var texto = ""

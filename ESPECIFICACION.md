@@ -14276,3 +14276,69 @@ Bailarinas ganarían EXP con AGI, a costa de la INT y la DES de sus canciones: t
 
 `bash herramientas/equipo-medido/rehacer.sh /tmp/cliente/wiki <carpeta vacía>` lo hace todo otra vez (unos 30 minutos; `IDS=…` para algunas builds), y después
 los tiers. `EquipoMedidoV350Test` avisa si una pieza deja de conseguirse, pide más nivel o ya no la puede llevar su clase.
+
+## Lo que sube el botín, y de quién es lo que cae en su zona (v1.351, 25-dic-2026)
+
+Angel: «Hay items que aumentan la probabilidad del drop en mounstros, y ahorita hay evento también que aumenta esa probabilidad, revisa si se suman y que
+usen esos ítems cuando encienda "farmear equipo"». «Pero hay más ítems, actualmente tengo varios en la mochila de los personajes». «Si actualmente también
+tengo bendición de la fortuna». «Revisa también si usando la opción de farmear por su cuenta (la que los separa en el mismo mapa) comparten también loot».
+«Revisa las notas de las actualizaciones del juego».
+
+### Cómo se juntan, según el juego (cliente 2.0.0-20261224115506, notas hasta la 1.2.6)
+
+| Qué | Cuánto | Con los demás |
+| --- | --- | --- |
+| Goma de mascar | +100 %, también en cartas | entre estos tres **no se suman**: otro solo alarga el tiempo |
+| Bendición de la Fortuna | +100 %, también en cartas | igual |
+| Bonificación de Drop (1 hora) | el juego no dice el % | igual |
+| VIP | +20 % en objetos, +10 % en cartas | se suma |
+| Tarjeta de Botín (5 votos, 2 h) | +10 % | se suma |
+| Twitch | +15 % | se suma |
+| Cofre de la ciudad | cartas, +2 a +15 % | se suma |
+| Evento de Botín del servidor | el que anuncie | **multiplica** todo lo de arriba |
+
+El texto del juego al usar otro: «Ya tienes +X % de botín activo… Usar otro extenderá el tiempo, y no se sumará al bono». El evento vale desde la 1.2.6 para todos
+los objetos, también los raros, y para la carta de un monstruo común; no para los MVP. Con VIP y Bendición, un objeto cae ×2,2; con un evento de +100 % encima,
+×4,4. El tiempo del bono no corre en la ciudad ni desconectado.
+
+### Qué estaba mal
+
+- La app solo usaba la Goma de mascar. La Bendición de la Fortuna se dejaba para usarla a mano (v1.232) y la Bonificación de Drop (1 hora) no la conocía.
+- No conocía el estado de la Bendición (1084): con una puesta a mano, la app gastaba además una Goma, que no sumaba.
+- Un bono se podía empezar con el tope de la salida casi terminado: seguía corriendo cuando ya no farmeaban.
+- **Cada uno en su zona, sin bolsa común.** Con la regla «sin bolsa común», el bot de cada acompañante ignora lo que sueltan los monstruos del mapa para que lo
+  recoja quien lleva el grupo. Eso seguía puesto cuando cazaba su propia zona, donde quien lleva el grupo no está: ignoraba hasta las piezas que buscaba.
+
+### Cómo queda
+
+- `BonoDeDrop`: en el mapa de una salida de «Farmear el equipo», cada uno que pega usa lo que tenga en su mochila, **de a uno**: primero la Bonificación de Drop
+  (1 hora), después la Goma y al final la Bendición (la de la tienda de cash). El que solo apoya no gasta ninguno. Con un bono ya puesto no usa nada, y no
+  empieza uno con menos de 10 minutos de tope.
+- Si el juego no deja usar uno, ese espera 30 minutos y prueba el siguiente. Si se gastó y no se ve el bono, no gasta otro en 30 minutos.
+- El evento del servidor no frena nada: si está puesto, lo dice («y el Evento de Botín del servidor lo multiplica»).
+- `ConfigDeRol.botinQueDeja`: con «Farmar por conta própria» puesto en su bot, no ignora nada de lo que le cae, lo ponga la app o tú en el juego.
+
+### Si comparten el botín al separarse en el mismo mapa
+
+El juego solo dice que la EXP del grupo se sigue repartiendo; el botín va por la regla del grupo. Con «Bolsa común», lo que recoge uno le toca a cualquiera, por
+turnos, aunque cada uno esté en su zona. Con «Quien lo recoge», es suyo.
+
+- **En una salida «Cada uno en su zona» no lo comparten**: el líder pasa la regla a «Quien lo recoge» mientras dura (v1.223) y al terminar vuelve a la tuya.
+- En una salida «En grupo», o si marcas tú «Farmar por conta própria» en el juego fuera de una salida, vale tu regla.
+
+### Las notas del juego
+
+El juego sigue en la 1.2.6 (24-dic) y la app ya estaba adaptada a ella (v1.343). De la 1.2.0 a la 1.2.6 no queda nada que rompa la app.
+
+### Lo que queda para Angel
+
+- **Propuesta:** contar el VIP, el bono y el evento al planear las salidas. Hoy la regla de «al menos una pieza cada 5 h» usa la chance sin ningún bono: con
+  ×2 o ×4 se abrirían más mapas.
+- Los paquetes que traen una Bendición (Paquete de entrenamiento, Paquete de farmeo, Paquete completo de farmeo) no se abren para sacarla.
+- No se vio en vivo qué estado pone la Bonificación de Drop (1 hora). Si es uno que la app no conoce, gasta una, lo escribe y no usa otra en 30 minutos.
+
+### Comprobado
+
+- `BonoDeDropV351Test` (6 pruebas) y `BonoDeDropV232Test`: el orden, de a uno, el estado de la Bendición, el evento, el tope y las esperas.
+- `BotinEnSuZonaV351Test` (2 pruebas): quien farmea su zona no ignora lo que le cae; la regla pasa a «Quien lo recoge» y después vuelve a la tuya.
+- El núcleo, la caza y la app, enteros, con los tiers de la v1.350.

@@ -1582,10 +1582,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             c.mapaCerrado != null -> "el mapa de ${l.a.quien()} (${c.mapaCerrado}) no me abre"
             else -> ""
         }
-        // Su Goma de Mascar (v1.294): con su grupo buscando las piezas de todas, en el mapa de la salida, la usan las que pegan (como en el grupo
-        // del autopiloto).
+        // Lo que sube el botín (v1.294): con su grupo buscando las piezas de todas, en el mapa de la salida, lo usan las que pegan (como en el
+        // grupo del autopiloto) mientras le quede tiempo al tope de quien lo lleva.
         s2.quiereBonoDeDrop = l.objetivo?.let { o -> o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && a.paso == Paso.CAZANDO && !c.atrasado &&
-            c.mapaCerrado == null && !enSuPrueba && roidle.nucleo.Lugar.base(s2.mapaConCanal) == o.mapa.mapa && a.quien().trim().lowercase() in l.usanBonoDelGrupo } == true
+            c.mapaCerrado == null && !enSuPrueba && roidle.nucleo.Lugar.base(s2.mapaConCanal) == o.mapa.mapa && a.quien().trim().lowercase() in l.usanBonoDelGrupo &&
+            roidle.nucleo.BonoDeDrop.alcanza(quedaEquipoDe(l.a.nombre, System.currentTimeMillis())) } == true
         if (a.paso != Paso.CAZANDO || s2.pruebaCanalPase || s2.turnoDePraca != null) return
         val libre = !s2.enMandado && !s2.muerto && !s2.viajando
         if (c.atrasado) { if (libre && !irATiendaSiHaceFalta(c)) cazarParaSubir(c); return }
@@ -2073,9 +2074,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             c.equipoUltimoTic = if (ahi) ahora else 0L
         }
-        // Buscando sus piezas en su mapa usa su Goma de Mascar (v1.232, como la salida del grupo): lo que cae es suyo. Con su grupo, si pega
-        // (las que la siguen, en [seguirASuLider]).
-        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && (!enGrupo || a.quien().trim().lowercase() in c.usanBonoDelGrupo)
+        // Buscando sus piezas en su mapa usa lo que sube el botín (v1.232, como la salida del grupo): lo que cae es suyo. Con su grupo, si pega
+        // (las que la siguen, en [seguirASuLider]). Con el tope de hoy por acabarse no empieza otro (v1.351).
+        c.sesion.quiereBonoDeDrop = ahi && o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && (!enGrupo || a.quien().trim().lowercase() in c.usanBonoDelGrupo) &&
+            roidle.nucleo.BonoDeDrop.alcanza(quedaEquipoDe(a.nombre, ahora))
         if (ahi) { c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L; return true }
         // Al mapa una vez (y otra si a los 90 s no llegó); a la cuarta sin llegar, ese mapa se deja 6 h y se elige otra cosa.
         if (o.clave != c.claveObjetivo) { c.claveObjetivo = o.clave; c.viajesObjetivo = 0; c.viajeObjetivoEn = 0L }
@@ -2463,7 +2465,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             else conElGrupo(c) && sesion?.paso == Paso.CAZANDO && ranurasExternas == null && !principalEnPracaAhora()
         val comun = if (suya != null) suya.a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it).botinComun } ?: true else Preferencias.botinComunCache
         val recoge = suya?.a?.quien() ?: nombrePrincipal.ifBlank { "quien lleva el grupo" }
-        val ids = if (comun || !conSuGrupo || (suya == null && a.independiente)) emptySet() else roidle.nucleo.ConfigDeRol.botinDelMapa(a.mapa, Registro.datos)
+        // Cazando su propia zona («Farmar por conta própria», v1.351), también lo suyo: quien lleva el grupo no está ahí.
+        val ids = roidle.nucleo.ConfigDeRol.botinQueDeja(cfg, comun, conSuGrupo && !(suya == null && a.independiente), a.mapa, Registro.datos)
         roidle.nucleo.ConfigDeRol.ignorarAlRecoger(nueva ?: cfg, ids)?.let {
             nueva = it
             Registro.anotar("[${a.quien()}] " + (if (comun) "Con bolsa común: no ignora ningún objeto al recoger."
@@ -4606,6 +4609,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Registro.anotar("Equipo: informe de la salida a $t")
     }
 
+    /** Lo que le queda hoy al tope de la salida del grupo, en ms (v1.351). */
+    private var farmeoQueda = 0L
+
     /** Desde cuándo el líder está fuera del mapa de la salida (0 = está). */
     private var farmeoFueraDesde = 0L
 
@@ -4628,12 +4634,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * La Goma de Mascar (v1.232): con la salida en su mapa, la usan los que pegan (cada sesión la usa si la tiene y no hay ya un bono de
-     * drop). Un acompañante que no está con el grupo (su praça, su clase), no.
+     * Lo que sube el botín (v1.232, [roidle.nucleo.BonoDeDrop]): con la salida en su mapa, lo usan los que pegan (cada sesión, si lo tiene y no
+     * hay ya un bono puesto). Un acompañante que no está con el grupo (su praça, su clase), no; ni con la salida por terminar (v1.351).
      */
     private fun marcarBonoDeDrop(s: Sesion, en: Boolean) {
         val usan = FarmeoDeEquipo.usanBonoDeDrop
-        fun usa(nombre: String) = en && nombre.trim().lowercase() in usan
+        fun usa(nombre: String) = en && roidle.nucleo.BonoDeDrop.alcanza(farmeoQueda) && nombre.trim().lowercase() in usan
         s.quiereBonoDeDrop = usa(Autopiloto.nombrePrincipal().ifBlank { "principal" })
         // Quien juega por su cuenta (v1.274) la usa buscando sus piezas, en su mapa ([cazarSuObjetivo]).
         companeros.forEach { if (!it.a.independiente) it.sesion.quiereBonoDeDrop = conElGrupo(it) && usa(it.a.quien()) }
@@ -4663,6 +4669,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (actual != null) FarmeoDeEquipo.seguimiento?.sumarExp(Autopiloto.fotosDelGrupo())
         val (dia, usado) = Preferencias.farmeoUsado(this)
         val queda = roidle.nucleo.PlanDeFarmeo.quedaMs(tope, hoy, dia, usado)
+        farmeoQueda = queda
         if (queda <= 0L) {
             if (actual != null) terminarSalida(s, "se acabó el tope de hoy (${FarmeoDeEquipo.textoMinutos(tope)}).")
             FarmeoDeEquipo.texto = "Hoy ya se usó el tope (${FarmeoDeEquipo.textoMinutos(tope)}); mañana sigue."

@@ -240,8 +240,10 @@ object LoQueHaceLaApp {
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
         "sube mucho menos): por eso tienen un tope por día y «Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras " +
         "dura, el pase y las cartas esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +
-        "caen sin riesgo (al menos una cada 5 h), con su Goma de Mascar si la tiene (lo que cae es suyo) y con su propio tope por día; " +
-        "también antes que su pase y sus cartas. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
+        "caen sin riesgo (al menos una cada 5 h; lo que cae es suyo) y con su propio tope por día; " +
+        "también antes que su pase y sus cartas. En el mapa de la salida, los que pegan usan solos lo que tengan para subir el botín: la " +
+        "Bonificación de Drop (1 hora), la Goma de mascar o la Bendición de la Fortuna. Van de a uno, porque entre ellos no se suman; con " +
+        "el VIP sí, y el Evento de Botín del servidor lo multiplica. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
         "el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. Para salir, el mapa tiene que dar al " +
         "menos una pieza cada 5 h entre todos; si no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
         "dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP costaría); " +

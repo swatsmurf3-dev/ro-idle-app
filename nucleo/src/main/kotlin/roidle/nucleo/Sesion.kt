@@ -364,11 +364,11 @@ class Sesion(
     /** La Culinária de este personaje (v1.209; la pone la app): qué atributos come y cocina, y las recetas; null = apagada. */
     @Volatile var culinaria: Culinaria.Config? = null
     /**
-     * La salida a farmear el equipo está en su mapa y este personaje pega (v1.232; lo pone el servicio): usa la Goma de Mascar si la
-     * tiene y no hay ya un bono de drop ([BonoDeDrop]).
+     * La salida a farmear el equipo está en su mapa y este personaje pega (v1.232; lo pone el servicio): usa lo que tenga para subir el
+     * botín, uno a la vez ([BonoDeDrop]).
      */
     @Volatile var quiereBonoDeDrop = false
-    private val goma = BonoDeDrop.Uso()
+    private val bonoDeDrop = BonoDeDrop.Uso()
     /** Las pociones de velocidad de ataque que le convienen en su mapa (v1.341; las elige el servicio, [PocionesDeVelocidad]); null = ninguna. */
     @Volatile var velocidad: PocionesDeVelocidad.Eleccion? = null
     private val pocionVelocidad = PocionesDeVelocidad.Uso()
@@ -1938,10 +1938,6 @@ class Sesion(
     }
 
     /**
-     * La Goma de Mascar (v1.232), en cada tic de caza: con la salida a farmear en su mapa, si no hay ya un bono de drop. Como la Culinária:
-     * con el bot cazando y la conexión estable, fuera de mandados, y 3 s después de usar otra cosa (comparten la espera).
-     */
-    /**
      * Los Fragmentos de Catalizador de Runa (v1.291): con 20 o más, usa uno (el doble clic del juego) y el servidor los cambia por un
      * Catalizador. Con la conexión estable, fuera de mandados y viajes, y 3 s después de usar otra cosa (comparte la espera con la Cocina).
      */
@@ -1950,9 +1946,13 @@ class Sesion(
         if (fragmentos.tic(ahora, mochila.todo(), { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
     }
 
+    /**
+     * Lo que sube el botín (v1.232, [BonoDeDrop]), en cada tic de caza: con la salida a farmear en su mapa, si no hay ya un bono puesto. Como la
+     * Culinária: con el bot cazando y la conexión estable, fuera de mandados, y 3 s después de usar otra cosa (comparten la espera).
+     */
     private fun ticBonoDeDrop() {
         if (!protocoloEstable || botLigado != true || pausadoPorTi || enMandado || muerto || viajando || ahora - cocina.ultimoUso < 3_000) return
-        if (goma.tic(ahora, quiereBonoDeDrop, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
+        if (bonoDeDrop.tic(ahora, quiereBonoDeDrop, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
     }
 
     /**
