@@ -49,6 +49,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   de la Guía de builds; v1.300: con sus variantes y las mejores combinaciones) salen de cazar con cada build en la mitad de los mapas de
   su nivel donde mejor le va: si cambian los datos o cómo caza la app, `TiersDeBuildsV298Test` falla y se rehacen con
   `gradle -p nucleo tiersDeBuilds` (unos 15 minutos; `--args=--si-cambiaron`, solo si hace falta, como lo corre `adaptar.py --aplicar`).
+- El equipo medido de cada build (v1.350, `equipoMedido` en `juego.json`, `EquipoMedido`: va delante de lo de la guía): sale del motor y de la medida
+  de la app. Si cambian los objetos, los drops, el balance o las guías: `bash herramientas/equipo-medido/rehacer.sh /tmp/cliente/wiki <carpeta vacía>`
+  (unos 30 minutos; `IDS=una,otra` solo esas) y después los tiers. `EquipoMedidoV350Test` avisa si una pieza ya no se consigue o no la puede llevar su
+  clase. Las pruebas de reglas que citan piezas de las guías usan `GuiaSinMedir.datos` (las guías sin lo medido).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos

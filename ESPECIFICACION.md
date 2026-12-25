@@ -14156,3 +14156,123 @@ La regla de siempre sigue igual: el grupo sale si el mapa se aguanta y da al men
 - Esas tres piezas (el arco, el manto y las botas) llegan antes por el Mercado, si alguien las vende.
 - El Sacerdote está en «solo apoyo» con INT 1 y FUE 84: cura muy poco. Con esos atributos rinde más pegando con el Aturdidor; para curar, le
   conviene un reset de atributos a INT.
+
+---
+
+## Las demás clases: el equipo de cada build, medido pieza por pieza (v1.350, 25-dic-2026)
+
+Angel: «enfócate en los demás personajes, que las builds y equipamiento sean los indicados, calcula todos los efectos, efectos de conjuntos etc.».
+En el juego tiene cuatro personajes, ya revisados en la v1.349: «los demás» son las otras builds que la app arma. Se revisaron las 54.
+
+### Cómo se midió
+
+1. **Con el motor del juego** (`herramientas/equipo-medido/medir.mjs`): cada build a nivel 95 y a nivel 60, con sus atributos y habilidades, contra los
+   monstruos de los seis mapas donde más caza. En cada ranura se prueba todo lo que su clase se puede poner y se consigue (plaza de Prontera, Edén y
+   lo que cae al 0,02 % o más de monstruos comunes en un mapa ya abierto), con los efectos de cada pieza, y los conjuntos completos de golpe. La
+   nota junta el daño, lo que aguanta y el SP, con el peso del papel de la build. Lo de jefes no entra: solo se nombra lo que la guía ya pedía.
+2. **Con la medida de la app** (`ElegirEquipo`): la EXP por hora tramo a tramo hasta el 99, que cuenta además las cartas, el SP que se gasta y qué mapas
+   aguanta. Una pieza que ahí sale más de un 3 % peor que otra le deja el lugar; si con todo una build pierde más de un 1 %, se queda con su guía.
+
+### Qué estaba corto en las guías
+
+- **Capa, calzado y accesorios**: casi todas llevaban Manto o Bufanda, Botas y dos Cinturones. El Manto de Vali, la Bufanda de halcón, las Botas de
+  Vidar, el Broche, la Dactilera, el Guante y la Correa de Matyr caen de monstruos comunes. En 51 de las 54 cambia al menos una de esas ranuras.
+- **Armas**: Ahlspiess (Caballero de lanza, +30 % de daño; Cruzado de lanza, +14 %), Huuma de tranquilidad (Ninja de lanzamiento, +61 %), Guardiana-DD
+  (Pistolero de escopeta, +36 %), Infiltrado (Asesino, +22 %), Muramasa (Caballero de AGI, +18 %), Katzbalger (Caballero de espada, +8 % y +21 % de aguante).
+- **Conjuntos que convienen**: Armadura acolchada + Amuleto de armadura (Caballero de lanza, Cruzado, Alquimista de ácido, Pícaro de arco) y Traje de
+  Ninja + Faja de Shinobi (Ninja de lanzamiento). De los que se consiguen de monstruos comunes, los demás no ganan en ninguna build.
+- **Conjuntos de jefe**: no se piden, porque alguna de sus piezas solo cae de jefes. Medidos encima del equipo elegido, algunos suman: el de Goibne
+  entero da más aguante en 27 builds (del +4 % al +26 %; las que más, los Sacerdotes de curar); los de la Bendición de Odín, en 12; Grilletes + Bola de
+  Hierro Sangrienta, más daño en 22 (del +8 % al +38 %), a costa de un 9–15 % de aguante. Si cae uno, conviene.
+- **Los Sacerdotes que curan pedían dos Anillos espirituales**, que no hacen conjunto. Un Anillo con el Rosario (30.000 z) o con el Clip da Curación
+  +50 % y Magnus Exorcismus +30 %. El Anillo solo cae de dos MVP: hasta tenerlo, el Rosario ya va puesto. La medida de caza no ve la Curación, así que esos dos accesorios están fijos.
+
+### Cuánto cambia
+
+La EXP por hora frente a la guía de antes, de media en los tramos desde el 46 (los Pistoleros, desde el 25), con todas las piezas ya conseguidas. Es el techo: mientras no
+caen, se usa lo que se vende. La mitad de las builds gana más de un 32 %.
+
+| Build | EXP por hora | Lo que va primero desde el 71 |
+|---|---|---|
+| Ninja — Ninjutsu mágico | +106 % | Cuernos de Súcubo, Traje de Ninja, Manto de Vali, Guante |
+| Alquimista — Terror Ácido | +92 % | Haedonggum, Yelmo de Hueso, Armadura acolchada, Hombrera, Botas de Vidar, Amuleto de armadura, Correa de Matyr |
+| Alquimista — Pure Potter | +85 % | Hacha orca, Hombrera, Botas de Vidar, Correa de Matyr |
+| Bailarina — Full SP | +83 % | Broquel de piedra, Gorro de Magni, Gafas moradas, Manto de Vali, Guante del celebrante |
+| Bardo — Full Bragi | +76 % | Broquel de piedra, Gorro de Magni, Gafas moradas, Manto de Vali, Correa de Matyr |
+| Asesino — Katar + Impacto Sónico | +75 % | Infiltrado, Cota de malla, Bufanda de halcón, Botas de Vidar, Broche |
+| Bardo — Tambor Ensordecedor | +72 % | Gafas moradas, Manto de Vali, Correa de Matyr |
+| Bardo — Percepción Mental | +70 % | Gafas moradas, Manto de Vali, Correa de Matyr |
+| Bailarina — Percepción Mental | +69 % | Gafas moradas, Bufanda de halcón, Dactilera |
+| Caballero — Golpe Expansivo | +68 % | Katzbalger, Manto de Vali, Botas de Vidar, Correa de Matyr, Broche |
+| Alquimista — Homúnculo + Terror Ácido | +67 % | Haedonggum, Hombrera, Botas de Vidar, Correa de Matyr |
+| Bailarina — Tambor Ensordecedor | +63 % | Gafas moradas, Bufanda de halcón, Dactilera |
+| Cazador — DES/AGI con Disparo Doble y halcón | +61 % | Gorro de Magni, Bufanda de halcón, Botas de Vidar |
+| Cazador — Halcón automático | +58 % | Cuerno de Íncubo, Bufanda de halcón, Calzado de Fricco, Correa de Matyr, Broche |
+| Caballero — Lanza y Perforar con INT | +56 % | Ahlspiess, Gorro de Magni, Armadura acolchada, Manto de Vali, Botas de Vidar, Amuleto de armadura, Guante |
+| Asesino — Katar crítico | +53 % | Infiltrado, Traje de Ninja, Bufanda de halcón, Botas de Vidar |
+| Cazador — Trampero | +50 % | Manto de Vali, Botas de Vidar, Dactilera |
+| Pícaro — Arco | +50 % | Arco de Arquero orco, Armadura acolchada, Faja de Shinobi, Amuleto de armadura |
+| Herrero — Revolución Rodante | +43 % | Hombrera, Correa de Matyr, Muñeca de hierro |
+| Ninja — Lanzamiento | +42 % | Huuma de tranquilidad, Gorro de Magni, Traje de Ninja, Bufanda de halcón, Botas de Vidar, Faja de Shinobi, Broche |
+| Pistolero — Revólver híbrido | +38 % | Broche |
+| Pistolero — Revólver AGI/DES | +38 % | El proscrito de Wasteland, Cuerno de Íncubo, Broche |
+| Caballero — AGI y golpe normal con Rapidez | +36 % | Muramasa, Bufanda de halcón, Botas de Vidar, Broche |
+| Cruzado — Lanza de dos manos en Peco Peco | +36 % | Ahlspiess, Armadura acolchada, Amuleto de armadura |
+| Pistolero — Escopeta | +34 % | Guardiana-DD, Cuerno de Íncubo, Calzado de Fricco, Broche |
+| Pistolero — Rifle de ataque sostenido | +32 % | Cuerno de Íncubo, Correa de Matyr, Broche |
+| Taekwon — Patadas | +32 % | Broquel de piedra, Botas de Vidar, Broche |
+| Sacerdote — Exorcizar | +32 % | Gorro de Magni, Túnica Sagrada, Manto de Vali, Anillo espiritual, Rosario |
+| Cruzado — Gran Cruz | +30 % | Yelmo de Hueso, Yelmo de aletas, Caín de hierro, Armadura acolchada, Hombrera, Amuleto de armadura |
+| Bailarina — Control y resistencia | +29 % | Gafas moradas, Bufanda de halcón, Botas de Vidar, Broche |
+| Pistolero — Desperado de área | +27 % | El proscrito de Wasteland, Cuerno de Íncubo, Broche |
+| Sabio — Encantador de grupo | +26 % | Báculo del Viento, Sombrero de hechicero, Manto de Vali |
+| Sacerdote — Apoyo de grupo | +25 % | Gorro de Magni, Túnica Sagrada, Manto de Vali, Anillo espiritual, Rosario |
+| Herrero — Farmador de Zeny | +24 % | Bufanda de halcón, Botas de Vidar, Muñeca de hierro, Anillo |
+| Bardo — Apoyo con instrumento | +23 % | Gorro de Magni, Gafas moradas, Broche |
+| Bailarina — Battle AGI/DES | +22 % | Cuerno de Íncubo, Botas de Vidar, Correa de Matyr |
+| Hechicero — Trueno de Jupitel | +22 % | Báculo de Sobreviviente, Sombrero de hechicero, Manto de Vali, Guante del celebrante, Guante |
+| Bardo — AGI/DES | +18 % | Gorro de Magni, Gafas moradas, Collar, Guante del celebrante |
+| Superprincipiante — AGI/FUE | +18 % | Asesina de Dragones |
+| Bardo — Full Support defensivo | +15 % | Gafas moradas, Botas de Vidar, Broche |
+| Bailarina — Híbrida | +13 % | Cuerno de Íncubo, Gafas moradas, Broche, Dactilera |
+| Cruzado — Cruz Sagrada | +12 % | Yelmo de Hueso, Yelmo de aletas, Caín de hierro, Armadura acolchada, Amuleto de armadura, Correa de Matyr |
+| Hechicero — Ventisca / Meteoros | +12 % | Báculo de Sobreviviente, Sombrero de hechicero, Manto de Vali |
+| Superprincipiante — Mago | +12 % | lo de su guía (cambia el equipo del 41 al 70) |
+| Pícaro — Farmeo | +11 % | Asesina de Dragones |
+| Sabio — Lanzas de objetivo único | +10 % | Sombrero de hechicero, Manto de Vali, Arete, Guante del celebrante |
+| Sacerdote — Apoyo de lanzamiento rápido | +8 % | Gorro de Magni, Manto de Vali, Anillo espiritual, Rosario |
+| Pistolero — Ametralladora con Metralleta en Frenesí | +8 % | Cuerno de Íncubo, Broche |
+| Pistolero — Lanzagranadas con esferas elementales | +5 % | Cuerno de Íncubo, Broche |
+| Sacerdote — Exorcista | +4 % | Gorro de Magni, Túnica Sagrada, Manto de Vali, Anillo espiritual, Rosario |
+| Sacerdote — Batalla crítica | +2 % | Túnica Sagrada, Bufanda de halcón, Correa de Matyr, Broche |
+| Pistolero — Rifle Tracking | igual | Gorro de Magni, Manto de Vali, Guante |
+| Sacerdote — Batalla con maza | igual | Túnica Sagrada, Bufanda de halcón, Broche |
+| Monje — Combo | igual | Broche, Correa de Matyr |
+
+### Atributos
+
+Se probó a mover los puntos de las 54. Con la medida de la app, la mayoría de los repartos nuevos salen peor o igual: las guías ya estaban bien
+repartidas. Cambian tres, las que ganan en las dos medidas sin perder para qué son:
+
+- Superprincipiante de AGI/FUE, desde el 71: FUE 83, AGI 90, VIT 41, DES 41 (antes 75/80/54/52): +18 %.
+- Superprincipiante mago, desde el 31: VIT 70 y DES 65 (antes 50 y 80): +26 % (pega un 4 % menos y aguanta un 22 % más).
+- Herrero de zeny, desde el 71: AGI 92 y DES 45 (antes 78 y 60): un 23 % más de aguante con el mismo daño.
+
+El Pícaro de farmeo también subía más rápido con menos DES y SUE, pero son las que le dan más chance de Robar: se queda igual. Los Bardos y las
+Bailarinas ganarían EXP con AGI, a costa de la INT y la DES de sus canciones: también igual.
+
+### Cómo queda en la app
+
+- `juego.json` → `equipoMedido`: por build, nivel, ranura, piezas de la mejor a la peor y por qué. `EquipoMedido` las pone delante de lo de la guía al
+  cargar los datos; lo de la guía queda detrás, como alternativa. La guía de cada build lo muestra con lo medido («frente a Alabarda, daño +30 %…»).
+- Lo que ya hacía la app con esas listas vale igual: farmea lo que rinde más si el mapa se aguanta y cae una cada 5 h, y compra lo que se vende
+  mientras tanto.
+- **Lo que cae de una build se guarda**: la lista de «es de una build» solo miraba las cartas y las piezas del formato viejo; ahora, todas las de la guía.
+- **Las cartas del arma** esperan a la definitiva: si la primera es una que cae (Ahlspiess), a la de tienda ya no se le encajan. Un arma con cartas no
+  se cambia, y se quedaría con ella para siempre. Por eso, para cambiar el arma principal se pide más ventaja (2,5 %) que para lo demás (1 %).
+- Los tiers de las builds, rehechos con el equipo nuevo.
+
+### Si cambian los datos
+
+`bash herramientas/equipo-medido/rehacer.sh /tmp/cliente/wiki <carpeta vacía>` lo hace todo otra vez (unos 30 minutos; `IDS=…` para algunas builds), y después
+los tiers. `EquipoMedidoV350Test` avisa si una pieza deja de conseguirse, pide más nivel o ya no la puede llevar su clase.

@@ -161,6 +161,8 @@ class EquipoDelEdenV349Test {
     // --- Las guías ---
 
     @Test fun `las guias de los cuatro piden lo que mas rinde`() {
+        // Las guías tal cual (v1.350: delante va lo medido con el motor, EquipoMedidoV350Test).
+        val d = GuiaSinMedir.datos
         fun pieza(b: String, r: RanuraDeBuild) = d.builds.first { it.id == b }.equipoCompleto.last().piezas.first { it.ranura == r }
         for (b in listOf("cacador-dex", "cacador-falcao", "cacador-armadilha")) {
             assertEquals(1734, pieza(b, RanuraDeBuild.ARMA).item, b)

@@ -762,6 +762,14 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - las guías del Cazador, el Bardo de ASPD, el Monje y el Sacerdote crítico, con lo que mide mejor.
 
   Detalle en `ESPECIFICACION.md`, sección v1.349.
+- ✓ v1.350 · **El equipo de las 54 builds, medido** (pedido del 25-dic: «enfócate en los demás personajes, que las builds y equipamiento sean los
+  indicados, calcula todos los efectos, efectos de conjuntos»): cada ranura con el motor del juego y después con la EXP por hora de la app.
+  - la mitad de las builds gana más de un 32 % de EXP por hora con el equipo conseguido; las que más, Ninja mágico, Alquimista y Asesino;
+  - los Sacerdotes que curan piden el conjunto del Anillo espiritual con el Rosario (Curación +50 %), no dos anillos;
+  - atributos: cambian tres builds (los dos Superprincipiantes y el Herrero de zeny); las demás ya estaban bien repartidas;
+  - lo que cae y es de una build se guarda siempre.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.350.
 
 ---
 
