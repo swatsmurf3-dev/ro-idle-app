@@ -1,0 +1,623 @@
+{
+ "v": 1,
+ "conteudoVersion": 289,
+ "revDosDados": "e9d281c20a",
+ "personagens": [
+  {
+   "id": "algoz-katar",
+   "rotulo": "Algoz de katar",
+   "snapshot": {
+    "v": 1,
+    "kind": "character",
+    "id": "exemplo:algoz-katar",
+    "name": "Algoz de katar",
+    "job": "Assassin_Cross",
+    "baseLevel": 92,
+    "jobLevel": 50,
+    "attributes": {
+     "str": 90,
+     "agi": 75,
+     "vit": 29,
+     "int": 12,
+     "dex": 40,
+     "luk": 10
+    },
+    "equipment": [
+     {
+      "aegisName": "Jur_",
+      "refine": 7,
+      "cards": [
+       "Hydra_Card",
+       "Hydra_Card",
+       "Skel_Worker_Card"
+      ]
+     },
+     {
+      "aegisName": "Cap",
+      "refine": 4,
+      "cards": []
+     },
+     {
+      "aegisName": "Sunglasses",
+      "refine": 0,
+      "cards": []
+     },
+     {
+      "aegisName": "Chain_Mail_",
+      "refine": 4,
+      "cards": [
+       "Pecopeco_Card"
+      ]
+     },
+     {
+      "aegisName": "Manteau_",
+      "refine": 4,
+      "cards": [
+       "Whisper_Card"
+      ]
+     },
+     {
+      "aegisName": "Boots_",
+      "refine": 4,
+      "cards": [
+       "Verit_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     }
+    ],
+    "skills": [
+     {
+      "name": "NV_BASIC",
+      "level": 9
+     },
+     {
+      "name": "TF_DOUBLE",
+      "level": 10
+     },
+     {
+      "name": "TF_MISS",
+      "level": 10
+     },
+     {
+      "name": "TF_POISON",
+      "level": 10
+     },
+     {
+      "name": "TF_STEAL",
+      "level": 10
+     },
+     {
+      "name": "TF_HIDING",
+      "level": 9
+     },
+     {
+      "name": "AS_KATAR",
+      "level": 10
+     },
+     {
+      "name": "AS_RIGHT",
+      "level": 3
+     },
+     {
+      "name": "AS_SONICBLOW",
+      "level": 10
+     },
+     {
+      "name": "AS_SONICACCEL",
+      "level": 1
+     },
+     {
+      "name": "AS_CLOAKING",
+      "level": 3
+     },
+     {
+      "name": "AS_ENCHANTPOISON",
+      "level": 6
+     },
+     {
+      "name": "ASC_BREAKER",
+      "level": 2
+     },
+     {
+      "name": "ASC_KATAR",
+      "level": 5
+     },
+     {
+      "name": "ASC_METEORASSAULT",
+      "level": 10
+     }
+    ],
+    "element": "Neutral",
+    "elementLevel": 1,
+    "race": "Demihuman",
+    "size": "Medium"
+   },
+   "status": [],
+   "skillPadrao": {
+    "skill": "AS_SONICBLOW",
+    "nivel": 10
+   },
+   "alvoPadrao": 1023
+  },
+  {
+   "id": "bruxo",
+   "rotulo": "Bruxo",
+   "snapshot": {
+    "v": 1,
+    "kind": "character",
+    "id": "exemplo:bruxo",
+    "name": "Bruxo",
+    "job": "Wizard",
+    "baseLevel": 85,
+    "jobLevel": 50,
+    "attributes": {
+     "str": 1,
+     "agi": 24,
+     "vit": 35,
+     "int": 90,
+     "dex": 62,
+     "luk": 1
+    },
+    "equipment": [
+     {
+      "aegisName": "Staff_Of_Soul",
+      "refine": 4,
+      "cards": []
+     },
+     {
+      "aegisName": "Bandana",
+      "refine": 0,
+      "cards": []
+     },
+     {
+      "aegisName": "Sunglasses",
+      "refine": 0,
+      "cards": []
+     },
+     {
+      "aegisName": "Mage_Coat",
+      "refine": 4,
+      "cards": []
+     },
+     {
+      "aegisName": "Muffler_",
+      "refine": 0,
+      "cards": [
+       "Whisper_Card"
+      ]
+     },
+     {
+      "aegisName": "Shoes_",
+      "refine": 0,
+      "cards": [
+       "Matyr_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     }
+    ],
+    "skills": [
+     {
+      "name": "NV_BASIC",
+      "level": 9
+     },
+     {
+      "name": "MG_SRECOVERY",
+      "level": 6
+     },
+     {
+      "name": "MG_NAPALMBEAT",
+      "level": 4
+     },
+     {
+      "name": "MG_SOULSTRIKE",
+      "level": 5
+     },
+     {
+      "name": "MG_FIREBOLT",
+      "level": 10
+     },
+     {
+      "name": "MG_COLDBOLT",
+      "level": 10
+     },
+     {
+      "name": "MG_LIGHTNINGBOLT",
+      "level": 10
+     },
+     {
+      "name": "MG_THUNDERSTORM",
+      "level": 1
+     },
+     {
+      "name": "MG_FROSTDIVER",
+      "level": 1
+     },
+     {
+      "name": "MG_SIGHT",
+      "level": 1
+     },
+     {
+      "name": "MG_STONECURSE",
+      "level": 1
+     },
+     {
+      "name": "MG_ENERGYCOAT",
+      "level": 1
+     },
+     {
+      "name": "WZ_JUPITEL",
+      "level": 10
+     },
+     {
+      "name": "WZ_SIGHTRASHER",
+      "level": 2
+     },
+     {
+      "name": "WZ_METEOR",
+      "level": 10
+     },
+     {
+      "name": "WZ_STORMGUST",
+      "level": 10
+     },
+     {
+      "name": "WZ_VERMILION",
+      "level": 10
+     },
+     {
+      "name": "WZ_EARTHSPIKE",
+      "level": 5
+     },
+     {
+      "name": "WZ_HEAVENDRIVE",
+      "level": 2
+     }
+    ],
+    "element": "Neutral",
+    "elementLevel": 1,
+    "race": "Demihuman",
+    "size": "Medium"
+   },
+   "status": [],
+   "skillPadrao": {
+    "skill": "MG_FIREBOLT",
+    "nivel": 10
+   },
+   "alvoPadrao": 1015
+  },
+  {
+   "id": "cacador-arco",
+   "rotulo": "Caçador de arco",
+   "snapshot": {
+    "v": 1,
+    "kind": "character",
+    "id": "exemplo:cacador-arco",
+    "name": "Caçador de arco",
+    "job": "Hunter",
+    "baseLevel": 80,
+    "jobLevel": 50,
+    "attributes": {
+     "str": 15,
+     "agi": 56,
+     "vit": 21,
+     "int": 11,
+     "dex": 90,
+     "luk": 10
+    },
+    "equipment": [
+     {
+      "aegisName": "Hunter_Bow",
+      "refine": 5,
+      "cards": []
+     },
+     {
+      "aegisName": "Cap",
+      "refine": 0,
+      "cards": []
+     },
+     {
+      "aegisName": "Sunglasses",
+      "refine": 0,
+      "cards": []
+     },
+     {
+      "aegisName": "Coat",
+      "refine": 4,
+      "cards": []
+     },
+     {
+      "aegisName": "Muffler_",
+      "refine": 0,
+      "cards": [
+       "Whisper_Card"
+      ]
+     },
+     {
+      "aegisName": "Boots_",
+      "refine": 0,
+      "cards": [
+       "Verit_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     }
+    ],
+    "skills": [
+     {
+      "name": "NV_BASIC",
+      "level": 9
+     },
+     {
+      "name": "AC_OWL",
+      "level": 10
+     },
+     {
+      "name": "AC_VULTURE",
+      "level": 10
+     },
+     {
+      "name": "AC_CONCENTRATION",
+      "level": 10
+     },
+     {
+      "name": "AC_DOUBLE",
+      "level": 10
+     },
+     {
+      "name": "AC_SHOWER",
+      "level": 9
+     },
+     {
+      "name": "HT_BEASTBANE",
+      "level": 10
+     },
+     {
+      "name": "HT_FALCON",
+      "level": 1
+     },
+     {
+      "name": "HT_BLITZBEAT",
+      "level": 5
+     },
+     {
+      "name": "HT_STEELCROW",
+      "level": 10
+     },
+     {
+      "name": "HT_DETECTING",
+      "level": 4
+     },
+     {
+      "name": "HT_LANDMINE",
+      "level": 5
+     },
+     {
+      "name": "HT_SKIDTRAP",
+      "level": 1
+     },
+     {
+      "name": "HT_FLASHER",
+      "level": 1
+     },
+     {
+      "name": "HT_FREEZINGTRAP",
+      "level": 1
+     },
+     {
+      "name": "HT_SANDMAN",
+      "level": 1
+     },
+     {
+      "name": "HT_BLASTMINE",
+      "level": 5
+     },
+     {
+      "name": "HT_ANKLESNARE",
+      "level": 5
+     }
+    ],
+    "element": "Neutral",
+    "elementLevel": 1,
+    "race": "Demihuman",
+    "size": "Medium",
+    "ammo": {
+     "aegisName": "Hunting_Arrow",
+     "quantidade": 2000
+    }
+   },
+   "status": [],
+   "skillPadrao": {
+    "skill": "AC_DOUBLE",
+    "nivel": 10
+   },
+   "alvoPadrao": 1015
+  },
+  {
+   "id": "cavaleiro-lanca",
+   "rotulo": "Cavaleiro de lança",
+   "snapshot": {
+    "v": 1,
+    "kind": "character",
+    "id": "exemplo:cavaleiro-lanca",
+    "name": "Cavaleiro de lança",
+    "job": "Knight",
+    "baseLevel": 75,
+    "jobLevel": 50,
+    "attributes": {
+     "str": 80,
+     "agi": 36,
+     "vit": 41,
+     "int": 3,
+     "dex": 34,
+     "luk": 1
+    },
+    "equipment": [
+     {
+      "aegisName": "Pike_",
+      "refine": 7,
+      "cards": [
+       "Andre_Card",
+       "Andre_Card",
+       "Hydra_Card",
+       "Skel_Worker_Card"
+      ]
+     },
+     {
+      "aegisName": "Cap_",
+      "refine": 0,
+      "cards": [
+       "Cramp_Card"
+      ]
+     },
+     {
+      "aegisName": "Sunglasses",
+      "refine": 0,
+      "cards": []
+     },
+     {
+      "aegisName": "Wooden_Mail_",
+      "refine": 4,
+      "cards": [
+       "Pecopeco_Card"
+      ]
+     },
+     {
+      "aegisName": "Manteau_",
+      "refine": 0,
+      "cards": [
+       "Whisper_Card"
+      ]
+     },
+     {
+      "aegisName": "Boots_",
+      "refine": 0,
+      "cards": [
+       "Verit_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Tarou_Card"
+      ]
+     },
+     {
+      "aegisName": "Clip",
+      "refine": 0,
+      "cards": [
+       "Zerom_Card"
+      ]
+     }
+    ],
+    "skills": [
+     {
+      "name": "NV_BASIC",
+      "level": 9
+     },
+     {
+      "name": "SM_SWORD",
+      "level": 10
+     },
+     {
+      "name": "SM_BASH",
+      "level": 10
+     },
+     {
+      "name": "SM_PROVOKE",
+      "level": 5
+     },
+     {
+      "name": "SM_RECOVERY",
+      "level": 10
+     },
+     {
+      "name": "SM_ENDURE",
+      "level": 4
+     },
+     {
+      "name": "SM_MAGNUM",
+      "level": 10
+     },
+     {
+      "name": "KN_SPEARMASTERY",
+      "level": 10
+     },
+     {
+      "name": "KN_PIERCE",
+      "level": 10
+     },
+     {
+      "name": "KN_RIDING",
+      "level": 1
+     },
+     {
+      "name": "KN_CAVALIERMASTERY",
+      "level": 5
+     },
+     {
+      "name": "KN_SPEARSTAB",
+      "level": 8
+     },
+     {
+      "name": "KN_BRANDISHSPEAR",
+      "level": 10
+     },
+     {
+      "name": "KN_SPEARBOOMERANG",
+      "level": 5
+     }
+    ],
+    "element": "Neutral",
+    "elementLevel": 1,
+    "race": "Demihuman",
+    "size": "Medium",
+    "montado": true
+   },
+   "status": [],
+   "skillPadrao": {
+    "skill": "KN_PIERCE",
+    "nivel": 10
+   },
+   "alvoPadrao": 1015
+  }
+ ]
+}
