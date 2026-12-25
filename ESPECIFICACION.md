@@ -15965,6 +15965,9 @@ siguiente. Es la v1.356 porque `main` llega a la v1.355.
   - `NombresDeBonosV356Test` (2): todas las claves que arma `Conjuntos.bonos` (29) tienen su nombre, y la Carta Mafioso dice «daño
     crítico % +15».
 - **En esta sesión, todo bien:** el núcleo (304 clases, 1.844 pruebas), la caza (16, 69) y la app (17, 182).
+- **«Pruebas»** ([51747712612](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51747712612), sobre `b0a1070`): el núcleo, la caza,
+  la app, las capturas y el APK final, todo bien en el segundo intento. En el primero, el núcleo y la caza pasaron, y la app no llegó a
+  empezar: Maven Central contestó 429 (demasiados pedidos) al bajar un jar de Robolectric.
 
 ### Lo que quedó como sospecha
 

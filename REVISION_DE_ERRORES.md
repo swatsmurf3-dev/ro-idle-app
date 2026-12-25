@@ -27,7 +27,7 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   v1.352 a la v1.356). La «Copia del cliente del juego» de las 00:23 no arrancó; la de las 06:23 arrancó a las 06:33 y no trajo nada nuevo
   (sigue la 1.2.6). El issue #30 («El motor del juego cambió…») sigue abierto aunque `main` ya va con el motor 288: lo cierra la copia
   cuando cambie algo.
-- **La descripción del PR #22** va por unos 48.300 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
+- **La descripción del PR #22** va por unos 54.200 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
   así las siguientes más viejas.
 
