@@ -604,9 +604,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     // Fuera del rango de nivel del grupo (el apoyo atrasado, el que renació o los que quedaron muy por encima de la principal
                     // que renació): caza por su cuenta y sale del grupo del juego (si no, nadie recibe la EXP repartida).
                     val antes = c.atrasado
+                    val antesArriba = c.arriba
                     c.atrasado = atrasadoParaElReparto(c)
                     c.a.porSuCuenta = c.atrasado
-                    if (c.atrasado != antes) aplicarGrupo()
+                    // También si se queda arriba apoyando o deja de estarlo (v1.367: el aviso de los niveles del líder no la cuenta).
+                    if (c.atrasado != antes || c.arriba != antesArriba) aplicarGrupo()
                     // El mapa del líder no le abre (su nivel no alcanza): caza por su cuenta hasta que el líder vuelva a uno que le abra.
                     c.mapaCerrado = if (c.atrasado) null else mapaDelLiderCerrado(c)
                     // Por qué caza aparte, para su tarjeta (v1.287): ahí ataca aunque en el grupo solo apoye.
@@ -881,6 +883,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Los que cazan aparte por el nivel (v1.200) y los que juegan por su cuenta o en otro de tus grupos (v1.269, v1.292): salen del grupo y
         // el líder no los invita ni los llama (hasta que vuelvan al rango o con el grupo).
         val aparte = companeros.filter { it.atrasado || it.a.independiente }.map { it.a.nombre.trim() }.filter { it.isNotBlank() && !it.equals(lider, true) }.toSet()
+        // Las que van muy por encima de quien lleva su grupo y se quedan con él, apoyando (v1.314; o todavía sin saberse si matan): el líder no
+        // avisa de los niveles por ellas (v1.367: antes, cada 5 min, «Saca a uno del grupo o sube al bajo»).
+        val apoyanArriba = companeros.filter { roidle.nucleo.ApoyoAtrasado.seQuedaArriba(it.arriba, it.atrasado, it.a.independiente) }
+            .map { it.a.nombre.trim() }.filter { it.isNotBlank() }.toSet()
         // Las que siguen a una líder de otro de tus grupos que juegas a mano (v1.306): siguen en ese grupo (como las de la principal en el
         // navegador). Por cada una, el número de su grupo y el nombre de su líder.
         val conLiderAMano = companeros.mapNotNull { c -> suLiderAMano(c)?.let { c to it } }.toMap()
@@ -895,7 +901,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             fuera = (aMano.acompanantes + companeros.map { it.a.ranura }).map { it + 1 }, jugando = reales + lider)
         // El nombre del grupo que elegiste (v1.282): con él lo crea el líder y lo reconocen los demás.
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres, aparte = aparte,
-            nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, apagadas = apagadas)
+            nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, apagadas = apagadas, apoyanDesdeArriba = apoyanArriba)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder. El que juega por su cuenta (v1.269), con su propia config: no sigue
         // ni invita, y sale del grupo si está con otro de tus personajes ([roidle.nucleo.ConfigDeGrupo.independiente]).
         companeros.forEach { c ->
@@ -912,7 +918,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     val fuera = mios.filter { m -> estos.none { it.equals(m, ignoreCase = true) } } + nombres(suyos.filter { it.atrasado })
                     roidle.nucleo.ConfigDeGrupo(suNombre.isNotBlank(), suNombre, mios, gr.expRepartida, gr.botinComun, diferenciaEntrada = g.diferenciaEntrada,
                         aMano = aManoNombres - suNombre, aparte = fuera.filter { !it.equals(suNombre, true) }.toSet(), nombre = gr.nombre,
-                        porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos), apagadas = apagadas)
+                        porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos), apagadas = apagadas, apoyanDesdeArriba = apoyanArriba)
                 }
                 // La que lleva su grupo la juegas a mano (v1.306): la siguen como a la principal en el navegador ([ConfigDeGrupo.liderExterno]: su
                 // coordinador las lleva a su mapa y canal, y no salen del grupo), con el nombre y las reglas de ese grupo. Antes jugaban solas y
@@ -929,7 +935,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     aparte = aparte, independiente = true, nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
                 else -> roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun,
                     liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider, aparte = aparte, nombre = g.nombre,
-                    porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, apagadas = apagadas)
+                    porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, apagadas = apagadas, apoyanDesdeArriba = apoyanArriba)
             }
         }
         // Sin saber aún quién es la principal (no se conectó en la app: a mano, el líder en el navegador), no es «del grupo de otro» (v1.278):
@@ -1623,8 +1629,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val a = c.a; val s2 = c.sesion; val ls = l.sesion
         a.porSuCuenta = true
         val antes = c.atrasado
+        val antesArriba = c.arriba
         c.atrasado = atrasadoParaElReparto(c, l)
-        if (c.atrasado != antes) aplicarGrupo()
+        if (c.atrasado != antes || c.arriba != antesArriba) aplicarGrupo()
         c.mapaCerrado = if (c.atrasado) null else mapaDelLiderCerrado(c, l)
         a.aparte = roidle.nucleo.ApoyoAtrasado.aparte(c.atrasado, c.adelantado, c.mapaCerrado != null)
         val enSuPrueba = enSuPruebaSolo(c)

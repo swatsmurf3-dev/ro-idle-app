@@ -237,6 +237,13 @@ object ApoyoAtrasado {
     }
 
     /**
+     * Si se queda con el grupo yendo muy por encima de quien lo lleva (v1.367, [ConfigDeGrupo.apoyanDesdeArriba]): [arriba] es [Arriba.APOYA] o
+     * [Arriba.ESPERA], sin cazar aparte ([atrasado]) ni jugar por su cuenta ([porSuCuenta]).
+     */
+    fun seQuedaArriba(arriba: Arriba, atrasado: Boolean, porSuCuenta: Boolean): Boolean =
+        !atrasado && !porSuCuenta && (arriba == Arriba.APOYA || arriba == Arriba.ESPERA)
+
+    /**
      * Si con uno más, muy por encima, los de [delGrupo] dejan de repartir la EXP (v1.314): con la EXP repartida ([expRepartida]), dos o más a
      * [CoordinadorDeGrupo.DIFERENCIA_MAX] niveles o menos entre ellos. Uno solo, o a más de 15 entre ellos, no la reparten igual.
      */
@@ -502,8 +509,16 @@ data class ConfigDeGrupo(
      * 45 s la invitaba (cada 10 min tras «no está en línea»), le ponía contraseña al grupo y la tarjeta del grupo decía «Falta …».
      */
     val apagadas: Set<String> = emptySet(),
+    /**
+     * Los tuyos que van muy por encima de quien lleva el grupo y se quedan con él, apoyando (v1.367; [ApoyoAtrasado.Arriba.APOYA] o, mientras
+     * no se sabe si matan, [ApoyoAtrasado.Arriba.ESPERA]). Con ellos el juego no reparte la EXP y así lo quiere la app (v1.314): la de lo que
+     * mata quien lleva el grupo es toda suya. El aviso de los niveles del líder no los cuenta: antes, cada 5 min, decía «Saca a uno del grupo o
+     * sube al bajo» del Bardo que la app dejaba apoyando a propósito.
+     */
+    val apoyanDesdeArriba: Set<String> = emptySet(),
 ) {
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
+    fun apoyaDesdeArriba(nombre: String) = nombre.isNotBlank() && apoyanDesdeArriba.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun estaEnOtroGrupo(nombre: String) = nombre.isNotBlank() && enOtroGrupo.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun estaApagada(nombre: String) = nombre.isNotBlank() && apagadas.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun juegaPorSuCuenta(nombre: String) = nombre.isNotBlank() && porSuCuenta.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -1071,8 +1086,9 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                     val porque = when { !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
                     if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) { ultimaExpulsion[m.cuenta] = ahora; out += Accion.Expulsar(m.cuenta, m.nombre, porque) }
                 }
-                // Entre los tuyos (al que no es tuyo ya se le saca arriba; el que caza aparte ya está saliendo).
-                val mios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && it.nivel > 0 && !c.esAparte(it.nombre) }
+                // Entre los tuyos (al que no es tuyo ya se le saca arriba; el que caza aparte ya está saliendo). Sin el que apoya desde muy
+                // arriba (v1.367): se queda a propósito, sin reparto, para que la EXP de lo que mata quien lleva el grupo sea toda suya.
+                val mios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && it.nivel > 0 && !c.esAparte(it.nombre) && !c.apoyaDesdeArriba(it.nombre) }
                 val dif = if (mios.size < 2) 0 else mios.maxOf { it.nivel } - mios.minOf { it.nivel }
                 if (c.expRepartida && dif > DIFERENCIA_MAX && ahora - ultimoAvisoNivel >= 300_000) {
                     ultimoAvisoNivel = ahora
@@ -1113,7 +1129,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 }
             } else faltanDesde = 0L
             // Reglas: se piden hasta que el estado del juego las confirma (cada minuto como mucho).
-            // La EXP repartida no se pide si hay más de 15 niveles de diferencia: el juego no la deja (ya se avisa aparte).
+            // La EXP repartida no se pide si hay más de 15 niveles de diferencia: el juego no la deja (ya se avisa aparte; del que apoya desde
+            // muy arriba no, porque ahí no se quiere repartir).
             // (Solo entre los tuyos: al que no es tuyo y estorba se le saca del grupo en este mismo paso.)
             val nivelesMios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && !c.esAparte(it.nombre) }.map { it.nivel }.filter { it > 0 }
             val puedeRepartir = !c.expRepartida || nivelesMios.size < 2 || nivelesMios.max() - nivelesMios.min() <= DIFERENCIA_MAX

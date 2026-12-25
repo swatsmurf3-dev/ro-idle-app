@@ -613,6 +613,10 @@ Con el próximo diagnóstico confirmar:
       - una pelea con habilidad cuyo ciclo cura al monstruo ya no sale con segundos negativos.
       *Comprobar:* `LaEsquivaPerfectaV362Test`, `LaArmaQuitadaV362Test`, `LoQueNoHiereV362Test`, `LaPeleaQueNoAcabaV362Test`; la Carta
       Kavach Icarus dice «esquiva perfecta +1». Detalle en `ESPECIFICACION.md`, sección v1.362.
+    - ✓ v1.367 · *El Bardo que apoya desde arriba* (la corrida de las 18:26 del 25-dic): el líder ya no pide cada 5 min «Saca a uno del
+      grupo o sube al bajo» por el que la app deja apoyando a propósito desde muy arriba (v1.314); entre los demás sigue avisando.
+      *Comprobar:* `ElQueApoyaDesdeArribaV367Test`; con el Bardo 60 apoyando a un personaje nuevo, el registro no dice «se llevan 55
+      niveles». Detalle en `ESPECIFICACION.md`, sección v1.367.
 
 ---
 

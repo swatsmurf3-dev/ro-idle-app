@@ -6,13 +6,20 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `06050ae` (25-dic-2026, la v1.358, subida directo a `main`). Se revisó en la corrida de las 12:26 del 25-dic:
-  la v1.352 a la v1.358 (`5ec856b`, `dcdcbee`, `722f2ec`, `78dd916`, `f705110`, `b1d80d5`, `f11c030`, `8f8522c`, `3c52127` y `06050ae`). Dos
+- **`main` revisado hasta:** `02563a9` (25-dic-2026, el merge del PR #35: la v1.360, la v1.364 y la v1.365). Se revisó en la corrida de
+  las 18:26 del 25-dic: la v1.326 (el Taller de la Navidad, PR #27, `14e0b8a`), la v1.360 («Farmear el equipo» con los dos grupos, `44c90b6`),
+  la v1.363 (la 1.2.7, PR #36, `7ca038a`), la v1.364 y la v1.365 (las builds con sus conjuntos enteros y los ya refinados: `ea7244a`,
+  `c9fbaaa` y `46cb1c1`) y los merges `2f78dc6`, `888fc49`, `9df505c`, `d1cedfb` y `02563a9`. Sin regresiones: las piezas que el NPC no compra
+  (`Runas.protegida`: runa Legendaria, rareza 3 o más, o 4 runas) y `ZC_RAGIDLE_TRAVAS` como el cliente (`lerRegrasDeRuna`, «Equipamentos com
+  runa lendária», «com 4 runas»); «Solo contraataca» y las especies de `especiesSoRevide`, como `alternarCaca`; la fábrica del Taller
+  (`Fabrica.alcanza`, `fabricaAbierta`) como `vistaDaFabrica`; y la v1.360 resuelve una sospecha de la v1.362 (el cambio de salida del plan de
+  farmeo, `mejorQue`). La v1.366 (`claude/zealous-pascal-r1dfuy`, «la app entra al canal con más gente») y la v1.359
+  (`claude/festive-allen-12mzvb`) son de otras sesiones, sin PR y fuera de `main`; la v1.366 tiene «Pruebas» en rojo. Antes, `06050ae`
+  (25-dic-2026, la v1.358, subida directo a `main`), revisado en la corrida de las 12:26 del 25-dic: la v1.352 a la v1.358 (`5ec856b`, `dcdcbee`, `722f2ec`, `78dd916`, `f705110`, `b1d80d5`, `f11c030`, `8f8522c`, `3c52127` y `06050ae`). Dos
   errores de ahí, de la v1.354 y de la v1.356, se corrigieron en la v1.362; lo dudoso quedó en «Sospechas». Las dos pistas de la corrida
   anterior no eran errores: de los guiones de efectos, solo el de la Carta Vagabundo mira lo puesto (`isequipped`, con cuatro cartas), y lo
   que cambia ahí es un hechizo que lanza solo, que la app no cuenta; y el estado 1921 del cliente dice «+15% de drop. Soma com a Bênção da
-  Fortuna e a Goma de Mascar», como lo tiene la v1.353 (el texto del +100 % del catálogo no es de ningún objeto del cliente). La v1.359
-  (`claude/festive-allen-12mzvb`) y la v1.360 (`claude/zealous-pascal-r1dfuy`) son ramas de otras sesiones, sin PR y fuera de `main`. Antes,
+  Fortuna e a Goma de Mascar», como lo tiene la v1.353 (el texto del +100 % del catálogo no es de ningún objeto del cliente). Antes,
   `b38715f` (25-dic-2026, la v1.351), revisado en la corrida de las 06:26 del 25-dic: la v1.348 (PR #34, «Ver en vivo») y la v1.349 a la
   v1.351, con un error de la v1.348 corregido en la v1.361 (salió como la v1.356). Antes, `e802374` (24-dic-2026, el merge del PR #33). Se
   revisó en la corrida de las 00:26 del 25-dic: la v1.337, la v1.340 a la v1.346 y la 1.2.5 y la 1.2.6 (v1.331 y v1.343). Dos errores de
@@ -21,12 +28,13 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la corrida de las
   06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra
   `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad)
-  contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 5.
-- **Última corrida:** 25-dic-2026, la de las 12:26 UTC (v1.362), con lo nuevo de `main` (la v1.352 a la v1.358) y el área 4 (el combate).
-  `main` siguió recibiendo versiones directo, sin PR (la v1.356 a la v1.358, de otra sesión): la v1.356 de la corrida de las 06:26 pasó a
-  la v1.361, y lo de esta corrida es la v1.362. La «Copia del cliente del juego» de las 12:23 no arrancó; la de las 06:33 no trajo nada
-  nuevo (sigue el cliente 2.0.0-20261224115506, con el motor 288) y cerró sola el issue #30.
+  contra el motor 287: sin regresiones. La v1.324 (PR #25) es de otra sesión y sigue abierta.
+- **Próxima área de la rotación:** 6.
+- **Última corrida:** 25-dic-2026, la de las 18:26 UTC (v1.367), con lo nuevo de `main` (la v1.326, la v1.360 y la v1.363 a la v1.365) y
+  el área 5 (los grupos). Esta vez `main` respetó la v1.361 y la v1.362 (su `ESPECIFICACION.md` dice «Hasta la v1.362 las usa el PR #22»):
+  nada que renumerar. La «Copia del cliente del juego» sigue en el cliente 2.0.0-20261224115506 (24-dic, 19:00); la adaptación de `main` (la
+  v1.363) bajó directo el 2.0.0-20261225115505, con el motor 289 y la nota 1.2.7. Antes, la de las 12:26 (v1.362): lo nuevo de `main` (la
+  v1.352 a la v1.358) y el área 4 (el combate).
 - **La descripción del PR #22** va por unos 50.400 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`, y desde la v1.362 también las de la
   v1.323, la v1.327 y la v1.328. Cuando pase de unos 58.000, se resumen así las siguientes más viejas.
@@ -41,7 +49,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde `procesar`, la línea 2400) | 25-dic-2026 (v1.347) |
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 25-dic-2026 (v1.361) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 25-dic-2026 (v1.362) |
-| 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
+| 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 25-dic-2026 (v1.367) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | 22-dic-2026 (v1.320) |
@@ -104,7 +112,8 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   se rehicieron.
 - **v1.322** (22-dic-2026): los mapas. La salida de farmeo ya no se termina cuando el mapa de ahora baja de una pieza cada 5 h
   y otro mapa sí llega con menos de 1,5 veces lo suyo: va a ese (antes se terminaba, con un motivo que se contradecía, y volvía a salir
-  a los 15 min). La ruta del grupo separa en otro tramo lo que pasa a EXP repartida en el mismo mapa (decía «EXP por daño» en toda la
+  a los 15 min). Desde la v1.360 de `main` (el mínimo es una pieza por día) sigue en el de ahora hasta que cae la pieza: tampoco se termina,
+  y `LosMapasV322Test` prueba eso. La ruta del grupo separa en otro tramo lo que pasa a EXP repartida en el mismo mapa (decía «EXP por daño» en toda la
   ruta). La Torre reconoce sus pisos como el cliente (`1@tower@…`, `.rsw`) y ya no junta como una misma línea de clase a los que no se
   sabe su clase (no subía y el líder esperaba de 6 a 24 h).
 - **v1.323** (22-dic-2026): los planes y los bonos. Morir en el nivel 50 ya no cuenta como subir de nivel: la muerte se medía con lo
@@ -183,6 +192,9 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - Lo medido de lo que pega se compara solo con los monstruos que el bot ataca: los que no hiere contaban con daño 0, y el factor subía
     (hasta 1,375 en la Mazmorra de la mina (F1) con un arma neutra) y valía en todos sus mapas.
   - Una pelea con habilidad cuyo ciclo cura al monstruo más de lo que le quita ya no sale con segundos negativos (la más rápida): no acaba.
+- **v1.367** (25-dic-2026): los grupos. El líder ya no avisa cada 5 min «Bardo (60) y Nuevo (5) se llevan 55 niveles … Saca a uno del grupo o
+  sube al bajo» del que la app deja apoyando a propósito desde muy arriba (v1.314: sin reparto, la EXP de lo que mata quien lleva el grupo es
+  toda suya). Entre los demás sigue avisando, y la EXP repartida sigue sin pedirse con él adentro (el juego no la da).
 
 ## Sospechas (para Angel)
 
@@ -348,9 +360,9 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   - Al monstruo que solo hiere con una habilidad, `calcular` le pone igual (1 − uso) de pelea con el golpe normal, que no acaba.
   - El Kyrie Eleison del tanque se puede sumar con el del grupo en `deGrupoUno`.
 - **Poco** (v1.362, de lo nuevo de `main`, la v1.352 a la v1.358):
-  - `PlanDeFarmeo` (v1.357, 408–411): ya en una salida que se paga entre 150 y 225 h, su provecho es negativo, y `mejor.provecho <
-    sigue.provecho × 1,5` no se cumple nunca: la saca cualquier otra que se pague en 150 h, por poco que dé. Comparar lo que tarda cada una
-    en pagarse cambia cuándo cambia de salida: para Angel.
+  - ~~`PlanDeFarmeo` (v1.357, 408–411): ya en una salida que se paga entre 150 y 225 h, su provecho es negativo, y `mejor.provecho <
+    sigue.provecho × 1,5` no se cumple nunca: la saca cualquier otra que se pague en 150 h, por poco que dé.~~ Resuelto en `main` con la
+    v1.360: `mejorQue` pide más provecho y que sus piezas valgan 1,5 veces más por hora.
   - Durante una salida, lo que cuesta se mide contra el mejor mapa de `decisionMapa` (`Autopiloto.expDelMejorMapa`, 343), que se calculó con
     la config de la salida (todo ignorado menos lo que busca): los mapas que comparten monstruos con el de la salida quedan abajo. Pasa
     también con lo que cuesta el pase (`Caza`, cerca de la 4558, desde la v1.192).
@@ -360,6 +372,10 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     cambia a la que hiere.
   - La búsqueda por zona de `PlanDeFarmeo` (552, v1.352) no corta en el 100 % por monstruo, y `porHora` sí: hoy no cambia nada (los drops de
     más del 46,5 % son de MVP, y la zona los deja fuera).
+- **Poco** (v1.367, los grupos, el área 5): al que no es tuyo, el líder lo saca del grupo «a más de 15 niveles» (`CoordinadorDeGrupo.tic`,
+  `fueraDeRango`) contando también al que la app deja apoyando desde muy arriba. Con el Bardo 60 apoyando al Nuevo 5, un jugador de nivel 8
+  que invitaste desde el navegador sale del grupo, aunque el reparto lo corta el Bardo, y a propósito. No contarlo ahí cambia a quién saca:
+  para Angel.
 - **Los boletos de la Plaza de EXP se cuentan al empezar la visita** (`Caza`, `pracaConBoleto.anotar`, cerca de la línea 2794; v1.334, de
   `main`). La app deja 2 visitas con boleto por día, como el servidor («Você já usou 2 Tickets da Praça de EXP hoje»). La anota al salir,
   aunque termine sin entrar y sin gastar el boleto: ese día le queda 1. Y la que entra con boleto desde el turno de la fila

@@ -16642,3 +16642,54 @@ Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su pape
   medir los conjuntos enteros con el motor de caza también para cada personaje (hoy se hace así solo con las armas, `ArmaQueCae`), y que la guía se los ponga con esa medida y no con la de
   los pesos. Es un cambio más grande: lo hago si lo quieres.
 - **El material del refino.** La cuenta da por hecho que la pieza llega a +4. Si el personaje no tiene el Elunium, la pieza cae y espera en la mochila (el panel lo dice).
+
+## La revisión de errores: el Bardo que apoya desde arriba y lo nuevo de `main` (v1.367, 25-dic-2026)
+
+La corrida de las 18:26 del 25-dic de la revisión de errores: lo nuevo de `main` (la v1.326, la v1.360 y la v1.363 a la v1.365) y el área 5
+de la rotación, los grupos (`Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`,
+`BuildsQueVanJuntas`). Es la v1.367 porque `main` llega a la v1.365 y la rama de otra sesión tiene la v1.366.
+
+### Qué estaba mal
+
+- **El líder pedía sacar del grupo al Bardo que la app deja apoyando** (`CoordinadorDeGrupo.tic`). Desde la v1.314, el que va a más de 30
+  niveles por encima de quien lleva el grupo y solo apoya se queda con él. Angel: «el objetivo es que lo apoye (sin experiencia compartida,
+  que el más nuevo mate y gane exp) hasta tener su nivel». Sin reparto, la EXP de lo que mata quien lleva el grupo es toda suya. Pero el líder
+  lo seguía contando en su aviso de los niveles, y cada 5 min el registro decía «Grupo: Bardo (60) y Nuevo (5) se llevan 55 niveles: con más
+  de 15 el juego no reparte la EXP. Saca a uno del grupo o sube al bajo.», lo contrario de lo que hace la app.
+
+### Cómo queda
+
+- La config del grupo lleva a los que se quedan arriba apoyando (`ConfigDeGrupo.apoyanDesdeArriba`). Con `ApoyoAtrasado.seQuedaArriba`, son
+  los que van con el grupo a más de 30 niveles por encima de quien lo lleva, apoyando o mientras no se sabe si matan. El aviso de los niveles
+  no los cuenta.
+- Entre los demás sigue avisando: con el Nuevo en el 5, una Cura en el 25 y el Bardo arriba, «Cura (25) y Nuevo (5) se llevan 20 niveles».
+  La EXP repartida sigue sin pedirse con el Bardo adentro, porque el juego no la da.
+- La caza le pasa esa lista a cada grupo: al de la cuenta del lugar 0 y a los que lleva una acompañante. Se la vuelve a pasar cuando una
+  acompañante se queda arriba o deja de estarlo.
+- **Las pruebas,** en el núcleo: `ElQueApoyaDesdeArribaV367Test` (3).
+  - Sin aviso por el Bardo que apoya desde arriba (sin la marca, el aviso de siempre) y sin pedir la EXP repartida.
+  - El aviso entre los demás.
+  - Quién se queda arriba.
+  Las dos primeras fallan sin la corrección: avisaban del Bardo.
+- **En esta sesión:** todo bien: el núcleo (318 clases, 1.919 pruebas), la caza (21, 90) y la app (17, 182).
+- **«Pruebas»:** se anota cuando termine.
+
+### Lo de `main` que se revisó
+
+- **La v1.363** (la 1.2.7) coincide con el cliente:
+  - las piezas que el NPC no compra (`Runas.protegida`: runa Legendaria, rareza 3 o más, o 4 runas) y `ZC_RAGIDLE_TRAVAS`, como
+    `lerRegrasDeRuna`;
+  - «Solo contraataca», como `alternarCaca`.
+- **La v1.326** (el Taller de la Navidad): `Fabrica.alcanza` y la fábrica abierta, como `vistaDaFabrica`.
+- **La v1.360** resuelve una sospecha de la v1.362: con `mejorQue`, una salida ya no saca a la de ahora por poco que dé.
+- **La v1.364 y la v1.365** (los conjuntos enteros y los ya refinados): sin regresiones. Al fusionarlas, las líneas de `EquipoDeBuild.conseguir`
+  llevan la mano en la que va la pieza (`ponerEn`, v1.318).
+- **Al fusionar la v1.360,** la regla de la v1.322 ya no está. Con la v1.322, desde un mapa que bajaba de una pieza cada 5 h, la salida iba al
+  mejor. La v1.360 la reemplaza: el mínimo es una pieza por día y la salida sigue en el de ahora hasta que cae la pieza. Con las dos, la salida
+  no se termina. `LosMapasV322Test` prueba ahora la de la v1.360, con el mínimo nuevo: el grupo mata 5,75 veces más lento de lo calculado, y
+  los mapas quedan cerca de una pieza al día.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`: al que no es tuyo, el líder lo saca del grupo «a más de 15 niveles» contando también al que apoya desde
+arriba. Sacarlo o no cambia cómo juega, así que queda para Angel.
