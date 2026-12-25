@@ -15,8 +15,21 @@ object FarmeoDeEquipo {
     @Volatile var salida: PlanDeFarmeo.Salida? = null
     /** El líder ya llegó al mapa de la salida: hasta entonces todos siguen al líder. */
     @Volatile var enElMapa = false
-    /** Los de la salida que usan lo que sube el botín al llegar (v1.232; [roidle.nucleo.BonoDeDrop.quienes]): los que pegan, en minúsculas. */
-    @Volatile var usanBonoDeDrop: Set<String> = emptySet()
+    /** Los contados en la salida (v1.353; [roidle.nucleo.BonoDeDrop.contados]): los que pegan usan lo que sube el botín en su mapa (v1.232). */
+    @Volatile var contados = roidle.nucleo.BonoDeDrop.Contados()
+
+    /** La salida se vuelve a elegir cada 15 min. */
+    const val ELEGIR_CADA_MS = 15 * 60_000L
+    /** Y al minuto si llegó alguien que no contó. */
+    const val ELEGIR_CON_OTRO_MS = 60_000L
+
+    /**
+     * Si toca elegir la salida otra vez (v1.353), [desde] la última: a los 15 min, o al minuto si entre los [listos] hay alguien que en la última no
+     * estaba ([habia]). Solo cuenta quien está conectado, vivo y en el mapa del líder: al arrancar la app, o en la tienda justo en ese momento, uno
+     * quedaba fuera 15 minutos, sin usar su bono y sin que se buscaran sus piezas (Angel, con la v306: solo contó el líder).
+     */
+    fun tocaElegir(desde: Long, habia: Set<String>, listos: () -> Set<String>): Boolean =
+        desde >= ELEGIR_CADA_MS || desde >= ELEGIR_CON_OTRO_MS && listos().any { it !in habia }
     /** Lo que se muestra: la salida, o por qué no hay. */
     @Volatile var texto = ""
     /** Lo que haría si lo enciendes (v1.226): a dónde saldría, qué busca cada uno y cada cuánto le cae, y lo que cuesta en EXP. */

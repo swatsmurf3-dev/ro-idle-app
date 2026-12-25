@@ -149,6 +149,9 @@ object Preferencias {
      */
     fun farmearEquipo(c: Almacenes): Boolean = p(c).getBoolean("farmear_equipo", false)
     fun guardarFarmearEquipo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmear_equipo", si).apply() }
+    /** Las piezas que ya le cayeron a uno y a otro no (v1.353, [roidle.nucleo.PiezasEmpezadas]): siguen al reiniciar la app. */
+    fun piezasEmpezadas(c: Almacenes): String? = p(c).getString("farmeo_empezadas", null)
+    fun guardarPiezasEmpezadas(c: Almacenes, t: String) { p(c).edit().putString("farmeo_empezadas", t).apply() }
     /** Cada uno en su zona («Farmar por conta própria») en vez de todos juntos. */
     fun farmeoSolo(c: Almacenes): Boolean = p(c).getBoolean("farmeo_solo", false)
     fun guardarFarmeoSolo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmeo_solo", si).apply() }

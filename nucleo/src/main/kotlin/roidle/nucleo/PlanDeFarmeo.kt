@@ -106,6 +106,8 @@ object PlanDeFarmeo {
         val gasto: Gasto? = null,
         /** Los bonos de botín que se contaron (v1.352; [BonosDeBotin.texto]), vacío sin ninguno. */
         val contando: String = "",
+        /** Las que se están terminando (v1.353; [PiezasEmpezadas]): ya le cayeron a otro que las buscaba y a estos todavía no. */
+        val terminando: List<Pieza> = emptyList(),
     ) {
         val piezasHora: Double get() = aportes.sumOf { it.porHora }
         /** La EXP base por hora de todo el grupo mientras dura (v1.226). */
@@ -122,8 +124,12 @@ object PlanDeFarmeo {
                 "$q: " + l.sortedByDescending { it.porHora }.joinToString(", ") { "${it.pieza.nombre} (una cada ${cada(it.porHora)})" }
             }
             return "${datos.mapas[mapa]?.nombre ?: mapa} · $como · $porQuien" + (gasto?.let { " · ${it.texto()}" } ?: "") +
-                (if (contando.isNotEmpty()) " · contando $contando" else "")
+                (if (contando.isNotEmpty()) " · contando $contando" else "") + (if (terminando.isNotEmpty()) " · ${terminar()}" else "")
         }
+
+        /** «sigue hasta que también le caiga Manto de Vali a Lanza» (v1.353), o vacío. */
+        fun terminar(): String = if (terminando.isEmpty()) "" else "sigue hasta que también " + terminando.groupBy { it.nombre }.entries
+            .joinToString(" y ") { (n, l) -> "le caiga $n a ${l.map { it.quien }.distinct().joinToString(" y ")}" }
     }
 
     /** Menos que esto (piezas útiles por hora entre todos), no se sale: en una hora casi nunca caería nada. */
@@ -299,11 +305,14 @@ object PlanDeFarmeo {
         val descartes: Map<String, String> = emptyMap(),
     )
 
-    /** Como [elegir], con lo que se miró ([Evaluacion]). */
+    /**
+     * Como [elegir], con lo que se miró ([Evaluacion]). [empezadas] (v1.353): las que ya le cayeron a uno de los que las buscaban y a otro no
+     * ([PiezasEmpezadas]); van antes que lo demás ([terminar]).
+     */
     fun evaluar(
         integrantes: List<Integrante>, grupo: List<CazaEnGrupo.Miembro>, modo: Modo, botinComun: Boolean,
         nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
-        actual: String? = null, descartados: Set<String> = emptySet(),
+        actual: String? = null, descartados: Set<String> = emptySet(), empezadas: Set<PiezasEmpezadas.Una> = emptySet(),
     ): Evaluacion {
         if (integrantes.isEmpty() || grupo.isEmpty()) return Evaluacion(null, emptyList(), emptyMap())
         val listas = integrantes.associate { it.nombre to piezas(it, datos) }
@@ -324,10 +333,28 @@ object PlanDeFarmeo {
                 ?: juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion, porQue)
         }
         opciones.forEach { porQue.remove(it.mapa) }
+        terminar(opciones, empezadas, actual, integrantes.size)?.let { return Evaluacion(it, opciones, listas, porQue) }
         val mejor = opciones.maxByOrNull { it.piezasHora } ?: return Evaluacion(null, opciones, listas, porQue)
         val sigue = actual?.let { a -> opciones.firstOrNull { it.mapa == a } }
         val elegida = if (sigue != null && mejor.piezasHora < sigue.piezasHora * CAMBIO) sigue else mejor
         return Evaluacion(elegida.takeIf { it.piezasHora >= MINIMO_PIEZAS_HORA }, opciones, listas, porQue)
+    }
+
+    /**
+     * La salida que termina lo empezado (v1.353, Angel: «si solo le cae a 1 deja de buscarlo para el otro»): donde más caen esas piezas a los que les
+     * faltan; la de [actual] mientras otra no dé [CAMBIO] veces más de ellas. No se les pide el mínimo de siempre sino la parte de uno solo:
+     * con [MINIMO_PIEZAS_HORA] entre todos se salió a buscarla, y al que falta le toca lo mismo que entonces. Null si no hay nada empezado o ya no
+     * cae donde el grupo aguanta.
+     */
+    private fun terminar(opciones: List<Salida>, empezadas: Set<PiezasEmpezadas.Una>, actual: String?, cuantos: Int): Salida? {
+        if (empezadas.isEmpty()) return null
+        fun suyas(s: Salida) = s.aportes.filter { PiezasEmpezadas.Una(PiezasEmpezadas.clave(it.pieza.quien), it.pieza.itemId) in empezadas }
+        fun rinde(s: Salida) = suyas(s).sumOf { it.porHora }
+        val sirven = opciones.filter { rinde(it) >= MINIMO_PIEZAS_HORA / cuantos.coerceAtLeast(1) }
+        val mejor = sirven.maxWithOrNull(compareBy({ rinde(it) }, { it.piezasHora })) ?: return null
+        val sigue = sirven.firstOrNull { it.mapa == actual }
+        val elegida = if (sigue != null && rinde(mejor) < rinde(sigue) * CAMBIO) sigue else mejor
+        return elegida.copy(terminando = suyas(elegida).map { it.pieza })
     }
 
     /**

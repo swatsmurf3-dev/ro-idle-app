@@ -38,9 +38,11 @@ class BotinEnElPlanV352Test {
     @Test fun soloCuentaLoQueDeVerdadVaAUsar() {
         assertEquals(1.0, cuenta(bolsa = listOf(goma), usa = false).propio, "el que solo apoya no lo gasta")
         assertEquals(1.0, cuenta(bolsa = listOf(goma), pausados = setOf(BonoDeDrop.GOMA)).propio, "el juego no lo dejó usar")
-        // De la Bonificación de 1 hora el juego no dice cuánto da: ni por usar ni puesta.
-        assertEquals(1.0, cuenta(bolsa = listOf(hora)).propio)
-        assertEquals(1.0, cuenta(setOf(BonoDeDrop.ESTADO), puesto = BonoDeDrop.BONO_HORA).propio)
+        // La Bonificación de 1 hora es la de Twitch (+15 %) y se suma (v1.353): por usar o ya puesta, una sola vez.
+        assertEquals(1.15, cuenta(bolsa = listOf(hora)).propio, 1e-9)
+        assertEquals("Bendición de la Fortuna +100 % y Bonificación de Drop (1 hora) +15 %", cuenta(bolsa = listOf(hora, bendicion)).detalle)
+        assertEquals(2.15, cuenta(setOf(BonoDeDrop.ESTADO, BonoDeDrop.ESTADO_HORA), listOf(hora)).propio, 1e-9)
+        assertEquals(1.0, cuenta(bolsa = listOf(hora), usa = false).propio)
         // El evento, solo si está puesto y se oyó de cuánto es.
         assertEquals(1.0, cuenta(evento = 50).evento)
         val sinOir = cuenta(setOf(BonoDeDrop.ESTADO_EVENTO))
@@ -75,10 +77,10 @@ class BotinEnElPlanV352Test {
     @Test fun laSesionSabeQueObjetoPusoElBono() {
         val u = BonoDeDrop.Uso()
         fun tic(t: Long, bolsa: List<EnMochila>, activos: Set<Int>) = u.tic(t, true, bolsa, activos, { true }) { }
-        tic(1_000, listOf(hora), emptySet())
+        tic(1_000, listOf(bendicion), emptySet())
         assertNull(u.puesto)
         tic(3_000, emptyList(), setOf(BonoDeDrop.ESTADO))
-        assertEquals(BonoDeDrop.BONO_HORA, u.puesto)
+        assertEquals(BonoDeDrop.BENDICION, u.puesto)
         tic(4_000_000, emptyList(), emptySet())
         assertNull(u.puesto, "se acabó")
         // El que el juego no deja usar queda en pausa, también para el plan.

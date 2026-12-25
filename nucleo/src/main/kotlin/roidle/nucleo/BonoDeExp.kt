@@ -6,7 +6,8 @@ package roidle.nucleo
  *
  * - **Manual de experiencia** (+50 % de EXP de base, 6 h) y **Manual de experiencia de clase** (+50 % de EXP de clase, 6 h). Usar otro con el
  *   bono puesto alarga el tiempo; el reloj solo corre en el juego y fuera de la ciudad.
- * - **Bonificación de EXP (1 hora)**: el mismo bono de los dos manuales (no se suma con ellos: alarga el que haya), una hora.
+ * - **Bonificación de EXP (1 hora)**: +10 % de EXP de base y de clase, la de la Tienda de Twitch. «Se suma con los Manuales de Experiencia y las otras
+ *   bonificaciones, cada una con su tiempo» (su ficha). Hasta la v1.352 la app la creía el mismo bono de los manuales: con uno puesto no la usaba nunca.
  * - Las **comidas de Halloween** (Pay de Calabaza, Pastel de Calabaza, Dulce de calabaza, Galleta de Murciélago): +20 % de EXP de base por
  *   30 min, una a la vez.
  * - La **Galleta de jengibre** de la Navidad (v1.293, Angel: «Sí, haz la Galleta»): +20 % de EXP de base por 30 min, una a la vez (la
@@ -17,8 +18,7 @@ package roidle.nucleo
  * - Los paquetes que traen los dos manuales (de entrenamiento, de subida de nivel, completo de farmeo): se abren solo cuando toca un manual y
  *   no hay ninguno suelto.
  *
- * Dónde ([Lugar]): adentro de la Plaza de EXP (ahí va primero la Bonificación de 1 hora, que dura lo que la visita) o cazando en el mapa
- * que más EXP le da (lo elige el autopiloto; ahí va primero el manual de 6 h). La EXP de base no se pide en el tope («EXP base siguiente»
+ * Dónde ([Lugar]): adentro de la Plaza de EXP o cazando en el mapa que más EXP le da (lo elige el autopiloto). La EXP de base no se pide en el tope («EXP base siguiente»
  * 0), ni la de clase en el nivel de clase máximo (esperando el cambio de clase): ahí el manual no sumaría nada.
  *
  * Los bonos que se suman con estos (el evento de EXP del servidor, el de votos, el de Twitch, el del Cofre de la ciudad) no frenan nada.
@@ -40,6 +40,8 @@ object BonoDeExp {
     val ESTADOS_CLASE = setOf(312, 924, 940, 985, 636)
     /** «Comida de Halloween» (+20 % de EXP de base). */
     const val ESTADO_COMIDA = 1913
+    /** «Bonificación de EXP de Twitch» (+10 % de EXP de base y de clase): la que pone la Bonificación de EXP (1 hora). */
+    const val ESTADO_HORA = 1920
     /** «Bonificación de Daño» (+5 % del daño a los monstruos). */
     const val ESTADO_DANO = 1919
     /** «Galleta de jengibre» (+20 % de EXP de base; el 1935 del cliente). */
@@ -74,7 +76,7 @@ object BonoDeExp {
     fun estadosDe(item: Int): Set<Int> = when (item) {
         MANUAL -> ESTADOS_BASE
         MANUAL_CLASE -> ESTADOS_CLASE
-        BONO_HORA -> ESTADOS_BASE + ESTADOS_CLASE
+        BONO_HORA -> setOf(ESTADO_HORA)
         BONO_DANO -> setOf(ESTADO_DANO)
         in COMIDAS -> setOf(ESTADO_COMIDA)
         GALLETA -> setOf(ESTADO_GALLETA)
@@ -85,7 +87,7 @@ object BonoDeExp {
     fun efecto(item: Int): String = when (item) {
         MANUAL -> "+50 % de EXP de base por 6 h"
         MANUAL_CLASE -> "+50 % de EXP de clase por 6 h"
-        BONO_HORA -> "+50 % de EXP de base y de clase por 1 h"
+        BONO_HORA -> "+10 % de EXP de base y de clase por 1 h; se suma con los manuales"
         BONO_DANO -> "+5 % de daño a los monstruos por 1 h"
         in COMIDAS, GALLETA -> "+20 % de EXP de base por 30 min"
         else -> "trae los dos manuales de experiencia"
@@ -95,8 +97,8 @@ object BonoDeExp {
 
     /**
      * Lo que conviene usar ahora en [lugar] (null = no está donde más EXP da: nada), el primero que falte con uno en la mochila: el bono de
-     * EXP de base (en la plaza la Bonificación de 1 hora, en el mapa el manual de 6 h; si no hay manual suelto, se abre un paquete), el de
-     * clase, la comida de Halloween, la Galleta de jengibre (hasta el [GALLETA_HASTA_MS]) y la Bonificación de Daño. [baseSirve] /
+     * EXP de base (el manual de 6 h; si no hay uno suelto, se abre un paquete), el de clase, la comida de Halloween, la Galleta de jengibre
+     * (hasta el [GALLETA_HASTA_MS]) y las Bonificaciones de 1 hora, la de EXP y la de Daño, que se suman con todo lo demás. [baseSirve] /
      * [claseSirve]: la EXP de base o de clase todavía sube. [pausados]: los objetos que no se intentan ahora (no se vio su bono).
      */
     fun queUsar(bolsa: List<EnMochila>, activos: Set<Int>, lugar: Lugar?, baseSirve: Boolean, claseSirve: Boolean, pausados: Set<Int> = emptySet(),
@@ -108,8 +110,7 @@ object BonoDeExp {
         val baseFalta = baseSirve && activos.none { it in ESTADOS_BASE }
         val claseFalta = claseSirve && activos.none { it in ESTADOS_CLASE }
         if (baseFalta) {
-            val orden = if (lugar == Lugar.PLAZA) listOf(BONO_HORA, MANUAL) else listOf(MANUAL, BONO_HORA)
-            orden.firstNotNullOfOrNull { uno(it) }?.let { return it }
+            uno(MANUAL)?.let { return it }
             // Sin uno suelto (ni pausado: si se pausó, el paquete no lo arregla), se abre un paquete que trae los dos manuales.
             if (MANUAL !in pausados && suelto(bolsa, MANUAL) == null) paquete()?.let { return it }
         }
@@ -119,19 +120,20 @@ object BonoDeExp {
         }
         if (baseSirve && ESTADO_COMIDA !in activos) COMIDAS.firstNotNullOfOrNull { uno(it) }?.let { return it }
         if (baseSirve && ESTADO_GALLETA !in activos && ahora < GALLETA_HASTA_MS) uno(GALLETA)?.let { return it }
+        if (ESTADO_HORA !in activos) uno(BONO_HORA)?.let { return it }
         if (ESTADO_DANO !in activos) uno(BONO_DANO)?.let { return it }
         return null
     }
 
     /**
      * Le conviene cazar donde más EXP da (v1.264, para el autopiloto): tiene un bono de EXP puesto que todavía suma, o un objeto de EXP
-     * (o un paquete con los manuales) que usaría ahí. La Bonificación de Daño sola no cuenta.
+     * (o un paquete con los manuales) que usaría ahí. Las Bonificaciones de 1 hora solas (+10 % de EXP, +5 % de daño) no cuentan.
      */
     fun quiereMasExp(bolsa: List<EnMochila>, activos: Set<Int>, baseSirve: Boolean, claseSirve: Boolean, ahora: Long = System.currentTimeMillis()): Boolean {
         if (baseSirve && (activos.any { it in ESTADOS_BASE } || ESTADO_COMIDA in activos || ESTADO_GALLETA in activos)) return true
         if (claseSirve && activos.any { it in ESTADOS_CLASE }) return true
         val o = queUsar(bolsa, activos, Lugar.MAPA, baseSirve, claseSirve, ahora = ahora) ?: return false
-        return o.itemId != BONO_DANO
+        return o.itemId != BONO_DANO && o.itemId != BONO_HORA
     }
 
     /**

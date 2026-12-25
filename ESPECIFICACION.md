@@ -14288,9 +14288,9 @@ tengo bendición de la fortuna». «Revisa también si usando la opción de farm
 
 | Qué | Cuánto | Con los demás |
 | --- | --- | --- |
-| Goma de mascar | +100 %, también en cartas | entre estos tres **no se suman**: otro solo alarga el tiempo |
+| Goma de mascar | +100 %, también en cartas | entre estos dos **no se suman**: otro solo alarga el tiempo |
 | Bendición de la Fortuna | +100 %, también en cartas | igual |
-| Bonificación de Drop (1 hora) | el juego no dice el % | igual |
+| Bonificación de Drop (1 hora) | +15 % (v1.353: es el bono de Twitch) | se suma |
 | VIP | +20 % en objetos, +10 % en cartas | se suma |
 | Tarjeta de Botín (5 votos, 2 h) | +10 % | se suma |
 | Twitch | +15 % | se suma |
@@ -14312,7 +14312,7 @@ los objetos, también los raros, y para la carta de un monstruo común; no para 
 ### Cómo queda
 
 - `BonoDeDrop`: en el mapa de una salida de «Farmear el equipo», cada uno que pega usa lo que tenga en su mochila, **de a uno**: primero la Bonificación de Drop
-  (1 hora), después la Goma y al final la Bendición (la de la tienda de cash). El que solo apoya no gasta ninguno. Con un bono ya puesto no usa nada, y no
+  (1 hora), después la Goma y al final la Bendición (la de la tienda de cash) (v1.353: primero una de estas dos y, además, la de 1 hora). El que solo apoya no gasta ninguno. Con un bono ya puesto no usa nada, y no
   empieza uno con menos de 10 minutos de tope.
 - Si el juego no deja usar uno, ese espera 30 minutos y prueba el siguiente. Si se gastó y no se ve el bono, no gasta otro en 30 minutos.
 - El evento del servidor no frena nada: si está puesto, lo dice («y el Evento de Botín del servidor lo multiplica»).
@@ -14386,7 +14386,7 @@ cada uno que caza por su cuenta. Ya no hay ninguno, ni la opción «Tope por dí
 ### Lo que queda para Angel
 
 - El pase tiene misiones diarias y semanales: una salida larga las puede dejar sin hacer. Se puede poner el pase antes que el equipo si lo prefieres.
-- La Bonificación de Drop (1 hora) no se cuenta: el juego no dice de cuánto es. Se sigue usando primero.
+- La Bonificación de Drop (1 hora) no se cuenta: el juego no dice de cuánto es. Se sigue usando primero. (v1.353: es +15 %, va aparte y ya se cuenta.)
 - No se vio en vivo en cuál de esos paquetes llega el aviso del evento. Cuando llegue, el registro dice «Evento de Botín del servidor: +N %».
 
 ### Comprobado
@@ -14398,3 +14398,70 @@ cada uno que caza por su cuenta. Ya no hay ninguno, ni la opción «Tope por dí
 - El núcleo, la caza y la app, enteros.
 - La v1.350 y la v1.351 tardaron 8 minutos en las pruebas del núcleo en GitHub (antes, 2). Medidas aquí una al lado de la otra, la v1.349 y la v1.351 tardan lo mismo (149 y 146
   segundos): fue la máquina de GitHub.
+
+## La Bendición que no se usó y la pieza que le falta al otro (v1.353, 25-dic-2026)
+
+Angel, con la v306 (la v1.351): «al parecer no usaron la bendición»; «En estás imágenes está la información del %» (cinco capturas de GrinSluner en Fábrica de Robots
+(2)); y «si el bot está buscando por ejemplo el manto de vali para GrinSluner y su grupo, si solo le cae a 1 deja de buscarlo para el otro y pasa a buscar otro item».
+
+### Por qué no usaron la Bendición
+
+- **GrinSluner.** La app usaba primero la Bonificación de Drop (1 hora) y creía que ponía el mismo bono que la Bendición. Pone otro, el de Twitch (+15 %, estado 1921). Como no
+  vio el que esperaba, dio el objeto por perdido y no usó ninguno más en 30 minutos. En su captura de las 11:24 están los dos restos: el bono de Twitch con 50 minutos
+  por delante (empezó hacia las 11:15, al minuto de conectarse, que es cuando la app los usa) y la Bendición sin tocar en la mochila.
+- **SandSliner.** Quién usa el bono se decidía solo al elegir la salida, cada 15 minutos, y contaba nada más a quien estuviera en ese momento en el mapa del líder. Al
+  abrir la app contó solo Draus.
+- **Los que siguen cazando con el líder en su plaza.** A los 3 minutos de irse el líder, la app daba la salida por parada para todos.
+
+Lo de GrinSluner se dedujo de las capturas: el informe que mandó empieza después y no trae la línea del uso.
+
+### Los % de las capturas
+
+| Objeto | Qué da | Qué creía la app |
+| --- | --- | --- |
+| Bendición de la Fortuna | +100 % de botín, 8 h; misma bonificación que la Goma, no se suman | igual |
+| Bonificación de Botín de Twitch | +15 %, se suma con la Bendición y la Goma | igual, pero no que la pone la Bonificación de Drop (1 hora) |
+| Bonificación de EXP (1 hora) | +10 % de EXP de base y de clase, 60 min; se suma con los manuales | +50 %, y que no se sumaba |
+| Manual de experiencia de clase | +50 % de EXP de clase, 6 h | igual |
+| Galleta (de jengibre) | +20 % de EXP de base, 30 min, de a una | igual |
+
+La copia del cliente del 24-dic todavía trae los textos viejos de las dos Bonificaciones de 1 hora (+100 % y +50 %, «o mesmo bônus»). La ficha que se ve en el juego
+manda. De la de Drop no hay captura de su ficha: su +15 % sale del bono de Twitch y de que su hermana, la de EXP, dice letra por letra lo que el bono de EXP de Twitch.
+Si al final pusiera el mismo bono que la Bendición, no se pierde nada: va después de ella y solo le alarga el tiempo.
+
+### Cómo queda
+
+- **Botín** (`BonoDeDrop`): primero la Goma o la Bendición (+100 %), de a una, y enseguida la Bonificación de Drop (1 hora) (+15 %), que va aparte. Que no se vea el bono
+  de una ya no frena a las otras. Al planear la salida, el +15 % también cuenta.
+- **EXP** (`BonoDeExp`): la Bonificación de EXP (1 hora) se usa además de los manuales, no en su lugar. Antes, con un manual puesto no se usaba nunca.
+- **Cada uno por donde está él**: usa el suyo si está en el mapa de la salida y pega, esté o no el líder. Si llega alguien que no contó, la salida se vuelve a elegir al
+  minuto, no a los 15 (`FarmeoDeEquipo.tocaElegir`).
+- **Antes de su plaza, espera**: el tiempo de estos bonos corre también en las plazas (nota 1.0.6) y en la de EXP no cae nada. Quien está por ir a la suya no empieza uno,
+  hasta 10 minutos; si en ese rato no fue, lo usa.
+- **El informe lo dice**: una línea «Bono de botín · Nombre: …» por personaje, con el que tiene puesto, los que lleva en la mochila y, si no los usa, por qué.
+
+### La pieza que le falta al otro
+
+La salida va al mapa con más piezas útiles por hora entre todos. Cuando el Manto de Vali les falta a dos y le cae a uno, la suma de ese mapa baja a la mitad: otro mapa pasa
+a rendir 1,5 veces más, o ese deja de llegar a una pieza cada 5 h, y el grupo se iba.
+
+- **Se termina lo empezado** (`PiezasEmpezadas`): si varios buscaban una pieza y a alguno ya le cayó, el grupo la sigue buscando hasta que la tengan todos los que la
+  buscaban. Después va a lo siguiente.
+- Para terminarla alcanza con la parte de uno solo: en un grupo de dos, una cada 10 h en vez de una cada 5 h.
+- Vale para el grupo principal y para los que lleva otra de tus cuentas. Sigue al reiniciar la app, y si a quien le falta sale un rato (la tienda, su plaza).
+- Si en ese mapa el grupo muere o no llega, busca la pieza en otro donde caiga; si no hay, sigue con lo demás.
+- El registro lo dice: «Equipo: GrinSluner ya tiene Manto de Vali; sigo hasta que también le caiga a MordeSlime».
+
+### Lo que queda para Angel
+
+- Con «Bolsa común» el botín va por turnos: el segundo Manto le puede tocar otra vez al que ya lo tiene, y la app vende los repetidos. El Manto se puede pasar de un
+  personaje a otro. Propuesta: guardarlo y avisar mientras a otro de tus personajes le falte.
+
+### Comprobado
+
+- `LaBendicionNoSeUsoV353Test` (5 pruebas): el caso de GrinSluner (usa las dos en el primer minuto), que un bono que no se ve no frena a los otros, cada uno por su mapa, la espera de la
+  plaza y lo que dice el informe.
+- `PiezasEmpezadasV353Test` (5 pruebas): con lo de antes, el grupo se iba al otro mapa cuando le caía a uno; ahora sigue hasta que le cae al otro y después cambia. También en el grupo
+  de otra cuenta, al reiniciar y por debajo del mínimo.
+- `QuienCuentaEnLaSalidaV353Test` (2 pruebas, en la caza).
+- El núcleo, la caza y la app, enteros.

@@ -1601,6 +1601,7 @@ object Registro {
         Caza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         Caza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         Caza.estadoVelocidad().forEach { (n, t) -> appendLine("Velocidad · $n: $t") }
+        Caza.estadoDelBono().forEach { (n, t) -> appendLine("Bono de botín · $n: $t") }
         Caza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
         // Lo que se decidió con los agresivos ignorados (v1.271): a quién mata además el bot y de quién cuidarse.
         Autopiloto.ignoradosDecididos.forEach { (clave, t) -> appendLine("Ignorados · ${clave.substringBefore('|')}: $t") }

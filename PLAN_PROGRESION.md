@@ -778,6 +778,12 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     caza por su cuenta.
 
   Detalle en `ESPECIFICACION.md`, sección v1.351.
+- ✓ v1.353 · **La Bendición que no se usó y la pieza que le falta al otro** (pedidos del 25-dic): la Bonificación de Drop (1 hora) es otro bono (+15 %, el de Twitch)
+  y ya no frena a la Bendición; la de EXP (+10 %) se suma con los manuales; cada uno usa lo suyo por el mapa donde está. Y una pieza que buscan varios se busca
+  hasta que la tengan todos.
+  - **Propuesta:** guardar el repetido de una pieza que a otro de tus personajes todavía le falta, y avisar, en vez de venderlo.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.353.
 
 ---
 

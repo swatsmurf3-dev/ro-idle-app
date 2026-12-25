@@ -194,6 +194,9 @@ object Autopiloto {
         return lista.map { it.copy(yo = r[it.nombre] ?: it.yo) }
     }
 
+    /** Los acompañantes que contarían ahora en la salida (v1.353; los de [grupoParaFarmear]), en minúsculas. */
+    fun listosParaFarmear(): Set<String> = perfilesAcompanantes(Registro.datos).map { it.first.quien().trim().lowercase() }.toSet()
+
     /**
      * El grupo para «Farmear el equipo» (v1.223): los mismos miembros con que se elige el mapa del grupo (con los buffs que se dan) y, de
      * cada uno, lo que necesita [roidle.nucleo.PlanDeFarmeo]: su build, su mochila, sus pociones, lo que ignora su bot, si ofrece «Farmar» y

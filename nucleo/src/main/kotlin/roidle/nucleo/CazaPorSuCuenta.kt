@@ -63,9 +63,10 @@ object CazaPorSuCuenta {
     /**
      * Para buscar las piezas de un grupo (v1.294): cada una de sus cuentas como [integrantes] (su build, su mochila; con «Farmear el equipo»
      * apagado en su ficha, sin sus piezas: [PlanDeFarmeo.Integrante.buscaPiezas]), el grupo que caza ([miembros]) y la regla del botín de su
-     * grupo ([botinComun]).
+     * grupo ([botinComun]). [empezadas]: las que ya le cayeron a una y a otra que las buscaba no (v1.353, [PiezasEmpezadas]).
      */
-    data class EquipoDelGrupo(val integrantes: List<PlanDeFarmeo.Integrante>, val miembros: List<CazaEnGrupo.Miembro>, val botinComun: Boolean)
+    data class EquipoDelGrupo(val integrantes: List<PlanDeFarmeo.Integrante>, val miembros: List<CazaEnGrupo.Miembro>, val botinComun: Boolean,
+                              val empezadas: Set<PiezasEmpezadas.Una> = emptySet())
 
     /**
      * Lo que caza ahora [quien] (nivel [nivel]) por su cuenta. [equipo]: «Farmear el equipo» encendido (null, apagado o sin sus datos);
@@ -134,13 +135,13 @@ object CazaPorSuCuenta {
         if (equipo != null) {
             val e = PlanDeFarmeo.evaluar(equipo.integrantes, equipo.miembros, PlanDeFarmeo.Modo.GRUPO, botinComun = equipo.botinComun,
                 nivelMin = nivel, datos = datos, catalogo = catalogo, expRepartida = expRepartida, calibracion = calibracion,
-                actual = actual?.takeIf { it.tipo == Tipo.EQUIPO }?.mapa?.mapa, descartados = mapasDescartados)
+                actual = actual?.takeIf { it.tipo == Tipo.EQUIPO }?.mapa?.mapa, descartados = mapasDescartados, empezadas = equipo.empezadas)
             val s = e.salida
             if (s != null) {
                 val piezas = s.aportes.sortedByDescending { it.porHora }
                 val texto = "Equipo: busca " + piezas.joinToString(", ") {
                     it.pieza.nombre + (if (enGrupo) " para ${it.pieza.quien}" else "") + " (una cada ${PlanDeFarmeo.cada(it.porHora)})"
-                } + " en ${mapa(s.mapa)}"
+                } + " en ${mapa(s.mapa)}" + (if (s.terminando.isEmpty()) "" else " · ${s.terminar()}")
                 return Eleccion(Objetivo(Tipo.EQUIPO, s.objetivo, PilotoDelPase.Mapa(s.mapa, s.abatesHora, s.ignorar, s.riesgo), texto,
                     piezas = piezas, rinde = s.piezasHora), "", descartes)
             }
