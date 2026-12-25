@@ -6,27 +6,26 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `b38715f` (25-dic-2026, la v1.351, subida directo a `main`). Se revisó en la corrida de las 06:26 del 25-dic:
-  la v1.348 (PR #34, «Ver en vivo») y la v1.349 a la v1.351. Un error de la v1.348 se corrigió en la v1.361 (salió como la v1.356); lo dudoso quedó en
-  «Sospechas». La v1.352 a la v1.355 (`5ec856b`, `dcdcbee`, `722f2ec`, `78dd916` y `f705110`) llegaron mientras tanto: están en la rama
-  sin revisar, para la corrida siguiente. Ahí, mirar `EfectosDeEquipo.kt`: la v1.354 arma lo que mira un guion de efectos con
-  `cartasPuestas`, que en lo forjado es la firma. Y la v1.353: el catálogo en español trae un texto de +100 % de botín por 1 hora, «la
-  misma bonificación que la Bendición de la Fortuna y el Chicle: no se suma con ellas», que no está en el cliente y no dice de qué objeto
-  es; el 9000174 («Bônus de Drop (1 hora)», `Bonus_De_Drop_Da_Live_1h`) da el estado 1921 del cliente, «+15 % de drop. Soma com a Bênção
-  da Fortuna e a Goma de Mascar», como lo tiene la v1.353. Antes, `e802374` (24-dic-2026, el merge del PR #33). Se revisó en la corrida de
-  las 00:26 del 25-dic: la v1.337, la v1.340 a la v1.346 y la 1.2.5 y la 1.2.6 (v1.331 y v1.343). Dos errores de ahí, de la v1.337 y de la
-  v1.342, se corrigieron en la v1.347; lo dudoso quedó en «Sospechas». Antes, `6fd0f47` (24-dic-2026, el merge del PR #29: la v1.334 y la
-  v1.335), revisado el 24-dic a las 18:26, con su muerte en la Sala de MVP corregida en la v1.339. Antes, `525d67f` (23-dic-2026, el merge
-  del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la corrida de las 06:26 del 21-dic, sin
-  regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra `premiosDeAntes` y
-  `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad) contra el motor 287:
-  sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 4.
-- **Última corrida:** 25-dic-2026, la de las 06:26 UTC (v1.356), con lo nuevo de `main` y el área 3 (el protocolo). `main` recibe
-  versiones directo, sin PR (la v1.349 a la v1.355, de otra sesión): la versión de esta corrida cambió dos veces mientras corría (de la
-  v1.352 a la v1.356). La «Copia del cliente del juego» de las 00:23 no arrancó; la de las 06:23 arrancó a las 06:33 y no trajo nada nuevo
-  (sigue la 1.2.6). El issue #30 («El motor del juego cambió…») sigue abierto aunque `main` ya va con el motor 288: lo cierra la copia
-  cuando cambie algo.
+- **`main` revisado hasta:** `06050ae` (25-dic-2026, la v1.358, subida directo a `main`). Se revisó en la corrida de las 12:26 del 25-dic:
+  la v1.352 a la v1.358 (`5ec856b`, `dcdcbee`, `722f2ec`, `78dd916`, `f705110`, `b1d80d5`, `f11c030`, `8f8522c`, `3c52127` y `06050ae`). Dos
+  errores de ahí, de la v1.354 y de la v1.356, se corrigieron en la v1.362; lo dudoso quedó en «Sospechas». Las dos pistas de la corrida
+  anterior no eran errores: de los guiones de efectos, solo el de la Carta Vagabundo mira lo puesto (`isequipped`, con cuatro cartas), y lo
+  que cambia ahí es un hechizo que lanza solo, que la app no cuenta; y el estado 1921 del cliente dice «+15% de drop. Soma com a Bênção da
+  Fortuna e a Goma de Mascar», como lo tiene la v1.353 (el texto del +100 % del catálogo no es de ningún objeto del cliente). La v1.359
+  (`claude/festive-allen-12mzvb`) y la v1.360 (`claude/zealous-pascal-r1dfuy`) son ramas de otras sesiones, sin PR y fuera de `main`. Antes,
+  `b38715f` (25-dic-2026, la v1.351), revisado en la corrida de las 06:26 del 25-dic: la v1.348 (PR #34, «Ver en vivo») y la v1.349 a la
+  v1.351, con un error de la v1.348 corregido en la v1.361 (salió como la v1.356). Antes, `e802374` (24-dic-2026, el merge del PR #33). Se
+  revisó en la corrida de las 00:26 del 25-dic: la v1.337, la v1.340 a la v1.346 y la 1.2.5 y la 1.2.6 (v1.331 y v1.343). Dos errores de
+  ahí, de la v1.337 y de la v1.342, se corrigieron en la v1.347; lo dudoso quedó en «Sospechas». Antes, `6fd0f47` (24-dic-2026, el merge del
+  PR #29: la v1.334 y la v1.335), revisado el 24-dic a las 18:26, con su muerte en la Sala de MVP corregida en la v1.339. Antes, `525d67f`
+  (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la corrida de las
+  06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra
+  `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad)
+  contra el motor 287: sin regresiones. La v1.324 (PR #25) y la v1.326 (PR #27) son de otras sesiones y siguen abiertas.
+- **Próxima área de la rotación:** 5.
+- **Última corrida:** 25-dic-2026, la de las 12:26 UTC (v1.362), con lo nuevo de `main` (la v1.352 a la v1.358) y el área 4 (el combate).
+  `main` siguió recibiendo versiones directo, sin PR (la v1.356 a la v1.358, de otra sesión): la v1.356 de la corrida de las 06:26 pasó a
+  la v1.361, y lo de esta corrida es la v1.362. La copia del cliente sigue en la 2.0.0-20261224115506. El issue #30 se cerró solo.
 - **La descripción del PR #22** va por unos 54.200 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
   así las siguientes más viejas.
@@ -40,7 +39,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta `procesar`, la línea 2300) | 24-dic-2026 (v1.339) |
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde `procesar`, la línea 2400) | 25-dic-2026 (v1.347) |
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 25-dic-2026 (v1.361) |
-| 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
+| 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 25-dic-2026 (v1.362) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
@@ -175,6 +174,14 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - La línea del estado del bot con los 12 estados del juego que salían en portugués («Indo ao armazem»), como los dice en español.
   - Los bonos de las piezas con guion (v1.354) dicen el daño crítico, el ATQ % y el retraso tras el lanzamiento en español: salían con la
     clave de los efectos («critDano% +15», la Carta Mafioso).
+- **v1.362** (25-dic-2026): lo nuevo de `main` y el combate.
+  - Las piezas con guion (v1.354) vuelven a contar la esquiva perfecta al valorarlas y en su texto: la Carta Kavach Icarus la había perdido, y
+    la del Manto de las Valquirias y las Cartas Rosa silvestre y Calentador, que depende de la clase, no contaba nunca.
+  - El arma que la app quitó hace poco no vuelve por «rinde igual o más en todo que la puesta» (v1.356): pasaba por encima de las 24 h y de
+    la media de sus mapas, y el Arco del Edén III que el cálculo no ponía se ponía justo por estar recién quitado.
+  - Lo medido de lo que pega se compara solo con los monstruos que el bot ataca: los que no hiere contaban con daño 0, y el factor subía
+    (hasta 1,375 en la Mazmorra de la mina (F1) con un arma neutra) y valía en todos sus mapas.
+  - Una pelea con habilidad cuyo ciclo cura al monstruo más de lo que le quita ya no sale con segundos negativos (la más rápida): no acaba.
 
 ## Sospechas (para Angel)
 
@@ -320,6 +327,38 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     `Encaje.reservadas` guarda esas cartas para la build y no las pone en el Álbum.
   - `ArmaQueCae.buscarGuardado` (100; la clave, en `PlanDeFarmeo`, 233): no lleva el zeny, que `ArmaQueCae.buscar` sí usa. Con otro zeny,
     la respuesta guardada sigue hasta 30 min.
+- **Los buffs del Herrero y los espíritus se cuentan dos veces en el grupo** (`Buffs.comoEsta`, 115–118; v1.355, el área 4). `comoEsta`
+  le pone al personaje lo que tiene puesto para compararlo con lo que se ve en el juego, pero solo los seis que se ven en sus números
+  (Bendición, Aumentar Agilidad, Angelus, Impositio Manus, Gloria y Mejorar Concentración). Perfección de Arma (EFST 24), Propulsión Máxima
+  (EFST 25) y los espíritus (EFST 149: el de Sacerdote, Cruzado y Asesino) quedan fuera: el factor medido los aprende, y el cálculo del grupo
+  (`deGrupo`, `Actuaciones`) los suma otra vez. Un Caballero de lanza contra monstruos pequeños, con un Herrero que le mantiene Perfección de
+  Arma: el grupo calcula ×1,75 y es ×1,33. Ponerlos en `comoEsta` (cómo cuenta cada uno al propio y a los demás) cambia el cálculo del
+  grupo: para Angel.
+- **El medidor junta golpes de antes de un cambio de equipo** (`MedidorDeCombate.actualizar`, la firma de la ventana; el área 4). La ventana
+  empieza de nuevo solo con otro mapa, otro filtro o una reconexión: tras cambiar de arma en el mismo mapa, los golpes con la de antes se
+  comparan con la nueva (3.000 golpes de 300 y 500 de 450: el factor queda en 0,72, y vale en todos sus mapas). Qué debe empezar otra
+  ventana (el arma, su refino, la munición, el nivel) es una decisión: para Angel.
+- **Poco** (v1.362, el combate, el área 4):
+  - Mejorar Concentración (`Buffs.efecto`, 224) se calcula después de Bendición y Aumentar Agilidad, y el motor la aplica antes (`E2`): con
+    DES 90, Bendición 10 y Concentración 10, la app da 112 y el juego 110; al quitarlas, 88 en vez de 90. Bien hecho, se quita en un orden y
+    se pone en el otro.
+  - En `AjusteMedido`, lo calculado pesa cada monstruo por cuántos hay, y lo medido, por cuántos golpes se lleva cada uno (los de más HP pesan
+    más).
+  - Al monstruo que solo hiere con una habilidad, `calcular` le pone igual (1 − uso) de pelea con el golpe normal, que no acaba.
+  - El Kyrie Eleison del tanque se puede sumar con el del grupo en `deGrupoUno`.
+- **Poco** (v1.362, de lo nuevo de `main`, la v1.352 a la v1.358):
+  - `PlanDeFarmeo` (v1.357, 408–411): ya en una salida que se paga entre 150 y 225 h, su provecho es negativo, y `mejor.provecho <
+    sigue.provecho × 1,5` no se cumple nunca: la saca cualquier otra que se pague en 150 h, por poco que dé. Comparar lo que tarda cada una
+    en pagarse cambia cuándo cambia de salida: para Angel.
+  - Durante una salida, lo que cuesta se mide contra el mejor mapa de `decisionMapa` (`Autopiloto.expDelMejorMapa`, 343), que se calculó con
+    la config de la salida (todo ignorado menos lo que busca): los mapas que comparten monstruos con el de la salida quedan abajo. Pasa también
+    con lo que cuesta el pase (`Caza`, cerca de la 4558, desde la v1.192).
+  - El cambio de mapa dice «ahí rinde mucho más» (`Autopiloto`, 740) cuando espera 10 min, y también espera 10 min cuando el mapa de ahora
+    ya no es una opción (`EleccionDeMapa.espera`).
+  - `MotorDeCaza.hiere` mira solo la flecha puesta. Con las flechas del bot encendidas (VIP, apagadas de fábrica, la app no las toca) el bot
+    cambia a la que hiere.
+  - La búsqueda por zona de `PlanDeFarmeo` (552, v1.352) no corta en el 100 % por monstruo, y `porHora` sí: hoy no cambia nada (los drops de
+    más del 46,5 % son de MVP, y la zona los deja fuera).
 - **Los boletos de la Plaza de EXP se cuentan al empezar la visita** (`Caza`, `pracaConBoleto.anotar`, cerca de la línea 2794; v1.334, de
   `main`). La app deja 2 visitas con boleto por día, como el servidor («Você já usou 2 Tickets da Praça de EXP hoje»). La anota al salir,
   aunque termine sin entrar y sin gastar el boleto: ese día le queda 1. Y la que entra con boleto desde el turno de la fila

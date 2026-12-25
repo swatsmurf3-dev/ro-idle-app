@@ -16206,3 +16206,67 @@ Detalle en `REVISION_DE_ERRORES.md`:
   - los textos de varias líneas, que el cliente traduce línea por línea.
 - **Del equipo medido (v1.350):** en unas 150 fases, la pieza medida no tiene huecos y la fase sigue pidiendo su carta: la app la guarda
   para la build y no la pone en el Álbum.
+
+## La revisión de errores: la esquiva perfecta, el arma recién quitada y lo que no hiere (v1.362, 25-dic-2026)
+
+La corrida de las 12:26 del 25-dic de la revisión de errores: lo nuevo de `main` (la v1.352 a la v1.358) y el área 4 de la rotación, el
+combate (`Combate`, `AjusteMedido`, `Buffs`, `Habilidades`…), contra el motor del juego (la copia 2.0.0-20261224115506). Es la v1.362 porque
+`main` llega a la v1.358, las ramas de otras dos sesiones tienen la v1.359 y la v1.360, y la v1.361 es la de la corrida de las 06:26.
+
+### Qué estaba mal
+
+- **La esquiva perfecta de las piezas con guion no contaba** (`Conjuntos.bonos`, v1.354). Desde la v1.354, los bonos de una pieza con guion
+  salen de sus efectos, y ahí faltaba la esquiva perfecta (`bFlee2` en el motor; `fleeP` en los efectos). El combate la contaba; al
+  valorar la pieza (qué ponerse, qué guardar) y en su texto, no. La Carta Kavach Icarus la había perdido (la wiki le da «esquivaPerfeita»
+  1), y la del Manto de las Valquirias (5 más 2 por refino, a las líneas del Mago, el Arquero y el Acólito), la Carta Rosa silvestre (5, a
+  la del Ladrón) y la Carta Calentador (3, a la del Espadachín) no contaba nunca.
+- **El arma recién quitada volvía por otro camino** (`DirectorDeEquipo.evaluar`, v1.356). Lo que la app le quita a un personaje para ponerle
+  otra pieza no vuelve en 24 horas, salvo que en el mapa de ahora rinda mucho más (un 10 %). El cálculo de EXP la frenaba, pero después
+  entraba igual como «el arma de la mochila que rinde igual o más en todo que la puesta» (`armaSinPerder`). Esa compara solo el ATQ y los
+  bonos, no lo que da contra una raza, un elemento o una habilidad, ni la munición. Volvía con su mejora de 0,1 y sin pasar por la media de
+  sus mapas. GrinSluner, con el Arco de cazador puesto y el Arco del Edén III recién quitado: volvía en 15 de sus mapas. Con el Arco de
+  Arquero orco puesto era peor: en tres mapas el cálculo no le ponía el del Edén, y por estar recién quitado se lo ponía.
+- **Lo medido de lo que pega se comparaba también con los que no hiere** (`AjusteMedido.factores`). El daño que se ve en el juego sale de
+  los golpes a los monstruos que el bot ataca, y al que no hiere no lo ataca: busca otro (el cliente: «Este monstro é imune ao ataque que
+  você tem agora. O Bot procura outro alvo»; la app lo sabe desde la v1.356, `MotorDeCaza.hiere`). Lo calculado contaba a esos con daño 0.
+  En la Mazmorra de la mina (F1), con un arma neutra, la Nuvem Tóxica (Fantasma 3) es 30 de cada 110: el factor del golpe básico llegaba a
+  1,35 a los 1.000 golpes (y a 1,375 con más) aunque pegara justo lo calculado, y ese factor vale en todos sus mapas.
+- **Una pelea que no acaba salía como la más rápida** (`EstrategiaDeHabilidades.peleaCon`). Cada ciclo es la habilidad y los golpes normales
+  de su espera. El golpe normal de un elemento que cura al monstruo (el motor del juego no lo corta en 0: la Sombra contra un No-muerto)
+  puede deshacer lo que le quita la habilidad, y entonces los usos y los segundos salían negativos.
+
+### Cómo queda
+
+- **La esquiva perfecta** está en los bonos que salen de los efectos, como «esquivaPerfeita», con su peso (sin medir, el fijo de 0,5). La
+  Carta Kavach Icarus vuelve a dar «esquiva perfecta +1» (con la pieza a +5 o más, no: su guion). El Manto de las Valquirias +4 da 13 a un
+  Cazador y nada a un Caballero, y la Carta Rosa silvestre, 5 a un Asesino: para él vale 2,5 más que para un Caballero.
+- **El arma recién quitada** tampoco entra como «rinde igual o más en todo», con la misma regla: solo si en este mapa rinde mucho más. El de
+  apoyo y el que no lleva arma, como antes.
+- **Lo calculado** de lo que pega (el golpe básico y cada habilidad) es la media de los monstruos que el bot ataca. El daño recibido sigue
+  con todos los que pegan. El medidor pasa el SP máximo de cada uno, para saber con qué habilidades hiere (`MedidorDeCombate.actualizar`,
+  `spMax`).
+- **La pelea** cuyo ciclo no le quita nada no acaba nunca, como la de una habilidad que no le hace daño.
+- **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
+  - `LaEsquivaPerfectaV362Test` (4): la Carta Kavach Icarus y su texto, el Manto de las Valquirias por clase y refino, las Cartas Rosa
+    silvestre y Calentador, y lo que vale la Rosa silvestre para un Asesino y para un Caballero.
+  - `LaArmaQuitadaV362Test` (3): con el Arco de cazador, el del Edén recién quitado no vuelve donde rinde algo más; con el de Arquero orco,
+    tampoco donde el cálculo no lo pondría; donde rinde mucho más, vuelve (esta ya pasaba).
+  - `LoQueNoHiereV362Test` (4): en la Mazmorra de la mina (F1) la Katana no hiere a la Nuvem Tóxica; el golpe básico y el Golpe Fulminante
+    se comparan solo con los demás, también desde el medidor.
+  - `LaPeleaQueNoAcabaV362Test` (2): con golpes que lo curan más de lo que le quita, no acaba; la de siempre, igual.
+  - `NombresDeBonosV361Test` revisa ahora las 30 claves.
+- **En esta sesión, todo bien:** el núcleo (312 clases, 1.890 pruebas), la caza (20, 88) y la app (17, 182).
+- **«Pruebas»:** se anota cuando termine.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Del combate:**
+  - `Buffs.comoEsta` no pone Perfección de Arma, Propulsión Máxima ni los espíritus: el factor medido los aprende y el cálculo del grupo los
+    suma otra vez;
+  - el medidor junta los golpes de antes y de después de cambiar de arma en el mismo mapa;
+  - Mejorar Concentración se calcula después de Bendición y Aumentar Agilidad, y el motor, antes (2 o 3 puntos de DES o AGI).
+- **De lo nuevo de `main`:**
+  - ya en una salida que se paga entre 150 y 225 h, la saca cualquier otra que se pague en 150 h (v1.357);
+  - durante una salida, el mejor mapa contra el que se mide lo que cuesta sale de la config de la salida;
+  - «ahí rinde mucho más» también cuando el mapa de ahora ya no es una opción.

@@ -606,6 +606,13 @@ Con el próximo diagnóstico confirmar:
       *Comprobar:* `LaPlazaEnVivoV361Test`, `ElEstadoDelBotV361Test`, `NombresDeBonosV361Test`; con la fila de la Plaza, «Ver en
       vivo» dice «… está en la fila de la Plaza de EXP: el juego en vivo empieza apenas termine». Detalle en `ESPECIFICACION.md`, sección
       v1.361.
+    - ✓ v1.362 · *La esquiva perfecta, el arma recién quitada y lo que no hiere* (la corrida de las 12:26 del 25-dic):
+      - las piezas con guion (v1.354) cuentan la esquiva perfecta al valorarlas y en su texto (Kavach Icarus, Manto de las Valquirias);
+      - el arma que la app quitó hace poco no vuelve en 24 h por «rinde igual o más en todo» (v1.356);
+      - lo medido de lo que pega se compara solo con los monstruos que el bot ataca: los que no hiere subían el factor;
+      - una pelea con habilidad cuyo ciclo cura al monstruo ya no sale con segundos negativos.
+      *Comprobar:* `LaEsquivaPerfectaV362Test`, `LaArmaQuitadaV362Test`, `LoQueNoHiereV362Test`, `LaPeleaQueNoAcabaV362Test`; la Carta
+      Kavach Icarus dice «esquiva perfecta +1». Detalle en `ESPECIFICACION.md`, sección v1.362.
 
 ---
 

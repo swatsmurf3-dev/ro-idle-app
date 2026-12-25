@@ -13,9 +13,10 @@ class NombresDeBonosV361Test {
     @Test fun `todos los bonos que arma un efecto tienen su nombre en espanol`() {
         val todo = Efectos(atributos = Atributos(1, 1, 1, 1, 1, 1), atk = 1, matk = 1, atkPct = 1, matkPct = 1, hp = 1, hpPct = 1, sp = 1,
             spPct = 1, def = 1, mdef = 1, hit = 1, flee = 1, crit = 1.0, aspdPct = 1, aspd = 1, castPct = 1, delayPct = 1, spUsoPct = 1,
-            critDanoPct = 1, distPct = 1, regenHpPct = 1, regenSpPct = 1, curaPct = 1)
+            critDanoPct = 1, distPct = 1, regenHpPct = 1, regenSpPct = 1, curaPct = 1, fleeP = 1)
         val claves = Conjuntos.bonos(todo).keys
-        assertEquals(29, claves.size)
+        // 30 desde la v1.362, con la esquiva perfecta.
+        assertEquals(30, claves.size)
         assertEquals(emptyList(), claves.filter { EquipoDeBuild.nombreDeBono(it) == it })
         assertEquals("ATQ %", EquipoDeBuild.nombreDeBono("atk%"))
         assertEquals("daño crítico %", EquipoDeBuild.nombreDeBono("critDano%"))

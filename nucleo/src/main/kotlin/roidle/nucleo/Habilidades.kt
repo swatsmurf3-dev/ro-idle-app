@@ -393,6 +393,9 @@ object EstrategiaDeHabilidades {
         if (porUso <= 0.0) return nunca
         // En cada ciclo entran además los golpes normales que el bot mete mientras la habilidad espera.
         val porCiclo = porUso + ritmo.basicos * p.danoPorGolpe
+        // Un golpe normal de un elemento que lo cura (la Sombra contra un No-muerto) puede deshacer lo que la habilidad le quita (v1.362): así no
+        // lo mata nunca. Antes los usos y los segundos salían negativos y la pelea contaba como la más rápida.
+        if (porCiclo <= 0.0) return nunca
         val usos = ceil(m.hp / porCiclo)
         // El último uso no espera: solo cuenta su lanzamiento (y al menos lo que un golpe normal, como en el cálculo del básico); si
         // pega en oleadas, hasta la que lo termina (v1.217).

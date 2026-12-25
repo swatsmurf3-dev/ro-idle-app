@@ -1474,13 +1474,15 @@ object Autopiloto {
         Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
         if (conPrincipal) Registro.luchadorComoEsta()?.let { yo ->
             val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
+            if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre,
+                    Registro.spMax()))
                 alGuardarMedidor?.invoke(Registro.nombrePersonaje, Registro.medidor)
         }
         for (a in Acompanantes.cazando()) {
             val yo = a.luchadorComoEsta(d) ?: continue
             val evitar = a.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar) { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) })
+            if (a.medidor.actualizar(yo, a.habilidades(d), a.combateObservado, a.mapa, d, evitar, { id -> a.skills.firstOrNull { it.id == id }?.nombre ?: nombre(id) },
+                    a.spMax()))
                 alGuardarMedidor?.invoke(a.nombre, a.medidor)
         }
     }
