@@ -17,7 +17,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 
 | Área | Qué hace solo | Desde |
 |---|---|---|
-| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal más vacío y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
+| Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal con más gente (ahí el juego pone más monstruos; v1.366) y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
 | Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos (cada grupo se crea y se edita en su hoja: nombre, cuentas, líder y reglas; la tarjeta dice cómo se llama en el juego y por qué no se llama como le pusiste; vacío, el de su líder); la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; la líder de cada grupo, lo mismo para todas las de su grupo; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo»; el que solo apoya se queda con el grupo aunque vaya muy por encima de quien lo lleva | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292, v1.294, v1.301, v1.314 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
@@ -610,6 +610,17 @@ Con el próximo diagnóstico confirmar:
      mismo efecto, ni la EXP que ya no sube (nivel tope o nivel de clase máximo).
    - *Comprobar:* «Mapa: … · por la EXP (bonos de EXP de …)» y «Manual de experiencia: lo uso en …, el que más EXP da (…)». Detalle en
      `ESPECIFICACION.md`, sección v1.264.
+5. ✓ v1.366 · **El canal con más gente.** Angel (25-dic): «en los canales de caza entre más gente había en el canal más mounstros había, investiga si es en
+   todos los mapas y de ser así, mejor que seleccione el canal con más gente».
+   - *En el juego:* «quanto mais gente caçando no canal, mais monstros nascem para todos» (nota 1.0.6; la misma regla en todos los canales desde la 1.1.4) y «o
+     canal 1 nunca fica abaixo da quantidade normal do mapa» (wiki): un canal extra con poca gente puede tener menos monstruos que el mapa normal. No hay
+     excepción por mapa; el tope lo manda el servidor con la ficha del mapa («População base 140 (até 280)»).
+   - *Lo que pasaba:* la app entraba siempre al canal más vacío y, cazando, se iba a otro si tenía bastante menos gente.
+   - *Cómo:* entra al de más gente que no esté lleno y se pasa a otro si tiene bastante más. En la Guarida de los Jefes (los monstruos tardan en volver y se
+     reparten) y donde el servidor diga que la población no crece, el más vacío. Lee la ficha del mapa y anota la población de su canal.
+   - *Comprobar:* «Canales de …: 1: 30 (lleno) · 2: 22 · 3: 12. Elijo el 2, el de más gente…» y «Población de … (canal 1): 168 monstruos con 12 jugador(es); la
+     base del mapa es 140 y llega hasta 280.» Detalle en `ESPECIFICACION.md`, sección v1.366.
+   - *Para decidir:* con las líneas «Población de…» de unas horas de caza se ve cuántos monstruos pone el juego por jugador; si hace falta, se afina la elección.
 
 ---
 

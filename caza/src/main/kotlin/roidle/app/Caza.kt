@@ -455,9 +455,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         s.esMapaDeCaza = { m -> Registro.esMapaDeCaza(m) ?: true }
         // La principal pide al Codex el botín de cada monstruo una vez por conexión (puede cambiar con eventos).
         s.quiereCodex = true
-        // Cada 15 min, cazando (también con misiones o el pase), mira si otro canal de su mapa tiene bastante menos gente; el grupo la
-        // sigue. Si está en el grupo de otro líder, no (ese líder elige).
+        // Cada 15 min, cazando (también con misiones o el pase), mira si otro canal de su mapa tiene bastante más gente (v1.366: ahí el
+        // juego pone más monstruos; en la Guarida de los Jefes, bastante menos); el grupo la sigue. Si está en el grupo de otro líder,
+        // no (ese líder elige).
         s.revisarCanales = true
+        s.tardanEnVolver = { m -> Registro.tardanEnVolver(m) }
         s.quierePase = Preferencias.paseActivo(this)
         s.albumAutomatico = Preferencias.albumAutomatico(this)
         s.datosDelJuego = Registro.datos
@@ -1081,6 +1083,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         s2.destinoTrasMorir = { m -> yo?.takeIf { a.eligeSuMapa }?.let { cc -> destinoPropioTrasMorir(cc, m) } }
         // El canal lo elige el líder; el acompañante solo cuando caza por su cuenta (su prueba de clase sola o sin grupo).
         s2.revisarCanales = true
+        s2.tardanEnVolver = { m -> Registro.tardanEnVolver(m) }
         s2.alRechazarVersion = { configLeidaEn = 0L }
         s2.quierePase = Preferencias.paseActivo(this)
         s2.albumAutomatico = Preferencias.albumAutomatico(this)
@@ -3982,7 +3985,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (ahora-canalPedidoPrueba >= 15_000) terminarPruebaCanal(s,"no concluyente: el servidor no confirmó canales")
             return
         }
-        val alterno = roidle.nucleo.Canales.elegir(canales.filter { it.n != roidle.nucleo.Lugar.canal(lugar) })
+        val alterno = roidle.nucleo.Canales.elegir(canales.filter { it.n != roidle.nucleo.Lugar.canal(lugar) }, masGente = false)
         if (alterno == null) { terminarPruebaCanal(s,"no hay otro canal disponible"); return }
         val destino = "${m.mapa}@c${alterno.n}"
         pruebaCanal = EnsayoCanal(candidato.a.ranura,candidato.a.nombre,mob,lugar,destino,0,ahora,ahora,roidle.nucleo.PruebaCreditoCanal(mob))

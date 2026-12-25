@@ -386,8 +386,10 @@ enlace de cada sitio, así que podría avisar. Gastar los votos sigue siendo de 
   con una diaria de un monstruo al que no se llega.
 - **La Cocina y el peso.** «Se o prato pronto não couber na sua carga, ele se perde» (1.1.3). La app cocina sin mirar el peso libre
   (`Sesion.ticCocina`). El riesgo es bajo, y el arreglo, barato.
-- **Los canales con gente.** «Quanto mais gente caçando no canal, mais monstros nascem para todos» (1.0.6). La app cuenta a la gente
-  solo como competencia y entra al canal más vacío. Se puede comprobar con lo medido (ya está en «Lo que queda» de la v1.243).
+- **Los canales con gente.** «Quanto mais gente caçando no canal, mais monstros nascem para todos» (1.0.6). ✓ v1.366: la app entra al
+  canal con más gente que no esté lleno (en la Guarida de los Jefes, al más vacío) y anota la población que manda el servidor
+  («Población de … : 168 monstruos con 12 jugador(es); la base del mapa es 140 y llega hasta 280»). La cuenta de la caza sigue contando
+  a la gente solo como competencia: con esos números se podrá poner los monstruos que hay de verdad.
 - **Pedir el liderazgo** (`pedir-coroa`): si la líder queda 15 min sin jugar, otro del grupo puede pedir el liderazgo para que el grupo
   siga, y la líder tiene 10 s para negarse. La app no lo usa.
 

@@ -6,8 +6,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * v1.176: cazando, cada 15 min mira si otro canal de su mapa tiene bastante menos gente y se cambia (el grupo sigue al líder). Antes
- * solo elegía al entrar al mapa: si el canal se llenaba después, se quedaba ahí hasta el siguiente viaje.
+ * v1.176: cazando, cada 15 min mira los canales de su mapa y se cambia si otro le conviene bastante más (el grupo sigue al líder).
+ * Antes solo elegía al entrar al mapa. Desde la v1.366 le conviene el de más gente (ahí el juego pone más monstruos; antes, el de
+ * menos): lo de «más o menos gente» está en [CanalConMasGenteV366Test]; aquí, cuándo pregunta y quién.
  */
 class CanalPeriodicoTest {
     private val tabla = TablaDeTamanos.delRecurso()
@@ -57,14 +58,14 @@ class CanalPeriodicoTest {
         vivo(70_000)
     }
 
-    @Test fun `a los 15 min mira los canales y se cambia si en otro hay bastante menos gente`() {
+    @Test fun `a los 15 min mira los canales y se cambia si en otro hay bastante mas gente`() {
         cazandoEnElCanal1()
         val antes = pedidosDeCanales()
         vivo(10 * 60_000)
         assertEquals(antes, pedidosDeCanales(), "antes de los 15 min no pregunta")
         assertTrue(hastaQuePregunte(6 * 60_000), "a los 15 min pregunta")
-        // En el 1 hay 9 (ella y 8 más); en el 2, uno; el 3 está lleno.
-        llega(canales("""[{"n":1,"jogadores":9},{"n":2,"jogadores":1},{"n":3,"jogadores":0,"lotado":true}]"""))
+        // En el 1 hay 2 (ella y uno más); en el 2, 9; el 3 está lleno.
+        llega(canales("""[{"n":1,"jogadores":2},{"n":2,"jogadores":9},{"n":3,"jogadores":30,"lotado":true}]"""))
         assertEquals("prt_fild01@c2", viajes().last(), lineas())
         assertTrue("me cambio al 2" in lineas(), lineas())
     }
@@ -73,8 +74,8 @@ class CanalPeriodicoTest {
         cazandoEnElCanal1()
         val viajesAntes = viajes().size
         assertTrue(hastaQuePregunte(16 * 60_000))
-        // En el 1 hay 3 (ella y 2 más); en el 2, uno: solo 1 de diferencia.
-        llega(canales("""[{"n":1,"jogadores":3},{"n":2,"jogadores":1}]"""))
+        // En el 1 hay 3 (ella y 2 más); en el 2, 3: solo 1 de diferencia.
+        llega(canales("""[{"n":1,"jogadores":3},{"n":2,"jogadores":3}]"""))
         assertEquals(viajesAntes, viajes().size, lineas())
         // Lo que vio en su canal queda como con cuántos compite: los 2 que no son ella.
         assertEquals(2, eventos.filterIsInstance<Evento.Canal>().last().jugadores)

@@ -15173,3 +15173,71 @@ Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su pape
   medir los conjuntos enteros con el motor de caza también para cada personaje (hoy se hace así solo con las armas, `ArmaQueCae`), y que la guía se los ponga con esa medida y no con la de
   los pesos. Es un cambio más grande: lo hago si lo quieres.
 - **El material del refino.** La cuenta da por hecho que la pieza llega a +4. Si el personaje no tiene el Elunium, la pieza cae y espera en la mochila (el panel lo dice).
+
+## El canal con más gente (v1.366, 25-dic-2026)
+
+Angel: «También hubo una actualización tiempo atrás del juego que al parecer en los canales de caza entre más gente había en el canal más mounstros había, investiga si es en todos los
+mapas y de ser así, mejor que seleccione el canal con más gente».
+
+### Lo que dice el juego
+
+De la copia del cliente (2.0.0-20261224115506, wiki 288, las 39 notas de parche hasta la 1.2.6):
+
+- **Nota 1.0.6 (24-nov):** «Mais monstros por jogador nos canais com gente: quanto mais gente caçando no canal, mais monstros nascem para todos» y «Mapa de Caça: a janela agora diz de
+  qual canal são os números (o seu, ou o canal onde você entraria)».
+- **Notas 1.1.3 y 1.1.4 (3 y 4-dic):** el canal 1 recibía más monstruos que los otros «por causa de uma regra de população»; desde la 1.1.4 «segue a mesma regra dos outros canais».
+- **Wiki, «Canais» (23-dic):** «O canal com mais jogadores tem mais monstros, e o canal 1 nunca fica abaixo da quantidade normal do mapa». O sea que un canal extra con poca gente puede
+  tener menos monstruos que el mapa normal. El mismo artículo aconseja lo contrario de lo que pide la regla («Canal mais vazio significa menos disputa por monstro. Para EXP e drop, os
+  canais são iguais»), y con 5 canales o más el Mapa de Caza enseña primero «os mais vazios» (nota 1.1.7).
+- **El cliente:** la ficha de un mapa (lo que el Mapa de Caza pide al tocar un mapa: `CZ_RAGIDLE_PEDIR_MONSTROS` con el nombre solo) trae `base`, `ate`, `jogadores`, `contagemDoCanal`
+  y la cantidad de cada monstruo del canal donde estás o al que entrarías. El juego la muestra como «População base 140 (até 280) · 12 jogadores» y, junto a cada monstruo, «×40». El
+  «até» solo sale si el tope es mayor que la base.
+
+### ¿En todos los mapas?
+
+- **Sí, tal como está escrita.** La regla es de los canales de caza en general: ni las notas, ni la wiki, ni el cliente traen una lista de mapas ni una excepción. Lo que cambia de un mapa
+  a otro es el tope («até»), y lo manda el servidor con la ficha.
+- **Donde no hay nada que elegir:** las ciudades no tienen canales; los canales los enciende el equipo del juego cuando los mapas están llenos (sin ellos hay un mundo solo); el MVP vive
+  solo en el canal 1 (la app no caza MVP de campo).
+- **La Guarida de los Jefes es otra cosa.** Sus monstruos vuelven de 10 a 20 min después de caer: los que hay se reparten entre los del canal (v1.238, v1.243), y hasta el evento de
+  reaparición del juego la deja fuera («menos MVPs e o Covil»). Ahí más gente es menos para cada uno.
+- **Lo que el juego no dice** es cuántos monstruos pone por jugador: esa cuenta la hace el servidor. La dice la ficha, que la app ahora lee y anota.
+
+### Lo que cambió en la app
+
+- **Al viajar entra al canal con más gente** de los que no están llenos (con la misma gente, el de número más bajo); antes entraba al más vacío. En el registro: «Canales de prt_fild01:
+  1: 30 (lleno) · 2: 22 · 3: 12. Elijo el 2, el de más gente: donde hay más jugadores el juego pone más monstruos.»
+- **Cazando, cada 15 min, se pasa a otro canal si tiene bastante más gente que el suyo** (2 o más, y el doble: de 0 a 2, de 2 a 4, de 5 a 10); antes, si tenía bastante menos. Ya no se va
+  de un canal con gente a uno vacío. El grupo sigue al líder, como siempre.
+- **Donde la regla no da más monstruos, sigue el más vacío:** en la Guarida de los Jefes (los cuatro mapas donde tardan en volver) y en el mapa donde el servidor diga que la población no
+  crece (un tope igual a la base). Si la ficha no trae tope, vale la regla general.
+- **La población de su canal:** al llegar a un mapa y en cada revisión de los 15 min, quien elige canal (la principal o el líder, y el que caza por su cuenta) pide la ficha del mapa, el
+  mismo pedido del Mapa de Caza del juego, y anota lo que hay: «Población de prt_fild01 (canal 1): 168 monstruos con 12 jugador(es); la base del mapa es 140 y llega hasta 280.» Con esas
+  líneas se ve, mapa por mapa, cuántos monstruos pone el juego con cuánta gente.
+- **La cuenta de la caza:** la gente con la que cuenta en un mapa al que aún no fue es la del canal al que entra: el de más gente (la mitad de la gente del mapa mientras no lo aprenda, y
+  nunca 30 o más, que es un canal lleno) y, en la Guarida, el más vacío, como antes. Cada parte se aprende por su lado con lo que ve al elegir canal (`MemoriaDeMapas.parteConMasGente`,
+  `parteDelCanal`). El diagnóstico dice «en el canal con más gente suele estar el N % de la gente del mapa».
+
+En el código: `Canales.elegir(canales, masGente)`, `Canales.convieneCambiar`, `Canales.Poblacion` y `leerPoblacion` (`Paquetes.kt`); `Sesion.conMasGente`, `tardanEnVolver`,
+`poblacionDe`, `recibirPoblacion`; `Armar.czPedirPoblacion`; `Competencia.conMasGente`; `Registro.tardanEnVolver` y `Autopiloto.jugadores` en la caza.
+
+### Cómo se probó
+
+- `CanalConMasGenteV366Test` (10, en el núcleo): al viajar entra al de más gente que no está lleno; cazando se pasa al que tiene bastante más gente y con poca diferencia se queda (y ya
+  no se va a uno más vacío); en la Guarida de los Jefes sigue entrando al más vacío y se pasa a otro con bastante menos gente; al llegar y en cada revisión pide la ficha, lee la población y
+  la anota; con el tope igual a la base entra al más vacío y sin tope vale la regla general; la elección con canales llenos, con el del grupo y con empates; qué texto es una ficha y cuál
+  no; y la estimación del canal al que entra, aprendida aparte y guardada. Las dos primeras fallaban antes del cambio (elegía el canal 3 y se quedaba en el 1).
+- `ElCanalConMasGenteV366Test` (2, en la caza): solo en la Guarida de los Jefes los monstruos tardan en volver; en un mapa sin ver con 44 jugadores cuenta 22 (el canal con más gente) y en
+  la Guarida 9 (el más vacío), y cada parte aprende de lo suyo.
+- Las pruebas que fijaban «el más vacío» quedaron al día (`CanalPeriodicoTest`, `SesionTest`).
+- El núcleo entero (1 854 pruebas) y la caza (62).
+
+### Para decidir (Angel)
+
+- **Falta el dato que lo confirma.** El juego dice que con más gente nacen más monstruos, pero no cuántos, y su wiki todavía aconseja el canal más vacío. Si un canal extra con poca gente
+  tiene menos monstruos que el mapa normal, que es lo que da a entender la wiki y lo que viste, el canal con más gente rinde claramente más. Si todos tuvieran al menos la base, la
+  diferencia sería chica. Después de unas horas de caza con esta versión, las líneas «Población de…» del informe lo dicen con números; con ellas se puede afinar (por ejemplo, elegir por
+  monstruos por jugador en vez de por gente).
+- **La cuenta de la caza sigue contando a la gente como competencia:** con 22 jugadores en el canal en vez de 9, el cálculo da entre un 2 % y un 6 % menos de EXP por hora para ese mapa
+  (más lo aprendido por jugador). Lo que rinde de verdad cada mapa lo corrige lo medido, como siempre. Con los números de la población se podrá poner en la cuenta los monstruos que hay
+  de verdad en el canal.

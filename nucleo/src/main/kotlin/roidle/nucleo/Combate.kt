@@ -826,8 +826,9 @@ data class Viajes(val pesoLibre: Double, val segundosPorViaje: Double = 150.0, v
 }
 
 /**
- * La gente con la que compites por los monstruos: la del canal al que entra la app (el más vacío de los que no están llenos), no
- * la de todo el mapa, que es lo que da el catálogo.
+ * La gente con la que compites por los monstruos: la del canal al que entra la app, no la de todo el mapa, que es lo que da el
+ * catálogo. Desde la v1.366 la app entra al canal con más gente de los que no están llenos ([Canales]: ahí el juego pone más
+ * monstruos), salvo donde los monstruos tardan en volver (la Guarida de los Jefes), que sigue entrando al más vacío.
  */
 object Competencia {
     /**
@@ -835,6 +836,13 @@ object Competencia {
      * mostró al viajar, 9 de 44, 6 de 47, 12 de 55, 5 de 15 y 2 de 5.
      */
     const val PARTE_INICIAL = 0.2
+    /**
+     * Parte de la gente del mapa que hay en el canal con más gente de los que no están llenos, cuando aún no se ha visto ninguno
+     * (v1.366): en los canales que el juego mostró al viajar, 19 de 44, 10 de 15 y 3 de 5.
+     */
+    const val PARTE_CON_MAS_GENTE = 0.5
+    /** Con cuántos jugadores un canal está lleno (wiki del juego, «Canais»: «Um canal com 30 jogadores está lotado»). */
+    const val LLENO = 30
 
     /** Cuántos habrá en el canal más vacío de un mapa con [totalMapa] jugadores, con [parte] (la aprendida o la inicial). */
     fun enCanal(totalMapa: Int, parte: Double = PARTE_INICIAL): Int {
@@ -842,6 +850,16 @@ object Competencia {
         val estimado = Math.round(totalMapa * parte.coerceIn(0.01, 1.0)).toInt()
         // Con muy poca gente casi siempre hay un solo canal o uno con casi todos: no menos de 2 (ni más que el mapa).
         return max(min(totalMapa, 2), estimado).coerceAtMost(totalMapa)
+    }
+
+    /**
+     * Cuántos habrá en el canal con más gente que no esté lleno de un mapa con [totalMapa] jugadores (v1.366), con [parte] (la
+     * aprendida o la inicial): no más que el mapa ni que un canal que aún no se llenó ([LLENO] − 1).
+     */
+    fun conMasGente(totalMapa: Int, parte: Double = PARTE_CON_MAS_GENTE): Int {
+        if (totalMapa <= 0) return 0
+        val estimado = Math.round(totalMapa * parte.coerceIn(0.01, 1.0)).toInt()
+        return max(min(totalMapa, 2), estimado).coerceAtMost(min(totalMapa, LLENO - 1))
     }
 }
 
@@ -904,9 +922,9 @@ object MotorDeCaza {
         else min(abatesHora, monstruos * 3600.0 / (reaparicionSeg + 3600.0 / abatesHora) / (1 + otros.coerceAtLeast(0.0)))
 
     /**
-     * Con cuántos compites en [mapa]: los del canal según la app ([jugadoresDe]: el canal al que fue, sin ti ni tu grupo) o, si no, la
-     * parte del total del mapa que suele tener el canal más vacío ([Competencia.enCanal]). Alarga la búsqueda y, donde los monstruos
-     * tardan en volver, reparte los que vuelven ([conReaparicion]).
+     * Con cuántos compites en [mapa]: los del canal según la app ([jugadoresDe]: el canal al que fue, sin ti ni tu grupo; lo que la app
+     * pone siempre) o, sin ella (pruebas y herramientas), la parte del total del mapa que suele tener el canal más vacío
+     * ([Competencia.enCanal]). Alarga la búsqueda y, donde los monstruos tardan en volver, reparte los que vuelven ([conReaparicion]).
      */
     fun otrosEnElCanal(mapa: String, catalogo: Catalogo?): Int =
         jugadoresDe?.invoke(mapa) ?: Competencia.enCanal(catalogo?.jugadores?.get(mapa) ?: 0)
@@ -1287,7 +1305,9 @@ object MotorDeCaza {
         val total = pesos.sum()
 
         // Tiempo entre abates: menos monstruos que atacar = más camino; más gente = más competencia. La gente es la del canal al
-        // que entra la app (el más vacío): la que vio al elegir canal o, si no, la parte del total del mapa que suele tocar.
+        // que entra la app: la que vio al elegir canal o, si no, la parte del total del mapa que suele tocar. Con más gente el juego
+        // pone más monstruos (v1.366: por eso la app entra al canal con más gente), pero no dice cuántos: lo que de verdad rinde cada
+        // mapa con su gente lo corrige lo medido ([correccion]).
         val gente = otrosEnElCanal(mapa, catalogo)
         val busqueda = (BUSQUEDA_BASE + 90.0 / total) * (1 + gente / 150.0)
 

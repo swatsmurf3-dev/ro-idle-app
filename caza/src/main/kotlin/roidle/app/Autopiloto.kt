@@ -755,18 +755,25 @@ object Autopiloto {
         }, "autopiloto").apply { isDaemon = true }
     }
 
-    /** Al elegir canal: los del canal al que fue y, para aprender qué parte del mapa suele tocar, los de todos sus canales. */
-    fun alCanal(mapa: String, jugadores: Int, total: Int = 0) {
+    /**
+     * Al elegir canal: los del canal al que fue y, para aprender qué parte del mapa suele tocar, los de todos sus canales. [masGente]
+     * (v1.366): si fue al de más gente (lo normal) o al más vacío (la Guarida de los Jefes).
+     */
+    fun alCanal(mapa: String, jugadores: Int, total: Int = 0, masGente: Boolean = true) {
         synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] = jugadores }
-        if (total > 0) { memoria.canal(jugadores, total); alGuardarMemoria?.invoke() }
+        if (total > 0) { memoria.canal(jugadores, total, masGente); alGuardarMemoria?.invoke() }
     }
 
     /**
-     * Con cuántos compites en [mapa]: los del canal al que fue (si ya fue en esta sesión) o, si no, la parte del total del mapa
-     * que suele tener el canal más vacío (no el total: la app siempre entra al canal con menos gente).
+     * Con cuántos compites en [mapa]: los del canal al que fue (si ya fue en esta sesión) o, si no, la parte del total del mapa que
+     * suele tener el canal al que entra la app (no el total): desde la v1.366, el de más gente que no esté lleno (ahí el juego pone más
+     * monstruos); donde los monstruos tardan en volver (la Guarida de los Jefes), el más vacío, como antes.
      */
     fun jugadores(mapa: String): Int = synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] }
-        ?: roidle.nucleo.Competencia.enCanal(otrosDelCatalogo(mapa), memoria.parteDelCanal)
+        ?: otrosDelCatalogo(mapa).let { total ->
+            if (Registro.tardanEnVolver(mapa)) roidle.nucleo.Competencia.enCanal(total, memoria.parteDelCanal)
+            else roidle.nucleo.Competencia.conMasGente(total, memoria.parteConMasGente)
+        }
 
     /**
      * Los del mapa según el catálogo, sin los nuestros (v1.240): en el mapa donde ya está (al abrir la app cazando ahí, antes de

@@ -48,7 +48,7 @@ class CazaCanalRiesgoTest {
         val mapa = "prt_fild08"
         MotorDeCaza.jugadoresDe = { 300 } // como antes: todos los jugadores del mapa
         val conTodos = assertNotNull(MotorDeCaza.rendimiento(mapa, yo, datos, null))
-        MotorDeCaza.jugadoresDe = { Competencia.enCanal(300) } // ahora: los del canal más vacío
+        MotorDeCaza.jugadoresDe = { Competencia.enCanal(300) } // los del canal más vacío (desde la v1.366, solo en la Guarida de los Jefes)
         val conCanal = assertNotNull(MotorDeCaza.rendimiento(mapa, yo, datos, null))
         MotorDeCaza.jugadoresDe = { 0 }
         val vacio = assertNotNull(MotorDeCaza.rendimiento(mapa, yo, datos, null))
