@@ -14905,9 +14905,10 @@ La lista no cambió en esta versión. Con el equipo del informe, lo que la app b
   `PiezasEmpezadasV353Test` y, en la caza, `EsperaYGrupoV357Test`.
 - El núcleo (1.824) y la caza (58), enteros.
 
-## Las builds, con sus conjuntos completos según la clase (v1.363, 25-dic-2026)
+## Las builds, con sus conjuntos completos según la clase (v1.364, 25-dic-2026)
 
-(La v1.361 y la v1.362 son de la revisión de errores, en su PR #22; la v1.359, de otra sesión.)
+(La v1.361 y la v1.362 son de la revisión de errores, en su PR #22; la v1.359, de otra sesión; la v1.363, de la adaptación a la 1.2.7 del juego, que entró en `main` mientras esta se
+probaba: por eso esta sección y la siguiente, que se escribieron como v1.363 y v1.364, llevan estos números, y así se llaman también sus dos commits.)
 
 Angel: «Necesito que tú analizes esas builds, sus equipamientos, hay equipos que dan stats específicos con sets completos, que tomes en cuenta la clase del personaje y los stats que más
 les benefician y así diseñes las builds de las clases».
@@ -14993,7 +14994,7 @@ Lo que no se mide aquí: las cartas y las runas de cada pieza (van aparte, con l
 
 ### Cómo se probó
 
-- `ConjuntosEnterosV363Test`: con el equipo de GrinSluner del informe y una build con Goibne delante, se buscan las cuatro piezas y cada una vale su parte (antes, ninguna); con tres, la que
+- `ConjuntosEnterosV364Test`: con el equipo de GrinSluner del informe y una build con Goibne delante, se buscan las cuatro piezas y cada una vale su parte (antes, ninguna); con tres, la que
   falta vale más de cuatro veces eso; con cartas en lo puesto, no se cambia; el panel lo dice como objetivo. En los datos: ninguna build deja un conjunto a medias, ningún conjunto con
   escudo va con un arma de dos manos, casi todas llevan uno entero y cada clase el suyo.
 - El grupo de prueba de la v1.248 (Caballero, Cruzado, Sacerdote y Cazador a nivel 90 con lo de la plaza) sale ahora al Santuario de Odín (3) por la Bendición de Odín de tres de ellos y
@@ -15008,19 +15009,19 @@ Lo que no se mide aquí: las cartas y las runas de cada pieza (van aparte, con l
 - **Con lo que llevan hoy tus personajes, la app no les pide el conjunto.** Para GrinSluner (Uniforme del Edén IV, Botas de Vidar +4, Manto de Vali) y para Draus (Uniforme del Edén III +5,
   Calzado +7), la cuenta de la app dice que el conjunto de su build entero rinde menos que lo que ya llevan (cada pieza nueva, con el refino de la que cambia hasta donde sube sin riesgo): el panel
   sigue diciendo «se queda». Es la misma pregunta de
-  la v1.360: si quieres que busquen y se pongan lo de la build aunque rinda menos que lo que llevan. (La v1.364 lo corrige para Draus: esa cuenta ponía la pieza nueva a +0 frente al
+  la v1.360: si quieres que busquen y se pongan lo de la build aunque rinda menos que lo que llevan. (La v1.365 lo corrige para Draus: esa cuenta ponía la pieza nueva a +0 frente al
   equipo del Edén, que no se refina.)
 - **Los conjuntos caen donde tus grupos hoy no aguantan.** La Guarida de los Jefes III (Goibne) le sale «el grupo no aguanta, te puede matar» al grupo de Draus, y el Santuario de Odín (3)
   abre en el 89. Quedan como objetivo en el panel hasta que el grupo pueda ir.
 - **Los de magia**: si prefieres el Báculo de caballero con la Galera de mago delante (más daño al final, menos aguante antes), es cambiar el orden de dos filas.
 
-## Los conjuntos, también ya refinados (v1.364, 25-dic-2026)
+## Los conjuntos, también ya refinados (v1.365, 25-dic-2026)
 
-Angel, antes de publicar la v1.363: «Pero antes de, calculaste como rinden los conjuntos también ya refinados?».
+Angel, antes de publicar la v1.364: «Pero antes de, calculaste como rinden los conjuntos también ya refinados?».
 
 ### La respuesta
 
-- **El diseño de las builds (v1.363), sí.** Las dos medidas con que se eligió el conjunto de cada clase llevan el equipo refinado: la del motor del juego, las armas a +7 y la armadura,
+- **El diseño de las builds (v1.364), sí.** Las dos medidas con que se eligió el conjunto de cada clase llevan el equipo refinado: la del motor del juego, las armas a +7 y la armadura,
   el escudo, la capa, el calzado y el casco a +4; la de caza de la app, con el refino de su nivel (+7 hasta el 70, +8 hasta el 85, +9 después). Igual para todas las piezas, las de un
   conjunto y las sueltas.
 - **La cuenta de la app para un personaje de verdad, no.** La pieza que todavía no tiene se valoraba con el refino de la que cambia (hasta donde la nueva sube sin riesgo). Frente al
@@ -15078,7 +15079,7 @@ Con el equipo del informe (los pesos medidos donde cazaban, cada uno con su pape
 
 ### Cómo se probó
 
-- `ConjuntosRefinadosV364Test` (5): el refino con que cuenta la pieza nueva (frente al equipo del Edén, +4; frente a una refinable, el de la puesta hasta +4; en un lugar vacío, +0); Draus
+- `ConjuntosRefinadosV365Test` (5): el refino con que cuenta la pieza nueva (frente al equipo del Edén, +4; frente a una refinable, el de la puesta hasta +4; en un lugar vacío, +0); Draus
   busca entero su conjunto y el panel lo dice en la armadura; SandSliner busca la Bufanda de halcón con su razón y el panel la da como objetivo; cuando cae, sin material espera y el panel
   dice qué pide, y con el material se prepara en la mochila; y lo que mide el motor: a +0 los conjuntos de Draus no le suben nada al grupo, a +4 al menos un 8 % y a +7 más. Antes de la
   corrección, Draus no buscaba ninguna de las dos piezas y los dos paneles decían «se queda».

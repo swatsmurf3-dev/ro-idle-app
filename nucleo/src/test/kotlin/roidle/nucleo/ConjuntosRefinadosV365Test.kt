@@ -7,13 +7,13 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * v1.364 (Angel, antes de publicar la v1.363: «¿calculaste cómo rinden los conjuntos también ya refinados?»). El diseño de las builds sí: el
+ * v1.365 (Angel, antes de publicar la v1.364: «¿calculaste cómo rinden los conjuntos también ya refinados?»). El diseño de las builds sí: el
  * motor mide con la armadura a +4 y la medida de caza, con el refino de su nivel. Lo que no: la cuenta de la app para un personaje de verdad.
  * La pieza que todavía no tiene se valoraba con el refino de la que cambia, y frente al equipo del Edén, que no se refina, eso es +0: la
  * Bendición de Odín quedaba siempre debajo del Uniforme del Edén IV y su conjunto no se buscaba. Con el equipo del informe: a +0 los conjuntos
  * de Draus no le suben nada al grupo; a +4 (los pasos seguros), un 16 %.
  */
-class ConjuntosRefinadosV364Test {
+class ConjuntosRefinadosV365Test {
     private val d = DatosDelJuego.delRecurso()
     private val pocion = Pociones.de(listOf(504, 503, 505), d)
     private var n = 0

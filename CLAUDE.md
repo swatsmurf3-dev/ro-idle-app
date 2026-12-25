@@ -52,9 +52,9 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - El equipo medido de cada build (v1.350, `equipoMedido` en `juego.json`, `EquipoMedido`: va delante de lo de la guía): sale del motor y de la medida
   de la app. Si cambian los objetos, los drops, el balance o las guías: `bash herramientas/equipo-medido/rehacer.sh /tmp/cliente/wiki <carpeta vacía>`
   (unos 45 minutos; `IDS=una,otra` solo esas) y después los tiers. `EquipoMedidoV350Test` avisa si una pieza ya no se consigue o no la puede llevar su
-  clase. Las pruebas de reglas que citan piezas de las guías usan `GuiaSinMedir.datos` (las guías sin lo medido). Desde la v1.363 mide dos veces (con lo
+  clase. Las pruebas de reglas que citan piezas de las guías usan `GuiaSinMedir.datos` (las guías sin lo medido). Desde la v1.364 mide dos veces (con lo
   de los monstruos comunes y también con lo de los mini jefes y la Guarida de los Jefes) y prueba los conjuntos enteros con la medida de caza de la app:
-  un conjunto va entero o no va (`ConjuntosEnterosV363Test`).
+  un conjunto va entero o no va (`ConjuntosEnterosV364Test`).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos

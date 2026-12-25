@@ -545,7 +545,7 @@ object EquipoDeBuild {
         // Las ranuras con una pieza de la build o con cartas: una pieza de varias ranuras (un casco de arriba y medio) no las pisa.
         val enLaBuild = deAhoraEnAdelante(build, nivel)
         val protegidas = puestos.filter { it.itemId in enLaBuild || it.cartas.any { c -> c > 0 } }.fold(0) { m, o -> m or o.puesto.toInt() }
-        /** Los conjuntos de la build que convienen enteros (v1.363; [conjuntosEnteros]): sus piezas son objetivos aunque solas rindan menos. */
+        /** Los conjuntos de la build que convienen enteros (v1.364; [conjuntosEnteros]): sus piezas son objetivos aunque solas rindan menos. */
         val enteros by lazy { conjuntosEnteros(v, mochila, datos, nivel, clase, ::deEstaFaseOSiguiente) }
         /**
          * Lo que rinde una pieza puesta en su ranura (v1.224): con sus cartas y con las de la build que recibiría (la que la build deja puesta
@@ -823,7 +823,7 @@ object EquipoDeBuild {
                     tienda = t, precio = precio, ponerEn = ponerEn, vacia = vacia, refinarA = refinarA)
             }
             if (puesta != null && validas.isNotEmpty() && validas.none { mejorQueLoPuesto(it) }) {
-                // La de un conjunto de la build que conviene entero (v1.363; [conjuntosEnteros]): sola rinde menos que lo puesto, pero es un
+                // La de un conjunto de la build que conviene entero (v1.364; [conjuntosEnteros]): sola rinde menos que lo puesto, pero es un
                 // objetivo. Antes decía «se queda» y el conjunto no se empezaba nunca.
                 for (id in validas) {
                     val e = enteros.firstOrNull { x -> x.porFarmear.any { it.first == id } } ?: continue
@@ -833,7 +833,7 @@ object EquipoDeBuild {
                         "${Conjuntos.texto(c.para(clase), datos)}; tienes ${e.tiene} de ${c.piezas.size}). Sola rinde menos que ${nombre(puesta.itemId)}, que se " +
                         "queda hasta tenerlo entero.", vacia = vacia)
                 }
-                // La que cae y, refinada con pasos seguros, le gana a la puesta, que no se refina (v1.364; [refinoDeLaNueva]): es un objetivo.
+                // La que cae y, refinada con pasos seguros, le gana a la puesta, que no se refina (v1.365; [refinoDeLaNueva]): es un objetivo.
                 // Antes se comparaba a +0 y decía «se queda».
                 if (noSeRefina(puesta.itemId, datos)) for (id in validas) {
                     if (tiendaEnProntera(id, datos) != null) continue
@@ -1574,7 +1574,7 @@ object EquipoDeBuild {
             e.ignDefTodo.isNotEmpty() || e.tam.any { it != 0 } || e.elem.any { it != 0 } || e.sinTam || e.elemAtk != null } == true
 
     /**
-     * Un conjunto de la build que conviene entero (v1.363; [conjuntosEnteros]). [porFarmear]: las piezas que le faltan y caen, con su ranura;
+     * Un conjunto de la build que conviene entero (v1.364; [conjuntosEnteros]). [porFarmear]: las piezas que le faltan y caen, con su ranura;
      * [gana]: lo que suman sus piezas frente a las que cambian (puede ser negativo); [suma]: lo que suma el conjunto completo; [tiene]: cuántas
      * de sus piezas ya tiene.
      */
@@ -1583,7 +1583,7 @@ object EquipoDeBuild {
     /** Si [id] es equipo que no se refina (el del Edén): frente a él, la pieza nueva cuenta ya refinada ([refinoDeLaNueva]). */
     internal fun noSeRefina(id: Int, datos: DatosDelJuego): Boolean = datos.objeto(id)?.equipo?.refinable == false
 
-    /** «pide 8 Elunium y 8,000 z»: lo que piden los pasos de +[desde] a +[hasta] de [id], para decir qué le falta a la que espera en la mochila (v1.364). */
+    /** «pide 8 Elunium y 8,000 z»: lo que piden los pasos de +[desde] a +[hasta] de [id], para decir qué le falta a la que espera en la mochila (v1.365). */
     internal fun loQuePide(id: Int, desde: Int, hasta: Int, datos: DatosDelJuego): String {
         val e = datos.objeto(id)?.equipo
         val tabla = datos.refino
@@ -1601,7 +1601,7 @@ object EquipoDeBuild {
     }
 
     /**
-     * El refino con que cuenta [id], una pieza que todavía no tiene, frente a la que cambia (v1.364, Angel: «¿calculaste cómo rinden los conjuntos
+     * El refino con que cuenta [id], una pieza que todavía no tiene, frente a la que cambia (v1.365, Angel: «¿calculaste cómo rinden los conjuntos
      * también ya refinados?»): el de la que cambia, hasta donde la nueva sube sin riesgo ([ArmaQueCae.refinoSeguro]: las dos se refinan igual); y
      * frente a una que no se refina (el equipo del Edén), hasta ahí mismo. La nueva sí se refina —cuando cae, la guía la refina en la mochila con
      * pasos seguros hasta que le gana a la puesta ([Estado.PREPARAR])— y contada a +0 quedaba siempre debajo del Uniforme del Edén: ni se buscaba.
@@ -1614,7 +1614,7 @@ object EquipoDeBuild {
     }
 
     /**
-     * Los conjuntos de la build que convienen enteros (v1.363, Angel: «hay equipos que dan stats específicos con sets completos»). Una a una,
+     * Los conjuntos de la build que convienen enteros (v1.364, Angel: «hay equipos que dan stats específicos con sets completos»). Una a una,
      * las piezas de un conjunto pueden no ganarle a lo que lleva (la Armadura de Goibne sola rinde menos que el Uniforme del Edén) y así el
      * conjunto no se empezaba nunca: la pieza suelta no se buscaba y la guía decía «se queda». Un conjunto cuenta aquí si cada una de sus
      * piezas es la primera de su ranura en la build de ahora en adelante (el conjunto que la build pide, no uno que se arma con sus
@@ -1660,7 +1660,7 @@ object EquipoDeBuild {
                     else if (pegaAparte(o, v.perfil.quien)) 0.0
                     else {
                         // A +0 frente a una puesta a +4 saldría peor de lo que queda: la nueva, con el refino de la que cambia hasta donde sube sin
-                        // riesgo; y frente a una que no se refina (el Uniforme del Edén), hasta ahí mismo (v1.364; [refinoDeLaNueva]).
+                        // riesgo; y frente a una que no se refina (el Uniforme del Edén), hasta ahí mismo (v1.365; [refinoDeLaNueva]).
                         val refino = refinoDeLaNueva(id, ocupan.singleOrNull(), datos)
                         v.vale(o, refino) + v.recibe(id, r) - v.huecosVacios(id, 0, r) + v.aparte(id) - antes
                     }
@@ -1714,16 +1714,16 @@ object EquipoDeBuild {
          * vale de verdad a su [refino] ([real], v1.357: sin esa preferencia y con lo que protege aparte).
          */
         class Opcion(val vale: Double, val conPreferencia: Boolean, val que: String, val real: Double, val refino: Int = 0,
-                     /** Falso si es equipo que no se refina (el del Edén; v1.364): frente a ella la nueva cuenta con su refino seguro. */
+                     /** Falso si es equipo que no se refina (el del Edén; v1.365): frente a ella la nueva cuenta con su refino seguro. */
                      val seRefina: Boolean = true)
-        /** El refino con que cuenta la pieza nueva frente a [op] ([refinoDeLaNueva], v1.364); [seguro]: hasta dónde sube sin riesgo. */
+        /** El refino con que cuenta la pieza nueva frente a [op] ([refinoDeLaNueva], v1.365); [seguro]: hasta dónde sube sin riesgo. */
         fun refinoFrenteA(op: Opcion, seguro: Int) = if (!op.seRefina) seguro else minOf(op.refino, seguro)
         fun seguroDe(id: Int) = datos.objeto(id)?.equipo?.let { ArmaQueCae.refinoSeguro(it, id, datos) } ?: 0
 
         /**
          * Lo que mejora [id], que a +0 vale [nueva], frente a lo que ya tiene ([contra]; [Objetivo.mejora], v1.357): cada una con el refino de la que
          * cambia, hasta el que se le sube sin riesgo (la nueva también se refina: a +0 frente a una capa del Edén a +4 salía peor de lo que queda).
-         * Frente a una que no se refina (el Uniforme del Edén), la nueva cuenta con su refino seguro (v1.364; [refinoDeLaNueva]).
+         * Frente a una que no se refina (el Uniforme del Edén), la nueva cuenta con su refino seguro (v1.365; [refinoDeLaNueva]).
          */
         fun mejora(id: Int, nueva: Double, contra: List<Opcion>, va: Valoracion): Double? {
             val o = datos.objeto(id)
@@ -1778,7 +1778,7 @@ object EquipoDeBuild {
                 val huecos = va.huecosVacios(id, 0, r)
                 val conPreferencia = va.efectivoNueva(id, pieza) - huecos
                 val sinPreferencia = conPreferencia - va.preferencia(pieza, id, va.conCarta(id, r))
-                // Frente a una que no se refina (el equipo del Edén), con su refino seguro (v1.364; [refinoDeLaNueva]): cuando cae, la guía la
+                // Frente a una que no se refina (el equipo del Edén), con su refino seguro (v1.365; [refinoDeLaNueva]): cuando cae, la guía la
                 // refina en la mochila hasta que le gana. A +0 no le ganaba nunca y no se buscaba.
                 val seguro = if (opciones.any { !it.seRefina }) seguroDe(id) else 0
                 val porRefino = if (seguro > 0) va.vale(datos.objeto(id), seguro) - va.vale(datos.objeto(id)) else 0.0
@@ -1853,7 +1853,7 @@ object EquipoDeBuild {
             if (ocupa != null && ocupa.cartas.any { it > 0 }) continue
             val nueva = v.vale(datos.objeto(id)) + v.conjuntoDeNueva(id)
             val antes = ocupa?.let { v.puntaje(it, r) } ?: 0.0
-            // Frente a una que no se refina, con su refino seguro (v1.364; [refinoDeLaNueva]).
+            // Frente a una que no se refina, con su refino seguro (v1.365; [refinoDeLaNueva]).
             val seguro = if (ocupa != null && noSeRefina(ocupa.itemId, datos)) refinoDeLaNueva(id, ocupa, datos) else 0
             val porRefino = if (seguro > 0) v.vale(datos.objeto(id), seguro) - v.vale(datos.objeto(id)) else 0.0
             if (nueva + porRefino <= antes + 0.01) continue
@@ -1871,7 +1871,7 @@ object EquipoDeBuild {
                 salida += Objetivo(a.itemId, a.ranura, "fuera de la build$bonos${if (a.porRunas) ", por las runas con las que cae" else ""}: $frente",
                     mejora(a.itemId, a.valor, listOf(Opcion(a.frente, false, "", a.frente + a.sale.sumOf { v.aparte(it.itemId) })), v))
             }
-        // El conjunto entero de la build (v1.363; [conjuntosEnteros]): se buscan todas las que le faltan, cada una con su parte.
+        // El conjunto entero de la build (v1.364; [conjuntosEnteros]): se buscan todas las que le faltan, cada una con su parte.
         val delConjunto = HashMap<Int, Double>()
         val enteros = conjuntosEnteros(v, mochila, datos, nivel, clase, ::deEstaFaseOSiguiente)
         for (e in enteros) {

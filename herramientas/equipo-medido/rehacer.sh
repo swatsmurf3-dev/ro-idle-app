@@ -15,7 +15,7 @@ cp "$RAIZ/herramientas/builds-calculadas/base.mjs" "$W/builds/"; echo '[]' > "$W
 cp "$AQUI/medir.mjs" "$W/"; cp "$JUEGO" "$W/juego.json"
 cd "$RAIZ"; gradle ${GRADLE_OPCIONES:-} -p nucleo -q cpDelArnes; CP=$(cat nucleo/build/arnes-en-vivo.cp)
 java -cp "$CP" roidle.nucleo.ElegirEquipo volcar "$JUEGO" "$W/builds.json"
-# Dos medidas por nivel: con lo de monstruos comunes (2) y también con lo de los mini jefes y la Guarida (3, v1.363: los conjuntos enteros de
+# Dos medidas por nivel: con lo de monstruos comunes (2) y también con lo de los mini jefes y la Guarida (3, v1.364: los conjuntos enteros de
 # Goibne y de la Bendición de Odín). candidatos.py pone delante lo de los mini jefes que quedó en lo mejor y detrás lo de los comunes.
 for fuentes in 2 3; do
   for nivel in 95 60; do

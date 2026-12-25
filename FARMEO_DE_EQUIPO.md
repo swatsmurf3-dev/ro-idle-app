@@ -505,10 +505,10 @@ El juego no publica las probabilidades, así que esto solo sirve para ver el tam
 > **v1.360:** con «Farmear el equipo» encendido se busca: ya no hace falta que la salida devuelva la EXP en 150 horas ni que dé una pieza cada 5 h (basta una al día), y del
 > mapa donde ya se busca no se sale porque cambie la cuenta. Lo que cuesta se sigue diciendo y decide a cuál se va primero.
 >
-> **v1.363:** las builds llevan delante un conjunto entero (el de la Bendición de Odín, el de Goibne…, según la clase), y la app busca todas sus piezas aunque una sola
+> **v1.364:** las builds llevan delante un conjunto entero (el de la Bendición de Odín, el de Goibne…, según la clase), y la app busca todas sus piezas aunque una sola
 > rinda menos que lo que llevas: cada una vale su parte de lo que mejora el conjunto completo. Solo si entero rinde más que lo que llevas en esos lugares.
 >
-> **v1.364:** frente a una pieza que no se refina (el equipo del Edén), la que se busca cuenta con su refino seguro (+4), que es como la guía la deja en la mochila antes de ponérsela. A +0
+> **v1.365:** frente a una pieza que no se refina (el equipo del Edén), la que se busca cuenta con su refino seguro (+4), que es como la guía la deja en la mochila antes de ponérsela. A +0
 > la Bendición de Odín quedaba siempre debajo del Uniforme del Edén IV y no se buscaba.
 
 1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo

@@ -174,7 +174,7 @@ class MiniJefesV248Test {
         assertEquals("odin_tem03", s.mapa)
         assertEquals(PlanDeFarmeo.Modo.GRUPO, s.modo)
         assertEquals(Riesgo.ARRIESGADO, s.riesgo)
-        // Desde la v1.363 sus builds llevan delante un conjunto de la Bendición de Odín, que cae de los Skeggiold: van por ella y por la Diadema.
+        // Desde la v1.364 sus builds llevan delante un conjunto de la Bendición de Odín, que cae de los Skeggiold: van por ella y por la Diadema.
         assertEquals(1754, s.objetivo)
         assertEquals(setOf(5124, 2353), s.aportes.map { it.pieza.itemId }.toSet())
         assertEquals(setOf("Redingo", "SarenixX", "Cazador"), s.aportes.map { it.pieza.quien }.toSet())
@@ -203,7 +203,7 @@ class MiniJefesV248Test {
         val defendiendose = CazaEnGrupo.rendimiento("odin_tem03", grupo.miembros, d, null, true, 1.0, j.ignorar.toSet())!!
         assertTrue(defendiendose.arriesgadoPorPociones)
         assertTrue("${defendiendose.pocionesHora}", defendiendose.pocionesHora < ignorandolos.pocionesHora / 2)
-        // Así la Diadema tarda más de 5 h: hasta la v1.359 no salía ahí. Desde la v1.360 basta una al día entre todas las piezas (desde la v1.363,
+        // Así la Diadema tarda más de 5 h: hasta la v1.359 no salía ahí. Desde la v1.360 basta una al día entre todas las piezas (desde la v1.364,
         // con la Bendición de Odín de sus conjuntos): sale, y dice cada cuánto cae.
         val e = evaluar()
         val odin = e.opciones.first { it.mapa == "odin_tem03" }

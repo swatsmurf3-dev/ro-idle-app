@@ -8,7 +8,7 @@ Uso: python3 -I candidatos.py <carpeta con c_<nivel>_*.json> <salida>   los cand
 Por ranura, delante lo que mide mejor que la primera de la guía (de tienda de Prontera o de monstruos comunes de un mapa abierto a ese
 nivel; nunca del Edén ni de los MVP), y lo mejor que se vende si no está ya. Lo de la guía lo deja detrás la app (EquipoMedido).
 
-Desde la v1.363 hay dos medidas: con lo de los monstruos comunes (c_<nivel>_*.json) y también con lo de los mini jefes y la Guarida de
+Desde la v1.364 hay dos medidas: con lo de los monstruos comunes (c_<nivel>_*.json) y también con lo de los mini jefes y la Guarida de
 los Jefes (j_<nivel>_*.json), donde caen los conjuntos de Goibne y de la Bendición de Odín. Delante va lo de la segunda (el equipo entero
 que mejor mide, con las piezas de un conjunto que quedó completo primero en su ranura) y detrás lo de la primera que no esté ya: lo que se
 pone mientras tanto. Las de un conjunto lo dicen: la medida es con todas puestas, y una sola no suma lo que suma el conjunto.
@@ -125,7 +125,7 @@ def main():
                 sale[r].append([b['nivel'], CLAVE[r], ids + [i for i in fila[2] if i not in ids], por.get(str(otro), fila[3]), por])
         return sale
 
-    # Dos medidas por build y nivel (v1.363): con lo de los monstruos comunes (c_) y también con lo de los mini jefes y la Guarida (j_). Delante
+    # Dos medidas por build y nivel (v1.364): con lo de los monstruos comunes (c_) y también con lo de los mini jefes y la Guarida (j_). Delante
     # va lo de la segunda, que es el equipo entero que mejor mide (con sus conjuntos completos), y detrás lo de la primera que no esté ya: lo que
     # se pone mientras tanto.
     comunes, conMini = leer('c_*.json'), leer('j_*.json')

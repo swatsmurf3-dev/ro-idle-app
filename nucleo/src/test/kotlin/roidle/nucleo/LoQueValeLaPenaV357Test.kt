@@ -85,7 +85,7 @@ class LoQueValeLaPenaV357Test {
         // El Manto de Vali y las Botas de Vidar sí mejoran, y se buscan.
         assertTrue(setOf(VALI, VIDAR).all { mejoras(m).getValue(it)!! >= PlanDeFarmeo.MEJORA_MINIMA }, "${mejoras(m)}")
         assertTrue(busca(m).containsAll(listOf(VALI, VIDAR)))
-        // Con el Manto puesto, de esas dos solo quedan las Botas (lo demás que busca es lo de los mini jefes que su build pone desde la v1.363).
+        // Con el Manto puesto, de esas dos solo quedan las Botas (lo demás que busca es lo de los mini jefes que su build pone desde la v1.364).
         val conElManto = busca(deDraus(capa = VALI))
         assertTrue(VIDAR in conElManto && VALI !in conElManto && CORREA !in conElManto, "$conElManto")
     }
@@ -144,7 +144,7 @@ class LoQueValeLaPenaV357Test {
 
     @Test fun `la salida dice lo que cuesta, y desde la v1_360 se hace aunque no se pague a tiempo`() {
         fun enLaFabrica(e: PlanDeFarmeo.Evaluacion) = e.opciones.first { it.mapa == "kh_dun02" }
-        // Solo lo busca GrinSluner (MordeSlime ya lleva el suyo): desde la v1.364 el Manto cuenta a +4 frente al del Edén, que no se refina, y
+        // Solo lo busca GrinSluner (MordeSlime ya lleva el suyo): desde la v1.365 el Manto cuenta a +4 frente al del Edén, que no se refina, y
         // buscándolo los dos se paga en menos de 150 h por más que cueste.
         val sin = enLaFabrica(porElManto(null, capaM = VALI).first)
         assertNull(sin.cuesta); assertNotNull(porElManto(null, capaM = VALI).first.salida, "sin saber lo que cuesta, sale")
@@ -172,7 +172,7 @@ class LoQueValeLaPenaV357Test {
         val mejor = assertNotNull(PlanDeFarmeo.expDelMejorMapa(mapas92, grupo, d, null, true))
         val (e, _) = porElManto(mejor)
         val s = e.opciones.first { it.mapa == "kh_dun02" }
-        // Desde la v1.364 el Manto cuenta a +4 frente al del Edén, que no se refina: mejora más y se paga antes (a +0 eran más de 225 h).
+        // Desde la v1.365 el Manto cuenta a +4 frente al del Edén, que no se refina: mejora más y se paga antes (a +0 eran más de 225 h).
         assertTrue(s.cuesta!! > 50 && s.sePagaEn!! > 24, "cuesta ${s.cuesta} %, se paga en ${s.sePagaEn} h")
         assertTrue("un ${"%.0f".format(s.cuesta)} % menos de EXP que en su mejor mapa" in s.texto(d), s.texto(d))
         // La mejor de las que se aguantan: sin las de más riesgo y sin las que no están en la lista.

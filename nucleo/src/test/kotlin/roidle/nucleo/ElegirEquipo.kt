@@ -13,7 +13,7 @@ import kotlin.math.ln
  * ([BuildsQueVanJuntas.tramos]: la EXP por hora en cada tramo de niveles, cazando donde mejor le va; cuenta también qué mapas aguanta y las
  * cartas de la guía). En cada ranura queda delante la que mejor sale (con menos de [CASI] de diferencia, la del motor), y si con todo
  * sale peor que la guía, no entra nada (o solo lo de uno de los dos niveles, si con eso no pierde: v1.356). Después prueba los conjuntos que
- * la build puede llevar enteros en su fase final (v1.363; [paquetes]): un conjunto va con todas sus piezas delante o no va.
+ * la build puede llevar enteros en su fase final (v1.364; [paquetes]): un conjunto va con todas sus piezas delante o no va.
  * La salida: `{"build": [[nivel, ranura, [ids], porqué], …]}`.
  */
 object ElegirEquipo {
@@ -116,7 +116,7 @@ object ElegirEquipo {
         }
         var fin = ahora.filterNotNull()
         fun mas(x: List<BuildsQueVanJuntas.Tramo>) = 100 * (exp(ventaja(x, guia)) - 1)
-        // Los conjuntos enteros (v1.363): cada conjunto que la build puede llevar (y los de a dos), con todas sus piezas delante. Entra el que
+        // Los conjuntos enteros (v1.364): cada conjunto que la build puede llevar (y los de a dos), con todas sus piezas delante. Entra el que
         // mejor caza si le gana a lo elegido por más de [CASI], o si no pierde y lo elegido ya tenía delante alguna de sus piezas: un conjunto va
         // entero o no va.
         var conjunto = ""
@@ -149,7 +149,7 @@ object ElegirEquipo {
             .let { sinConjuntosAMedias(b, it, d) }
     }
 
-    /** El nivel de la fase final: ahí se prueban los conjuntos enteros (v1.363). */
+    /** El nivel de la fase final: ahí se prueban los conjuntos enteros (v1.364). */
     private const val NIVEL_FINAL = 95
     /** Menos de estos en un mapa son pocos para una pieza que sueltan menos de 1 de cada 100 veces. */
     private const val POCOS = 20
@@ -158,7 +158,7 @@ object ElegirEquipo {
         RanuraDeBuild.values().firstOrNull { it != RanuraDeBuild.MUNICION && it.mascara and e.donde != 0 } }
 
     /**
-     * Los conjuntos que la build puede llevar enteros a [NIVEL_FINAL] (v1.363): de piezas (sin cartas ni armas: el arma la elige la medida, fila
+     * Los conjuntos que la build puede llevar enteros a [NIVEL_FINAL] (v1.364): de piezas (sin cartas ni armas: el arma la elige la medida, fila
      * por fila) que su clase se pone y que se consiguen, de la plaza o de un monstruo que no es MVP (los mini jefes cuentan) en un mapa ya abierto,
      * al 0,02 % o más. Solos y de a dos cuando no chocan de ranura (los de la Bendición de Odín comparten la armadura).
      */
@@ -206,7 +206,7 @@ object ElegirEquipo {
     private val HACE_CONJUNTO = Regex(" Hace conjunto con [^:]+: la medida es con todas puestas\\.")
 
     /**
-     * Lo elegido sin decir «hace conjunto» de una pieza cuyo conjunto no quedó entero delante (v1.363): la medida de la app puede haber puesto
+     * Lo elegido sin decir «hace conjunto» de una pieza cuyo conjunto no quedó entero delante (v1.364): la medida de la app puede haber puesto
      * otra pieza primero en una de sus ranuras, y la build no pide un conjunto a medias.
      */
     private fun sinConjuntosAMedias(b: Build, piezas: List<EquipoMedido.Pieza>, d: DatosDelJuego): List<EquipoMedido.Pieza> {

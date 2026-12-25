@@ -10,14 +10,14 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * v1.363 (Angel: «Necesito que tú analices esas builds, sus equipamientos, hay equipos que dan stats específicos con sets completos, que tomes en
+ * v1.364 (Angel: «Necesito que tú analices esas builds, sus equipamientos, hay equipos que dan stats específicos con sets completos, que tomes en
  * cuenta la clase del personaje y los stats que más les benefician y así diseñes las builds de las clases»).
  * - El equipo medido de cada build cuenta ahora lo de los mini jefes y la Guarida de los Jefes: ahí caen los conjuntos de Goibne y de la Bendición
  *   de Odín, que la medida dejaba fuera. Un conjunto va entero o no va: la build no pide una pieza de cada uno.
  * - La app busca un conjunto de la build entero aunque cada pieza sola rinda menos que lo puesto ([EquipoDeBuild.paraFarmear]), y el panel lo
  *   dice como objetivo y no como «se queda» ([EquipoDeBuild.revisar]).
  */
-class ConjuntosEnterosV363Test {
+class ConjuntosEnterosV364Test {
     private val GOIBNE = listOf(2354, 2419, 2520, 5128)   // Armadura, Grebas, Hombreras y Yelmo.
     private val d = GuiaSinMedir.datos
     private val conLoMedido = DatosDelJuego.delRecurso()

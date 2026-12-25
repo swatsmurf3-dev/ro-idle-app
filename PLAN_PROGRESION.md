@@ -834,7 +834,7 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Para decidir (Angel): si quiere que se busquen y se pongan las piezas de la build que rinden menos que lo que ya lleva (el Uniforme del Edén IV, la Diadema de Fricca).
 
   Detalle en `ESPECIFICACION.md`, sección v1.360.
-- ✓ v1.363 · **Las builds, con sus conjuntos completos según la clase** (pedido del 25-dic: «hay equipos que dan stats específicos con sets completos, que tomes en cuenta la clase
+- ✓ v1.364 · **Las builds, con sus conjuntos completos según la clase** (pedido del 25-dic: «hay equipos que dan stats específicos con sets completos, que tomes en cuenta la clase
   del personaje y los stats que más les benefician y así diseñes las builds de las clases»):
   - el equipo de cada build se mide ahora también con lo de los mini jefes y la Guarida de los Jefes (los conjuntos de Goibne y de la Bendición de Odín) y se prueba cada conjunto entero
     con la medida de caza de la app: un conjunto va entero o no va. 50 de las 54 builds llevan delante un conjunto completo: el de la Bufanda de halcón los que esquivan, el de las Botas de Vidar y el Manto de Vali los que aguantan con VIT, Goibne los Caballeros de lanza y de Impacto de Tyr, el del Gorro de Magni los de magia;
@@ -842,8 +842,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Para decidir (Angel): con el Uniforme del Edén IV y lo refinado que llevan hoy GrinSluner y Draus, la cuenta dice que el conjunto entero no les rinde más y no lo buscan (la pregunta de
     la v1.360); los de magia, si prefieren el Báculo de caballero con la Galera de mago delante.
 
-  Detalle en `ESPECIFICACION.md`, sección v1.363.
-- ✓ v1.364 · **Los conjuntos, también ya refinados** (Angel, antes de publicar la v1.363: «¿calculaste cómo rinden los conjuntos también ya refinados?»):
+  Detalle en `ESPECIFICACION.md`, sección v1.364.
+- ✓ v1.365 · **Los conjuntos, también ya refinados** (Angel, antes de publicar la v1.364: «¿calculaste cómo rinden los conjuntos también ya refinados?»):
   - el diseño de las builds ya los medía refinados; la cuenta de la app para un personaje de verdad, no: frente al equipo del Edén, que no se refina, la pieza nueva contaba a +0. Ahora cuenta
     con su refino seguro (+4), que es como la guía la deja en la mochila antes de ponérsela. Con el equipo del informe, Draus busca entero el conjunto del Broquel de piedra, la Bendición de
     Odín y el Gorro de Magni; medido con el motor, sus dos conjuntos a +0 no le suben nada al grupo y a +4, un 16 %.
@@ -851,7 +851,7 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Para decidir (Angel): GrinSluner sigue sin buscar su conjunto: el motor de caza dice que le rinde un 10 % más al grupo y la cuenta por pieza de la app, que no. Habría que medir los
     conjuntos enteros con el motor de caza para cada personaje, como las armas.
 
-  Detalle en `ESPECIFICACION.md`, sección v1.364.
+  Detalle en `ESPECIFICACION.md`, sección v1.365.
 
 ---
 

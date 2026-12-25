@@ -85,7 +85,7 @@ class ElPapelDeCadaUnoV358Test {
 
     @Test fun `con lo que llevan en el informe, al Cazador le falta la Dactilera`() {
         medir(papelDeGrin, papelDeMorde)
-        // A MordeSlime, el Manto de Morfeo (y lo que su build pone delante desde la v1.363, que lo medido cuenta también lo de los mini jefes).
+        // A MordeSlime, el Manto de Morfeo (y lo que su build pone delante desde la v1.364, que lo medido cuenta también lo de los mini jefes).
         assertEquals(listOf(DACTILERA), faltan()["GrinSluner"])
         assertTrue(MORFEO in faltan().getValue("MordeSlime"), "${faltan()}")
         // Y es verdad que rinde más: en lugar del Anillo de diamantes, más EXP por hora donde cazaban. La DEF +3 del anillo no le sube nada.
@@ -143,7 +143,7 @@ class ElPapelDeCadaUnoV358Test {
         // Lo mismo quien caza sola.
         val sola = CazaPorSuCuenta.elegir("GrinSluner", 94, d, null, CazaPorSuCuenta.Equipo(integrantes().first(), miembros.first(), sinMedir = true), null, null) { _, _ -> null }
         assertTrue(sola.motivo.startsWith("Equipo: todavía mido lo que vale cada pieza"), sola.motivo)
-        // Con MordeSlime, que con esos pesos puede tener ya alguna pieza por buscar (desde la v1.363 su build pone delante lo de los mini jefes): dice
+        // Con MordeSlime, que con esos pesos puede tener ya alguna pieza por buscar (desde la v1.364 su build pone delante lo de los mini jefes): dice
         // que todavía mide o cuál es y por qué no sale, nunca que no falta nada.
         val deLosDos = elegir(2.0, comun = false, sinMedir = true).motivo
         assertTrue(deLosDos.startsWith("Equipo: todavía mido lo que vale cada pieza") || deLosDos.startsWith("Equipo: Por farmear: "), deLosDos)
