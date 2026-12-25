@@ -44,7 +44,7 @@ object ArmaQueCae {
      */
     fun conArma(yo: Luchador, mochila: List<EnMochila>, o: DatosDelJuego.Objeto, refino: Int, runas: List<Runa>, mapa: String, datos: DatosDelJuego,
                 evitar: Set<Int> = emptySet(), zeny: Long? = null): Pair<Luchador, Int>? {
-        val l = Proyeccion.conPieza(yo, mochila, o, datos, runas)?.conRefinoDelArma(0, refino) ?: return null
+        val l = Proyeccion.conPieza(yo, mochila, o, datos, runas, refino)?.conRefinoDelArma(0, refino) ?: return null
         return conSuMunicion(l, Proyeccion.conEsaArma(mochila, o, refino), mochila, mapa, datos, evitar, zeny)
     }
 

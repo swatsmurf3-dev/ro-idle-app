@@ -15499,8 +15499,9 @@ En el juego tiene cuatro personajes, ya revisados en la v1.349: «los demás» s
 - **Conjuntos de jefe**: no se piden, porque alguna de sus piezas solo cae de jefes. Medidos encima del equipo elegido, algunos suman: el de Goibne
   entero da más aguante en 27 builds (del +4 % al +26 %; las que más, los Sacerdotes de curar); los de la Bendición de Odín, en 12; Grilletes + Bola de
   Hierro Sangrienta, más daño en 22 (del +8 % al +38 %), a costa de un 9–15 % de aguante. Si cae uno, conviene.
-- **Los Sacerdotes que curan pedían dos Anillos espirituales**, que no hacen conjunto. Un Anillo con el Rosario (30.000 z) o con el Clip da Curación
-  +50 % y Magnus Exorcismus +30 %. El Anillo solo cae de dos MVP: hasta tenerlo, el Rosario ya va puesto. La medida de caza no ve la Curación, así que esos dos accesorios están fijos.
+- **Los Sacerdotes que curan pedían dos Anillos espirituales**, que no hacen conjunto. Un Anillo con el Rosario (30.000 z) o con el Clip da
+  recuperación de SP +9 % y Magnus Exorcismus +30 %. El Anillo solo cae de dos MVP: hasta tenerlo, el Rosario ya va puesto. La medida de caza no ve lo que cura, así que esos dos accesorios están
+  fijos. (Aquí decía «Curación +50 %». Es el daño de Curar a los muertos vivientes, no lo que cura: corregido en la v1.354.)
 
 ### Cuánto cambia
 
@@ -15603,9 +15604,9 @@ tengo bendición de la fortuna». «Revisa también si usando la opción de farm
 
 | Qué | Cuánto | Con los demás |
 | --- | --- | --- |
-| Goma de mascar | +100 %, también en cartas | entre estos tres **no se suman**: otro solo alarga el tiempo |
+| Goma de mascar | +100 %, también en cartas | entre estos dos **no se suman**: otro solo alarga el tiempo |
 | Bendición de la Fortuna | +100 %, también en cartas | igual |
-| Bonificación de Drop (1 hora) | el juego no dice el % | igual |
+| Bonificación de Drop (1 hora) | +15 % (v1.353: es el bono de Twitch) | se suma |
 | VIP | +20 % en objetos, +10 % en cartas | se suma |
 | Tarjeta de Botín (5 votos, 2 h) | +10 % | se suma |
 | Twitch | +15 % | se suma |
@@ -15627,7 +15628,7 @@ los objetos, también los raros, y para la carta de un monstruo común; no para 
 ### Cómo queda
 
 - `BonoDeDrop`: en el mapa de una salida de «Farmear el equipo», cada uno que pega usa lo que tenga en su mochila, **de a uno**: primero la Bonificación de Drop
-  (1 hora), después la Goma y al final la Bendición (la de la tienda de cash). El que solo apoya no gasta ninguno. Con un bono ya puesto no usa nada, y no
+  (1 hora), después la Goma y al final la Bendición (la de la tienda de cash) (v1.353: primero una de estas dos y, además, la de 1 hora). El que solo apoya no gasta ninguno. Con un bono ya puesto no usa nada, y no
   empieza uno con menos de 10 minutos de tope.
 - Si el juego no deja usar uno, ese espera 30 minutos y prueba el siguiente. Si se gastó y no se ve el bono, no gasta otro en 30 minutos.
 - El evento del servidor no frena nada: si está puesto, lo dice («y el Evento de Botín del servidor lo multiplica»).
@@ -15659,3 +15660,190 @@ El juego sigue en la 1.2.6 (24-dic) y la app ya estaba adaptada a ella (v1.343).
 - `BonoDeDropV351Test` (6 pruebas) y `BonoDeDropV232Test`: el orden, de a uno, el estado de la Bendición, el evento, el tope y las esperas.
 - `BotinEnSuZonaV351Test` (2 pruebas): quien farmea su zona no ignora lo que le cae; la regla pasa a «Quien recoge, gana» y después vuelve a la tuya.
 - El núcleo, la caza y la app, enteros, con los tiers de la v1.350.
+
+## «Farmear el equipo», sin límite de tiempo y contando lo que sube el botín (v1.352, 25-dic-2026)
+
+Angel: «Sí a las dos» (que las salidas de «Farmear el equipo» cuenten el VIP, el bono de botín y el evento al elegir mapa). Una salida tiene que dar al menos una pieza
+cada 5 h entre todos, y hasta ahora eso se medía con la chance pelada: con ×2 o ×4 puesto, la app seguía descartando mapas que sí llegaban.
+
+### Cómo queda
+
+| Qué | Cuánto | Cómo lo sabe la app |
+|---|---|---|
+| VIP | +20 % en objetos | su estado (1902) |
+| Tarjeta de Botín (votos) | +10 % | su estado (1917) |
+| Twitch | +15 % | su estado (1921) |
+| Goma de mascar o Bendición de la Fortuna | +100 % (una, no las dos) | puesta, o en la mochila si la usaría al llegar |
+| Evento de Botín | lo que anuncia el servidor; multiplica a los de arriba | su estado (1904) y el aviso del chat |
+
+- **De cada uno, lo suyo** (`BonoDeDrop.cuenta`, `BonosDeBotin`): con «Quien recoge, gana» y en su zona, los bonos de quien mata; con «Bolsa común», el promedio de los
+  que pegan, porque no se sabe quién remata a cada monstruo. El Sacerdote no mata: los suyos no suman.
+- El objeto solo se cuenta si de verdad lo va a usar: pega y el juego no se lo negó hace poco.
+- El evento no vale en los MVP. De un monstruo no sale más del 100 %.
+- **El % del evento** no viene en el estado: está solo en el aviso que el servidor manda al empezar y a cada uno que entra («Evento de Drop ativo: +50% de chance de drop…»).
+  `EventoDeBotin` lo lee de los avisos del servidor (paquetes 142, 154, 451, 705 y 2079), nunca de lo que escriben los demás jugadores, y vale para todas tus cuentas. Si
+  el evento está puesto y no se oyó de cuánto es, no se cuenta y se dice.
+- Se ve en la línea «Equipo: salgo a …», en lo que haría apagado y en por qué no sale: «… · contando KnightSkuner y Redingo: VIP +20 % y Bendición de la Fortuna
+  +100 %; Evento de Botín +100 %».
+- Vale también para quien caza por su cuenta y para el grupo sin la principal (`CazaPorSuCuenta`).
+
+### Sin límite de tiempo
+
+Angel: «la opción de farmear equipo hay que quitarle el límite de tiempo». Había un tope por día (30 min, 1 h, 2 h o 4 h; de fábrica, 1 h) para el grupo y otro para
+cada uno que caza por su cuenta. Ya no hay ninguno, ni la opción «Tope por día» en Bot.
+
+- La salida sigue hasta que a nadie le falte una pieza que caiga en un mapa que sirva. Cada 15 minutos se vuelve a mirar: lo que ya cayó sale de la lista, y si otro mapa
+  conviene más, se va para allá. También termina si lo apagas o si ningún mapa llega a una pieza cada 5 h.
+- **Mientras dura, el pase y las cartas esperan** (igual que antes, pero antes era una hora al día). Lo dicen el aviso al encenderlo y su explicación.
+- Los objetos de botín se usan uno tras otro mientras dure y queden en la mochila. La regla de la v1.351 de no empezar uno con menos de 10 minutos de tope se fue con él.
+- El informe de la salida sale al terminar, al cambiar de mapa y, si sigue en el mismo, cada 24 h.
+- La vista previa dice las piezas por hora, ya no «por día con 1 h al día».
+
+### Lo que queda para Angel
+
+- El pase tiene misiones diarias y semanales: una salida larga las puede dejar sin hacer. Se puede poner el pase antes que el equipo si lo prefieres.
+- La Bonificación de Drop (1 hora) no se cuenta: el juego no dice de cuánto es. Se sigue usando primero. (v1.353: es +15 %, va aparte y ya se cuenta.)
+- No se vio en vivo en cuál de esos paquetes llega el aviso del evento. Cuando llegue, el registro dice «Evento de Botín del servidor: +N %».
+
+### Comprobado
+
+- `BotinEnElPlanV352Test` (6 pruebas): cuánto suma cada uno, qué objeto se cuenta y cuál no, las dos formas del aviso, el reparto en grupo y en su zona.
+- `FarmeoSinSalidaV227Test`: un Calzado [1] que caía una vez cada 11,4 h no abría salida; con ×4,4 cae una cada 2,6 h y salen a la Cueva de Payon (F3).
+- `CazaPorSuCuentaV274Test`, `CazaPorSuCuentaV294Test`, `VistaPreviaEInformeV226Test` y `AppRealTest`: sin tope, el equipo va primero hasta que no falta ninguna pieza; Bot ya no
+  tiene la opción.
+- El núcleo, la caza y la app, enteros.
+- La v1.350 y la v1.351 tardaron 8 minutos en las pruebas del núcleo en GitHub (antes, 2). Medidas aquí una al lado de la otra, la v1.349 y la v1.351 tardan lo mismo (149 y 146
+  segundos): fue la máquina de GitHub.
+
+## La Bendición que no se usó y la pieza que le falta al otro (v1.353, 25-dic-2026)
+
+Angel, con la v306 (la v1.351): «al parecer no usaron la bendición»; «En estás imágenes está la información del %» (cinco capturas de GrinSluner en Fábrica de Robots
+(2)); y «si el bot está buscando por ejemplo el manto de vali para GrinSluner y su grupo, si solo le cae a 1 deja de buscarlo para el otro y pasa a buscar otro item».
+
+### Por qué no usaron la Bendición
+
+- **GrinSluner.** La app usaba primero la Bonificación de Drop (1 hora) y creía que ponía el mismo bono que la Bendición. Pone otro, el de Twitch (+15 %, estado 1921). Como no
+  vio el que esperaba, dio el objeto por perdido y no usó ninguno más en 30 minutos. En su captura de las 11:24 están los dos restos: el bono de Twitch con 50 minutos
+  por delante (empezó hacia las 11:15, al minuto de conectarse, que es cuando la app los usa) y la Bendición sin tocar en la mochila.
+- **SandSliner.** Quién usa el bono se decidía solo al elegir la salida, cada 15 minutos, y contaba nada más a quien estuviera en ese momento en el mapa del líder. Al
+  abrir la app contó solo Draus.
+- **Los que siguen cazando con el líder en su plaza.** A los 3 minutos de irse el líder, la app daba la salida por parada para todos.
+
+Lo de GrinSluner se dedujo de las capturas: el informe que mandó empieza después y no trae la línea del uso.
+
+### Los % de las capturas
+
+| Objeto | Qué da | Qué creía la app |
+| --- | --- | --- |
+| Bendición de la Fortuna | +100 % de botín, 8 h; misma bonificación que la Goma, no se suman | igual |
+| Bonificación de Botín de Twitch | +15 %, se suma con la Bendición y la Goma | igual, pero no que la pone la Bonificación de Drop (1 hora) |
+| Bonificación de EXP (1 hora) | +10 % de EXP de base y de clase, 60 min; se suma con los manuales | +50 %, y que no se sumaba |
+| Manual de experiencia de clase | +50 % de EXP de clase, 6 h | igual |
+| Galleta (de jengibre) | +20 % de EXP de base, 30 min, de a una | igual |
+
+La copia del cliente del 24-dic todavía trae los textos viejos de las dos Bonificaciones de 1 hora (+100 % y +50 %, «o mesmo bônus»). La ficha que se ve en el juego
+manda. De la de Drop no hay captura de su ficha: su +15 % sale del bono de Twitch y de que su hermana, la de EXP, dice letra por letra lo que el bono de EXP de Twitch.
+Si al final pusiera el mismo bono que la Bendición, no se pierde nada: va después de ella y solo le alarga el tiempo.
+
+### Cómo queda
+
+- **Botín** (`BonoDeDrop`): primero la Goma o la Bendición (+100 %), de a una, y enseguida la Bonificación de Drop (1 hora) (+15 %), que va aparte. Que no se vea el bono
+  de una ya no frena a las otras. Al planear la salida, el +15 % también cuenta.
+- **EXP** (`BonoDeExp`): la Bonificación de EXP (1 hora) se usa además de los manuales, no en su lugar. Antes, con un manual puesto no se usaba nunca.
+- **Cada uno por donde está él**: usa el suyo si está en el mapa de la salida y pega, esté o no el líder. Si llega alguien que no contó, la salida se vuelve a elegir al
+  minuto, no a los 15 (`FarmeoDeEquipo.tocaElegir`).
+- **Antes de su plaza, espera**: el tiempo de estos bonos corre también en las plazas (nota 1.0.6) y en la de EXP no cae nada. Quien está por ir a la suya no empieza uno,
+  hasta 10 minutos; si en ese rato no fue, lo usa.
+- **El informe lo dice**: una línea «Bono de botín · Nombre: …» por personaje, con el que tiene puesto, los que lleva en la mochila y, si no los usa, por qué.
+
+### La pieza que le falta al otro
+
+La salida va al mapa con más piezas útiles por hora entre todos. Cuando el Manto de Vali les falta a dos y le cae a uno, la suma de ese mapa baja a la mitad: otro mapa pasa
+a rendir 1,5 veces más, o ese deja de llegar a una pieza cada 5 h, y el grupo se iba.
+
+- **Se termina lo empezado** (`PiezasEmpezadas`): si varios buscaban una pieza y a alguno ya le cayó, el grupo la sigue buscando hasta que la tengan todos los que la
+  buscaban. Después va a lo siguiente.
+- Para terminarla alcanza con la parte de uno solo: en un grupo de dos, una cada 10 h en vez de una cada 5 h.
+- Vale para el grupo principal y para los que lleva otra de tus cuentas. Sigue al reiniciar la app, y si a quien le falta sale un rato (la tienda, su plaza).
+- Si en ese mapa el grupo muere o no llega, busca la pieza en otro donde caiga; si no hay, sigue con lo demás.
+- El registro lo dice: «Equipo: GrinSluner ya tiene Manto de Vali; sigo hasta que también le caiga a MordeSlime».
+
+### Lo que queda para Angel
+
+- Con «Bolsa común» el botín va por turnos: el segundo Manto le puede tocar otra vez al que ya lo tiene, y la app vende los repetidos. El Manto se puede pasar de un
+  personaje a otro. Propuesta: guardarlo y avisar mientras a otro de tus personajes le falte.
+
+### Comprobado
+
+- `LaBendicionNoSeUsoV353Test` (5 pruebas): el caso de GrinSluner (usa las dos en el primer minuto), que un bono que no se ve no frena a los otros, cada uno por su mapa, la espera de la
+  plaza y lo que dice el informe.
+- `PiezasEmpezadasV353Test` (5 pruebas): con lo de antes, el grupo se iba al otro mapa cuando le caía a uno; ahora sigue hasta que le cae al otro y después cambia. También en el grupo
+  de otra cuenta, al reiniciar y por debajo del mínimo.
+- `QuienCuentaEnLaSalidaV353Test` (2 pruebas, en la caza).
+- El núcleo, la caza y la app, enteros.
+
+## Todos los bonos de cada pieza, también los que dependen del refino, la clase o los atributos (v1.354, 25-dic-2026)
+
+Angel: «¿Si tomaste en cuenta todos los beneficios de los atributos de los equipos?», con dos capturas de MordeSlime: el Rosario (con su conjunto) y la Varita de hueso de
+Lich [2] («Refinamiento +9 o más: SP máximo +300, daño mágico +3 %»).
+
+### La respuesta: casi todos, no todos
+
+- **Los conjuntos**, sí: en la medida del equipo por build y en la cuenta de la app.
+- **El equipo de cada build** (v1.350) se midió con el motor del juego, que cuenta todo.
+- **La cuenta de la app en el teléfono** (qué ponerse, qué guardar, qué mapa conviene) no sumaba nada de 118 piezas y cartas cuyo bono depende del refino, de los atributos, del nivel, de la
+  clase o del arma: 67 cartas, 37 armas y 14 piezas de armadura. La herramienta de datos las dejaba fuera. Entre ellas, la Varita de hueso de Lich, la Carta Bebé orco, la Carta Aliot y las
+  Botas diabólicas.
+- Tampoco contaba el crítico contra una raza, la esquiva perfecta de las piezas, el daño contra un monstruo o un grupo de monstruos (orcos, duendes, kobolds, gólems) ni la parte de
+  la DEF mágica que algunas ignoran.
+
+### Un error de la v1.350
+
+La v1.350 decía que el Rosario con el Anillo espiritual da «Curación +50 %». La captura dice «Daño de [Curar] +50 %», y el motor lo confirma: es lo que Curar les quita a los muertos vivientes. Lo que
+cura no cambia. La recomendación queda igual, porque el conjunto sigue siendo lo mejor para los Sacerdotes que curan: con sus atributos a nivel 95 cura lo mismo que con dos Anillos espirituales (2.016), un 2 % más por
+segundo gracias a la recuperación de SP +9 %, y pide un solo Anillo de MVP. Cambian el texto y el motivo.
+
+### Cómo queda
+
+- **`GuionDeEfectos`**: lee el texto con que el juego calcula cada pieza (el refino, `readparam`, la clase, el nivel, el arma) y da lo mismo que el juego. Las que dependen de quien las lleva se
+  calculan con su clase, su nivel, su nivel de clase y sus atributos base, que son los que mira el juego.
+- **Dónde cuenta**: al pegar y recibir golpes, al probar una pieza o una carta, al elegir el arma, al comparar lo puesto con lo de la mochila y al decidir qué se guarda.
+- **`Efectos`** suma además el crítico contra una raza, la esquiva perfecta, el daño contra un monstruo o un grupo y la DEF mágica que se ignora.
+- **`herramientas/datos-del-motor.py`** deja en `juego.json` el texto de esas piezas (`objetos[i][11].s`). Si el juego agrega una con algo que la app no sabe leer, `EfectosDelRefinoV354Test` avisa.
+
+### El equipo medido, otra vez
+
+El segundo filtro (la EXP por hora con la cuenta de la app) se repitió con los bonos completos. En 38 de las 54 builds elige lo mismo. En las otras 16 cambia una pieza o su orden, casi siempre
+entre dos que rinden parecido:
+
+- Bardo de ASPD: dos Dactileras, no el Collar y el Guante del celebrante.
+- Cazador de halcón: Dactilera antes que Broche en una de las dos ranuras.
+- Bardo y Bailarina de Njord y de Tambor, y Bailarina de SP: la Bufanda de halcón (esquiva perfecta +5) antes que el Manto de Vali, o un Broche por una Dactilera.
+- Asesino crítico, Pistolero de rifle y Taekwon de patadas: una pieza de su guía rinde igual o más que la medida.
+- Pistolero de rifle crítico: Gorro de Magni y Guante. Hechicero de Ventisca: Gorro de Magni. Cruzado de Rapidez con Lanza: Bufanda de halcón.
+
+Los tiers de la Guía de builds están rehechos. Sola cambia una (Pícaro de arco, de B a C); en pareja suben cuatro (Asesino de katar y Cazador de halcón, a SS; Pistolero de rifle crítico y Ninja de
+lanzamiento, a S); en grupo cambian nueve, todas por una letra. En horas del 1 al 99, las que más ganan son el Pistolero de escopeta (de 16.064 a 11.148), el Pistolero de rifle crítico (de 7.030 a 5.644) y el
+Ninja de lanzamiento (de 13.810 a 11.721). El Pistolero de pistola, el de rifle y el Hechicero de Ventisca suman más horas que antes porque ahora tienen mapa en un tramo de niveles donde antes no podían
+cazar en ninguno.
+
+### Lo que sigue sin contarse en el teléfono
+
+No es un número fijo, así que la app no lo suma. La medida del equipo por build, que simula las peleas con el motor, sí lo ve:
+
+- habilidades que se lanzan solas al golpear o al recibir un golpe (63 piezas y cartas; la del Espíritu de los condenados de la Varita, por ejemplo);
+- estados al golpear (54) y resistencia a estados (43);
+- objetos extra al matar (35), HP o SP por monstruo y reflejo de daño;
+- los bonos de unos segundos («por 7 segundos, velocidad de ataque +7 %»).
+
+Los bonos que dependen del nivel de una habilidad (el Báculo de Burdeos y el Chakram) cuentan solo su parte fija.
+
+### Lo que hay que saber de la captura
+
+La Varita de hueso de Lich es solo para clases trascendidas de nivel 70 o más. MordeSlime es Sacerdote sin trascender: no se la puede poner.
+
+### Comprobado
+
+- `EfectosDelRefinoV354Test` (8 pruebas). La primera compara las 118 piezas y cartas con el motor del juego en 7 personajes distintos (826 casos): todos iguales. Las otras: la Varita a +8 y a +9, la Carta
+  Aliot por clase, la Krasnaya con FUE 94 y 95, las Botas diabólicas por nivel, la Carta Bebé orco en una pelea y el conjunto del Rosario, que no sube lo que cura.
+- El núcleo, la caza y la app, enteros.

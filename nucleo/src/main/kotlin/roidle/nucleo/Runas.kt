@@ -181,7 +181,9 @@ object Runas {
  * Cómo valora un personaje las runas y, desde la v1.225, los bonos de sus piezas y cartas ([EquipoDeBuild.valor]): si pega con magia o a
  * distancia y, si ya se midieron, lo que vale cada efecto y cada atributo ([PesosDeRunas]).
  */
-data class PerfilDeRunas(val magia: Boolean = false, val distancia: Boolean = false, val pesos: Map<String, Double>? = null) {
+data class PerfilDeRunas(val magia: Boolean = false, val distancia: Boolean = false, val pesos: Map<String, Double>? = null,
+                         /** Quién es (v1.354): para los bonos que dependen de su clase, su nivel o sus atributos ([GuionDeEfectos]). */
+                         val quien: Quien? = null) {
     /**
      * Lo que vale para él un punto de DEF (v1.225): la unidad de [EquipoDeBuild.valor] con sus pesos. Sin medir, 1; medido, el de la Defesa:
      * lo de siempre para quien recibe los golpes y la cuarta parte para los demás ([PesosDeRunas.SIN_GOLPES]). La DEF de la pieza, su

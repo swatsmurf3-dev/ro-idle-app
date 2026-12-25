@@ -6,27 +6,30 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Los tres objetos que suben el botín en las salidas de «Farmear el equipo» (v1.351): de a uno, porque entre ellos no se suman. */
+/**
+ * Los tres objetos que suben el botín en las salidas de «Farmear el equipo» (v1.351): la Goma y la Bendición de a una, porque entre ellas no se
+ * suman; la Bonificación de 1 hora, aparte (v1.353: se suma con ellas).
+ */
 class BonoDeDropV351Test {
     private fun item(indice: Int, id: Int, cantidad: Int = 1) = EnMochila(indice, id, 2, cantidad, 0L, 0)
     private val hora = item(5, BonoDeDrop.BONO_HORA)
     private val goma = item(6, BonoDeDrop.GOMA)
     private val bendicion = item(7, BonoDeDrop.BENDICION)
 
-    @Test fun laBendicionSeUsaSolaYDeUltima() {
-        val bolsa = listOf(bendicion, goma, hora)
-        assertEquals("primero la de 1 hora", hora, BonoDeDrop.queUsar(bolsa, emptySet(), quiere = true))
-        assertEquals("después la Goma", goma, BonoDeDrop.queUsar(listOf(bendicion, goma), emptySet(), quiere = true))
-        assertEquals("la de cash, al final", bendicion, BonoDeDrop.queUsar(listOf(bendicion), emptySet(), quiere = true))
+    @Test fun laBendicionSeUsaSolaYDespuesDeLaGoma() {
+        val bolsa = listOf(hora, bendicion, goma)
+        assertEquals("primero la que más sube y se gana jugando", goma, BonoDeDrop.queUsar(bolsa, emptySet(), quiere = true))
+        assertEquals("sin Goma, la de cash", bendicion, BonoDeDrop.queUsar(listOf(hora, bendicion), emptySet(), quiere = true))
+        assertEquals("con una puesta, la de 1 hora, que se suma", hora, BonoDeDrop.queUsar(bolsa, setOf(252), quiere = true))
         assertNull("sin salida en su mapa, ninguna", BonoDeDrop.queUsar(bolsa, emptySet(), quiere = false))
     }
 
     @Test fun conUnBonoPuestoNoGastaOtroPeroElEventoNoFrena() {
-        val bolsa = listOf(hora, goma, bendicion)
+        val bolsa = listOf(goma, bendicion)
         // La Bendición tiene su propio estado (1084): antes la app no lo conocía y gastaba la Goma encima, que solo alarga el tiempo.
         for (e in listOf(252, 1084)) assertNull("con el estado $e no se gasta otro", BonoDeDrop.queUsar(bolsa, setOf(e), quiere = true))
         // El Evento de Botín, el VIP, los votos y la Twitch se juntan con él: no lo frenan.
-        assertEquals(hora, BonoDeDrop.queUsar(bolsa, setOf(BonoDeDrop.ESTADO_EVENTO, 1902, 1917, 1921), quiere = true))
+        assertEquals(goma, BonoDeDrop.queUsar(bolsa, setOf(BonoDeDrop.ESTADO_EVENTO, 1902, 1917, 1921), quiere = true))
     }
 
     @Test fun alAcabarseUnoSigueConElOtroYDiceQueHayEvento() {
@@ -50,29 +53,21 @@ class BonoDeDropV351Test {
         val u = BonoDeDrop.Uso()
         val usados = ArrayList<Int>()
         fun tic(t: Long, bolsa: List<EnMochila>) = u.tic(t, true, bolsa, emptySet(), { usados += it.itemId; true }) { }
-        assertTrue(tic(0, listOf(hora, bendicion)))
+        assertTrue(tic(0, listOf(goma, bendicion)))
         assertFalse(tic(16_000, listOf(bendicion)))
         assertFalse("la Bendición no se gasta a ciegas", tic(20_000, listOf(bendicion)))
-        assertEquals(listOf(BonoDeDrop.BONO_HORA), usados)
+        assertEquals(listOf(BonoDeDrop.GOMA), usados)
         assertTrue(tic(16_000 + BonoDeDrop.PAUSA_MS + 1, listOf(bendicion)))
     }
 
     @Test fun siElJuegoNoDejaUsarUnoPruebaElSiguiente() {
         val u = BonoDeDrop.Uso()
         val usados = ArrayList<Int>()
-        val bolsa = listOf(hora, goma)
+        val bolsa = listOf(bendicion, goma)
         fun tic(t: Long) = u.tic(t, true, bolsa, emptySet(), { usados += it.itemId; true }) { }
         assertTrue(tic(0)); assertFalse(tic(16_000))
-        assertTrue("el que no se gastó espera; sigue la Goma", tic(20_000))
-        assertEquals(listOf(BonoDeDrop.BONO_HORA, BonoDeDrop.GOMA), usados)
-    }
-
-    @Test fun noEmpiezaUnoConLaSalidaPorTerminar() {
-        assertFalse(BonoDeDrop.alcanza(0))
-        assertFalse(BonoDeDrop.alcanza(9 * 60_000L))
-        assertTrue(BonoDeDrop.alcanza(10 * 60_000L))
-        // Con el tope más corto que se puede elegir (30 min) alcanza al empezar.
-        assertTrue(BonoDeDrop.alcanza(30 * 60_000L))
+        assertTrue("la que no se gastó espera; sigue la Bendición", tic(20_000))
+        assertEquals(listOf(BonoDeDrop.GOMA, BonoDeDrop.BENDICION), usados)
     }
 }
 

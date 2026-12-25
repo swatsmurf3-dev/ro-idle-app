@@ -163,7 +163,19 @@ class DatosDelJuego(
         val bonus: Map<String, Int> = emptyMap(),
         /** Lo que suma puesto según el motor del juego (v1.188; [Efectos]): % contra raza, tamaño, elemento, reducciones…; null = nada. */
         val efectos: Efectos? = null,
+        /**
+         * Si lo que suma depende del refino, de los atributos, del nivel o de la clase (v1.354): cómo se calcula. [bonus] y [efectos] llevan
+         * entonces lo que da seguro, a +0 y a cualquiera; lo de verdad, con [efectosDe] y [bonusDe].
+         */
+        val guion: GuionDeEfectos? = null,
     ) {
+        /** Lo que suma con ese refino (en una carta, el de la pieza donde va) a [quien]. */
+        fun efectosDe(refino: Int, quien: Quien?): Efectos? =
+            if (guion == null) efectos else guion.efectos(GuionDeEfectos.Contexto(refino, quien, if (equipo?.grupo == "Weapon") equipo.armaTipo else ""))
+
+        /** [bonus] con ese refino y para [quien]. */
+        fun bonusDe(refino: Int, quien: Quien?): Map<String, Int> = if (guion == null) bonus else efectosDe(refino, quien)?.let(Conjuntos::bonos) ?: bonus
+
         val claveBusqueda: String = sinAcentos("$nombre $nombrePt")
         val dondeCae: List<DondeCae> get() = DropsDelServidor.dondeCaeDe(id, dondeCaeWiki)
     }
@@ -238,8 +250,11 @@ class DatosDelJuego(
                     soloTrascendidas = e.optInt(11) == 1, soloNormales = e.optInt(11) == 2) }
                 val tiendas = o.optJSONArray(7)?.let { t -> (0 until t.length()).map { t.getString(it) } } ?: emptyList()
                 val bonus = o.optJSONObject(10)?.let { b -> b.keys().asSequence().associateWith { k -> b.optInt(k) }.filterValues { it != 0 } } ?: emptyMap()
-                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0), bonus,
-                    Efectos.leer(o.optJSONObject(11)))
+                // Lo que depende del refino, de los atributos… (v1.354): aquí, lo seguro (a +0 y sin saber de quién).
+                val guion = GuionDeEfectos.leer(o.optJSONObject(11)?.optString("s"))
+                val seguro = guion?.efectos(GuionDeEfectos.Contexto(0, null, equipo?.armaTipo.orEmpty()))
+                objs += Objeto(o.getInt(0), o.optString(1), o.optString(2), o.optString(3), donde, o.optInt(5, 0), equipo, tiendas, o.optInt(8, 0), o.optInt(9, 0),
+                    seguro?.let(Conjuntos::bonos) ?: bonus, if (guion != null) seguro?.takeIf { !it.vacio } else Efectos.leer(o.optJSONObject(11)), guion)
             }
             // Las armas del Eden (la Guitarra I entre ellas) vienen en juego.json desde la v1.172 (herramientas/eden-del-motor.py).
             val builds = j.optJSONArray("builds")?.let { b -> (0 until b.length()).map { Build.leer(b.getJSONObject(it)) } } ?: emptyList()

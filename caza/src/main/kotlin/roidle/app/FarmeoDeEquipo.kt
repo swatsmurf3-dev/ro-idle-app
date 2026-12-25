@@ -8,15 +8,28 @@ import roidle.nucleo.PlanDeFarmeo
  * sus runas de defensa) y la config de cada acompañante (su «No grupo»: «Farmar por conta própria» o «Seguir o líder»).
  */
 object FarmeoDeEquipo {
-    /** Los topes por día que se pueden elegir, en minutos. */
-    val MINUTOS = listOf(30, 60, 120, 240)
+    /** Una salida dura lo que haga falta (v1.352): su informe sale al terminar, al cambiar de mapa y cada 24 h. */
+    const val INFORME_CADA_MS = 24 * 60 * 60_000L
 
     /** La salida de ahora (null = ninguna). */
     @Volatile var salida: PlanDeFarmeo.Salida? = null
     /** El líder ya llegó al mapa de la salida: hasta entonces todos siguen al líder. */
     @Volatile var enElMapa = false
-    /** Los de la salida que usan lo que sube el botín al llegar (v1.232; [roidle.nucleo.BonoDeDrop.quienes]): los que pegan, en minúsculas. */
-    @Volatile var usanBonoDeDrop: Set<String> = emptySet()
+    /** Los contados en la salida (v1.353; [roidle.nucleo.BonoDeDrop.contados]): los que pegan usan lo que sube el botín en su mapa (v1.232). */
+    @Volatile var contados = roidle.nucleo.BonoDeDrop.Contados()
+
+    /** La salida se vuelve a elegir cada 15 min. */
+    const val ELEGIR_CADA_MS = 15 * 60_000L
+    /** Y al minuto si llegó alguien que no contó. */
+    const val ELEGIR_CON_OTRO_MS = 60_000L
+
+    /**
+     * Si toca elegir la salida otra vez (v1.353), [desde] la última: a los 15 min, o al minuto si entre los [listos] hay alguien que en la última no
+     * estaba ([habia]). Solo cuenta quien está conectado, vivo y en el mapa del líder: al arrancar la app, o en la tienda justo en ese momento, uno
+     * quedaba fuera 15 minutos, sin usar su bono y sin que se buscaran sus piezas (Angel, con la v306: solo contó el líder).
+     */
+    fun tocaElegir(desde: Long, habia: Set<String>, listos: () -> Set<String>): Boolean =
+        desde >= ELEGIR_CADA_MS || desde >= ELEGIR_CON_OTRO_MS && listos().any { it !in habia }
     /** Lo que se muestra: la salida, o por qué no hay. */
     @Volatile var texto = ""
     /** Lo que haría si lo enciendes (v1.226): a dónde saldría, qué busca cada uno y cada cuánto le cae, y lo que cuesta en EXP. */
@@ -34,11 +47,11 @@ object FarmeoDeEquipo {
      * tiempo en el mapa. La EXP de cada uno se suma en cada vuelta: la que cuenta el juego vuelve a 0 al reconectar, y la resta del final
      * perdía lo de antes.
      */
-    class Seguimiento(val mapa: String, private val desde: Long, private val antes: List<PlanDeFarmeo.Foto>, private val expHoraAntes: Double?) {
+    class Seguimiento(val mapa: String, val desde: Long, private val antes: List<PlanDeFarmeo.Foto>, private val expHoraAntes: Double?) {
         private val buscadas = ArrayList<PlanDeFarmeo.Pieza>()
         private val exp = HashMap<String, Double>()
         private val ultima = HashMap<String, Double>()
-        /** El tiempo en el mapa de la salida (el mismo que cuenta para el tope del día). */
+        /** El tiempo en el mapa de la salida. */
         @Volatile var enElMapaMs = 0L
 
         init { sumarExp(antes) }
@@ -103,7 +116,4 @@ object FarmeoDeEquipo {
             PlanDeFarmeo.avisoCopiar(salida, copian),
         )
     }
-
-    /** «30 min», «1 h», «2 h»… */
-    fun textoMinutos(m: Int): String = if (m < 60) "$m min" else "${m / 60} h"
 }

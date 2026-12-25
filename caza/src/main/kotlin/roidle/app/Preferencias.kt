@@ -147,20 +147,17 @@ object Preferencias {
     fun farmearCartas(c: Almacenes): Boolean = p(c).getBoolean("farmear_cartas", false)
     fun guardarFarmearCartas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }
     /**
-     * «Farmear el equipo» (v1.223): salidas, con un tope por día, a donde caen las piezas de la build que le faltan a cada uno. Por
+     * «Farmear el equipo» (v1.223): salidas (sin límite de tiempo desde la v1.352) a donde caen las piezas de la build que le faltan a cada uno. Por
      * omisión, no; «Todo automático» no lo enciende (cuesta EXP).
      */
     fun farmearEquipo(c: Almacenes): Boolean = p(c).getBoolean("farmear_equipo", false)
     fun guardarFarmearEquipo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmear_equipo", si).apply() }
+    /** Las piezas que ya le cayeron a uno y a otro no (v1.353, [roidle.nucleo.PiezasEmpezadas]): siguen al reiniciar la app. */
+    fun piezasEmpezadas(c: Almacenes): String? = p(c).getString("farmeo_empezadas", null)
+    fun guardarPiezasEmpezadas(c: Almacenes, t: String) { p(c).edit().putString("farmeo_empezadas", t).apply() }
     /** Cada uno en su zona («Farmar por conta própria») en vez de todos juntos. */
     fun farmeoSolo(c: Almacenes): Boolean = p(c).getBoolean("farmeo_solo", false)
     fun guardarFarmeoSolo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmeo_solo", si).apply() }
-    /** El tope por día, en minutos. */
-    fun farmeoMinutos(c: Almacenes): Int = p(c).getInt("farmeo_minutos", 60)
-    fun guardarFarmeoMinutos(c: Almacenes, m: Int) { p(c).edit().putInt("farmeo_minutos", m).apply() }
-    /** Lo usado del tope: el día (aaaa-mm-dd) y los ms en el mapa de la salida. */
-    fun farmeoUsado(c: Almacenes): Pair<String, Long> = (p(c).getString("farmeo_dia", "") ?: "") to p(c).getLong("farmeo_usado_ms", 0L)
-    fun guardarFarmeoUsado(c: Almacenes, dia: String, ms: Long) { p(c).edit().putString("farmeo_dia", dia).putLong("farmeo_usado_ms", ms).apply() }
     /**
      * El mapa que fijaste a la principal (v1.274), con su nombre y el objeto que buscaba ahí («Cazar aquí»; null = solo fijado): al volver a
      * abrir la app con la misma principal, sigue fijado. Null = ninguno.
@@ -185,19 +182,6 @@ object Preferencias {
             if (mapa == null) remove("mapa_fijado_principal")
             else putString("mapa_fijado_principal", "${Registro.nombrePersonaje.trim()}|$mapa|${Registro.objetoBuscado ?: ""}")
         }.apply()
-    }
-
-    /**
-     * Lo que ya buscó hoy sus piezas [personaje], que juega por su cuenta (v1.274): el día y los ms en el mapa de su equipo. Cada uno tiene
-     * su tope por día ([farmeoMinutos]), como el grupo de la principal el suyo.
-     */
-    fun farmeoUsadoDe(c: Almacenes, personaje: String): Pair<String, Long> {
-        val k = personaje.trim().lowercase()
-        return (p(c).getString("farmeo_dia:$k", "") ?: "") to p(c).getLong("farmeo_usado_ms:$k", 0L)
-    }
-    fun guardarFarmeoUsadoDe(c: Almacenes, personaje: String, dia: String, ms: Long) {
-        val k = personaje.trim().lowercase().takeIf { it.isNotEmpty() } ?: return
-        p(c).edit().putString("farmeo_dia:$k", dia).putLong("farmeo_usado_ms:$k", ms).apply()
     }
 
     /** Prueba voluntaria de un solo uso; apagada por defecto. */

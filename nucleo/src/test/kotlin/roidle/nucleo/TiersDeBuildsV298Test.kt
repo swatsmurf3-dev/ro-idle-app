@@ -74,7 +74,8 @@ class TiersDeBuildsV298Test {
     /**
      * Las que apoyan casi no suben solas y valen mucho más en pareja y en grupo; el Monje — Combo es la más rápida sola (lo que dice la guía).
      * v1.300: con la mitad de los mapas donde mejor le va, el Sacerdote que solo apoya ya no le gana al grupo lo que le quita de EXP (en
-     * grupo, F); sí si lo arriesgado cuenta menos (cazando con más cuidado), y en pareja siempre.
+     * grupo, F); sí si lo arriesgado cuenta menos (cazando con más cuidado), y en pareja siempre. v1.354: eso, por los puntos (15 frente a 3): con
+     * los bonos completos los dos quedan en la misma letra (D), el de 15 al borde de la C.
      */
     @Test fun loQueDiceLaGuia() {
         val x = t!!.builds
@@ -87,7 +88,7 @@ class TiersDeBuildsV298Test {
         }
         val apoyo = x.getValue("sacerdote-suporte")
         val cuidado = Supuestos.VARIANTES.indexOfFirst { it.pesoArriesgado < Supuestos.BASE.pesoArriesgado }
-        assertTrue("con más cuidado, mejor en grupo", mejor(apoyo.conVariantes(2)[cuidado].tier, apoyo.grupo.tier))
+        assertTrue("con más cuidado, mejor en grupo", apoyo.conVariantes(2)[cuidado].puntos >= apoyo.grupo.puntos + 5)
         assertEquals("SSS", x.getValue("monge-combo").sola.tier)
         assertEquals("SSS", x.getValue("bardo-njord").grupo.tier)
     }

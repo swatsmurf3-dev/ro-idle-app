@@ -39,6 +39,14 @@ data class Efectos(
     val elemAtk: Int? = null,
     /** Ignora la DEF de esas razas o clases (Boss/Normal): todo ([ignDefTodo]) o en parte (%). */
     val ignDefRaza: Map<String, Int> = emptyMap(), val ignDefCls: Map<String, Int> = emptyMap(), val ignDefTodo: Set<String> = emptySet(),
+    /** Ignora parte (%) de la DEF mágica de esas razas o clases (v1.354: el Báculo perforante, la Carta Vesper). */
+    val ignMdefRaza: Map<String, Int> = emptyMap(), val ignMdefCls: Map<String, Int> = emptyMap(),
+    /** Crítico de más contra esas razas (v1.354). */
+    val critRaza: Map<String, Int> = emptyMap(),
+    /** Esquiva perfecta de más, en % (v1.354: la Carta Yoyo, +5). */
+    val fleeP: Int = 0,
+    /** % contra un monstruo (por su id) y contra los de un grupo —orcos, duendes, kobolds, gólems— (v1.354: la Carta Dama orco). */
+    val mob: Map<String, Int> = emptyMap(), val grupo: Map<String, Int> = emptyMap(),
 ) {
     /** Sin nada que sumar (se calcula una vez: lo preguntan en cada golpe). */
     val vacio: Boolean = atributos.lista().all { it == 0 } && atk == 0 && matk == 0 && atkPct == 0 && matkPct == 0 && hp == 0 && hpPct == 0 &&
@@ -46,7 +54,8 @@ data class Efectos(
         delayPct == 0 && spUsoPct == 0 && critDanoPct == 0 && distPct == 0 && meleePct == 0 && raza.isEmpty() && tam.all { it == 0 } &&
         elem.all { it == 0 } && cls.isEmpty() && mraza.isEmpty() && rraza.isEmpty() && rtam.all { it == 0 } && relem.all { it == 0 } &&
         rcls.isEmpty() && rtodo == 0 && rdist == 0 && hab.isEmpty() && expRaza.isEmpty() && regenHpPct == 0 && regenSpPct == 0 && curaPct == 0 &&
-        !sinTam && elemAtk == null && ignDefRaza.isEmpty() && ignDefCls.isEmpty() && ignDefTodo.isEmpty()
+        !sinTam && elemAtk == null && ignDefRaza.isEmpty() && ignDefCls.isEmpty() && ignDefTodo.isEmpty() &&
+        ignMdefRaza.isEmpty() && ignMdefCls.isEmpty() && critRaza.isEmpty() && fleeP == 0 && mob.isEmpty() && grupo.isEmpty()
 
     private fun pct(m: Map<String, Int>, k: String) = (m[k] ?: 0) / 100.0
 
@@ -61,7 +70,15 @@ data class Efectos(
         val e = 1 + elem.getOrElse(m.elemento.coerceIn(0, 9)) { 0 } / 100.0
         val c = 1 + pct(cls, claseDe(m)) + pct(cls, "All")
         val modo = 1 + (if (distancia) distPct else meleePct) / 100.0
-        return (r * t * e * c * modo * (1 + atkPct / 100.0)).coerceAtLeast(0.0)
+        val suyo = if (mob.isEmpty() && grupo.isEmpty()) 1.0 else m.id.toString().let { (1 + pct(grupo, it)) * (1 + pct(mob, it)) }
+        return (r * t * e * c * modo * suyo * (1 + atkPct / 100.0)).coerceAtLeast(0.0)
+    }
+
+    /** La DEF mágica de [m] que le queda después de lo que ignora (0 a 99). */
+    fun mdefDe(m: MonstruoInfo): Double {
+        val d = m.mdef.coerceIn(0, 99).toDouble()
+        if (ignMdefRaza.isEmpty() && ignMdefCls.isEmpty()) return d
+        return d * (1 - (maxOf(ignMdefRaza[m.raza] ?: 0, ignMdefCls[claseDe(m)] ?: 0, ignMdefCls["All"] ?: 0) / 100.0).coerceIn(0.0, 1.0))
     }
 
     /** Lo que multiplica la magia contra [m] (solo el % contra raza entra en la magia). */
@@ -105,7 +122,8 @@ data class Efectos(
             s(raza, o.raza), s(tam, o.tam), s(elem, o.elem), s(cls, o.cls), s(mraza, o.mraza), s(rraza, o.rraza), s(rtam, o.rtam), s(relem, o.relem),
             s(rcls, o.rcls), rtodo + o.rtodo, rdist + o.rdist, s(hab, o.hab), s(expRaza, o.expRaza), regenHpPct + o.regenHpPct,
             regenSpPct + o.regenSpPct, curaPct + o.curaPct, sinTam || o.sinTam, elemAtk ?: o.elemAtk, mx(ignDefRaza, o.ignDefRaza),
-            mx(ignDefCls, o.ignDefCls), ignDefTodo + o.ignDefTodo)
+            mx(ignDefCls, o.ignDefCls), ignDefTodo + o.ignDefTodo, mx(ignMdefRaza, o.ignMdefRaza), mx(ignMdefCls, o.ignMdefCls),
+            s(critRaza, o.critRaza), fleeP + o.fleeP, s(mob, o.mob), s(grupo, o.grupo))
     }
 
     /** En pocas palabras, lo que más pesa en el daño (para las notas). */
@@ -150,25 +168,42 @@ data class Efectos(
                 hab = mapa("hab"), expRaza = mapa("expRaza"), regenHpPct = i("regenHp%"), regenSpPct = i("regenSp%"), curaPct = i("cura%"),
                 sinTam = o.optInt("sinTam") == 1, elemAtk = if (o.has("elemAtk")) o.optInt("elemAtk") else null,
                 ignDefRaza = mapa("ignDefRaza"), ignDefCls = mapa("ignDefCls"), ignDefTodo = todo,
+                ignMdefRaza = mapa("ignMdefRaza"), ignMdefCls = mapa("ignMdefCls"), critRaza = mapa("critRaza"), fleeP = i("fleeP"),
+                mob = mapa("mob"), grupo = mapa("grupo"),
             )
         }
 
         /**
          * Todo lo puesto (sin la munición, que va aparte) con sus cartas y, desde la v1.223, lo de sus runas que el servidor no muestra
          * ([Runas.efectos]: Recuperação de SP, costo de SP, conjuración…), con el tope del juego. Desde la v1.229, también lo de los
-         * conjuntos completos ([Conjuntos]; [clase]: para lo que suman según la clase).
+         * conjuntos completos ([Conjuntos]; [clase]: para lo que suman según la clase). Desde la v1.354, lo que depende del refino, de los
+         * atributos, del nivel o de la clase, como el juego ([GuionDeEfectos]; [quien]: quien lo lleva).
          */
-        fun de(equipo: List<EnMochila>, datos: DatosDelJuego, clase: String? = null): Efectos {
+        fun de(equipo: List<EnMochila>, datos: DatosDelJuego, clase: String? = null, quien: Quien? = null): Efectos {
             var t = NADA
             var runas = NADA
+            val puesto by lazy(LazyThreadSafetyMode.NONE) { Puesto(equipo, datos) }
+            fun suyo(id: Int, refino: Int): Efectos? {
+                val o = datos.objeto(id) ?: return null
+                val g = o.guion ?: return o.efectos
+                return g.efectos(GuionDeEfectos.Contexto(refino, quien, puesto.arma, puesto.refinos, puesto.ids))
+            }
             for (o in equipo) {
                 if (!o.equipado || o.puesto and Municion.RANURA.toLong() != 0L) continue
-                datos.objeto(o.itemId)?.efectos?.let { t += it }
+                suyo(o.itemId, o.refino)?.let { t += it }
                 // Sus cartas; las de una pieza firmada (forjada, hecha por alguien) son la firma, no cartas (v1.318; [EnMochila.firmada]).
-                for (c in o.cartasConEfecto) datos.objeto(c)?.efectos?.let { t += it }
+                for (c in o.cartasConEfecto) suyo(c, o.refino)?.let { t += it }
                 if (o.runas.isNotEmpty()) runas += Runas.efectos(o.runas)
             }
             return t + Runas.conTope(runas) + Conjuntos.efectos(equipo, datos, clase)
+        }
+
+        /** Lo puesto que miran algunos efectos ([GuionDeEfectos.Contexto]). */
+        private class Puesto(equipo: List<EnMochila>, datos: DatosDelJuego) {
+            private val lleva = equipo.filter { it.equipado && it.puesto and Municion.RANURA.toLong() == 0L }
+            val arma: String = lleva.firstOrNull { it.puesto and 2L != 0L }?.let { datos.objeto(it.itemId)?.equipo?.armaTipo }.orEmpty()
+            val refinos: Map<Int, Int> = listOf(2, 32, 4, 256).mapNotNull { r -> lleva.firstOrNull { it.puesto.toInt() and r != 0 }?.let { r to it.refino } }.toMap()
+            val ids: Set<Int> = lleva.flatMap { o -> o.cartasPuestas + o.itemId }.toSet()
         }
     }
 }

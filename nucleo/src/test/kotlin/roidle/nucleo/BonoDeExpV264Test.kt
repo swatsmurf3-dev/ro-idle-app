@@ -29,13 +29,16 @@ class BonoDeExpV264Test {
         assertEquals(manual, BonoDeExp.queUsar(listOf(manual), setOf(250, 1916, 1920), MAPA, true, true))
     }
 
-    @Test fun enLaPlazaPrimeroLaDeUnaHoraYEnElMapaElManual() {
+    @Test fun laDeUnaHoraSeSumaConLosManuales() {
+        // v1.353 (la ficha del juego): +10 % aparte, «cada una con su tiempo». Antes, con un manual puesto no se usaba nunca.
         val bolsa = listOf(manual, hora)
-        assertEquals(hora, BonoDeExp.queUsar(bolsa, emptySet(), PLAZA, true, true))
-        assertEquals(manual, BonoDeExp.queUsar(bolsa, emptySet(), MAPA, true, true))
-        // Sin el preferido, el otro.
-        assertEquals(manual, BonoDeExp.queUsar(listOf(manual), emptySet(), PLAZA, true, true))
-        assertEquals(hora, BonoDeExp.queUsar(listOf(hora), emptySet(), MAPA, true, true))
+        for (lugar in listOf(PLAZA, MAPA)) {
+            assertEquals(manual, BonoDeExp.queUsar(bolsa, emptySet(), lugar, true, true))
+            assertEquals(hora, BonoDeExp.queUsar(bolsa, setOf(923), lugar, true, true))
+            assertNull(BonoDeExp.queUsar(bolsa, setOf(923, BonoDeExp.ESTADO_HORA), lugar, true, true))
+        }
+        assertEquals("sirve también solo para la clase", hora, BonoDeExp.queUsar(listOf(hora), setOf(312), PLAZA, false, true))
+        assertNull("en los dos topes no suma nada", BonoDeExp.queUsar(listOf(hora), emptySet(), PLAZA, false, false))
     }
 
     @Test fun elDeClaseSoloSiLaClaseTodaviaSube() {
@@ -67,6 +70,8 @@ class BonoDeExpV264Test {
         assertTrue(BonoDeExp.quiereMasExp(listOf(manual), emptySet(), true, false))
         assertTrue("con el bono puesto, que rinda donde más EXP da", BonoDeExp.quiereMasExp(emptyList(), setOf(923), true, false))
         assertFalse("la Bonificación de Daño sola no", BonoDeExp.quiereMasExp(listOf(dano), emptySet(), true, true))
+        assertFalse("la de EXP de 1 hora sola (+10 %), tampoco", BonoDeExp.quiereMasExp(listOf(hora), emptySet(), true, true))
+        assertTrue("con una comida, sí", BonoDeExp.quiereMasExp(listOf(hora, torta), emptySet(), true, true))
         assertFalse("en el tope, no", BonoDeExp.quiereMasExp(listOf(manual), setOf(923), false, false))
         assertFalse(BonoDeExp.quiereMasExp(listOf(pocion), emptySet(), true, true))
     }
@@ -125,15 +130,16 @@ class BonoDeExpV264Test {
         assertTrue(lineas.last(), lineas.last().startsWith("Manual de experiencia:"))
     }
 
-    @Test fun laBonificacionDeUnaHoraPoneLosDos() {
+    @Test fun laBonificacionDeUnaHoraPoneElSuyo() {
         val u = BonoDeExp.Uso()
         val lineas = ArrayList<String>()
-        // El de clase ya estaba puesto: que siga puesto no confirma nada; que aparezca el de base, sí.
+        // Los de los manuales no confirman nada; el de Twitch, sí.
         assertTrue(u.tic(0, PLAZA, "en la Plaza de EXP", true, true, listOf(hora), setOf(312), { true }) { lineas += it })
         assertFalse(u.tic(1_000, PLAZA, "en la Plaza de EXP", true, true, emptyList(), setOf(312), { true }) { lineas += it })
         assertEquals(0, u.usados)
-        assertFalse(u.tic(2_000, PLAZA, "en la Plaza de EXP", true, true, emptyList(), setOf(312, 923), { true }) { lineas += it })
+        assertFalse(u.tic(2_000, PLAZA, "en la Plaza de EXP", true, true, emptyList(), setOf(312, 1920), { true }) { lineas += it })
         assertEquals(1, u.usados)
+        assertTrue(lineas.last(), "+10 %" in lineas.last())
     }
 
     @Test fun siNoSePudoMandarNoCuenta() {

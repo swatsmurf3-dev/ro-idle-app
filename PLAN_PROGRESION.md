@@ -857,7 +857,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.350 · **El equipo de las 54 builds, medido** (pedido del 25-dic: «enfócate en los demás personajes, que las builds y equipamiento sean los
   indicados, calcula todos los efectos, efectos de conjuntos»): cada ranura con el motor del juego y después con la EXP por hora de la app.
   - la mitad de las builds gana más de un 32 % de EXP por hora con el equipo conseguido; las que más, Ninja mágico, Alquimista y Asesino;
-  - los Sacerdotes que curan piden el conjunto del Anillo espiritual con el Rosario (Curación +50 %), no dos anillos;
+  - los Sacerdotes que curan piden el conjunto del Anillo espiritual con el Rosario (recuperación de SP +9 % y Magnus Exorcismus +30 %; no «Curación +50 %»,
+    como decía aquí: v1.354), no dos anillos;
   - atributos: cambian tres builds (los dos Superprincipiantes y el Herrero de zeny); las demás ya estaban bien repartidas;
   - lo que cae y es de una build se guarda siempre.
 
@@ -865,9 +866,23 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.351 · **Lo que sube el botín, en las salidas de «Farmear el equipo»** (pedido del 25-dic): Bonificación de Drop (1 hora), Goma de mascar y Bendición de la
   Fortuna, de a uno porque entre ellos no se suman; el VIP se suma y el evento del servidor multiplica. Y quien farmea su zona ya no ignora lo que le cae cuando
   el grupo va sin bolsa común.
-  - Pendiente de Angel: contar el VIP, el bono y el evento al planear las salidas (se abrirían más mapas).
+  - **Hecho en la v1.352** (Angel: «Sí a las dos»): las salidas cuentan el VIP, el objeto de botín, los votos, Twitch y el Evento de Botín al
+    elegir mapa, y lo dicen. Y sin límite de tiempo (Angel: «hay que quitarle el límite de tiempo»): sin tope por día, para el grupo y para quien
+    caza por su cuenta.
 
   Detalle en `ESPECIFICACION.md`, sección v1.351.
+- ✓ v1.353 · **La Bendición que no se usó y la pieza que le falta al otro** (pedidos del 25-dic): la Bonificación de Drop (1 hora) es otro bono (+15 %, el de Twitch)
+  y ya no frena a la Bendición; la de EXP (+10 %) se suma con los manuales; cada uno usa lo suyo por el mapa donde está. Y una pieza que buscan varios se busca
+  hasta que la tengan todos.
+  - **Propuesta:** guardar el repetido de una pieza que a otro de tus personajes todavía le falta, y avisar, en vez de venderlo.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.353.
+- ✓ v1.354 · **Todos los bonos de cada pieza** (pedido del 25-dic: «¿si tomaste en cuenta todos los beneficios de los atributos de los equipos?»): la cuenta de la app
+  suma lo que depende del refino, de la clase, del nivel y de los atributos (118 piezas y cartas), el crítico contra una raza, la esquiva perfecta y el daño contra
+  un grupo de monstruos, igual que el motor del juego. Con eso cambia una pieza en 16 de las 54 builds.
+  - Queda fuera lo que solo pasa a veces: habilidades que se lanzan solas, estados al golpear, objetos extra.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.354.
 
 ---
 

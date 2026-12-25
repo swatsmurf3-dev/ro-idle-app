@@ -1592,12 +1592,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // v1.274: ya no solo en grupo (quien juega por su cuenta hace el suyo).
         ParteAutomatica("pase", "Misiones del Pase de Batalla", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
-        // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), y el tope del
-        // día; «Todo automático» no lo enciende.
+        // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), sin límite
+        // de tiempo (v1.352: antes, un tope por día); «Todo automático» no lo enciende.
         ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.farmeoSolo(act)) 1 else 0, "Cómo van"),
-                OpcionesDeParte(FarmeoDeEquipo.MINUTOS.map { FarmeoDeEquipo.textoMinutos(it) },
-                    FarmeoDeEquipo.MINUTOS.indexOf(Preferencias.farmeoMinutos(act)).coerceAtLeast(0), "Tope por día")),
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.farmeoSolo(act)) 1 else 0, "Cómo van")),
             enTodo = false, detalle = detalleFarmeo(), opcionesApagado = true),
     ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida) + apagadoEnFichas(it.clave, it.encendida)) },
         Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot())
@@ -1780,15 +1778,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 else if (Preferencias.farmearCartas(act)) "Pase apagado. El farmeo de cartas sigue encendido: el grupo puede seguir cazando un solo monstruo por su carta." else null
             "cartas" -> if (encender) (if (Registro.activo) null else "Se empieza al conectar.")
                 else if (Preferencias.paseActivo(act)) "Farmeo de cartas apagado. El pase sigue encendido: el grupo puede seguir cazando un solo monstruo por una misión del pase." else null
-            "farmeo" -> if (encender) "Sale a farmear las piezas de la build que les faltan, hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(act))} al día" +
-                (if (Registro.activo) "." else "; empieza al conectar.")
+            "farmeo" -> if (encender) "Sale a farmear las piezas de la build que les faltan, sin límite de tiempo" +
+                (if (Registro.activo) "." else "; empieza al conectar.") + " Mientras haya dónde buscarlas, el pase y las cartas esperan."
                 else "Farmear el equipo apagado: si estaban en una salida, vuelven a seguir al líder y a subir."
             else -> null
         }
     }
 
     /**
-     * Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno en su zona, y el tope del día; y las de «Comprar y refinar equipo»
+     * Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno en su zona; y las de «Comprar y refinar equipo»
      * (v1.230): solo la build, o también lo de fuera de la build que rinde claramente más. Se aplican ya.
      */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
@@ -1810,19 +1808,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 "hora en su mapa no la tiene que ver peor). Con lo que rinde casi igual, va lo de la build."
                 else "Solo la build: compra y farmea solo las piezas de su build. Lo de fuera de la build que ya tenga y rinda más se lo sigue poniendo."
         }
-        if (clave != "farmeo") return null
-        when (fila) {
-            0 -> Preferencias.guardarFarmeoSolo(act, opcion == 1)
-            1 -> FarmeoDeEquipo.MINUTOS.getOrNull(opcion)?.let { Preferencias.guardarFarmeoMinutos(act, it) }
-        }
+        if (clave != "farmeo" || fila != 0) return null
+        Preferencias.guardarFarmeoSolo(act, opcion == 1)
         Caza.aplicarEquipoYa()
         refrescarYa()
-        return when (fila) {
-            0 -> if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmear por " +
-                "mi cuenta» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
-                "solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
-            else -> "Hasta ${FarmeoDeEquipo.textoMinutos(Preferencias.farmeoMinutos(act))} de salidas por día."
-        }
+        return if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmear por " +
+            "mi cuenta» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
+            "solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
     }
 
     override fun modoAutopiloto(modo: Int): String? {

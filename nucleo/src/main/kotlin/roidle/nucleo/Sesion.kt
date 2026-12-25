@@ -368,7 +368,18 @@ class Sesion(
      * botín, uno a la vez ([BonoDeDrop]).
      */
     @Volatile var quiereBonoDeDrop = false
+    /** Por qué no lo usa ahora ([BonoDeDrop.freno]; lo pone el servicio, v1.353); null = lo usa. */
+    @Volatile var frenoDelBono: String? = null
+    /** Lo suyo se dejó o espera: no usa ninguno hasta que el servicio lo vuelva a decidir. */
+    fun sinBonoDeDrop() { quiereBonoDeDrop = false; frenoDelBono = null }
+    /** Cómo está su bono de botín, para el informe (v1.353; [BonoDeDrop.texto]). */
+    @Volatile var textoDelBono = ""
+        private set
+    private var textoDelBonoEn = 0L
     private val bonoDeDrop = BonoDeDrop.Uso()
+    /** El objeto que puso el bono de botín de ahora y los que el juego no dejó usar hace poco (v1.352, para planear la salida). */
+    val bonoDeDropPuesto: Int? get() = bonoDeDrop.puesto
+    fun bonosDeDropPausados(ahora: Long): Set<Int> = bonoDeDrop.pausados(ahora)
     /** Las pociones de velocidad de ataque que le convienen en su mapa (v1.341; las elige el servicio, [PocionesDeVelocidad]); null = ninguna. */
     @Volatile var velocidad: PocionesDeVelocidad.Eleccion? = null
     private val pocionVelocidad = PocionesDeVelocidad.Uso()
@@ -1958,6 +1969,15 @@ class Sesion(
      * Culinária: con el bot cazando y la conexión estable, fuera de mandados, y 3 s después de usar otra cosa (comparten la espera).
      */
     private fun ticBonoDeDrop() {
+        if (ahora - textoDelBonoEn >= 5_000) {
+            textoDelBonoEn = ahora
+            textoDelBono = BonoDeDrop.texto(mochila.todo(), estadosActivos.keys, bonoDeDrop.puesto, bonoDeDrop.pausados(ahora), when {
+                !quiereBonoDeDrop -> frenoDelBono ?: "no está cazando por el equipo"
+                botLigado != true || pausadoPorTi || enMandado || muerto || viajando -> "ahora no está cazando"
+                !protocoloEstable -> "espera a que la conexión lleve un minuto estable"
+                else -> null
+            })
+        }
         if (!protocoloEstable || botLigado != true || pausadoPorTi || enMandado || muerto || viajando || ahora - cocina.ultimoUso < 3_000) return
         if (bonoDeDrop.tic(ahora, quiereBonoDeDrop, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) }) cocina.ultimoUso = ahora
     }
@@ -2763,6 +2783,8 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             4101 -> recibirCupon(Leer.json(p)) // ZC_RAGIDLE_CUPOM
+            // Los avisos del servidor (v1.352): solo interesa de cuánto es el Evento de Botín.
+            in EventoDeBotin.PAQUETES -> if (EventoDeBotin.recibir(p.datos)) linea("Evento de Botín del servidor: +${EventoDeBotin.porcentaje} %.")
             // Estados (buffs) puestos: ZC_MSG_STATE_CHANGE (406), 2 (1087), 3 (2303), 4 (2435), 5 (2436).
             406, 1087, 2435 -> p.lector(variable = false).let { r ->
                 val idx = r.u16(); val aid = r.u32(); val on = r.u8() == 1

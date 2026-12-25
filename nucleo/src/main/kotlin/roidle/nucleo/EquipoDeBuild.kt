@@ -132,19 +132,23 @@ object EquipoDeBuild {
     }
 
     /** Lo que vale una pieza para no cambiarla por una peor: defensa (con refino) y bonos del juego, aproximados. */
-    fun valor(o: DatosDelJuego.Objeto?, refino: Int = 0): Double {
+    fun valor(o: DatosDelJuego.Objeto?, refino: Int = 0): Double = valorSinPesos(o, refino, null)
+
+    private fun valorSinPesos(o: DatosDelJuego.Objeto?, refino: Int, quien: Quien?): Double {
         o ?: return 0.0
         val e = o.equipo
-        return (e?.def ?: 0) + refino * 0.7 + valorDeBonos(bonosDe(o)) + (e?.huecos ?: 0) * 0.5
+        return (e?.def ?: 0) + refino * 0.7 + valorDeBonos(bonosDe(o, refino, quien)) + (e?.huecos ?: 0) * 0.5
     }
 
     /**
      * Los bonos de una pieza, con lo que protege de los golpes neutros aunque la ficha de la wiki no lo diga (v1.349): el motor del juego le da
      * 15 % al Manto de Vali, y su ficha no trae ningún bono; la app lo valoraba solo por su DEF y no lo buscaba.
      */
-    private fun bonosDe(o: DatosDelJuego.Objeto): Map<String, Int> {
-        val neutro = o.efectos?.relem?.getOrNull(0) ?: 0
-        return if (neutro <= 0 || "neutro%" in o.bonus || o.equipo == null) o.bonus else o.bonus + ("neutro%" to neutro)
+    private fun bonosDe(o: DatosDelJuego.Objeto, refino: Int, quien: Quien?): Map<String, Int> {
+        // Con lo que da a ese refino y a quien la lleva, si depende de eso (v1.354).
+        val b = o.bonusDe(refino, quien)
+        val neutro = o.efectosDe(refino, quien)?.relem?.getOrNull(0) ?: 0
+        return if (neutro <= 0 || "neutro%" in b || o.equipo == null) b else b + ("neutro%" to neutro)
     }
 
     /**
@@ -173,18 +177,20 @@ object EquipoDeBuild {
      * del SP) esta cuenta no lo mide. Con su SP −50 % valía −20 y la guía le sacaba al Superaprendiz los Zapatos del Aprendiz [1] que la
      * build pone para esa carta: la carta no se encajaba nunca.
      */
-    fun valorDeCarta(o: DatosDelJuego.Objeto?): Double {
+    fun valorDeCarta(o: DatosDelJuego.Objeto?): Double = valorDeCartaSinPesos(o, null)
+
+    private fun valorDeCartaSinPesos(o: DatosDelJuego.Objeto?, quien: Quien?): Double {
         o ?: return 0.0
-        return maxOf(0.0, valorDeBonos(o.bonus) + protegeCarta(o))
+        return maxOf(0.0, valorDeBonos(o.bonusDe(0, quien)) + protegeCarta(o, quien))
     }
 
     /** Lo que la carta protege aparte de sus bonos ([valorDeCarta]): menos daño Neutro o de todo tamaño, y la cuarta parte del de una raza. */
-    private fun protegeCarta(o: DatosDelJuego.Objeto): Double {
-        val e = o.efectos
+    private fun protegeCarta(o: DatosDelJuego.Objeto, quien: Quien?): Double {
+        val e = o.efectosDe(0, quien)
         val neutro = maxOf(e?.relem?.getOrNull(0) ?: 0, e?.rtam?.minOrNull() ?: 0, e?.rtodo ?: 0)
         val raza = e?.rraza?.values?.maxOrNull() ?: 0
         // Los bonos que el motor ya trae como «neutro%» no se cuentan dos veces.
-        return (if ("neutro%" in o.bonus) 0.0 else neutro * 0.5) + raza * 0.5 * 0.25
+        return (if ("neutro%" in o.bonusDe(0, quien)) 0.0 else neutro * 0.5) + raza * 0.5 * 0.25
     }
 
     /**
@@ -195,13 +201,13 @@ object EquipoDeBuild {
      * Zerom (DEX +3) en el Cinturón [1] le valía lo mismo que el Rosario (SOR +2 y DEF mágica +5) y se quedaba con los dos Rosarios.
      */
     fun valor(o: DatosDelJuego.Objeto?, refino: Int, perfil: PerfilDeRunas?): Double {
-        if (perfil?.pesos == null) return valor(o, refino)
+        if (perfil?.pesos == null) return valorSinPesos(o, refino, perfil?.quien)
         o ?: return 0.0
         val e = o.equipo
         val u = perfil.unidad
         val refinado = if (e != null && e.donde and 2 != 0)
             refino * (Luchador.refinoArma(e.nivel) * perfil.peso("atk") + Luchador.matkPorRefino(e.armaTipo, e.nivel) * perfil.peso("matk")) else refino * 0.7 * u
-        return ((e?.def ?: 0) + (e?.huecos ?: 0) * 0.5) * u + refinado + valorDeBonos(bonosDe(o), perfil)
+        return ((e?.def ?: 0) + (e?.huecos ?: 0) * 0.5) * u + refinado + valorDeBonos(bonosDe(o, refino, perfil.quien), perfil)
     }
 
     /** [valorDeBonos] con lo que vale cada bono para él ([PerfilDeRunas.peso]; v1.225); sin pesos medidos, lo de siempre. */
@@ -210,9 +216,9 @@ object EquipoDeBuild {
 
     /** [valorDeCarta] con lo que vale cada bono para él (v1.225): lo que protege, en puntos de su DEF. Sin pesos medidos, lo de siempre. */
     fun valorDeCarta(o: DatosDelJuego.Objeto?, perfil: PerfilDeRunas?): Double {
-        if (perfil?.pesos == null) return valorDeCarta(o)
+        if (perfil?.pesos == null) return valorDeCartaSinPesos(o, perfil?.quien)
         o ?: return 0.0
-        return maxOf(0.0, valorDeBonos(o.bonus, perfil) + protegeCarta(o) * perfil.unidad)
+        return maxOf(0.0, valorDeBonos(o.bonusDe(0, perfil.quien), perfil) + protegeCarta(o, perfil.quien) * perfil.unidad)
     }
 
     /**
@@ -252,7 +258,9 @@ object EquipoDeBuild {
                              val clase: String? = null) {
         // Con lo que vale cada runa para él, medido con el motor si ya se midió (v1.223; [PesosDeRunas]); y cada bono de sus piezas y sus
         // cartas (v1.225). El mismo en las copias ([sinLasDe]): si se mide otra vez mientras tanto, la revisión no mezcla dos medidas.
-        val perfil = perfilDado ?: Runas.perfilDe(build, datos)
+        // Sin saber quién es, el de esa clase con los atributos que la build pide a su nivel (v1.354).
+        val perfil = (perfilDado ?: Runas.perfilDe(build, datos)).let { p ->
+            if (p.quien != null || clase == null) p else p.copy(quien = Quien(clase, nivel, 0, build.fase(nivel)?.objetivo ?: Atributos(1, 1, 1, 1, 1, 1))) }
         /** Un punto de DEF para él (v1.225; [PerfilDeRunas.unidad]): lo que valen la preferencia de la build y un encaje vacío. */
         private val unidad = perfil.unidad
         /** Lo que vale [o] a +[refino] (sin runas ni cartas) para él ([valor]). */

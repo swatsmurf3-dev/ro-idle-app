@@ -185,7 +185,7 @@ class MiniJefesV248Test {
         val t = s.texto(odinPasivo)
         println(t)
         assertTrue(t, t.startsWith("Santuario de Odín (3) · en grupo · ") && t.endsWith(" · ${g.texto()}"))
-        assertTrue(PlanDeFarmeo.vistaPrevia(s, "", null, 60, odinPasivo).contains("arriesgado solo por las pociones: Redingo toma ~"))
+        assertTrue(PlanDeFarmeo.vistaPrevia(s, "", null, odinPasivo).contains("arriesgado solo por las pociones: Redingo toma ~"))
     }
 
     @Test fun `con los Skeggiold agresivos el grupo ya no va al Santuario de Odin por la Diadema de Fricca`() {

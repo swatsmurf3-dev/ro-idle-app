@@ -387,7 +387,13 @@ data class Luchador(
      * en [tasaDelRetraso]. El retraso del servidor ya lo trae.
      */
     val pocionVelocidadPct: Int = 0,
+    /** Sus atributos sin lo del equipo ni los buffs y su nivel de clase (v1.354; [quien]). Null y 0: no se saben. */
+    val atributosBase: Atributos? = null,
+    val nivelClase: Int = 0,
 ) {
+    /** Quién es, para los efectos que dependen de eso ([GuionDeEfectos]). */
+    val quien: Quien get() = Quien(clase, nivel, nivelClase, atributosBase ?: atributos)
+
     /** Montado con lanza: al mediano le pega como al grande (v1.240; motor del juego, `medioComoGrande`, status.cpp:4238-4244). */
     val medioComoGrande: Boolean get() = montado == true && (armaTipo == "1hSpear" || armaTipo == "2hSpear")
 
@@ -571,8 +577,9 @@ data class Luchador(
         private fun matkConEquipo(base: Int, ef: Efectos, refino: Int, sumar: Boolean): Int = if (!sumar) base else (base + ef.matk + refino) * (100 + ef.matkPct) / 100
 
         fun armar(nivel: Int, atr0: Atributos, hpMax0: Int, servidor: Map<String, Long>, equipo: List<EnMochila>, datos: DatosDelJuego, clase: String = "",
-                  sumarEquipo: Boolean = false): Luchador {
-            val ef = Efectos.de(equipo, datos, clase)
+                  sumarEquipo: Boolean = false, base: Atributos? = null, nivelClase: Int = 0): Luchador {
+            // [base]: sus atributos sin lo del equipo, si [atr0] ya lo trae (los del servidor).
+            val ef = Efectos.de(equipo, datos, clase, Quien(clase, nivel, nivelClase, base ?: atr0))
             val atr = if (sumarEquipo) ef.atributos.let { b -> Atributos(atr0.str + b.str, atr0.agi + b.agi, atr0.vit + b.vit, atr0.int + b.int, atr0.dex + b.dex, atr0.luk + b.luk) } else atr0
             val hpMax = if (sumarEquipo) (hpMax0 + ef.hp) * (100 + ef.hpPct) / 100 else hpMax0
             val arma = equipo.firstOrNull { it.equipado && it.puesto and 0x02L != 0L }
@@ -638,6 +645,7 @@ data class Luchador(
                     ?.takeIf { it != 0 } ?: ef.elemAtk ?: 0,
                 sinCastigoDeTamano = ef.sinTam,
                 efectos = ef,
+                atributosBase = base ?: atr0, nivelClase = nivelClase,
             )
         }
     }
@@ -947,7 +955,7 @@ object MotorDeCaza {
         clamp(80.0 + m.hit - yo.flee, 5.0, 100.0) / 100.0 * (1 - esquivaPerfecta(yo)) * (1 - yo.bloqueo)
 
     /** La esquiva perfecta de [yo] contra golpes normales: (LUK + 10) por mil (motor del juego). */
-    fun esquivaPerfecta(yo: Luchador): Double = clamp((yo.atributos.luk + 10) / 1000.0, 0.0, 1.0)
+    fun esquivaPerfecta(yo: Luchador): Double = clamp((yo.atributos.luk + 10 + 10 * yo.efectos.fleeP) / 1000.0, 0.0, 1.0)
 
     /**
      * Lo que te quita un golpe normal de [m] que entra: su ATK (al azar entre el mínimo y el máximo − 1), menos tu DEF (en %, hasta 100) y tu
@@ -1037,7 +1045,7 @@ object MotorDeCaza {
         val wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
         val atk = yo.atkStatus + (wMin + wMax) / 2 * tamano + yo.sobreRefinoProm
         val fisico = atk * (100 - m.def.coerceIn(0, 99)) / 100.0 - defensaVitMonstruo(m.vit) + yo.atkRefino
-        val magico = (yo.matkMin + yo.matkMax) / 2.0 * (100 - m.mdef.coerceIn(0, 99)) / 100.0 - (m.int + m.vit / 2)
+        val magico = (yo.matkMin + yo.matkMax) / 2.0 * (100 - yo.efectos.mdefDe(m)) / 100.0 - (m.int + m.vit / 2)
         val elem = t.elemento(elemento, m.elemento, m.elementoNivel) / 100.0
         // Cada vez que pasa por la tabla, sin bajar de 0 (v1.313; motor del juego, `vo`): el Sagrado contra un sagrado 2 a 4 (−25 % a
         // −100 %) da 0 la primera vez y la Gran Cruz no le hace nada. Antes los dos negativos se multiplicaban y salía daño positivo.
@@ -1081,7 +1089,7 @@ object MotorDeCaza {
         val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) * elem *
             AjustesDelJuego.criticoBasicoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico *
             yo.efectos.multFisico(m, yo.aDistancia) * (1 + yo.efectos.critDanoPct / 100.0)
-        val pCrit = clamp((yo.criticoPct - m.luk * 0.2) / 100.0, 0.0, 1.0)
+        val pCrit = clamp((yo.criticoPct + (yo.efectos.critRaza[m.raza] ?: 0) - m.luk * 0.2) / 100.0, 0.0, 1.0)
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %. La esquiva del monstruo es
         // la del motor del juego ([MonstruoInfo.flee]: ×0,8 en casi la mitad; v1.217).
         // Con la Investigación de Armamento, ×(1 + 2 % por nivel) antes del tope (v1.313; motor del juego, `Ga` y `qt`).

@@ -276,12 +276,11 @@ object Demo {
         ParteAutomatica("pase", "Misiones del Pase de Batalla", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
-        // v1.223: encendido, con sus dos filas de opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
+        // v1.223: encendido, con sus opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
         ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 1, "Cómo van"),
-                OpcionesDeParte(listOf("30 min", "1 h", "2 h", "4 h"), 1, "Tope por día")), enTodo = false,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 1, "Cómo van")), enTodo = false,
             ultimo = "Hace 25 min · Arkan: Salgo a Monte Mjolnir 06 (≈ 2,2 piezas por hora).",
-            detalle = "Ahora: Monte Mjolnir (1) · cada uno en su zona: Redingo · Redingo: Sandalias [1] (una cada 27 min) · quedan 45 min de hoy\n" +
+            detalle = "Ahora: Monte Mjolnir (1) · cada uno en su zona: Redingo · Redingo: Sandalias [1] (una cada 27 min) · contando Redingo: VIP +20 % y Goma de mascar +100 %\n" +
                 "Última salida: Depósito de la Fábrica de Juguetes (60 min en el mapa, 70 min desde que salió): cayó Sandalias [1] para " +
                 "KnightSkuner (ya puesta) · encajó Carta Matyr en Sandalias [1] (KnightSkuner) · EXP del grupo: +1,70 M (cazando como antes " +
                 "de salir, ≈ +3,50 M: 1,80 M menos) · zeny: +8.000.", opcionesApagado = true),

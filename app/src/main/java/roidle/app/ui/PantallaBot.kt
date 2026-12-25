@@ -138,7 +138,7 @@ private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav) 
             Texto(t.explicacion, letra(12.5f, 500, c.tinta2, alto = 1.4f),
                 Modifier.fillMaxWidth().background(c.superficieAlta, redondo(12f)).padding(12.dp))
         }
-        // Lo que se elige del interruptor encendido (v1.223: «Farmear el equipo», en grupo o cada uno en su zona, y el tope del día;
+        // Lo que se elige del interruptor encendido (v1.223: «Farmear el equipo», en grupo o cada uno en su zona;
         // v1.226: también apagado, para ver con ellas lo que haría antes de encenderlo).
         if (t.encendida || t.opcionesApagado) t.opciones.forEachIndexed { fila, o ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

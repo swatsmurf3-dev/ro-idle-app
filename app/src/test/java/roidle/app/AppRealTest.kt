@@ -985,16 +985,15 @@ class AppRealTest {
         // v1.226: sus opciones se ven también apagado (para elegirlas viendo la vista previa) y debajo va lo que dejó la última salida.
         assertTrue(ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opcionesApagado)
         FarmeoDeEquipo.ultimoInforme = "Monte Mjolnir (60 min en el mapa): no cayó ninguna de las piezas que buscaba · EXP del grupo: +1,20 M."
-        assertNotNull(ctl.parteAutomatica("farmeo", true))
+        ctl.parteAutomatica("farmeo", true)!!.let { assertTrue(it, "sin límite de tiempo" in it && "el pase y las cartas esperan" in it) }
         assertTrue(Preferencias.farmearEquipo(act) && parte("farmeo"))
         ctl.vista.botApp.partes.first { it.clave == "farmeo" }.detalle.let { assertTrue(it, it.contains("Última salida: Monte Mjolnir (60 min en el mapa)")) }
         FarmeoDeEquipo.ultimoInforme = ""
-        assertEquals(listOf(0, 1), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida }) // en grupo · 1 h
+        assertEquals(listOf(0), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida }) // en grupo; sin tope por día (v1.352)
         assertTrue(ctl.opcionAutomatica("farmeo", 0, 1)!!.contains("Sacerdote"))
         assertTrue(Preferencias.farmeoSolo(act))
-        ctl.opcionAutomatica("farmeo", 1, 2)
-        assertEquals(120, Preferencias.farmeoMinutos(act))
-        assertEquals(listOf(1, 2), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida })
+        assertNull(ctl.opcionAutomatica("farmeo", 1, 2))
+        assertEquals(listOf(1), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida })
         assertTrue(ctl.vista.botApp.todo) // no cuenta para «Todo automático»
         ctl.parteAutomatica("farmeo", false)
         assertFalse(Preferencias.farmearEquipo(act))
