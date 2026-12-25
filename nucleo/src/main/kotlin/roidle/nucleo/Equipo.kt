@@ -18,6 +18,11 @@ data class EnMochila(
      * deja volver a ponérsela hasta repararla con el NPC «Conserto» o con el Consertar Arma de un Ferreiro.
      */
     val danada: Boolean = false,
+    /**
+     * El NPC no la compra (v1.363; juego 1.2.7): trae una runa Legendaria o 4 runas y esa protección está encendida ([Mochila.reglasDeRuna]).
+     * No sale en la lista de venta del servidor.
+     */
+    val protegidaDelNpc: Boolean = false,
 ) {
     val equipado: Boolean get() = puesto != 0L
     /**
@@ -35,18 +40,31 @@ data class EnMochila(
 class Mochila {
     private val porIndice = LinkedHashMap<Int, EnMochila>()
 
+    /** Las protecciones de runas de la lista «Nunca vender» (v1.363). Vienen encendidas; el servidor dice si el jugador las apagó. */
+    private var reglasDeRuna: Set<String> = Runas.PROTECCIONES
+
+    private fun marcar(o: EnMochila): EnMochila = Runas.protegida(o.runas, reglasDeRuna).let { if (it == o.protegidaDelNpc) o else o.copy(protegidaDelNpc = it) }
+
+    /** Las protecciones que dice el servidor; true si cambió alguna. */
+    fun reglasDeRuna(nuevas: Set<String>): Boolean {
+        if (nuevas == reglasDeRuna) return false
+        reglasDeRuna = nuevas
+        porIndice.replaceAll { _, o -> marcar(o) }
+        return true
+    }
+
     fun vaciar() = porIndice.clear()
     fun todo(): List<EnMochila> = porIndice.values.toList()
     fun equipado(): List<EnMochila> = porIndice.values.filter { it.equipado }.sortedBy { Ranura.orden(it.puesto) }
     fun cantidad(itemId: Int): Int = porIndice.values.filter { it.itemId == itemId }.sumOf { it.cantidad }
     fun objeto(indice: Int): EnMochila? = porIndice[indice]
 
-    fun poner(lista: List<EnMochila>) = lista.forEach { porIndice[it.indice] = it }
+    fun poner(lista: List<EnMochila>) = lista.forEach { porIndice[it.indice] = marcar(it) }
 
     fun recogido(indice: Int, itemId: Int, cantidad: Int, tipo: Int, refino: Int, cartas: List<Int> = emptyList(), runas: List<Runa> = emptyList()) {
         val ya = porIndice[indice]
         porIndice[indice] = if (ya != null && ya.itemId == itemId) ya.copy(cantidad = ya.cantidad + cantidad)
-        else EnMochila(indice, itemId, tipo, cantidad, 0, refino, cartas, runas)
+        else marcar(EnMochila(indice, itemId, tipo, cantidad, 0, refino, cartas, runas))
     }
 
 

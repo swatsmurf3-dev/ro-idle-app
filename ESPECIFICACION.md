@@ -14802,3 +14802,45 @@ como en la v307:
   mide) y elegir otra vez al medirse, una sola vez, en los dos tipos de grupo.
 - Quitando cada regla por separado (11 cambios al revés), siempre falla al menos una de las nuevas.
 - El núcleo (1.818) y la caza (58), enteros. Los tiers de las builds no cambian.
+
+## La 1.2.7: las piezas con runas que el NPC ya no compra (v1.363, 25-dic-2026)
+
+Adaptación del 25-dic-2026 (Angel: «Revisa si hay actualización»), con el cliente bajado directo a las 16:47 UTC (2.0.0-20261225115505, wiki
+39932b2c66, motor contenido 289, código e3cd16511e, nota de parche 1.2.7): la copia de la rama `cliente-del-juego` todavía era la de la 1.2.6.
+Hasta la v1.362 las usa el PR #22.
+
+### Qué cambió en el juego (1.2.7)
+
+- **NPC**: el equipo con runa Legendaria o con 4 runas ya no se le vende, salvo que lo apagues en la lista «Nunca vender» de la mochila. Lo
+  vendido se puede recomprar durante 24 horas.
+- **Bot**: «Solo contraataca» (no busca al monstruo, pero responde si lo ataca); en «Solo apoyo», dónde se queda: «Seguir a alguien» o
+  «Quedarse lejos», a hasta 9 casillas.
+- **Codex**: «Reiniciar puntos», por 350 millones de zeny o 100 RO Cash.
+- **Navidad**: Cartas de Papá Noel (una de tres; 25 Campanas por acierto, 3 al día), el Árbol de Lutie y 3 objetos más en la Colección. El
+  Contrato del día paga 275 Campanas (eran 350).
+- El motor calcula lo mismo: solo cambia que la Cajita Noche de Paz es una pieza de colección. En el protocolo, nada de lo que usa la app cambió.
+
+### Qué cambia en la app
+
+- **Las piezas que el NPC no compra**: la app las contaba como venta (su zeny y su peso, para decidir el viaje a la tienda) y el servidor no las
+  ofrece, así que se quedaban en la mochila. Ahora no cuentan, y la que nadie usa va al almacén, como lo demás que el NPC no compra
+  (`EnMochila.protegidaDelNpc`, `Registro.motivoParaGuardar`). Si apagas la protección en el juego, se venden como antes: la app lee las
+  reglas en ZC_RAGIDLE_TRAVAS (4033, `Runas.proteccionesDe`). Hasta que llegan, valen las dos, que es como vienen.
+- **«Solo contraataca» se queda como lo marcaste**: la app cambia la lista de monstruos ignorados, y al sacar uno lo quita también de esa
+  lista, como el menú del juego (`EditarConfig.evitar`).
+- Los datos del motor 289 y la traducción nueva. Los tiers de las builds no cambian.
+- Lo que el Contrato del día paga ya se leía del servidor, y la Colección compra sola los 3 objetos nuevos con las Campanas que sobran.
+
+### Lo que queda para Angel (propuestas)
+
+- El Árbol de Lutie: con 1 regalo entregado, 300 Campanas si el servidor lo llena, y 2 Galletas de jengibre en cada una de sus 4 etapas. Pide
+  regalos, que salen del Taller (PR #27).
+- Las Cartas de Papá Noel: hasta 75 Campanas al día.
+- «Quedarse lejos» para quien solo apoya.
+- Reiniciar los puntos del Codex no lo hace la app: cuesta 350 millones.
+
+### Comprobado
+
+- `LoDeLa127V363Test` (núcleo, 3) y `RunasQueElNpcNoCompraV363Test` (caza, 2).
+- El núcleo (1.821 pruebas) y la caza (60), enteros. «Ver en vivo» con la página nueva del juego (`probar.js basico`): bien, con 0 conexiones
+  de verdad.
