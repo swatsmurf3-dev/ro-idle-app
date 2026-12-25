@@ -8,12 +8,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.356: «Ver en vivo» (v1.348) no vuelve a entrar al mapa con el personaje en la fila de la Plaza de EXP o con su turno. La reentrada
+ * v1.361: «Ver en vivo» (v1.348) no vuelve a entrar al mapa con el personaje en la fila de la Plaza de EXP o con su turno. La reentrada
  * pasa por lo que hace la sesión al cortarse una conexión, que borra la fila y el turno, y su guarda solo miraba la visita a la plaza, que
  * en la fila ya cuenta como terminada. Con el turno, la app ya no iba a la plaza (se le pasaban los 60 s); con la fila, dejaba de
  * esperar su entrada y la daba por libre (para la Torre, para el grupo, para otra visita).
  */
-class LaPlazaEnVivoV356Test {
+class LaPlazaEnVivoV361Test {
     private val red = RedFalsa()
     private val eventos = ArrayList<Evento>()
     private val sesion = Sesion(red, TablaDeTamanos.delRecurso()) { eventos += it }

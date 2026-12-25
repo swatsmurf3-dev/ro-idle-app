@@ -1,6 +1,8 @@
 package roidle.nucleo
 
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.exp
+import kotlin.math.ln
 
 /**
  * El arma de la build que solo cae de monstruos, para el que pega (v1.349). La que se vende la elige y la compra el Director con el cálculo de
@@ -18,6 +20,12 @@ object ArmaQueCae {
     const val MAPAS = 6
     /** Lo más que cuenta un mapa en la media: uno donde el arma de ahora casi no pega no decide por los demás. */
     const val TOPE_POR_MAPA = 50.0
+    /** Lo que tiene que rendir de más un arma de la mochila en el mapa de ahora para ponérsela solo por ese mapa (v1.356; [deMedia]). */
+    const val MUCHO_AQUI = 10.0
+    /** Lo que tiene que rendir de más de media en los mapas de su nivel, si no rinde [MUCHO_AQUI] en el de ahora (v1.356). */
+    const val ALGO_DE_MEDIA = 1.0
+    /** Un mapa que da menos de esto (% de lo que da el mejor) no cuenta en la media (v1.356): no hiere a casi nadie, y ahí toda arma da lo mismo. */
+    const val CASI_NADA = 5.0
     /** Con lo mismo puesto se vuelve a medir cada media hora (el motor aprende de lo medido cazando). */
     private const val VIGENCIA_MS = 30 * 60_000L
 
@@ -54,6 +62,41 @@ object ArmaQueCae {
         Municion.laDelMapa(yo, puesto, mochila, mapa, datos, evitar, zeny)?.let { t -> Proyeccion.conMunicion(yo, puesto, t, datos) to t.id } ?: (yo to 0)
 
     /**
+     * Lo que rinde [l], con [puesto], en cada mapa de su nivel, con la munición que la app le pondría en cada uno (v1.356): con la que lleva en el
+     * suyo (de fuego, contra monstruos de fuego) el arco de ahora no pegaba nada y cualquier otro parecía mucho mejor.
+     */
+    fun enSusMapas(l: Luchador, puesto: List<EnMochila>, mochila: List<EnMochila>, datos: DatosDelJuego, habilidades: List<HabilidadOfensiva>?, spMax: Int,
+                   pocion: Pocion, evitar: Set<Int>, zeny: Long?): Map<String, Rendimiento> = MotorDeCaza.aparte {
+        BuildsQueVanJuntas.mapasDelNivel(l.nivel, datos).mapNotNull { m ->
+            MotorDeCaza.rendimiento(m, conSuMunicion(l, puesto, mochila, m, datos, evitar, zeny).first, datos, null, evitar, pocion, 1.0, null, habilidades, spMax)
+                ?.takeIf { it.expHora > 0 }?.let { m to it }
+        }.toMap()
+    }
+
+    /** Los [MAPAS] de [r] que más EXP por hora dan, sin los mortales si hay otros (y sin los que dan [CASI_NADA], que no son otros donde cazar). */
+    private fun mejores(r: Map<String, Rendimiento>): List<String> {
+        val minimo = (r.values.maxOfOrNull { it.expHora } ?: return emptyList()) * CASI_NADA / 100
+        return r.entries.filter { it.value.expHora >= minimo }.let { l -> l.filter { it.value.riesgo != Riesgo.MORTAL }.ifEmpty { l } }
+            .sortedByDescending { it.value.expHora }.take(MAPAS).map { it.key }
+    }
+
+    /**
+     * Cuánta EXP por hora más (%) da [b] que [a] de media en los mapas de su nivel ([enSusMapas]): los que más dan con una y con la otra (v1.356). Es
+     * la media de las proporciones, cada mapa cuenta hasta [TOPE_POR_MAPA] a los dos lados y donde una queda con más riesgo no gana: mirado desde la
+     * otra sale lo mismo con el signo cambiado, y así dos armas no se quitan el lugar una a la otra. null si no hay dónde medir.
+     */
+    fun deMedia(a: Map<String, Rendimiento>, b: Map<String, Rendimiento>): Double? {
+        val tope = ln(1 + TOPE_POR_MAPA / 100)
+        val l = (mejores(a) + mejores(b)).distinct().map { m ->
+            val x = a[m]; val y = b[m]
+            if (x == null || y == null) if (y == null) -tope else tope
+            else ln(y.expHora / x.expHora).coerceIn(-tope, tope).let { p ->
+                if (y.riesgo.orden > x.riesgo.orden) minOf(p, 0.0) else if (y.riesgo.orden < x.riesgo.orden) maxOf(p, 0.0) else p }
+        }
+        return if (l.isEmpty()) null else (exp(l.average()) - 1) * 100
+    }
+
+    /**
      * El arma de la build de este personaje que cae de monstruos comunes, que no tiene y que más le sube la EXP por hora; null si ninguna
      * llega a [MEJORA_MINIMA]. Solo de su mismo tipo (la de otro tipo cambia las habilidades) y si la puesta no tiene cartas (esa no se
      * cambia sola). La que se vende en Prontera no se busca: se compra.
@@ -75,11 +118,9 @@ object ArmaQueCae {
         val bebe = pocion ?: Pociones.de(emptyList(), datos)
         fun rinde(mapa: String, l: Luchador) = MotorDeCaza.rendimiento(mapa, l, datos, null, evitar, bebe, 1.0, null, habilidades, spMax)
         return MotorDeCaza.aparte {
-            // Lo de ahora, con la munición que la app le pone en cada mapa: con la que lleva en el suyo (de fuego, contra monstruos de fuego) el arco
-            // de ahora no pegaba nada y cualquier otro parecía mucho mejor.
-            val ahora = BuildsQueVanJuntas.mapasDelNivel(yo.nivel, datos).mapNotNull { m ->
-                rinde(m, conSuMunicion(yo, mochila, mochila, m, datos, evitar, zeny).first)?.takeIf { it.expHora > 0 }?.let { m to it }
-            }.let { l -> l.filter { it.second.riesgo != Riesgo.MORTAL }.ifEmpty { l } }.sortedByDescending { it.second.expHora }.take(MAPAS)
+            // Lo de ahora, con la munición que la app le pone en cada mapa.
+            val conLoSuyo = enSusMapas(yo, mochila, mochila, datos, habilidades, spMax, bebe, evitar, zeny)
+            val ahora = mejores(conLoSuyo).map { it to conLoSuyo.getValue(it) }
             if (ahora.isEmpty()) return@aparte null
             candidatas.mapNotNull { o ->
                 val refino = refinoSeguro(o.equipo!!, o.id, datos)

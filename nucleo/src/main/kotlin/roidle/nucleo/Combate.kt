@@ -1075,6 +1075,19 @@ object MotorDeCaza {
         return flagelo + feras
     }
 
+    /**
+     * ¿Hiere [yo] a [m]? (v1.356) Con el golpe normal (el elemento de su arma o de la flecha puesta) o con alguna de [habilidades] que pueda usar. Al
+     * que no hiere, el bot del juego no lo ataca («Este monstro é imune ao ataque que você tem agora. O Bot procura outro alvo»; con arco, «Nenhuma
+     * flecha da mochila fere este monstro. O Bot procura outro alvo»): la Flecha sagrada contra uno Sagrado, la de fuego contra uno de Fuego.
+     */
+    fun hiere(yo: Luchador, m: MonstruoInfo, habilidades: List<HabilidadOfensiva>?, spMax: Int, t: TablasDeCombate): Boolean {
+        if (t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) > 0) return true
+        if (habilidades.isNullOrEmpty()) return false
+        val p = pelea(yo, m, t, 1.0, 100) { 0 }
+        val sp = yo.spCon(spMax).let { if (yo.spMaxPct != 0) it * (100 + yo.spMaxPct) / 100 else it }
+        return p.danoPorGolpe > 0 || habilidades.any { h -> EstrategiaDeHabilidades.utilizable(yo, h, sp) && EstrategiaDeHabilidades.pelea(yo, p, h, t).first.isFinite() }
+    }
+
     fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
         val tamano = castigoDeTamano(yo, m, t)
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
@@ -1147,7 +1160,7 @@ object MotorDeCaza {
     private data class Pedido(val mapa: String, val yo: Luchador, val datos: DatosDelJuego, val evitar: Set<Int>, val pocion: Pocion, val calibracion: Double,
                               val objetoId: Int?, val habilidades: List<HabilidadOfensiva>?, val spMax: Int, val corregir: Boolean, val viajes: Viajes?,
                               val catalogo: Catalogo?, val correccion: MemoriaDeMapas?, val versionCorreccion: Int, val vende: ((Int) -> Boolean)?,
-                              val versionVenta: Int, val jugadores: Int?, val drops: Int)
+                              val versionVenta: Int, val jugadores: Int?, val drops: Int, val saltarInmunes: Boolean)
 
     /** Cuánto vale un cálculo guardado (con el reloj que no salta si cambia la hora del teléfono). */
     private const val VIGENCIA_NS = 60_000_000_000L
@@ -1216,15 +1229,17 @@ object MotorDeCaza {
         habilidades: List<HabilidadOfensiva>? = null, spMax: Int = 0,
         corregir: Boolean = true,
         viajesPropios: Viajes? = viajes,
+        /** Saltarse, como el bot, a los que no puede herir (v1.356, [hiere]). false: el grupo ([CazaEnGrupo]), que mira si los hiere otro. */
+        saltarInmunes: Boolean = true,
     ): Rendimiento? {
         val mem = correccion
         val pedido = Pedido(mapa, yo, datos, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, catalogo,
-            mem, mem?.version ?: 0, seVende, versionVenta?.invoke() ?: 0, jugadoresDe?.invoke(mapa), DropsDelServidor.version)
+            mem, mem?.version ?: 0, seVende, versionVenta?.invoke() ?: 0, jugadoresDe?.invoke(mapa), DropsDelServidor.version, saltarInmunes)
         val ahora = System.nanoTime()
         synchronized(guardados) { guardados[pedido]?.takeIf { ahora - it.first < VIGENCIA_NS }?.let { aciertosGuardados++; return it.second } }
         val local = apartado.get()
         if (local != null && local.containsKey(pedido)) { synchronized(guardados) { aciertosGuardados++ }; return local[pedido] }
-        val r = calcular(mapa, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios)
+        val r = calcular(mapa, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, saltarInmunes)
         if (local != null) { local[pedido] = r; synchronized(guardados) { calculados++ } }
         else synchronized(guardados) { calculados++; guardados[pedido] = ahora to r }
         return r
@@ -1242,6 +1257,9 @@ object MotorDeCaza {
          * peso de la principal y calculaba su regeneración y sus pociones con una mochila que no era la suya.
          */
         viajesPropios: Viajes? = viajes,
+        saltarInmunes: Boolean = true,
+        /** Los que se saltó por no poder herirlos (para la nota); ya van en [evitar]. */
+        inmunes: List<MonstruoInfo> = emptyList(),
     ): Rendimiento? {
         val t = datos.combate ?: return null
         val info = datos.mapas[mapa] ?: return null
@@ -1250,6 +1268,15 @@ object MotorDeCaza {
         if (spawn.isEmpty()) return null
         val objetivos = spawn.filter { it.first.id !in evitar }
         if (objetivos.isEmpty()) return null
+        // El bot no se queda con uno al que no hiere: busca otro (v1.356, [hiere]). El agresivo le pega igual, como los que ignora ([Ignorados.pila]).
+        // Antes la pelea con él no terminaba nunca y contaba como las demás: el mapa entero salía en 0,1 monstruos por hora con cualquier arma, y lo
+        // único que cambiaba la cuenta era la velocidad de ataque (GrinSluner cambió el Arco del Edén III, ATQ 140, por un Arco +5, ATQ 15, con un 2 %
+        // de velocidad en una runa). Si no hiere a ninguno, sigue la cuenta de antes: casi nada.
+        if (saltarInmunes && habilidades != null) {
+            val nada = objetivos.filter { !hiere(yo, it.first, habilidades, spMax, t) }.map { it.first }
+            if (nada.isNotEmpty() && nada.size < objetivos.size)
+                return calcular(mapa, yo, datos, catalogo, evitar + nada.map { it.id }, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, false, nada)
+        }
 
         // EXP: la de la wiki escalada a lo que dice el catálogo del servidor para ese mapa.
         val mc = catalogo?.mapa(mapa)
@@ -1473,6 +1500,8 @@ object MotorDeCaza {
             peleasNotas.filter { it.danoRecibido >= yo.hpMax * 0.45 }.sortedByDescending { it.danoRecibido }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
                 notas += "Pegan fuerte: " + l.joinToString(", ") { "${it.monstruo.nombre} (~${it.danoRecibido.toInt()} HP por pelea)" } + "."
             }
+            // Los que no puede herir con lo que lleva (v1.356): el bot no los ataca.
+            if (inmunes.isNotEmpty()) notas += "No le haces daño a ${Ignorados.nombres(inmunes)} con lo que llevas: el bot busca otro."
             // Los que ignora y te atacan igual (v1.271): cuántos se te juntan, lo que te quitan todo el rato y la peor pelea con ellos encima.
             val agresivosEvitados = spawn.filter { it.first.id in evitar && it.first.agresivo && it.first.ataca }.map { it.first }
             if (agresivosEvitados.isNotEmpty() && !pilaNota.vacia) {

@@ -4,12 +4,12 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * v1.356 (la revisión de errores, lo nuevo de `main`): desde la v1.354, los bonos de una pieza cuyo efecto depende del refino, la clase o los
+ * v1.361 (la revisión de errores, lo nuevo de `main`): desde la v1.354, los bonos de una pieza cuyo efecto depende del refino, la clase o los
  * atributos salen de sus efectos ([Conjuntos.bonos], también con [DatosDelJuego.Objeto.bonusDe] en los cambios de pieza), con las claves de
  * los efectos. Tres no tenían su nombre en español ([EquipoDeBuild.nombreDeBono]) y salían como la clave: «critDano% +15» (la Carta Mafioso),
  * «atk% +5» y «posConjuracao% -10». Van como en las runas, que los dicen como el juego en español ([Runas.texto]).
  */
-class NombresDeBonosV356Test {
+class NombresDeBonosV361Test {
     @Test fun `todos los bonos que arma un efecto tienen su nombre en espanol`() {
         val todo = Efectos(atributos = Atributos(1, 1, 1, 1, 1, 1), atk = 1, matk = 1, atkPct = 1, matkPct = 1, hp = 1, hpPct = 1, sp = 1,
             spPct = 1, def = 1, mdef = 1, hit = 1, flee = 1, crit = 1.0, aspdPct = 1, aspd = 1, castPct = 1, delayPct = 1, spUsoPct = 1,

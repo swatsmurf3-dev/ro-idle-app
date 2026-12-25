@@ -363,6 +363,30 @@ object EleccionDeMapa {
     /** Muertes por hora por encima de las que un mapa no se elige (y tras morir dos veces en él, se cambia: [MemoriaDeMapas.peligroso]). */
     const val TOPE_MUERTES = 0.02
 
+    /** Lo que se queda como mínimo en un mapa antes de cambiarlo por otro que rinde más: cada viaje corta la caza y las cuentas varían un poco. */
+    const val ENTRE_CAMBIOS_MS = 30 * 60_000L
+    /** Y si el otro rinde [MUCHO_MAS] veces lo de este (v1.357). */
+    const val ENTRE_CAMBIOS_SI_MUCHO_MAS_MS = 10 * 60_000L
+    const val MUCHO_MAS = 1.5
+
+    /**
+     * Lo que tiene que llevar en [actual] para cambiarlo por el que eligió [d] (v1.357): media hora o, si el otro rinde mucho más ([MUCHO_MAS]) o en este
+     * ya no conviene cazar (no está entre las opciones), 10 min. Antes, siempre media hora: el grupo de GrinSluner la pasó entera en la Mazmorra de gremio
+     * subterránea, con el Monasterio maldito (3) dándole más del doble.
+     */
+    fun espera(d: Decision, actual: String?): Long {
+        val otro = d.opciones.firstOrNull { it.mapa == d.mapa } ?: return ENTRE_CAMBIOS_MS
+        val aqui = d.opciones.firstOrNull { it.mapa == actual }
+        return if (aqui == null || otro.esperado >= aqui.esperado * MUCHO_MAS) ENTRE_CAMBIOS_SI_MUCHO_MAS_MS else ENTRE_CAMBIOS_MS
+    }
+
+    /**
+     * Las [n] mejores de [ordenadas] y la del mapa de [actual] aunque no llegue a ellas (v1.357): sin ella no se sabe cuánto se gana al cambiar, y se
+     * cambiaba también por menos del margen.
+     */
+    fun <T> conLaDeAhora(ordenadas: List<T>, actual: String?, n: Int = 12, mapa: (T) -> String): List<T> =
+        ordenadas.take(n) + ordenadas.drop(n).filter { mapa(it) == actual }
+
     /**
      * [nombre]: cómo se llama cada mapa en la razón (v1.330: el autopiloto pasa el nombre del juego; antes la razón decía el código,
      * «pruebo prt_fild08», y así salía en la propuesta «Cambiar de mapa» y en el Registro).

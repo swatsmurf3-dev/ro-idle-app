@@ -802,7 +802,12 @@ class MainActivity : ComponentActivity() {
         k.poner(cm, k.numeroEntrada(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2, 30); Preferencias.guardarAutopiloto(this) })
         k.poner(lim, cr, 0, peso = 1f); k.poner(lim, ct, 0, peso = 1f); k.poner(lim, cm, 0, peso = 1f)
         k.poner(pm, lim)
-        porQue(pm, "limites", "La reserva de zeny no se toca al comprar ni al refinar: por cuenta vale la mayor entre ésta y el 25 % de su saldo. Una compra de equipo que no es de la build se hace sola si se paga en menos de esas horas de caza y mejora al menos ese %.")
+        // v1.356 (Angel: «no sé cómo configurar ese cálculo y puse eso»): para qué son y con qué quedarse, a la vista.
+        k.poner(pm, k.texto("Son para lo que compra, no para lo que ya está en la mochila. Si no sabes qué poner, deja 50, 10 y 5.", Hud.TENUE, 12.5f))
+        porQue(pm, "limites", "Reserva: el zeny que no toca al comprar ni al refinar, en miles; por cuenta vale la mayor entre ésta y el 25 % de su saldo.\n\n" +
+            "Se paga en máx. y mejora mín.: un arma se compra sola si se paga en menos de esas horas de caza y le sube al menos ese % de EXP por hora (a quien " +
+            "no sigue una build, también lo demás del equipo). Con un % muy bajo compra por mejoras que casi no se notan.\n\n" +
+            "Lo demás de su build lo compra cuando le alcanza sin tocar la reserva. Lo que ya tiene en la mochila se lo pone gratis, sin mirar estos números.")
         k.poner(pm, k.botonLinea(if (Autopiloto.calculando) "Calculando…" else "Recalcular ahora", alto = 44) {
             if (!Caza.recalcularAutopiloto()) Autopiloto.calcular()
             repintar()

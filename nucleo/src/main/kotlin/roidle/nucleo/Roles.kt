@@ -329,6 +329,26 @@ object DecisorDeRoles {
 }
 
 /**
+ * Con qué papel se valora el equipo de un personaje (v1.358; [PesosDeRunas.medir], [EquipoDelMapa.elegir]): si recibe los golpes (la DEF, la
+ * esquiva y los HP le valen enteros; a los demás, la cuarta parte) y entre cuántos matan (la EXP que le sube lo demás es su parte de la del
+ * grupo). La misma regla para todos los grupos: hasta la v1.357 solo la usaba el del autopiloto, y en los que lleva otra de tus cuentas un
+ * Cazador y su Sacerdote se valoraban como si cada uno recibiera los golpes (Angel: «Pero grin es arquero, no tanke»).
+ */
+data class PapelParaElEquipo(val recibeGolpes: Boolean, val atacantes: Int) {
+    companion object {
+        /** Quien caza solo: recibe los golpes y mata solo. */
+        val SOLO = PapelParaElEquipo(recibeGolpes = true, atacantes = 1)
+
+        /**
+         * [quien] en su grupo, con el papel de cada uno ([DecisorDeRoles.asignar]): recibe los golpes solo el tanque, y matan los que no son solo
+         * apoyo. [faltan]: los que también matan y no están en [roles] (el líder que juegas a mano, uno que se está reconectando).
+         */
+        fun enGrupo(quien: String, roles: Map<String, DecisorDeRoles.Asignacion>, faltan: Int = 0) =
+            PapelParaElEquipo(roles[quien]?.rol == Rol.TANQUE, (roles.values.count { it.rol != Rol.APOYO } + faltan).coerceAtLeast(1))
+    }
+}
+
+/**
  * La mejor habilidad contra cada monstruo del mapa (la lista «por monstruo» del bot): para cada uno,
  * cuánto tarda con golpe normal y con cada habilidad (elemento, lanzamiento, aciertos), y se reparte el
  * SP que regeneras a los monstruos donde más tiempo ahorra cada punto de SP. Los que caen en 1–2 golpes

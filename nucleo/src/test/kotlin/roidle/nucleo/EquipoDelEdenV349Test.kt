@@ -86,22 +86,29 @@ class EquipoDelEdenV349Test {
 
     // --- El arma que cae ---
 
+    /** El mismo, con el Arco del Edén II: contra el III, el de Arquero orco no llega al 5 % (v1.356). */
+    private val conEden2 = cazador.map { if (it.itemId == 18106) it.copy(itemId = 1748) else it }
+
     @Test fun `el que pega busca el arma de su build que cae si el motor dice que rinde mas`() {
-        val m = assertNotNull(ArmaQueCae.buscar(luchador(cazador), "Hunter", bCazador, cazador, d, habilidades, 671, pocion, zeny = zenyCazador))
+        val m = assertNotNull(ArmaQueCae.buscar(luchador(conEden2), "Hunter", bCazador, conEden2, d, habilidades, 671, pocion, zeny = zenyCazador))
         assertEquals(1734, m.itemId)
         assertEquals(1753, m.municion)
         assertEquals(4, m.refino)
         assertTrue(m.mejoraPct in ArmaQueCae.MEJORA_MINIMA..ArmaQueCae.TOPE_POR_MAPA, "$m")
         ArmaQueCae.olvidar()
-        val pieza = PlanDeFarmeo.piezas(integrante(), d).single { it.itemId == 1734 }
-        assertTrue("Flecha de acero" in pieza.razon && "Arco del Edén III (puesta)" in pieza.razon, pieza.razon)
+        val pieza = PlanDeFarmeo.piezas(integrante(conEden2), d).single { it.itemId == 1734 }
+        assertTrue("Flecha de acero" in pieza.razon && "Arco del Edén II (puesta)" in pieza.razon, pieza.razon)
+        ArmaQueCae.olvidar()
+        // Con el Arco del Edén III no lo busca (v1.356): lo que le ganaba salía de los mapas con un monstruo al que no hiere, donde la cuenta se paraba
+        // con él ([MotorDeCaza.hiere]) y cualquier arco parecía mejor.
+        assertNull(ArmaQueCae.buscar(luchador(cazador), "Hunter", bCazador, cazador, d, habilidades, 671, pocion, zeny = zenyCazador))
         ArmaQueCae.olvidar()
     }
 
     @Test fun `no busca el arma si ya la tiene o si solo apoya`() {
-        assertNull(ArmaQueCae.buscar(luchador(cazador), "Hunter", bCazador, cazador + p(1734, 0), d, habilidades, 671, pocion, zeny = zenyCazador))
+        assertNull(ArmaQueCae.buscar(luchador(conEden2), "Hunter", bCazador, conEden2 + p(1734, 0), d, habilidades, 671, pocion, zeny = zenyCazador))
         ArmaQueCae.olvidar()
-        assertTrue(PlanDeFarmeo.piezas(integrante(apoyo = true), d).none { it.itemId == 1734 })
+        assertTrue(PlanDeFarmeo.piezas(integrante(conEden2, apoyo = true), d).none { it.itemId == 1734 })
         ArmaQueCae.olvidar()
     }
 

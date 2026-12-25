@@ -251,7 +251,7 @@ object Demo {
     // Desde la v1.204 el mapa y las pociones van con el modo de arriba, no con un interruptor más (era el mismo control repetido).
     val partes = listOf(
         ParteAutomatica("equipo", "Comprar y refinar equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_EQUIPO,
-            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), 0, "Qué compra y farmea"),
+            opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), 0, "Qué se pone, compra y farmea"),
                 OpcionesDeParte(listOf("El arma primero", "Todo por igual"), 0, "Refino arriesgado (arriba del nivel seguro)")),
             ultimo = "Hace 8 min · Arkan: Voy a refinar Mandoble +7 → +8 con Oridecon (sobran 41.000 z de la reserva)."),
         ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", true, roidle.app.LoQueHaceLaApp.EXPLICA_ARMAZEM,

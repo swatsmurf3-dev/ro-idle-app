@@ -138,7 +138,7 @@ data class EstadoBot(
             "controle-manual" -> "Control manual"
             "descansando", "sentado" -> "Descansando"
             "morto" -> "Murió"
-            // Los que faltaban de la tabla de estados del cliente (v1.356), como los dice el juego en español (su catálogo): antes salía el
+            // Los que faltaban de la tabla de estados del cliente (v1.361), como los dice el juego en español (su catálogo): antes salía el
             // código en portugués («Indo ao armazem», «Suspenso manual»).
             "suspenso-manual" -> "Pausado por el control manual"
             "falha-operacional" -> "Falla operativa"

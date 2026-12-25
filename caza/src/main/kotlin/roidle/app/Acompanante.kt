@@ -215,6 +215,10 @@ class Acompanante(val ranura: Int) {
         return roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi)
     }
 
+    /** [yo] cazando en [mapa], uno que no es el de ahora, con la munición que la app le pondría ahí (v1.357; como [Registro.enElMapa]). */
+    fun enElMapa(yo: roidle.nucleo.Luchador, mapa: String, datos: roidle.nucleo.DatosDelJuego, ignorar: Set<Int> = emptySet()): roidle.nucleo.Luchador =
+        roidle.nucleo.ArmaQueCae.conSuMunicion(yo, mochila, mochila, mapa, datos, ignorar, parametro("Zeny")).first
+
     /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad); no se guarda. */
     fun rendimientoCon(l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? =
         simular(mapa.ifBlank { return null }, l, datos, Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) })

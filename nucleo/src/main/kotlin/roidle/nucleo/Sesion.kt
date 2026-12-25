@@ -2205,7 +2205,7 @@ class Sesion(
     /** Lo que la sesión tiene a medias y una reentrada cortaría (v1.348); null si se puede reentrar ya. */
     private fun noReentrarPor(): String? = when {
         pracaActiva?.terminado == false -> "está en una Plaza"
-        // La fila y el turno de la Plaza de EXP (v1.356): en la fila la visita ya cuenta como terminada, y la reentrada pasa por [falla],
+        // La fila y el turno de la Plaza de EXP (v1.361): en la fila la visita ya cuenta como terminada, y la reentrada pasa por [falla],
         // que borra los dos. Con el turno ya no iba a la plaza (se le pasaban los 60 s); con la fila, la daba por libre.
         turnoDePraca != null -> "tiene su turno en la Plaza de EXP"
         filaDePraca != null -> "está en la fila de la Plaza de EXP"

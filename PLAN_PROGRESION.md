@@ -599,13 +599,13 @@ Con el próximo diagnóstico confirmar:
       - los tiers, otra vez con «Ataque Generalizado» solo con escopeta.
       *Comprobar:* `ElCanalDeLaPrincipalV347Test`, `LoForjadoSinCartasV347Test`, `LaCopiaDelArmaV347Test`; en el registro, «me cambio al N
       (el grupo viene conmigo)». Detalle en `ESPECIFICACION.md`, sección v1.347.
-    - ✓ v1.356 · *«Ver en vivo», el protocolo y lo nuevo de `main`* (la corrida de las 06:26 del 25-dic):
+    - ✓ v1.361 · *«Ver en vivo», el protocolo y lo nuevo de `main`* (la corrida de las 06:26 del 25-dic):
       - «Ver en vivo» espera con el personaje en la fila de la Plaza de EXP o con su turno, en vez de borrárselos al volver a entrar;
       - los 12 estados del bot que salían en portugués («Indo ao armazem») van como los dice el juego en español;
       - los bonos de las piezas con guion (v1.354) dicen en español el daño crítico, el ATQ % y el retraso tras el lanzamiento.
-      *Comprobar:* `LaPlazaEnVivoV356Test`, `ElEstadoDelBotV356Test`, `NombresDeBonosV356Test`; con la fila de la Plaza, «Ver en
+      *Comprobar:* `LaPlazaEnVivoV361Test`, `ElEstadoDelBotV361Test`, `NombresDeBonosV361Test`; con la fila de la Plaza, «Ver en
       vivo» dice «… está en la fila de la Plaza de EXP: el juego en vivo empieza apenas termine». Detalle en `ESPECIFICACION.md`, sección
-      v1.356.
+      v1.361.
 
 ---
 
@@ -896,6 +896,32 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Queda por mirar: la EXP por hora calculada del grupo sale bastante más baja que la real (1,24 M contra 2,25 M).
 
   Detalle en `ESPECIFICACION.md`, sección v1.355.
+- ✓ v1.356 · **La pieza que ya cayó, «Solo la build» y el arco equivocado** (pedidos del 25-dic):
+  - «el manto de vali ya le cayó a GrinSluner desde hace rato y siguen cazando buscando ese item»: qué buscar se elegía solo cada 15 minutos; ahora, en cuanto la pieza le cae a su
+    dueño, en el grupo del autopiloto y en los que llevan lo suyo.
+  - «se siguen poniendo y cambiando equipamiento apesar de tener seleccionado solo build»: la opción manda también en lo que se pone, y lo que la app quita no vuelve en 24 horas.
+  - «Se acaba de equipar esto..» (un Arco +5 en lugar del Arco del Edén III): el cálculo ya no cuenta a los monstruos que no puede herir, y un arma se cambia por lo que rinde en sus
+    mapas, no solo en el de ahora.
+  - Los tres números de Límites, explicados en su pantalla.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.356.
+- ✓ v1.357 · **Lo que cuesta buscar una pieza y el mapa con su flecha** (pedido del 25-dic: «Solo para que veas desde hace cuánto tiempo sigue farmeandonel mismo equipo y cuánto
+  tardo el otro grupo en cambiar de mapa»):
+  - se busca solo lo que mejora de verdad (la segunda Correa de Matyr de Draus no) y si lo que mejora devuelve en 150 horas de caza la EXP que cuesta buscarlo. No es un límite de tiempo;
+  - cada mapa se mide con la flecha que la app le pondría ahí, y no con la que lleva puesta;
+  - se cambia de mapa a los 10 minutos si el otro rinde al menos un 50 % más (antes, siempre media hora);
+  - el informe de la salida cuenta solo a los de su grupo.
+  - La cuenta del riesgo no mira a los MVP que viven en el mapa (en el Lago del abismo (F3), Detardeurus los mató a los dos en 90 segundos con el mapa en «seguro»). Decidido por Angel el 25-dic: «No
+    quiero que huya de los mvp». Se queda así.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.357.
+- ✓ v1.358 · **Cada uno con su papel al valorar su equipo** (pedido del 25-dic: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build"»;
+  «Pero grin es arquero, no tanke»): en los grupos que lleva otra de tus cuentas, las piezas se valoraban como si cada uno recibiera los golpes, y a GrinSluner le pesaba más una DEF +3 que
+  la Dactilera. Ahora cuenta el papel de cada uno, y lo que se elige al conectar se vuelve a elegir en cuanto se mide lo que vale cada pieza.
+  - Para decidir (Angel): en un grupo sin tanque la app no cuenta lo que cura el Sacerdote, y los mapas le parecen más peligrosos de lo que son. Contarlo llevaría a GrinSluner y MordeSlime a
+    mapas más difíciles, con más EXP: el Monasterio maldito (3), unos 6 millones por hora entre los dos, contra 2,7 a 4,5 del mejor que hoy aguantan según la cuenta.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.358.
 
 ---
 

@@ -214,8 +214,8 @@ object BuildsQueVanJuntas {
     /**
      * La munición que lleva [a] en [mapa] (v1.300). Con arco, armas de fuego o lanzagranadas, de las que vende la tienda de munición de la app
      * ([Municion.tienda]; las baratas, como [Municion.elegir]): las [MUNICIONES_PROBADAS] que más hieren a sus monstruos y la neutra que más
-     * hiere, y de ellas la que mejor caza ahí (cazando sola). No solo la que más hiere en promedio: si a un monstruo del mapa no le hace nada
-     * (fuego contra fuego), el cálculo de la caza se para con él. Sin tienda, la primera de su familia. Null si su arma no usa munición.
+     * hiere, y de ellas la que mejor caza ahí (cazando sola). No solo la que más hiere en promedio: al que no le hace nada (fuego contra fuego), el
+     * bot lo deja y busca otro ([MotorDeCaza.hiere]). Sin tienda, la primera de su familia. Null si su arma no usa munición.
      */
     fun municionPara(a: Armado, mapa: String, d: DatosDelJuego): Int? {
         val tipo = a.yo.armaTipo

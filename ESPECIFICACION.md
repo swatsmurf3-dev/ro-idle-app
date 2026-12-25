@@ -15892,7 +15892,233 @@ Angel: «Revisa el reporte a ver si todo está bien ahora», con el informe de l
 - `LoDelDiaV355Test` (3 pruebas, en la caza): el día durante una salida del equipo, el objetivo de quien juega en otro grupo y qué cuenta como misión del pase.
 - El núcleo (1.785), la caza (39) y la app (155), enteros. Los tiers de las builds no cambian.
 
-## La revisión de errores: «Ver en vivo», el protocolo y lo nuevo de `main` (v1.356, 25-dic-2026)
+## La pieza que ya cayó, «Solo la build» y el arco equivocado (v1.356, 25-dic-2026)
+
+Tres quejas de Angel con la v307, de la misma noche:
+
+- «el manto de vali ya le cayó a GrinSluner desde hace rato y siguen cazando buscando ese item»;
+- «También se siguen poniendo y cambiando equipamiento apesar de tener seleccionado solo build»;
+- «Se acaba de equipar esto..»: GrinSluner (Cazador 93) con un Arco +5 (ATQ 15) en lugar del Arco del Edén III (ATQ 140).
+
+Y una duda, con la pantalla Límites en 2, 10 y 2: «Realmente no se cómo configurar ese cálculo y puse eso».
+
+### 1. La pieza que ya cayó
+
+El registro lo confirma: a la 1:10:51 GrinSluner se puso el Manto de Vali y a la 1:13:14 se puso el segundo, uno mejor, mientras la pantalla seguía en «Equipo: busca Manto de
+Vali para GrinSluner».
+
+- **Qué pasaba.** Qué buscar se elegía solo cada 15 minutos (o al subir de nivel). Entre una elección y otra nadie miraba si la pieza ya había caído, así que el grupo podía pasar hasta
+  15 minutos cazando por algo que ya tenía. Le pasaba a los dos: a quien lleva lo suyo o su propio grupo, y al grupo del autopiloto.
+- **Cómo queda.** Al elegir se guarda cuántas tenía su dueño de cada pieza que se busca (`PiezasBuscadas`). En cuanto le llega una más, el registro dice «Manto de Vali ya le cayó a
+  GrinSluner: elijo qué buscar ahora» y se elige otra vez. Para quien lleva lo suyo, en un segundo; para el grupo del autopiloto, en su vuelta (30 segundos o menos).
+- Lo de la v1.353 sigue igual: si la misma pieza le falta a otro del grupo, se sigue buscando hasta que le caiga. Si le cae a quien no la buscaba, también.
+- Se cuentan las piezas, y no solo si la tiene, porque de un accesorio puede buscar el segundo.
+- En el grupo del autopiloto, si uno está en la tienda cuando cae la pieza, se espera a que vuelva: elegir sin contarlo lo dejaba fuera de la búsqueda.
+- Con el Manto puesto, a GrinSluner y MordeSlime no les queda pieza de su build que caiga y valga la salida: el grupo sigue con el pase, las cartas o su mapa, según lo encendido.
+
+### 2. El Arco +5 en lugar del Arco del Edén III
+
+- **Qué pasaba.** El cálculo de un mapa contaba también a los monstruos a los que no les hace nada con lo que lleva (la Flecha sagrada contra uno Sagrado, la Sombría contra uno
+  Sombrío). «Matarlos» tardaba tanto que la EXP por hora del mapa entero salía casi en cero con cualquier arco. En el Biolaboratorio (2), unos 200 por hora con los dos, cuando son 610.000
+  con el Arco +5 y 990.000 con el del Edén III. Entre dos ceros ganaba el Arco +5, por un 2,5 %, gracias a su runa de velocidad de ataque.
+- **Los que no puede herir no cuentan** (`MotorDeCaza.hiere`, `saltarInmunes`). Es lo que hace el bot del juego: «El Bot busca otro objetivo». El cálculo lo dice: «No le haces daño a
+  Whisper con lo que llevas: el bot busca otro.» Vale para todo lo que usa el cálculo: el equipo, los mapas, el grupo, la ruta y los tiers.
+- **Un arma se cambia por lo que rinde en sus mapas, no solo en el de ahora** (`ArmaQueCae.deMedia`): la media en los 6 mejores mapas de cada una de las dos.
+  - Cada mapa cuenta como mucho un 50 % a favor o en contra, y donde una queda con más riesgo no gana.
+  - No cuentan los mapas donde no le pega a casi nadie (dan menos del 5 % que el mejor): ahí toda arma da lo mismo.
+  - Es la misma cuenta mirada desde las dos armas, así que nunca se quitan el lugar una a la otra.
+- **Si solo conviene en un mapa** (10 % o más ahí, y de media no), se la pone solo mientras caza en ese mapa (`Plan.soloEn`).
+- Un arma que la app le quitó hace poco solo vuelve antes de 24 horas si en el mapa de ahora rinde un 10 % más.
+- **Con el equipo de GrinSluner:** con el Arco +5 puesto y el del Edén en la mochila, vuelve el del Edén (+61 % en el Biolaboratorio (2), +100 % en la Fábrica de Robots (2)).
+  Con el del Edén puesto, el Arco +5 no se propone en ningún mapa.
+
+### 3. «Solo la build», también en lo que se pone
+
+- **Qué pasaba.** La opción solo mandaba en lo que se compra y se farmea; lo que ya estaba en la mochila se lo ponía igual si rendía más (así se dejó en la v1.230). Además, lo que vale
+  cada bono se mide en el mapa donde caza y cambia un poco de uno a otro: dos piezas que rinden casi lo mismo se quitaban el lugar. SandSliner cambió del
+  Rosario a la Correa de Matyr y de vuelta, tres cambios en menos de una hora, y la Correa ni siquiera es de su build.
+- **Cómo queda con «Solo la build»** (`EquipoDeBuild.soloLaBuild`):
+  - se pone solo piezas de su build (las de su fase y las de las siguientes que ya puede usar);
+  - una de fuera que ya tenga solo llena un lugar vacío, y si hay una de la build para ese lugar, va esa primero;
+  - una del Edén, además, reemplaza a otra de fuera, nunca a una de la build;
+  - el arma: la que más rinde entre las de su build y la del Edén. Cualquiera, si no lleva ninguna o si no tiene ni se vende ninguna de su build para su nivel;
+  - el equipo según el mapa, solo entre las piezas de su build;
+  - al buscar qué farmear no cuenta lo de fuera que guarda en la mochila;
+  - lo que lleva puesto se queda hasta tener algo de la build que rinda igual o más.
+- **Lo que quita no vuelve en 24 horas** (`RecienQuitadas`), con las dos opciones. Excepciones: su lugar quedó vacío, la pieza cambió (refino, carta, runas) o cambió su build o la fase de su
+  build. El panel «Equipo» lo dice: «Espera hasta 26/12 01:40: la app se la quitó hace poco para ponerle otra, y no cambia de una a otra todo el día.» Se guarda con el historial.
+- **Una noche simulada** con el equipo real de los cuatro: 16 horas y un mapa distinto cada 40 minutos. Cambios de pieza:
+
+  | | Antes | «Solo la build» | «Lo que rinda más» |
+  |---|---|---|---|
+  | Draus | 30 | 2 | 2 |
+  | SandSliner | 23 | 1 | 13 |
+  | GrinSluner | 19 | 2 | 9 |
+  | MordeSlime | 0 | 0 | 0 |
+
+  Los que quedan con «Lo que rinda más» son casi todos el equipo según el mapa (v1.236): el Uniforme del Edén IV rinde un 5 a 8 % más en unos
+  mapas, y en los demás vuelve el III +5.
+- En Ajustes, la opción se llama «Qué se pone, compra y farmea» y su texto dice estas reglas.
+
+### 4. Los tres números de «Límites»
+
+Reserva, «Se paga en máx.» y «Mejora mín.» son para lo que la app compra; lo que ya está en la mochila se lo pone sin mirarlos (con un arma de la
+mochila, el mínimo es siempre un 1 %). No tenían que ver con el Arco. Ahora la pantalla lo dice a la
+vista, «Son para lo que compra, no para lo que ya está en la mochila. Si no sabes qué poner, deja 50, 10 y 5.», y la explicación cuenta cada uno por separado.
+
+### Lo que cambia con el cálculo nuevo
+
+- El equipo medido de cuatro builds (`cacador-armadilha`, `ferreiro-carrinho`, `justiceiro-desperado` y `monge-combo`) y los tiers, rehechos.
+- La herramienta que elige el equipo medido (`ElegirEquipo`) miraba el conjunto entero: por una diferencia de 0,3 % a un nivel soltaba todo lo medido de la build. Ahora decide nivel por nivel.
+- El Arco de Arquero orco ya no se busca para quien tiene el Arco del Edén III: le rinde un 3 % más de media. Con el del Edén II sí (+15 %).
+
+### Comprobado
+
+- `PiezasBuscadasV356Test` (3 pruebas): le cae a su dueño, le cae a otro, el segundo accesorio y la mochila que todavía no llegó.
+- `LaPiezaQueCaeV356Test` (2 pruebas, en la caza): la vuelta completa de quien lleva lo suyo y la del grupo del autopiloto. Sin el cambio, las dos fallan.
+- `SoloLaBuildV356Test` (12 pruebas): el Rosario y la Correa, el lugar vacío, lo del Edén, el farmeo, el equipo según el mapa, el Arco +5 contra el del Edén III, el arma de un solo mapa, que
+  dos armas no se quiten el lugar, las armas de la build y las 24 horas.
+- `LoQueSePoneV356Test` (3 pruebas, en la caza): lo que la app le pide al servidor con cada opción y la espera de 24 horas, también al cerrar y abrir la app.
+- Quitando cada regla por separado (10 pruebas de más), siempre falla al menos una de las nuevas.
+- El núcleo (1.800), la caza (44) y la app (155), enteros.
+
+## Lo que cuesta buscar una pieza y el mapa con su flecha (v1.357, 25-dic-2026)
+
+Angel, con la v307: «Solo para que veas desde hace cuánto tiempo sigue farmeandonel mismo equipo y cuánto tardo el otro grupo en cambiar de mapa». Su informe, de las 2:27, dice:
+
+- **Draus y SandSliner:** 1 hora y 10 minutos seguidos en la Esfinge (F2) por la Correa de Matyr (1 hora y 35 minutos contando desde la primera vez que fueron). A Draus la primera le
+  cayó entre la 1:14 y la 1:26. Desde ahí buscaban la segunda, una cada 54 minutos, para quitarle el Rosario.
+- **GrinSluner y MordeSlime:** media hora en la Mazmorra de gremio subterránea, de la 1:27 a la 1:57, antes de ir al Monasterio maldito (3), que les daba más del doble.
+
+### 1. Solo se busca lo que mejora
+
+- **Qué pasaba.** Se buscaba cualquier pieza que su build pusiera antes que la que lleva, mejorara algo o no. La segunda Correa va antes que el Rosario en la build de Draus, pero la cuenta
+  de la app dice que no le mejora nada (−0,2), y cazando solo Matyr el grupo ganaba la cuarta parte de la EXP de su mejor mapa (unos 293.000 por hora contra 1,15 millones).
+- **Cómo queda.** Cada pieza lleva lo que mejora (`Objetivo.mejora`), en % de la EXP por hora del grupo o en puntos de DEF para quien recibe los golpes: la nueva contra la que va en ese lugar,
+  las dos con el refino de lo puesto, hasta donde se sube sin riesgo. Por la que mejora menos de 0,2 no se sale (`PlanDeFarmeo.MEJORA_MINIMA`).
+- Las que completan un conjunto entre varias se reparten lo que suma el conjunto. A quien ya lleva la Bendición de Odín, el Manto de Vali y las Botas de Vidar le valen, además, la mitad cada una.
+- Lo que no se puede medir cuenta como una mejora de 1.
+
+### 2. Y que lo que mejora valga lo que cuesta
+
+- **La cuenta** (`Salida.compensa`): lo que cuesta la salida es la EXP que el grupo deja de ganar contra su mejor mapa (`expDelMejorMapa`: el de la última elección que aguanta ahora). Lo que da, lo que mejoran
+  las piezas que caen por hora. Se sale si lo que mejoran devuelve ese costo en 150 horas de caza o menos (la ruta de Draus al 99 son unas 138). Entre las que valen, la que más deja.
+- **No es un límite de tiempo.** Lo que compensa se busca hasta que cae, como desde la v1.352. Ya en una salida, no se deja por un poco: hace falta que pase de 225 horas o que otra deje una vez y media más.
+- **Lo que le cayó a uno y le falta al otro no pasa por esta cuenta:** se busca hasta que lo tengan los dos (v1.353).
+- **Se ve en el texto de la salida:** «Manto de Vali (una cada 2.0 h) · un 60 % menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ 60 h de caza». Y si no se sale, el motivo: «no
+  compensa: un 80 % menos de EXP que en su mejor mapa; lo que mejoran la devuelve en ≈ 293 h de caza».
+- Vale para los tres casos: el grupo del autopiloto, el grupo que lleva otra de sus cuentas y quien juega por su cuenta.
+- **Con el equipo de los cuatro:** Draus busca el Manto de Vali y las Botas de Vidar, y ya no la Correa ni el Broche. A GrinSluner y MordeSlime, si no lo tuvieran, el Manto (uno cada 6,6 horas para
+  cada uno) no les compensaría.
+
+### 3. Cada mapa, con la flecha que la app le pondría ahí
+
+- **Qué pasaba.** Los mapas se comparaban con la flecha que llevaba puesta, la del mapa anterior. Con la Flecha Sombría, el Monasterio maldito (3) le salía al grupo de GrinSluner en 34 de EXP por hora, y se
+  quedaba fuera de la lista. Con la Flecha sagrada, que lleva en la mochila, son 6,3 millones; la Mazmorra de gremio subterránea, 3,1.
+- **Cómo queda** (`CazaEnGrupo.Miembro.en`, `Registro.enElMapa`, `Acompanante.enElMapa`): en cada mapa cuenta con la munición que la app le pondría al llegar, entre la que tiene y la que puede
+  comprar. Vale para la elección de mapa (sola, en grupo y por la EXP), la pantalla de Mapas, la ruta al 99 sola y en grupo, lo que ignora el bot, el pase, las cartas y las misiones.
+- El mapa donde están se compara siempre, aunque no esté entre los 12 mejores: sin él no se sabía cuánto se ganaba al cambiar, y se cambiaba por menos del 15 %.
+
+### 4. Diez minutos en lugar de media hora si el otro rinde mucho más
+
+- **Qué pasaba.** Al llegar a un mapa se quedaban ahí media hora como mínimo, rindiera lo que rindiera otro.
+- **Cómo queda** (`EleccionDeMapa.espera`): 10 minutos si el otro rinde al menos un 50 % más, o si donde están ya no conviene cazar. Media hora si gana por menos: cada viaje corta la caza.
+- Donde los mandas tú se quedan siempre su media hora.
+- El que juega por su cuenta o lleva otro grupo se va en cuanto se cumple; antes esperaba a la cuenta siguiente, hasta 10 minutos más.
+
+### 5. El informe de la salida cuenta solo a los de su grupo
+
+Decía «EXP del grupo: +2,42 M (cazando como antes de salir, ≈ +178 k: nada menos)» de Draus y SandSliner. Sumaba también lo de GrinSluner y MordeSlime, que cazaban en otro mapa. Ahora
+cuenta solo a los que van con la principal (`Autopiloto.deSuGrupo`).
+
+### Lo que queda
+
+- **Los MVP que viven en el mapa.** El Lago del abismo (F3), que eligió GrinSluner a la 1:24, los mató a los dos en 90 segundos con el riesgo calculado en «seguro». Ahí vive un MVP, Detardeurus, y la
+  cuenta del riesgo no mira a los MVP: el bot no los ataca, pero ellos a él sí. A MordeSlime le entró un golpe de 2.449; un Acidus le pega unos 240 y el MVP unos 2.800. Hoy la app deja el mapa 6
+  horas después de dos muertes en una hora.
+- **Decidido: no se huye de los MVP** (Angel, el 25-dic: «No quiero que huya de los mvp»). La app no enciende «Fugir de MVP» del bot (la Asa de Mosca, con VIP) ni deja un mapa porque tenga un
+  MVP. Sigue solo lo de las 6 horas.
+- Las 150 horas y la mejora mínima son números elegidos con el equipo de los cuatro. Se pueden cambiar si Angel prefiere que salgan más o menos.
+
+### Comprobado
+
+- `LoQueValeLaPenaV357Test` (13 pruebas), con lo que llevaban puesto en el informe: la segunda Correa, las partes de un conjunto, lo que cuesta y en cuánto se paga, lo empezado, quien juega por su cuenta,
+  y cada mapa con su flecha. En el Lago del abismo (F3) la cuenta da 3.838.575 de EXP por hora; el teléfono anotó 3.837.816.
+- `EsperaYGrupoV357Test` (7 pruebas, en la caza): la vuelta de «Farmear el equipo», el mapa del grupo con cada flecha, los 10 y los 30 minutos, el viaje a mano y el informe.
+- Quitando cada regla por separado (31 cambios al revés), siempre falla al menos una de las nuevas.
+- El núcleo (1.813), la caza (51) y la app (155), enteros. Los tiers y el equipo medido de las builds no cambian.
+
+## Cada uno con su papel al valorar su equipo (v1.358, 25-dic-2026)
+
+Angel, con la v309 y su informe: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build" mientras tengo activado el farmeo de equipo»; y después:
+«Pero grin es arquero, no tanke».
+
+El mensaje era del grupo que lleva GrinSluner (Cazador 94) con MordeSlime (Sacerdote 92 que solo apoya). Con lo que llevaban puesto, a GrinSluner le falta la Dactilera. Lo que dice la sección
+v1.356 («a GrinSluner y MordeSlime no les queda pieza de su build que caiga y valga la salida») venía de la misma cuenta equivocada.
+
+### 1. El arquero, valorado como tanque
+
+- **Qué pasaba.** Lo que vale cada bono de una pieza depende del papel: a quien recibe los golpes la DEF, la esquiva y los HP le valen enteros; a los demás, la cuarta parte. Esa regla solo se
+  aplicaba en el grupo del autopiloto. A todos los demás, también a los que van en un grupo que lleva otra de tus cuentas, se les valoraba como a quien caza solo: que reciben los golpes.
+- **Con el equipo de GrinSluner.** Su Anillo de diamantes tiene una runa de DEF +3, que contaba 3,00; la Dactilera (+3 % de daño a distancia) contaba 2,16. Ganaba el anillo y no había nada que
+  buscar. Como arquero la runa cuenta 0,75 y gana la Dactilera. El motor del juego lo confirma donde cazaban: esa DEF +3 no le sube nada la EXP.
+- **Cómo queda** (`PapelParaElEquipo`, la misma regla para todos los grupos). Cada uno se valora con el papel que tiene donde caza (`Autopiloto.conQuienesVa`):
+  - en un grupo que lleva otra de tus cuentas, con las que van con ella;
+  - siguiendo a quien juegas a mano, o sin la principal en la app, con los del grupo del juego que están conectados;
+  - quien de verdad caza solo sigue contando como quien recibe los golpes.
+- A quien solo apoya se le mide además lo que tiene que curar en su grupo (antes, un valor supuesto). A MordeSlime, según el mapa donde estén, le falta el Manto de Morfeo.
+- Con esos valores se cuenta también lo que mejora cada pieza y si la salida vale lo que cuesta (v1.357).
+- También cambia lo que se pone, compra y refina, porque usa los mismos valores.
+- Dos casos del grupo del autopiloto que caían en lo mismo: quien no estaba a su lado en ese momento (en la tienda, llegando) y todos mientras la principal se reconecta. Conservan su papel.
+
+### 2. Lo elegido antes de medir
+
+- **Qué pasaba.** Qué buscar se elige segundos después de conectar, pero lo que vale cada pieza se mide al minuto. Esa primera elección usaba valores fijos, con la DEF entera para todos, decía que
+  a nadie le faltaba nada y se quedaba 15 minutos.
+- **Cómo queda.** Al terminar la primera medida se elige otra vez, en los dos tipos de grupo. En los que lleva otra de tus cuentas, también si a alguien le cambia el papel. En el del autopiloto
+  no: con «cada uno en su zona» es la propia salida la que lo cambia, y el grupo iría y volvería.
+- Mientras tanto el mensaje es «Todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar.»
+
+### Lo que verá Angel
+
+- La Dactilera cae en Glast Heim (02), al 0,0157 %. Para salir hacen falta dos cosas: al menos una pieza cada 5 horas y que lo que mejora (entre un 1,4 y un 2,3 % de EXP por hora) devuelva
+  en 150 horas de caza la EXP que cuesta buscarla (v1.357). Ahí los dos ganan más de un 60 % menos que en su mejor mapa. Con lo que llevan puesto, la cuenta varía un poco según los números
+  que mande el servidor:
+
+  | Bono de botín | En bolsa común | Quien lo recoge |
+  |---|---|---|
+  | ninguno | una cada 11 a 12 h: no sale | una cada 5,5 a 6 h: no sale |
+  | +100 % y el evento de +10 %, los del informe | una cada 5,0 a 5,4 h: en el límite | una cada 2,5 a 2,7 h: sale |
+
+- Su grupo va en bolsa común (en el informe, a MordeSlime le llegan objetos sin matar). El mensaje pasa a ser «busca Dactilera para GrinSluner (una cada 5.0 h) en Glast Heim (02) · …» o, si no
+  llega, «Por farmear: GrinSluner: Dactilera (lo más, una cada 5.4 h: Glast Heim (02), en grupo; no compensa: …)».
+- Lo demás que lleva GrinSluner está bien: el Uniforme del Edén IV, el Manto de Vali, las Botas de Vidar, la Diadema de Fricca y el Anillo de oro. El Arco de Arquero orco le rinde entre un 3 y
+  un 9 % más que su Arco del Edén III, según los números que mida el teléfono, y se busca desde un 5 % (v1.356): puede aparecer también en la lista.
+
+### Para decidir: las curas en un grupo sin tanque
+
+La cuenta de un grupo le da los golpes al tanque o, si no hay, a quien más aguanta. Pero lo que cura el Sacerdote y su Kyrie solo se suman si alguien tiene el papel de tanque (`Buffs.deGrupo`). En
+GrinSluner y MordeSlime no lo tiene nadie, así que esas curas (unos 300 HP por segundo) no cuentan y los mapas parecen más peligrosos de lo que son. Cuadra con el informe: el medidor del juego no le
+anota a GrinSluner ningún daño recibido en 11 minutos. Las pruebas de la v1.357 en el núcleo sí las cuentan, porque marcan a GrinSluner como tanque; la app no lo marca.
+
+No se tocó, porque decide a qué mapas va el grupo. Lo que cambiaría, según el cálculo con el equipo del informe. Entre paréntesis, si el teléfono ya midió que recibe la mitad del daño calculado,
+como en la v307:
+
+| | Hoy | Con las curas |
+|---|---|---|
+| Monasterio maldito (3), 6,0 M de EXP por hora entre los dos | arriesgado, 1.556 pociones por hora (754) | «con pociones», 289 por hora (ninguna) |
+| Lago del abismo (F3), 4,5 M | arriesgado, 641 pociones por hora (296, «con pociones») | seguro |
+| El mejor de los que aguanta | Campo de Splendide (02), 2,7 M (Lago del abismo (F3), 4,5 M) | Monasterio maldito (3), 6,0 M |
+
+### Comprobado
+
+- `ElPapelDeCadaUnoV358Test` en el núcleo (5 pruebas): con el equipo exacto del informe, el papel de cada uno, la pieza que le falta, cuándo sale el grupo, lo que cuesta y qué dice antes de medir.
+- `ElPapelDeCadaUnoV358Test` en la caza (7 pruebas): el grupo que lleva el Cazador, quien caza solo, quien va con alguien que juegas a mano, la principal reconectándose, la ciudad (donde no se
+  mide) y elegir otra vez al medirse, una sola vez, en los dos tipos de grupo.
+- Quitando cada regla por separado (11 cambios al revés), siempre falla al menos una de las nuevas.
+- El núcleo (1.818) y la caza (58), enteros. Los tiers de las builds no cambian.
+
+## La revisión de errores: «Ver en vivo», el protocolo y lo nuevo de `main` (v1.361, 25-dic-2026)
 
 La corrida de las 06:26 UTC del 25-dic. A `main` llegaron, y están en la rama:
 - la v1.348 (PR #34): «Ver en vivo», el juego en pantalla mientras la app sigue jugando;
@@ -15921,7 +16147,8 @@ aunque ya no hace falta.
 
 Revisó la v1.348 a la v1.351 de `main` y el área 3, el protocolo: los paquetes, el bot, la config del juego, lo que se recoge, el catálogo
 y el traductor, contra el cliente 2.0.0-20261224115506. La v1.352 a la v1.355 llegaron mientras tanto y quedan para la corrida
-siguiente. Es la v1.356 porque `main` llega a la v1.355.
+siguiente. Salió como la v1.356, porque `main` llegaba a la v1.355. En la corrida de las 12:26 pasó a la v1.361: `main` usó también la
+v1.356 y llega a la v1.358, y otras dos sesiones tienen la v1.359 y la v1.360 en sus ramas.
 
 ### Lo que estaba mal
 
@@ -15959,15 +16186,15 @@ siguiente. Es la v1.356 porque `main` llega a la v1.355.
 - **Los tres bonos** van como en las runas, que los dicen como el juego en español: «daño crítico %», «ATQ %» y «retraso tras el
   lanzamiento %».
 - **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
-  - `LaPlazaEnVivoV356Test` (2): con el turno y en la fila, `reentrar` dice por qué no, no suelta el mapa, y el turno y la fila siguen.
+  - `LaPlazaEnVivoV361Test` (2): con el turno y en la fila, `reentrar` dice por qué no, no suelta el mapa, y el turno y la fila siguen.
     Fuera de la fila, ya puede.
-  - `ElEstadoDelBotV356Test` (2): los 12 como en el juego, y los 24 de antes, igual.
-  - `NombresDeBonosV356Test` (2): todas las claves que arma `Conjuntos.bonos` (29) tienen su nombre, y la Carta Mafioso dice «daño
+  - `ElEstadoDelBotV361Test` (2): los 12 como en el juego, y los 24 de antes, igual.
+  - `NombresDeBonosV361Test` (2): todas las claves que arma `Conjuntos.bonos` (29) tienen su nombre, y la Carta Mafioso dice «daño
     crítico % +15».
 - **En esta sesión, todo bien:** el núcleo (304 clases, 1.844 pruebas), la caza (16, 69) y la app (17, 182).
-- **«Pruebas»** ([51747712612](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51747712612), sobre `b0a1070`): el núcleo, la caza,
-  la app, las capturas y el APK final, todo bien en el segundo intento. En el primero, el núcleo y la caza pasaron, y la app no llegó a
-  empezar: Maven Central contestó 429 (demasiados pedidos) al bajar un jar de Robolectric.
+- **«Pruebas»** ([51747712612](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51747712612), sobre `b0a1070`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien en el segundo intento. En el primero, el núcleo y la caza pasaron, y la app no llegó
+  a empezar: Maven Central contestó 429 (demasiados pedidos) al bajar un jar de Robolectric.
 
 ### Lo que quedó como sospecha
 

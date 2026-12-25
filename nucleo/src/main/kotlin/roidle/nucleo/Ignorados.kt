@@ -99,15 +99,17 @@ object Ignorados {
         datos.mapas[mapa]?.spawn?.groupBy({ it.first }, { it.second })?.mapValues { it.value.sum() }
 
     /**
-     * Lo que se hace con cada uno de [ignorar] en [mapa] con [quienes] (el personaje, o todo el grupo: la lista del líder vale para todos).
+     * Lo que se hace con cada uno de [ignorar] en [mapa] con [miembros] (el personaje, o todo el grupo: la lista del líder vale para todos), cada
+     * uno con la munición que llevaría ahí ([CazaEnGrupo.Miembro.en], v1.357).
      * Sin nadie, sin las tablas de combate o sin nada que ignorar, la lista tal cual. Solo se miran los que viven en ese mapa (si el mapa no
      * está en los datos, todos los de la lista).
      */
-    fun juzgar(ignorar: Collection<Int>, mapa: String, quienes: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego, cautela: Boolean = false): Juicio {
+    fun juzgar(ignorar: Collection<Int>, mapa: String, miembros: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego, cautela: Boolean = false): Juicio {
         val lista = ignorar.distinct()
         val t = datos.combate
-        if (quienes.isEmpty() || lista.isEmpty() || t == null) return Juicio(lista, cautela = cautela)
+        if (miembros.isEmpty() || lista.isEmpty() || t == null) return Juicio(lista, cautela = cautela)
         val m0 = base(mapa)
+        val quienes = miembros.map { it.en(m0, datos, lista.toSet()) }
         val enMapa = cuantos(m0, datos)
         val juntos = if (cautela) JUNTOS_CAUTELA else JUNTOS
         val defender = ArrayList<MonstruoInfo>()

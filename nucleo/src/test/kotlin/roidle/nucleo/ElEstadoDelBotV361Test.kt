@@ -4,11 +4,11 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * v1.356: la línea del estado del bot ([EstadoBot.frase]) con los 36 códigos que el cliente del juego sabe decir (su tabla de estados,
+ * v1.361: la línea del estado del bot ([EstadoBot.frase]) con los 36 códigos que el cliente del juego sabe decir (su tabla de estados,
  * 2.0.0-20261224115506). Doce no los conocía la app y salían con el código en portugués («Indo ao armazem», «Suspenso manual»,
  * «Voltando a caca»); ahora van como los dice el juego en español (su catálogo: «Yendo al almacén», «Pausado por el control manual»…).
  */
-class ElEstadoDelBotV356Test {
+class ElEstadoDelBotV361Test {
     private fun frase(codigo: String) = EstadoBot.leer("""{"ligado":true,"status":{"codigo":"$codigo"}}""")!!.frase()
 
     @Test fun `los doce estados que faltaban salen como en el juego en espanol`() {

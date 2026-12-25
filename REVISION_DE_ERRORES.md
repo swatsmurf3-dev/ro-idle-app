@@ -7,7 +7,7 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 ## Hasta dónde llegó
 
 - **`main` revisado hasta:** `b38715f` (25-dic-2026, la v1.351, subida directo a `main`). Se revisó en la corrida de las 06:26 del 25-dic:
-  la v1.348 (PR #34, «Ver en vivo») y la v1.349 a la v1.351. Un error de la v1.348 se corrigió en la v1.356; lo dudoso quedó en
+  la v1.348 (PR #34, «Ver en vivo») y la v1.349 a la v1.351. Un error de la v1.348 se corrigió en la v1.361 (salió como la v1.356); lo dudoso quedó en
   «Sospechas». La v1.352 a la v1.355 (`5ec856b`, `dcdcbee`, `722f2ec`, `78dd916` y `f705110`) llegaron mientras tanto: están en la rama
   sin revisar, para la corrida siguiente. Ahí, mirar `EfectosDeEquipo.kt`: la v1.354 arma lo que mira un guion de efectos con
   `cartasPuestas`, que en lo forjado es la firma. Y la v1.353: el catálogo en español trae un texto de +100 % de botín por 1 hora, «la
@@ -39,7 +39,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 |---|---|---|---|
 | 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta `procesar`, la línea 2300) | 24-dic-2026 (v1.339) |
 | 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde `procesar`, la línea 2400) | 25-dic-2026 (v1.347) |
-| 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 25-dic-2026 (v1.356) |
+| 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 25-dic-2026 (v1.361) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
 | 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
@@ -170,7 +170,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - Lo forjado no lleva cartas en el informe del equipo ni en el límite del refino por cartas (v1.337).
   - Con el arma final puesta y llena, una copia en la mochila ya no deja del álbum todas las cartas de arma (v1.342).
   - Los tiers, calculados otra vez con la regla de la v1.321 («Ataque Generalizado», solo con escopeta).
-- **v1.356** (25-dic-2026): «Ver en vivo» y el protocolo.
+- **v1.361** (25-dic-2026; salió como la v1.356): «Ver en vivo» y el protocolo.
   - «Ver en vivo» ya no vuelve a entrar al mapa con el personaje en la fila de la Plaza de EXP o con su turno: la reentrada los borraba.
   - La línea del estado del bot con los 12 estados del juego que salían en portugués («Indo ao armazem»), como los dice en español.
   - Los bonos de las piezas con guion (v1.354) dicen el daño crítico, el ATQ % y el retraso tras el lanzamiento en español: salían con la
@@ -289,12 +289,12 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   - Un catálogo con 0 mapas se volvería a pedir cada 30 s (2362), y uno que nunca trae `mapaAtual`, en cada cambio de mapa.
   - `HC_CHARLIST_NOTIFY` se atiende una vez por conexión, y el cliente, cada vez: sin efecto mientras el servidor mande uno solo.
 - **Volver a entrar con «Ver en vivo» pierde lo que se pidió al servidor y no llegó** (`Sesion.reentrar`, que pasa por `falla(…,
-  reintentar = true)`, como un corte; v1.348). La v1.356 hizo que no vuelva a entrar con la fila o el turno de la Plaza de EXP. Quedan:
+  reintentar = true)`, como un corte; v1.348). La v1.361 hizo que no vuelva a entrar con la fila o el turno de la Plaza de EXP. Quedan:
   - la ventana de la Torre sin Fin pedida (hasta 60 s): `torrePedidaEn` vuelve a 0 y la revisión de la semana se corre 1 h;
   - un pedido del Álbum en camino: la respuesta se pierde y la app anota «no contestó» a los 2 min;
   - `noReentrarPor` no mira si está muerto. La copia no dice qué hace el servidor con una entrada así.
   Esperar a que lleguen cambia cuándo empieza el juego en pantalla: para Angel.
-- **Poco** (v1.356, «Ver en vivo», v1.348):
+- **Poco** (v1.361, «Ver en vivo», v1.348):
   - Un marco del mismo sitio que navega a otra página depende de que el guion entre al empezar el documento o de la vuelta de cada 2 s.
     Vale un caso en `herramientas/en-vivo/probar.js`.
   - Los `Worker` y el service worker de la página siguen con el `WebSocket` de verdad: la página no los usa para el juego.
@@ -304,7 +304,7 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   - `EnVivoActivity.preparar` recarga sin pasar por el tope de recargas (`MAX_RECARGAS`, 6).
   - Una expulsión con el código 2 que llega después de que el servidor acepta la reentrada cuenta como «a mano».
   - Las pruebas de `ArnesEnVivo` no cubren la recarga con el marco ya cargado ni un corte en medio de la reentrada.
-- **Poco** (v1.356, el protocolo, el área 3):
+- **Poco** (v1.361, el protocolo, el área 3):
   - El caché de `Traductor` (25) es un `HashMap` sin candado y lo usan varios hilos: en una carrera se pierden entradas del caché o se rompe
     el mapa. Es una línea, pero no hay una prueba que falle siempre sin ella.
   - El umbral de las pociones deja guardar 100, y el cliente lo deja entre 0 y 99.
@@ -314,7 +314,7 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   - Al morir fuera de la Sala de MVP, la vuelta manda `CZ_RESTART` (tipo 0), y el cliente, solo `CZ_RAGIDLE_RENASCER`.
   - La tabla de tamaños de `Fragmentador` no se compara con la del cliente; la de `TablaDeTamanos` sí (las 1.730 iguales).
   - Siguen las de la v1.312.
-- **Poco** (v1.356, de lo nuevo de `main`, la v1.349 a la v1.351):
+- **Poco** (v1.361, de lo nuevo de `main`, la v1.349 a la v1.351):
   - El equipo medido (v1.350) deja la carta de la fase donde la pieza medida no tiene huecos: unas 150 fases (bardo-aspd 60, Correa de
     Matyr y la Carta Zerom; cacador-dex 95, Botas de Vidar y la Carta Verit; cavaleiro-agi 95, Muramasa y las Cartas Hidra y Minorous).
     `Encaje.reservadas` guarda esas cartas para la build y no las pone en el Álbum.
