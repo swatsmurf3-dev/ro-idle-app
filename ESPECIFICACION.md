@@ -14316,15 +14316,17 @@ los objetos, también los raros, y para la carta de un monstruo común; no para 
   empieza uno con menos de 10 minutos de tope.
 - Si el juego no deja usar uno, ese espera 30 minutos y prueba el siguiente. Si se gastó y no se ve el bono, no gasta otro en 30 minutos.
 - El evento del servidor no frena nada: si está puesto, lo dice («y el Evento de Botín del servidor lo multiplica»).
-- `ConfigDeRol.botinQueDeja`: con «Farmar por conta própria» puesto en su bot, no ignora nada de lo que le cae, lo ponga la app o tú en el juego.
+- `ConfigDeRol.botinQueDeja`: con «Farmear por mi cuenta» puesto en su bot, no ignora nada de lo que le cae, lo ponga la app o tú en el juego.
 
 ### Si comparten el botín al separarse en el mismo mapa
 
-El juego solo dice que la EXP del grupo se sigue repartiendo; el botín va por la regla del grupo. Con «Bolsa común», lo que recoge uno le toca a cualquiera, por
-turnos, aunque cada uno esté en su zona. Con «Quien lo recoge», es suyo.
+El juego no lo dice. «Farmear por mi cuenta» entró en la 1.1.6 (6-dic) y ni esa nota, ni las que siguieron hasta la 1.2.6, ni la wiki hablan del botín: solo que «la EXP
+del grupo se sigue repartiendo» (lo mismo que dice el menú del Bot). Tampoco hay en el cliente una regla de botín propia de esa opción: queda la del grupo. Con «Bolsa
+común», «el objeto recogido se reparte por turnos en el grupo, un miembro a la vez»; con «Quien recoge, gana», es de quien lo recogió. Que la bolsa común siga
+repartiendo entre los que cazan en zonas separadas se deduce de eso; no se vio en vivo.
 
-- **En una salida «Cada uno en su zona» no lo comparten**: el líder pasa la regla a «Quien lo recoge» mientras dura (v1.223) y al terminar vuelve a la tuya.
-- En una salida «En grupo», o si marcas tú «Farmar por conta própria» en el juego fuera de una salida, vale tu regla.
+- **En una salida «Cada uno en su zona» no lo comparten**: el líder pasa la regla a «Quien recoge, gana» mientras dura (v1.223) y al terminar vuelve a la tuya.
+- En una salida «En grupo», o si marcas tú «Farmear por mi cuenta» en el juego fuera de una salida, vale tu regla.
 
 ### Las notas del juego
 
@@ -14340,5 +14342,5 @@ El juego sigue en la 1.2.6 (24-dic) y la app ya estaba adaptada a ella (v1.343).
 ### Comprobado
 
 - `BonoDeDropV351Test` (6 pruebas) y `BonoDeDropV232Test`: el orden, de a uno, el estado de la Bendición, el evento, el tope y las esperas.
-- `BotinEnSuZonaV351Test` (2 pruebas): quien farmea su zona no ignora lo que le cae; la regla pasa a «Quien lo recoge» y después vuelve a la tuya.
+- `BotinEnSuZonaV351Test` (2 pruebas): quien farmea su zona no ignora lo que le cae; la regla pasa a «Quien recoge, gana» y después vuelve a la tuya.
 - El núcleo, la caza y la app, enteros, con los tiers de la v1.350.
