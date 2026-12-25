@@ -118,8 +118,11 @@ object Autopiloto {
     private fun grupoPrincipal(asign: Map<String, roidle.nucleo.DecisorDeRoles.Asignacion> = roles) = grupoDeApoyo(Registro.grupoDelBot, asign)
     private fun topeGeneral(limites: Map<String, Int>) = (limites["skillsNaListaGeral"] ?: 5).coerceIn(1, 5)
 
-    private fun perfilAcompanante(a: Acompanante, d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? {
-        if (a.paso != roidle.nucleo.Paso.CAZANDO) return null
+    private fun perfilAcompanante(a: Acompanante, d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? =
+        if (a.paso != roidle.nucleo.Paso.CAZANDO) null else perfilConSusNumeros(a, d)
+
+    /** Como [perfilAcompanante], esté donde esté (también viajando o reconectando); null sin su nivel, sus atributos o su HP. */
+    private fun perfilConSusNumeros(a: Acompanante, d: roidle.nucleo.DatosDelJuego): Pair<roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>? {
         val l = a.luchador(d) ?: return null
         return roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo,
             a.skills.associate { it.id to it.nivel }, apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
@@ -178,13 +181,7 @@ object Autopiloto {
      */
     fun miembrosDe(lider: Acompanante, otros: List<Acompanante>): List<roidle.nucleo.CazaEnGrupo.Miembro>? {
         val d = Registro.datos
-        val comps = (listOf(lider) + otros.filter { it !== lider }).mapNotNull { a ->
-            val l = a.luchador(d) ?: return@mapNotNull null
-            Triple(a, roidle.nucleo.PerfilDeCombate(a.quien(), a.claseId, l.nivel, l.atributos, l.hpMax, l.armaTipo, a.skills.associate { it.id to it.nivel },
-                apoyosDe(a.skills), a.skills.associate { it.id to it.nombre }, a.soloApoyo, a.build?.id, a.skills.filter { it.sirveParaAtacar }.map { it.id }.toSet(),
-                a.skills.filter { it.soloGrupo }.map { it.id }.toSet(), a.skills.filter { it.eligeDestinatario }.map { it.id }.toSet(), a.skills.associateBy { it.id },
-                costosEncendidos = roidle.nucleo.HabilidadesDeCosto.encendidas(a.config)), l)
-        }
+        val comps = (listOf(lider) + otros.filter { it !== lider }).mapNotNull { a -> perfilConSusNumeros(a, d)?.let { (p, l) -> Triple(a, p, l) } }
         if (comps.size < 2) return null
         val asign = roidle.nucleo.DecisorDeRoles.asignar(comps.map { it.second })
         val lista = comps.map { (a, pa, la) -> miembro(pa.nombre, la, asign[pa.nombre]?.rol, a.habilidades(d), a.spMax(), pocionDe(a, d)) }
@@ -195,6 +192,55 @@ object Autopiloto {
         val r = roidle.nucleo.Buffs.deGrupo(gente)
         return lista.map { it.copy(yo = r[it.nombre] ?: it.yo) }
     }
+
+    /** Con quiénes caza una acompañante que no entra en la cuenta del grupo del autopiloto (v1.357): [todas], ella incluida, y cuántos más van con ellas. */
+    private class LosSuyos(val todas: List<Acompanante>, val fuera: Int)
+
+    /**
+     * Con quiénes caza [a] de verdad (v1.357), para el papel con que se valora su equipo ([papelDe]): el grupo que lleva una de tus acompañantes
+     * (su líder primero, como en [Caza]), las que siguen a la que juegas a mano o, sin la principal en la app, los de su grupo del juego que
+     * están conectados. Null si caza sola: juega por su cuenta, va aparte (su nivel, un mapa que no le abre) o no hay nadie más con ella.
+     */
+    private fun conQuienesVa(a: Acompanante): LosSuyos? {
+        if (a.aparte != null) return null
+        val conectadas = Acompanantes.conectados()
+        val todas = conectadas.filter { it === a || it.aparte == null }
+        a.liderAMano?.let { l -> return LosSuyos(todas.filter { it.liderAMano.equals(l, ignoreCase = true) }, fuera = 1) }
+        val lider = if (a.lideraGrupo) a else a.sigueA?.let { r -> todas.firstOrNull { it.ranura == r } }
+        if (lider != null) return LosSuyos(listOf(lider) + todas.filter { it !== lider && it.sigueA == lider.ranura }, fuera = 0).takeIf { it.todas.size > 1 }
+        if (a.independiente || Caza.acompananteFuera(a.ranura)) return null
+        val otros = a.grupo?.takeIf { it.enGrupo }?.miembros.orEmpty().filter { !it.yo && it.online }
+        fun esta(x: Acompanante) = otros.any { it.nombre.equals(x.nombre, ignoreCase = true) }
+        val mias = todas.filter { it !== a && esta(it) && !it.independiente && !Caza.acompananteFuera(it.ranura) }
+        val fuera = otros.count { m -> conectadas.none { it.nombre.equals(m.nombre, ignoreCase = true) } }
+        return LosSuyos(listOf(a) + mias, fuera).takeIf { mias.isNotEmpty() || fuera > 0 }
+    }
+
+    /**
+     * El papel con que se valora el equipo de [a] entre [suyas] (v1.357). Si falta alguien (la líder que juegas a mano, una reconectando sin sus
+     * números), sigue siendo un grupo: nadie pasa por eso a valorarse como quien caza solo.
+     */
+    private fun papelDe(a: Acompanante, suyas: LosSuyos?, d: roidle.nucleo.DatosDelJuego): roidle.nucleo.PapelParaElEquipo {
+        if (suyas == null) return roidle.nucleo.PapelParaElEquipo.SOLO
+        val perfiles = suyas.todas.map { it to perfilConSusNumeros(it, d)?.first }
+        val sinNumeros = perfiles.filter { it.second == null }.map { it.first }
+        val asign = roidle.nucleo.DecisorDeRoles.asignar(perfiles.mapNotNull { it.second }, liderExterno = suyas.fuera > 0 || sinNumeros.isNotEmpty())
+        return roidle.nucleo.PapelParaElEquipo.enGrupo(a.quien(), asign, sinNumeros.count { !it.soloApoyo } + suyas.fuera)
+    }
+
+    /** El papel de [quien] en el grupo de la principal, con el de cada uno en la última vuelta ([roles]); sin grupo, o farmeando su zona, caza solo. */
+    private fun papelEnElGrupo(quien: String): roidle.nucleo.PapelParaElEquipo =
+        if (!enGrupoConMas() || FarmeoDeEquipo.cazaSolo(quien)) roidle.nucleo.PapelParaElEquipo.SOLO else roidle.nucleo.PapelParaElEquipo.enGrupo(quien, roles)
+
+    /**
+     * [papelEnElGrupo] de [a] si va con la principal; null si lleva o sigue otro de tus grupos, caza aparte o no está en su grupo del juego. Vale
+     * también cuando en este momento no está a su lado (en la tienda, llegando): hasta la v1.356 pasaba a valorarse como quien caza solo hasta la
+     * vuelta siguiente (v1.357).
+     */
+    private fun papelConLaPrincipal(a: Acompanante): roidle.nucleo.PapelParaElEquipo? =
+        if (a.independiente || Caza.acompananteFuera(a.ranura) || a.quien() !in roles || !enGrupoConMas() ||
+            Registro.grupo?.miembros?.any { it.nombre.equals(a.nombre, ignoreCase = true) } != true) null
+        else papelEnElGrupo(a.quien())
 
     /** Los acompañantes que contarían ahora en la salida (v1.353; los de [grupoParaFarmear]), en minúsculas. */
     fun listosParaFarmear(): Set<String> = perfilesAcompanantes(Registro.datos).map { it.first.quien().trim().lowercase() }.toSet()
@@ -889,16 +935,17 @@ object Autopiloto {
 
     /**
      * Sin la principal cazando en la app (a mano, el líder en el navegador, reconectando o detenida: v1.278): el plan de equipo y lo que vale
-     * el zeny de cada acompañante que caza, como quien caza solo. Lo de la principal (el mapa, su config, sus compras) no se toca. Antes no
+     * el zeny de cada acompañante que caza, con el papel que tiene donde caza (v1.357, [planAparte]). [vuelve]: la app la está reconectando; los
+     * de su grupo siguen con el papel que tienen con ella. Lo de la principal (el mapa, su config, sus compras) no se toca. Antes no
      * se calculaba nada mientras tanto: ninguno compraba, refinaba con su plan ni se ponía lo que rinde más en su mapa.
      * [listo] corre después, en el hilo del cálculo; si ya se está calculando, espera a la vuelta siguiente (3 min).
      */
-    @Synchronized fun calcularSinPrincipal(listo: () -> Unit = {}) {
+    @Synchronized fun calcularSinPrincipal(vuelve: Boolean = false, listo: () -> Unit = {}) {
         if (calculando) return
         calculando = true
         hilo.execute {
             var bien = false
-            try { calcularAcompanantes(); bien = true }
+            try { calcularAcompanantes(vuelve); bien = true }
             catch (e: Exception) { Registro.anotar("Autopiloto: no pude calcular el equipo de las otras cuentas (${e.javaClass.simpleName} · ${e.message}).") }
             finally { calculando = false; calculadoEn = System.currentTimeMillis(); Registro.avisarPantalla() }
             if (bien) try { listo() } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") }
@@ -907,7 +954,7 @@ object Autopiloto {
         }
     }
 
-    private fun calcularAcompanantes() {
+    private fun calcularAcompanantes(vuelve: Boolean = false) {
         MotorDeCaza.nuevaVuelta()
         // Sin la principal, el mapa del grupo no lo elige el autopiloto: el «mapa por la EXP» de la última vuelta ya no vale.
         mapaMasExp = null
@@ -923,7 +970,7 @@ object Autopiloto {
         val planes = LinkedHashMap<String, roidle.nucleo.DirectorDeEquipo.Informe>()
         if (progresionEquipo) {
             val refinoAhora = roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada
-            for (a in cazando) planSolo(a, d, cal, refinoAhora, planes)
+            for (a in cazando) planAparte(a, d, cal, refinoAhora, planes, if (vuelve) papelConLaPrincipal(a) else null)
         } else equipoDelMapa.clear()
         planesEquipo = planes
     }
@@ -941,28 +988,71 @@ object Autopiloto {
     }
 
     /**
-     * El plan de equipo de [a] y su equipo del mapa como quien caza solo (recibe los golpes y mata solo), si tiene su config y su bot: quien
-     * juega por su cuenta (v1.269), el que caza aparte del grupo y, sin la principal en la app o sin el grupo formado, todos (v1.278).
+     * El plan de equipo de [a] y su equipo del mapa, si tiene su config y su bot, de quien no entró en la cuenta del grupo del autopiloto: quien
+     * juega por su cuenta (v1.269), el que caza aparte del grupo y, sin la principal en la app o sin el grupo formado, todos (v1.278). Con el
+     * papel que tiene donde caza (v1.357): [papelDelGrupo], el del grupo de la principal, si va con ella; si no, el que tiene entre los suyos
+     * ([conQuienesVa]), y solo quien de verdad caza sola se valora como quien recibe los golpes y mata sola. Hasta la v1.356 todas se
+     * valoraban así, también las de un grupo que lleva otra de tus cuentas: a un Cazador le pesaba más una runa de DEF +3 que la Dactilera, y
+     * «Farmear el equipo» decía que a nadie de su grupo le faltaba una pieza.
      */
-    private fun planSolo(a: Acompanante, d: roidle.nucleo.DatosDelJuego, cal: Double, refinoAhora: Boolean,
-                         planes: MutableMap<String, roidle.nucleo.DirectorDeEquipo.Informe>) {
+    private fun planAparte(a: Acompanante, d: roidle.nucleo.DatosDelJuego, cal: Double, refinoAhora: Boolean,
+                           planes: MutableMap<String, roidle.nucleo.DirectorDeEquipo.Informe>, papelDelGrupo: roidle.nucleo.PapelParaElEquipo? = null) {
         val cfgPropia = a.config
         if (cfgPropia == null || a.botLigado != true || a.nombre.isBlank() || a.nombre in planes) return
         val la = a.luchador(d) ?: return
+        val suyas = if (papelDelGrupo == null) conQuienesVa(a) else null
+        val papel = papelDelGrupo ?: papelDe(a, suyas, d)
         val clasePropia = roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId)
         val evitarPropio = roidle.nucleo.EditarConfig.evitadosDe(cfgPropia).toSet()
         val pc = Pociones.de(roidle.nucleo.EditarConfig.pocionesDe(cfgPropia,"pocoesHp").first,d)
         val todas = a.habilidades(d)
         val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(cfgPropia) }
-        planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,clasePropia,a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,Registro.catalogo,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitarPropio,pc,cal,hab,a.spMax(),
+        // Lo que tiene que curar la que solo apoya, en el grupo que lleva otra de tus cuentas (v1.357, como en el del autopiloto). Con alguien que no
+        // lleva la app no se sabe lo que le quitan.
+        val curar = a.skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0
+        val necesidad = if (curar <= 0 || !a.esApoyoPuro() || a.mapa.isBlank() || suyas == null || suyas.fuera > 0) null
+            else miembrosDe(suyas.todas.first(), suyas.todas.drop(1))
+                ?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(a.mapa, it, a.quien(), curar, d, Registro.catalogo, cal, evitarPropio) }
+        planes[a.nombre] = midiendo(a.nombre, a.build, papel) { roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,clasePropia,a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,Registro.catalogo,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitarPropio,pc,cal,hab,a.spMax(),
             aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
-            recibeGolpes = true, atacantes = 1, guardarPesos = true,
-            fueraDeLaBuild = fueraDeLaBuild, nivelCurar = a.skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0, necesidadDeCura = null,
+            recibeGolpes = papel.recibeGolpes, atacantes = papel.atacantes, guardarPesos = true,
+            fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curar, necesidadDeCura = necesidad,
             refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
-            recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null })
+            recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null }) }
         if (a.esApoyoPuro()) equipoDelMapa.remove(a.nombre)
-        else elegirPorMapa(a.nombre, la, clasePropia, a.build, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), true)
+        else elegirPorMapa(a.nombre, la, clasePropia, a.build, a.mochila, a.mapa, a.misiones, evitarPropio, pc, cal, hab, a.spMax(), papel.recibeGolpes)
     }
+
+    /** Con qué se midió lo que valen las piezas de alguien (v1.357): su build y su papel. */
+    data class Medida(val build: String, val papel: roidle.nucleo.PapelParaElEquipo)
+
+    /** La última medida de cada uno, por su nombre en minúsculas. */
+    private val medidas = java.util.concurrent.ConcurrentHashMap<String, Medida>()
+
+    /**
+     * El plan de equipo de [nombre] ([evaluar]) con [papel]; si midió lo que valen sus piezas, anota con qué. En la ciudad o de viaje no se mide
+     * (siguen los pesos de antes, los mismos): lo anotado tampoco cambia.
+     */
+    private inline fun midiendo(nombre: String, build: roidle.nucleo.Build?, papel: roidle.nucleo.PapelParaElEquipo,
+                                evaluar: () -> roidle.nucleo.DirectorDeEquipo.Informe): roidle.nucleo.DirectorDeEquipo.Informe {
+        val antes = roidle.nucleo.PesosDeRunas.de(build?.id)
+        return evaluar().also {
+            val ahora = roidle.nucleo.PesosDeRunas.de(build?.id)
+            if (build != null && ahora != null && ahora !== antes) medidas[nombre.trim().lowercase()] = Medida(build.id, papel)
+        }
+    }
+
+    /**
+     * Con qué se valoran ahora las piezas de [quienes] (v1.357; sin los que aún no se miden): si cambió desde que se eligió lo que busca «Farmear
+     * el equipo», se elige otra vez. La primera elección va segundos después de conectar y la primera medida, al minuto: hasta la v1.356 lo
+     * elegido con los pesos de siempre (los de quien recibe los golpes) se quedaba 15 minutos.
+     */
+    fun comoSeValoran(quienes: Collection<String>): Map<String, Medida> =
+        quienes.map { it.trim().lowercase() }.mapNotNull { n -> medidas[n]?.let { n to it } }.toMap()
+
+    /** Si falta medir lo que valen las piezas de alguna de [builds] (v1.357). Se miden con el plan de equipo: con «Comprar y refinar equipo» apagado, nunca. */
+    fun faltaMedir(builds: Collection<roidle.nucleo.Build?>): Boolean =
+        progresionEquipo && builds.any { b -> b != null && roidle.nucleo.PesosDeRunas.de(b.id) == null }
 
     private fun calcularYa() {
         // Lo calculado en la vuelta anterior que ya venció se suelta (lo vigente se reutiliza: v1.186).
@@ -1242,49 +1332,47 @@ object Autopiloto {
             // la del Eden siempre que el refino automático esté encendido.
             val refinoAhora = roidle.nucleo.DirectorDeEquipo.forjaAutomaticaValidada
             // Lo que vale cada runa (v1.223): la Defesa, la Esquiva y el HP, para quien recibe los golpes (el tanque, o el que caza solo);
-            // la EXP que suben las demás, como su parte de la del grupo (entre los que pegan).
-            val enGrupoRunas = enGrupoConMas()
-            val atacantes = if (enGrupoRunas) roles.values.count { it.rol != roidle.nucleo.Rol.APOYO }.coerceAtLeast(1) else 1
-            fun solo(n: String) = !enGrupoRunas || FarmeoDeEquipo.cazaSolo(n)
-            fun recibeGolpes(n: String) = solo(n) || roles[n]?.rol == roidle.nucleo.Rol.TANQUE
+            // la EXP que suben las demás, como su parte de la del grupo (entre los que pegan): [papelEnElGrupo].
+            val papelMio = papelEnElGrupo(nombre)
             // El que apoya y cura (v1.231): su Curar y lo que tiene que curarle al tanque del grupo en su mapa (con los mismos del grupo con que
             // se elige el mapa); con eso se mide lo que valen su INT, su curación y lo de su SP.
             fun curarDe(skills: List<roidle.nucleo.SkillDelBot>) = skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0
             fun necesidad(quien: String, nivel: Int, enMapa: String) = if (nivel <= 0 || enMapa.isBlank()) null
                 else miembrosGrupo?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(enMapa, it, quien, nivel, d, cat, cal, evitar) }
-            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,claseEq,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
+            if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = midiendo(nombre, build, papelMio) { roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,claseEq,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
-                recibeGolpes = recibeGolpes(nombre), atacantes = if (solo(nombre)) 1 else atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
+                recibeGolpes = papelMio.recibeGolpes, atacantes = papelMio.atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
                 nivelCurar = curarDe(Registro.skills), necesidadDeCura = necesidad(perfilPrincipal(yo).nombre, curarDe(Registro.skills), mapa),
-                ganancias = gananciasDelPlan(nombre), recienQuitada = { o -> Registro.quitadaHasta(nombre, o, Registro.mochila, build, yo.nivel) != null })
+                ganancias = gananciasDelPlan(nombre), recienQuitada = { o -> Registro.quitadaHasta(nombre, o, Registro.mochila, build, yo.nivel) != null }) }
             for ((a,pa,la) in comps) {
                 if (a.config == null || a.botLigado != true) continue
+                val papel = papelEnElGrupo(a.quien())
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val todas = a.habilidades(d)
                 val hab = todas.filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
-                planes[a.nombre] = roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId),a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
+                planes[a.nombre] = midiendo(a.nombre, a.build, papel) { roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId),a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
-                    recibeGolpes = recibeGolpes(a.quien()), atacantes = if (solo(a.quien())) 1 else atacantes, guardarPesos = true,
+                    recibeGolpes = papel.recibeGolpes, atacantes = papel.atacantes, guardarPesos = true,
                     fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
                     refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
-                    recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null })
+                    recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null }) }
             }
             // El equipo según el mapa (v1.236): lo de la mochila que en su mapa rinde más que lo puesto (lo pone el servicio). El que solo
             // apoya no (el motor no mide sus curas).
             if (cfg != null && Registro.bot?.ligado == true && roles[nombre]?.rol != roidle.nucleo.Rol.APOYO)
                 elegirPorMapa(nombre, yo, claseEq, build, Registro.mochila, mapa, Registro.misiones, evitar, pocion, cal, Registro.habilidadesConfiguradas(),
-                    Registro.spMax(), recibeGolpes(nombre))
+                    Registro.spMax(), papelMio.recibeGolpes)
             else equipoDelMapa.remove(nombre)
             for ((a,_,la) in comps) {
                 if (a.config == null || a.botLigado != true || a.esApoyoPuro()) { equipoDelMapa.remove(a.nombre); continue }
                 val pc = Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),d)
                 val hab = a.habilidades(d).filter { it.id in roidle.nucleo.LecturaCombate.ataques(a.config) }
                 elegirPorMapa(a.nombre, la, roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId), a.build, a.mochila, a.mapa, a.misiones,
-                    roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), recibeGolpes(a.quien()))
+                    roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(), pc, cal, hab, a.spMax(), papelEnElGrupo(a.quien()).recibeGolpes)
             }
-            // Quien juega por su cuenta (v1.269), el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba de clase) y todos sin el
-            // grupo formado (v1.278): su plan de equipo y su equipo del mapa, como quien caza solo. Antes solo los que juegan por su cuenta.
-            for (a in Acompanantes.cazando()) if (a.nombre !in planes) planSolo(a, d, cal, refinoAhora, planes)
+            // Quien juega por su cuenta (v1.269) o en otro de tus grupos, el que caza aparte del grupo (su nivel, el mapa cerrado, su prueba de
+            // clase) y todos sin el grupo formado (v1.278): su plan de equipo y su equipo del mapa, con el papel que tiene donde caza (v1.357).
+            for (a in Acompanantes.cazando()) if (a.nombre !in planes) planAparte(a, d, cal, refinoAhora, planes, papelConLaPrincipal(a))
         } else equipoDelMapa.clear()
         planesEquipo = planes
         if (!progresionEquipo) recs.firstOrNull { it.tienda != null && it.alcanza && it.automatica }?.let { nuevas += Accion.Comprar(it) }

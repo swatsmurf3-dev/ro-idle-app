@@ -45,9 +45,9 @@ object CazaPorSuCuenta {
 
     /**
      * Para buscar sus piezas ([PlanDeFarmeo], como un grupo de uno): él como [integrante] (su build, su mochila) y como [miembro] (lo que rinde
-     * cazando).
+     * cazando). [sinMedir]: todavía no se le mide lo que vale cada bono ([EquipoDelGrupo.sinMedir]).
      */
-    data class Equipo(val integrante: PlanDeFarmeo.Integrante, val miembro: CazaEnGrupo.Miembro)
+    data class Equipo(val integrante: PlanDeFarmeo.Integrante, val miembro: CazaEnGrupo.Miembro, val sinMedir: Boolean = false)
 
     /** El pase se deja si una hora cazándolo vale menos que esto de una en su mejor mapa (como el de la principal, v1.192). */
     const val PASE_MINIMO = 0.4
@@ -63,10 +63,11 @@ object CazaPorSuCuenta {
     /**
      * Para buscar las piezas de un grupo (v1.294): cada una de sus cuentas como [integrantes] (su build, su mochila; con «Farmear el equipo»
      * apagado en su ficha, sin sus piezas: [PlanDeFarmeo.Integrante.buscaPiezas]), el grupo que caza ([miembros]) y la regla del botín de su
-     * grupo ([botinComun]). [empezadas]: las que ya le cayeron a una y a otra que las buscaba no (v1.353, [PiezasEmpezadas]).
+     * grupo ([botinComun]). [empezadas]: las que ya le cayeron a una y a otra que las buscaba no (v1.353, [PiezasEmpezadas]). [sinMedir]: a alguna
+     * que busca las suyas todavía no se le mide lo que vale cada bono ([PesosDeRunas]; v1.357): que no salga ninguna no dice que no le falten.
      */
     data class EquipoDelGrupo(val integrantes: List<PlanDeFarmeo.Integrante>, val miembros: List<CazaEnGrupo.Miembro>, val botinComun: Boolean,
-                              val empezadas: Set<PiezasEmpezadas.Una> = emptySet())
+                              val empezadas: Set<PiezasEmpezadas.Una> = emptySet(), val sinMedir: Boolean = false)
 
     /**
      * Lo que caza ahora [quien] (nivel [nivel]) por su cuenta. [equipo]: «Farmear el equipo» encendido (null, apagado o sin sus datos);
@@ -89,7 +90,7 @@ object CazaPorSuCuenta {
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion = elegirPara(false, nivel, datos, catalogo,
         // Él solo, como un grupo de uno: lo que cae es suyo.
-        equipo?.let { EquipoDelGrupo(listOf(it.integrante), listOf(it.miembro), botinComun = false) },
+        equipo?.let { EquipoDelGrupo(listOf(it.integrante), listOf(it.miembro), botinComun = false, sinMedir = it.sinMedir) },
         cartas?.let { mapOf(quien to it) }, pase?.let { mapOf(quien to it) }, expRepartida = false,
         actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, deArma, simular)
 
@@ -147,7 +148,8 @@ object CazaPorSuCuenta {
             }
             // Sin piezas por farmear, corto (el texto del grupo habla de «nadie» y de la plaza); con piezas, cuánto le caería y dónde.
             motivos += "Equipo: " + if (e.listas.values.all { it.isEmpty() }) {
-                if (enGrupo) "a ninguna de su grupo le falta una pieza de su build que caiga de monstruos y rinda más que lo que lleva."
+                if (equipo.sinMedir) PlanDeFarmeo.SIN_MEDIR.replaceFirstChar { it.lowercase() }
+                else if (enGrupo) "a ninguna de su grupo le falta una pieza de su build que caiga de monstruos y rinda más que lo que lleva."
                 else "no le falta ninguna pieza de su build que caiga de monstruos y rinda más que lo que lleva."
             } else PlanDeFarmeo.porQueNo(e, equipo.integrantes, datos)
         }

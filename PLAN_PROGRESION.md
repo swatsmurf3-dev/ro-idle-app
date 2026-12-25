@@ -806,6 +806,13 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Los tres números de Límites, explicados en su pantalla.
 
   Detalle en `ESPECIFICACION.md`, sección v1.356.
+- ✓ v1.357 · **Cada uno con su papel al valorar su equipo** (pedido del 25-dic: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build"»;
+  «Pero grin es arquero, no tanke»): en los grupos que lleva otra de tus cuentas, las piezas se valoraban como si cada uno recibiera los golpes, y a GrinSluner le pesaba más una DEF +3 que
+  la Dactilera. Ahora cuenta el papel de cada uno, y lo que se elige al conectar se vuelve a elegir en cuanto se mide lo que vale cada pieza.
+  - Para decidir (Angel): en un grupo sin tanque la app no cuenta lo que cura el Sacerdote, y los mapas le parecen más peligrosos de lo que son. Contarlo podría llevar a GrinSluner y
+    MordeSlime a mapas más difíciles, con más EXP (Monasterio maldito (3)), y a buscar la Dactilera también en bolsa común.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.357.
 
 ---
 

@@ -202,6 +202,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         /** Las piezas que busca lo de ahora (v1.356): cuando una le cae a su dueño, se vuelve a elegir. */
         var piezasBuscadas: roidle.nucleo.PiezasBuscadas? = null
         /**
+         * Con qué se valoraban las piezas de las que las buscan al elegir lo de ahora (v1.357, [Autopiloto.comoSeValoran]): cuando cambia (la primera
+         * medida después de conectar, otro papel en su grupo), se vuelve a elegir. Null: sin «Farmear el equipo».
+         */
+        var valoradas: Map<String, Autopiloto.Medida>? = null
+        /**
          * Las de su grupo con que se eligió lo de ahora (v1.294: llevando otro de tus grupos, lo del pase, las cartas y el equipo es de todas;
          * si cambian, se vuelve a elegir). Vacío: ella sola.
          */
@@ -2039,10 +2044,19 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 Registro.anotar("[${a.quien()}] Equipo: ${roidle.nucleo.PiezasBuscadas.texto(it)}")
                 c.piezasBuscadas = null; c.objetivoEn = 0L
             }
+        // Y cuando cambia con qué se valoran sus piezas (v1.357): la primera elección va segundos después de conectar y la primera medida, al
+        // minuto; hasta la v1.356 lo elegido sin medir («a ninguna de su grupo le falta una pieza…») se quedaba 15 minutos.
+        if (!c.calculandoObjetivo && otraMedida(c.valoradas, comoSeValoran(todas))) c.objetivoEn = 0L
         if (!c.calculandoObjetivo && nivel > 0 && (c.objetivoEn == 0L || nivel != c.objetivoNivel || ahora - c.objetivoEn >= 15 * 60_000L))
             if (enGrupo) pedirObjetivoDelGrupo(c, todas, nivel, ahora) else pedirObjetivo(c, nivel, ahora)
         return true
     }
+
+    /** Con qué se valoran ahora las piezas de las de [cs] que las buscan (v1.357). */
+    private fun comoSeValoran(cs: List<Companero>) = Autopiloto.comoSeValoran(cs.map { it.a.nombre }.filter { haceSolo("farmeo", it) })
+
+    /** Si después de elegir ([antes]) se midió lo que valen las piezas de alguna, o se midió con otra build u otro papel (v1.357). La que ya no está no cuenta. */
+    private fun <T> otraMedida(antes: Map<String, T>?, ahora: Map<String, T>) = antes != null && ahora.any { (quien, medida) -> antes[quien] != medida }
 
     /**
      * Caza [o], lo suyo de ahora (en [cazarSuObjetivo]): va a su mapa, ignora a los demás y cuenta su avance. True mientras manda.
@@ -2178,9 +2192,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun pedirObjetivo(c: Companero, nivel: Int, ahora: Long) {
         val a = c.a
         val d = Registro.datos
-        c.objetivoEn = ahora; c.objetivoNivel = nivel
-        val yo = a.luchador(d) ?: run { c.objetivoEn = ahora - 14 * 60_000L; return }
         val conEquipo = haceSolo("farmeo", a.nombre)
+        c.objetivoEn = ahora; c.objetivoNivel = nivel; c.valoradas = if (conEquipo) comoSeValoran(listOf(c)) else null
+        val yo = a.luchador(d) ?: run { c.objetivoEn = ahora - 14 * 60_000L; return }
         val cfg = a.config
         val evitar = (a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) } ?: cfg?.let { EditarConfig.evitadosDe(it) }.orEmpty()).toSet()
         val pocion = roidle.nucleo.Pociones.de(cfg?.let { EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
@@ -2196,7 +2210,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 evitar = evitar, fueraDeLaBuild = Autopiloto.fueraDeLaBuild, zeny = a.parametro("Zeny"),
                 pesoLibre = Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
                     { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) }),
-            roidle.nucleo.CazaEnGrupo.Miembro(quien, yo, ataca = true, habilidades = hab, spMax = sp, pocion = pocion))
+            roidle.nucleo.CazaEnGrupo.Miembro(quien, yo, ataca = true, habilidades = hab, spMax = sp, pocion = pocion), sinMedir = Autopiloto.faltaMedir(listOf(a.build)))
             .let { it.copy(integrante = conSuBotin(listOf(it.integrante)).first()) }
         val cartas = if (haceSolo("cartas", a.nombre)) cartasQueLeFaltan(a) else null
         val paraSuArma = quiereParaSuArma(a.nombre, a.mochila)
@@ -2267,7 +2281,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      */
     private fun pedirObjetivoDelGrupo(c: Companero, todas: List<Companero>, firmaNiveles: Int, ahora: Long) {
         val a = c.a
-        c.objetivoEn = ahora; c.objetivoNivel = firmaNiveles
+        val buscan = todas.filter { haceSolo("farmeo", it.a.nombre) }
+        c.objetivoEn = ahora; c.objetivoNivel = firmaNiveles; c.valoradas = if (buscan.isEmpty()) null else comoSeValoran(todas)
         val delGrupo = Autopiloto.grupoParaFarmearDe(a, todas.drop(1).map { it.a })
         if (delGrupo == null) {
             // Sin los números de alguna (nivel, atributos y HP): se vuelve a mirar al minuto.
@@ -2277,8 +2292,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         }
         val (miembros, integrantes) = delGrupo
         val reglas = a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it) }
-        val equipo = if (todas.none { haceSolo("farmeo", it.a.nombre) }) null
-            else roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo(conSuBotin(integrantes), miembros, reglas?.botinComun ?: true, loEmpezado(integrantes, "[${a.quien()}] "))
+        val equipo = if (buscan.isEmpty()) null
+            else roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo(conSuBotin(integrantes), miembros, reglas?.botinComun ?: true, loEmpezado(integrantes, "[${a.quien()}] "),
+                sinMedir = Autopiloto.faltaMedir(buscan.map { it.a.build }))
         // Por su nombre en el grupo (el de las piezas y los papeles): «la necesitan: …», «Pase: … · Arkan 3/10».
         val cartas = todas.filter { haceSolo("cartas", it.a.nombre) }.mapNotNull { o -> cartasQueLeFaltan(o.a)?.let { o.a.quien() to it } }.toMap()
         val pases = todas.filter { haceSolo("pase", it.a.nombre) }.mapNotNull { o -> o.a.pase?.let { o.a.quien() to it } }.toMap()
@@ -4560,6 +4576,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var farmeoListos: Set<String> = emptySet()
     /** Las piezas que busca la salida de ahora (v1.356): cuando una le cae a su dueño, se vuelve a elegir. */
     private var farmeoBuscadas: roidle.nucleo.PiezasBuscadas? = null
+    /** La build con que se valoraban las piezas de cada uno al elegirla (v1.357, como [Companero.valoradas], sin el papel). */
+    private var farmeoValoradas: Map<String, String>? = null
     private var farmeoUltimoTic = 0L
 
     /** Encender, apagar o cambiar las opciones de «Farmear el equipo» (desde la pantalla): se vuelve a elegir ya. */
@@ -4717,12 +4735,17 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val cayeron = if (actual == null) emptyList() else farmeoBuscadas?.cayeron { q -> fotos.firstOrNull { it.quien.equals(q, ignoreCase = true) }?.mochila }
             .orEmpty().takeIf { it.isNotEmpty() && Autopiloto.listosParaFarmear().containsAll(farmeoListos) }.orEmpty()
         if (cayeron.isNotEmpty()) { Registro.anotar("Equipo: ${roidle.nucleo.PiezasBuscadas.texto(cayeron)}"); farmeoBuscadas = null }
-        if (cayeron.isEmpty() && !FarmeoDeEquipo.tocaElegir(ahora - farmeoEvaluadoEn, farmeoListos) { Autopiloto.listosParaFarmear() }) {
+        // La primera medida de lo que valen sus piezas, después de conectar (v1.357), u otra build. El papel no: la salida misma lo cambia (en su
+        // zona cada uno caza solo) y el grupo iría y volvería.
+        val valoradas = (comoSeValoran(comps) + (if (haceSolo("farmeo", laPrincipal())) Autopiloto.comoSeValoran(listOf(Registro.nombrePersonaje)) else emptyMap()))
+            .mapValues { it.value.build }
+        val seMidieron = otraMedida(farmeoValoradas, valoradas) && Autopiloto.listosParaFarmear().containsAll(farmeoListos)
+        if (cayeron.isEmpty() && !seMidieron && !FarmeoDeEquipo.tocaElegir(ahora - farmeoEvaluadoEn, farmeoListos) { Autopiloto.listosParaFarmear() }) {
             if (actual == null) return false
             seguirSalida(s, comps, actual)
             return true
         }
-        farmeoEvaluadoEn = ahora
+        farmeoEvaluadoEn = ahora; farmeoValoradas = valoradas
         farmeoListos = Autopiloto.listosParaFarmear()
         val delGrupo = if (comps.isEmpty()) null else Autopiloto.grupoParaFarmear(yo)?.let { (g, l) -> g to conSuBotin(l) }
         val modo = if (Preferencias.farmeoSolo(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
@@ -4733,7 +4756,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             else -> roidle.nucleo.PlanDeFarmeo.evaluar(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun, nivelMin, d,
                 Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, actual = actual?.mapa, descartados = farmeoMapasDescartados,
                 empezadas = loEmpezado(delGrupo.second))
-                .let { e -> e.salida ?: run { FarmeoDeEquipo.texto = roidle.nucleo.PlanDeFarmeo.porQueNo(e, delGrupo.second, d); null } }
+                .let { e -> e.salida ?: run {
+                    FarmeoDeEquipo.texto = if (e.listas.values.all { it.isEmpty() } && Autopiloto.faltaMedir(delGrupo.second.filter { it.buscaPiezas }.map { it.build }))
+                        roidle.nucleo.PlanDeFarmeo.SIN_MEDIR else roidle.nucleo.PlanDeFarmeo.porQueNo(e, delGrupo.second, d)
+                    null
+                } }
         }
         if (salida == null) {
             if (actual != null) terminarSalida(s, FarmeoDeEquipo.texto)
@@ -5647,7 +5674,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (Registro.paso != Paso.CAZANDO || ranurasExternas != null || sesion == null) {
             if (!Autopiloto.progresionEquipo || companeros.none { it.a.paso == Paso.CAZANDO }) return
             val h = hilo ?: return
-            Autopiloto.calcularSinPrincipal {
+            // Reconectando (v1.357): los de su grupo siguen con el papel que tienen con ella.
+            Autopiloto.calcularSinPrincipal(vuelve = ranurasExternas == null && sesion != null && Registro.paso != Paso.DETENIDO) {
                 alHilo(h) { try { progresarEquipo(if (ranurasExternas == null) sesion else null) } catch (e: Exception) { Registro.anotar("Autopiloto: ${e.message}") } }
             }
             return

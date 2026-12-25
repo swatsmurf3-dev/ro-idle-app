@@ -253,6 +253,12 @@ object PlanDeFarmeo {
             "por las pociones) o da al menos una pieza cada 5 h."
     }
 
+    /**
+     * Sin piezas por farmear, pero sin haber medido todavía lo que vale cada bono para alguno ([PesosDeRunas]; v1.357): no se puede decir que a
+     * nadie le falta nada. Pasa los primeros minutos después de conectar; al medirse se vuelve a elegir.
+     */
+    const val SIN_MEDIR = "Todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar."
+
     /** Lo que busca cada uno y por qué, para el registro (v1.224). */
     fun porQue(aportes: List<Aporte>): String = aportes.map { it.pieza }.distinctBy { it.quien to it.itemId }.groupBy { it.quien }.entries
         .joinToString(" · ") { (q, l) -> "$q: " + l.joinToString("; ") { p -> p.nombre + (if (p.razon.isNotBlank()) " (${p.razon})" else "") } }

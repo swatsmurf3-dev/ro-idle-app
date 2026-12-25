@@ -14666,3 +14666,68 @@ vista, «Son para lo que compra, no para lo que ya está en la mochila. Si no sa
 - `LoQueSePoneV356Test` (3 pruebas, en la caza): lo que la app le pide al servidor con cada opción y la espera de 24 horas, también al cerrar y abrir la app.
 - Quitando cada regla por separado (10 pruebas de más), siempre falla al menos una de las nuevas.
 - El núcleo (1.800), la caza (44) y la app (155), enteros.
+
+## Cada uno con su papel al valorar su equipo (v1.357, 25-dic-2026)
+
+Angel, con la v309 y su informe: «revisa a fondo el porque la app menciona "a ninguno de su grupo le falta una pieza de su build" mientras tengo activado el farmeo de equipo»; y después:
+«Pero grin es arquero, no tanke».
+
+El mensaje era del grupo que lleva GrinSluner (Cazador 94) con MordeSlime (Sacerdote 92 que solo apoya). Con lo que llevaban puesto, a GrinSluner le falta la Dactilera. Lo que dice la sección
+v1.356 («a GrinSluner y MordeSlime no les queda pieza de su build que caiga y valga la salida») venía de la misma cuenta equivocada.
+
+### 1. El arquero, valorado como tanque
+
+- **Qué pasaba.** Lo que vale cada bono de una pieza depende del papel: a quien recibe los golpes la DEF, la esquiva y los HP le valen enteros; a los demás, la cuarta parte. Esa regla solo se
+  aplicaba en el grupo del autopiloto. A todos los demás, también a los que van en un grupo que lleva otra de tus cuentas, se les valoraba como a quien caza solo: que reciben los golpes.
+- **Con el equipo de GrinSluner.** Su Anillo de diamantes tiene una runa de DEF +3, que contaba 3,00; la Dactilera (+3 % de daño a distancia) contaba 2,16. Ganaba el anillo y no había nada que
+  buscar. Como arquero la runa cuenta 0,75 y gana la Dactilera. El motor del juego lo confirma donde cazaban: esa DEF +3 no le sube nada la EXP.
+- **Cómo queda** (`PapelParaElEquipo`, la misma regla para todos los grupos). Cada uno se valora con el papel que tiene donde caza (`Autopiloto.conQuienesVa`):
+  - en un grupo que lleva otra de tus cuentas, con las que van con ella;
+  - siguiendo a quien juegas a mano, o sin la principal en la app, con los del grupo del juego que están conectados;
+  - quien de verdad caza solo sigue contando como quien recibe los golpes.
+- A quien solo apoya se le mide además lo que tiene que curar en su grupo (antes, un valor supuesto). A MordeSlime le falta el Manto de Morfeo.
+- También cambia lo que se pone, compra y refina, porque usa los mismos valores.
+- Dos casos del grupo del autopiloto que caían en lo mismo: quien no estaba a su lado en ese momento (en la tienda, llegando) y todos mientras la principal se reconecta. Conservan su papel.
+
+### 2. Lo elegido antes de medir
+
+- **Qué pasaba.** Qué buscar se elige segundos después de conectar, pero lo que vale cada pieza se mide al minuto. Esa primera elección usaba valores fijos, con la DEF entera para todos, decía que
+  a nadie le faltaba nada y se quedaba 15 minutos.
+- **Cómo queda.** Al terminar la primera medida se elige otra vez, en los dos tipos de grupo. En los que lleva otra de tus cuentas, también si a alguien le cambia el papel. En el del autopiloto
+  no: con «cada uno en su zona» es la propia salida la que lo cambia, y el grupo iría y volvería.
+- Mientras tanto el mensaje es «Todavía mido lo que vale cada pieza para cada personaje (tarda unos minutos al conectar); después elijo qué buscar.»
+
+### Lo que verá Angel
+
+- La Dactilera cae en Glast Heim (02), al 0,0157 %. Para salir hace falta al menos una pieza cada 5 horas. Con lo que llevan los dos:
+
+  | Bono de botín | En bolsa común | Quien lo recoge |
+  |---|---|---|
+  | ninguno | una cada 12,0 h | una cada 6,0 h |
+  | +100 % | una cada 6,0 h | una cada 3,0 h: sale |
+  | +100 % y el evento de +10 % | una cada 5,4 h | una cada 2,7 h: sale |
+
+- Su grupo va en bolsa común (en el informe, a MordeSlime le llegan objetos sin matar): el mensaje pasa a ser «Por farmear: GrinSluner: Dactilera (lo más, una cada 5.4 h: Glast Heim (02), en
+  grupo) · MordeSlime: Manto de Morfeo (…)» y todavía no sale.
+- Lo demás que lleva GrinSluner está bien: el Arco del Edén III, el Uniforme del Edén IV, el Manto de Vali, las Botas de Vidar, la Diadema de Fricca y el Anillo de oro.
+
+### Para decidir: las curas en un grupo sin tanque
+
+La cuenta de un grupo le da los golpes al tanque o, si no hay, a quien más aguanta. Pero lo que cura el Sacerdote y su Kyrie solo se suman si alguien tiene el papel de tanque (`Buffs.deGrupo`). En
+GrinSluner y MordeSlime no lo tiene nadie, así que esas curas (unos 300 HP por segundo) no cuentan y los mapas parecen más peligrosos de lo que son. En el informe se nota: el medidor del juego no le
+anota a GrinSluner ningún daño recibido en 11 minutos, y la cuenta le calcula 254 pociones por hora en ese mapa. No se tocó, porque decide a qué mapas va el grupo. Lo que cambiaría, según el
+cálculo:
+
+| | Hoy | Con las curas |
+|---|---|---|
+| Sótano de la Torre del Reloj (3), donde estaban | 254 pociones por hora | ninguna |
+| Monasterio maldito (3), 2,5 M de EXP por hora cada uno | arriesgado, 1.746 pociones por hora | «con pociones», 329 por hora |
+| La Dactilera, con el bono, el evento y la bolsa común | una cada 5,4 h | una cada 4,4 h: sale |
+
+### Comprobado
+
+- `ElPapelDeCadaUnoV357Test` en el núcleo (4 pruebas): con el equipo exacto del informe, el papel de cada uno, la pieza que le falta, cuándo sale el grupo y qué dice antes de medir.
+- `ElPapelDeCadaUnoV357Test` en la caza (7 pruebas): el grupo que lleva el Cazador, quien caza solo, quien va con alguien que juegas a mano, la principal reconectándose, la ciudad (donde no se
+  mide) y elegir otra vez al medirse, una sola vez, en los dos tipos de grupo.
+- Quitando cada regla por separado (10 pruebas de más), siempre falla al menos una de las nuevas.
+- El núcleo (1.804) y la caza (51), enteros. Los tiers de las builds no cambian.
