@@ -86,6 +86,20 @@ artículo delante): `NombresDelJuegoV242Test` avisa. Las pruebas que citan texto
 monstruos, objetos y mapas dentro de la prosa de las guías no se tocan: las cartas no se llaman como el monstruo («Carta Rana
 Thara», el monstruo «Thara Frog»).
 
+## Las builds de la comunidad
+
+Desde el parche 1.2.5 la wiki del juego tiene, en Builds, el apartado «Builds da comunidade»: lo que llevan puesto los personajes de
+verdad (atributos, equipo y cartas por espacio, runas, habilidades y lo del Bot), por clase, en dos bandas (90 a 99 y 40 o más) y sin
+contar las piezas del Edén. La copia trae solo el índice (`wiki/comunidade.json`); las fichas por clase se bajan aparte:
+`https://play.roclassicidle.com.br/ragidle/wiki/comunidade-<Clase>.json?rev=<revArquivo>` (el nombre y la revisión, del índice).
+
+`BUILDS_DE_LA_COMUNIDAD.md` (25-dic-2026) es el estudio de esos datos: cómo enfoca la comunidad cada clase y por qué, con lo que hace
+cada pieza según el motor. Leerlo antes de tocar las guías, el equipo de las builds o la lista de farmeo. Lo que enseña, en corto: la
+habilidad del Bot decide los atributos y el arma; dos atributos al máximo y un tercero según el golpe (AGI si pega con ataque normal,
+DES si lanza, VIT si recibe); el arma vale por lo que le suma a la habilidad o por sus ranuras; el cuerpo se viste con conjuntos; y el
+accesorio y lo de abajo y el medio de la cabeza se llenan con piezas sin efecto que caen seguido, por sus runas. Es una estadística de
+lo que la gente consiguió, no una lista de lo mejor.
+
 ## El plan vigente
 
 `PLAN_PROGRESION.md`: las fases de mejora (errores, runas, cartas, Jornada, peso, MVP) y las decisiones pendientes de Angel. Al
