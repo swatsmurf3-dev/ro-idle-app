@@ -103,7 +103,8 @@ class FarmeoSinSalidaV227Test {
         // Lo más, el mejor de los dos.
         val l = integrantes("Redingo")
         val e = PlanDeFarmeo.evaluar(l, grupo(l), PlanDeFarmeo.Modo.SOLO, botinComun = true, nivelMin = 92, datos = d, catalogo = null, expRepartida = true)
-        assertNull(e.salida)
+        // Hasta la v1.359 no salía (menos de una cada 5 h); desde la v1.360 basta una al día. Lo que diría sin salida se sigue armando igual.
+        assertTrue(e.opciones.all { it.piezasHora < 0.2 } && e.salida != null)
         val zona = e.opciones.single { it.modo == PlanDeFarmeo.Modo.SOLO }
         assertEquals("moc_pryd03", zona.mapa)
         assertEquals(setOf("Redingo"), zona.farmean)

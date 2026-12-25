@@ -85,8 +85,9 @@ class LoQueValeLaPenaV357Test {
         // El Manto de Vali y las Botas de Vidar sí mejoran, y se buscan.
         assertTrue(setOf(VALI, VIDAR).all { mejoras(m).getValue(it)!! >= PlanDeFarmeo.MEJORA_MINIMA }, "${mejoras(m)}")
         assertTrue(busca(m).containsAll(listOf(VALI, VIDAR)))
-        // Con el Manto puesto, solo quedan las Botas.
-        assertEquals(listOf(VIDAR), busca(deDraus(capa = VALI)))
+        // Con el Manto puesto, de esas dos solo quedan las Botas (lo demás que busca es lo de los mini jefes que su build pone desde la v1.364).
+        val conElManto = busca(deDraus(capa = VALI))
+        assertTrue(VIDAR in conElManto && VALI !in conElManto && CORREA !in conElManto, "$conElManto")
     }
 
     @Test fun `las que completan un conjunto entre varias valen su parte`() {
@@ -131,43 +132,49 @@ class LoQueValeLaPenaV357Test {
         assertTrue(s(60.0).texto(d).endsWith("Lanza: Manto de Vali (una cada 2.0 h) · " + s(60.0).pago()), s(60.0).texto(d))
     }
 
-    /** La salida del grupo de GrinSluner sin el Manto de Vali: en la Fábrica de Robots (2), uno cada 7 h para cada uno. */
-    private fun porElManto(expMejor: Double?, actual: String? = null, empezadas: Set<PiezasEmpezadas.Una> = emptySet()): Pair<PlanDeFarmeo.Evaluacion, List<PlanDeFarmeo.Integrante>> {
-        val (integrantes, grupo) = grupoDeGrin(capaG = MANTO_EDEN, capaM = MANTO_EDEN)
+    /**
+     * La salida del grupo de GrinSluner sin el Manto de Vali: en la Fábrica de Robots (2), uno cada 7 h para cada uno. [capaM]: la capa de MordeSlime;
+     * con su Manto de Vali ya puesto, solo lo busca GrinSluner.
+     */
+    private fun porElManto(expMejor: Double?, actual: String? = null, empezadas: Set<PiezasEmpezadas.Una> = emptySet(),
+                           capaM: Int = MANTO_EDEN): Pair<PlanDeFarmeo.Evaluacion, List<PlanDeFarmeo.Integrante>> {
+        val (integrantes, grupo) = grupoDeGrin(capaG = MANTO_EDEN, capaM = capaM)
         return PlanDeFarmeo.evaluar(integrantes, grupo, PlanDeFarmeo.Modo.GRUPO, true, 92, d, null, true, actual = actual, empezadas = empezadas, expMejor = expMejor) to integrantes
     }
 
-    @Test fun `la salida que cuesta mas de lo que da no se hace, y dice por que`() {
-        val sin = assertNotNull(porElManto(null).first.salida, "sin saber lo que cuesta, sale como antes")
-        assertEquals("kh_dun02", sin.mapa); assertNull(sin.cuesta)
+    @Test fun `la salida dice lo que cuesta, y desde la v1_360 se hace aunque no se pague a tiempo`() {
+        fun enLaFabrica(e: PlanDeFarmeo.Evaluacion) = e.opciones.first { it.mapa == "kh_dun02" }
+        // Solo lo busca GrinSluner (MordeSlime ya lleva el suyo): desde la v1.365 el Manto cuenta a +4 frente al del Edén, que no se refina, y
+        // buscándolo los dos se paga en menos de 150 h por más que cueste.
+        val sin = enLaFabrica(porElManto(null, capaM = VALI).first)
+        assertNull(sin.cuesta); assertNotNull(porElManto(null, capaM = VALI).first.salida, "sin saber lo que cuesta, sale")
         // Lo que daría su mejor mapa para que buscarlo se pague en [h] horas de caza.
         fun mejorPara(h: Double) = sin.expHoraGrupo / (1 - h * sin.mejoraHora / 100)
-        val barata = assertNotNull(porElManto(mejorPara(149.0)).first.salida)
+        val barata = enLaFabrica(porElManto(mejorPara(149.0), capaM = VALI).first)
         assertEquals(149.0, barata.sePagaEn!!, 0.01)
         assertTrue(barata.texto(d).endsWith(" · ${barata.pago()}") && "≈ 149 h de caza" in barata.pago(), barata.texto(d))
-        val (cara, integrantes) = porElManto(mejorPara(151.0))
-        assertNull(cara.salida)
-        val porQue = PlanDeFarmeo.porQueNo(cara, integrantes, d)
-        assertTrue("Manto de Vali (lo más, una cada " in porQue && "; no compensa: ${cara.opciones.first { it.mapa == "kh_dun02" }.pago()})" in porQue, porQue)
-        assertTrue(porQue.endsWith(PlanDeFarmeo.PARA_COMPENSAR), porQue)
-        // Ya buscándolo, no lo deja por un poco: hasta una vez y media más.
-        assertEquals("kh_dun02", porElManto(mejorPara(151.0), actual = "kh_dun02").first.salida?.mapa)
-        assertEquals("kh_dun02", porElManto(mejorPara(224.0), actual = "kh_dun02").first.salida?.mapa)
-        assertNull(porElManto(mejorPara(226.0), actual = "kh_dun02").first.salida)
-        // Lo que ya le cayó a uno y al otro no se termina de buscar, cueste lo que cueste (v1.353).
+        // Hasta la v1.359, pasadas las 150 h no se salía («no compensa»): con «Farmear el equipo» encendido se busca, y la salida dice lo que cuesta.
+        val (cara, integrantes) = porElManto(mejorPara(151.0), capaM = VALI)
+        assertFalse(enLaFabrica(cara).compensa()); assertTrue("≈ 151 h de caza" in enLaFabrica(cara).texto(d), enLaFabrica(cara).texto(d))
+        val sale = assertNotNull(cara.salida, PlanDeFarmeo.porQueNo(cara, integrantes, d))
+        assertEquals(cara.opciones.maxOf { it.provecho }, sale.provecho, 1e-9)
+        val carisima = assertNotNull(porElManto(sin.expHoraGrupo * 1000).first.salida)
+        assertTrue("menos de EXP que en su mejor mapa" in carisima.texto(d), carisima.texto(d))
+        // Sin salida ya no se habla de compensar.
+        assertFalse("compensa" in PlanDeFarmeo.porQueNo(cara.copy(salida = null), integrantes, d))
+        // Lo que ya le cayó a uno y al otro no se termina de buscar (v1.353).
         val falta = setOf(PiezasEmpezadas.Una(PiezasEmpezadas.clave("GrinSluner"), VALI))
-        val muchoMejor = sin.expHoraGrupo * 1000
-        assertNull(porElManto(muchoMejor, actual = "kh_dun02").first.salida)
-        assertEquals("kh_dun02", porElManto(muchoMejor, empezadas = falta).first.salida?.mapa)
+        assertEquals(listOf("GrinSluner"), porElManto(sin.expHoraGrupo * 1000, empezadas = falta).first.salida?.terminando?.map { it.quien })
     }
 
-    @Test fun `con la EXP de su mejor mapa, el Manto no les compensa`() {
+    @Test fun `con la EXP de su mejor mapa, el Manto cuesta mas de la mitad y se dice`() {
         val (_, grupo) = grupoDeGrin(capaG = MANTO_EDEN, capaM = MANTO_EDEN)
         val mejor = assertNotNull(PlanDeFarmeo.expDelMejorMapa(mapas92, grupo, d, null, true))
         val (e, _) = porElManto(mejor)
-        assertNull(e.salida)
         val s = e.opciones.first { it.mapa == "kh_dun02" }
-        assertTrue(s.cuesta!! > 50 && s.sePagaEn!! > PlanDeFarmeo.HORAS_DE_USO * PlanDeFarmeo.CAMBIO, "cuesta ${s.cuesta} %, se paga en ${s.sePagaEn} h")
+        // Desde la v1.365 el Manto cuenta a +4 frente al del Edén, que no se refina: mejora más y se paga antes (a +0 eran más de 225 h).
+        assertTrue(s.cuesta!! > 50 && s.sePagaEn!! > 24, "cuesta ${s.cuesta} %, se paga en ${s.sePagaEn} h")
+        assertTrue("un ${"%.0f".format(s.cuesta)} % menos de EXP que en su mejor mapa" in s.texto(d), s.texto(d))
         // La mejor de las que se aguantan: sin las de más riesgo y sin las que no están en la lista.
         val todas = mapas92.mapNotNull { CazaEnGrupo.rendimiento(it, grupo, d, null, true) }
         assertEquals(todas.filter { it.riesgo.orden <= Riesgo.POCIONES.orden }.maxOf { it.expHora.values.sum() }, mejor, 1e-6)
@@ -178,9 +185,11 @@ class LoQueValeLaPenaV357Test {
         val (integrantes, miembros) = grupoDeGrin(capaG = MANTO_EDEN, capaM = MANTO_EDEN)
         fun elegir(expMejor: Double?) = CazaPorSuCuenta.elegirEnGrupo(92, d, null, CazaPorSuCuenta.EquipoDelGrupo(integrantes, miembros, botinComun = true), null, null, true,
             expMejor = expMejor) { m, i -> CazaEnGrupo.rendimiento(m, miembros, d, null, true, 1.0, i)?.let { it.abatesHora to it.riesgo } }
-        assertEquals("kh_dun02", elegir(null).objetivo?.mapa?.mapa)
-        val e = elegir(PlanDeFarmeo.expDelMejorMapa(mapas92, miembros, d, null, true))
-        assertNull(e.objetivo); assertTrue("Manto de Vali (lo más, una cada " in e.motivo && "; no compensa: un " in e.motivo, e.motivo)
+        assertNotNull(elegir(null).objetivo)
+        // Con lo que cuesta a la vista, sale igual (v1.360) y lo dice.
+        val o = assertNotNull(elegir(PlanDeFarmeo.expDelMejorMapa(mapas92, miembros, d, null, true)).objetivo)
+        assertEquals(CazaPorSuCuenta.Tipo.EQUIPO, o.tipo)
+        assertTrue("menos de EXP que en su mejor mapa" in o.texto, o.texto)
     }
 
     @Test fun `quien juega por su cuenta, igual`() {

@@ -76,12 +76,14 @@ class PiezasEmpezadasV353Test {
     }
 
     @Test fun `la parte de uno solo alcanza para terminar`() {
-        // La Bufanda, entre los dos, cae cada 3 h; para uno solo, cada 6 y media: por debajo del mínimo la salida terminaba.
+        // La Bufanda, entre los dos, cae cada 3 h; para uno solo, cada 6 y media: hasta la v1.359, por debajo de una cada 5 h la salida terminaba
+        // y solo lo empezado la sostenía. Desde la v1.360 del mapa donde ya se busca no se sale por eso.
         val l = integrantes(soloBufanda, muro = listOf(BUFANDA))
-        assertNull(evaluar(l, "pay_dun03").salida)
+        assertEquals("pay_dun03", evaluar(l, "pay_dun03").salida?.mapa)
         val s = assertNotNull(evaluar(l, "pay_dun03", setOf(PiezasEmpezadas.Una("lanza", BUFANDA))).salida)
         assertEquals(listOf("Lanza"), s.aportes.map { it.pieza.quien })
-        assertTrue(s.piezasHora < PlanDeFarmeo.MINIMO_PIEZAS_HORA)
+        assertEquals(listOf("Lanza"), s.terminando.map { it.quien })
+        assertTrue(s.piezasHora < 0.2)
         // Si ese mapa se dejó (murió ahí, no llegó), no insiste.
         assertNull(evaluar(l, "pay_dun03", setOf(PiezasEmpezadas.Una("lanza", BUFANDA)), descartados = setOf("pay_dun03")).salida)
     }

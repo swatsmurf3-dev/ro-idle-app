@@ -100,7 +100,7 @@ class PilotoAlFrenteTest {
 
 /** El equipo del Eden frente al de la tienda (v1.161): se queda si rinde más; la de la tienda se compra y se refina para superarlo. */
 class EdenContraTiendaTest {
-    private val datos = DatosDelJuego.delRecurso()
+    private val datos = GuiaSinMedir.datos
     private fun build(id: String) = datos.builds.first { it.id == id }
 
     @Test fun `el equipo del Eden esta en el catalogo, no se refina y no se vende`() {

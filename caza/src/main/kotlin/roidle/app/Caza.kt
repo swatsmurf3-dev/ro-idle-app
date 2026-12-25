@@ -4302,7 +4302,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 reelegirLoSuyo()
                 when (parte) {
                     "cartas" -> { cartaActual = null; cartaEvaluadaEn = 0L; cartaMotivo = "" }
-                    "farmeo" -> { farmeoEvaluadoEn = 0L; farmeoMapasDescartados.clear() }
+                    "farmeo" -> { farmeoEvaluadoEn = 0L; farmeoMapasDescartados.olvidar() }
                     else -> { paseMapaDe = null; paseDescartados.clear() }
                 }
                 companeros.forEach { it.configurarPronto = true }
@@ -4619,7 +4619,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun aplicarEquipo(s: Sesion?) {
         farmeoEvaluadoEn = 0L
         reelegirLoSuyo()
-        farmeoMapasDescartados.clear()
+        farmeoMapasDescartados.olvidar()
         if (Preferencias.farmearEquipo(this)) Registro.anotar("Equipo: farmeo las piezas de la build que le faltan a cada uno, " +
             (if (Preferencias.farmeoSolo(this)) "cada uno en su zona donde aguante solo (el Sacerdote, con el líder)" else "con el grupo junto") +
             ", sin límite de tiempo.")
@@ -4791,7 +4791,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // Sin salida, lo más que le caería a cada uno y dónde (v1.227).
             // Lo que cuesta cada una (v1.357): contra el mapa adonde iría si no saliera, con lo que ignora siempre (no el filtro de esta salida).
             else -> roidle.nucleo.PlanDeFarmeo.evaluar(delGrupo.second, delGrupo.first, modo, Preferencias.grupo(this).botinComun, nivelMin, d,
-                Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, actual = actual?.mapa, descartados = farmeoMapasDescartados,
+                Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, actual = actual?.mapa, descartados = farmeoMapasDescartados.vigentes(ahora),
                 empezadas = loEmpezado(delGrupo.second), expMejor = Autopiloto.expDelMejorMapa(delGrupo.first, nivelMin,
                     (evitadosAntesDelPase() ?: evitadosAntesDelPiloto() ?: Registro.config?.let { EditarConfig.evitadosDe(it) }.orEmpty()).toSet()))
                 .let { e -> e.salida ?: run {
@@ -4850,10 +4850,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * Los mapas a los que no se llegó (3 viajes) o donde se murió en la salida (v1.248, [muerteEnLaSalida]), para no volver a elegirlos (hasta
-     * que se cambie el interruptor o sus opciones).
+     * Los mapas a los que no se llegó (3 viajes) o donde se murió en la salida (v1.248, [muerteEnLaSalida]), para no volver a elegirlos por 6 h
+     * (v1.360: antes, hasta que se cambiara el interruptor o sus opciones, y la pieza que solo cae ahí ya no se buscaba más).
      */
-    private val farmeoMapasDescartados = HashSet<String>()
+    private val farmeoMapasDescartados = roidle.nucleo.MapasDejados()
 
     /** Los avisos de la salida que ya se anotaron (v1.228; [FarmeoDeEquipo.avisos]): se anotan otra vez solo si cambian. */
     private var avisosSalida = ""
@@ -4875,7 +4875,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             "para el equipo: " + salida.aportes.map { it.pieza.quien }.distinct().joinToString(", "))
         // Si no se llegó al mapa (3 viajes), [cazarObjetivo] deja el objetivo: se descarta el mapa y se elige otro ya.
         if (paseMob == null && paseMapa == null) {
-            farmeoMapasDescartados += salida.mapa
+            farmeoMapasDescartados.dejar(salida.mapa, System.currentTimeMillis())
             terminarSalida(s, "no llegué a ${d.mapas[salida.mapa]?.nombre ?: salida.mapa}; elijo otro.")
             farmeoEvaluadoEn = 0L
         }
@@ -7620,9 +7620,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             quien == null -> "moriste en $mapaNombre"
             else -> "murió $quien en $mapaNombre"
         }
-        farmeoMapasDescartados += salida.mapa
+        farmeoMapasDescartados.dejar(salida.mapa, System.currentTimeMillis())
         farmeoEvaluadoEn = 0L
-        sesion?.let { terminarSalida(it, "$murio; dejo ese mapa y elijo otra salida.") }
+        sesion?.let { terminarSalida(it, "$murio; dejo ese mapa ${roidle.nucleo.MapasDejados.HORAS} h y elijo otra salida.") }
     }
 
     /**
