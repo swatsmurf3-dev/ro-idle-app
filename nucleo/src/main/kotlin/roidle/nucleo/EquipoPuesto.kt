@@ -33,8 +33,9 @@ object EquipoPuesto {
         val e = obj?.equipo
         val nombre = obj?.nombre ?: "objeto ${o.itemId}"
         if (o.puesto and Municion.RANURA.toLong() != 0L) return "$nombre ×${"%,d".format(o.cantidad)}"
-        val cartas = o.cartasPuestas.map { datos.objeto(it)?.nombre ?: "carta $it" }
-        val libres = ((e?.huecos ?: 0) - cartas.size).coerceAtLeast(0)
+        // Lo forjado no lleva cartas: sus cuatro palabras son la firma (v1.318), y el cliente no le muestra huecos (v1.347).
+        val cartas = o.cartasConEfecto.map { datos.objeto(it)?.nombre ?: "carta $it" }
+        val libres = if (o.firmada) 0 else ((e?.huecos ?: 0) - cartas.size).coerceAtLeast(0)
         val encajes = listOfNotNull(cartas.takeIf { it.isNotEmpty() }?.joinToString(", "),
             if (libres > 0) "$libres encaje${if (libres > 1) "s" else ""} libre${if (libres > 1) "s" else ""}" else null).joinToString("; ")
         return nombre + (if (o.refino > 0 || e?.refinable == true) " +${o.refino}" else "") + (if (encajes.isEmpty()) "" else " [$encajes]") +

@@ -15180,3 +15180,83 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
 - **La letra de la etapa 10–48 en la Guía de builds** bajó en 43 builds por el reescalado de arriba. Es lo que da la medición con el equipo que cada
   build puede ponerse; si prefieres que una sola build muy rápida en una etapa no mueva las letras de las demás, se puede medir contra otra referencia.
 - En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y cada vez más espaciado.
+
+## La revisión de errores: lo nuevo de `main` y la sesión (v1.347, 25-dic-2026)
+
+La corrida de las 00:26 UTC del 25-dic. A `main` llegaron, con los PR #28 y #31 a #33:
+- la v1.337: el refino, con lo que cuesta recuperar los niveles, su MATQ y las cartas que lo pierden;
+- la v1.340 a la v1.342: las piezas por sus runas, las pociones de velocidad de ataque y la carta del arma elegida con el motor;
+- la v1.331 y la v1.343: la 1.2.5 y la 1.2.6 del juego, con el motor 288;
+- la v1.344 a la v1.346: los mapas con el terreno de otro, quién puede tomar cada poción de velocidad y quién se pone cada pieza.
+
+Están en la rama. Al juntarlas:
+- **La ficha del refino** lleva el «sin paso siguiente» de la v1.320 y los nombres de la v1.346.
+- **La ayuda del equipo** lleva la carta del arma de la v1.342 y el refino seguro hasta +4 de la v1.336: en `main` decía «+7/+6/+5/+4 en
+  arma», y la tabla del juego dice +4 para todo.
+- **La prueba de quién se pone qué** (`QuienSePoneQueV346Test`) cita la runa 12 como en el juego: «regeneración de SP», como desde la
+  v1.323 en la rama. La tabla de runas del cliente dice «Regeneração de SP +%d%%», y el catálogo, «Regeneración de SP».
+- **Los tiers** se calcularon otra vez (abajo).
+
+«Compilar APK» de `main`, en verde. Este PR, sin comentarios. El issue #30 (el motor) es de antes de que entrara la 1.2.6 y lo cierra el
+workflow de la copia. La v1.346 resolvió lo de las clases trascendidas, la sospecha de la v1.318 con la capa `Upper`.
+
+Revisó lo nuevo de `main` y el área 2: la sesión desde `procesar`, con los paquetes, la config, el bot, el pase, el Codex y la conexión.
+Es la v1.347 porque `main` llega a la v1.346.
+
+### Lo que estaba mal
+
+**El canal de la principal** (`Sesion.revisarCanal`; v1.176 y v1.292):
+- **Con su grupo armado, la principal no revisaba nunca su canal.** Desde la v1.176 mira cada 15 min si otro canal de su mapa tiene
+  bastante menos gente y se cambia, con el grupo detrás: «la principal (o el líder)» elige el canal.
+- Desde la v1.292 la caza le pasa el grupo con el líder vacío, que el resto de la sesión lee como «yo» (`configEfectiva`). La revisión
+  del canal lo leía tal cual y la tomaba por alguien que sigue a otro líder: no preguntaba.
+- Si su canal se llenaba, se quedaba ahí, con todo el grupo, hasta el viaje siguiente.
+
+**Lo forjado en lo nuevo de la v1.337** (`EquipoPuesto`, `CartasQuePierden`). Desde la v1.318, lo forjado no lleva cartas: sus cuatro
+palabras son la firma del herrero (`cartasConEfecto`), y el cliente no le muestra huecos.
+- **El informe del equipo puesto** leía esa firma como cartas: «Cuchillo +5 [carta 255, Manto del Grupo del Edén I, carta 19145, carta
+  2]».
+- **`CartasQuePierden` también.** Si el número del herrero caía en el de una de sus 8 cartas (unos 8 de cada 65.536 personajes), el arma
+  forjada se refinaba solo hasta +5 o +4, con el aviso de una carta que no tiene.
+
+**La carta del arma con una copia de repuesto** (v1.342; `CartasDeArma.tiene`):
+- **Con el arma final puesta y llena,** otra igual sin cartas en la mochila dejaba la carta del arma «calculando» para siempre.
+  - La caza no calculaba nada, porque en la puesta no hay en qué encajar.
+  - La sesión, que esperaba el cálculo, guardaba del álbum las 109 cartas de arma.
+- **Así no se registraban, y lo que falta en el álbum no se vende:** se juntaban en la mochila mientras la copia siguiera ahí.
+- **Esa copia no se va sola:** las armas no son sobrante, y es de su build. Y cae: la Claymore en lhz_dun03, la Biblia en gl_church…
+
+### Cómo queda
+
+- **El canal:** la revisión lee el grupo como el resto de la sesión. Con el líder vacío, la líder es ella; la que sigue a otro líder sigue
+  sin revisar. Al cambiarse, el aviso dice «(el grupo viene conmigo)».
+- **Lo forjado** sale en el informe sin corchetes, y no se frena por cartas.
+- **`tiene`** mira primero el arma puesta: si está llena, no hay nada que esperar. La guardada por ahora, sin ninguna puesta, sigue
+  contando: cambió de arma para un mapa, o se la quitó para encajar.
+- **Los tiers,** calculados otra vez sobre la rama (`gradle -p nucleo tiersDeBuilds`). Los de `main` se calcularon sin la v1.321 de esta
+  rama, la de «Ataque Generalizado» solo con escopeta. El motor 288 la sigue pidiendo (`armas: ['Shotgun']`), y la wiki, «Apenas com
+  Espingardas».
+  - Con eso, la build de granadas del Justiceiro ya tiene mapas del nivel 49 al 84: pasa de F a D sola y de C a A en pareja.
+  - En otras 13 cambian unos puntos, casi todas en grupo: la de apoyo del Sacerdote pasa ahí de D a F (de 0 a −2), y las demás siguen
+    con su letra.
+- **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
+  - `ElCanalDeLaPrincipalV347Test` (2): la principal con su grupo armado (el líder vacío) pregunta por los canales a los 15 min y se
+    cambia; la que sigue a otro líder, no.
+  - `LoForjadoSinCartasV347Test` (2): el Cuchillo forjado en el informe, sin cartas ni encajes; forjado por el personaje 135.222, que da
+    el número de la Carta Cabra, sin límite ni aviso; con la carta de verdad, hasta +5.
+  - `LaCopiaDelArmaV347Test` (2): `tiene` con la puesta llena y una copia en la mochila. En la sesión, con la carta del arma elegida por
+    el motor, la de Drops va al álbum.
+- **En esta sesión, todo bien:**
+  - el núcleo entero: 291 archivos de prueba, 1.735 pruebas;
+  - la caza: 13 archivos, 62 pruebas;
+  - la app: 16 archivos, 174 pruebas, con las capturas.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **De la v1.337:** el límite de refino que eliges se guarda por pieza y no por la copia con cartas. Y dos cálculos del MATQ que se
+  quedan unos puntos cortos.
+- **De la v1.342:** si el cálculo de la carta del arma falla, no se reintenta en 6 h.
+- **De la v1.346:** el código «le falta nivel» al ponerse algo puede estar al revés. Y la ruta del autopiloto todavía mira la clase base
+  para lo que compra en el camino.
+- **De la sesión:** la config de antes de un mandado que se pierde si guardarla da error, y el Codex tras un corte.

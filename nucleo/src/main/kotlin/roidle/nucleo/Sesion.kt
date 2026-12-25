@@ -3478,8 +3478,9 @@ class Sesion(
             pruebaCanalPase || pausadoPorTi || turnoDePraca != null || pracaActiva?.terminado == false || canalRevision != null) return
         val base = mapaSinExtension()
         if (base.isBlank() || esMapaDeCaza?.invoke(base) == false || base in Praca.CIUDADES) return
-        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue).
-        val cg = configDeGrupo
+        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue). Con el líder vacío, el líder es
+        // ella, como en el resto de la sesión (v1.347): la caza le pasa así el grupo a la principal desde la v1.292, y antes nunca revisaba.
+        val cg = configEfectiva()
         if (cg.activo && !cg.soyLider(miNombre) && !noSeguirAlLider) return
         if (base != canalRevisadoMapa) { canalRevisadoMapa = base; canalRevisadoEn = ahora; return }
         if (ahora - canalRevisadoEn < REVISAR_CANAL_MS) return
@@ -3506,7 +3507,7 @@ class Sesion(
             alEvento(Evento.Canal(base, otrosAqui, 0))
             return
         }
-        val lider = configDeGrupo.let { it.activo && it.soyLider(miNombre) }
+        val lider = configEfectiva().let { it.activo && it.soyLider(miNombre) }
         linea("Canal: en el $mio hay $otrosAqui jugador(es) más y en el ${mejor.n}, ${mejor.jugadores}; me cambio al ${mejor.n}" +
             (if (lider) " (el grupo viene conmigo)." else "."))
         alEvento(Evento.Canal(base, mejor.jugadores, lista.sumOf { it.jugadores }))

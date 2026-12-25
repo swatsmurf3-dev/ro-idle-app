@@ -6,19 +6,19 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `6fd0f47` (24-dic-2026, el merge del PR #29: la v1.334 y la v1.335, las Campanas para los MVP, los Boletos de
-  la Plaza de EXP y las Monedas de MVP). Se revisó en la corrida de las 18:26 del 24-dic: su muerte en la Sala de MVP se corrigió en la
-  v1.339, y lo dudoso quedó en «Sospechas». Antes, `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la 1.2.4). La v1.307 a la
-  v1.310 (la caza sin Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta
-  revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325
-  (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La v1.324 (PR #25), la v1.326
-  (PR #27) y la v1.331 (PR #28, la adaptación a la 1.2.5) son de otras sesiones y siguen abiertas.
-- **Próxima área de la rotación:** 2.
-- **Última corrida:** 24-dic-2026, la de las 18:26 UTC (v1.339), con lo nuevo de `main` (el PR #29) y el área 1 (la sesión: la conexión,
-  el mapa y los viajes), con la que la rotación volvió a empezar. La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la
-  corre no encontró github.com al bajar el código. La de las 12:23 no corrió (GitHub no la arrancó), y la de las 18:23 arrancó tarde, a
-  las 18:59, y salió bien. Trae la 1.2.6 (cliente 2.0.0-20261224115506: nota de parche, el motor 288, mensajes y wiki nuevos), que adapta
-  la sesión de la adaptación (a las 19:47). La corrida siguiente revisa lo que entre de ahí a `main`.
+- **`main` revisado hasta:** `e802374` (24-dic-2026, el merge del PR #33). Se revisó en la corrida de las 00:26 del 25-dic: la v1.337, la
+  v1.340 a la v1.346 y la 1.2.5 y la 1.2.6 (v1.331 y v1.343). Dos errores de ahí, de la v1.337 y de la v1.342, se corrigieron en la
+  v1.347; lo dudoso quedó en «Sospechas». Antes, `6fd0f47` (24-dic-2026, el merge del PR #29: la v1.334 y la v1.335), revisado el 24-dic a
+  las 18:26, con su muerte en la Sala de MVP corregida en la v1.339. Antes, `525d67f` (23-dic-2026, el merge del PR #26: la v1.325, la
+  1.2.4). La v1.307 a la v1.310 (la caza sin Android) se revisaron en la corrida de las 06:26 del 21-dic, sin regresiones; la v1.311 a la
+  v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra `premiosDeAntes` y `atrasadosDoRetrato` del
+  cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad) contra el motor 287: sin regresiones. La
+  v1.324 (PR #25) y la v1.326 (PR #27) son de otras sesiones y siguen abiertas.
+- **Próxima área de la rotación:** 3.
+- **Última corrida:** 25-dic-2026, la de las 00:26 UTC (v1.347), con lo nuevo de `main` y el área 2 (la sesión desde `procesar`). La
+  «Copia del cliente del juego» de las 18:23 del 24-dic arrancó a las 18:59 y trajo la 1.2.6, que ya está en `main` (v1.343). La de las
+  00:23 del 25-dic todavía no había arrancado a las 00:59. El issue #30 («El motor del juego cambió…») sigue abierto, aunque `main` ya
+  va con el motor 288: lo cierra esa copia cuando corra.
 - **La descripción del PR #22** va por unos 41.900 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
   v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`. Cuando pase de unos 58.000, se resumen
   así las siguientes más viejas.
@@ -30,7 +30,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | # | Área | Archivos | Revisada |
 |---|---|---|---|
 | 1 | La sesión: conexión, mapa y viajes | `Sesion.kt` (hasta `procesar`, la línea 2300) | 24-dic-2026 (v1.339) |
-| 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde la 2200) | 21-dic-2026 (v1.312) |
+| 2 | La sesión: el vigía, la config y los mandados | `Sesion.kt` (desde `procesar`, la línea 2400) | 25-dic-2026 (v1.347) |
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 21-dic-2026 (v1.312) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 21-dic-2026 (v1.313) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 21-dic-2026 (v1.316) |
@@ -157,6 +157,11 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
   - Adentro de la Plaza de EXP se usa la Bonificación de EXP (1 hora), como dice la v1.264; antes no se usaba nunca.
   - Quien muere en la Sala de MVP vuelve a su mapa con su config, sin pedir después un viaje a la arena.
   - El viaje a la Valquiria (renacer, las clases trascendidas) con la cuenta en la fila de la plaza ya no cuenta como entrar a la plaza.
+- **v1.347** (25-dic-2026): lo nuevo de `main` y la sesión.
+  - La principal con su grupo armado revisa su canal cada 15 min, como dice la v1.176; desde la v1.292 no lo hacía nunca.
+  - Lo forjado no lleva cartas en el informe del equipo ni en el límite del refino por cartas (v1.337).
+  - Con el arma final puesta y llena, una copia en la mochila ya no deja del álbum todas las cartas de arma (v1.342).
+  - Los tiers, calculados otra vez con la regla de la v1.321 («Ataque Generalizado», solo con escopeta).
 
 ## Sospechas (para Angel)
 
@@ -230,6 +235,46 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
     olvida, así que puede ser a propósito.
   - Si la pieza abierta en su hoja desaparece (su personaje se detiene), `nav.detalle` sigue puesto: el primer «atrás» no hace nada
     visible, y la hoja se vuelve a abrir sola si el personaje vuelve.
+- **El límite de refino que eliges va por objeto, y las cartas, por pieza** (`Preferencias`, 128–136; `ControladorUi.cambiarLimite`, 2552;
+  v1.337). Lo que eliges se guarda por personaje y objeto; el límite de las cartas que lo pierden, por pieza. Un +7 elegido para una Capa
+  sin cartas vale también para otra con la Carta Kapha: la forja pasa de +5 y la carta pierde su MDEF +8. Elegir 5 en la de la carta borra
+  lo elegido para la otra (es igual al de siempre). Y elegir lo mismo que el límite de las cartas no se guarda: si después la subes a
+  mano, vuelve el tope. Cambia lo que se guarda: para Angel.
+- **Poco** (v1.347, de lo nuevo de `main`):
+  - El MATQ (v1.337; `Asesor`, 120; `Combate`, 463): el del refino del arma que sale se descuenta dividido solo por su %, no por el de las
+    runas, y los % se truncan en cada paso. Unos pocos puntos.
+  - El informe de los refinos (`DirectorDeEquipo`, 585) usa el límite de las cartas y no el que elegiste: solo el texto.
+  - La carta del arma (v1.342): si el cálculo falla, guarda «ninguna» con la misma clave y no lo vuelve a intentar en 6 h (`Caza`,
+    5403–5414). Y lo que llega calculando se aplica aunque mientras tanto hayas apagado «Mejorar el equipo» o puesto «Solo la build»,
+    hasta 20 s.
+  - `CartasDeArma.libres` no mira si el arma es forjada, como `Encaje` en «Lo firmado…»: entra en lo que se busca para ella.
+  - Las pociones de velocidad (v1.341 y v1.345): la infinita (ATTHASTE_INFINITY) se toma como +20 %, que el motor no dice; con el retraso
+    del servidor en su mínimo (100 ms), lo que gana la poción sale de más; y el peso de la compra mira lo que debe tener, no lo que
+    compra, y puede dejar las de HP detrás. El bot del juego también puede mantenerlas (`consumiveis.buffs.itens`) y la app no mira esa
+    opción; desde la 1.1.19 el servidor no gasta una igual o peor, así que no se pierde nada.
+  - Las runas (v1.340): la mediana de lo que traen las piezas que caen cuenta también las que llegaron sin runas (`RunasQueCaen`, 58), y
+    su KDoc dice que todas traen de 1 a 4. El accesorio de la build que se cambia por uno de runas pierde su objetivo de farmeo en esa
+    revisión; la siguiente lo recupera.
+  - Quién se pone qué (v1.346): el código «le falta nivel» al rechazar ponerse algo puede estar al revés (`Sesion`, 1857–1862;
+    `DirectorDeEquipo`, 189 y 194): la app lee el 2 como nivel, y en rAthena el 1 es el nivel y el 2, otro fallo. El cliente muestra lo
+    mismo para cualquiera, así que la copia no lo decide; solo cambia el texto.
+  - La ruta del autopiloto (`Ruta`, 110) pasa la clase base: a un Francotirador no le compra en el camino las 90 piezas de trascendidas.
+    Solo con «Comprar y refinar equipo» apagado.
+  - Lo que recuerda de los rechazos al ponerse algo no se borra al subir de nivel (tras uno de nivel, espera hasta 24 h) ni al cambiar de
+    personaje en la misma sesión.
+  - El Yelmo de Diabolus ocupa ahora las tres ranuras de la cabeza (769), y el plan general ya no lo toma por un cambio seguro, como a los
+    otros de varias ranuras. `sinLoAjeno` deja la razón de la pieza que reemplaza y las cartas de una ranura que se queda vacía.
+  - Los mapas con el terreno de otro (v1.344; `Sesion`, 4058–4071): si el servidor la mueve al mapa hermano con el mismo terreno
+    (mag_dun02 y mag_dun02_p) sin que la app lo pida, no se entera hasta la entrada siguiente al servidor de mapa.
+- **Poco** (v1.347, la sesión desde `procesar`, el área 2):
+  - `devolverConfigPendiente` (4151–4157) da por devuelta la config de antes del mandado antes de que el servidor la confirme: si contesta
+    un error que no es el conflicto de revisión y no había que encender el bot, se pierde, con lo que ignoras. No se sabe qué errores
+    manda.
+  - `guardarConfig` (3393) descarta la config que no se pudo guardar al cortarse si antes sale otra; el orden no está probado.
+  - Tras un corte en medio de una ronda del Codex, la primera vuelta anota «el Codex no mandó sus puntos» y cierra la ronda (4022): se
+    arregla sola.
+  - Un catálogo con 0 mapas se volvería a pedir cada 30 s (2362), y uno que nunca trae `mapaAtual`, en cada cambio de mapa.
+  - `HC_CHARLIST_NOTIFY` se atiende una vez por conexión, y el cliente, cada vez: sin efecto mientras el servidor mande uno solo.
 - **Los boletos de la Plaza de EXP se cuentan al empezar la visita** (`Caza`, `pracaConBoleto.anotar`, cerca de la línea 2794; v1.334, de
   `main`). La app deja 2 visitas con boleto por día, como el servidor («Você já usou 2 Tickets da Praça de EXP hoje»). La anota al salir,
   aunque termine sin entrar y sin gastar el boleto: ese día le queda 1. Y la que entra con boleto desde el turno de la fila
@@ -471,15 +516,9 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
 - **El orden del refino** (`PlanDeRefino.evaluar`; v1.320, casi nunca). El comentario dice «con igual refino, el arma primero»; el orden
   pone antes la mayor probabilidad. Solo cambia algo con una tasa vista del servidor distinta para cada pieza.
 
-- **El equipo de las clases trascendidas** (`DirectorDeEquipo.claseValida`, `Build.CLASES`; v1.318, **confirmado**, no se corrigió porque
-  toca muchas partes). En el motor del juego, 94 objetos son solo para la capa trascendida (`classes: ['Upper']`; `v6` mira la clase y
-  la capa). La app no conoce la capa. A una clase normal le propone 65 de ellos, que el juego no le deja poner: un Caballero recibe las
-  Botas de Cuero Negro (caen en gefenia01) o la Armadura, el Manto y las Botas de Valquiria. El servidor lo rechaza, la app reintenta a
-  los 2 min (3 veces) y después cada hora, la línea tapa la compra de la pieza de la build y el registro la guarda como «equipo de su
-  clase». A una trascendida no le da nunca los 25 que en `juego.json` llevan solo nombres de clase trascendida (Arma de Atroce, Botas
-  diabólicas, Manto de Dragón, Yelmo de Diabolus, Trapo divino…). Propuesta: la marca `Upper` del motor a `juego.json`
-  (`wiki-oficial.py`) y la capa del personaje a `claseValida` (`trascendida: Boolean? = null`, que deja lo de hoy), por unas 15 entradas
-  (la guía, el director, la mochila, el equipo del mapa) y unas 28 llamadas.
+- **El equipo de las clases trascendidas** (`DirectorDeEquipo.claseValida`; v1.318). **Resuelto en `main` con la v1.346** («Quién se pone
+  qué», de otra sesión, a pedido de Angel): `juego.json` lleva la marca `Upper` del motor y una sola regla mira la clase de verdad. Eran
+  90 piezas: 65 que se le daban a la clase normal y 25 que no se le daban a nadie.
 - **Lo firmado, protegido como si llevara cartas** (`Registro.sePuedeVender`, `Registro.paraElArmazem`, `Sobrante`, `Caza` al sacar del
   almacén, `EquipoDeBuild` y `DirectorDeEquipo`; v1.318, cambia cómo juega). Desde la v1.318 la firma ya no suma como cartas, pero
   «lleva cartas» sigue mirando las cuatro palabras: un arma forjada no se vende ni se cambia, y una poción hecha por un Alquimista (254)

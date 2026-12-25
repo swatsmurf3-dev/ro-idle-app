@@ -592,6 +592,13 @@ Con el próximo diagnóstico confirmar:
       - el viaje a la Valquiria con la cuenta en la fila de la plaza no cuenta como entrar.
       *Comprobar:* `LaSesionV339Test`; en la plaza, «Bonificación de EXP (1 hora): lo uso en la Plaza de EXP». Detalle en
       `ESPECIFICACION.md`, sección v1.339.
+    - ✓ v1.347 · *Lo nuevo de `main` y la sesión* (la corrida de las 00:26 del 25-dic):
+      - la principal con su grupo armado revisa su canal cada 15 min;
+      - lo forjado no lleva cartas en el informe del equipo ni en el límite del refino;
+      - una copia del arma final en la mochila ya no deja del álbum las cartas de arma;
+      - los tiers, otra vez con «Ataque Generalizado» solo con escopeta.
+      *Comprobar:* `ElCanalDeLaPrincipalV347Test`, `LoForjadoSinCartasV347Test`, `LaCopiaDelArmaV347Test`; en el registro, «me cambio al N
+      (el grupo viene conmigo)». Detalle en `ESPECIFICACION.md`, sección v1.347.
 
 ---
 

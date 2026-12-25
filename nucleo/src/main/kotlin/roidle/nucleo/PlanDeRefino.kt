@@ -182,9 +182,12 @@ object CartasQuePierden {
         4378 to 4, 4379 to 4, 4351 to 4,
     )
 
-    /** La carta de [pieza] que primero pierde y hasta qué refino la conserva entera; null si no lleva ninguna o ya la perdió. */
+    /**
+     * La carta de [pieza] que primero pierde y hasta qué refino la conserva entera; null si no lleva ninguna o ya la perdió. Lo forjado no
+     * lleva cartas (v1.347: la firma del herrero caía a veces en el número de una de estas y frenaba el arma con un aviso falso).
+     */
     fun de(pieza: EnMochila): Pair<Int, Int>? =
-        pieza.cartasPuestas.mapNotNull { c -> HASTA[c]?.takeIf { it >= pieza.refino }?.let { c to it } }.minByOrNull { it.second }
+        pieza.cartasConEfecto.mapNotNull { c -> HASTA[c]?.takeIf { it >= pieza.refino }?.let { c to it } }.minByOrNull { it.second }
 
     /** Hasta qué refino lleva sola la forja [pieza] por sus cartas; sin ninguna de estas, sin límite. */
     fun limite(pieza: EnMochila): Int = de(pieza)?.second ?: Int.MAX_VALUE

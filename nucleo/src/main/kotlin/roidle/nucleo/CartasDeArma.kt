@@ -47,10 +47,16 @@ object CartasDeArma {
         return mochila.firstOrNull { it.equipado && it.cantidad == 1 && it.itemId == id && it.puesto.toInt() and 2 != 0 }?.takeIf { libres(it, datos) > 0 }
     }
 
-    /** ¿Tiene esa arma con un encaje libre, puesta o guardada (cambió de arma para un mapa, o se la quitó para encajar)? */
+    /**
+     * ¿Tiene esa arma con un encaje libre, puesta o guardada (cambió de arma para un mapa, o se la quitó para encajar)? Con una puesta, manda
+     * esa (v1.347): con la puesta llena, una copia de repuesto en la mochila no es la guardada por ahora. Antes la contaba, nadie calculaba
+     * nada (en la puesta no hay en qué encajar) y la sesión guardaba del álbum todas las cartas de arma esperando el cálculo.
+     */
     fun tiene(build: Build?, nivel: Int, mochila: List<EnMochila>, datos: DatosDelJuego): Boolean {
         val id = Encaje.definitiva(build ?: return false, nivel, RanuraDeBuild.ARMA) ?: return false
-        return mochila.any { it.itemId == id && it.cantidad == 1 && libres(it, datos) > 0 }
+        val copias = mochila.filter { it.itemId == id && it.cantidad == 1 }
+        copias.firstOrNull { it.equipado && it.puesto.toInt() and 2 != 0 }?.let { return libres(it, datos) > 0 }
+        return copias.any { libres(it, datos) > 0 }
     }
 
     /** Sin poder calcularlo: ninguna, y siguen las de la build. */
