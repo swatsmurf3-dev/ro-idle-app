@@ -14455,8 +14455,9 @@ a rendir 1,5 veces más, o ese deja de llegar a una pieza cada 5 h, y el grupo s
 
 ### Lo que queda para Angel
 
-- Con «Bolsa común» el botín va por turnos: el segundo Manto le puede tocar otra vez al que ya lo tiene, y la app vende los repetidos. El Manto se puede pasar de un
-  personaje a otro. Propuesta: guardarlo y avisar mientras a otro de tus personajes le falte.
+- Con «Bolsa común» el botín va por turnos: el segundo Manto le puede tocar otra vez al que ya lo tiene, y la app vende los repetidos. La propuesta de guardarlo para
+  otro personaje queda **descartada** (Angel, 25-dic: «No, porque solo es de vip y no tengo en todas las cuentas»). La app sigue como estaba: busca la pieza hasta que le
+  caiga a cada uno.
 
 ### Comprobado
 
@@ -14532,3 +14533,46 @@ La Varita de hueso de Lich es solo para clases trascendidas de nivel 70 o más. 
 - `EfectosDelRefinoV354Test` (8 pruebas). La primera compara las 118 piezas y cartas con el motor del juego en 7 personajes distintos (826 casos): todos iguales. Las otras: la Varita a +8 y a +9, la Carta
   Aliot por clase, la Krasnaya con FUE 94 y 95, las Botas diabólicas por nivel, la Carta Bebé orco en una pelea y el conjunto del Rosario, que no sube lo que cura.
 - El núcleo, la caza y la app, enteros.
+
+## El informe de la v307: el día en cero, el pase que no era y el daño medido (v1.355, 25-dic-2026)
+
+Angel: «Revisa el reporte a ver si todo está bien ahora», con el informe de la v307 (los cuatro en la Fábrica de Robots (2), 12 minutos).
+
+### Lo que está bien
+
+- Ninguna muerte. La Bendición de la Fortuna y la Goma de mascar, puestas en los tres que pegan. El Manto de Vali se busca para quien le falta, con el bono (+100 %) y el evento (+10 %) contados.
+- El refino de SandSliner cumplió las reglas: gastó unos 176.000 z y paró en 75.430 z por la reserva del 25 %. Subió dos veces y bajó dos, con un 32 % de chance.
+- Los puntos del Codex sin gastar se juntan para el siguiente nivel del mejor atributo. Las plazas pendientes de GrinSluner y MordeSlime esperan por la regla de los 10 niveles.
+- El daño que se ve de GrinSluner es el que da el motor del juego con su equipo.
+
+### Lo que estaba mal, y cómo queda
+
+- **«Hoy 0 min cazando, 0 monstruos» en los cuatro.** El día no contaba nada mientras el grupo caza por un objetivo (el pase, las cartas, «Farmear el equipo»). Con las salidas sin límite de
+  tiempo (v1.352), el día se quedaba en cero. Tampoco contaba quien juega en otro grupo, porque se miraba solo el objetivo del grupo del autopiloto. Ahora el día lo cuenta todo; lo cazado por
+  un objetivo va marcado aparte (`Clave.dirigido`) y no entra al comparar equipos ni al ver en qué mapas caza más, como antes. Y cada uno mira el objetivo de su grupo
+  (`Registro.cazaPorObjetivo`), también para el historial del combate.
+- **La verificación del pase corría sobre la salida del equipo** y decía «baja ajena al objetivo» de cada personaje. Ahora solo corre con una misión del pase
+  (`Registro.objetivoDelPase`), y las dos pruebas del pase que se encienden a mano, igual. En Mapas, la frase de abajo decía «mientras cazan el monstruo del pase»: ahora, «mientras buscan
+  las piezas de «Farmear el equipo»».
+- **Disparo Doble ×1,44.** El daño real salía con los apoyos del Sacerdote puestos (Bendición, Gloria, Aumentar AGI, Impositio Manus) y se comparaba con un cálculo sin ellos. Después, el
+  cálculo del grupo volvía a sumarlos: a GrinSluner le contaba en grupo alrededor de un 40 % de daño de más. Ahora se compara con el personaje como está (`Buffs.comoEsta`) y el factor da
+  casi ×1. Lo que pega cada uno, guardado de antes, se descarta y se vuelve a medir a los 30 golpes; el daño recibido se queda.
+- **Impositio Manus con arco.** El juego manda su +25 sumado al ATQ de los atributos, y la app lo dejaba ahí. Es ATQ del arma, y con arco el del arma se multiplica por sí mismo: en el Arco del
+  Edén III vale +76. Con eso, el Disparo Doble contra Alicel y Aliot sale a menos de un 1 % del motor (3.776 y 3.447); antes, un 9 % por debajo.
+- **El texto del refino.** «Pieza puesta, +5 (2 niveles en esta visita)» de una pieza que ya estaba en +5. Ahora dice «+5 (tenía +5: subió 2 niveles y bajó 2)».
+- **Las flechas de quien no las usa.** El juego marca como puestas todas las flechas que lleva cualquiera, y el informe las listaba en el Monje y en el Sacerdote. Ahora salen solo con un arma que
+  las gasta.
+
+### Lo que queda por mirar
+
+- La EXP por hora real sale más alta que la calculada: 2,25 M contra 1,24 M en Draus y SandSliner. La cuenta del grupo supone que todos pegan al mismo monstruo y caminan hasta el siguiente;
+  en el juego cada uno lleva el suyo a la vez. Una parte puede ser un bono de EXP. No cambia lo que ganan; puede cambiar qué mapa les conviene, así que pide medirlo antes de tocarlo.
+- La Flecha sagrada pega un 5 % más a los demonios y la app no lo suma al calcular. Lo recoge el daño medido.
+- Mientras dura la salida, el grupo no va al Monasterio maldito (1), que es el que más le conviene ahora, ni a lo pendiente de la Jornada. Es lo que se pidió al quitar el límite de tiempo.
+
+### Comprobado
+
+- `InformeV355Test` (8 pruebas): el día con y sin objetivo, el Disparo Doble contra los números del motor, el factor con los apoyos puestos y el del grupo, lo guardado de antes, el texto del
+  refino y las flechas.
+- `LoDelDiaV355Test` (3 pruebas, en la caza): el día durante una salida del equipo, el objetivo de quien juega en otro grupo y qué cuenta como misión del pase.
+- El núcleo (1.785), la caza (39) y la app (155), enteros. Los tiers de las builds no cambian.

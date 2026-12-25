@@ -16,7 +16,10 @@ object EquipoPuesto {
      */
     fun texto(mochila: List<EnMochila>, datos: DatosDelJuego): String {
         if (mochila.isEmpty()) return ""
-        val puestas = mochila.filter { it.puesto and TODAS != 0L }.sortedBy { Ranura.orden(it.puesto) }
+        // La munición, solo de quien la usa (v1.355): el juego marca como puestas todas las que lleva cualquiera, también un Monje o un Sacerdote.
+        val arma = mochila.firstOrNull { it.puesto and 0x02L != 0L }?.let { datos.objeto(it.itemId)?.equipo?.armaTipo }.orEmpty()
+        val cuentan = if (Municion.familia(arma) != null) TODAS else TODAS and Municion.RANURA.toLong().inv()
+        val puestas = mochila.filter { it.puesto and cuentan != 0L }.sortedBy { Ranura.orden(it.puesto) }
         if (puestas.isEmpty()) return "nada puesto"
         val vacias = RANURAS.filter { r -> puestas.none { it.puesto and r != 0L } }.map { Ranura.nombre(it) }
         return (puestas.map { "${ranura(it, datos)}: ${pieza(it, datos)}" } +

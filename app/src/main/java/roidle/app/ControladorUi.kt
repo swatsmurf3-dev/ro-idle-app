@@ -2276,7 +2276,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      */
     private fun siguienteMapa(aqui: String): String? {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
-        if (Registro.paseObjetivo != null) return if (Registro.objetivoDeCarta) "Se quedan mientras cazan la carta del álbum." else "Se quedan mientras cazan el monstruo del pase."
+        if (Registro.paseObjetivo != null) return when {
+            FarmeoDeEquipo.salida != null -> "Se quedan mientras buscan las piezas de «Farmear el equipo»."
+            Registro.objetivoDeCarta -> "Se quedan mientras cazan la carta del álbum."
+            else -> "Se quedan mientras cazan el monstruo del pase."
+        }
         if (Autopiloto.mapaFijado == aqui) return "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."
         if (Registro.grupoMiembro) return "El mapa lo decide el líder de tu grupo."
         if (Autopiloto.calculadoEn == 0L) return "El autopiloto todavía no calcula (unos 2 minutos al entrar)."

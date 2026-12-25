@@ -53,6 +53,16 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         return (todo.singleOrNull { igual(it) && it.runas==original.runas } ?: todo.singleOrNull { igual(it) })
             ?.also { indice = it.indice }
     }
+    /**
+     * Lo que cambió en la visita. v1.355: si un intento falló y bajó la pieza, de cuánto salió y lo que subió y bajó (antes, «+5 (2 niveles en
+     * esta visita)» de una que salió con +5).
+     */
+    private fun enEstaVisita(queda:Int):String {
+        fun niveles(n:Int)="$n nivel${if(n==1) "" else "es"}"
+        val bajo=original.refino+subidos-queda
+        return if(bajo<=0) { if(subidos>0) " (${niveles(subidos)} en esta visita)" else "" }
+            else " (tenía +${original.refino}: " + (if(subidos>0) "subió ${niveles(subidos)} y bajó $bajo" else "bajó ${niveles(bajo)}") + ")"
+    }
     private fun distancia(p:Pair<Int,Int>,x:Int,y:Int)=maxOf(kotlin.math.abs(p.first-x),kotlin.math.abs(p.second-y))
     private fun cerrar(m:ManosDelMandado){ if(ventana){m.enviar(Escritor(2).u16(2724).bytes());ventana=false} }
     private fun restaurar(m:ManosDelMandado,motivo:String){
@@ -135,7 +145,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
                 if(o!=null && puesta(o)){
                     fase=Fase.LISTO
                     m.linea((if(original.puesto==0L) "Refino: la pieza queda en la mochila, +${o.refino}" else "Refino: pieza puesta, +${o.refino}") +
-                        (if(subidos>0) " ($subidos nivel${if(subidos==1) "" else "es"} en esta visita)" else "") + ".")
+                        enEstaVisita(o.refino) + ".")
                     m.volverACazar(regreso,null);return
                 }
                 // Tras reconectar el bot pudo encenderse: se apaga mientras se vuelve a poner la pieza (sin ella no se caza).

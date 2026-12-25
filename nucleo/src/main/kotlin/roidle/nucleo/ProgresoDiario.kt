@@ -11,10 +11,13 @@ import org.json.JSONObject
  * La app le pasa, cada 15 s, una [Foto] de cada personaje con los contadores de su sesión ([anotar]); lo que suma es la diferencia entre
  * dos fotos seguidas cazando en el mismo mapa, con el mismo equipo y en las mismas condiciones. Si un contador baja (otra sesión) o pasa
  * mucho entre dos fotos, se vuelve a contar desde ahí.
+ *
+ * Lo que caza por un objetivo (el pase, las cartas, «Farmear el equipo», una misión) va aparte ([Clave.dirigido], v1.355): cuenta en lo del
+ * día, pero no para comparar equipos ni para saber en qué mapas caza más, porque ahí el bot busca solo algunos monstruos.
  */
 class ProgresoDiario {
-    /** Lo que se suma por separado. [equipo]: la firma de lo puesto ([firma]). */
-    data class Clave(val personaje: String, val dia: String, val mapa: String, val equipo: String, val grupo: Boolean)
+    /** Lo que se suma por separado. [equipo]: la firma de lo puesto ([firma]); [dirigido]: cazaba por un objetivo (v1.355). */
+    data class Clave(val personaje: String, val dia: String, val mapa: String, val equipo: String, val grupo: Boolean, val dirigido: Boolean = false)
 
     /** Lo sumado: el tiempo cazando, la EXP, los abates propios, las muertes y las pociones; [hasta]: la última vez que se sumó. */
     data class Suma(val segundos: Double = 0.0, val exp: Double = 0.0, val abates: Long = 0, val muertes: Int = 0, val pociones: Int = 0,
@@ -27,12 +30,12 @@ class ProgresoDiario {
     }
 
     /**
-     * Lo que se ve de un personaje en un momento ([ahora], hora del reloj): si caza (con el bot, en un mapa de caza, sin tienda ni mandado
-     * dirigido), dónde, con qué equipo ([firma]), si en grupo, y los contadores de su sesión: la EXP ganada, los abates propios, las muertes
-     * (crecen) y las pociones de cura en la mochila (las que bajan cazando, las bebió).
+     * Lo que se ve de un personaje en un momento ([ahora], hora del reloj): si caza (con el bot, en un mapa de caza, sin tienda),
+     * dónde, con qué equipo ([firma]), si en grupo, y los contadores de su sesión: la EXP ganada, los abates propios, las muertes (crecen) y las
+     * pociones de cura en la mochila (las que bajan cazando, las bebió). [dirigido]: si caza por un objetivo (v1.355).
      */
     data class Foto(val ahora: Long, val cazando: Boolean, val mapa: String, val equipo: String, val grupo: Boolean,
-                    val exp: Double, val abates: Int, val muertes: Int, val pociones: Int)
+                    val exp: Double, val abates: Int, val muertes: Int, val pociones: Int, val dirigido: Boolean = false)
 
     /** El equipo de ahora frente al de antes en el mismo mapa ([comparar]). */
     data class Comparacion(val mapa: String, val ahora: Suma, val antes: Suma, val equipoAntes: String, val equipoAhora: String)
@@ -54,9 +57,9 @@ class ProgresoDiario {
         val antes = ultimas[quien]
         ultimas[quien] = f
         if (antes == null || !antes.cazando || f.ahora <= antes.ahora || f.ahora - antes.ahora > HUECO_MAXIMO_MS) return false
-        val clave = Clave(quien, dia, normalizarMapa(antes.mapa), antes.equipo, antes.grupo)
+        val clave = Clave(quien, dia, normalizarMapa(antes.mapa), antes.equipo, antes.grupo, antes.dirigido)
         val muertes = f.muertes - antes.muertes
-        val mismo = f.cazando && f.mapa == antes.mapa && f.equipo == antes.equipo && f.grupo == antes.grupo
+        val mismo = f.cazando && f.mapa == antes.mapa && f.equipo == antes.equipo && f.grupo == antes.grupo && f.dirigido == antes.dirigido
         val exp = f.exp - antes.exp
         val abates = f.abates - antes.abates
         // Con una muerte en medio, solo la muerte: la EXP que quita el juego al morir parecería una subida de nivel.
@@ -91,11 +94,11 @@ class ProgresoDiario {
 
     /**
      * Los mapas donde más cazó [personaje] en los días que se guardan (v1.236; el equipo según el mapa), de más a menos horas: los que
-     * tienen [minimoS] o más, hasta [cuantos].
+     * tienen [minimoS] o más, hasta [cuantos]. Sin lo que cazó por un objetivo.
      */
     @Synchronized fun mapasFrecuentes(personaje: String, cuantos: Int = 3, minimoS: Double = 3600.0): List<String> {
         val quien = personaje.trim().lowercase()
-        return sumas.entries.filter { it.key.personaje == quien && it.key.mapa.isNotBlank() }.groupBy { it.key.mapa }
+        return sumas.entries.filter { it.key.personaje == quien && it.key.mapa.isNotBlank() && !it.key.dirigido }.groupBy { it.key.mapa }
             .mapValues { (_, l) -> l.sumOf { it.value.segundos } }.filterValues { it >= minimoS }
             .entries.sortedByDescending { it.value }.take(cuantos).map { it.key }
     }
@@ -103,12 +106,12 @@ class ProgresoDiario {
     /**
      * Lo que rinde [personaje] en [mapa] (solo o en grupo, [grupo]) con el equipo [equipo] frente al equipo anterior en ese mapa y en
      * esas condiciones: el último otro equipo con [MINIMO_S] o más cazando ahí, en los días que se guardan. null si con alguno de los
-     * dos hay menos de eso.
+     * dos hay menos de eso. Sin lo que cazó por un objetivo.
      */
     @Synchronized fun comparar(personaje: String, mapa: String, equipo: String, grupo: Boolean): Comparacion? {
         val quien = personaje.trim().lowercase()
         val m = normalizarMapa(mapa)
-        val porEquipo = sumas.filterKeys { it.personaje == quien && it.mapa == m && it.grupo == grupo }.entries
+        val porEquipo = sumas.filterKeys { it.personaje == quien && it.mapa == m && it.grupo == grupo && !it.dirigido }.entries
             .groupBy({ it.key.equipo }, { it.value }).mapValues { (_, l) -> l.fold(Suma()) { a, b -> a + b } }
         val ahora = porEquipo[equipo]?.takeIf { it.segundos >= MINIMO_S } ?: return null
         val (otro, antes) = porEquipo.filter { it.key != equipo && it.value.segundos >= MINIMO_S }.maxByOrNull { it.value.hasta } ?: return null
@@ -117,7 +120,8 @@ class ProgresoDiario {
 
     @Synchronized fun aTexto(): String = JSONArray().apply {
         for ((k, s) in sumas) put(JSONObject().put("p", k.personaje).put("d", k.dia).put("m", k.mapa).put("e", k.equipo).put("g", k.grupo)
-            .put("s", s.segundos).put("x", s.exp).put("a", s.abates).put("mu", s.muertes).put("po", s.pociones).put("h", s.hasta))
+            .put("s", s.segundos).put("x", s.exp).put("a", s.abates).put("mu", s.muertes).put("po", s.pociones).put("h", s.hasta)
+            .apply { if (k.dirigido) put("o", true) })
     }.toString()
 
     @Synchronized fun cargar(texto: String?) {
@@ -127,7 +131,7 @@ class ProgresoDiario {
             val a = JSONArray(texto)
             for (i in 0 until a.length()) {
                 val o = a.optJSONObject(i) ?: continue
-                val k = Clave(o.optString("p"), o.optString("d"), o.optString("m"), o.optString("e"), o.optBoolean("g"))
+                val k = Clave(o.optString("p"), o.optString("d"), o.optString("m"), o.optString("e"), o.optBoolean("g"), o.optBoolean("o"))
                 if (k.personaje.isBlank() || k.dia.isBlank() || k.mapa.isBlank()) continue
                 val s = Suma(o.optDouble("s", 0.0).takeIf { it.isFinite() && it >= 0 } ?: continue, o.optDouble("x", 0.0).takeIf { it.isFinite() } ?: 0.0,
                     o.optLong("a"), o.optInt("mu"), o.optInt("po"), o.optLong("h"))

@@ -157,9 +157,10 @@ class Acompanante(val ranura: Int) {
     /** Sus números con sus propios buffs (como los de la principal). */
     fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorSinAjuste(datos)?.let { roidle.nucleo.AjusteMedido.aplicar(it, medidor.factores) }
 
-    fun luchadorSinAjuste(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { b ->
-        roidle.nucleo.Buffs.propios(b, buffsQueDa(), estados)
-    }
+    fun luchadorSinAjuste(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { roidle.nucleo.Buffs.propios(it, buffsQueDa(), estados) }
+
+    /** Sus números como está ahora, con los buffs que tiene puestos (v1.355): contra esto se mide el daño que se ve en el juego. */
+    fun luchadorComoEsta(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { roidle.nucleo.Buffs.comoEsta(it, buffsQueDa(), estados) }
 
     /** Lo medido en el juego de este personaje (v1.192–v1.193; ver [Registro.medidor]). */
     @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
