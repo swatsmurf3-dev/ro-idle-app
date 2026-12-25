@@ -246,7 +246,7 @@ Nada de esto separa al grupo, cambia la regla del botín ni reparte los monstruo
 
 > **✓ v1.223**, con estos cambios (pedido de Angel: «que el farmeo tenga opcion de farmear en grupo o solo, (el sacerdote si debe
 > acompañar a un miembro)»):
-> - Solo hay salidas, con el tope que eliges (30 min a 4 h por día); no hay farmeo aparte en el mapa donde ya están. Si ahí caen
+> - Solo hay salidas, con el tope que eliges (30 min a 4 h por día; desde la v1.352, sin límite de tiempo); no hay farmeo aparte en el mapa donde ya están. Si ahí caen
 >   piezas, la salida puede ser a ese mismo mapa.
 > - **«En grupo»:** van todos juntos y cazan solo a los monstruos que sueltan las piezas. El botín sigue con tu regla.
 > - **«Cada uno solo»** (desde la v1.227, «Cada uno en su zona»: es el mapa del líder)**:** el que aguanta solo farmea su zona con «Farmar por conta própria», y el botín pasa a «Quem pega, fica».

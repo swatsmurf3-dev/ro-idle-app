@@ -116,10 +116,6 @@ class PlanDeFarmeoTest {
         assertEquals("seguir", PlanDeFarmeo.modoDe("Redingo", s.copy(modo = PlanDeFarmeo.Modo.GRUPO), liderEnElMapa = true))
         assertEquals("seguir", PlanDeFarmeo.modoDe("Redingo", null, liderEnElMapa = true))
 
-        assertEquals(60 * 60_000L, PlanDeFarmeo.quedaMs(60, "2026-12-14", "2026-12-13", 50 * 60_000L)) // otro día: de cero
-        assertEquals(10 * 60_000L, PlanDeFarmeo.quedaMs(60, "2026-12-13", "2026-12-13", 50 * 60_000L))
-        assertEquals(0L, PlanDeFarmeo.quedaMs(60, "2026-12-13", "2026-12-13", 70 * 60_000L))
-
         val c = JSONObject("""{"cacar":true,"especiesVetadas":[1002]}""")
         assertEquals("seguir", EditarConfig.modoNoGrupoDe(c))
         val f = EditarConfig.modoNoGrupo(c, true)

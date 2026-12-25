@@ -194,8 +194,8 @@ class ZonaV228Test {
         val avisos = listOfNotNull(PlanDeFarmeo.avisoAsa(z, "KnightSkuner", EditarConfig.AsaAutomatica(10, 0, 0, false), true),
             PlanDeFarmeo.avisoCopiar(z, listOf("Redingo")))
         assertEquals(2, avisos.size)
-        val sin = PlanDeFarmeo.vistaPrevia(z, "", null, 60, d)
-        val con = PlanDeFarmeo.vistaPrevia(z, "", null, 60, d, avisos)
+        val sin = PlanDeFarmeo.vistaPrevia(z, "", null, d)
+        val con = PlanDeFarmeo.vistaPrevia(z, "", null, d, avisos)
         println(con)
         assertEquals(sin + " " + avisos.joinToString(" "), con)
         assertTrue(sin.endsWith("."), sin)

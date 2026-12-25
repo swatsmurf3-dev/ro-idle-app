@@ -27,8 +27,8 @@ class LoGuardadoV307Test {
     private fun deAndroid() = contexto.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
 
     @Test fun `lo que guarda la app queda en las SharedPreferences de antes, con la misma clave`() {
-        Preferencias.guardarFarmeoMinutos(contexto, 45)
-        assertEquals(45, deAndroid().getInt("farmeo_minutos", 0))
+        Preferencias.guardarFarmeoSolo(contexto, true)
+        assertTrue(deAndroid().getBoolean("farmeo_solo", false))
         // Y al revés: lo que ya estaba guardado de antes se lee igual, con el Context o con lo de la caza.
         deAndroid().edit().putBoolean("usar_torre", false).commit()
         assertFalse(Preferencias.usarTorre(contexto))

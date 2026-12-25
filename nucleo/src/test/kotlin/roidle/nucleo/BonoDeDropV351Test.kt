@@ -66,14 +66,6 @@ class BonoDeDropV351Test {
         assertTrue("el que no se gastó espera; sigue la Goma", tic(20_000))
         assertEquals(listOf(BonoDeDrop.BONO_HORA, BonoDeDrop.GOMA), usados)
     }
-
-    @Test fun noEmpiezaUnoConLaSalidaPorTerminar() {
-        assertFalse(BonoDeDrop.alcanza(0))
-        assertFalse(BonoDeDrop.alcanza(9 * 60_000L))
-        assertTrue(BonoDeDrop.alcanza(10 * 60_000L))
-        // Con el tope más corto que se puede elegir (30 min) alcanza al empezar.
-        assertTrue(BonoDeDrop.alcanza(30 * 60_000L))
-    }
 }
 
 /** El botín de quien farmea su zona es suyo (v1.351, Angel: «revisa también si usando la opción de farmear por su cuenta comparten también loot»). */

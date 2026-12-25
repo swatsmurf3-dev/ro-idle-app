@@ -493,7 +493,7 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
 
 /**
  * Un interruptor de «Lo que hace la app»: cada uno manda solo en lo suyo (v1.204), sin depender del modo del autopiloto. [opciones]: lo que
- * se elige debajo cuando está encendido (v1.223: «Farmear el equipo», en grupo o cada uno solo, y el tope del día; v1.226: también apagado).
+ * se elige debajo cuando está encendido (v1.223: «Farmear el equipo», en grupo o cada uno en su zona; v1.226: también apagado).
  */
 @Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean, val explicacion: String = "",
                                       val opciones: List<OpcionesDeParte> = emptyList(),
@@ -518,7 +518,7 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
  */
 @Immutable data class PropuestaVista(val clave: String, val titulo: String, val texto: String)
 
-/** Una fila de opciones de un interruptor: los textos y cuál está elegida; [titulo], qué se elige (v1.258: «Tope por día»). */
+/** Una fila de opciones de un interruptor: los textos y cuál está elegida; [titulo], qué se elige (v1.258: «Cómo van»). */
 @Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int, val titulo: String = "")
 
 /**

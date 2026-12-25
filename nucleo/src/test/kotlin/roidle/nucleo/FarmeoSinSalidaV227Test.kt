@@ -139,4 +139,27 @@ class FarmeoSinSalidaV227Test {
         assertEquals(PlanDeFarmeo.sinSalida(l, d), PlanDeFarmeo.porQueNo(e, l, d))
         assertTrue(PlanDeFarmeo.porQueNo(e, l, d).startsWith("Nadie tiene piezas de la build por farmear"))
     }
+
+    @Test fun `con los bonos de botin se abre la salida que no llegaba`() {
+        // v1.352: una pieza que sin bonos cae menos de una vez cada 5 h y con el VIP, la Bendición y el Evento de Botín (×4,4), más.
+        val bonos = BonosDeBotin(2.2, 2.0, "VIP +20 % y Bendición de la Fortuna +100 %")
+        fun ver(l: List<PlanDeFarmeo.Integrante>) =
+            PlanDeFarmeo.evaluar(l, grupo(l), PlanDeFarmeo.Modo.GRUPO, botinComun = true, nivelMin = 92, datos = d, catalogo = null, expRepartida = true)
+        fun buscando(ranura: RanuraDeBuild, id: Int) =
+            integrantes("nadie").map { if (it.lider) it.copy(build = build("knight", "Knight", ranura to id)) else it }
+        val piezas = listOf(RanuraDeBuild.CALZADO to 2401..2420, RanuraDeBuild.CAPA to 2501..2520, RanuraDeBuild.ACCESORIO to 2601..2640)
+            .flatMap { (r, ids) -> ids.map { r to it } }
+        val (sin, antes) = piezas.asSequence().map { (r, id) -> buscando(r, id).let { it to ver(it) } }
+            .first { (_, e) -> e.salida == null && (e.opciones.maxOfOrNull { it.piezasHora } ?: 0.0) * 4.4 > PlanDeFarmeo.MINIMO_PIEZAS_HORA * 1.05 }
+        val ahora = ver(sin.map { if (it.apoyo) it else it.copy(botin = bonos) })
+        println(PlanDeFarmeo.porQueNo(antes, sin, d))
+        val s = assertNotNull(ahora.salida)
+        println(s.texto(d))
+        assertEquals(antes.opciones.first { it.mapa == s.mapa }.piezasHora * 4.4, s.piezasHora, 1e-9)
+        assertTrue(s.texto(d).endsWith("contando KnightSkuner y Redingo: VIP +20 % y Bendición de la Fortuna +100 %; Evento de Botín +100 %"), s.texto(d))
+        // Sin salida, también dice con qué bonos lo calculó.
+        val poco = sin.map { if (it.apoyo) it else it.copy(botin = BonosDeBotin(1.2, 1.0, "VIP +20 %")) }
+        val t = PlanDeFarmeo.porQueNo(ver(poco), poco, d)
+        assertTrue(" · contando KnightSkuner y Redingo: VIP +20 %. Para salir" in t, t)
+    }
 }

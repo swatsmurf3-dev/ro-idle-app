@@ -119,14 +119,15 @@ class CazaPorSuCuentaV294Test {
     private val habCruzado = listOf(253 to 10, 5 to 10).mapNotNull { (id, n) -> d.habilidad(id, n, "") }
     private val spKnight = SpDeClase.estimar("Knight", 70, 1).toInt()
     private val spCruzado = SpDeClase.estimar("Crusader", 70, 9).toInt()
-    private fun equipo(quedaMs: Long = 3_600_000L, cruzadoSinSandalias: Boolean = false): CazaPorSuCuenta.EquipoDelGrupo {
+    private fun equipo(cruzadoSinSandalias: Boolean = false, lumenConSandalias: Boolean = false): CazaPorSuCuenta.EquipoDelGrupo {
         val l = listOf(
-            PlanDeFarmeo.Integrante("Lumen", knight, "Knight", build("knight", "Knight"), eqKnight, lider = true, habilidades = habKnight, spMax = spKnight, pocion = pocion),
+            PlanDeFarmeo.Integrante("Lumen", knight, "Knight", build("knight", "Knight"),
+                if (lumenConSandalias) eqKnight + pieza(9, 2402, 0L) else eqKnight, lider = true, habilidades = habKnight, spMax = spKnight, pocion = pocion),
             PlanDeFarmeo.Integrante("Vesper", cruzado, "Crusader", build("cruzado", "Crusader"), if (cruzadoSinSandalias) eqCruzado.dropLast(1) else eqCruzado,
                 tanque = true, habilidades = habCruzado, spMax = spCruzado, pocion = pocion),
         )
         val m = l.map { CazaEnGrupo.Miembro(it.nombre, it.yo, tanque = it.tanque, ataca = !it.apoyo, habilidades = it.habilidades, spMax = it.spMax, pocion = it.pocion) }
-        return CazaPorSuCuenta.EquipoDelGrupo(l, m, botinComun = true, quedaMs = quedaMs)
+        return CazaPorSuCuenta.EquipoDelGrupo(l, m, botinComun = true)
     }
 
     @Test fun `el equipo del grupo, las piezas de todas con el grupo junto y para quien es cada una`() {
@@ -145,11 +146,11 @@ class CazaPorSuCuentaV294Test {
         assertEquals(setOf("Lumen", "Vesper"), dos.piezas.map { it.pieza.quien }.toSet())
         assertTrue(dos.texto.contains(" para Vesper (una cada "), dos.texto)
         assertTrue(dos.rinde > o.rinde, "dos que las necesitan sacan más piezas útiles por hora")
-        // Con el tope de quien lleva el grupo usado: el pase de todas.
-        val sinTope = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(quedaMs = 0L), null, mapOf("Lumen" to estado(mision("l1", 1002, 20, 0))), simular = simple)
-        assertEquals(CazaPorSuCuenta.Tipo.PASE, sinTope.objetivo?.tipo, sinTope.motivo)
+        // Cuando ya no les falta ninguna: el pase de todas (v1.352: sin tope por día).
+        val completas = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(lumenConSandalias = true), null, mapOf("Lumen" to estado(mision("l1", 1002, 20, 0))), simular = simple)
+        assertEquals(CazaPorSuCuenta.Tipo.PASE, completas.objetivo?.tipo, completas.motivo)
         // Sin piezas que buscar en ninguna, lo dice de todas.
-        val sinPiezas = equipo().let { q -> q.copy(integrantes = q.integrantes.map { if (it.nombre == "Lumen") it.copy(mochila = eqKnight + pieza(9, 2402, 0L)) else it }) }
+        val sinPiezas = equipo(lumenConSandalias = true)
         assertEquals("Equipo: a ninguna de su grupo le falta una pieza de su build que caiga de monstruos y rinda más que lo que lleva.",
             CazaPorSuCuenta.elegirEnGrupo(70, d, null, sinPiezas, null, null) { _, _ -> null }.motivo)
         // Con «Farmear el equipo» apagado en la ficha de Lumen, sus piezas no se buscan (caza con su grupo igual).
@@ -160,30 +161,28 @@ class CazaPorSuCuentaV294Test {
     @Test fun `lo del grupo sigue mientras a alguna le sirva`() {
         val poring = CazaPorSuCuenta.elegirEnGrupo(10, d, null, null, null, mapOf("Arkan" to paseArkan, "Bruma" to paseBruma), simular = simple).objetivo!!
         // A Arkan le falta el Poring; a Bruma ya no: sigue.
-        assertTrue(CazaPorSuCuenta.sigueEnGrupo(poring, listOf(paseArkan, estado(mision("b1", 1007, 5, 0))), emptyList(), null))
+        assertTrue(CazaPorSuCuenta.sigueEnGrupo(poring, listOf(paseArkan, estado(mision("b1", 1007, 5, 0))), emptyList()))
         // A ninguna: no sigue.
         val hecho = estado(mision("a1", 1002, 20, 20))
-        assertFalse(CazaPorSuCuenta.sigueEnGrupo(poring, listOf(hecho, estado(mision("b1", 1007, 5, 0))), emptyList(), null))
+        assertFalse(CazaPorSuCuenta.sigueEnGrupo(poring, listOf(hecho, estado(mision("b1", 1007, 5, 0))), emptyList()))
         // Sin el estado del pase de una no se sabe: sigue.
-        assertTrue(CazaPorSuCuenta.sigueEnGrupo(poring, listOf(hecho, null), emptyList(), null))
+        assertTrue(CazaPorSuCuenta.sigueEnGrupo(poring, listOf(hecho, null), emptyList()))
         // Nadie hace el pase: no sigue.
-        assertFalse(CazaPorSuCuenta.sigueEnGrupo(poring, emptyList(), emptyList(), null))
-        // Las cartas: mientras le falte esa a alguna (sin el estado de su Álbum, sigue); el equipo: mientras quede tope.
+        assertFalse(CazaPorSuCuenta.sigueEnGrupo(poring, emptyList(), emptyList()))
+        // Las cartas: mientras le falte esa a alguna (sin el estado de su Álbum, sigue); el equipo, siempre.
         val carta = poring.copy(tipo = CazaPorSuCuenta.Tipo.CARTAS, carta = 4001)
-        assertTrue(CazaPorSuCuenta.sigueEnGrupo(carta, emptyList(), listOf(setOf(4002), setOf(4001)), null))
-        assertFalse(CazaPorSuCuenta.sigueEnGrupo(carta, emptyList(), listOf(setOf(4002), emptySet()), null))
-        assertTrue(CazaPorSuCuenta.sigueEnGrupo(carta, emptyList(), listOf(setOf(4002), null), null))
+        assertTrue(CazaPorSuCuenta.sigueEnGrupo(carta, emptyList(), listOf(setOf(4002), setOf(4001))))
+        assertFalse(CazaPorSuCuenta.sigueEnGrupo(carta, emptyList(), listOf(setOf(4002), emptySet())))
+        assertTrue(CazaPorSuCuenta.sigueEnGrupo(carta, emptyList(), listOf(setOf(4002), null)))
         val eq = poring.copy(tipo = CazaPorSuCuenta.Tipo.EQUIPO)
-        assertTrue(CazaPorSuCuenta.sigueEnGrupo(eq, emptyList(), emptyList(), 60_000L))
-        assertFalse(CazaPorSuCuenta.sigueEnGrupo(eq, emptyList(), emptyList(), 0L))
-        assertTrue(CazaPorSuCuenta.sigueEnGrupo(eq, emptyList(), emptyList(), null))
+        assertTrue(CazaPorSuCuenta.sigueEnGrupo(eq, emptyList(), emptyList()))
     }
 
     @Test fun `el orden del grupo es el de una sola, con los motivos de todas`() {
-        val nada = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(quedaMs = 0L), mapOf("Lumen" to emptySet(), "Vesper" to emptySet()),
+        val nada = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(lumenConSandalias = true), mapOf("Lumen" to emptySet(), "Vesper" to emptySet()),
             mapOf("Lumen" to estado(), "Vesper" to estado())) { _, _ -> null }
         assertNull(nada.objetivo)
-        assertEquals("Equipo: hoy ya usó su tope; mañana sigue. Pase: a ninguna de su grupo le quedan misiones de cazar que sumen XP. " +
+        assertEquals("Equipo: a ninguna de su grupo le falta una pieza de su build que caiga de monstruos y rinda más que lo que lleva. Pase: a ninguna de su grupo le quedan misiones de cazar que sumen XP. " +
             "Cartas: a ninguna de su grupo le falta una carta común.", nada.motivo)
     }
 }

@@ -1,7 +1,8 @@
 package roidle.nucleo
 
 /**
- * «Farmear el equipo» (v1.223, apagado de fábrica; FARMEO_DE_EQUIPO.md §5.2). Salidas, con un tope de minutos por día, a un mapa donde
+ * «Farmear el equipo» (v1.223, apagado de fábrica; FARMEO_DE_EQUIPO.md §5.2). Salidas, sin límite de tiempo (hasta la v1.351, con un
+ * tope por día; Angel: «hay que quitarle el límite de tiempo»), a un mapa donde
  * caen las piezas de la build que le faltan a cada uno ([EquipoDeBuild.paraFarmear], v1.224: las que solo caen y la guía se pondría si
  * cayeran, también las alternativas para las cartas que ya tiene y las de la fase siguiente que ya se puede poner; antes solo las que la guía
  * marcaba «cae», que casi nunca salían). Las cartas no: caen 1 de cada 20.000 y se dejan al azar, a la Torre y al piloto del Álbum.
@@ -57,6 +58,8 @@ object PlanDeFarmeo {
          * salida ([piezas] vacío).
          */
         val buscaPiezas: Boolean = true,
+        /** Lo que sube su botín (v1.352; [BonoDeDrop.cuenta]): el VIP, el objeto que usaría en la salida y el Evento de Botín. */
+        val botin: BonosDeBotin = BonosDeBotin(),
     )
 
     /** Una pieza de la build de [quien] que no tiene y cae de monstruos; [razon]: por qué la quiere ([EquipoDeBuild.Objetivo]). */
@@ -101,6 +104,8 @@ object PlanDeFarmeo {
         val objetivosDe: Map<String, List<Int>> = emptyMap(),
         /** Contra un mini jefe, «arriesgada» solo por las pociones (v1.248): lo que se toma ([Gasto]); null si el riesgo llega a «con pociones». */
         val gasto: Gasto? = null,
+        /** Los bonos de botín que se contaron (v1.352; [BonosDeBotin.texto]), vacío sin ninguno. */
+        val contando: String = "",
     ) {
         val piezasHora: Double get() = aportes.sumOf { it.porHora }
         /** La EXP base por hora de todo el grupo mientras dura (v1.226). */
@@ -116,7 +121,8 @@ object PlanDeFarmeo {
             val porQuien = aportes.groupBy { it.pieza.quien }.entries.joinToString(" · ") { (q, l) ->
                 "$q: " + l.sortedByDescending { it.porHora }.joinToString(", ") { "${it.pieza.nombre} (una cada ${cada(it.porHora)})" }
             }
-            return "${datos.mapas[mapa]?.nombre ?: mapa} · $como · $porQuien" + (gasto?.let { " · ${it.texto()}" } ?: "")
+            return "${datos.mapas[mapa]?.nombre ?: mapa} · $como · $porQuien" + (gasto?.let { " · ${it.texto()}" } ?: "") +
+                (if (contando.isNotEmpty()) " · contando $contando" else "")
         }
     }
 
@@ -151,7 +157,7 @@ object PlanDeFarmeo {
         return (libre / peso).coerceIn(0L, CompraDePociones.TANDA_MAX.toLong()).toInt()
     }
 
-    /** Las horas de pociones que tiene que poder pagar el que más toma, con las que ya lleva (v1.248; el tope de fábrica es 1 h por día). */
+    /** Las horas de pociones que tiene que poder pagar el que más toma, con las que ya lleva (v1.248; la salida se vuelve a mirar cada 15 min). */
     const val HORAS_DE_POCIONES = 1.0
 
     /** Lo que hace falta para salir (v1.248: contra un mini jefe, también «arriesgado» solo por las pociones). */
@@ -259,9 +265,15 @@ object PlanDeFarmeo {
         return datos.chancePorAbate(item, c, m.jefe)
     }
 
-    /** Cuántas de [item] caen por hora en [mapa] con [abates] de cada monstruo (como [Rendimiento.objetoHora]). */
-    fun porHora(item: Int, abates: Map<Int, Double>, datos: DatosDelJuego, mapa: String? = null): Double =
-        abates.entries.sumOf { (mob, n) -> n * chance(mob, item, datos, mapa) / 10000.0 } * MotorDeCaza.ELITE_PROMEDIO
+    /** Cuántas de [item] caen por hora en [mapa] con [abates] de cada monstruo (como [Rendimiento.objetoHora]) y el [botin] de quien los mata. */
+    fun porHora(item: Int, abates: Map<Int, Double>, datos: DatosDelJuego, mapa: String? = null, botin: BonosDeBotin = BonosDeBotin()): Double =
+        abates.entries.sumOf { (mob, n) ->
+            n * minOf(10000.0, chance(mob, item, datos, mapa) * botin.para(datos.monstruos[mob]?.jefe == true)) / 10000.0
+        } * MotorDeCaza.ELITE_PROMEDIO
+
+    /** Los bonos de botín de los que pegan (v1.352), para decirlos. */
+    private fun contando(integrantes: List<Integrante>, matan: Set<String>): String =
+        BonosDeBotin.texto(integrantes.filter { it.nombre.lowercase() in matan }.map { it.nombre to it.botin })
 
     /**
      * La salida: de los mapas donde cae alguna pieza de la lista de alguien, abiertos para todos ([nivelMin]) y no [descartados] (la app deja
@@ -335,7 +347,8 @@ object PlanDeFarmeo {
                 (if (s.modo == Modo.SOLO && s.farmean.any { it.equals(q, ignoreCase = true) }) "en su zona" else "en grupo") + ")" }
                 ?: " (${dondeNo(p, e, datos) ?: "donde cae, el grupo no aguanta o no le abre a todos"})")
         } }
-        return "Por farmear: $piezas. $PARA_SALIR"
+        val bonos = BonosDeBotin.texto(integrantes.filter { !it.apoyo }.map { it.nombre to it.botin })
+        return "Por farmear: $piezas" + (if (bonos.isEmpty()) "" else " · contando $bonos") + ". $PARA_SALIR"
     }
 
     /**
@@ -374,12 +387,17 @@ object PlanDeFarmeo {
         // A quién le llega: en bolsa común, por turnos a cualquiera del grupo; para quien lo recoge, a uno de los que pegan (el que solo
         // apoya no mata y no se queda con nada).
         val atacan = grupo.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
+        // Lo que sube el botín es de quien mata (v1.352): lo suyo, para quien lo recoge; en bolsa común, el promedio de los que pegan.
+        val suBotin = integrantes.associate { it.nombre.lowercase() to it.botin }
+        val delGrupo = BonosDeBotin.promedio(integrantes.filter { it.nombre.lowercase() in atacan }.map { it.botin })
         val aportes = todas.mapNotNull { p ->
             val parte = if (botinComun) 1.0 / integrantes.size else if (p.quien.lowercase() in atacan) 1.0 / atacan.size.coerceAtLeast(1) else 0.0
-            Aporte(p, porHora(p.itemId, r.abatesPorMonstruo, datos, mapa) * parte).takeIf { it.porHora > 0 }
+            val botin = if (botinComun) delGrupo else suBotin[p.quien.lowercase()] ?: BonosDeBotin()
+            Aporte(p, porHora(p.itemId, r.abatesPorMonstruo, datos, mapa, botin) * parte).takeIf { it.porHora > 0 }
         }
         val objetivo = objetivos.maxByOrNull { mob -> todas.sumOf { (r.abatesPorMonstruo[mob] ?: 0.0) * chance(mob, it.itemId, datos, mapa) } } ?: objetivos.first()
-        return Salida(mapa, Modo.GRUPO, ignorar, emptySet(), emptyMap(), aportes, r.abatesHora, r.riesgo, objetivo, r.expHora, gasto = gasto)
+        return Salida(mapa, Modo.GRUPO, ignorar, emptySet(), emptyMap(), aportes, r.abatesHora, r.riesgo, objetivo, r.expHora, gasto = gasto,
+            contando = contando(integrantes, atacan))
     }
 
     /**
@@ -428,7 +446,8 @@ object PlanDeFarmeo {
             if (noSale(r.riesgo, r.arriesgadoPorPociones, r.pocionesHora, objetivos.any { mini(it) }, mapa, c.nombre, c.nombre, c, pocion, datos) != null) continue
             val propios = suyas.mapNotNull { p ->
                 val ph = MotorDeCaza.rendimiento(mapa, c.yo, datos, catalogo, ignora, pocion, calibracion, p.itemId, c.habilidades, c.spMax)?.objetoHora ?: 0.0
-                Aporte(p, ph).takeIf { ph > 0 }
+                // Lo que mata en su zona es suyo, con sus bonos (v1.352); nunca un MVP.
+                Aporte(p, ph * c.botin.para(false)).takeIf { ph > 0 }
             }
             if (propios.isEmpty()) continue
             farmean += c; aportes += propios; abates += r.abatesHora; propia[c.nombre] = r.expHora
@@ -465,7 +484,7 @@ object PlanDeFarmeo {
         val atacan = quedan.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
         for (q in integrantes) if (q.nombre.lowercase() in atacan)
             listas[q.nombre].orEmpty().forEach { p ->
-                val ph = porHora(p.itemId, rq.abatesPorMonstruo, datos, mapa) / atacan.size
+                val ph = porHora(p.itemId, rq.abatesPorMonstruo, datos, mapa, q.botin) / atacan.size
                 if (ph > 0) aportes += Aporte(p, ph)
             }
         val acompanan = if (conElSacerdote != null) mapOf(conElSacerdote.nombre to lider.nombre)
@@ -473,7 +492,7 @@ object PlanDeFarmeo {
         val spawn = datos.mapas[mapa]?.spawn.orEmpty().toMap()
         val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos, mapa) } } ?: enMapa.first()
         return Salida(mapa, Modo.SOLO, lider.evitar.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo,
-            exp, ignorarDe, objetivosDe, gasto)
+            exp, ignorarDe, objetivosDe, gasto, contando(integrantes, nombres + atacan))
     }
 
     /**
@@ -540,15 +559,13 @@ object PlanDeFarmeo {
 
     /**
      * Lo que haría «Farmear el equipo» si lo enciendes (v1.226), para verlo antes: a dónde saldría y cómo, qué busca cada uno y cada cuánto
-     * le cae, cuántas piezas por hora y por día con el tope ([topeMin]) y lo que cuesta en EXP: la del grupo mientras dura ([Salida.expHora])
+     * le cae, cuántas piezas por hora entre todos y lo que cuesta en EXP: la del grupo mientras dura ([Salida.expHora])
      * frente a la de ahora ([expHoraAhora], del mismo modelo, en el mapa donde caza). Sin salida, por qué ([motivo]: [sinSalida]). Al final,
      * los [avisos] (v1.228: [avisoAsa], [avisoCopiar]).
      */
-    fun vistaPrevia(salida: Salida?, motivo: String, expHoraAhora: Double?, topeMin: Int, datos: DatosDelJuego,
+    fun vistaPrevia(salida: Salida?, motivo: String, expHoraAhora: Double?, datos: DatosDelJuego,
                     avisos: List<String> = emptyList()): String {
         if (salida == null) return "Si lo enciendes, no saldría: $motivo"
-        val porDia = salida.piezasHora * topeMin / 60.0
-        val tope = if (topeMin < 60) "$topeMin min" else "${topeMin / 60} h"
         val exp = salida.expHoraGrupo
         val costo = when {
             exp <= 0 -> ""
@@ -559,8 +576,7 @@ object PlanDeFarmeo {
                     (if (cambio <= -0.5) "%.0f %% menos)".format(-cambio) else if (cambio >= 0.5) "%.0f %% más)".format(cambio) else "lo mismo)")
             }
         }
-        return "Si lo enciendes, saldría a ${salida.texto(datos)} · ≈ ${"%.2f".format(salida.piezasHora)} piezas por hora entre todos " +
-            "(≈ ${"%.1f".format(porDia)} por día con $tope al día)$costo." + avisos.joinToString("") { " $it" }
+        return "Si lo enciendes, saldría a ${salida.texto(datos)} · ≈ ${"%.2f".format(salida.piezasHora)} piezas por hora entre todos$costo." + avisos.joinToString("") { " $it" }
     }
 
     /** Uno del grupo al empezar o al terminar una salida (v1.226): su EXP base ganada desde que conectó, su zeny y su mochila, con lo puesto. */
@@ -572,7 +588,7 @@ object PlanDeFarmeo {
     /** Lo que dejó una salida (v1.226; [informe]). */
     data class Informe(
         val mapa: String,
-        /** Desde que salió y en el mapa de la salida (lo que cuenta para el tope del día). */
+        /** Desde que salió y en el mapa de la salida. */
         val minutos: Long, val enElMapaMin: Long,
         val cayeron: List<Cayo>,
         /** Las que se buscaban y no cayeron. */
@@ -646,8 +662,4 @@ object PlanDeFarmeo {
         val zenys = pares.mapNotNull { (a, f) -> val za = a.zeny; val zf = f.zeny; if (za != null && zf != null) zf - za else null }
         return Informe(mapa, minutos, enElMapaMin, cayeron, faltaron, encajadas, exp, expHoraAntes, zenys.takeIf { it.isNotEmpty() }?.sum())
     }
-
-    /** Lo que queda hoy del tope ([topeMin] minutos por día); lo usado ([usadoMs]) cuenta solo si es de [hoy]. */
-    fun quedaMs(topeMin: Int, hoy: String, diaUsado: String, usadoMs: Long): Long =
-        (topeMin * 60_000L - (if (diaUsado == hoy) usadoMs else 0L)).coerceAtLeast(0L)
 }

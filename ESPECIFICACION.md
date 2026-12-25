@@ -14344,3 +14344,57 @@ El juego sigue en la 1.2.6 (24-dic) y la app ya estaba adaptada a ella (v1.343).
 - `BonoDeDropV351Test` (6 pruebas) y `BonoDeDropV232Test`: el orden, de a uno, el estado de la Bendición, el evento, el tope y las esperas.
 - `BotinEnSuZonaV351Test` (2 pruebas): quien farmea su zona no ignora lo que le cae; la regla pasa a «Quien recoge, gana» y después vuelve a la tuya.
 - El núcleo, la caza y la app, enteros, con los tiers de la v1.350.
+
+## «Farmear el equipo», sin límite de tiempo y contando lo que sube el botín (v1.352, 25-dic-2026)
+
+Angel: «Sí a las dos» (que las salidas de «Farmear el equipo» cuenten el VIP, el bono de botín y el evento al elegir mapa). Una salida tiene que dar al menos una pieza
+cada 5 h entre todos, y hasta ahora eso se medía con la chance pelada: con ×2 o ×4 puesto, la app seguía descartando mapas que sí llegaban.
+
+### Cómo queda
+
+| Qué | Cuánto | Cómo lo sabe la app |
+|---|---|---|
+| VIP | +20 % en objetos | su estado (1902) |
+| Tarjeta de Botín (votos) | +10 % | su estado (1917) |
+| Twitch | +15 % | su estado (1921) |
+| Goma de mascar o Bendición de la Fortuna | +100 % (una, no las dos) | puesta, o en la mochila si la usaría al llegar |
+| Evento de Botín | lo que anuncia el servidor; multiplica a los de arriba | su estado (1904) y el aviso del chat |
+
+- **De cada uno, lo suyo** (`BonoDeDrop.cuenta`, `BonosDeBotin`): con «Quien recoge, gana» y en su zona, los bonos de quien mata; con «Bolsa común», el promedio de los
+  que pegan, porque no se sabe quién remata a cada monstruo. El Sacerdote no mata: los suyos no suman.
+- El objeto solo se cuenta si de verdad lo va a usar: pega y el juego no se lo negó hace poco.
+- El evento no vale en los MVP. De un monstruo no sale más del 100 %.
+- **El % del evento** no viene en el estado: está solo en el aviso que el servidor manda al empezar y a cada uno que entra («Evento de Drop ativo: +50% de chance de drop…»).
+  `EventoDeBotin` lo lee de los avisos del servidor (paquetes 142, 154, 451, 705 y 2079), nunca de lo que escriben los demás jugadores, y vale para todas tus cuentas. Si
+  el evento está puesto y no se oyó de cuánto es, no se cuenta y se dice.
+- Se ve en la línea «Equipo: salgo a …», en lo que haría apagado y en por qué no sale: «… · contando KnightSkuner y Redingo: VIP +20 % y Bendición de la Fortuna
+  +100 %; Evento de Botín +100 %».
+- Vale también para quien caza por su cuenta y para el grupo sin la principal (`CazaPorSuCuenta`).
+
+### Sin límite de tiempo
+
+Angel: «la opción de farmear equipo hay que quitarle el límite de tiempo». Había un tope por día (30 min, 1 h, 2 h o 4 h; de fábrica, 1 h) para el grupo y otro para
+cada uno que caza por su cuenta. Ya no hay ninguno, ni la opción «Tope por día» en Bot.
+
+- La salida sigue hasta que a nadie le falte una pieza que caiga en un mapa que sirva. Cada 15 minutos se vuelve a mirar: lo que ya cayó sale de la lista, y si otro mapa
+  conviene más, se va para allá. También termina si lo apagas o si ningún mapa llega a una pieza cada 5 h.
+- **Mientras dura, el pase y las cartas esperan** (igual que antes, pero antes era una hora al día). Lo dicen el aviso al encenderlo y su explicación.
+- Los objetos de botín se usan uno tras otro mientras dure y queden en la mochila. La regla de la v1.351 de no empezar uno con menos de 10 minutos de tope se fue con él.
+- El informe de la salida sale al terminar, al cambiar de mapa y, si sigue en el mismo, cada 24 h.
+- La vista previa dice las piezas por hora, ya no «por día con 1 h al día».
+
+### Lo que queda para Angel
+
+- El pase tiene misiones diarias y semanales: una salida larga las puede dejar sin hacer. Se puede poner el pase antes que el equipo si lo prefieres.
+- La Bonificación de Drop (1 hora) no se cuenta: el juego no dice de cuánto es. Se sigue usando primero.
+- No se vio en vivo en cuál de esos paquetes llega el aviso del evento. Cuando llegue, el registro dice «Evento de Botín del servidor: +N %».
+
+### Comprobado
+
+- `BotinEnElPlanV352Test` (6 pruebas): cuánto suma cada uno, qué objeto se cuenta y cuál no, las dos formas del aviso, el reparto en grupo y en su zona.
+- `FarmeoSinSalidaV227Test`: un Calzado [1] que caía una vez cada 11,4 h no abría salida; con ×4,4 cae una cada 2,6 h y salen a la Cueva de Payon (F3).
+- `CazaPorSuCuentaV274Test`, `CazaPorSuCuentaV294Test`, `VistaPreviaEInformeV226Test` y `AppRealTest`: sin tope, el equipo va primero hasta que no falta ninguna pieza; Bot ya no
+  tiene la opción.
+- El núcleo, la caza y la app, enteros.
+- La v1.350 y la v1.351 tardaron 8 minutos en las pruebas del núcleo en GitHub (antes, 2). Medidas aquí una al lado de la otra, la v1.349 y la v1.351 tardan lo mismo (149 y 146
+  segundos): fue la máquina de GitHub.

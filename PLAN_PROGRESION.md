@@ -773,7 +773,9 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.351 · **Lo que sube el botín, en las salidas de «Farmear el equipo»** (pedido del 25-dic): Bonificación de Drop (1 hora), Goma de mascar y Bendición de la
   Fortuna, de a uno porque entre ellos no se suman; el VIP se suma y el evento del servidor multiplica. Y quien farmea su zona ya no ignora lo que le cae cuando
   el grupo va sin bolsa común.
-  - Pendiente de Angel: contar el VIP, el bono y el evento al planear las salidas (se abrirían más mapas).
+  - **Hecho en la v1.352** (Angel: «Sí a las dos»): las salidas cuentan el VIP, el objeto de botín, los votos, Twitch y el Evento de Botín al
+    elegir mapa, y lo dicen. Y sin límite de tiempo (Angel: «hay que quitarle el límite de tiempo»): sin tope por día, para el grupo y para quien
+    caza por su cuenta.
 
   Detalle en `ESPECIFICACION.md`, sección v1.351.
 

@@ -34,12 +34,13 @@ object BonoDeDrop {
     /** «Evento de Botín» del servidor: multiplica por encima de los bonos, no frena ninguno. */
     const val ESTADO_EVENTO = 1904
 
+    /** Los otros bonos propios, que se suman con el del objeto (v1.352): el estado, cuánto da en los objetos y cómo se llama. */
+    val OTROS = listOf(Triple(1902, 20, "VIP"), Triple(1917, 10, "Tarjeta de Botín"), Triple(1921, 15, "Twitch"))
+
     /** Tras usar uno, cuánto se espera a ver el bono puesto. */
     const val CONFIRMAR_MS = 15_000L
     /** Si no se vio, cuánto no se intenta otra vez. */
     const val PAUSA_MS = 30 * 60_000L
-    /** Con menos que esto del tope de hoy no se empieza uno: el bono seguiría corriendo cuando la salida ya terminó. */
-    const val QUEDA_MIN_MS = 10 * 60_000L
 
     /** Los nombres como en el juego en español. */
     private val NOMBRES = mapOf(BONO_HORA to "Bonificación de Drop (1 hora)", GOMA to "Goma de mascar", BENDICION to "Bendición de la Fortuna")
@@ -52,13 +53,26 @@ object BonoDeDrop {
     fun quienes(integrantes: List<PlanDeFarmeo.Integrante>): Set<String> =
         integrantes.filter { !it.apoyo }.map { it.nombre.trim().lowercase() }.toSet()
 
-    /** A la salida le queda hoy lo suficiente ([quedaMs], de su tope) para empezar uno. */
-    fun alcanza(quedaMs: Long): Boolean = quedaMs >= QUEDA_MIN_MS
-
     /** El que conviene usar ahora: la salida en su mapa ([quiere]), sin un bono puesto y con uno en la mochila que no esté en [pausados]. */
     fun queUsar(bolsa: List<EnMochila>, activos: Set<Int>, quiere: Boolean, pausados: Set<Int> = emptySet()): EnMochila? =
         if (!quiere || activos.any { it in ESTADOS }) null
         else OBJETOS.filter { it !in pausados }.firstNotNullOfOrNull { id -> bolsa.firstOrNull { it.itemId == id && it.cantidad > 0 && it.puesto == 0L } }
+
+    /**
+     * Lo que sube el botín de uno (v1.352), para planear la salida: sus [estados] (id → valor) y, si todavía no tiene un bono puesto y los
+     * [usa] (pega), el objeto que usaría al llegar ([queUsar]). [puesto]: el objeto que puso el bono de ahora, si lo
+     * puso la app; [evento]: el % del Evento de Botín que anunció el servidor ([EventoDeBotin.porcentaje]). La Bonificación de Drop (1 hora) no se
+     * cuenta: el juego no dice de cuánto es. Un evento del que no se oyó el %, tampoco.
+     */
+    fun cuenta(estados: Map<Int, Int>, bolsa: List<EnMochila>, usa: Boolean, puesto: Int?, pausados: Set<Int>, evento: Int?): BonosDeBotin {
+        val partes = ArrayList<Pair<Int, String>>()
+        OTROS.forEach { (id, pct, nombre) -> if (id in estados) partes += pct to nombre }
+        val activo = estados.keys.any { it in ESTADOS }
+        val item = if (activo) puesto else queUsar(bolsa, estados.keys, usa, pausados)?.itemId
+        if (item != BONO_HORA && (activo || item != null)) partes += 100 to (item?.let { nombre(it) } ?: "bono de botín")
+        return BonosDeBotin(1 + partes.sumOf { it.first } / 100.0, if (ESTADO_EVENTO in estados && evento != null) 1 + evento / 100.0 else 1.0,
+            BonosDeBotin.lista(partes), sinOir = ESTADO_EVENTO in estados && evento == null)
+    }
 
     private fun cuantos(bolsa: List<EnMochila>, item: Int) = bolsa.filter { it.itemId == item }.sumOf { it.cantidad }
 
@@ -72,18 +86,25 @@ object BonoDeDrop {
         private var esperando: Int? = null
         private var usadoEn = 0L
         private var antes = 0
-        private var noAntes = 0L
+        @Volatile private var noAntes = 0L
         private val pausas = HashMap<Int, Long>()
+        /** El objeto que puso el bono de ahora (v1.352; null = ninguno, o lo pusiste tú). Se lee desde otro hilo. */
+        @Volatile var puesto: Int? = null
+            private set
+        @Volatile private var enPausa: Map<Int, Long> = emptyMap()
+        /** Los que el juego no dejó usar hace poco (v1.352): no se cuentan al planear. */
+        fun pausados(ahora: Long): Set<Int> = if (ahora < noAntes) OBJETOS.toSet() else enPausa.filterValues { it > ahora }.keys
         /** Los que pusieron su bono desde que se abrió la sesión. */
         var usadas = 0
             private set
 
         fun tic(ahora: Long, quiere: Boolean, bolsa: List<EnMochila>, activos: Set<Int>, usar: (EnMochila) -> Boolean, linea: (String) -> Unit): Boolean {
             val e = esperando
+            if (e == null && puesto != null && activos.none { it in ESTADOS }) puesto = null
             if (e != null) {
                 when {
                     activos.any { it in ESTADOS } -> {
-                        esperando = null; usadas++
+                        esperando = null; usadas++; puesto = e
                         linea("${nombre(e)}: bono de botín puesto (${efecto(e)})" +
                             (if (ESTADO_EVENTO in activos) ", y el Evento de Botín del servidor lo multiplica." else "."))
                     }
@@ -93,7 +114,7 @@ object BonoDeDrop {
                             noAntes = ahora + PAUSA_MS
                             linea("${nombre(e)}: se gastó y no vi el bono de botín; no uso otro en 30 min.")
                         } else {
-                            pausas[e] = ahora + PAUSA_MS
+                            pausas[e] = ahora + PAUSA_MS; enPausa = HashMap(pausas)
                             linea("${nombre(e)}: el juego no lo usó; lo intento otra vez en 30 min.")
                         }
                     }

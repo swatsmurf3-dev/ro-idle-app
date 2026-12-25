@@ -40,7 +40,7 @@ class CartasAparteV277Test {
         assertEquals(1002, o.mob)
         // Lo de su pase sigue mientras le falte; con la misión completa, las cartas.
         val completo = pase(mision("a", 1002, 20, 20))
-        assertFalse(CazaPorSuCuenta.sigue(o, completo, null, null))
+        assertFalse(CazaPorSuCuenta.sigue(o, completo, null))
         val sinPase = CazaPorSuCuenta.elegir("Acolito", 30, d, null, null, todasLasCartas, completo, actual = o, simular = ::simular30)
         assertEquals(CazaPorSuCuenta.Tipo.CARTAS, sinPase.objetivo?.tipo, sinPase.motivo)
         // Sin cartas ni pase por cazar, los dos motivos, en ese orden.

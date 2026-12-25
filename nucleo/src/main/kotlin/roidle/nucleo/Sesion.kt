@@ -369,6 +369,9 @@ class Sesion(
      */
     @Volatile var quiereBonoDeDrop = false
     private val bonoDeDrop = BonoDeDrop.Uso()
+    /** El objeto que puso el bono de botín de ahora y los que el juego no dejó usar hace poco (v1.352, para planear la salida). */
+    val bonoDeDropPuesto: Int? get() = bonoDeDrop.puesto
+    fun bonosDeDropPausados(ahora: Long): Set<Int> = bonoDeDrop.pausados(ahora)
     /** Las pociones de velocidad de ataque que le convienen en su mapa (v1.341; las elige el servicio, [PocionesDeVelocidad]); null = ninguna. */
     @Volatile var velocidad: PocionesDeVelocidad.Eleccion? = null
     private val pocionVelocidad = PocionesDeVelocidad.Uso()
@@ -2749,6 +2752,8 @@ class Sesion(
             }
             Id.ZC_RAGIDLE_BOT -> recibirBot(Leer.json(p))
             4101 -> recibirCupon(Leer.json(p)) // ZC_RAGIDLE_CUPOM
+            // Los avisos del servidor (v1.352): solo interesa de cuánto es el Evento de Botín.
+            in EventoDeBotin.PAQUETES -> if (EventoDeBotin.recibir(p.datos)) linea("Evento de Botín del servidor: +${EventoDeBotin.porcentaje} %.")
             // Estados (buffs) puestos: ZC_MSG_STATE_CHANGE (406), 2 (1087), 3 (2303), 4 (2435), 5 (2436).
             406, 1087, 2435 -> p.lector(variable = false).let { r ->
                 val idx = r.u16(); val aid = r.u32(); val on = r.u8() == 1

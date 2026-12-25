@@ -238,14 +238,15 @@ object LoQueHaceLaApp {
         "conta própria» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quem pega, fica» mientras dura: lo que cae " +
         "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
-        "sube mucho menos): por eso tienen un tope por día y «Todo automático» no lo enciende (apagarlo, sí lo apaga). Mientras " +
-        "dura, el pase y las cartas esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +
-        "caen sin riesgo (al menos una cada 5 h; lo que cae es suyo) y con su propio tope por día; " +
+        "sube mucho menos): por eso «Todo automático» no lo enciende (apagarlo, sí lo apaga). No tienen límite de tiempo: siguen mientras " +
+        "a alguien le falte una pieza que caiga en un mapa que sirva, y mientras tanto el pase y las cartas esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +
+        "caen sin riesgo (al menos una cada 5 h; lo que cae es suyo), sin límite de tiempo; " +
         "también antes que su pase y sus cartas. En el mapa de la salida, los que pegan usan solos lo que tengan para subir el botín: la " +
         "Bonificación de Drop (1 hora), la Goma de mascar o la Bendición de la Fortuna. Van de a uno, porque entre ellos no se suman; con " +
         "el VIP sí, y el Evento de Botín del servidor lo multiplica. Al terminar, todos vuelven a seguir al líder, el botín a tu regla y el autopiloto elige " +
         "el mapa. Lo que cae se lo pone quien le sirve, con sus runas, y lo que sobra se vende. Para salir, el mapa tiene que dar al " +
-        "menos una pieza cada 5 h entre todos; si no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
+        "menos una pieza cada 5 h entre todos, contando el VIP, el objeto de botín que usarían y el Evento de Botín del servidor; si " +
+        "no, dice cada cuánto le caería cada pieza en el mejor mapa seguro. Apagado, debajo " +
         "dice lo que haría con las opciones elegidas (a dónde, qué busca cada uno y cada cuánto le cae, y cuánta EXP costaría); " +
         "después de cada salida, lo que dejó (lo que cayó y a quién, lo que se puso, las cartas encajadas, la EXP y el zeny)."
 }

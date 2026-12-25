@@ -2,6 +2,7 @@ package roidle.nucleo
 
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -67,22 +68,22 @@ class VistaPreviaEInformeV226Test {
         val l = integrantes()
         val s = assertNotNull(PlanDeFarmeo.elegir(l, grupo(l), PlanDeFarmeo.Modo.GRUPO, true, 70, d, null, true))
         val ahora = s.expHoraGrupo * 2
-        val t = PlanDeFarmeo.vistaPrevia(s, "", ahora, 60, d)
+        val t = PlanDeFarmeo.vistaPrevia(s, "", ahora, d)
         println(t)
         assertTrue(t.startsWith("Si lo enciendes, saldría a ${d.mapas[s.mapa]?.nombre ?: s.mapa} · en grupo · "), t)
         // Qué busca cada uno y cada cuánto le cae.
         for (a in s.aportes) assertTrue("${a.pieza.nombre} (una cada ${PlanDeFarmeo.cada(a.porHora)})" in t, a.pieza.nombre)
-        assertTrue("≈ ${"%.2f".format(s.piezasHora)} piezas por hora entre todos (≈ ${"%.1f".format(s.piezasHora)} por día con 1 h al día)" in t, t)
+        assertTrue("≈ ${"%.2f".format(s.piezasHora)} piezas por hora entre todos · la EXP" in t, t)
+        assertFalse("por día" in t, "sin límite de tiempo (v1.352): $t")
         // Lo que cuesta: la EXP del grupo mientras dura frente a la de ahora.
         assertTrue("la EXP del grupo, ≈ ${PlanDeFarmeo.compacto(s.expHoraGrupo)} por hora mientras dura (cazando como ahora, ≈ " +
             "${PlanDeFarmeo.compacto(ahora)}: 50 % menos)" in t, t)
-        // Con 2 h al día, el doble por día; sin saber la de ahora, solo la de la salida.
-        assertTrue("(≈ ${"%.1f".format(s.piezasHora * 2)} por día con 2 h al día)" in PlanDeFarmeo.vistaPrevia(s, "", null, 120, d))
-        assertTrue(PlanDeFarmeo.vistaPrevia(s, "", null, 30, d).endsWith("por día con 30 min al día) · la EXP del grupo, ≈ ${PlanDeFarmeo.compacto(s.expHoraGrupo)} por hora mientras dura."))
+        // Sin saber la de ahora, solo la de la salida.
+        assertTrue(PlanDeFarmeo.vistaPrevia(s, "", null, d).endsWith("piezas por hora entre todos · la EXP del grupo, ≈ ${PlanDeFarmeo.compacto(s.expHoraGrupo)} por hora mientras dura."))
         // Sin salida, por qué.
         val nada = l.map { it.copy(mochila = it.mochila + pieza(9, 2402, 0L) + pieza(10, 2217, 0L) + pieza(11, 2326, 0L)) }
         assertNull(PlanDeFarmeo.elegir(nada, grupo(nada), PlanDeFarmeo.Modo.GRUPO, true, 70, d, null, true))
-        assertEquals("Si lo enciendes, no saldría: " + PlanDeFarmeo.sinSalida(nada, d), PlanDeFarmeo.vistaPrevia(null, PlanDeFarmeo.sinSalida(nada, d), null, 60, d))
+        assertEquals("Si lo enciendes, no saldría: " + PlanDeFarmeo.sinSalida(nada, d), PlanDeFarmeo.vistaPrevia(null, PlanDeFarmeo.sinSalida(nada, d), null, d))
         assertEquals("1,24 M", PlanDeFarmeo.compacto(1_240_000.0))
         assertEquals("980 k", PlanDeFarmeo.compacto(980_000.0))
         assertEquals("−12 k", PlanDeFarmeo.compacto(-12_000.0))
