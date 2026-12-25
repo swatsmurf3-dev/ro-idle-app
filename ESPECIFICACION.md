@@ -14802,3 +14802,105 @@ como en la v307:
   mide) y elegir otra vez al medirse, una sola vez, en los dos tipos de grupo.
 - Quitando cada regla por separado (11 cambios al revés), siempre falla al menos una de las nuevas.
 - El núcleo (1.818) y la caza (58), enteros. Los tiers de las builds no cambian.
+
+## «Farmear el equipo»: salen los dos grupos y no dejan la búsqueda (v1.360, 25-dic-2026)
+
+Angel, con la v311 y su informe: «Por más arreglos y correcciones que se han hecho no se a podido resolver el siguiente problema, al activar la opción de farmear equipo en los 2 grupos solo 1
+grupo va a hacerlo Pero dejan de conseguir el equipo tras cierto tiempo y deberían dejar de hacerlo hasta conseguirlo en el personaje indicado, seguir el equipo de la build, también no está
+detectando todos los equipos y armas a conseguir o farmear». Después: «Lo correcto es que si los 2 grupos tienen esa opción activada es que vayan los 2 grupos a conseguir sus cosas, no de uno
+en uno». Y: «Revisa también si las actualizaciones no se enredaron entre las ramas del repo y se empezó a subir alguna versión anterior con errores».
+
+### Lo que decía el informe
+
+- **Draus (Monje 79) y SandSliner (Bardo 79), el grupo del autopiloto:** salieron a la Fábrica de Robots (2) por el Manto de Vali de Draus y a los 15 minutos la app los sacó: «última salida:
+  Fábrica de Robots (2) (14 min en el mapa, 15 min desde que salió): no cayó ninguna de las piezas que buscaba». Nadie había muerto. Después: «Manto de Vali (en Fábrica de Robots (2): el
+  grupo aguanta apenas) · SandSliner: Dactilera (lo más, una cada 5.9 h: Glast Heim (02), en grupo; no compensa: un 80 % menos de EXP que en su mejor mapa…)».
+- **GrinSluner (Cazador 94) y MordeSlime (Sacerdote 92), el grupo que lleva otra de sus cuentas:** en el Lago del abismo (F3), sin salir.
+
+Los dos grupos se eligen cada uno por su lado (`Caza.farmearEquipo` y `CazaPorSuCuenta.elegirEnGrupo`): ninguno espera al otro. Lo que los frenaba eran las reglas para salir. Con el equipo
+exacto de los cuatro (el del informe, sin las runas) y la cuenta de la app:
+
+| | Lo que le falta | Dónde | Por qué no salía |
+|---|---|---|---|
+| Draus | Manto de Vali | Fábrica de Robots (2) | la cuenta del riesgo: «aguanta apenas» o «te puede matar», según la medida |
+| Draus | Botas de Vidar | Torre de Thanatos (F3) | «el grupo aguanta apenas» |
+| SandSliner | Dactilera | Glast Heim (02), una cada 7,8 h | menos de una cada 5 h, y «no compensa» (se pagaba en 460 h) |
+| SandSliner | Guante | Interior de la pirámide (F3), una cada 11,4 h | menos de una cada 5 h |
+| GrinSluner | Arco de Arquero orco | Sótano de la Torre del Reloj (F2), una cada 8,1 h | menos de una cada 5 h |
+| GrinSluner | Dactilera | Glast Heim (02), una cada 6,2 h | menos de una cada 5 h |
+| GrinSluner y MordeSlime | Manto de Morfeo | Fábrica de Robots (2) | «GrinSluner tomaría ~1.230 Poción Blanca por hora, más de 400» |
+
+Al segundo grupo las salidas le «compensaban» (el arco se pagaba en 32 horas de caza) y aun así no salía nunca.
+
+### 1. Para salir: basta una pieza al día, y ya no hace falta que «compense»
+
+- **Una pieza al día entre todos** (`PlanDeFarmeo.MINIMO_PIEZAS_HORA`; antes, una cada 5 h). El piso queda solo para no salir por lo que casi no cae (la Dactilera en la Guarida de los Jefes
+  II: una cada más de mil horas).
+- **La cuenta de lo que cuesta (v1.357) ya no decide si se sale.** Sigue diciendo a cuál se va primero (`Salida.provecho`: la que más deja) y se sigue leyendo en la salida: «un 33 % menos de
+  EXP que en su mejor mapa; lo que mejora la devuelve en ≈ 460 h de caza». Con el interruptor encendido se busca; quien no quiera pagar esa EXP lo apaga, para todos o en la ficha de uno.
+- Lo de la v1.357 que sí queda: por la pieza que mejora menos de 0,2 no se sale (la segunda Correa de Matyr de Draus).
+- **Con el equipo de los cuatro:** Draus y SandSliner salen a Glast Heim (02) por la Dactilera; GrinSluner y MordeSlime, al Sótano de la Torre del Reloj (F2) por el Arco de Arquero orco. Los
+  dos a la vez.
+
+### 2. Ya buscando, no se deja por un cambio en la cuenta
+
+Qué buscar se elige de nuevo cada 15 minutos, con lo medido hasta ese momento. Cada regla para salir se volvía a pedir entera, así que un cambio pequeño en la cuenta terminaba la búsqueda.
+
+- **El riesgo** (`PlanDeFarmeo.noSale`, `yaAhi`): del mapa donde ya se busca no se sale porque la cuenta pase de «con pociones» a «arriesgado» (es lo que sacó a Draus y SandSliner de la
+  Fábrica de Robots (2)). Si de verdad no se aguanta, lo dice la muerte: una en un mapa que la cuenta da por arriesgado y ese mapa se deja. La salida lo avisa: «ahora la cuenta dice que el
+  grupo aguanta apenas: sigue porque ya busca ahí, y si mueren ahí lo deja». Vale en grupo y con cada uno en su zona.
+- **Sí se sale** si la cuenta dice «te puede matar» o si a quien toma las pociones no le alcanza el zeny para una hora de ellas.
+- **Para salir hacia un mapa** la regla no cambia: riesgo hasta «con pociones» (contra un mini jefe, también «arriesgado» solo por las pociones).
+- **Cada cuánto cae:** del mapa donde ya se busca no se sale por eso (`evaluar`, `terminar`).
+- **Otro mapa:** se cambia solo si deja más provecho y sus piezas valen una vez y media más por hora (`mejorQue`). Como el provecho ahora puede ser negativo, comparar solo eso hacía ir y
+  venir entre dos mapas casi iguales (Glast Heim (01) y (02) para la Dactilera).
+- **El mapa que se deja** por una muerte o porque no se llegó vuelve a contar a las 6 horas (`MapasDejados`), como en los grupos que llevan lo suyo. En el grupo del autopiloto quedaba fuera
+  hasta cambiar el interruptor o reiniciar la app: con una muerte en el único mapa donde cae una pieza, esa pieza ya no se buscaba más.
+- Lo que no cambia: en cuanto la pieza le cae a su dueño se elige otra vez (v1.356), y si la buscaban varios se sigue hasta que la tengan todos (v1.353).
+
+### 3. Las piezas y armas que se buscan
+
+La lista no cambió en esta versión. Con el equipo del informe, lo que la app busca y lo que no, pieza por pieza de la fase de cada build:
+
+| | Busca | No busca, y por qué |
+|---|---|---|
+| Draus | Manto de Vali (+0,9), Botas de Vidar (+4,4) | Armadura de Goibne: abre en el nivel 80 y rinde igual que el Uniforme del Edén IV (−0,15). Dedo [1] y Broquel [1]: lleva el Puño +10 y el Broquel +5, que son de su build. Broche: lleva dos Correas de Matyr, de su build |
+| SandSliner | Dactilera (+0,6), Guante (+0,4) | Mallas y Bufanda de halcón: el Uniforme del Edén IV y el Manto del Edén II rinden igual o más (−0,15). Gafas moradas: lleva las Gafas de protección +10 |
+| GrinSluner | Arco de Arquero orco (+16), Dactilera (+2,0), Manto de Morfeo (+1,1) | Gorro de Magni: la Diadema de Fricca rinde más (−4,4). Mallas: el Uniforme del Edén IV. Rosario: se compra en la tienda |
+| MordeSlime | Manto de Morfeo (+8,3) | Gorro de Magni (−12,3) y Túnica Sagrada (−9,1): rinden menos que la Diadema de Fricca y el Uniforme del Edén IV. Broche: mejora 0,15, menos del mínimo. Spike: solo apoya, y el arma de ataque no le sube nada |
+
+- Entre paréntesis, lo que mejora cada una según la cuenta de la app: % de la EXP por hora del grupo o, para quien recibe los golpes, puntos de DEF.
+- En el teléfono la lista puede ser más corta, porque ahí cuentan las runas de lo que lleva puesto: el informe no nombra las Botas de Vidar de Draus (su Calzado +7 tiene tres runas).
+- Es la regla de «Solo la build» (v1.356): lo que lleva puesto se queda hasta tener algo de su build que rinda igual o más. El panel «Equipo» de cada personaje lo dice pieza por pieza:
+  «Uniforme del Edén IV: se queda (rinde igual o más que Armadura de Goibne)».
+- Se probó buscar también lo que pide la build donde lleva algo de fuera, aunque rinda igual o un poco menos. Se descartó: la app no se lo pondría al caer (esa misma regla) y volvía a buscar
+  lo que la v1.357 quitó.
+
+### 4. Las ramas
+
+- Todas las versiones publicadas (Releases) salen de `main` y están en orden: 119 pares seguidos revisados, ninguno al revés. La v311 es el último commit de `main`, y `version-1` es igual.
+- La unión de la v1.358 con la v1.357 de `main` conservó los dos lados: no se perdió ninguna corrección.
+- No se publicó ninguna versión anterior.
+- **Sin unir a `main`**, y por eso no están en el teléfono:
+  - el PR #22 (la sesión que revisa errores cada 6 h): 45 commits, de la v1.315 a la v1.356, 56 archivos de código. Varios son de «Farmear el equipo» (v1.322, v1.328, v1.330);
+  - los PR #25 (v1.324) y #27 (v1.326), 40 y 35 commits detrás de `main`;
+  - la v1.359 de otra sesión (rama `claude/festive-allen-12mzvb`: las misiones del pase).
+
+### Para decidir (Angel)
+
+- **«Seguir el equipo de la build» al pie de la letra.** Hoy no se busca ni se pone una pieza de la build que rinde menos que la que lleva. Si lo que quiere es tener puesta la build tal
+  cual, hace falta una opción que busque y ponga la pieza de la build aunque rinda menos. Con la cuenta de la app, GrinSluner perdería un 4 % de EXP por hora con el Gorro de Magni, y
+  a MordeSlime el Gorro y la Túnica le bajan 12 y 9 puntos de lo que vale su equipo para su papel. Recomendado: dejarlo como está.
+- **Una pieza al día** como mínimo para salir. Con menos, la salida sería por lo que casi no cae.
+- **El arma de quien solo apoya** (el Spike de MordeSlime): no se busca, a propósito (v1.358).
+- **Las curas en un grupo sin tanque** (pendiente desde la v1.358): la cuenta no suma lo que cura MordeSlime y le da por arriesgados mapas que GrinSluner aguanta. Por eso su Manto de Morfeo
+  sigue sin salida.
+
+### Comprobado
+
+- `FarmearHastaQueCaigaV360Test` (6 pruebas), con el equipo exacto de los cuatro: salen los dos grupos; la búsqueda en curso sigue con la cuenta en «arriesgado»; no sigue con «te puede
+  matar», sin zeny para las pociones ni en el mapa que se dejó; no cambia por un mapa casi igual y sí por uno claramente mejor; la que no caería ni en un día no saca al grupo; el mapa dejado
+  vuelve a las 6 horas. Con las reglas de la v1.358, los mismos cuatro quedaban sin salida en los cinco casos probados.
+- Las pruebas que fijaban las reglas de antes, puestas al día: `LoQueValeLaPenaV357Test`, `ElPapelDeCadaUnoV358Test`, `MiniJefesV248Test`, `FarmeoSinSalidaV227Test`,
+  `PiezasEmpezadasV353Test` y, en la caza, `EsperaYGrupoV357Test`.
+- El núcleo (1.824) y la caza (58), enteros.

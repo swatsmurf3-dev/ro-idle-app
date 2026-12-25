@@ -501,6 +501,9 @@ El juego no publica las probabilidades, así que esto solo sirve para ver el tam
 > cuesta buscarla. Las runas que podría traer todavía no cuentan.
 >
 > **v1.358:** cada pieza se valora con el papel de su dueño (si recibe los golpes o no) en todos los grupos, también en los que lleva otra de tus cuentas.
+>
+> **v1.360:** con «Farmear el equipo» encendido se busca: ya no hace falta que la salida devuelva la EXP en 150 horas ni que dé una pieza cada 5 h (basta una al día), y del
+> mapa donde ya se busca no se sale porque cambie la cuenta. Lo que cuesta se sigue diciendo y decide a cuál se va primero.
 
 1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo
    medido: cuántas runas trae una pieza y qué tan seguido sale cada rareza y cada efecto. Esto no cambia cómo cazan.

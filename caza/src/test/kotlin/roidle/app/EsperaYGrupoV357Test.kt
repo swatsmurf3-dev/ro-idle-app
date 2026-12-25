@@ -151,12 +151,17 @@ class EsperaYGrupoV357Test {
         val (miembros, integrantes) = Autopiloto.grupoParaFarmear(yo)!!
         assertEquals(listOf("GrinSluner", "MordeSlime"), integrantes.map { it.nombre })
         assertEquals("cada uno, con su mochila y su zeny para la munición de cada mapa", listOf(Registro.mochila to 8_800_000L, m.mochila to 11_000_000L), miembros.map { it.mochila to it.zeny })
-        // Sin compararla, la salida sería a la Fábrica de Robots (2) por el Manto de Vali.
-        val sin = PlanDeFarmeo.evaluar(integrantes, miembros, PlanDeFarmeo.Modo.GRUPO, true, 92, d, null, true)
-        assertEquals("kh_dun02", sin.salida?.mapa)
+        // Sin compararla, la salida no dice lo que cuesta.
+        val sin = PlanDeFarmeo.evaluar(integrantes, miembros, PlanDeFarmeo.Modo.GRUPO, true, 92, d, null, true).salida!!
+        assertNull(sin.cuesta)
         metodo("farmearEquipo").invoke(caza, Sesion(sinRed, TablaDeTamanos.delRecurso()) {}, listOf(companero(m)), yo, 92)
-        assertNull(FarmeoDeEquipo.salida)
-        assertTrue(FarmeoDeEquipo.texto, "Manto de Vali (lo más, una cada " in FarmeoDeEquipo.texto && "; no compensa: un " in FarmeoDeEquipo.texto)
+        // Hasta la v1.359, lo que costaba más de lo que daba no se hacía («no compensa»). Desde la v1.360, con «Farmear el equipo» encendido sale igual
+        // (Angel: «deberían dejar de hacerlo hasta conseguirlo»), a la misma, y lo que cuesta queda dicho en la salida.
+        assertNotNull(FarmeoDeEquipo.texto, FarmeoDeEquipo.salida)
+        val sale = FarmeoDeEquipo.salida!!
+        assertEquals(sin.mapa, sale.mapa)
+        assertNotNull(sale.cuesta)
+        assertTrue(FarmeoDeEquipo.texto, " menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in FarmeoDeEquipo.texto && "no compensa" !in FarmeoDeEquipo.texto)
     }
 
     private fun opcion(mapa: String, valor: Double) = EleccionDeMapa.Opcion(mapa, valor, MemoriaDeMapas.Creencia(1.0, 0.0, 2), 0, 0.0)

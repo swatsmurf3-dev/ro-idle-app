@@ -202,9 +202,11 @@ class MiniJefesV248Test {
         val defendiendose = CazaEnGrupo.rendimiento("odin_tem03", grupo.miembros, d, null, true, 1.0, j.ignorar.toSet())!!
         assertTrue(defendiendose.arriesgadoPorPociones)
         assertTrue("${defendiendose.pocionesHora}", defendiendose.pocionesHora < ignorandolos.pocionesHora / 2)
-        // Pero así la Diadema tarda demasiado: no sale ahí, y lo dice.
+        // Así la Diadema tarda más de 5 h: hasta la v1.359 no salía ahí. Desde la v1.360 basta una al día: sale, y dice cada cuánto cae.
         val e = evaluar()
-        assertTrue(e.salida?.mapa != "odin_tem03")
+        val odin = e.opciones.first { it.mapa == "odin_tem03" }
+        assertTrue("${odin.piezasHora}", odin.piezasHora < 0.2 && odin.piezasHora >= PlanDeFarmeo.MINIMO_PIEZAS_HORA)
+        assertEquals("odin_tem03", e.salida?.mapa)
         val t = PlanDeFarmeo.porQueNo(e, grupo.integrantes, d)
         assertTrue(t, "Diadema de Fricca (lo más, una cada " in t && " h: Santuario de Odín (3), en grupo)" in t)
     }
@@ -242,7 +244,7 @@ class MiniJefesV248Test {
         assertTrue(t, t.endsWith(". " + PlanDeFarmeo.PARA_SALIR))
         // Un mapa dejado (no se llegó o alguien murió ahí) también lo dice.
         val dejado = PlanDeFarmeo.evaluar(grupo.integrantes, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 90, d, null, true, descartados = setOf("odin_tem03"))
-        assertEquals("se dejó: no se llegó o alguien murió ahí", dejado.descartes["odin_tem03"])
+        assertEquals("se dejó 6 h: no se llegó o alguien murió ahí", dejado.descartes["odin_tem03"])
     }
 
     @Test fun `contra los comunes sigue hasta con pociones`() {

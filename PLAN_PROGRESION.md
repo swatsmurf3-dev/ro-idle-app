@@ -823,6 +823,17 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     mapas más difíciles, con más EXP: el Monasterio maldito (3), unos 6 millones por hora entre los dos, contra 2,7 a 4,5 del mejor que hoy aguantan según la cuenta.
 
   Detalle en `ESPECIFICACION.md`, sección v1.358.
+- ✓ v1.360 · **«Farmear el equipo»: salen los dos grupos y no dejan la búsqueda** (pedido del 25-dic, con la v311: «al activar la opción de farmear equipo en los 2 grupos solo 1 grupo
+  va a hacerlo. Pero dejan de conseguir el equipo tras cierto tiempo y deberían dejar de hacerlo hasta conseguirlo en el personaje indicado»; «si los 2 grupos tienen esa opción activada
+  es que vayan los 2 grupos a conseguir sus cosas, no de uno en uno»):
+  - para salir ya no hace falta una pieza cada 5 h (basta una al día) ni que la salida «compense» (v1.357): eran las dos reglas que dejaban a GrinSluner y MordeSlime sin salir;
+  - del mapa donde ya se busca no se sale porque la cuenta del riesgo pase a «arriesgado» (a Draus y SandSliner los sacó de la Fábrica de Robots (2) a los 15 minutos, sin muertes), ni
+    por otro mapa que rinde casi igual. Se sale cuando cae la pieza, si alguien muere ahí, si la cuenta dice «te puede matar» o si no alcanza el zeny para las pociones;
+  - el mapa que se deja por una muerte vuelve a contar a las 6 horas (antes, hasta reiniciar la app).
+  - Las ramas del repositorio, revisadas: no se publicó ninguna versión anterior. Quedan sin unir el PR #22 (45 commits de correcciones) y la v1.359 de otra sesión.
+  - Para decidir (Angel): si quiere que se busquen y se pongan las piezas de la build que rinden menos que lo que ya lleva (el Uniforme del Edén IV, la Diadema de Fricca).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.360.
 
 ---
 

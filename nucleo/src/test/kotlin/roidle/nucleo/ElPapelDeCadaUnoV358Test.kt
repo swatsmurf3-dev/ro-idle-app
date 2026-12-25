@@ -99,7 +99,7 @@ class ElPapelDeCadaUnoV358Test {
         assertEquals(mapOf("GrinSluner" to emptyList<Int>(), "MordeSlime" to emptyList()), faltan())
     }
 
-    @Test fun `el grupo sale a buscarla cuando da para una cada 5 horas, y si no dice cuanto tardaria`() {
+    @Test fun `el grupo sale a buscarla, y dice cada cuanto cae`() {
         val NADIE = "a ninguna de su grupo le falta una pieza"
         medir(papelDeGrin, papelDeMorde)
         val sale = elegir(botin = 2.0, comun = false)
@@ -107,27 +107,26 @@ class ElPapelDeCadaUnoV358Test {
         assertEquals(CazaPorSuCuenta.Tipo.EQUIPO, o.tipo)
         assertEquals(listOf(DACTILERA), o.piezas.map { it.pieza.itemId })
         assertTrue(o.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada "), o.texto)
-        // Sin el bono de botín y con la bolsa común no llega a una cada 5 horas: dice qué falta, dónde y cada cuánto; ya no que no falta nada.
-        val no = elegir(botin = 1.0, comun = true)
-        assertNull(no.objetivo)
-        assertTrue(no.motivo.startsWith("Equipo: Por farmear: GrinSluner: Dactilera ("), no.motivo)
-        assertFalse(NADIE in no.motivo, no.motivo)
+        // Sin el bono de botín y con la bolsa común no llega a una cada 5 horas: hasta la v1.359 no salía (y decía qué faltaba); desde la v1.360,
+        // con «Farmear el equipo» encendido la busca igual, y dice cada cuánto cae.
+        val lenta = assertNotNull(elegir(botin = 1.0, comun = true).objetivo)
+        assertEquals(listOf(DACTILERA), lenta.piezas.map { it.pieza.itemId })
+        assertTrue(lenta.rinde < 0.2 && lenta.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 1"), lenta.texto)
         // Lo de antes.
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
         assertTrue(NADIE in elegir(botin = 2.0, comun = false).motivo)
     }
 
-    @Test fun `lo que le mejora, como arquero, decide si la salida vale la EXP que cuesta`() {
+    @Test fun `lo que le mejora, como arquero, dice en cuanto se paga la EXP que cuesta`() {
         medir(papelDeGrin, papelDeMorde)
         assertTrue(PlanDeFarmeo.piezas(integrantes().first(), d).single().mejora!! > PlanDeFarmeo.SIN_MEDIR)
         // Para quien la recoge y con el bono, la devuelve a tiempo: sale.
         val sale = elegir(botin = 2.0, comun = false, expMejor = expMejor)
         assertEquals(listOf(DACTILERA), assertNotNull(sale.objetivo, sale.motivo).piezas.map { it.pieza.itemId })
         assertTrue("menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in sale.objetivo!!.texto, sale.objetivo!!.texto)
-        // En la bolsa común y sin el bono, no; y dice por qué, no que no le falte nada.
-        val no = elegir(botin = 1.0, comun = true, expMejor = expMejor)
-        assertNull(no.objetivo)
-        assertTrue(no.motivo.startsWith("Equipo: Por farmear: GrinSluner: Dactilera (lo más, una cada ") && "; no compensa: un " in no.motivo, no.motivo)
+        // En la bolsa común y sin el bono tarda más en pagarse: hasta la v1.359 no salía («no compensa»); desde la v1.360 sale y lo dice.
+        val cara = assertNotNull(elegir(botin = 1.0, comun = true, expMejor = expMejor).objetivo)
+        assertTrue("menos de EXP que en su mejor mapa; lo que mejora la devuelve en ≈ " in cara.texto, cara.texto)
     }
 
     @Test fun `sin medir lo que valen sus piezas no dice que no falta nada`() {

@@ -37,6 +37,12 @@ package roidle.nucleo
  * mejora ([Pieza.mejora]): por la que casi no mejora ([MEJORA_MINIMA]) no se sale, y a un mapa se va si lo que mejoran las que caen ahí devuelve,
  * en [HORAS_DE_USO] horas de caza con ellas, la EXP que se deja de ganar buscándolas ([Salida.compensa]). No es un límite de tiempo: la que compensa se
  * busca hasta que cae.
+ *
+ * Encendido, se busca (v1.360; Angel, con la v311: «al activar la opción de farmear equipo en los 2 grupos solo 1 grupo va a hacerlo. Pero dejan de
+ * conseguir el equipo tras cierto tiempo y deberían dejar de hacerlo hasta conseguirlo en el personaje indicado»). Lo de la v1.357 quedó en el orden:
+ * se va primero a donde más provecho deja ([Salida.provecho]), pero ya no hace falta que la salida «compense» ni que dé una pieza cada 5 h (basta una
+ * al día, [MINIMO_PIEZAS_HORA]); y del mapa donde ya se busca no se sale porque la cuenta cambie ([evaluar], [juntos]): se sale cuando cae la pieza,
+ * cuando otro mapa rinde claramente más o cuando alguien muere ahí. Lo que cuesta se sigue diciendo ([Salida.pago]).
  */
 object PlanDeFarmeo {
     enum class Modo { GRUPO, SOLO }
@@ -82,8 +88,11 @@ object PlanDeFarmeo {
      * Lo que se toma de pociones en una salida «arriesgada» solo por las pociones contra un mini jefe (v1.248): quién toma más ([quien]: el
      * tanque del grupo, o el que farmea su zona), cuántas por hora ([porHora]), de cuál ([pocion]) y lo que cuestan por hora ([zenyHora]).
      */
-    data class Gasto(val quien: String, val porHora: Double, val pocion: String, val zenyHora: Double) {
-        fun texto(): String = "arriesgado solo por las pociones: $quien toma ~${miles(porHora)} $pocion por hora (≈ ${compacto(zenyHora)} z)"
+    data class Gasto(val quien: String, val porHora: Double, val pocion: String, val zenyHora: Double,
+                     /** Si es «arriesgada» solo por las pociones; si no (v1.360), es el mapa donde ya se buscaba y la cuenta pasó a «aguanta apenas» ([juntos]). */
+                     val porPociones: Boolean = true) {
+        fun texto(): String = if (porPociones) "arriesgado solo por las pociones: $quien toma ~${miles(porHora)} $pocion por hora (≈ ${compacto(zenyHora)} z)"
+            else "ahora la cuenta dice que el grupo aguanta apenas: sigue porque ya busca ahí, y si mueren ahí lo deja"
     }
 
     data class Salida(
@@ -162,8 +171,14 @@ object PlanDeFarmeo {
         }
     }
 
-    /** Menos que esto (piezas útiles por hora entre todos), no se sale: en una hora casi nunca caería nada. */
-    const val MINIMO_PIEZAS_HORA = 0.2
+    /**
+     * Menos que esto (piezas por hora entre todos: una al día), no se sale a un mapa nuevo. Hasta la v1.359 eran 0,2 (una cada 5 h) y además la
+     * salida tenía que «compensar» ([Salida.compensa]): con «Farmear el equipo» encendido en sus dos grupos, a Angel (v311) uno no salía nunca (su
+     * Dactilera caía una cada 6 h y su arco, una cada 8) y el otro dejaba la búsqueda a los 15 minutos. Encenderlo es decidir que se busquen: ahora se
+     * sale por lo que haya, a donde más rinde ([Salida.provecho]), y la salida dice cada cuánto cae y lo que cuesta. Del mapa donde ya se busca no se
+     * sale por esto ([evaluar]).
+     */
+    const val MINIMO_PIEZAS_HORA = 1.0 / 24
 
     /** Se cambia de mapa a mitad de una salida solo si otro deja esto más veces provecho ([Salida.provecho]; como el farmeo de cartas). */
     const val CAMBIO = 1.5
@@ -211,10 +226,7 @@ object PlanDeFarmeo {
 
     /** Lo que hace falta para salir (v1.248: contra un mini jefe, también «arriesgado» solo por las pociones). */
     const val PARA_SALIR = "Para salir, un mapa con riesgo hasta «con pociones» (contra un mini jefe, también «arriesgado» solo por las pociones, " +
-        "si se reponen a tiempo) tiene que dar al menos una pieza cada 5 h entre todos."
-
-    /** Lo que se le pide además a una salida que cuesta EXP (v1.357; [Salida.compensa]). */
-    val PARA_COMPENSAR = "Y lo que mejoran sus piezas tiene que devolver en ${miles(HORAS_DE_USO)} h de caza la EXP que el grupo deja de ganar buscándolas."
+        "si se reponen a tiempo) tiene que dar al menos una pieza al día entre todos."
 
     /** «1.390» (v1.248): miles con punto, como en el juego. */
     fun miles(v: Double): String = String.format(java.util.Locale.US, "%,.0f", v).replace(',', '.')
@@ -226,19 +238,26 @@ object PlanDeFarmeo {
      * [porViaje]), nadie murió ahí hace poco ([MemoriaDeMapas.murioHacePoco]) y puede pagar las de [HORAS_DE_POCIONES] con las que ya lleva
      * (si se sabe su zeny: [Integrante.zeny] de [quien]). El «arriesgado» porque una pelea queda justa y «te puede matar», nunca. [grupo]:
      * «el grupo», o el que caza solo.
+     *
+     * [yaAhi] (v1.360): ya se busca en ese mapa. La cuenta del riesgo cambia con cada medida (a Draus y SandSliner los sacó de la Fábrica de
+     * Robots (2) a los 15 minutos, de «con pociones» a «el grupo aguanta apenas», sin que nadie hubiera muerto): de ahí no se sale por un
+     * «arriesgado», del tipo que sea. Si de verdad no se aguanta lo dice la muerte, que deja ese mapa ([Gasto]). Sí se sale con el «te puede
+     * matar» y si no alcanza el zeny para las pociones.
      */
     fun noSale(riesgo: Riesgo, porPociones: Boolean, pocionesHora: Double, contraMini: Boolean, mapa: String, grupo: String, bebe: String,
-               quien: Integrante?, pocion: Pocion, datos: DatosDelJuego): String? {
+               quien: Integrante?, pocion: Pocion, datos: DatosDelJuego, yaAhi: Boolean = false): String? {
         if (riesgo.orden <= Riesgo.POCIONES.orden) return null
         if (riesgo == Riesgo.MORTAL) return "$grupo no aguanta, te puede matar"
-        if (!porPociones) return "$grupo aguanta apenas"
         val toma = "$bebe tomaría ~${miles(pocionesHora)} ${pocion.nombre} por hora"
-        if (!contraMini) return "$toma, más de 400"
-        if (pocionesHora > TOPE_POCIONES_HORA) return "$toma, más de las ~${miles(TOPE_POCIONES_HORA)} que se reponen a tiempo"
-        val carga = porViaje(quien, pocion, datos)
-        if (pocionesHora > topePorHora(carga))
-            return "$toma y con su peso carga ~${miles(carga.toDouble())} por viaje (se reponen ~${miles(topePorHora(carga))} por hora)"
-        if (MotorDeCaza.correccion?.murioHacePoco(mapa) == true) return "ahí murió alguien hace poco y es arriesgado"
+        if (!yaAhi) {
+            if (!porPociones) return "$grupo aguanta apenas"
+            if (!contraMini) return "$toma, más de 400"
+            if (pocionesHora > TOPE_POCIONES_HORA) return "$toma, más de las ~${miles(TOPE_POCIONES_HORA)} que se reponen a tiempo"
+            val carga = porViaje(quien, pocion, datos)
+            if (pocionesHora > topePorHora(carga))
+                return "$toma y con su peso carga ~${miles(carga.toDouble())} por viaje (se reponen ~${miles(topePorHora(carga))} por hora)"
+            if (MotorDeCaza.correccion?.murioHacePoco(mapa) == true) return "ahí murió alguien hace poco y es arriesgado"
+        }
         val zeny = quien?.zeny
         if (zeny != null) {
             val lleva = quien.mochila.filter { it.itemId == pocion.id && !it.equipado }.sumOf { it.cantidad }
@@ -300,7 +319,7 @@ object PlanDeFarmeo {
             "o no rinde más que lo que lleva, o casi nada (las alternativas con encaje cuentan cuando ya tiene la carta)."
         return "Por farmear: " + listas.entries.joinToString(" · ") { (q, l) -> "$q: " + l.joinToString(", ") { it.nombre } } +
             ". Pero ningún mapa donde caen deja al grupo a salvo (riesgo hasta «con pociones»; contra un mini jefe, también «arriesgado» solo " +
-            "por las pociones) o da al menos una pieza cada 5 h."
+            "por las pociones) o da al menos una pieza al día."
     }
 
     /**
@@ -350,7 +369,7 @@ object PlanDeFarmeo {
      * La salida: de los mapas donde cae alguna pieza de la lista de alguien, abiertos para todos ([nivelMin]) y no [descartados] (la app deja
      * los mapas a los que no llega y, v1.248, donde se murió en la salida), el que más les mejora el equipo por hora a los que las necesitan,
      * descontada la EXP que cuesta ([Salida.provecho], v1.357; antes, el que más piezas daba, valieran lo que valieran). Con [actual] se sigue en él
-     * mientras otro no dé [CAMBIO] veces más. Null si ninguno llega a [MINIMO_PIEZAS_HORA] ni compensa ([Salida.compensa]). [grupo]: el mismo
+     * mientras otro no dé [CAMBIO] veces más. Null si ninguno llega a [MINIMO_PIEZAS_HORA]. [grupo]: el mismo
      * grupo con que el autopiloto elige el mapa (el líder primero), con los mismos nombres que [integrantes]; [botinComun]: la regla del
      * botín que tienes elegida (vale para las salidas en grupo).
      */
@@ -392,24 +411,30 @@ object PlanDeFarmeo {
         val mapas = todas.flatMap { p -> datos.objeto(p.itemId)?.dondeCae.orEmpty().filter { !it.legendario && it.por100 > 0 }.map { it.mapa } }
             .distinct().filter { m -> datos.mapas[m]?.spawn?.isNotEmpty() == true }.filter { m ->
                 when {
-                    m in descartados -> { porQue[m] = "se dejó: no se llegó o alguien murió ahí"; false }
+                    m in descartados -> { porQue[m] = "se dejó ${MapasDejados.HORAS} h: no se llegó o alguien murió ahí"; false }
                     !AccesoDelGrupo.entran(m, nivelMin, datos, catalogo) -> { porQue[m] = "abre en el nivel ${AccesoDelGrupo.abre(m, datos, catalogo)}"; false }
                     else -> true
                 }
             }
         val opciones = mapas.mapNotNull { m ->
-            (if (modo == Modo.SOLO) enSuZona(m, integrantes, listas, grupo, datos, catalogo, expRepartida, calibracion) else null)
-                ?: juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion, porQue)
+            (if (modo == Modo.SOLO) enSuZona(m, integrantes, listas, grupo, datos, catalogo, expRepartida, calibracion, yaAhi = m == actual) else null)
+                ?: juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion, porQue, yaAhi = m == actual)
         }.map { s -> if (expMejor == null || expMejor <= 0) s else s.copy(cuesta = ((1 - s.expHoraGrupo / expMejor) * 100).coerceAtLeast(0.0)) }
         opciones.forEach { porQue.remove(it.mapa) }
         terminar(opciones, empezadas, actual, integrantes.size)?.let { return Evaluacion(it, opciones, listas, porQue) }
-        // Las que dan alguna pieza cada tanto y valen lo que cuestan (v1.357); la de ahora, con margen: lo que cuesta cambia un poco en cada cuenta y
-        // el grupo saldría y volvería.
-        val salen = opciones.filter { it.piezasHora >= MINIMO_PIEZAS_HORA && it.compensa(if (it.mapa == actual) HORAS_DE_USO * CAMBIO else HORAS_DE_USO) }
+        // Las que dan alguna pieza (v1.360: una al día entre todos; ya no se les pide una cada 5 h ni que «compensen»). La de ahora, la dé cada
+        // cuanto la dé: la búsqueda se deja cuando cae la pieza, no porque la cuenta cambie un poco de una vez a otra.
+        val salen = opciones.filter { it.mapa == actual && it.piezasHora > 0 || it.piezasHora >= MINIMO_PIEZAS_HORA }
         val mejor = salen.maxByOrNull { it.provecho } ?: return Evaluacion(null, opciones, listas, porQue)
         val sigue = salen.firstOrNull { it.mapa == actual }
-        return Evaluacion(if (sigue != null && mejor.provecho < sigue.provecho * CAMBIO) sigue else mejor, opciones, listas, porQue)
+        return Evaluacion(if (sigue != null && !mejorQue(mejor, sigue)) sigue else mejor, opciones, listas, porQue)
     }
+
+    /**
+     * Si [otra] vale el cambio desde [sigue], donde ya se busca (v1.360): deja más provecho y sus piezas valen [CAMBIO] veces más por hora. Antes
+     * se comparaba solo el provecho, que ahora puede ser negativo (la salida que no «compensa» también se hace): con dos casi iguales se iba y venía.
+     */
+    private fun mejorQue(otra: Salida, sigue: Salida): Boolean = otra.provecho > sigue.provecho && otra.mejoraHora >= sigue.mejoraHora * CAMBIO
 
     /**
      * La salida que termina lo empezado (v1.353, Angel: «si solo le cae a 1 deja de buscarlo para el otro»): donde más caen esas piezas a los que les
@@ -421,7 +446,7 @@ object PlanDeFarmeo {
         if (empezadas.isEmpty()) return null
         fun suyas(s: Salida) = s.aportes.filter { PiezasEmpezadas.Una(PiezasEmpezadas.clave(it.pieza.quien), it.pieza.itemId) in empezadas }
         fun rinde(s: Salida) = suyas(s).sumOf { it.porHora }
-        val sirven = opciones.filter { rinde(it) >= MINIMO_PIEZAS_HORA / cuantos.coerceAtLeast(1) }
+        val sirven = opciones.filter { it.mapa == actual && rinde(it) > 0 || rinde(it) >= MINIMO_PIEZAS_HORA / cuantos.coerceAtLeast(1) }
         val mejor = sirven.maxWithOrNull(compareBy({ rinde(it) }, { it.piezasHora })) ?: return null
         val sigue = sirven.firstOrNull { it.mapa == actual }
         val elegida = if (sigue != null && rinde(mejor) < rinde(sigue) * CAMBIO) sigue else mejor
@@ -442,13 +467,11 @@ object PlanDeFarmeo {
             val mejor = e.opciones.mapNotNull { s -> s.aportes.filter { it.pieza.quien == p.quien && it.pieza.itemId == p.itemId }.sumOf { it.porHora }
                 .takeIf { it > 0 }?.let { s to it } }.maxByOrNull { it.second }
             p.nombre + (mejor?.let { (s, ph) -> " (lo más, una cada ${cada(ph)}: ${datos.mapas[s.mapa]?.nombre ?: s.mapa}, " +
-                (if (s.modo == Modo.SOLO && s.farmean.any { it.equals(q, ignoreCase = true) }) "en su zona" else "en grupo") +
-                (if (s.compensa()) "" else "; no compensa: ${s.pago()}") + ")" }
+                (if (s.modo == Modo.SOLO && s.farmean.any { it.equals(q, ignoreCase = true) }) "en su zona" else "en grupo") + ")" }
                 ?: " (${dondeNo(p, e, datos) ?: "donde cae, el grupo no aguanta o no le abre a todos"})")
         } }
         val bonos = BonosDeBotin.texto(integrantes.filter { !it.apoyo }.map { it.nombre to it.botin })
-        return "Por farmear: $piezas" + (if (bonos.isEmpty()) "" else " · contando $bonos") + ". $PARA_SALIR" +
-            (if (e.opciones.all { it.compensa() }) "" else " $PARA_COMPENSAR")
+        return "Por farmear: $piezas" + (if (bonos.isEmpty()) "" else " · contando $bonos") + ". $PARA_SALIR"
     }
 
     /**
@@ -469,6 +492,8 @@ object PlanDeFarmeo {
         mapa: String, integrantes: List<Integrante>, listas: Map<String, List<Pieza>>, grupo: List<CazaEnGrupo.Miembro>, botinComun: Boolean,
         datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double,
         porQue: MutableMap<String, String>? = null,
+        /** Ya se busca en este mapa (v1.360): no se deja porque la cuenta del riesgo pase a «arriesgado» ([noSale]). */
+        yaAhi: Boolean = false,
     ): Salida? {
         val todas = listas.values.flatten()
         val enMapa = monstruos(mapa, datos, catalogo)
@@ -482,8 +507,8 @@ object PlanDeFarmeo {
         val tanque = r.tanque ?: "el tanque"
         val pocion = grupo.firstOrNull { it.nombre == r.tanque }?.pocion ?: Pociones.de(emptyList(), datos)
         noSale(r.riesgo, r.arriesgadoPorPociones, r.pocionesHora, objetivos.any { datos.monstruos[it]?.mini == true }, mapa, "el grupo", tanque,
-            integrantes.firstOrNull { it.nombre.equals(r.tanque, ignoreCase = true) }, pocion, datos)?.let { porQue?.put(mapa, it); return null }
-        val gasto = if (r.riesgo == Riesgo.ARRIESGADO) Gasto(tanque, r.pocionesHora, pocion.nombre, r.pocionesHora * pocion.precio) else null
+            integrantes.firstOrNull { it.nombre.equals(r.tanque, ignoreCase = true) }, pocion, datos, yaAhi)?.let { porQue?.put(mapa, it); return null }
+        val gasto = if (r.riesgo == Riesgo.ARRIESGADO) Gasto(tanque, r.pocionesHora, pocion.nombre, r.pocionesHora * pocion.precio, r.arriesgadoPorPociones) else null
         // A quién le llega: en bolsa común, por turnos a cualquiera del grupo; para quien lo recoge, a uno de los que pegan (el que solo
         // apoya no mata y no se queda con nada).
         val atacan = grupo.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
@@ -510,6 +535,8 @@ object PlanDeFarmeo {
     fun enSuZona(
         mapa: String, integrantes: List<Integrante>, listas: Map<String, List<Pieza>>, grupo: List<CazaEnGrupo.Miembro>,
         datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double,
+        /** Ya se busca en este mapa (v1.360): no se deja porque la cuenta pase a «arriesgado» ([noSale]). */
+        yaAhi: Boolean = false,
     ): Salida? {
         val lider = integrantes.firstOrNull { it.lider } ?: integrantes.first()
         val conElSacerdote = if (!lider.apoyo) null else integrantes.filter { it !== lider && !it.apoyo }
@@ -528,8 +555,11 @@ object PlanDeFarmeo {
         var riesgo = Riesgo.SEGURO
         // El que más pociones toma, si la salida queda «arriesgada» solo por ellas (v1.248).
         var gasto: Gasto? = null
-        fun gastaMas(quien: String, porHora: Double, pocion: Pocion) {
-            if (porHora > (gasto?.porHora ?: 0.0)) gasto = Gasto(quien, porHora, pocion.nombre, porHora * pocion.precio)
+        // Si alguno quedó «arriesgado» y no solo por las pociones: solo pasa donde ya se buscaba ([yaAhi]).
+        var apenas = false
+        fun gastaMas(quien: String, porHora: Double, pocion: Pocion, porPociones: Boolean) {
+            if (!porPociones) apenas = true
+            if (gasto == null || porHora > gasto!!.porHora) gasto = Gasto(quien, porHora, pocion.nombre, porHora * pocion.precio)
         }
         for (c in integrantes) {
             if (c === lider || c.apoyo || c === conElSacerdote || !c.farmarPorConta) continue
@@ -545,7 +575,7 @@ object PlanDeFarmeo {
             val pocion = c.pocion ?: Pociones.de(emptyList(), datos)
             val r = MotorDeCaza.rendimiento(mapa, solo.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
             if (r.abatesHora <= 0) continue
-            if (noSale(r.riesgo, r.arriesgadoPorPociones, r.pocionesHora, objetivos.any { mini(it) }, mapa, c.nombre, c.nombre, c, pocion, datos) != null) continue
+            if (noSale(r.riesgo, r.arriesgadoPorPociones, r.pocionesHora, objetivos.any { mini(it) }, mapa, c.nombre, c.nombre, c, pocion, datos, yaAhi) != null) continue
             val propios = suyas.mapNotNull { p ->
                 val ph = MotorDeCaza.rendimiento(mapa, solo.yo, datos, catalogo, ignora, pocion, calibracion, p.itemId, c.habilidades, c.spMax)?.objetoHora ?: 0.0
                 // Lo que mata en su zona es suyo, con sus bonos (v1.352); nunca un MVP.
@@ -555,7 +585,7 @@ object PlanDeFarmeo {
             farmean += c; aportes += propios; abates += r.abatesHora; propia[c.nombre] = r.expHora
             ignorarDe[c.nombre] = ignora.sorted(); objetivosDe[c.nombre] = objetivos.sorted()
             if (r.riesgo.orden > riesgo.orden) riesgo = r.riesgo
-            if (r.riesgo == Riesgo.ARRIESGADO) gastaMas(c.nombre, r.pocionesHora, pocion)
+            if (r.riesgo == Riesgo.ARRIESGADO) gastaMas(c.nombre, r.pocionesHora, pocion, r.arriesgadoPorPociones)
         }
         if (farmean.isEmpty()) return null
         val nombres = farmean.map { it.nombre.lowercase() }.toSet()
@@ -569,9 +599,9 @@ object PlanDeFarmeo {
         val tanqueQ = rq.tanque ?: "el tanque"
         val pocionQ = quedan.firstOrNull { it.nombre == rq.tanque }?.pocion ?: Pociones.de(emptyList(), datos)
         if (noSale(rq.riesgo, rq.arriesgadoPorPociones, rq.pocionesHora, enMapa.any { it !in lider.evitar && mini(it) }, mapa, "el grupo", tanqueQ,
-                integrantes.firstOrNull { it.nombre.equals(rq.tanque, ignoreCase = true) }, pocionQ, datos) != null) return null
+                integrantes.firstOrNull { it.nombre.equals(rq.tanque, ignoreCase = true) }, pocionQ, datos, yaAhi) != null) return null
         if (rq.riesgo.orden > riesgo.orden) riesgo = rq.riesgo
-        if (rq.riesgo == Riesgo.ARRIESGADO) gastaMas(tanqueQ, rq.pocionesHora, pocionQ)
+        if (rq.riesgo == Riesgo.ARRIESGADO) gastaMas(tanqueQ, rq.pocionesHora, pocionQ, rq.arriesgadoPorPociones)
         // La EXP como la reparte el juego (v1.228; guía «Jogar em grupo», «Rateio igual»): es elegible quien está vivo en el mapa y el canal
         // del abate, y los que farmean están en los del líder. Lo que matan todos va a un fondo (lo del grupo del líder sin su bono, con el
         // de los que ayudan en el abate) que se divide entre todos, con el bono de todos. Antes al que farmea le quedaba la suya entera, sin
@@ -594,7 +624,7 @@ object PlanDeFarmeo {
         val spawn = datos.mapas[mapa]?.spawn.orEmpty().toMap()
         val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos, mapa) } } ?: enMapa.first()
         return Salida(mapa, Modo.SOLO, lider.evitar.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo,
-            exp, ignorarDe, objetivosDe, gasto, contando(integrantes, nombres + atacan))
+            exp, ignorarDe, objetivosDe, gasto?.copy(porPociones = !apenas), contando(integrantes, nombres + atacan))
     }
 
     /**
