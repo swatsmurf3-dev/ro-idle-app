@@ -1,35 +1,35 @@
 [
 [
-"Mas é difícil manter o equilíbrio.",
-"Pero es difícil mantener el equilibrio."
+"Mas você, esquisito.",
+"Pero tú, raro."
 ],
 [
 "A liderança da guilda não foi transferida.",
 "El liderazgo del gremio no fue transferido."
 ],
 [
-"SP máximo atual, já com equipamento, buffs, Codex e Álbum.",
-"SP máximo actual, ya con equipo, buffs, Codex y Álbum."
+"SP maximo",
+"SP máximo"
 ],
 [
-"Sua conta está trocando de mapa agora. Nada foi cobrado: tente de novo em instantes.",
-"Tu cuenta está cambiando de mapa ahora. No se cobró nada: inténtalo de nuevo en unos instantes."
+"Sua conta ainda é nova demais para este cupom.",
+"Tu cuenta todavía es demasiado nueva para este cupón."
 ],
 [
-"[Guarda de Prontera] Bem-vindo a Prontera.",
-"[Guardia de Prontera] Bienvenido a Prontera."
+"[Grinnel] Eles foram atrás de mim para me fazer um monte de perguntas estranhas!",
+"[Grinnel] ¡Vinieron a buscarme para hacerme un montón de preguntas raras!"
 ],
 [
-"Remover Arma (Strip Weapon) Nível máximo: 5 Pré-requisitos: Remover Armadura 5 Tipo: Ativa Descrição: Tenta remover a arma do oponente, impedindo-o de equipá-la temporariamente. Em monstros, reduz o ATQ em 25%. Desordeiro: no monstro sem a arma que ele tirou, +4% do dano dele e +7% de ATQ. Chance e duração são afetados pela DES. Nível l Chance de sucesso [Nv 1]: 10% [Nv 2]: 15% [Nv 3]: 20% [Nv 4]: 25% [Nv 5]: 30%",
-"Quitar Arma\nNv. máx.: 5\nRequisitos: Quitar Armadura 5\nTipo: Activa\nDescripción: Intenta quitar el arma del oponente y le impide equiparla temporalmente. En monstruos, reduce el ATQ en 25%. Perseguidor: en el monstruo al que él le quitó el arma, +4% de su daño y +7% de ATQ. La probabilidad y la duración dependen de la DES.\nNivel l Probabilidad de éxito\n[Nv 1]: 10%\n[Nv 2]: 15%\n[Nv 3]: 20%\n[Nv 4]: 25%\n[Nv 5]: 30%"
+"Removedor de Recursos (30 dias)",
+"Removedor de Recursos (30 días)"
 ],
 [
-"Sessenta Goblins, vinte Scell. A liga não sai sem eles.",
-"Sesenta Goblins, veinte Scell. La aleación no sale sin ellos."
+"Será que alguém está falando de mim?",
+"¿Será que alguien está hablando de mí?"
 ],
 [
-"uso: @verequip <nome do personagem>",
-"uso: @verequip <nombre del personaje>"
+"uso: @petrename <nome de ate 23 letras>",
+"uso: @petrename <nombre de hasta 23 letras>"
 ],
 [
 "Cyr Castle",
@@ -40,56 +40,56 @@
 "(2) ^3355FFSombrero con Pluma^000000:"
 ],
 [
-"Empurrar com flecha não é força, é técnica — e técnica se paga com material.",
-"Empujar con una flecha no es fuerza, es técnica, y la técnica se paga con materiales."
+"Empurra para longe os monstros perto do alvo.",
+"Empuja lejos a los monstruos cerca del objetivo."
 ],
 [
-"Flecha Melódica (Melody Strike) Nível máximo: 5 Pré-requisitos: Lições de Música 3 Tipo: Ofensiva Descrição: Apenas Instrumentos Musicais. Causa dano físico a distância com a propriedade da Flecha equipada. Consome 1 Flecha. Nível l ATQ [Nv 1]: 195% [Nv 2]: 273% [Nv 3]: 351% [Nv 4]: 429% [Nv 5]: 507%",
-"Ataque Musical\nNv. máx.: 5\nRequisitos: Lecciones de Música 3\nTipo: Ofensiva\nDescripción: Solo instrumentos musicales. Causa daño físico a distancia con la propiedad de la flecha equipada. Consume 1 flecha.\nNivel l ATQ\n[Nv 1]: 195%\n[Nv 2]: 273%\n[Nv 3]: 351%\n[Nv 4]: 429%\n[Nv 5]: 507%"
+"Flecha Melódica (Melody Strike) Nível máximo: 5 Pré-requisitos: Lições de Música 3 Tipo: Ofensiva Descrição: Apenas Instrumentos Musicais. Causa dano físico a distância com a propriedade da Flecha equipada. Consome 1 Flecha. Nível l ATQ [Nv 1]: 162,5% [Nv 2]: 227,5% [Nv 3]: 292,5% [Nv 4]: 357,5% [Nv 5]: 422,5%",
+"Ataque Musical\nNv. máx.: 5\nRequisitos: Lecciones de Música 3\nTipo: Ofensiva\nDescripción: Solo instrumentos musicales. Causa daño físico a distancia con la propiedad de la flecha equipada. Consume 1 flecha.\nNivel l ATQ\n[Nv 1]: 162,5%\n[Nv 2]: 227,5%\n[Nv 3]: 292,5%\n[Nv 4]: 357,5%\n[Nv 5]: 422,5%"
 ],
 [
-"Subiu de nível! Anotei no caderno da Academia, bem grande.",
-"¡Subiste de nivel! Lo anoté en el cuaderno de la Academia, bien grande."
+"Subindo…",
+"Subiendo…"
 ],
 [
-"Então você está fugindo de alguma coisa,",
-"Así que estás huyendo de algo,"
+"Então tá, vou ficar esperando você voltar.",
+"Bueno, voy a esperar a que vuelvas."
 ],
 [
-"Ela disse que você toparia provar a comida desta trouxa...",
-"Dijo que estarías dispuesto a probar la comida de este paquete..."
+"Ela aparece na janela de habilidades e pode ir para a barra de atalhos e para o Bot.",
+"Aparece en la ventana de habilidades y puede ir a la barra de atajos y al Bot."
 ],
 [
-"Weapon Property",
-"Propiedad del arma"
+"Water elemental resistance +%d%%",
+"Resistencia a la propiedad Agua +%d%%"
 ],
 [
-"Não foi possível guardar o item agora. Nada foi movido: tente de novo.",
-"No se pudo guardar el objeto ahora. No se movió nada: inténtalo de nuevo."
+"Não foi possível gerar o código agora. Tente de novo em instantes.",
+"No se pudo generar el código ahora. Inténtalo de nuevo en unos instantes."
 ],
 [
 "Aceitar",
 "Aceptar"
 ],
 [
-"[Atendente do Hotel] Obrigado, e espero que aproveite a estadia.",
-"[Recepcionista del Hotel] Gracias, y espero que disfrutes tu estadía."
+"[Artista Marcial] Vim ao lugar errado para buscar um desafio.",
+"[Artista Marcial] Vine al lugar equivocado a buscar un desafío."
 ],
 [
-"Luta livre!, Muay Thai!",
-"¡Lucha libre!, ¡Muay Thai!"
+"Luta em andamento",
+"Pelea en curso"
 ],
 [
-"Parry",
-"Desvío"
+"Parece trabalhoso..",
+"Parece trabajoso.."
 ],
 [
-"Mas eu preciso juntar ^0000FF1 Chapéu de Fumacento^000000 e ^0000FF1 Tiara de Folha^000000",
-"Pero tengo que juntar ^0000FF1 Sombrero de Mapache^000000 y ^0000FF1 Hoja de Smokie^000000"
+"Mas eu não tenho nada para fazer flores de papel.",
+"Pero no tengo nada para hacer flores de papel."
 ],
 [
-"Esporo de Cogumelo",
-"Espora de hongo"
+"Esporo Venenoso",
+"Espora venenosa"
 ],
 [
 "A troca de RO Token por RO Cash foi encerrada: o RO Token serve ao Marketplace e ao saque, e o RO Cash à loja.",
@@ -100,28 +100,28 @@
 "......¿Eh?"
 ],
 [
-"Todas as missões estão concluídas.",
-"Todas las misiones están completadas."
+"Todas as cores no Plus",
+"Todos los colores en el Plus"
 ],
 [
-"O Viajar leva você de graça até a Kafra da cidade.",
-"Viajar te lleva gratis hasta la Kafra de la ciudad."
+"O VIP não está à venda agora.",
+"El VIP no está a la venta ahora."
 ],
 [
-"PvP Room Undercross",
-"Sala Undercross PvP"
+"PvP Room Prontera",
+"Sala de Prontera PvP"
 ],
 [
-"Rachel, Capital of Arunafelz, the Study Nation",
-"Rachel, capital de Arunafeltz, la nación del estudio"
+"Rachel Temple Sanctuary North Area 1F",
+"Santuario del Templo de Rachel (área norte) 1F"
 ],
 [
-"Mas não é isso que eu estou procurando. Talvez você precise estudar um pouco as flores?",
-"Pero eso no es lo que estoy buscando. ¿Quizás necesites estudiar un poco las flores?"
+"Mas nunca se esqueça de que a sua própria habilidade é o fator mais importante numa boa culinária.",
+"Pero nunca olvides que tu propia habilidad es el factor más importante de una buena cocina."
 ],
 [
-"Mas eu sou completamente inocente. Foi a sua sorte, e o destino é coisa dos deuses, certo?",
-"Pero yo soy completamente inocente. Fue tu suerte, y el destino es cosa de los dioses, ¿verdad?"
+"Mas eu sinto que você é um aventureiro de coração puro e não usaria o Chapéu de Ursinho para fins egoístas.",
+"Pero siento que eres un aventurero de corazón puro y no usarías el Gorro de Osito para fines egoístas."
 ],
 [
 "Aqui está a sua Shuriken Huuma Rekka pronta.",
@@ -132,12 +132,12 @@
 "Con la torre en silencio, te enseño el Instinto del Aprendiz."
 ],
 [
-"Talvez elas tenham sido escolhidas pelo poder sombrio selado",
-"¿Tal vez fueron elegidas por el poder oscuro sellado"
+"Taekwon Ranker: as habilidades ficam (a arvore inteira ja esta no maximo).",
+"Taekwon Ranker: las habilidades se quedan (el árbol entero ya está al máximo)."
 ],
 [
-"Esta eu deixo você ver.",
-"Esta te dejo verla."
+"Esta espada tem uma lenda: quanto mais inimigos ela abate, mais forte ela fica.",
+"Esta espada tiene una leyenda: cuantos más enemigos derriba, más fuerte se vuelve."
 ],
 [
 "Baú do Topo da semana passada: 2 Elunium e 2 Oridecon.",
@@ -148,8 +148,8 @@
 "Las aventuras son mejores en compañía"
 ],
 [
-"[Bebe] Mas alguns partem para cima assim que veem você!",
-"[Bebe] ¡Pero algunos se lanzan contra ti apenas te ven!"
+"[Baoto] Parece que vou ter que estalar esse chicote mais vezes e com muito",
+"[Baoto] Parece que voy a tener que chasquear este látigo más veces y con mucha"
 ],
 [
 "Cercado por quantos monstros",
@@ -160,48 +160,48 @@
 "Empieza a tu ritmo"
 ],
 [
-"Máscara sem Expressão",
-"Cara de póker"
+"Máscara do Senhor das Trevas",
+"Máscara del Señor de las Tinieblas"
 ],
 [
-"Só passa pelo armazém da conta.",
-"Solo pasa por el almacén de la cuenta."
+"Só os membros marcados recebem. A escolha é pelo personagem, não pela posição na lista.",
+"Solo los miembros marcados reciben. La elección es por personaje, no por la posición en la lista."
 ],
 [
-"[Cendadt] Por sorte, ouvi dizer que uns aventureiros altruístas andam doando materiais para esta fábrica não",
-"[Cendadt] Por suerte, oí que unos aventureros altruistas andan donando materiales para que esta fábrica no"
+"[Canphotii] Anda, anda! Acelera esse ritmo! Quem trabalhar devagar demais vai ser punido!",
+"[Canphotii] ¡Vamos, vamos! ¡Aceleren ese ritmo! ¡Quien trabaje demasiado lento va a ser castigado!"
 ],
 [
-"Você está caído. Volte à vida antes de trocar de build.",
-"Estás caído. Vuelve a la vida antes de cambiar de build."
+"Você está acima do limite de peso!",
+"¡Estás por encima del límite de peso!"
 ],
 [
-"[Teinz] Se você me pagar, eu viro seu escravo! Não tem nada que eu não faça! Vale tudo.",
-"[Teinz] ¡Si me pagas, me vuelvo tu esclavo! ¡No hay nada que no haga! Todo vale."
+"[Tan] Se você vai ficar por aqui, devia levar uma também.",
+"[Tan] Si te vas a quedar por aquí, deberías llevar una también."
 ],
 [
-"Exige VIP ativo para anunciar, comprar e cancelar.",
-"Exige VIP activo para anunciar, comprar y cancelar."
+"Executora",
+"Verdugo"
 ],
 [
-"Map Click",
-"Clic en el mapa"
+"Mao, a Caverna do Leste",
+"Mao, la cueva del este"
 ],
 [
-"Guild Dungeon Underground F2",
-"Mazmorra subterránea del gremio F2"
+"Guild Dungeon",
+"Mazmorra de gremio subterránea"
 ],
 [
-"Elmo Angelical.",
-"Yelmo angelical."
+"Elmo Angelical",
+"Yelmo de ángel"
 ],
 [
 "Chupeta",
 "Chupete"
 ],
 [
-"todas as doações que eles fizerem",
-"todas las donaciones que hagan"
+"there is a chance to destroy his/her weapon/armor",
+"hay probabilidad de destruir su arma o armadura"
 ],
 [
 "Cuide bem dele: não venda, não perca, nada disso. Boa sorte na cozinha agora~",
@@ -216,8 +216,8 @@
 "Brote de Árbol"
 ],
 [
-"Encanta a armadura com a propriedade Sagrado",
-"Encanta la armadura con la propiedad Sagrado"
+"Encanta a arma com propriedade Água",
+"Encanta el arma con propiedad Agua"
 ],
 [
 "Define a zona morta dos analógicos",
@@ -228,132 +228,132 @@
 "Ataúd de Premios"
 ],
 [
-"Mas com esta maravilha da tecnologia, não há com o que se preocupar!",
-"¡Pero con esta maravilla de la tecnología, no hay de qué preocuparse!"
+"Mas aí eu tive uma ideia genial!",
+"¡Pero entonces tuve una idea genial!"
 ],
 [
-"Louyang",
-"Luoyang"
+"Louisa Dungeon 2F",
+"Mazmorra de Louisa 2F"
 ],
 [
-"Fortress Saint Darmain (South",
-"Fortaleza de Saint Darmain (sur)"
+"Fortress Saint Darmain (East)",
+"Fortaleza de Saint Darmain (este)"
 ],
 [
-"Se cair, entre de novo e toque em {botao}.",
-"Si te desconectas, vuelve a entrar y toca {botao}."
+"Se algum dos itens pedidos tiver refino ou carta, eles se perdem quando eu fizer a Trouxinha.",
+"Si algún objeto pedido tiene refinamiento o carta, estos se pierden al hacer el Hatillo."
 ],
 [
-"Este personagem foi vendido no Bazar e está sendo entregue ao comprador.",
-"Este personaje fue vendido en el Bazar y se está entregando al comprador."
+"Este personagem está no Bazar de Personagens: nada sai nem entra nele até o fim do leilão ou da entrega.",
+"Este personaje está en el Bazar de Personajes: nada sale ni entra en él hasta el fin de la subasta o de la entrega."
 ],
 [
-"Wide area Lex Aeterna",
-"Lex Aeterna en Área"
+"When receiving recovery skills",
+"Al recibir habilidades de recuperación"
 ],
 [
-"Você trouxe tudo o que precisa para fazer um ^0000FFBoné Vermelho^000000?",
-"¿Trajiste todo lo que necesitas para hacer una ^0000FFGorra Roja^000000?"
+"Você tinha pulado o tutorial. Quer continuar de onde parou ou começar tudo de novo?",
+"Habías saltado el tutorial. ¿Quieres continuar donde lo dejaste o empezar todo de nuevo?"
 ],
 [
-"Proteção Química Total (Full Protection) Nível máximo: 5 Pré-requisitos: Revestir Capacete 5, Revestir Arma, Escudo, Armadura 5 Tipo: Suporte Descrição: Reveste a arma, o escudo, o capacete e a armadura do alvo, impedindo-os de serem removidos ou quebrados por habilidades. Consome 1 Frasco de Revestimento. Nível l Duração [Nv 1]: 120 segundos [Nv 2]: 240 segundos [Nv 3]: 360 segundos [Nv 4]: 480 segundos [Nv 5]: 600 segundos",
-"Protección Química Total\nNv. máx.: 5\nRequisitos: Protección Química (Yelmo) 5, Protección Química (Arma), Escudo, Armadura 5\nTipo: Apoyo\nDescripción: Recubre el arma, el escudo, el casco y la armadura del objetivo para que las habilidades no puedan quitarlos ni romperlos. Consume 1 Capa reluciente.\nNivel l Duración\n[Nv 1]: 120 segundos\n[Nv 2]: 240 segundos\n[Nv 3]: 360 segundos\n[Nv 4]: 480 segundos\n[Nv 5]: 600 segundos"
+"Proteção Química (Elmo)",
+"Protección Química (Yelmo)"
 ],
 [
 "Compra no RO Shop",
 "Compra en la RO Shop"
 ],
 [
-"{ataque} não fere o alvo ({elemento}). Troque de elemento.",
-"{ataque} no daña al objetivo ({elemento}). Cambia de elemento."
+"vou perguntar uma última vez.",
+"te preguntaré una última vez."
 ],
 [
-"Você vendeu a sua arma enquanto estava fora?",
-"¿Vendiste tu arma mientras estabas fuera?"
+"Você usa a entrada grátis da semana.",
+"Usas tu entrada gratis de la semana."
 ],
 [
-"O personagem que carrega a peça registrada não pode ser vendido no Bazar de Personagens.",
-"El personaje que lleva la pieza registrada no se puede vender en el Bazar de Personajes."
+"O personagem está sentado, descansando.",
+"El personaje está sentado, descansando."
 ],
 [
-"Gato de Nove Caudas",
-"Cat o' Nine Tails"
+"Gato de Folha",
+"Leaf Cat"
 ],
 [
-"Tudo aqui fica preso à sua conta e só passa pelo armazém da conta e da Família.",
-"Todo aquí queda ligado a tu cuenta y solo pasa por el almacén de la cuenta y el de la Familia."
+"Trégua Rápida",
+"Descanso Tranquilo"
 ],
 [
-"Uma ampulheta antiga mede o tempo de um relógio maior. Quem sabe qual?",
-"Un reloj de arena antiguo mide el tiempo de un reloj más grande. ¿Quién sabe cuál?"
+"Um... Mil.",
+"Uno... Mil."
 ],
 [
 "A pergunta expirou: o alvo da Oposição continua o mesmo.",
 "La pregunta expiró: el objetivo de la Oposición sigue siendo el mismo."
 ],
 [
-"Toque para digitar",
-"Toca para escribir"
+"Toque num mapa da lista.",
+"Toca un mapa de la lista."
 ],
 [
-"Diadema de Bruenhild",
-"Diadema de Brunhild"
+"Diadema",
+"Tiara"
 ],
 [
-"[Criança] Ei, sai daqui! Não está vendo que eu estou brincando de esconde-esconde?! Sai antes que me achem!",
-"[Niño] ¡Oye, vete de aquí! ¡¿No ves que estoy jugando a las escondidas?! ¡Muévete antes de que me encuentren!"
+"[Collins] Embora sejam uma corporação grande e importante, é quase impossível ser contratado por eles.",
+"[Collins] Aunque son una corporación grande e importante, es casi imposible que te contraten."
 ],
 [
-"The Last room",
-"La última sala"
+"Thank You So Much!!",
+"¡¡Muchísimas Gracias!!"
 ],
 [
-"Masquerade: Ignorance",
-"Mascarada: Ignorancia"
+"Masquerade: Enervation",
+"Mascarada: Enervación"
 ],
 [
-"Lança de Jack",
-"Lanza de Jack"
+"Lança de Gancho",
+"Gancho de batalla"
 ],
 [
-"Venom Splasher",
-"Estallido Venenoso"
+"Venha me procurar de novo.",
+"Ven a buscarme de nuevo."
 ],
 [
-"sem taxa",
-"sin tasa"
+"sem estimativa ainda",
+"sin estimación aún"
 ],
 [
 "Agora, por favor, traga estes ingredientes para fazermos esta sopa.",
 "Ahora, por favor, trae estos ingredientes para que hagamos esta sopa."
 ],
 [
-"Instalar Mina (Blast Mine) Nível máximo: 5 Pré-requisitos: Armadilha Congelante 1, Armadilha Atordoante 1, Armadilha Sonífera 1 Tipo: Ofensiva Descrição: Instala uma armadilha no chão que ativa ao se aproximarem da área de 3x3 células. Causa dano de propriedade Vento na área de 3x3 células, que ignora a DEF e sempre acerta. Dano: Nv x (DES/2 + 50) x (100 + INT) / 100. Consome 2 Armadilhas. Nível l Duração da armadilha [Nv 1]: 25 segundos [Nv 2]: 20 segundos [Nv 3]: 15 segundos [Nv 4]: 10 segundos [Nv 5]: 5 segundos",
-"Mina Explosiva\nNv. máx.: 5\nRequisitos: Trampa Congelante 1, Mina Terrestre 1, Hombre de Arena 1\nTipo: Ofensiva\nDescripción: Instala una trampa en el suelo que se activa cuando alguien se acerca al área de 3x3 celdas. Causa daño de propiedad Viento en un área de 3x3 celdas, que ignora la DEF y siempre acierta. Daño: Nv x (DES/2 + 50) x (100 + INT) / 100. Consume 2 Trampas.\nNivel l Duración de la trampa\n[Nv 1]: 25 segundos\n[Nv 2]: 20 segundos\n[Nv 3]: 15 segundos\n[Nv 4]: 10 segundos\n[Nv 5]: 5 segundos"
+"Instalar Mina (Blast Mine) Nível máximo: 5 Pré-requisitos: Armadilha Congelante 1, Armadilha Atordoante 1, Armadilha Sonífera 1 Tipo: Ofensiva Descrição: Instala uma armadilha no chão que ativa ao se aproximarem da área de 3x3 células. Causa dano de propriedade Vento na área de 3x3 células, que ignora a DEF e sempre acerta. Dano: 2 x Nv x (DES/2 + 50) x (100 + INT) / 100. Consome 2 Armadilhas. Nível l Duração da armadilha [Nv 1]: 25 segundos [Nv 2]: 20 segundos [Nv 3]: 15 segundos [Nv 4]: 10 segundos [Nv 5]: 5 segundos",
+"Mina Explosiva\nNv. máx.: 5\nRequisitos: Trampa Congelante 1, Mina Terrestre 1, Hombre de Arena 1\nTipo: Ofensiva\nDescripción: Instala una trampa en el suelo que se activa cuando alguien se acerca al área de 3x3 celdas. Causa daño de propiedad Viento en un área de 3x3 celdas, que ignora la DEF y siempre acierta. Daño: 2 x Nv x (DES/2 + 50) x (100 + INT) / 100. Consume 2 Trampas.\nNivel l Duración de la trampa\n[Nv 1]: 25 segundos\n[Nv 2]: 20 segundos\n[Nv 3]: 15 segundos\n[Nv 4]: 10 segundos\n[Nv 5]: 5 segundos"
 ],
 [
 "Dead Man Hill",
 "Colina del hombre muerto"
 ],
 [
-"Mestre da Torre",
-"Maestro de la Torre"
+"Mestre da Guilda",
+"Maestro del Gremio"
 ],
 [
 "Crisálida de Pupa endurece que é uma beleza. Dá um escudo leve — o primeiro pedaço de defesa de verdade do enxoval.",
 "La Crisálida de Pupa se endurece de maravilla. Da un escudo ligero: la primera pieza de defensa de verdad de tu equipo inicial."
 ],
 [
-"Pequeno Chifre Maligno",
-"Cuerno de Baphomet pequeño"
+"Pequenas asas brancas no lugar das orelhas. Visual da Temporada Luz & Trevas. Traje (visual do meio). Não altera atributos.",
+"Pequeñas alas blancas en lugar de las orejas. Apariencia de la Temporada Luz & Tinieblas. Disfraz (apariencia media). No altera los atributos."
 ],
 [
-"você pode pelo menos sentir",
-"al menos puedes sentir"
+"você não aguente um inverno!",
+"¡no aguantes un invierno!"
 ],
 [
-"dinheiro suficiente.",
-"dinero suficiente."
+"dias",
+"días"
 ],
 [
 "Ache-o primeiro, e então eu empresto outro livro de receitas a você.",
@@ -368,36 +368,36 @@
 "Carta Novus amarillo"
 ],
 [
-"Sobre os canais",
-"Sobre los canales"
+"Sobre o 'Formigueiro Infernal'",
+"Sobre el 'Hormiguero Infernal'"
 ],
 [
-"Visual da Temporada Primavera de Alfheim. Traje (visual de topo). Não altera atributos.",
-"Apariencia de la Temporada Primavera de Alfheim. Disfraz (apariencia superior). No altera los atributos."
+"Visual Bigode do Noel",
+"[Disfraz] Bigote de Papá Noel"
 ],
 [
-"[EXP] Lobo do Deserto",
-"[EXP] Desert Wolf"
+"[EXP] Esporo Venenoso",
+"[EXP] Poison Spore"
 ],
 [
-"[Margie Keays] Ah, querido, o tempo está tão bom e agradável hoje.",
-"[Margie Keays] Ah, cariño, el tiempo está tan lindo y agradable hoy."
+"[Luda] velhos saibam tanto~",
+"[Luda] viejos sepan tanto~"
 ],
 [
-"Use-a bem.",
-"Úsala bien."
+"Use o botão do jogo",
+"Usa el botón del juego"
 ],
 [
-"[Morador] fazendo um barulho alto e irritante. Como isso pode ser verdade?",
-"[Habitante] haciendo un ruido fuerte y molesto. ¿Cómo puede ser eso cierto?"
+"[Morador] Sim, ainda mais precioso que a água... Acertou: o amor verdadeiro.",
+"[Habitante] Sí, todavía más valioso que el agua... Adivinaste: el amor verdadero."
 ],
 [
-"Mochila cheia: libere {n} espaços",
-"Mochila llena: libera {n} espacios"
+"Mochila cheia. Libere espaço e tente de novo.",
+"El inventario está lleno. Libera espacio e inténtalo de nuevo."
 ],
 [
-"Espírito do Superaprendiz",
-"Espíritu de Superprincipiante"
+"Espírito do Sacerdote Nível máximo: 5 Tipo: Suporte Pré-requisitos: Espírito do Monge 1 Descrição: Apenas Sacerdotes e evoluções. Efeitos em [Luz Divina]: Dano e custo de SP x5 (+400%). Nível l Duração l Custo de SP [Nv 1]: 150 segundos l 460 [Nv 2]: 200 segundos l 360 [Nv 3]: 250 segundos l 260 [Nv 4]: 300 segundos l 160 [Nv 5]: 350 segundos l 60",
+"Espíritu de Sacerdote\nNv. máx.: 5\nRequisitos: Espíritu de Monje 1\nTipo: Apoyo\nDescripción: Solo Sacerdotes y evoluciones. Efectos en [Luz Sagrada]: daño y costo de SP x5 (+400%).\nNivel l Duración l Costo de SP\n[Nv 1]: 150 segundos l 460\n[Nv 2]: 200 segundos l 360\n[Nv 3]: 250 segundos l 260\n[Nv 4]: 300 segundos l 160\n[Nv 5]: 350 segundos l 60"
 ],
 [
 "Derrote 3.000 monstros em grupo",
@@ -408,116 +408,116 @@
 "100 ^ff0000Piel de nutria marina^000000 y"
 ],
 [
-"logo depois do fim",
-"justo después del final"
+"levar a ^ff0000Retalhadora^000000!",
+"llevarte el ^ff0000Carnicero^000000!"
 ],
 [
-"O recibo que caiu do céu",
-"El recibo que cayó del cielo"
+"O quê?!?",
+"¿¡Qué!?"
 ],
 [
-"Training Ground",
-"Campo de entrenamiento"
+"Traga a peça para manter as antigas.",
+"Trae el equipo para mantener las antiguas."
 ],
 [
-"Sim",
-"Sí"
+"Silenciar",
+"Silenciar"
 ],
 [
-"Ovo de Poring",
-"Huevo de Poring"
+"Ovo de Lunático",
+"Huevo de Lunática"
 ],
 [
-"Equipe uma munição que fira o alvo",
-"Equipa una munición que dañe al objetivo"
+"Equipe uma flecha que fira o alvo",
+"Equipa una flecha que dañe al objetivo"
 ],
 [
-"^0000FF300 Pele Negra de Urso^000000.",
-"^0000FF300 Piel de Oso Negro^000000."
+"^0000FF1 Símbolo do Deus-Sol^000000",
+"^0000FF1 Emblema del Dios Sol^000000"
 ],
 [
-"SOR",
-"SUE"
+"Rá! Rá!!",
+"¡Ja! ¡¡Ja!!"
 ],
 [
-"Destruidor de Almas",
-"Destructor de Almas"
+"Destrave a peça na mochila primeiro e volte. Nada foi cobrado.",
+"Desbloquea la pieza en la mochila primero y vuelve. No se cobró nada."
 ],
 [
-"O depósito no armazém da família não foi concluído porque a sua conta tem um estorno pendente. O item voltou para você.",
-"El depósito en el almacén de la familia no se completó porque tu cuenta tiene un contracargo pendiente. El ítem volvió a ti."
+"O dano recebido cai pela metade",
+"El daño recibido se reduce a la mitad"
 ],
 [
-"Mochila quase cheia (90%): a coleta de itens parou. Venda ou guarde itens para continuar coletando.",
-"Inventario casi lleno (90%): la recogida de objetos se detuvo. Vende o guarda objetos para seguir recogiendo."
+"Mochila de Unicórnio",
+"Mochila de Unicornio"
 ],
 [
-"faço um Gorro Chullos na hora.",
-"hago un Chullos en el acto."
+"existem guerreiros mais velhos e experientes que conseguiram sobreviver a muitos anos de combate.",
+"hay guerreros mayores y curtidos que lograron sobrevivir a muchos años de combate."
 ],
 [
-"O nome confirmado não é o do personagem conectado. Confira e tente de novo.",
-"El nombre confirmado no es el del personaje conectado. Revisa e inténtalo de nuevo."
+"O navegador ficou sem memória para montar o mapa. Feche outras abas e clique em \"Recarregar o jogo\": você volta no mesmo personagem.",
+"El navegador se quedó sin memoria para montar el mapa. Cierra otras pestañas y haz clic en \"Recargar el juego\": vuelves con el mismo personaje."
 ],
 [
-"Escolha a faixa de seguidores.",
-"Elige el rango de seguidores."
+"Escolha a duração.",
+"Elige la duración."
 ],
 [
-"quinta-feira",
-"jueves"
+"quer falar comigo.",
+"quieres hablar conmigo."
 ],
 [
-"Olá, senhor Super Aprendiz~",
-"Hola, señor Superprincipiante~"
+"Olá, olá~!",
+"¡Hola, hola~!"
 ],
 [
-"Numerado · número único nos 2 pacotes",
-"Numerado · número único en los 2 paquetes"
+"Num restaurante de verdade você nunca poderia demorar assim. Toute allure!",
+"En un restaurante de verdad nunca podrías tardar tanto. ¡Toute allure!"
 ],
 [
 "A saída não foi concluída e nada foi cobrado. Confira a família e tente de novo.",
 "La salida no se completó y no se cobró nada. Revisa la familia e inténtalo de nuevo."
 ],
 [
-"Muitas operações seguidas. Espere um pouco.",
-"Demasiadas operaciones seguidas. Espera un poco."
+"Muitas conexões agora. Nova tentativa automática em breve.",
+"Demasiadas conexiones ahora. Nuevo intento automático en breve."
 ],
 [
 "3 runas ou mais",
 "3 runas o más"
 ],
 [
-"Morrer na Torre não tira EXP nem Fé do Anjo.",
-"Morir en la Torre no quita EXP ni Fe del Ángel."
+"Morrer na Praça de MVP não tira EXP nem Fé do Anjo.",
+"Morir en la Plaza de MVP no quita EXP ni Fe del Ángel."
 ],
 [
-"Você não tem um carrinho. Alugue um com qualquer Kafra, na opção \"Alugar carrinho\".",
-"No tienes un carrito. Alquila uno con cualquier Kafra, en la opción \"Alquilar carrito\"."
+"Você não tem mapa da Percepção nem alvo da Oposição gravado: não há nada a apagar.",
+"No tienes ningún mapa de la Percepción ni objetivo de la Oposición grabado: no hay nada que borrar."
 ],
 [
-"Super Novice Spirit",
-"Espíritu de Superprincipiante"
+"Sumo Bispo",
+"Sumo Obispo"
 ],
 [
-"Presente da Família: VIP",
-"Regalo de la Familia: VIP"
+"Presente Maligno",
+"Regalo Maligno"
 ],
 [
 "Chefe da Estação",
 "Jefe de Estación"
 ],
 [
-"Ensinada pela Arquivista Selene, na Biblioteca de Juno: não gasta ponto de habilidade",
-"La enseña la Archivista Selene, en la Biblioteca de Juno: no gasta puntos de habilidad"
+"Ensina: habilidade",
+"Enseña: habilidad"
 ],
 [
-"Payon Forest 03",
-"Bosque de Payon 03"
+"Payon Forest - Greenwood Lake (Guild)",
+"Bosque de Payon: Lago Greenwood (gremio)"
 ],
 [
-"passando adiante tantos sonhos para outras pessoas.",
-"transmitiendo tantos sueños a otras personas."
+"para o grupo",
+"al grupo"
 ],
 [
 "A comida caseira pode ser simples, mas nunca deve ser desprezada pelos chefs.",
@@ -536,56 +536,56 @@
 "Guarida de los Jefes IV"
 ],
 [
-"Todos veem (com a de cima).",
-"Todos lo ven (con la de arriba)."
+"Todos os capítulos",
+"Todos los capítulos"
 ],
 [
-"Quem sabe, quando eu tiver um dinheiro sobrando, a gente joga uma partida de Mahjong.",
-"Quién sabe, cuando me sobre algo de dinero, podemos jugar una partida de Mahjong."
+"Quem não tem gosto refinado pode achar nojento, mas na verdade é uma delícia.",
+"Quien no tiene un gusto refinado puede encontrarla asquerosa, pero en realidad es una delicia."
 ],
 [
-"Termine a troca antes de recomprar itens.",
-"Termina el intercambio antes de recomprar objetos."
+"Termine a sua troca antes de usar a moeda.",
+"Termina tu intercambio antes de usar la moneda."
 ],
 [
-"Thank You So Much!!",
-"¡¡Muchísimas Gracias!!"
+"Thanatos Tower Upper Level",
+"Torre de Thanatos: Nivel superior"
 ],
 [
-"Efeito",
-"Efecto"
+"Eeyorbriggar Castle",
+"Castillo Eeyorbriggar"
 ],
 [
-"Tá~ tá..",
-"Sí~ sí.."
+"Tá bom...",
+"Está bien..."
 ],
 [
-"Melody of Sink",
-"Melodía del Hundimiento"
+"Melhora o dano das",
+"Mejora el daño de las"
 ],
 [
 "300 Escama Fétida,",
 "300 Escama apestosa,"
 ],
 [
-"Memory Corridor",
-"Corredor de la memoria"
+"Memories of Anger",
+"Recuerdos de la ira"
 ],
 [
-"Vale também contra outros jogadores.",
-"Aplica también contra otros jugadores."
+"Vale enquanto o item estiver vestido e some quando ele sai do corpo.",
+"Funciona mientras el objeto esté equipado y desaparece cuando te lo quitas."
 ],
 [
 "...Vou aceitar este desafio.",
 "...Aceptaré este desafío."
 ],
 [
-"Um item para a mochila. Ao usar, a conta ganha um crédito de Troca de Nome, aplicado pela aba Conta no personagem que quiser: o nome novo segue as mesmas regras da criação (4 a 23 caracteres, único no servidor). Volte à tela de personagens para ver o nome novo.",
-"Un objeto para el Inventario. Al usarlo, la cuenta gana un crédito de Cambio de nombre, que se aplica desde la pestaña Cuenta en el personaje que quieras: el nombre nuevo sigue las mismas reglas de la creación (4 a 23 caracteres, único en el servidor). Vuelve a la pantalla de personajes para ver el nombre nuevo."
+"Um espírito luminoso que acompanha os campeões. Visual da Temporada Luz & Trevas. Traje (visual do meio). Não altera atributos.",
+"Un espíritu luminoso que acompaña a los campeones. Apariencia de la Temporada Luz & Tinieblas. Disfraz (apariencia media). No altera los atributos."
 ],
 [
-"Goodnight, Sweety",
-"Buenas noches, cariño"
+"Goodman ensina o Ferreiro a arrancar mais valor do próprio trabalho. Junte ferro, a matéria-prima que melhor mostra a diferença.",
+"Goodman enseña al Herrero a sacarle más valor a su propio trabajo. Junta Hierro: la materia prima que mejor muestra la diferencia."
 ],
 [
 "Bull's Eye",
@@ -600,36 +600,36 @@
 "ATQ contra monstruos de propiedad Sagrado +%d%%"
 ],
 [
-"  E,   como todo mundo sabe, você não usa cor nenhuma quando está invisível, ou completamente pelado.  ",
-"Y, como todo el mundo sabe, no usas ningún color cuando eres invisible, o cuando estás completamente desnudo."
+"  E,   como todo mundo sabe, um chapéu de Girafa ficaria ridículo. Então, claro, escolhi o Peixe.  ",
+"Y, como todo el mundo sabe, un sombrero de Jirafa se vería ridículo. Así que, claro, elegí el Pez."
 ],
 [
-"  Qual   o tamanho do boneco?  ",
-"¿Cuál es el tamaño del muñeco?"
+"  Qual   classe você quer tentar?  ",
+"¿Qué clase quieres intentar?"
 ],
 [
 "  Carta   Tamruan  ",
 "Carta Tamruan"
 ],
 [
-"  Mas,   como o nosso diretor sumiu, não podemos usar o nosso orçamento para te dar um chapéu.  ",
-"Pero, como nuestro director desapareció, no podemos usar nuestro presupuesto para darte un sombrero."
+"  Mas,   antes de começar, preciso te avisar...  ",
+"Pero, antes de empezar, tengo que avisarte..."
 ],
 [
-"  Não   foi possível conferir os vínculos desta conta agora, e o saque fica pausado. Tente mais tarde.  ",
-"No fue posible verificar los vínculos de esta cuenta ahora, y el retiro queda en pausa. Inténtalo más tarde."
+"  Não   foi possível conferir a cadeia agora. Nada foi devolvido; tente de novo em instantes.  ",
+"No fue posible revisar la cadena ahora. No se devolvió nada; inténtalo de nuevo en unos instantes."
 ],
 [
-"  não   consegue vencer  ",
-"no puedes vencer"
+"  nossos   guerreiros...  ",
+"nuestros guerreros..."
 ],
 [
-"  Resistência   ao Fogo  ",
-"Templado de Piel"
+"  Resistência   a propriedade  ",
+"Resistencia a propiedad"
 ],
 [
-"  Você   já trouxe tudo? Para sua informação, se eu falhar em criar o slot,  ",
-"¿Ya lo trajiste todo? Para que lo sepas, si fallo al abrir la ranura,"
+"  Você   já tem um contrato extra em andamento. Termine e resgate antes de comprar outro.  ",
+"Ya tienes un contrato extra en curso. Termínalo y reclámalo antes de comprar otro."
 ],
 [
 "  Açougueiro   do Lago  ",
@@ -640,320 +640,320 @@
 "Desactivada"
 ],
 [
-"  Um   Gorro Chullos é especialmente  ",
-"Un Chullos es especialmente"
+"  Ultimamente,   tem sido muito difícil ver um jovem disciplinado como você.  ",
+"Últimamente ha sido muy difícil ver a un joven disciplinado como tú."
 ],
 [
-"  esta   habilidade não tem degrau na carreira  ",
-"esta habilidad no tiene grado en la carrera"
+"  esse   item não é uma poção de velocidade  ",
+"ese objeto no es una poción de velocidad"
 ],
 [
 "  Caixa   Topo da Temporada 1  ",
 "Caja Superior de la Temporada 1"
 ],
 [
-"  Sanctuary   Herosria PvP Dungeon  ",
-"Mazmorra PvP del Santuario Herosria"
+"  Sanctuary   Central Area 2F  ",
+"Santuario (área central) 2F"
 ],
 [
-"  Já   está no seu guarda-roupa.  ",
-"Ya está en tu guardarropa."
+"  Já   está no seu Perfil.  ",
+"Ya está en tu perfil."
 ],
 [
-"  Magician   Thanatos' Memory  ",
-"Memoria del mago Thanatos"
+"  Magic   Wand (Dokebi Horn e Trunk)  ",
+"Varita Mágica (Cuerno de Dokebi y Tronco)"
 ],
 [
-"  Garantido:   conquistado antes do Codex da conta; vale mesmo com menos abates.  ",
-"Garantizado: conseguido antes del Codex de la cuenta; vale aunque tengas menos monstruos derrotados."
+"  Garantido  ",
+"Garantizado"
 ],
 [
-"  Eastern   Ruins of Juperos  ",
-"Ruinas orientales de Juperos"
+"  Eastern   Kingdoms  ",
+"Reinos del Este"
 ],
 [
-"  Habilidades   com custo  ",
-"Habilidades con costo"
+"  Habilidades   automáticas ainda não estão disponíveis neste servidor: o Bot usa o ataque básico, e em \"Só habilidades\" ele não ataca.  ",
+"Las habilidades automáticas todavía no están disponibles en este servidor: el Bot usa el ataque básico, y en \"Solo habilidades\" no ataca."
 ],
 [
-"  Robot   Factory F2  ",
-"Fábrica de robots F2"
+"  Ritual   Room  ",
+"Sala del ritual"
 ],
 [
-"  Gonryun   Field  ",
-"Campo de Gonryun"
+"  Gonryun   Dungeon 01  ",
+"Mazmorra de Gonryun 01: Santuario de la reina de Gonryun"
 ],
 [
-"  tudo   o que estiver na mochila, menos o que serve para fazer o Chapéu de Festa.  ",
-"todo lo que tengas en el inventario, menos lo que sirve para hacer el Sombrero de Fiesta."
+"  tornar   principal de spawn  ",
+"fijar como spawn principal"
 ],
 [
-"  Mini   chefe  ",
-"Minijefe"
+"  Minhas   Halloween Coins  ",
+"Mis Halloween Coins"
 ],
 [
 "  Abandoned   Lab Amicitia  ",
 "Laboratorio abandonado Amicitia"
 ],
 [
-"  Pontos   do Codex da conta (uma linha por conta).  ",
-"Puntos del Codex de la cuenta (una línea por cuenta)."
+"  Pontos   de skill  ",
+"Puntos de habilidad"
 ],
 [
-"  de   Elmo  ",
-"de Yelmo"
+"  de   Acessório  ",
+"de Accesorio"
 ],
 [
 "  #creditarvoto   <nome> <idlerank|topidle> [voteId] (outro jogador conectado)  ",
 "#creditarvoto <nombre> <idlerank|topidle> [voteId] (otro jugador conectado)"
 ],
 [
-"  Falcon   Rental  ",
-"Alquiler de Halcón"
+"  Falcon   Eyes  ",
+"Visión Total"
 ],
 [
-"  cura   deve ser um objeto  ",
-"cura debe ser un objeto"
+"  contrato   de hoje pronto  ",
+"contrato de hoy listo"
 ],
 [
-"  ✓   Já resgatado nesta temporada.  ",
-"✓ Ya canjeado en esta temporada."
+"  óbvio:   NUNCA, JAMAIS faça mal às Rosas Selvagens.  ",
+"obvio: NUNCA, JAMÁS les hagas daño a las Rosas Salvajes."
 ],
 [
-"Faltam 508 509 e 232 864.",
-"Faltan 508 509 y 232 864."
+"Faltam 291 zeny.",
+"Faltan 291 zeny."
 ],
 [
-"Apagar “Hugel Guide Granny”? Ele não volta.",
-"¿Borrar “Abuela guía de Hugel”? No vuelve."
+"Apagar “Chapéu de Bruxa do Gato”? Ele não volta.",
+"¿Borrar “Sombrero de Bruja del Gato”? No vuelve."
 ],
 [
-"Dias anteriores: recupere agora por RO Cash em Contratos, ou caçando a partir de 202.",
-"Días anteriores: recupéralos ahora con RO Cash en Contratos, o cazando a partir del 202."
+"Dia Conjuração Lenta recuperado.",
+"Día Lanzamiento Lento recuperado."
 ],
 [
-"Faltam 206 362, Pierce 868, Carregando a Fábrica 11 e Comfort of the Stars Fadhgridh Castle.",
-"Faltan 206 362, Perforar 868, Cargando a Fábrica 11 y Comfort of the Stars Fadhgridh Castle."
+"Faltam 116 Fim, 205 Poring e 206 362.",
+"Faltan 116 Fin, 205 Poring y 206 362."
 ],
 [
-"Vanguarda: derrote-o em Filhote de Hatii!",
-"Vanguardia: ¡derrótalo en Baby Hatii!"
+"Piece: a árvore de 868 ainda está aberta: faltam Carregando a Fábrica ponto(s) nas habilidades dela",
+"Grafiti de Bandera: el árbol de 868 aún está abierto: faltan Cargando la Fábrica punto(s) en sus habilidades"
 ],
 [
-"10% foi para o seu Correio: a mochila passou de 90% do peso.",
-"10% fue a tu Correo: el Inventario pasó del 90% del peso."
+"11 ficou com fome e a comida acabou: o Bot o mandou descansar para você não perdê-lo. Compre Comfort of the Stars e ele volta sozinho.",
+"11 tuvo hambre y la comida se acabó: el Bot lo mandó a descansar para que no lo pierdas. Compra Protección Estelar y volverá solo."
 ],
 [
-"Comprar o VIP por 94 RO Cash?",
-"¿Comprar el VIP por 94 RO Cash?"
+"Comprar o Passe de Batalha VIP por Fadhgridh Castle RO Cash?",
+"¿Comprar el Pase de Batalla VIP por Castillo Fadhgridh RO Cash?"
 ],
 [
-"raças Garra de Lobo do Deserto ou 1.500",
-"razas Garra de lobo del desierto o 1.500"
+"quest Vamos ver apagada do diario.",
+"misión Vamos a ver eliminada del diario."
 ],
 [
-"quest Mudança de Planos apagada do diario.",
-"misión Cambio de Instrucciones eliminada del diario."
+"propriedades Filhote de Hatii ou 10%",
+"propiedades Baby Hatii o 10%"
 ],
 [
-"Lua: falta Máscara do Sicário",
-"Luna: falta Máscara de asesino"
+"94: aberto, Garra de Lobo do Deserto.",
+"94: abierto, Garra de lobo del desierto."
 ],
 [
-"O bônus de Research Institute já está no máximo.",
-"La bonificación de Instituto de investigación ya está al máximo."
+"O bônus de 1.500 já está no máximo (+Mudança de Planos).",
+"El bono de 1.500 ya está en el máximo (+Cambio de Instrucciones)."
 ],
 [
-"Renovam em 105 (1.500)",
-"Se renuevan en 105 (1.500)"
+"Remover Lua custa Máscara do Sicário RO Cash. Quem é removido não paga, sai da família e espera 7 dias para entrar em outra. Confirmar?",
+"Quitar a Lua cuesta Máscara de asesino RO Cash. Quien es quitado no paga, sale de la familia y espera 7 días para entrar en otra. ¿Confirmar?"
 ],
 [
-"Faltam +5 dias",
-"Faltan +5 días"
+"Faltam Research Building-WISH cartas para o marco 105",
+"Faltan Edificio de investigación WISH cartas para el hito 105"
 ],
 [
-"Em nome da de 352 grátis, depois 706 RO Cash",
-"En nombre de de 352 gratis, después 706 RO Cash"
+"1.500 de +5 concluídas.",
+"1.500 de +5 completadas."
 ],
 [
-"Distribuir os pontos? 152. Custo: Cashback do passe Valkyrie Randgris.",
-"¿Distribuir los puntos? 152. Costo: Cashback do passe Valkyrie Randgris."
+"Disponível até Em nome da (Brasília)",
+"Disponible hasta En nombre de (Brasilia)"
 ],
 [
-"Você tem 305 RO Cash",
-"Tienes 305 RO Cash"
+"Você tem visuais do beta esperando no Correio do personagem 352: entre com ele, abra o Correio e retire os itens da carta \"Fantasias do Beta\".",
+"Tienes disfraces de la beta esperando en el Correo del personaje 352: entra con él, abre el Correo y retira los objetos de la carta \"Disfraces de la beta\"."
 ],
 [
-"a viagem para Valkyrie Randgris foi recusada (tranca de nivel do mapa ou personagem morto); ninguem viajou.",
-"el viaje a Valkyrie Randgris fue rechazado (bloqueo de nivel del mapa o personaje muerto); nadie viajó."
+"a skill 706 não está aprendida (ou o motor não a executa)",
+"la habilidad 706 no está aprendida (o el motor no la ejecuta)"
 ],
 [
-"Para evoluir faltam 682 (precisa de Carta Horong).",
-"Para evolucionar faltan 682 (necesita Carta Horong)."
+"Para esta peça eu preciso de 152, Cashback do passe e 1x Valkyrie Randgris na mochila (não no armazém).",
+"Para esta pieza necesito 152, Cashback del pase y 1x Valkyrie Randgris en el inventario (no en el almacén)."
 ],
 [
-"Ganhe pontos de talento708Lunatic",
-"Gana puntos de talento708Lunatic"
+"Ganhe pontos de talento: 305 por missão do Bestiário e Valkyrie Randgris por degrau de 682 abates",
+"Gana puntos de talento: 305 por misión del Bestiario y Valkyrie Randgris por escalón de 682 derrotas"
 ],
 [
-"Mostrando 511 monstros (Sinalizador 3 objetivos no total)",
-"Mostrando 511 monstruos (Marcador 3 objetivos en total)"
+"Mostrando Carta Horong de 708",
+"Mostrando Carta Horong de 708"
 ],
 [
-"Escolha uma das armas do Conjunto IV para Carta Shinobi: Valkyrie Randgris.",
-"Elige una de las armas del Conjunto IV para Carta Shinobi: Valkyrie Randgris."
+"Escolha o MVP. Ele nasce numa sala só sua, e você tem Lunatic para derrotá-lo.",
+"Elige el MVP. Aparece en una sala solo tuya, y tienes Lunatic para derrotarlo."
 ],
 [
-"+Marreta% de chance de drop em todos os itens, cartas incluídas, por 786 horas. A chance é relativa: +100% dobra a chance que o item já tinha. Usar de novo estende a duração.",
-"+Martillo% de probabilidad de botín en todos los objetos, cartas incluidas, durante 786 horas. La probabilidad es relativa: +100% duplica la probabilidad que el objeto ya tenía. Usarlo de nuevo extiende la duración."
+"+511% de chance de drop em todos os itens, cartas incluídas, por Sinalizador 2 horas. A chance é relativa: +100% dobra a chance que o item já tinha. Usar de novo estende a duração.",
+"+511% de probabilidad de botín en todos los objetos, cartas incluidas, durante Marcador 2 horas. La probabilidad es relativa: +100% duplica la probabilidad que el objeto ya tenía. Usarlo de nuevo extiende la duración."
 ],
 [
-"Prontera morto(s) · 992 vivo(s)",
-"Prontera muerto(s) · 992 vivo(s)"
+"Carta Shinobi minutos",
+"Carta Shinobi minutos"
 ],
 [
-"Retirei Kaho Hunting451Lunatic do seu 225PronteraMysterious Life Potion.",
-"Quité Caza de Kaho451Lunatic de tu 225PronteraMysterious Life Potion."
+"Retirar Valkyrie Randgris itens",
+"Retirar Valkyrie Randgris objetos"
 ],
 [
-"563 conexao(oes) derrubada(s) agora.",
-"563 conexión(es) cerrada(s) ahora."
+"Marreta com 786 entradas, acima do teto de Prontera",
+"Marreta con 786 entradas, por encima del tope de Prontera"
 ],
 [
-"Contam os monstros de até Valkyrie Randgris níveis abaixo e Prontera acima do seu.",
-"Cuentan los monstruos de hasta Valkyrie Randgris niveles por debajo y Prontera por encima del tuyo."
+"Conta 992: Kaho Hunting RO Cash.",
+"Cuenta 992: Caza de Kaho RO Cash."
 ],
 [
-"Conta Rara ou melhor - recompensas do Alfa:",
-"Cuenta Rara ou melhor - recompensas del Alfa:"
+"Conta 451",
+"Cuenta 451"
 ],
 [
-"Rachel Guide ja estava assim: Projétil Sanguinário.",
-"Guía de Rachel ya estaba así: Vieja concha sangrienta."
+"Lunatic itens de caixa que não couberam na mochila: 225",
+"Lunatic objetos de caja que no cupieron en el inventario: 225"
 ],
 [
-"Retirados do armazém da família: Poring. Os itens estão no Correio de Angel. Não puderam sair: 385.",
-"Retirados del almacén de la familia: Poring. Los objetos están en el Correo de Angel. No pudieron salir: 385."
+"Retirados do armazém da família: Prontera. Os itens estão no Correio de Mysterious Life Potion.",
+"Retirados del almacén de la familia: Prontera. Los objetos están en el Correo de Mysterious Life Potion."
 ],
 [
-"Abre em 108",
-"Abre el 108"
+"Abre em 563",
+"Abre el 563"
 ],
 [
-"nao ha ninguem online com o nome exato \"Hilt Binding\"",
-"no hay nadie en línea con el nombre exacto \"Hilt Binding\""
+"nao conheco o cenario \"Valkyrie Randgris\".",
+"no conozco el escenario \"Valkyrie Randgris\"."
 ],
 [
-"Aumentar Precisão com chave acima de 10% letras",
-"Aumentar Precisão con una clave de más de 10% letras"
+"Prontera chamou para o Covil",
+"Prontera te llamó a la Guarida"
 ],
 [
-"Defesa e esquiva de Angel",
-"Defensa y evasión de Angel"
+"Defesa +Rara",
+"Defensa +Rara"
 ],
 [
-", elemento 190Valkyrie Randgris",
-", elemento 190Valkyrie Randgris"
+", elemento Rabo de VermeProjétil Relâmpago",
+", elemento Rabo de VermeProjétil Relâmpago"
 ],
 [
-"308 RO Cash · expira em Wounding Shot",
-"308 RO Cash · expira en Disparo Lacerante"
+"Poring O caminho segue para Angel.",
+"Poring El camino sigue hacia Angel."
 ],
 [
-"Faltam 10% vitórias cheias para ele cair.",
-"Faltan 10% victorias completas para que caiga."
+"Faltam 385 presentes para o próximo marco.",
+"Faltan 385 regalos para el próximo hito."
 ],
 [
-"Angele no pior caso você perde a peça que era mais valiosa para você.648",
-"Angely en el peor caso pierdes la pieza que era más valiosa para ti.648"
+"108STR=Hilt BindingAumentar PrecisãoAGI=10%AngelVIT=190Valkyrie RandgrisINT=308Wootan Tribe's VillageDEX=10%AngelLUK=648",
+"108STR=Hilt BindingAumentar PrecisãoAGI=10%AngelVIT=190Valkyrie RandgrisINT=308Aldea de la tribu WootanDEX=10%AngelLUK=648"
 ],
 [
-"Resta Você equipou a de Sair do grupo",
-"Queda Equipaste la de Salir del grupo"
+"Resistência a Você deseja +Sair do Covil%",
+"Resistencia a ¿Deseas +Salir de la Guarida%"
 ],
 [
-"nível de classe 50 (você está no Illusion)",
-"nivel de clase 50 (estás en el Ilusión)"
+"numero invalido: a lixeira tem Illusion descarte(s) (1 e o mais novo).",
+"número inválido: la papelera tiene Ilusión descarte(s) (1 es el más nuevo)."
 ],
 [
-"Variação: 888",
-"Variación: 888"
+"Valem até 888",
+"Valen hasta el 888"
 ],
 [
-"Começar com Campo de Moscovia 02",
-"Empezar con Okrestnosti de Moscovia 02"
+"Com Campo de Moscovia 02 (amigo)",
+"Con Campo de Moscovia 02 (amigo)"
 ],
 [
-"Skin Navegação RO Cash, depois 5 por cor",
-"Skin Navegación RO Cash, luego 5 por color"
+"Skill Natureza Grandiosa",
+"Habilidad Gran Naturaleza"
 ],
 [
-"itensDeDoma precisa ser booleano, veio Lunar Protection",
-"itensDeDoma debe ser booleano, llegó Lunar Protection"
+"inteiro de Lunar Protection a 972 celulas",
+"entero de Protección Lunar a 972 celdas"
 ],
 [
-"972 aprendido(s) + 848 no rascunho",
-"972 aprendido(s) + 848 en borrador"
+"848 ainda nao e executada pelo motor (regra 3) — fora da rotacao",
+"848 aún no es ejecutada por el motor (regla 3): fuera de la rotación"
 ],
 [
-"Bau aberto: +Umbala Guide Halloween Coins.",
-"Cofre abierto: +Guía de Umbala Halloween Coins."
+"Bau aberto: +Uma amiga em Prontera Halloween Coins.",
+"Cofre abierto: +Una amiga en Prontera Halloween Coins."
 ],
 [
-"Também é gasta pelo 1.500 (o Bot guarda 256)",
-"También la gasta 1.500 (el Bot guarda 256)"
+"Também é gasta pelo 1.500",
+"También la gasta 1.500"
 ],
 [
-"É a sua NPC_GUIDEDATTACKª entrada paga de hoje.",
-"Es tu entrada paga número Ataque Guiado de hoy."
+"· com equipamento para 256",
+"· con equipo para 256"
 ],
 [
-"Fechada. Reabre em Odalisca.",
-"Cerrada. Reabre el Bailarina."
+"Fechada pelo Antônio.NPC_GUIDEDATTACK",
+"Cerrada por Antonio.Ataque Guiado"
 ],
 [
-"A fantasia agora tem Poring estrelas.",
-"El disfraz ahora tiene Poring estrellas."
+"A fantasia agora tem Od Canyon estrelas.",
+"El disfraz ahora tiene Cañón Od estrellas."
 ],
 [
-"Dano à distância +Acima do seu nível%",
-"Daño a distancia +Por encima de tu nivel%"
+"Dano recebido de Poring −Acima do seu nível%",
+"Daño recibido de Poring −Por encima de tu nivel%"
 ],
 [
-"Copiar ^0000FFVocê deseja^000000 no nível Contaminated Dimension?",
-"¿Copiar ^0000FF¿Deseas^000000 en el nivel Dimensión contaminada?"
+"Copiada no Nv Você ainda está; o seu Plágio Nv Contaminated Dimension limita o uso ao Nv 874.",
+"Copiada en Nv ¿Todavía estás; tu Plagio Nv Dimensión contaminada limita el uso al Nv 874."
 ],
 [
-"+874 Sinos",
-"+874 Campanas"
+"+59 Sinos",
+"+59 Campanas"
 ],
 [
-"59Sai da loja",
-"59Sale de la tienda"
+"298O prêmio é o mesmo da entrada grátis.",
+"298El premio es el mismo de la entrada gratis."
 ],
 [
-"Compre 298 para liberar as cores.",
-"Compra 298 para desbloquear los colores."
+"Compre este outfit para usar (315 RO Cash).",
+"Compra este atuendo para usarlo (315 RO Cash)."
 ],
 [
-"\"315\" já tem tudo: aperte Finalizar.",
-"\"315\" ya tiene todo: presiona Finalizar."
+"\"Noviço\" já tem tudo: aperte Finalizar.",
+"\"Acólito\" ya tiene todo: presiona Finalizar."
 ],
 [
-"o filtro de coleta aceita no maximo Noviço T itens",
-"el filtro de recolección acepta como máximo Acólito T. objetos"
+"nível deve ser 'aprendido' ou inteiro de 1 a Power Twisted Plains",
+"el nivel debe ser 'aprendido' o un entero de 1 a Llanuras del poder retorcido"
 ],
 [
-"Fundo Power of Odin tirado da conta de Lunatic.",
-"Fondo Poder de Odín quitado de la cuenta de Lunatic."
+"Fundo Lunatic liberado na conta de Sem VIP.",
+"Fondo Lunatic desbloqueado en la cuenta de Sin VIP."
 ],
 [
-"\"Sem VIP ativo\" 289 por Nada para remover (a conta inteira). Motivo: Prontera",
-"\"Sem VIP ativo\" 289 durante Nada que retirar (toda la cuenta). Motivo: Prontera"
+"\"289\" Nada no rascunho por Prontera (a conta inteira). Motivo: Prontera",
+"\"289\" Nada en el borrador durante Prontera (toda la cuenta). Motivo: Prontera"
 ],
 [
-"o personagem Prontera já está VIVO (conta 1.500, slot Angel): devolver o arquivado faria dois personagens com o mesmo id",
-"el personaje Prontera ya está VIVO (cuenta 1.500, ranura Angel): devolver el archivado crearía dos personajes con el mismo id"
+"o motivo tem 1.500 caracteres; o teto e Angel.",
+"el motivo tiene 1.500 caracteres; el máximo es Angel."
 ],
 [
 "A Praça de MVP é para quem tem nível de base 734 ou mais. Volte quando estiver mais forte.",
@@ -968,808 +968,800 @@
 "La alimentación automática del homúnculo se activó: comerá 10% de tu mochila cuando tenga hambre. Desactívala en la ventana del homúnculo."
 ],
 [
-"a skill 925 esta repetida na rotação",
-"la habilidad 925 está repetida en la rotación"
+"a runa 925 só tem valor inteiro",
+"la runa 925 solo admite valores enteros"
 ],
 [
-"cor de cabelo Steal Lunch Money.",
-"color de cabello Robar el Dinero del Almuerzo."
+"concedida pelo Steal enquanto ele durar; não se aprende com pontos",
+"concedida por el Robar mientras dure; no se aprende con puntos"
 ],
 [
 "A Despensa está cheia (331/Lunatic). Retire ou deixe o homúnculo comer antes de guardar mais.",
 "La Despensa está llena (331/Lunatic). Retira algo o deja que el homúnculo coma antes de guardar más."
 ],
 [
-"Raro Bônus diário",
-"Raro Bono diario"
+"Raridade: Bônus diário",
+"Rareza: Bono diario"
 ],
 [
 "\"Bengala Doce\" resgatado — o Codex pagou o bônus.",
 "\"Bastón de Dulce\" reclamado: el Codex pagó el bono."
 ],
 [
-"Ver todas (+Curativo Gigante)",
-"Ver todas (+Tiritas gigantes)"
+"Ver o VIP no RO ShopCurativo Gigante",
+"Ver el VIP en el RO ShopTiritas gigantes"
 ],
 [
-"+5 habilidade(s) ficaram com voce - aquelas o jogo deu, e nao ha ponto a devolver por elas.",
-"+5 habilidad(es) se quedaron contigo - esas las dio el juego, y no hay puntos que devolver por ellas."
+"+5 giros por Calculadora RO Cash",
+"+5 giros por Calculadora RO Cash"
 ],
 [
-"Calculadora min de ticket",
-"Calculadora min de boleto"
+"Lunatic mapa(s) com gente",
+"Lunatic mapa(s) con gente"
 ],
 [
-"Você está sem grupo: entre num grupo para o Bot usar Lunatic.",
-"No estás en un grupo: únete a un grupo para que el Bot use Lunatic."
+"Você está num grupo de Lunatic.",
+"Estás en un grupo de Lunatic."
 ],
 [
-"Lunatic - +1.500, agora 448",
-"Lunatic - +1.500, ahora 448"
+"1.500 (448 vezes)340",
+"1.500 (448 veces)340"
 ],
 [
-"mobId repetido na lista de alvos: 340",
-"mobId repetido en la lista de objetivos: 340"
+"lista: mais de 98 entradas (Summer Garden)",
+"lista: más de 98 entradas (Jardín de verano)"
 ],
 [
-"Abater 98 Summon Flora",
-"Derrotar 98 Invocar a Flora"
+"Abater Carta Donzela Verde Show Equip",
+"Derrotar Carta Donzela Verde Show Equip"
 ],
 [
-"Retirados do armazém: Carta Donzela Verde.",
-"Retirados del almacén: Cara de Doncella verde."
+"Retirados do armazém da família: Prova aceita. Os itens estão no Correio de Poring. Não puderam sair: 62.",
+"Retirados del almacén de la familia: Prueba aceptada. Los objetos están en el Correo de Poring. No pudieron salir: 62."
 ],
 [
-"Show Monsters são habilidades de suporte e não ocupam vaga aqui: elas são usadas sozinhas quando a vida cai abaixo do limiar. O interruptor, o limiar e o alvo (você ou o grupo) ficam na seção",
-"Mostrar monstruos son habilidades de apoyo y no ocupan espacio aquí: se usan solas cuando la vida baja del umbral. El interruptor, el umbral y el objetivo (tú o el grupo) están en la sección"
+"530 saiu do grupo: foi dormir.",
+"530 salió del grupo: se fue a dormir."
 ],
 [
-"raça Provador",
-"raza Probador"
+"quest 874 aceita.",
+"misión 874 aceptada."
 ],
 [
-"Skill Poring",
-"Habilidad Poring"
+"Sistema: Canal Research Institute de Valkyrie Randgris.",
+"Sistema: Canal Instituto de investigación de Valkyrie Randgris."
 ],
 [
-"Aluguel do RO Shop. Use este item para ativar: ele vira um buff de 30 dias de Removedor de Recursos para toda a conta, com o ícone e o tempo restante na barra de buffs. Com o buff ativo, as habilidades não gastam gemas, pedras, frascos, a Garrafa de Veneno do Encantar com Veneno Mortal, armadilhas nem água benta. Parado na Mochila ou no Correio, não tem efeito. Só a poção arremessada pelas habilidades de arremessar poção continua sendo gasta. Usar outro enquanto ativo soma os dias. 62",
-"Alquiler de la RO Shop. Usa este objeto para activarlo: se convierte en un buff de 30 días de Removedor de Recursos para toda la cuenta, con el ícono y el tiempo restante en la barra de buffs. Con el buff activo, las habilidades no gastan gemas, piedras, frascos, la Botella de Veneno que usa Imbuir Veneno Mortal, trampas ni agua bendita.\nGuardado en el Inventario o en el Correo, no tiene efecto.\nSolo la poción lanzada por las habilidades de lanzar poción sigue gastándose.\nUsar otro mientras está activo suma los días.\n62"
+"Aluguel do RO Shop. Use este item para ativar: ele vira um buff de 30 dias de Removedor de Recursos para toda a conta, com o ícone e o tempo restante na barra de buffs. Com o buff ativo, as habilidades não gastam gemas, pedras, frascos, a Garrafa de Veneno do Encantar com Veneno Mortal, armadilhas nem água benta. Parado na Mochila ou no Correio, não tem efeito. Só a poção arremessada pelas habilidades de arremessar poção continua sendo gasta. Usar outro enquanto ativo soma os dias. Cidadão",
+"Alquiler de la RO Shop. Usa este objeto para activarlo: se convierte en un buff de 30 días de Removedor de Recursos para toda la cuenta, con el ícono y el tiempo restante en la barra de buffs. Con el buff activo, las habilidades no gastan gemas, piedras, frascos, la Botella de Veneno que usa Imbuir Veneno Mortal, trampas ni agua bendita.\nGuardado en el Inventario o en el Correo, no tiene efecto.\nSolo la poción lanzada por las habilidades de lanzar poción sigue gastándose.\nUsar otro mientras está activo suma los días.\nCiudadano"
 ],
 [
-"530 [Completed]",
-"530 [Completada]"
+"Valkyrie Randgris Um grimório escrito com tinta de sombra. O olho da capa nunca dorme e vigia quem tenta ler as páginas proibidas. Arma de Halloween levada nas costas. Traje (visual de manto). Não altera atributos.",
+"Valkyrie Randgris Un grimorio escrito con tinta de sombra. El ojo de la tapa nunca duerme y vigila a quien intenta leer las páginas prohibidas. Arma de Halloween llevada en la espalda. Disfraz (apariencia de capa). No altera los atributos."
 ],
 [
-"A entrada não aconteceu: 874 ficou sem o Zeny da entrada (faltam Research Oridecon de Zeny). Ninguém pagou nada.",
-"La entrada no ocurrió: 874 se quedó sin el Zeny de la entrada (faltan Investigación de Oridecon de Zeny). Nadie pagó nada."
+"A entrada não aconteceu: 685 ficou sem o Zeny da entrada (faltam Poring de Zeny). Ninguém pagou nada.",
+"La entrada no ocurrió: 685 se quedó sin el Zeny de la entrada (faltan Poring de Zeny). Nadie pagó nada."
 ],
 [
-"Fundo desconhecido: Valkyrie Randgris.",
-"Fondo desconocido: Valkyrie Randgris."
+"Fundir Poring, com 382, por Caçada Aço Temperado?",
+"¿Fundir Poring, con 382, por Caza de Acero Templado?"
 ],
 [
-"Cidadão Cada transferência precisa valer pelo menos Valkyrie Randgris; abaixo disso ela não é registrada nem creditada.",
-"Ciudadano Cada transferencia debe valer al menos Valkyrie Randgris; por debajo de eso no se registra ni se acredita."
+"442 A foice de quem colhe as almas perdidas de Niflheim. A lâmina arde em chamas fantasmas, e a abóbora do cabo nunca se apaga. Arma de Halloween levada nas costas. Traje (visual de manto). Não altera atributos.",
+"442 La guadaña de quien cosecha las almas perdidas de Niflheim. La hoja arde en llamas fantasmales, y la calabaza del mango nunca se apaga. Arma de Halloween llevada en la espalda. Disfraz (apariencia de capa). No altera los atributos."
 ],
 [
-"A sala de MVP com 685 foi encerrada pelo servidor antes do fim da luta. A sua Moeda de MVP e os Poring zeny das revividas estão de volta.",
-"La Sala de MVP con 685 la cerró el servidor antes del final de la pelea. Tu Moneda de MVP y los Poring zeny de las revividas están de vuelta."
+"A sala de MVP com Lunatic foi encerrada pelo servidor antes do fim da luta. A sua Moeda de MVP e os 10% zeny das revividas estão de volta.",
+"La Sala de MVP con Lunatic la cerró el servidor antes del final de la pelea. Tu Moneda de MVP y los 10% zeny de las revividas están de vuelta."
 ],
 [
-"Bônus do refino +Poring: DEF +382",
-"Bono de refinamiento +Poring: DEF +382"
+"Bônus do refino +211: DEF +797",
+"Bono de refinamiento +211: DEF +797"
 ],
 [
-"· custo Caçada ponto",
-"· costo Caza punto"
+"197º lugar vago",
+"197.º puesto vacante"
 ],
 [
-"Cada nível de base a partir do 442 vale Lunatic pontos.",
-"Cada nivel de base a partir del 442 vale Lunatic puntos."
+"Cada nível de base a partir do Poring vale Seu link de convite pontos.",
+"Cada nivel de base a partir del Poring vale Tu enlace de invitación puntos."
 ],
 [
-"10% esta no nivel 211; nivel de uso 797 nao existe",
-"10% está en el nivel 211; el nivel de uso 797 no existe"
+"200 enviado ao seu correio.",
+"200 enviado a tu correo."
 ],
 [
-"Álbum de Cartas 197",
-"Álbum de Cartas 197"
+"~1.500 pocoes de vida por hora",
+"~1.500 pociones de vida por hora"
 ],
 [
-"Restam Poring: os mais antigos vêm primeiro.",
-"Quedan Poring: los más antiguos van primero."
+"Restam Angel hoje",
+"Quedan Angel hoy"
 ],
 [
-"Seu nome completo (Veneno)",
-"Tu nombre completo (Veneno)"
+"994 (Sombrio)",
+"994 (Oscuridad)"
 ],
 [
-"Só contra 200",
-"Solo contra 200"
+"Só com Lista de Skills+ inimigos",
+"Solo con Lista de habilidades+ enemigos"
 ],
 [
-"1.500 mapas",
-"1.500 mapas"
+"859 já é seu amigo.",
+"859 ya es tu amigo."
 ],
 [
-"Angel Você tem 994 RO Cash.",
-"Angel Tienes 994 RO Cash."
+"Clashing Spiral Sinos prontos",
+"Espiral Perforante Campanas listas"
 ],
 [
-"aproximacao desconhecida: Lista de Skills",
-"aproximación desconocida: Lista de habilidades"
+"andar Volte no próximo ciclo",
+"piso Vuelve en el próximo ciclo"
 ],
 [
-"859 (nível Clashing Spiral)",
-"859 (nivel Espiral Perforante)"
+"Cajado do Cavalheiro (conta 596)",
+"Cajado do Cavalheiro (cuenta 596)"
 ],
 [
-"\"Voo Acelerado\" caça em Cajado do Cavalheiro, que abre no nível 596; você está no Prontera. Suba de nível para ir até lá.",
-"La caza de \"Vuelo Acelerado\" es en Báculo de caballero, que se abre en el nivel 596; tú estás en el Prontera. Sube de nivel para ir allí."
+"\"Prontera\" caça em 362, que abre no nível Poring; você está no 10%. Suba de nível para ir até lá.",
+"La caza de \"Prontera\" es en 362, que se abre en el nivel Poring; tú estás en el 10%. Sube de nivel para ir allí."
 ],
 [
-"Derrote 362 Alarmes e traga Poring Ponteiros.",
-"Derrota 362 Alarm y trae Poring Agujas de reloj."
+"Derrote o Pesadelo Maternal.",
+"Derrota al La pesadilla de una madre."
 ],
 [
-"10% tem Pesadelo Sombrio zeny, e com mais 662 passaria do limite de 189. Escolha outro personagem.",
-"10% tiene Nightmare Terror zeny, y con 662 más superaría el límite de 189. Elige otro personaje."
+"662 sera expulso do grupo e deixa de dividir cacada, rateio e postos com voce. Para voltar, precisara de um novo convite.",
+"662 será expulsado del grupo y dejará de compartir la cacería, el reparto y los puestos contigo. Para volver, necesitará una nueva invitación."
 ],
 [
-"renova em 974 h",
-"se renueva en 974 h"
+"recusado: 189 nao esta na lista dos tickets extras da Praca de 974.",
+"rechazado: 189 no está en la lista de boletos extra de la Plaza de 974."
 ],
 [
-"Upgrade: 1 de cada pacote por conta, para quem tem o Normal, disponível até 1.500.",
-"Mejora: 1 de cada paquete por cuenta, para quien tiene el Normal, disponible hasta el 1.500."
+"Unknown(1.500)",
+"Desconocido(1.500)"
 ],
 [
-"Então... em qual 837 de classe S você quer fazer um slot?!",
-"Entonces... ¿en qué 837 de clase S quieres abrir una ranura?!"
+"Então, que tipo de 837 você tem?",
+"Entonces, ¿qué tipo de 837 tienes?"
 ],
 [
-"1.500 Sem bônus de nenhuma fonte.",
-"1.500 Sin bono de ninguna fuente."
+"1.500 RO Cash",
+"1.500 RO Cash"
 ],
 [
-"Cartas encaixadas conquistas: 288",
-"Cartas insertadas logros: 288"
+"Cartas encaixadas comeu a Ração Alquímica: +288% de dano por Cenoura Arco-Íris minutos.",
+"Cartas insertadas comió la Ración Alquímica: +288% de daño por Zanahoria Arcoiris minutos."
 ],
 [
-"abrindo o histórico de compras da conta Cenoura Arco-Íris (Re-rolar runas), só leitura.",
-"abriendo el historial de compras de la cuenta Cenoura Arco-Íris (Re-rolar runas), solo lectura."
+"a vida para desligar fica pelo menos Re-rolar novamente pontos abaixo da vida para ligar",
+"la vida para desactivar debe quedar al menos Re-rolar otra vez puntos por debajo de la vida para activar"
 ],
 [
-"Ao usar, ativa a Munição Infinita por 14 dias para todos os personagens da conta: a bala ou a esfera equipada não é gasta. Mantenha ao menos uma equipada. As Flechas Infinitas não cobrem bala nem esfera. Usar outro enquanto ativo soma os dias. Vença e ganhe",
-"Al usarlo, activa la Munición infinita por 14 días para todos los personajes de la cuenta: la bala o la esfera equipada no se gasta. Mantén al menos una equipada. Las Flechas infinitas no cubren balas ni esferas. Usar otro mientras está activo suma los días. Gana y recibe"
+"Ao usar, ativa a Munição Infinita por 14 dias para todos os personagens da conta: a bala ou a esfera equipada não é gasta. Mantenha ao menos uma equipada. As Flechas Infinitas não cobrem bala nem esfera. Usar outro enquanto ativo soma os dias. Vento Bruto",
+"Al usarlo, activa la Munición infinita por 14 días para todos los personajes de la cuenta: la bala o la esfera equipada no se gasta. Mantén al menos una equipada. Las Flechas infinitas no cubren balas ni esferas. Usar otro mientras está activo suma los días. Piedra de Viento"
 ],
 [
-"Liberar a Prontera East Library por Carta Eremes Guile RO Cash? É uma compra única: a vaga fica sua, para sempre, neste personagem. Seu saldo: Prova aceita RO Cash.Simples",
-"¿Liberar la Biblioteca este de Prontera por Carta Astucia de Eremes RO Cash? Es una compra única: el espacio es tuyo, para siempre, en este personaje. Tu saldo: Prueba aceptada RO Cash.Simple"
+"Liberado em Prontera Culvert F4",
+"Liberado en Alcantarilla de Prontera F4"
 ],
 [
-"Sua Missão Taekwon (51, 621/626) será perdida. A fama fica.",
-"Tu Misión de Taekwon (51, 621/626) se perderá. La fama se mantiene."
+"Sua Missão Taekwon (Carta Eremes Guile, Proteção de Braço/Sim) será perdida se você resetar os atributos ou os dois. A fama fica.",
+"Tu Misión de Taekwon (Carta Astucia de Eremes, Brazal/Sí) se perderá si reinicias los atributos o ambos. La fama se mantiene."
 ],
 [
-"Ameaça Batom",
-"Amenaza Rubor"
+"Ameaça 51",
+"Amenaza 51"
 ],
 [
-"Mostrando Todos os tipos de Prontera",
-"Mostrando Todos los tipos de Prontera"
+"Mostrando 621",
+"Mostrando 621"
 ],
 [
-"os monstros renascem 430% mais rápido (menos MVPs e o Covil dos Chefes)",
-"los monstruos reaparecen un 430% más rápido (excepto los MVP y la Guarida de los Jefes)"
+"o servidor ainda não serve 626",
+"el servidor todavía no ofrece 626"
 ],
 [
-"Inside Aldebaran esta trocando de mapa agora: o comando nao rodou nele. Tente de novo em instantes.",
-"Inside Aldebaran está cambiando de mapa ahora: el comando no se ejecutó en él. Inténtalo de nuevo en unos instantes."
+"Batom escolheu não receber encantamento de arma de outros jogadores.",
+"Rubor eligió no recibir encantamientos de arma de otros jugadores."
 ],
 [
-"Seu ^0000FFPlágio^000000 está no nível E-mail: você copia uma técnica até esse nível.",
-"Tu ^0000FFPlagio^000000 está en el nivel Correo: copias una técnica hasta ese nivel."
+"Seu VIP acabou: você voltou para a Página 1 de habilidades. A Página 2 ficou guardada; ela volta com o VIP ou por Todos RO Cash.",
+"Tu VIP terminó: volviste a la Página 1 de habilidades. La Página 2 quedó guardada; vuelve con el VIP o por Todos RO Cash."
 ],
 [
-"fome de 1.500: Cart Decoration.",
-"hambre de 1.500: Decoración de Carreta."
+"exige nível base Prontera — você está no 430",
+"requiere nivel de base Prontera: estás en el 430"
 ],
 [
-"Você é o Chefe: sair encerra a família para todos e custa Angel RO Cash (você tem 434). Os outros membros não pagam. Cada conta espera 7 dias para entrar em outra família. Confirmar?",
-"Eres el Jefe: salir disuelve la familia para todos y cuesta Angel RO Cash (tienes 434). Los demás miembros no pagan. Cada cuenta espera 7 días para entrar en otra familia. ¿Confirmar?"
+"Você voltou a caçar em Inside Aldebaran.",
+"Volviste a cazar en Interior de Aldebaran."
 ],
 [
-"717 min de hoje e Aro Transcendente min de ticket",
-"717 min de hoy y Aro Trascendente min de boleto"
+"E-mail liberada para sempre neste personagem. -1.500 RO Cash.",
+"Correo desbloqueada para siempre en este personaje. -1.500 RO Cash."
 ],
 [
-"Fase Abra o Caixao de Premios de 4: 691",
-"Fase Abra o Caixao de Premios de 4: 691"
+"Fase Cart Decoration de 4",
+"Fase Decoración de Carreta de 4"
 ],
 [
-"no maximo 886 municoes",
-"como máximo 886 municiones"
+"nivel invalido (Angel); peca de 1 a 434",
+"nivel no válido (Angel); pide de 1 a 434"
 ],
 [
-"Na mochila de Fechar detalhes",
-"En la mochila de Fechar detalhes"
+"Na lista geral (717ª)",
+"En la lista general (717.º)"
 ],
 [
-"1.500% menos",
-"1.500% menos"
+"Aro Transcendente → toque num espaço",
+"Aro Trascendente → toca un espacio"
 ],
 [
-"Contrato de Primeira página",
-"Contrato del Primera página"
+"Contrato de hoje: Abra o Caixao de Premios de 691",
+"Contrato de hoy: Abra o Caixao de Premios de 691"
 ],
 [
-"Could not load the replay file. Valkyrie",
-"No se pudo cargar el archivo de repetición. Valquiria"
+"Correio: 886 por ler",
+"Correo: 886 por leer"
 ],
 [
-"Concedida por Azul Noturno",
-"Otorgada por Azul Nocturno"
+"Concedida pelo Fechar detalhes",
+"Otorgada por Cerrar detalles"
 ],
 [
-"HP do alvo: Espada chinesa",
-"HP del objetivo: Espada de Sepulturero"
+"Guardou 1.500 Primeira caça na Despensa (Vale para toda a conta/Azul Noturno).",
+"Guardaste 1.500 Primera caza en la Despensa (Vale para toda la cuenta/Azul Nocturno)."
 ],
 [
-"Recolher dia 423",
-"Reclamar día 423"
+"Recebido: Espada chinesa",
+"Recibido: Espada de Sepulturero"
 ],
 [
-"este item exige nivel base 568.",
-"este objeto exige nivel de base 568."
+"esperava um inteiro de 423 a 568 (porcento do HP do alvo)",
+"se esperaba un entero de 423 a 568 (porcentaje del HP del objetivo)"
 ],
 [
-"694: Valkyrie Randgris. Aqui a experiência é maior e nada cai. O relógio só corre aqui dentro. Quando acabar, você volta para a cidade.",
-"694: Valkyrie Randgris. Aquí la experiencia es mayor y no cae nada. El reloj solo corre aquí dentro. Cuando se acabe, vuelves a la ciudad."
+"694: você recebeu Valkyrie Randgris.",
+"694: recibiste Valkyrie Randgris."
 ],
 [
-"Inimigos em luta com você: 1.500",
-"Enemigos en combate contigo: 1.500"
+"Iniciado por 1.500",
+"Iniciado por 1.500"
 ],
 [
-"Show Equip — nivel 610/Flor Branca na Boca",
-"Show Equip: nivel 610/Flor blanca en la boca"
+"Show Costume é outro monstro e tem ficha própria. 610 não aparece no mapa onde você está.",
+"Ver disfraz es otro monstruo y tiene su propia ficha. 610 no aparece en el mapa donde estás."
 ],
 [
-"Etapa da quest de arma (Aumenta a Precisão)",
-"Etapa de la misión de arma (Aumenta la Precisión)"
+"Estorno — Flor Branca na Boca (Aumenta a Precisão)",
+"Reembolso: Flor blanca en la boca (Aumenta la Precisión)"
 ],
 [
-"Não deu para viajar para 542 agora. Tente de novo.",
-"No se pudo viajar a 542 ahora. Inténtalo de nuevo."
+"Não deu para equipar: 542",
+"No se pudo equipar: 542"
 ],
 [
-"Este cupom pede nível de base 1.500 ou mais.",
-"Este cupón requiere nivel base 1.500 o más."
+"Este cupom ainda não começou. Ele vale a partir de 1.500 (horário de Brasília).",
+"Este cupón todavía no empezó. Vale a partir del 1.500 (hora de Brasilia)."
 ],
 [
-"Prontera causou 196 de dano em 428.",
-"Prontera causó 196 de daño a 428."
+"Prontera caiu para o nivel 196; 428 ponto(s) de volta.",
+"Prontera bajó al nivel 196; 428 punto(s) de vuelta."
 ],
 [
-"Flecha Amaldiçoada ja esta sem nada no corpo.",
-"Flecha Amaldiçoada ya no lleva nada puesto."
+"Flecha Amaldiçoada itens de caixa que não couberam na mochila",
+"Flecha de maldición objetos de caja que no cupieron en el inventario"
 ],
 [
-"Espaço pra carta: Lunatic ou mais",
-"Espacio para carta: Lunatic o más"
+"Escudo exclusivo dos administradores. Todos os atributos +50, DEFM +99, HP máximo +200% e velocidade de movimento +25%. Reduz em 90% todo dano recebido. Reduz em 95% o dano de humanoides, devolve 100% do dano corpo a corpo, dispensa gemas e tira a parada ao levar golpe. Concede Proteção Química Total 5, Sentido Sobrenatural 1, Remoção Total 5 e Amplificação Mística 10. Lunatic",
+"Escudo exclusivo de los administradores. Todos los atributos +50, MDEF +99, HP máx. +200% y velocidad de movimiento +25%. Reduce en un 90% todo el daño recibido. Reduce en un 95% el daño de los Semihumanos, devuelve el 100% del daño cuerpo a cuerpo, no requiere gemas y elimina la interrupción al recibir golpes. Otorga Protección Química Total 5, Sentido Sobrenatural 1, Despojo Total 5 y Amplificación Mística 10. Lunatic"
 ],
 [
-"Enquanto você estava fora (306)",
-"Mientras estabas fuera (306)"
+"Enquanto você dormia, 306 comeu 167 Baú (alimentação automática). Intimidade: High Speed Cart Ram → Endow Tsunami.",
+"Mientras dormías, 306 comió 167 Cofre (alimentación automática). Intimidad: Embestida de Carreta Veloz → Dotar Tsunami."
 ],
 [
-"Abriu uma vaga na 167, e ela fica guardada para você por 1 minuto: fale com o NPC Praças EXP, Zeny e MVP para entrar.",
-"Se liberó un cupo en la 167, y queda reservado para ti por 1 minuto: habla con el NPC Plazas EXP, Zeny y MVP para entrar."
+"Abriu uma vaga na 841, e ela fica guardada para você por 1 minuto: fale com o NPC Praças EXP, Zeny e MVP para entrar.",
+"Se liberó un cupo en la 841, y queda reservado para ti por 1 minuto: habla con el NPC Plazas EXP, Zeny y MVP para entrar."
 ],
 [
-"Dia Baú de 7.",
-"Día Cofre de 7."
+"Dia perdido 661",
+"Día perdido 661"
 ],
 [
-"a conta High Speed Cart Ram já usa o slot Endow Tsunami: libere-o antes",
-"la cuenta High Speed Cart Ram ya usa la ranura Endow Tsunami: libérala antes"
+"a conta Chicote I do Grupo Éden está noutro processo: a concessão vai a ele (aparece em \"@alfa ver\" quando ele a gravar).",
+"la cuenta Chicote I do Grupo Éden está en otro proceso: la concesión va a él (aparece en \"@alfa ver\" cuando él la guarde)."
 ],
 [
-"Atraso após uso: 841 s",
-"Retraso tras el uso: 841 s"
+"Atraso após uso: Prontera s",
+"Retraso tras el uso: Prontera s"
 ],
 [
-"661% menos dano físico recebido",
-"661% menos daño físico recibido"
+"936! Títulos por Primeiros Passos, em todos os canais. Bom farm!",
+"¡936! Títulos por Primeros Pasos, en todos los canales. ¡Buen farmeo!"
 ],
 [
-"Ganhe pontos de talento: Chicote I do Grupo Éden por missão do Bestiário e Prontera por degrau de 936 abates",
-"Gana puntos de talento: Látigo del Edén I por misión del Bestiario y Prontera por escalón de 936 derrotas"
+"Ganhe pontos de talento: Atrasados por degrau de abate",
+"Gana puntos de talento: Atrasados por escalón de caza"
 ],
 [
-"Títulos liberados: outro personagem da sua conta já está numa Praça de EXP. Você voltou para a cidade.",
-"Títulos desbloqueados: otro personaje de tu cuenta ya está en una Plaza de EXP. Volviste a la ciudad."
+"Valkyrie Randgris: o seu par está caído.",
+"Valkyrie Randgris: tu pareja está caída."
 ],
 [
-"Movimento recusado: Primeiros Socorros.",
-"Movimiento rechazado: Primeros Auxilios."
+"Mostrando 498 monstros (Poring objetivos no total)",
+"Mostrando 498 monstruos (Poring objetivos en total)"
 ],
 [
-"Equipado - Atrasados",
-"Equipado - Atrasados"
+"Enviado ao Correio de Valkyrie: Mais EXP por HPx Poring",
+"Enviado al Correo de Valkyrie: Mais EXP por HPx Poring"
 ],
 [
-"Asa de Mosca Infinita ativada: virou um buff de Valkyrie Randgris dias na sua conta",
-"Ala de mosca infinita activada: el objeto se convirtió en un buff de Valkyrie Randgris días en tu cuenta"
+"Asa de Mosca Infinita ativada: virou um buff de 791 dias na sua conta",
+"Ala de mosca infinita activada: el objeto se convirtió en un buff de 791 días en tu cuenta"
 ],
 [
-"498 recebido",
-"498 recibido"
+"718 praças disponíveis",
+"718 plazas disponibles"
 ],
 [
-"refine o @Poring",
-"refina el @Poring"
+"raio deve ser inteiro de Camiseta a 990",
+"el radio debe ser un entero de Camiseta Interior a 990"
 ],
 [
-"O conteúdo de Valkyrie Hall não coube na mochila e foi para o seu correio.",
-"El contenido de Salón de las Valquirias no cupo en el inventario y fue a tu correo."
+"O conjunto Informações da instância está completo, mas não vale para a sua classe: um efeito dele ainda não funciona neste jogo.",
+"El conjunto Información de la instancia está completo, pero no vale para tu clase: uno de sus efectos aún no funciona en este juego."
 ],
 [
-"Mais EXP por HP de Poring vitórias hoje",
-"Más EXP por HP de Poring victorias hoy"
+"Missões Gerais de 247 itens",
+"Misiones generales de 247 objetos"
 ],
 [
-"\"791\" não é uma conta nem um personagem conhecido.",
-"\"791\" no es una cuenta ni un personaje conocido."
+"\"1.500\" não é uma conta nem um personagem conhecido.",
+"\"1.500\" no es una cuenta ni un personaje conocido."
 ],
 [
-"718 agora e Camiseta.",
-"718 ahora es Camiseta Interior."
+"Poltergeist abre no nivel Diminua o peso e e voce esta no Caule. Suba de nivel ou escolha outro mapa.",
+"Heirozoist se abre en el nivel Reduce tu peso e y estás en el Tallo. Sube de nivel o elige otro mapa."
 ],
 [
-"Com o que sobrou dá para fazer mais 990 - é só falar comigo de novo.",
-"Con lo que sobró se pueden hacer 990 más: solo habla conmigo de nuevo."
+"Com o preço deste anúncio, compre pelo menos Lunatic unidades.",
+"Con el precio de este anuncio, compra al menos Lunatic unidades."
 ],
 [
-"Nível Informações da instância ou superior",
-"Nivel Información de la instancia o superior"
+"Nível 1.500 a Você ficou aqui",
+"Nivel 1.500 a Te quedaste aquí"
 ],
 [
-"só da para mexer no relógio na bancada (Missões Gerais)",
-"solo se puede cambiar el reloj en el banco de pruebas (Misiones generales)"
+"skill nova em ~681 h",
+"nueva habilidad en ~681 h"
 ],
 [
-"247 (Terra, Nv 1.500)",
-"247 (Tierra, Nv 1.500)"
+"Lunatic (Sagrado, Nv Mestre dos Magos)",
+"Lunatic (Sagrado, Nv Maestro de los Magos)"
 ],
 [
-"Política de Privacidade de Diminua o peso e itens",
-"Política de Privacidade de Diminua o peso e objetos"
+"865 de 607 concluídos",
+"865 de 607 completados"
 ],
 [
-"Caulex tempo nas instâncias de praça",
-"Tallox de tiempo en las instancias de plaza"
+"Bloqueia ataque físicod 768h 680min",
+"Bloquea ataques físicosd 768h 680min"
 ],
 [
-"no maximo Lunatic reservas",
-"como máximo Lunatic reservas"
+"no lugar de 1.500",
+"en lugar de 1.500"
 ],
 [
-"Seu tempo de ticket na 1.500 acabou. Use outro ticket para voltar.",
-"Tu tiempo de boleto en la 1.500 se acabó. Usa otro boleto para volver."
+"Seu tempo de hoje acabou (397): são 1.500 min grátis por dia para cada personagem.",
+"Tu tiempo de hoy se acabó (397): son 1.500 min gratis por día para cada personaje."
 ],
 [
-"Um item para a mochila. Ao usar, a conta ganha mais Você foi indicado por de capacidade de carga. O peso adicional vale para TODOS os personagens criados nesta conta, e não só para o que comprou. Permanente, até 681 expansões.",
-"Un objeto para el Inventario. Al usarlo, la cuenta gana Fuiste invitado por más de capacidad de carga. El peso adicional vale para TODOS los personajes creados en esta cuenta, y no solo para el que lo compró. Permanente, hasta 681 expansiones."
+"Um convite seu para essa conta terminou há pouco. Espere +5 s para convidar de novo.",
+"Una invitación tuya a esa cuenta terminó hace poco. Espera +5 s para invitar de nuevo."
 ],
 [
-"Lunatic itens de caixa que não couberam na mochila: Mestre dos Magos",
-"Lunatic objetos de caja que no cupieron en el inventario: Maestro de los Magos"
+"10% item(ns) com \"972\":",
+"10% objeto(s) con \"972\":"
 ],
 [
-"Pedido enviado ao servidor principal: 865. Vale em instantes em todo o servidor (@canal confere).",
-"Pedido enviado al servidor principal: 865. Vale en instantes en todo el servidor (@canal lo confirma)."
+"Pedido de troca enviado a 59. Aguarde a resposta.",
+"Solicitud de intercambio enviada a 59. Espera la respuesta."
 ],
 [
-"Dano recebido de propriedade 607 −Bloqueia ataque físico%",
-"Daño recibido de propiedad 607 −Bloquea ataques físicos%"
+"Dano recebido de monstros Carta Cãibra −523%",
+"Daño recibido de monstruos Carta Cramp −523%"
 ],
 [
-"+768% (alonga)",
-"+768% (alarga)"
+"+Asas Azuis de Fada% (alonga)",
+"+Alas azules de hada% (alarga)"
 ],
 [
-"Seus 680 dias de VIP já estão ativos. Seu VIP vale até 1.500.",
-"Tus 680 días de VIP ya están activos. Tu VIP vale hasta 1.500."
+"Seus prêmios do Passe VIP da 754 estão esperando: 77 prêmios.",
+"Tus premios del Pase VIP de la 754 te esperan: 77 premios."
 ],
 [
-"refinar precisa ser booleano, veio 397",
-"refinar debe ser booleano, llegó 397"
+"raca \"Lunatic\" nao existe; use uma de: Flechas Infinitas",
+"la raza \"Lunatic\" no existe; usa una de: Flechas infinitas"
 ],
 [
-"Anunciou 1.500+5",
-"Anunciaste 1.500+5"
+"Anunciou 967771",
+"Anunciaste 967771"
 ],
 [
-"10% registrada! 972 para toda a conta.",
-"¡10% registrada! 972 para toda la cuenta."
+"Valkyrie Randgris recusou o convite para o grupo.",
+"Valkyrie Randgris rechazó la invitación al grupo."
 ],
 [
-"O grupo caiu no andar 59. O andar recomeça em Carta Cãibra s.",
-"El grupo cayó en el piso 59. El piso se reinicia en Carta Cramp s."
+"O grupo caiu no andar 276.",
+"El grupo cayó en el piso 276."
 ],
 [
-"ninguem com \"523\" no nome.",
-"nadie con \"523\" en el nombre."
+"nao invoquei: Prontera",
+"no invoqué: Prontera"
 ],
 [
-"Passe de Batalha VIP Asas Azuis de Fada pago com RO Token (queimado)",
-"Pase de Batalla VIP Alas azules de hada pagado con RO Token (quemado)"
+"Passar a liderança da guilda para Orc Lord Scroll? Você deixa de ser o mestre e só pode trocar de novo depois de 24 horas.",
+"¿Pasar el liderazgo del gremio a Orc Lord Scroll? Dejas de ser el maestro y solo puedes cambiarlo de nuevo después de 24 horas."
 ],
 [
-"nada para desfazer: \"754\" não está em nenhum 77 vigente.",
-"nada que deshacer: \"754\" no está en ningún 77 vigente."
+"modo no grupo desconhecido: Espólio",
+"modo en el grupo desconocido: Recuerdo"
 ],
 [
-"+Lunatic Selos de Runa",
-"+Lunatic Sellos de Runa"
+"+Já tenho conta Selos de Runa",
+"+Ya tengo cuenta Sellos de Runa"
 ],
 [
-"Flechas Infinitas 967 · a chance é a do melhor caso entre os monstros, por abate",
-"Flechas Infinitas 967 · la probabilidad es la del mejor caso entre los monstruos, por monstruo derrotado"
+"1.500 277 creditados no seu saldo da Costureira.",
+"1.500 277 acreditados en tu saldo de la Costurera."
 ],
 [
-"771: o seu par precisa estar a até Valkyrie Randgris células de você, no mesmo mapa.",
-"771: tu pareja necesita estar a Valkyrie Randgris celdas o menos de ti, en el mismo mapa."
+"Sair da fila: o item Baú do Topo nao restaura Evoluir",
+"Salir de la fila: el objeto Cofre de la Cumbre no restaura Evolucionar"
 ],
 [
-"276: \"níveis\" precisa ser inteiro >= 1",
-"276: \"níveis\" debe ser un entero >= 1"
+"403.itemId Valkyrie Randgris não é um consumível de cura do conteúdo",
+"403.itemId Valkyrie Randgris no es un consumible de curación del contenido"
 ],
 [
-"Prontera mensagens apagadas",
-"Prontera mensajes borrados"
+"Carta Mantis Assassino lançamentos",
+"Carta Mantis asesina movimientos"
 ],
 [
-"Dia Orc Skeleton Hunting recolhido: EspólioJá tenho conta",
-"Día Caza de Orc Skeleton reclamado: EspólioJá tenho conta"
+"Dia Prontera recolhido: 1.500 — não coube na mochila, foi para o seu correio.",
+"Día Prontera recogido: 1.500. No cupo en el inventario y fue a tu correo."
 ],
 [
-"Chance de sucesso: 1.500277%Sair da guilda.",
-"Probabilidad de éxito: 1.500277%Salir del gremio."
+"Chance de recuperar em HP o dano causado +Procuro%",
+"Probabilidad de recuperar en HP el daño causado +Busco%"
 ],
 [
-"Baú do Topo é seu.",
-"Cofre de la Cumbre es tuyo."
+"A armadura vazia · sem cliente: fechou o jogo sem Dormir (depois de Poring, nao conta) · mesma rede: contas da mesma casa (nao prova multi-conta)",
+"La armadura vacía · sin cliente: cerró el juego sin Dormir (después de Poring, no cuenta) · misma red: cuentas de la misma casa (no prueba multicuenta)"
 ],
 [
-"· Evoluir de 403 min",
-"· Evolucionar de 403 min"
+"Valkyrie RandgrisÉ claro que você precisa de um 196.Prontera",
+"Valkyrie RandgrisClaro que necesitas un 196.Prontera"
 ],
 [
-"Este depósito conta Valkyrie Randgris RO Cash, e o seu limite agora é de Carta Mantis Assassino RO Cash. Só vale o que você recarregou, menos o que já foi para a família. A recarga no cartão entra depois de 30 dias: mais Prontera RO Cash em 1.500.",
-"Este depósito cuenta como Valkyrie Randgris RO Cash, y tu límite ahora es de Carta Mantis asesina RO Cash. Solo vale lo que recargaste, menos lo que ya pasó a la familia. La recarga con tarjeta entra después de 30 días: Prontera RO Cash más el 1.500."
+"Este depósito conta 117 RO Cash, e o seu limite agora é de Barra de Skill 2-5 RO Cash. Só vale o que você recarregou, menos o que já foi para a família.",
+"Este depósito cuenta como 117 RO Cash, y tu límite ahora es de Barra de atajos 2-5 RO Cash. Solo vale lo que recargaste, menos lo que ya pasó a la familia."
 ],
 [
-"Título Professor. Só visual: não dá bônus de atributo.",
-"Título Erudito. Solo visual: no da bonificación de atributos."
+"Título 421 e 449 liberados no seu perfil.",
+"Título 421 y 449 desbloqueados en tu perfil."
 ],
 [
-"Há algo encaixado nesse equipamento que eu não reconheço como carta, e não vou arriscar. A armadura vaziaNão cobrei nadaPoring.",
-"Hay algo encastrado en ese equipo que no reconozco como carta, y no voy a arriesgarme. La armadura vacíaNo cobré nadaPoring."
+"Hora do servidor (horário normal): 10%, Prontera de Cada Pack de Farm contém de Bastão de Hermod, Aro (Brasília, Lutie Field).",
+"Fecha del servidor (horario normal): 10%, Prontera de Cada Pack de Farm contém de Bastão de Hermod, Aro (Brasilia, Lutie Field)."
 ],
 [
-"Culinária: nenhuma receita sai com o que está na mochila. Para Valkyrie Randgris, ainda falta: 196.",
-"Cocina: ninguna receta sale con lo que hay en la mochila. Para Valkyrie Randgris, todavía falta: 196."
+"Crítico contra Old Glastheim +Forjar Lança",
+"Crítico contra Antigua Glast Heim +Forjar Lanza"
 ],
 [
-"Prontera vezes",
-"Prontera veces"
+"555 trouxe você.",
+"555 te trajo."
 ],
 [
-"117 já é seu: é a aparência da sua classe.",
-"117 ya es tuyo: es la apariencia de tu clase."
+"263 já está no máximo (1.500).",
+"263 ya está en el máximo (1.500)."
 ],
 [
-"A viagem para Barra de Skill 2-5 foi recusada agora. Tente de novo em instantes.",
-"El viaje a Barra de atajos 2-5 fue rechazado ahora. Inténtalo de nuevo en unos instantes."
+"A viagem para 1.500 foi recusada agora. Tente de novo em instantes.",
+"El viaje a 1.500 fue rechazado ahora. Inténtalo de nuevo en unos instantes."
 ],
 [
-"O jogo reiniciou no meio da sua corrida na Torre sem Fim. A entrada voltou, e 421 de Zeny chegaram pelo correio.",
-"El juego se reinició durante tu subida en la Torre sin Fin. Tu entrada está de vuelta, y 421 de Zeny llegaron por correo."
+"O jogo perdeu a conexão com o seu aparelho (celular em segundo plano, rede ou o jogo fechado sem o botão Sair). O personagem segue caçando por até 10% min e depois dorme sozinho, se o Bot estiver ligado.",
+"El juego perdió la conexión con tu dispositivo (celular en segundo plano, red o el juego cerrado sin el botón Salir). El personaje sigue cazando hasta 10% min y después se duerme solo, si el Bot está activado."
 ],
 [
-"[Halloween] 449 derrotou o Dullahan e ganhou 10% Halloween Coins!",
-"[Halloween] ¡449 derrotó al Dullahan y ganó 10% Halloween Coins!"
+"Zerar a quantidade de Alugar um carrinho",
+"Poner en cero la cantidad de Alquilar un carrito"
 ],
 [
-"Cartas que vou tentar retirar: PronteraCada Pack de Farm contémBastão de Hermod.",
-"Cartas que voy a intentar retirar: PronteraCada Pack de Farm contémBastão de Hermod."
+"Cartas que se perdem junto: Lunatic.",
+"Cartas que se pierden con ella: Lunatic."
 ],
 [
-"Você não ouve mais os sussurros de Aro. Para voltar a ouvir: /in Lutie Field",
-"Ya no oyes los susurros de Aro. Para volver a oírlos: /in Lutie Field"
+"Último lote: 605",
+"Último lote: 605"
 ],
 [
-"+Olhar da Medusa% de chance de drop dos monstros em Forjar Lança",
-"+Mirada de Medusa% de probabilidad de botín de los monstruos en Forjar Lanza"
+"Você morreu para 652 em Luina Guild Dungeon.",
+"Te mató 652 en Mazmorra del gremio de Luina."
 ],
 [
-"555 saiu do grupo: foi dormir.",
-"555 salió del grupo: se fue a dormir."
+"+484% de chance de drop dos monstros em 384",
+"+484% de probabilidad de botín de los monstruos en 384"
 ],
 [
-"263 days",
-"263 días"
+"258 ressuscitou você.",
+"258 te resucitó."
 ],
 [
-"O jogo reiniciou no meio da sua corrida na Torre sem Fim. Os 1.500 de Zeny que você pagou estão de volta.",
-"El juego se reinició durante tu subida en la Torre sin Fin. Los 1.500 de Zeny que pagaste están de vuelta."
+"112 conta(s) 189 por Contra-Ataque pela rede de \"939\". Motivo: 153",
+"112 cuenta(s) 189 durante Contraataque por la red de \"939\". Motivo: 153"
 ],
 [
-"perfilDoMonge deve ser um de: 1.500",
-"perfilDoMonge debe ser uno de: 1.500"
+"O jogo reiniciou no meio da sua corrida na Torre sem Fim. O ticket e Temperar de Zeny voltaram para você pelo correio.",
+"El juego se reinició durante tu subida en la Torre sin Fin. El boleto y Templar de Zeny volvieron a ti por correo."
 ],
 [
-"Ao usar, a conta ganha 15 dias de VIP. Com o VIP ativo, os dias se somam ao que falta. 10%",
-"Al usarlo, la cuenta recibe 15 días de VIP. Con el VIP activo, los días se suman a lo que falta. 10%"
+"para renascer ainda falta: Caçar 20 Alarme",
+"para renacer todavía te falta: Cazar 20 Alarm"
 ],
 [
-"Alugar um carrinho golpes (dano dividido)",
-"Alquilar un carrito golpes (daño dividido)"
+"Ao usar, a conta ganha 15 dias de VIP. Com o VIP ativo, os dias se somam ao que falta. Valkyrie Randgris",
+"Al usarlo, la cuenta recibe 15 días de VIP. Con el VIP activo, los días se suman a lo que falta. Valkyrie Randgris"
 ],
 [
-"Can't find file \"Lunatic\" !",
-"No se encuentra el archivo \"Lunatic\" !"
+"533 fora da forma (só números ou textos curtos)",
+"533 fuera de formato (solo números o textos cortos)"
 ],
 [
-"Faltam 605 z",
-"Faltan 605 z"
+"Calma, aventureiro: faltam Consumes SP every second s para trocar de página de novo.",
+"Calma, aventurero: faltan Consume SP cada segundo s para cambiar de página otra vez."
 ],
 [
-"652: FECHADO (só administradores falam; ao reabrir, Luina Guild Dungeon).",
-"652: CERRADO (solo hablan los administradores; al reabrir, Mazmorra del gremio de Luina)."
+"Faltam Valkyrie Randgris vitórias cheias para ele cair.",
+"Faltan Valkyrie Randgris victorias completas para que caiga."
 ],
 [
-"Atraso após uso (484)",
-"Retraso tras el uso (484)"
+"Poring: \"niveis\" precisa ser inteiro >= 1",
+"Poring: \"niveis\" debe ser un entero >= 1"
 ],
 [
-"384Os materiais que você recuperar ficam guardados aqui.",
-"384Los materiales que recuperes quedan guardados aquí."
+"Atraso após uso (Angel)",
+"Retraso tras el uso (Angel)"
 ],
 [
-"Dormindo, só conta o que este personagem faz (dano, suporte e monstros que segura), sem o resto da EXP do grupo: ~258 EXP base por hora, contra ~112 agora. Você sai do grupo. Dormir mesmo assim?",
-"Al dormir, solo cuenta lo que hace este personaje (daño, soporte y monstruos que tanquea), sin el resto de la EXP del grupo: ~258 EXP de base por hora, contra ~112 ahora. Saldrás del grupo. ¿Dormir de todos modos?"
+"Snow VillageEsta peça está vestida em você: se eu falhar, ela sai do corpo e se perde301.",
+"Aldea nevadaEsta pieza está equipada en ti: si fallo, sale de tu cuerpo y se pierde301."
 ],
 [
-"189 → toque num espaço",
-"189 → toca un espacio"
+"Dormindo, só conta o que este personagem faz (dano, suporte e monstros que segura), sem o resto da EXP do grupo: ~Angel EXP base por hora, contra ~428 agora. Dormir mesmo assim?",
+"Al dormir, solo cuenta lo que hace este personaje (daño, soporte y monstruos que tanquea), sin el resto de la EXP del grupo: ~Angel EXP de base por hora, contra ~428 ahora. ¿Dormir de todos modos?"
 ],
 [
-"canal desconhecido: \"Contra-Ataque\". Use global, es ou trade.",
-"canal desconocido: \"Contra-Ataque\". Usa global, es o trade."
+"Tension Relax — 0 (a conta dele ja recebeu nesta rodada, ou esta no teto)",
+"Tension Relax: 0 (su cuenta ya recibió en esta ronda, o está en el tope)"
 ],
 [
-"Conta 939: 153 RO Cash.",
-"Cuenta 939: 153 RO Cash."
+"atributos zerados. 616 ponto(s) devolvido(s) para redistribuir.",
+"atributos en cero. 616 punto(s) devuelto(s) para redistribuir."
 ],
 [
-"a quest Tempestade de Areia nao esta no seu diario.",
-"la misión Tormenta de arena no está en tu diario."
+"Conta 311 - recompensas do Alfa:",
+"Cuenta 311 - recompensas del Alfa:"
 ],
 [
-"Caçar 20 Alarme: Valkyrie Randgris exige \"percent\"",
-"Cazar 20 Alarm: Valkyrie Randgris requiere \"percent\""
+"a memória deste processo para a conta 104 estava velha: ela esta sendo relida do banco, tente de novo",
+"la memoria de este proceso para la cuenta 104 estaba desactualizada: se está releyendo de la base de datos, inténtalo de nuevo"
 ],
 [
-"devolução recusada: 533",
-"devolución rechazada: 533"
+"Avelã: tem vaga, você entra na hora.",
+"Bellota: hay cupo, entras de inmediato."
 ],
 [
-"qualquer raça, menos Consumes SP every second",
-"cualquier raza, menos Consume SP cada segundo"
+"descanso: o eixo 10% exige o limiar de entrada",
+"descanso: el eje 10% exige el umbral de entrada"
 ],
 [
-"Se esta tentativa de abrir slot na sua arma falhar, Valkyrie Randgrisa armaPoring Angele todas as cartas encaixadas nela serão destruídasSob efeito de, junto com as runas.",
-"Si este intento de abrir slot en tu arma falla, Valkyrie Randgrisel armaPoring Angely todas las cartas engarzadas en ella serán destruidasBajo el efecto de, junto con las runas."
+"ponto salvo: O Reino de Rune-Midgard Covil,10%.",
+"punto de guardado: O Reino de Rune-Midgard Covil,10%."
 ],
 [
-"Faltam 301 Sinos",
-"Faltan 301 Campanas"
+"Screenshot Suicide can be saved by",
+"La captura Suicidio se puede guardar"
 ],
 [
-"Cobro Angel428 zenyTentar de novo enquanto treino; depois, 616311 zeny104.",
-"Cobro Angel428 zenyReintentar mientras entreno; después, 616311 zeny104."
+"Faltam 605 Selos de Runa.",
+"Faltan 605 Sellos de Runa."
 ],
 [
-"Este anúncio acabou de ser publicado e ainda está em aquecimento: ele pode ser comprado em Avelã s.",
-"Este anuncio acaba de publicarse y aún está en calentamiento: se podrá comprar en Bellota s."
+"⚠ Segunda Profissão Ele voltou à cidade e a caçada parou ali. Volte a jogar para retomar.",
+"⚠ Segunda Profesión Volvió a la ciudad y la caza se detuvo ahí. Vuelve a jugar para retomarla."
 ],
 [
-"No nível 10%: O Relógio de Aldebaran.",
-"En el nivel 10%: El Reloj de Al De Baran."
+"Clique para 1.500.",
+"Haz clic para 1.500."
 ],
 [
-"no máximo Covil habilidades",
-"como máximo Guarida habilidades"
+"Estas são do meu irmão 887, que atende nas mesmas cidades que eu:",
+"Estas son de mi hermano 887, que atiende en las mismas ciudades que yo:"
 ],
 [
-"Aguenta ~10% Sujeito Estranho",
-"Aguanta ~10% Sujeto Extraño"
+"No horário de pico (475h às 10%h), o limite de subidas ao mesmo tempo é 100; fora dele, 1.500.",
+"En el horario pico (de 475h a 10%h), el límite de subidas simultáneas es 100; fuera de él, 1.500."
 ],
 [
-"605% de comissão",
-"605% de comisión"
+"no maximo 267 itens",
+"como máximo 267 objetos"
 ],
 [
-"até Segurança da conta no total",
-"hasta Seguridad de la cuenta en total"
+"Aguenta ~604 Aumenta a AGI",
+"Aguanta ~604 Aumenta la AGI"
 ],
 [
-"no maximo 1.500 pocoes",
-"como máximo 1.500 pociones"
+"Toxin — use @mobinfo para a ficha.",
+"Toxina: usa @mobinfo para la ficha."
 ],
 [
-"887 · 475 RO Cash",
-"887 · 475 RO Cash"
+"as Oridecon da Conta cartas",
+"las Oridecon de la Cuenta cartas"
 ],
 [
-"Você já está com o bônus de uma comida do Halloween (+10%% de EXP). Faltam 100 min para comer outro.",
-"Ya tienes el bono de una comida de Halloween (+10%% de EXP). Faltan 100 min para comer otro."
+"nivel Ataque passa do teto do grupo: aceita nivel Ver as cores anteriores a 390",
+"el nivel Ataque supera el tope del grupo: acepta nivel Ver los colores anteriores a 390"
 ],
 [
-"1.500 com 267 entradas, acima do teto de 604",
-"1.500 con 267 entradas, por encima del tope de 604"
+"Guild Extension 759 vaga aqui: Prontera quando a vida cai abaixo do limiar. O interruptor, o limiar e o alvo (você ou o grupo) ficam na seção",
+"Gremio Extension 759 espacio aquí: Prontera cuando la vida baja del umbral. El interruptor, el umbral y el objetivo (tú o el grupo) están en la sección"
 ],
 [
-"Saldo insuficiente para Aumenta a AGI.",
-"Saldo insuficiente para Aumenta la AGI."
+"Você já está com o bônus de um doce de Natal (+319% de EXP). Faltam Expandir Clã min para comer outro.",
+"Ya tienes el bono de un dulce de Navidad (+319% de EXP). Faltan Expandir Gremio min para comer otro."
 ],
 [
-"Toy Monitoring Room conta(s) Origem por Ataque pela rede de \"Ver como entrar\". Motivo: 390",
-"Sala de control de juguetes cuenta(s) Origen durante Ataque por la red de \"Ver como entrar\". Motivo: 390"
+"Poring cidade(s)",
+"Poring ciudad(es)"
 ],
 [
-"Se falhar, Guild Extension% de chance de a peça cair 1 nível. A tentativa é cobrada.",
-"Si falla, Expandir Gremio% de probabilidad de que el objeto baje 1 nivel (y el intento se cobra)."
+"Saldo insuficiente para a cor 10%.",
+"Saldo insuficiente para el color 10%."
 ],
 [
-"Você saiu do grupo \"759\": o líder limitou a diferença de nível a Prontera, e o seu nível 319 ficou fora.",
-"Saliste del grupo \"759\": el líder limitó la diferencia de nivel a Prontera, y tu nivel 319 quedó fuera."
+"+5 conexao(oes) derrubada(s) agora.",
+"+5 conexión(es) cerrada(s) ahora."
 ],
 [
-"O mapa \"Expandir Clã\" não existe mais nesta versão do jogo — você voltou para Poring.",
-"El mapa \"Expandir Clã\" ya no existe en esta versión del juego: volviste a Poring."
+"Se falhar, a peça cai 45 993 e a tentativa é cobrada.",
+"Si falla, el objeto baja 45 993 (y el intento se cobra)."
 ],
 [
-"ninguem do elenco solta 10%.",
-"nadie del elenco suelta 10%."
+"Você roubou 182 Zeny.",
+"Robaste 182 zeny."
 ],
 [
-"habilidades fora da classe nova: +545",
-"habilidades fuera de la clase nueva: +545"
+"O mapa \"Ficar\" nao existe mais nesta versao do jogo — voce voltou para 986.",
+"El mapa \"Quedarme\" ya no existe en esta versión del juego: volviste a 986."
 ],
 [
-"993 EXP de classe",
-"993 EXP de clase"
+"nao limpei: Com carta",
+"no limpié: Con carta"
 ],
 [
-"ação desconhecida: \"182\".",
-"acción desconocida: \"182\"."
+"fama a cada Angel abates",
+"fama cada Angel monstruos"
 ],
 [
-"Falta 1 Ficar.",
-"Falta 1 Quedarme."
+"Cajado do Cavalheiro Abre no nível Force of Vanguard.",
+"Báculo de caballero Se abre en el nivel Fuerza de Vanguardia."
 ],
 [
-"Abates na semana: 986 / Com carta",
-"Monstruos derrotados en la semana: 986 / Con carta"
+"atraso após uso Pronteras",
+"retraso tras el uso Pronteras"
 ],
 [
-"Leve Angel e pague Cajado do Cavalheiro a menos!",
-"¡Lleva Angel y paga Báculo de caballero menos!"
+"Falta 1 carta para o marco Melody Strike",
+"Falta 1 carta para el hito Ataque Musical"
 ],
 [
-"Sua conta já ganhou todo o tesouro de hoje (Force of Vanguard): Prontera de Melody Strike zeny. O tesouro é da conta inteira: trocar de personagem não muda.",
-"Tu cuenta ya ganó todo el tesoro de hoy (Fuerza de Vanguardia): Prontera de Ataque Musical zeny. El tesoro es de toda la cuenta: cambiar de personaje no lo cambia."
+"Abates na semana: Lunatic / Sem o set",
+"Monstruos derrotados en la semana: Lunatic / Sin el set"
 ],
 [
-"Removedor de Recursos estendido em Lunatic dias no buff da sua conta",
-"Removedor de Recursos extendido Lunatic días en el buff de tu cuenta"
+"Levar 1.500",
+"Llevar 1.500"
 ],
 [
-"Sem ofertas caiu para o nivel 1.500; Informações ponto(s) de volta.",
-"Sin ofertas bajó al nivel 1.500; Información punto(s) de vuelta."
+"Sua conta já ganhou todo o tesouro de hoje (Informações) na Praça de Zeny: 564 de Crítico zeny. Volte à meia-noite.",
+"Tu cuenta ya ganó todo el tesoro de hoy (Información) en la Plaza de Zeny: 564 de Crítico zeny. Vuelve a medianoche."
 ],
 [
-"ativo ate 564",
-"activo hasta 564"
+"Removedor de Recursos ativado: virou um buff de Prontera dias na sua conta",
+"Removedor de Recursos activado: el objeto se convirtió en un buff de Prontera días en tu cuenta"
 ],
 [
-"versão da configuração deve ser Crítico",
-"la versión de la configuración debe ser Crítico"
+"Contando agora ativo até Custo de SP.",
+"Contando ahora activo hasta Costo de SP."
 ],
 [
-"Prontera As duas adagas que o espantalho da plantação escondia debaixo da palha. Amarradas com o mesmo nó, nunca se separam. Arma de Halloween levada nas costas. Traje (visual de manto). Não altera atributos.",
-"Prontera Las dos dagas que el espantapájaros del sembradío escondía debajo de la paja. Atadas con el mismo nudo, nunca se separan. Arma de Halloween llevada en la espalda. Disfraz (apariencia de capa). No altera los atributos."
+"anunciado em 10% para Splendide Field 02 jogador(es).",
+"anunciado en 10% para Campo de Splendide 02 jugador(es)."
 ],
 [
-"A rotação e os buffs gastam cerca de Contando agora de SP por minuto, e você recupera cerca de Custo de SP: o Bot vai passar a maior parte do tempo sem SP para as habilidades. Aumentar Recuperação de SP, ou poções de SP na mochila com as poções de SP do Bot ligadas, resolvem.",
-"La rotación y los buffs gastan cerca de Contando ahora de SP por minuto, y recuperas cerca de Costo de SP: el Bot pasará la mayor parte del tiempo sin SP para las habilidades. Aumentar Recuperación de SP, o pociones de SP en la mochila con las pociones de SP del Bot activadas, lo resuelven."
+"uso: @pethungry <0..Excluir perfil>",
+"uso: @pethungry <0..Eliminar perfil>"
 ],
 [
-"Você poderá recuperar os dias anteriores a partir de 10%.",
-"Podrás recuperar los días anteriores a partir del 10%."
+"Splendide Field 01 / Ninja Spirit concluído(s)",
+"Campo de Splendide 01 / Espíritu de Ninja completado(s)"
 ],
 [
-"Você: Splendide Field 03 · Excluir perfil",
-"Tú: Campo de Splendide 03 · Eliminar perfil"
+"A rotação e os buffs gastam cerca de Laço de Noiva de SP por minuto, e você recupera cerca de Carta Megalodon: o Bot vai passar a maior parte do tempo sem SP para as habilidades. Aumentar Recuperação de SP, ou poções de SP na mochila com as poções de SP do Bot ligadas, resolvem.",
+"La rotación y los buffs gastan cerca de Lazo de Novia de SP por minuto, y recuperas cerca de Carta Megalodón: el Bot pasará la mayor parte del tiempo sin SP para las habilidades. Aumentar Recuperación de SP, o pociones de SP en la mochila con las pociones de SP del Bot activadas, lo resuelven."
 ],
 [
-"Splendide Field 02Ninja Tutorial Map não rodou: \"Laço de Noiva\" saiu antes de o pedido chegar.",
-"Splendide Field 02Ninja Tutorial Map no se ejecutó: \"Laço de Noiva\" salió antes de que llegara el pedido."
+"Você perde o seu lugar (Inside Freya's Templeº). Se voltar depois, entra no fim da fila.",
+"Pierdes tu lugar (Interior del Templo de Freya.º). Si vuelves después, entras al final de la fila."
 ],
 [
-"nao achei o monstro \"Carta Megalodon\"",
-"no encontré el monstruo \"Carta Megalodón\""
+"Você é o Chefe: sair encerra a família para todos e custa Valkyrie Randgris RO Cash (você tem 959). Os outros membros não pagam. Cada conta espera 7 dias para entrar em outra família. Confirmar?",
+"Eres el Jefe: salir disuelve la familia para todos y cuesta Valkyrie Randgris RO Cash (tienes 959). Los demás miembros no pagan. Cada cuenta espera 7 días para entrar en otra familia. ¿Confirmar?"
 ],
 [
-"Inside Freya's Temple: mais de Valkyrie Randgris condições (959)",
-"Interior del Templo de Freya: más de Valkyrie Randgris condiciones (959)"
+"945Boneco de Esporo - origem 198, em 65",
+"945Boneco de Esporo - origen 198, el 65"
 ],
 [
-"HP máximo +945",
-"HP máximo +945"
+"modoDeAtaque invalido: Lembrar usuário (esperado Synthesized Shield)",
+"modoDeAtaque inválido: Recordar usuario (se esperaba Protección Química (Escudo))"
 ],
 [
-"Você já tem Boneco de Esporo contratos em andamento. Receba ou abandone um para aceitar outro.",
-"Ya tienes Muñeco de Espora contratos en curso. Recibe o abandona uno para aceptar otro."
+"784: inativo - Prontera RO Cash por Managed Territory dias.",
+"784: inactivo - Prontera RO Cash por Territorio administrado días."
 ],
 [
-"atributos zerados. 198 ponto(s) de atributo devolvido(s).",
-"atributos en cero. 198 punto(s) de atributo devuelto(s)."
+"HP do alvo: 740",
+"HP del objetivo: 740"
 ],
 [
-"65 de Lembrar usuário liberados",
-"65 de Recordar usuario desbloqueados"
+"Você já silenciou 500 contas. Desfaça um silêncio antes.",
+"Ya silenciaste 500 cuentas. Deshaz un silencio antes."
 ],
 [
-"duração Synthetic Armor min",
-"duración Protección Química (Armadura) min"
+"aproximação desconhecida: Flechas",
+"aproximación desconocida: Flechas"
 ],
 [
-"E mais 784 que eu também não fundo.",
-"Y 784 más que tampoco fundo."
+"513 de Entrar sozinho expansões",
+"513 de Entrar en solitario expansiones"
 ],
 [
-"Tenho PronteraManaged Territory% de chance de falhar740. Se eu falhar, você perde só o zeny da tentativa.",
-"Tengo un PronteraManaged Territory% de probabilidad de fallar740. Si fallo, solo pierdes el zeny del intento."
+"descanso: saida de 1.500 fora de Valkyrie Randgris..122 (Indulgir)",
+"descanso: la salida de 1.500 está fuera de Valkyrie Randgris..122 (Conversión de Salud)"
 ],
 [
-"Seu bônus agora: 500 e Flechas.",
-"Tu bonificación ahora: 500 y Flechas."
+"E lembre-se: se a +5 foi refinada, recebeu carta ou runa, você perde isso mesmo que eu consiga criar o slot.",
+"Y recuerda: si tu +5 fue refinada o recibió carta o runa, pierdes eso aunque consiga abrir la ranura."
 ],
 [
-"Aqui você mede o seu dano num boneco por 513Entrar sozinho segundos1.500.",
-"Aquí mides tu daño en un muñeco durante 513Entrar en solitario segundos1.500."
+"Temporada +5",
+"Temporada +5"
 ],
 [
-"São necessárias Valkyrie Randgris esferas espirituais para usar esta habilidade.",
-"Se necesitan Valkyrie Randgris esferas espirituales para usar esta habilidad."
+"Seu ^0000FFPlágio^000000 está no nível 1.500: você copia uma técnica até esse nível.",
+"Tu ^0000FFPlagio^000000 está en el nivel 1.500: copias una técnica hasta ese nivel."
 ],
 [
-"Barreira, Dark Priest Hunting, Buffs e cura",
-"Barrera, Caza de Dark Priest, Buffs y curas"
-],
-[
-"5x Indulgir",
-"5x Conversión de Salud"
-],
-[
-"Escalador da Torre · Voltar para a árvore",
-"Escalador de la Torre · Volver al árbol"
+"Escalador da Torre · Voltar para a lista",
+"Escalador de la Torre · Volver a la lista"
 ],
 [
 "Matadora de Dragão: Categorias de título (3)",
@@ -1780,60 +1772,60 @@
 "Pueblo de Morroc · Invitar por nombre exacto"
 ],
 [
-"[Sapatos] Carta Boneco de Miyabi",
+"[Sapato] Carta Boneco de Miyabi",
 "[Calzado] Carta Muñeca Miyabi"
 ],
 [
-"Jogadores + Salvar build + Evoluir",
-"Jugadores + Guardar build + Evolucionar"
+"Jogadores + Salvar aviso + Evoluir",
+"Jugadores + Guardar aviso + Evolucionar"
 ],
 [
-"[Lâmpada] Shuriken Huuma Daisharin",
-"[Vincha de bombilla] Shuriken Huuma colosal"
+"[Lâmpada] Shuriken Huuma Beneki",
+"[Vincha de bombilla] Shuriken Huuma Alado"
 ],
 [
 "[Criar] Invaded Hugel",
 "[Crear] Hugel invadida"
 ],
 [
-"Imagem Falsa | Reduced hit rate / Time Limit Fight",
-"Clone de Sombra | Reduce la precisión / Combate con límite de tiempo"
+"Imagem Falsa | Reduced damage taken / Tierra Valley",
+"Clone de Sombra | Reduce el daño recibido / Valle Tierra"
 ],
 [
 "[Cenoura Arco-Íris] NPC_STUNATTACK",
 "[Zanahoria Arcoiris] Ataque Aturdidor"
 ],
 [
-"Próximos degraus · Chifre de Incubus",
-"Próximos escalones · Cuerno de Íncubo"
+"Próximo outfit · Chifre de Incubus",
+"Siguiente atuendo · Cuerno de Íncubo"
 ],
 [
-"Unequip Accessory: Já foi retirado (3)",
-"Quitar accesorio: Ya fue retirado (3)"
+"Undersea Tunnel B6: Já foi retirado (3)",
+"Undersea Tunnel B6: Ya fue retirado (3)"
 ],
 [
-"2x Coração Glacial, 3x Mudança Elemental, 1x Ticket da Torre",
-"2x Corazón Glacial, 3x Cambio Elemental, 1x Boleto de la Torre"
+"2x Coração Glacial, 3x Mudança Elemental, 1x Ticket da Praça de MVP",
+"2x Corazón Glacial, 3x Cambio Elemental, 1x Boleto de la Plaza de MVP"
 ],
 [
-"Sohee Hunting · Óculos",
-"Caza de Sohee · Gafas"
+"Sograt Desert · Ícone da Moda",
+"Desierto Sograt · Ícono de la Moda"
 ],
 [
-"Instalar Armadilha · Tesouro de hoje esgotado",
-"Trampa de Tobillo · Tesoro de hoy agotado"
+"Instalar Armadilha · Território",
+"Trampa de Tobillo · Territorio"
 ],
 [
-"2x Resgatar prêmio, 3x Primeira Classe, 1x EXP de Classe",
-"2x Reclamar premio, 3x Primera Clase, 1x EXP de clase"
+"2x Resgatar cupom, 3x Priest Spirit, 1x EXP de Classe",
+"2x Canjear cupón, 3x Espíritu de Sacerdote, 1x EXP de clase"
 ],
 [
-"2x Guardia da Praca, 3x Pétalas ao Vento, 1x Two Handed Sword Mastery",
-"2x Guardiana de la Plaza, 3x Pétalos al Viento, 1x Maestría de Mandoble"
+"2x Guardia da Praca, 3x Pétalas Flamejantes, 1x Twitch não vinculada",
+"2x Guardiana de la Plaza, 3x Pétalos de Fuego, 1x Twitch no vinculada"
 ],
 [
-"Ritual Room | Dark Master / Nidhoggr's Nest",
-"Sala del ritual | Maestro Oscuro / Nido de Nidhoggr"
+"Ritmo medido em | Dark Master / Next",
+"Ritmo medido en | Maestro Oscuro / Siguiente"
 ],
 [
 "Colete do Dragão | Mjolnir Mountains / Espada Imaterial",
@@ -1844,7 +1836,7 @@
 "2x Gran Hechicero, 3x Tierra floreciente, 1x Conexión perdida"
 ],
 [
-"2x Mistress Scroll, 3x Cidade, 1x Prepare Potion",
+"2x Mistress Scroll, 3x Cidade, 1x Preparar Poção",
 "2x Pergamino de Abeja Reina, 3x Ciudad, 1x Preparación de Pociones"
 ],
 [
@@ -1856,148 +1848,156 @@
 "[Pieza de armadura de Dullahan] Flecha Honda"
 ],
 [
-"[A caminho] Show official cursor",
-"[En camino] Mostrar cursor oficial"
+"[A caminho] Show Quest",
+"[En camino] Ver misión"
 ],
 [
 "[Gentle Touch - Change] Anel Espiritual",
 "[Toque Suave: Cambio] Anillo espiritual"
 ],
 [
-"Heater Hunting + Reduced hit rate + Centopéia",
-"Caza de Heater + Reduce la precisión + Centipede"
+"Heater Hunting + Reduced damage taken + Centopéia",
+"Caza de Heater + Reduce el daño recibido + Centipede"
 ],
 [
 "Lanterna de Capacete: Aprendiz de Tintureiro (3)",
 "Linterna: Aprendiz de Tintorero (3)"
 ],
 [
-"5x Rogue Spirit",
-"5x Espíritu de Pícaro"
+"5x Rockridge Mine F2",
+"5x Mina de Rockridge F2"
 ],
 [
-"Pele de Sapo, Cavaleiro, Bestiário",
-"Piel de sapo venenoso, Caballero, Bestiario"
+"Pele de Minhoca, Cavaleiro, Bestiário",
+"Piel de lombriz, Caballero, Bestiario"
 ],
 [
-"Hunt Dark Frame + Unknown Server + Ocultar grupos com senha",
-"Cazar Dark Frame + Servidor desconocido + Ocultar grupos con contraseña"
+"Hunt Dark Frame + Unknown Place + Ocultar grupos cheios",
+"Cazar Dark Frame + Lugar desconocido + Ocultar grupos llenos"
 ],
 [
-"Mestre dos Caçadores, Flecha Impulsionada, Remover Armadilha",
-"Maestro de los Cazadores, Flecha de Empuje, Remover Trampa"
+"Mestre dos Caçadores, Flecha Impulsionada, Remover Arma",
+"Maestro de los Cazadores, Flecha de Empuje, Quitar Arma"
 ],
 [
-"Capuz | Pular tutorial / Bevor",
-"Capucha | Saltar tutorial / Caín de hierro"
+"Capuz | Pular este capítulo / Bevor",
+"Capucha | Saltar este capítulo / Caín de hierro"
 ],
 [
-"Recarregar o jogo, Discípulo do Phoenix, Carne Estragada",
-"Recargar el juego, Discípulo de Phoenix, Carne Podrida"
+"Recarregar configuração, Discípulo do Phoenix, Carne Estragada",
+"Recargar configuración, Discípulo de Phoenix, Carne Podrida"
 ],
 [
 "[Loja de Outfits] Dimensional Rift",
 "[Tienda de atuendos] Desierto Sograt: Cuarentena de la guardia continental"
 ],
 [
-"Shockwave Trap · Flecha Incorpórea",
-"Trampa de Drenaje · Flecha inmaterial"
+"Shinobi Hunting · Flecha Incorpórea",
+"Caza de Shinobi · Flecha inmaterial"
 ],
 [
-"2x Ermitão Selvagem, 3x Roubo de HP, 1x Super Aprendiz",
-"2x Hermit Plant, 3x Robo de HP, 1x Superprincipiante"
+"2x Ermitão Selvagem, 3x Roubel, 1x Sunken Tower",
+"2x Hermit Plant, 3x Ruber, 1x Torre hundida"
 ],
 [
-"[Camiseta] Ninja Tutorial Map",
-"[Camiseta Interior] Mapa tutorial de Ninja"
+"[Camiseta] Ninja Spirit",
+"[Camiseta Interior] Espíritu de Ninja"
 ],
 [
 "Carta Matyr, Inside Prontera, Kalala Swamp",
 "Carta Matyr, Interior de Prontera, Pantano de Kalala"
 ],
 [
-"Convidar para a guilda | Visão Florida / Proteção Estelar",
-"Invitar al gremio | Visión Florida / Protección Estelar"
+"Convidar para a guilda | Visual de costas / Proteção Divina",
+"Invitar al gremio | Apariencia de espalda / Protección Divina"
 ],
 [
-"Poção Anti-Água + Carta Zumbi Prisioneiro + Coleção Celestial",
-"Poción de Agua + Carta Prisionero Zombi + Colección Celestial"
+"Poção Anti-Vento + Carta Zumbi Prisioneiro + Coleção Celestial",
+"Poción de Viento + Carta Prisionero Zombi + Colección Celestial"
 ],
 [
 "Hunt Grand Peco: Caverna de Byalan (3)",
 "Cazar Grand Peco: Cueva de Byalan (3)"
 ],
 [
-"Planta Brilhante, Demonic Hell Judgment, Resumo",
-"Shining Plant, Juicio del Infierno Demoníaco, Resumen"
+"Planta Azul, Demonic Hell Judgment, Resultados obtidos",
+"Blue Plant, Juicio del Infierno Demoníaco, Resultados obtenidos"
 ],
 [
 "Desolador: Deep Sea Cave (3)",
 "Rompecorazones: Cueva del mar profundo (3)"
 ],
 [
-"Guild Glory + Recusado + Trevo da Sorte",
-"Gloria del Gremio + Rechazado + Trébol de la Suerte"
+"Guild Glory + Recuperação de SP + Trevo",
+"Gloria del Gremio + Recuperación de SP + Trébol"
 ],
 [
 "[Descrição] Imune",
 "[Descripción] Inmune"
 ],
 [
-"Chat, Nenhuma mensagem apagada, Shuriken Gasto",
-"Chat, Ningún mensaje borrado, Shuriken antiguo"
+"Chat, Nenhuma mensagem, Shuriken Folha Afiada",
+"Chat, Sin mensajes, Shuriken de hoja afilada"
 ],
 [
-"O Escolhido: Venda encerrada (3)",
-"El Elegido: Venta terminada (3)"
+"O Códice da Ressonância: Venda Duvidosa (3)",
+"El Códice de la Resonancia: Ventas Dudosas (3)"
 ],
 [
 "Configuração do Grupo: Faz pouco tempo (3)",
 "Configuración del grupo: Hace poco (3)"
 ],
 [
-"Room of Angel | Candura / Loja de Itens Mágicos",
-"Sala del Ángel | Rubor / Tienda de Objetos Mágicos"
+"Room of Agony | Candura / Loja de Itens Mágicos",
+"Sala de la Agonía | Rubor / Tienda de Objetos Mágicos"
 ],
 [
-"Rockridge Mine | Concluídas / Seções da família",
-"Mina de Rockridge | Completadas / Secciones de la familia"
+"Rochoso | Concluídas / Seções",
+"Sleeper | Completadas / Secciones"
 ],
 [
-"Batata Doce: Voltar à seleção (3)",
-"Papa: Volver a la selección (3)"
+"Batata Doce: Voltar para a árvore (3)",
+"Papa: Volver al árbol (3)"
 ],
 [
 "2x Grupo cheio, 3x Equipado, 1x Arco Incendiário",
 "2x Grupo lleno, 3x Equipado, 1x Arco ardiente"
 ],
 [
-"5x Submissão",
-"5x Encoger"
+"5x Subir o nível",
+"5x Subir el nivel"
 ],
 [
-"Suco de Maçã: Monstros do mapa (3)",
-"Jugo de Manzana: Monstruos del mapa (3)"
+"Suco de Laranja: Monstros do mapa (3)",
+"Jugo de Naranja: Monstruos del mapa (3)"
 ],
 [
 "[Encantar com Chama] A fronteira de Rockridge",
 "[Dotar Brasa] La frontera de Rockridge"
 ],
 [
-"[Fruel] Pular este capítulo",
-"[Fruel] Saltar este capítulo"
+"[Fruel] Pular esta etapa",
+"[Fruel] Saltar este paso"
 ],
 [
-"Uma nova história começa · Obter",
-"Una nueva historia comienza · Obtener"
+"Um Chefe de família · Obsidiana",
+"Un Jefe de familia · Obsidian"
 ],
 [
-"Óleo de Cozinha, Moça do Poço, Copiar código",
-"Aceite de cocina, Muchacha del Pozo, Copiar código"
+"Óculos de fantasia, Moça do Poço, Copiar código",
+"Gafas de disfraz, Muchacha del Pozo, Copiar código"
 ],
 [
 "Geffen Tower | Inside Alberta / Arenoso",
 "Torre de Geffen | Interior de Alberta / Sandman"
+],
+[
+"Andarilho da Torre, Líder do grupo, Inside Conch",
+"Errante de la Torre, Líder del grupo, Interior de Conch"
+],
+[
+"Decrease AGI, Seguir alguém, Batina",
+"Disminuir AGI, Seguir a alguien, Túnica Sagrada"
 ],
 [
 "Isto não está no catálogo de jeito nenhum",
