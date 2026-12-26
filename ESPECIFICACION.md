@@ -17025,7 +17025,9 @@ rotación, las misiones (`Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`
     - Que la pantalla no lea con «!!» los campos de un acompañante que la caza puede dejar en null (la prueba los saca de `Acompanante.kt`).
     - Sin la corrección fallan las dos: «fecha» en vez de «Ayer», y las dos líneas (`ControladorUi.kt:1494` y `:2940`).
 - **En esta sesión:** todo bien: el núcleo (322 clases, 1.961 pruebas), la caza (24, 102) y la app (19, 200).
-- **«Pruebas»:** en curso al subirla.
+- **«Pruebas»** ([51874724591](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51874724591), sobre `b01340a`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien en el segundo intento. En el primero la app no llegó a probarse: Maven Central
+  contestó 429 («Too Many Requests») al bajar un archivo de Robolectric.
 
 ### Al juntar `main`
 

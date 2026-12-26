@@ -41,9 +41,9 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   nada que renumerar. La «Copia del cliente del juego» de las 18:52 trajo el cliente 2.0.0-20261225115505, el mismo que la adaptación de
   `main` (la v1.363) ya había bajado directo, con el motor 289 y la nota 1.2.7. Antes, la de las 12:26 (v1.362): lo nuevo de `main` (la
   v1.352 a la v1.358) y el área 4 (el combate).
-- **La descripción del PR #22** va por unos 54.400 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
-  v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`, y desde la v1.362 también las de la
-  v1.323, la v1.327 y la v1.328. Cuando pase de unos 58.000, se resumen así las siguientes más viejas.
+- **La descripción del PR #22** va por unos 54.500 caracteres de los 65.536 que deja GitHub. Desde la v1.336, las secciones de la
+  v1.315 a la v1.322 van resumidas en una lista que remite a su sección de `ESPECIFICACION.md`, desde la v1.362 también las de la
+  v1.323, la v1.327 y la v1.328, y desde la v1.370 la de la v1.329. Cuando pase de unos 58.000, se resumen así las siguientes más viejas.
 
 ## La rotación
 
