@@ -545,7 +545,8 @@ object Autopiloto {
         val cfgPrincipal = Caza.configDeAntesDePraca() ?: Registro.config
         val vetados = (if (enPrueba) ignorarPrueba ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null) ?: filtroPase
             ?: (if (conSuGrupo != null) ignorarDelLider ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!) else null)
-            ?: cfgPrincipal?.takeUnless { liderExterno }?.let { roidle.nucleo.EditarConfig.evitadosDe(it) } ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
+            ?: cfgPrincipal?.takeUnless { liderExterno }?.let { Caza.ignoradosAntesDeSuZona() ?: roidle.nucleo.EditarConfig.evitadosDe(it) }
+            ?: roidle.nucleo.EditarConfig.evitadosDe(acomp.config!!)
         val baseA = roidle.nucleo.EditarConfig.evitar(acomp.config!!, vetados)
         // Con los buffs que se dan en su grupo: el de la app o, si lo lleva una de tus acompañantes (v1.292), el suyo.
         val conGrupo = if (enPrueba) la else if (conSuGrupo != null) miembrosDe(conSuGrupo.first(), conSuGrupo.drop(1))?.firstOrNull { m -> m.nombre == pa.nombre }?.yo ?: la

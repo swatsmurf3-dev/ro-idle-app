@@ -130,9 +130,10 @@ object FarmeoDeEquipo {
 
     /**
      * «Farmear por mi cuenta» mientras el otro teléfono lleva el grupo (v1.385, [ConOtroTelefono]): el mapa lo elige él y los de aquí que pueden
-     * ([farmean]) cazan su zona de ese mapa. Qué monstruos, los que caza su líder («Copiar la caza del líder»). Null si el grupo lo lleva este.
+     * ([farmean]) cazan su zona de ese mapa. Qué monstruos, los que caza su líder («Copiar la caza del líder») o, con los pilotos juntos y buscando piezas,
+     * los de las suyas: lo que ignora cada uno, en [ignoran]. Null si el grupo lo lleva este.
      */
-    class SuZonaAlSeguir(val mapa: String, val farmean: Set<String>)
+    class SuZonaAlSeguir(val mapa: String, val farmean: Set<String>, val ignoran: Map<String, List<Int>> = emptyMap())
     @Volatile var alSeguir: SuZonaAlSeguir? = null
 
     /** Caza su zona en el mapa que eligió el otro teléfono ([alSeguir]). */
@@ -193,6 +194,7 @@ object FarmeoDeEquipo {
      * filtro es el del grupo (el del pase). Null si ahora no farmea (lo de siempre).
      */
     fun filtroDe(nombre: String): List<Int>? = when {
+        cazaSoloAlSeguir(nombre) -> alSeguir?.ignoran?.entries?.firstOrNull { it.key.trim().equals(nombre.trim(), ignoreCase = true) }?.value
         cazaSoloPorElPase(nombre) -> zonasDelPase?.takeIf { it.de == MISION }?.ignorar
         cazaSolo(nombre) -> PlanDeFarmeo.ignorarDe(nombre, salida)
         else -> null

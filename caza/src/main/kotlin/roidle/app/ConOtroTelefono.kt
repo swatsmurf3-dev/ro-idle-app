@@ -78,7 +78,7 @@ object ConOtroTelefono {
 
     fun olvidar() {
         leToca = null; lider = ""; alla = emptyList(); nota = null; desde = 0L; hechas = null; reglas(null, null)
-        sincronizados = false; compartidas = emptyList(); suDecision = null
+        sincronizados = false; compartidas = emptyList(); suDecision = null; enlace = Sincronia.Vista(Sincronia.Estado.APAGADA, 0L)
     }
 
     /** Para el diagnóstico: qué le toca a este teléfono y hace cuánto, cómo va y las reglas que puso el otro. */
@@ -95,6 +95,7 @@ object ConOtroTelefono {
         val reglas = listOfNotNull(regla("EXP en partes iguales", expRepartida), regla("Bolsa común", botinComun))
         return "$que desde hace ${(ahora - desde) / 60_000} min" + (nota?.let { " · ${it.texto}" } ?: "") +
             (if (reglas.isEmpty()) "" else " · reglas del otro: ${reglas.joinToString(", ")}") +
+            (if (enlace.estado == Sincronia.Estado.APAGADA) "" else " · enlace: ${enlace.estado.name.lowercase().replace('_', ' ')} desde hace ${(ahora - enlace.desde) / 60_000} min") +
             (if (!sincronizados) "" else " · del otro teléfono sé de verdad cómo están: " + compartidas.joinToString(", ") { a ->
                 "${a.quien()} (Nv ${a.nivel ?: "?"}${if (a.compartida?.numeros?.conElGrupo == true) "" else ", aparte"})" }.ifEmpty { "ninguna todavía" })
     }
@@ -110,6 +111,8 @@ object ConOtroTelefono {
      */
     @Volatile var compartidas: List<Acompanante> = emptyList()
         private set
+    /** Cómo va el enlace por el wifi, para Cuentas y grupos y el diagnóstico. */
+    @Volatile var enlace = Sincronia.Vista(Sincronia.Estado.APAGADA, 0L)
     @Volatile private var suDecision: DecisionCompartida? = null
     /** La que entra en el piloto de este con [ranura] ([CuentaCompartida.ranura]). */
     fun de(ranura: Int): Acompanante? = compartidas.firstOrNull { it.ranura == ranura }

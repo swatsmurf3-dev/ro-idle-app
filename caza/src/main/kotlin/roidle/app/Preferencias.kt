@@ -306,6 +306,18 @@ object Preferencias {
         if (principal) heredarLlaveVieja(c, "pase_evitar", personaje)
         return p(c).getString("pase_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
     }
+    /**
+     * Lo que ignoraba quien va delante en este teléfono antes de cazar su zona de una salida que lleva el otro (v1.385). Aparte de [evitarAntesDelPase], que se
+     * devuelve cada segundo mientras este no caza nada.
+     */
+    fun evitarAntesDeSuZona(c: Almacenes, personaje: String): List<Int>? = if (personaje.isBlank()) null else
+        p(c).getString("zona_evitar:" + personaje.trim().lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+    fun guardarEvitarAntesDeSuZona(c: Almacenes, personaje: String, l: List<Int>?) {
+        if (personaje.isBlank()) return
+        val k = "zona_evitar:" + personaje.trim().lowercase()
+        p(c).edit().apply { if (l == null) remove(k) else putString(k, l.joinToString(",")) }.apply()
+    }
+
     fun guardarEvitarAntesDelPase(c: Almacenes, personaje: String, l: List<Int>?) {
         if (personaje.isBlank()) return
         val k = "pase_evitar:" + personaje.lowercase()

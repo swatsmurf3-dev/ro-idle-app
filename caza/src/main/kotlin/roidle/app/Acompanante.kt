@@ -174,7 +174,9 @@ class Acompanante(val ranura: Int) {
         parametros.keys.retainAll(n.parametros.keys); parametros.putAll(n.parametros)
         if (n.medidos != antes?.numeros?.medidos) medidor.contado(n.medidos)
         soloApoyo = n.soloApoyo; farmarPorConta = n.farmarPorConta; expGanada = n.expGanada
-        if (build?.id != n.build) build = n.build?.let { id -> datos.builds.firstOrNull { it.id == id } }
+        // La que sigue de verdad: la parte trascendida, si ya renació y su build la trae.
+        val suya = n.build?.let { id -> datos.builds.firstOrNull { it.id == id } }?.paraClase(n.clase)
+        if (build !== suya) build = suya
         skills = c.habilidades; mochila = c.mochila; pase = c.pase
         if (c.config !== antes?.config) config = if (c.config.isBlank()) null else runCatching { org.json.JSONObject(c.config) }.getOrNull()
         if (c.album !== antes?.album) album = roidle.nucleo.AlbumDeCartas.conBonos(c.album)
@@ -252,6 +254,7 @@ class Acompanante(val ranura: Int) {
     fun rendimientoCon(l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego, spExtraHora: Double = 0.0): roidle.nucleo.Rendimiento? =
         simular(mapa.ifBlank { return null }, l, datos, Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) }, spExtraHora)
     fun parametro(n: String): Long? = parametros[n]
+    fun parametrosCopia(): Map<String, Long> = HashMap(parametros)
 
     /** Las pociones de HP más altas que se le vieron (para saber si de verdad las gasta). */
     @Volatile private var pocionesMax = 0

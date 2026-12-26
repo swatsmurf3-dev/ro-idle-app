@@ -348,15 +348,18 @@ object PlanDeFarmeo {
      * Robots (2) a los 15 minutos, de «con pociones» a «el grupo aguanta apenas», sin que nadie hubiera muerto): de ahí no se sale por un
      * «arriesgado», del tipo que sea. Si de verdad no se aguanta lo dice la muerte, que deja ese mapa ([Gasto]). Sí se sale con el «te puede
      * matar» y si no alcanza el zeny para las pociones.
+     *
+     * [enDosTelefonos] (v1.385): el grupo no puede ir junto a la tienda y volver junto ([TiendaEnGrupo]), que es lo que hace segura esa salida.
      */
     fun noSale(riesgo: Riesgo, porPociones: Boolean, pocionesHora: Double, contraMini: Boolean, mapa: String, grupo: String, bebe: String,
-               quien: Integrante?, pocion: Pocion, datos: DatosDelJuego, yaAhi: Boolean = false): String? {
+               quien: Integrante?, pocion: Pocion, datos: DatosDelJuego, yaAhi: Boolean = false, enDosTelefonos: Boolean = false): String? {
         if (riesgo.orden <= Riesgo.POCIONES.orden) return null
         if (riesgo == Riesgo.MORTAL) return "$grupo no aguanta, te puede matar"
         val toma = "$bebe tomaría ~${miles(pocionesHora)} ${pocion.nombre} por hora"
         if (!yaAhi) {
             if (!porPociones) return "$grupo aguanta apenas"
             if (!contraMini) return "$toma, más de 400"
+            if (enDosTelefonos) return "$toma y, en dos teléfonos, el grupo no va junto a la tienda"
             if (pocionesHora > TOPE_POCIONES_HORA) return "$toma, más de las ~${miles(TOPE_POCIONES_HORA)} que se reponen a tiempo"
             val carga = porViaje(quien, pocion, datos)
             if (pocionesHora > topePorHora(carga))
@@ -504,7 +507,7 @@ object PlanDeFarmeo {
         integrantes: List<Integrante>, grupo: List<CazaEnGrupo.Miembro>, modo: Modo, botinComun: Boolean,
         nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
         actual: String? = null, descartados: Set<String> = emptySet(), empezadas: Set<PiezasEmpezadas.Una> = emptySet(),
-        expMejor: Double? = null,
+        expMejor: Double? = null, enDosTelefonos: Boolean = false,
     ): Evaluacion {
         if (integrantes.isEmpty() || grupo.isEmpty()) return Evaluacion(null, emptyList(), emptyMap())
         val pegan = grupo.count { it.ataca }
@@ -525,12 +528,12 @@ object PlanDeFarmeo {
         // Cada uno en su zona, siempre (v1.378), si alguien puede separarse; si no, en grupo.
         val separados = modo == Modo.SOLO && PilotoDelPase.papeles(integrantes).pueden.isNotEmpty()
         val opciones = mapas.mapNotNull { m ->
-            val enGrupo = juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion, porQue, yaAhi = m == actual)
+            val enGrupo = juntos(m, integrantes, listas, grupo, botinComun, datos, catalogo, expRepartida, calibracion, porQue, yaAhi = m == actual, enDosTelefonos)
             if (!separados) return@mapNotNull enGrupo?.let(::conLoQueCuesta)
             // El mapa sirve si ahí aguanta el grupo junto, como en todo lo que caza, o cada uno en su zona. Con la bolsa común del grupo cazan todos a
             // los monstruos de las piezas y recoge quien las busca (v1.371); con «Quien recoge, gana», cada uno a los de las suyas. Con la bolsa común
             // elegida va la primera, que no cambia la regla del grupo, salvo que la otra deje claramente más (varios buscando piezas distintas: [CAMBIO]).
-            fun enZonas(enBolsaComun: Boolean) = enSuZona(m, integrantes, listas, grupo, datos, catalogo, expRepartida, calibracion, enBolsaComun)
+            fun enZonas(enBolsaComun: Boolean) = enSuZona(m, integrantes, listas, grupo, datos, catalogo, expRepartida, calibracion, enBolsaComun, enDosTelefonos)
                 ?.takeIf { enGrupo != null || it.justos.isEmpty() }?.let(::conLoQueCuesta)
             val dos = sinMuertes(listOfNotNull(if (botinComun) enZonas(true) else null, enZonas(false)))
             if (dos.size == 2 && mejorQue(dos[1], dos[0])) dos[1] else dos.firstOrNull()
@@ -614,7 +617,7 @@ object PlanDeFarmeo {
         datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double,
         porQue: MutableMap<String, String>? = null,
         /** Ya se busca en este mapa (v1.360): no se deja porque la cuenta del riesgo pase a «arriesgado» ([noSale]). */
-        yaAhi: Boolean = false,
+        yaAhi: Boolean = false, enDosTelefonos: Boolean = false,
     ): Salida? {
         val todas = listas.values.flatten()
         val enMapa = monstruos(mapa, datos, catalogo)
@@ -628,7 +631,7 @@ object PlanDeFarmeo {
         val tanque = r.tanque ?: "el tanque"
         val pocion = grupo.firstOrNull { it.nombre == r.tanque }?.pocion ?: Pociones.de(emptyList(), datos)
         noSale(r.riesgo, r.arriesgadoPorPociones, r.pocionesHora, objetivos.any { datos.monstruos[it]?.mini == true }, mapa, "el grupo", tanque,
-            integrantes.firstOrNull { it.nombre.equals(r.tanque, ignoreCase = true) }, pocion, datos, yaAhi)?.let { porQue?.put(mapa, it); return null }
+            integrantes.firstOrNull { it.nombre.equals(r.tanque, ignoreCase = true) }, pocion, datos, yaAhi, enDosTelefonos)?.let { porQue?.put(mapa, it); return null }
         val gasto = if (r.riesgo == Riesgo.ARRIESGADO) Gasto(tanque, r.pocionesHora, pocion.nombre, r.pocionesHora * pocion.precio, r.arriesgadoPorPociones) else null
         // A quién le llega, como lo reparte el juego (v1.371). En bolsa común, lo de cada baja va por turnos a uno del grupo y salta al que
         // tiene la recogida apagada: recogen solo los que buscan una pieza ahí ([quienesRecogen]) y les toca todo (antes, 1 de cada tantas
@@ -671,7 +674,7 @@ object PlanDeFarmeo {
     fun enSuZona(
         mapa: String, integrantes: List<Integrante>, listas: Map<String, List<Pieza>>, grupo: List<CazaEnGrupo.Miembro>,
         datos: DatosDelJuego, catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double,
-        enBolsaComun: Boolean = false,
+        enBolsaComun: Boolean = false, enDosTelefonos: Boolean = false,
     ): Salida? {
         val lider = integrantes.firstOrNull { it.lider } ?: integrantes.first()
         val papeles = PilotoDelPase.papeles(integrantes)
@@ -702,7 +705,8 @@ object PlanDeFarmeo {
             abates += mata
             if (r.orden > riesgo.orden) riesgo = r
             if (r.orden <= Riesgo.POCIONES.orden) return
-            if (noSale(r, porPociones, porHora, contraMini, mapa, quien, quien, integrantes.firstOrNull { it.nombre.equals(quien, ignoreCase = true) }, pocion, datos) != null)
+            if (noSale(r, porPociones, porHora, contraMini, mapa, quien, quien, integrantes.firstOrNull { it.nombre.equals(quien, ignoreCase = true) }, pocion, datos,
+                    enDosTelefonos = enDosTelefonos) != null)
                 justos += PilotoDelPase.Justo(quien, r, porHora, porPociones)
             else if (gasto == null || porHora > gasto!!.porHora) gasto = Gasto(quien, porHora, pocion.nombre, porHora * pocion.precio)
         }

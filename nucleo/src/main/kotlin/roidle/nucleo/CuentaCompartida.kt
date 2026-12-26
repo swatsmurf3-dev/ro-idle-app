@@ -43,6 +43,8 @@ class CuentaCompartida(
         val expGanada: Double = 0.0,
         /** Está en su plaza (o en la Sala de MVP): mientras el grupo caza algo del pase, una carta o piezas, van de a uno. */
         val enSuPlaza: Boolean = false,
+        /** Su EXP base por hora, como la cuenta su teléfono; null si todavía no se sabe. */
+        val expHora: Double? = null,
     )
 
     /** Algo de una misión de esta cuenta que hay que cazar: con el objetivo y el mapa que eligió el piloto de su teléfono. */
@@ -119,7 +121,7 @@ class CuentaCompartida(
             .put("pa", JSONObject().apply { n.parametros.forEach { (k, v) -> put(k, v) } }).put("es", JSONObject().apply { n.estados.forEach { (k, v) -> put(k.toString(), v) } })
             .si("g", n.conElGrupo).si("ap", n.soloApoyo).texto("b", n.build).si("fz", n.farmarPorConta)
             .put("me", JSONObject().apply { n.medidos.forEach { (k, v) -> numero(k.toString(), v) } }).apply { n.pesoLibre?.let { put("pl", it) } }
-            .put("bo", JSONArray().put(n.botin.propio).put(n.botin.evento).put(n.botin.detalle).put(n.botin.sinOir)).numero("ex", n.expGanada).si("pz", n.enSuPlaza)
+            .put("bo", JSONArray().put(n.botin.propio).put(n.botin.evento).put(n.botin.detalle).put(n.botin.sinOir)).numero("ex", n.expGanada).si("pz", n.enSuPlaza).numero("eh", n.expHora)
 
         private fun aJson(h: SkillDelBot) = JSONObject().put("i", h.id).put("k", h.clave).put("n", h.nombre).put("v", h.nivel).si("a", h.sirveParaAtacar)
             .texto("s", h.suporte).si("g", h.alGrupo).si("sg", h.soloGrupo).apply { if (h.armas.isNotEmpty()) put("w", lista(h.armas) { it }) }
@@ -167,7 +169,7 @@ class CuentaCompartida(
                 o.optBoolean("g"), o.optBoolean("ap"), o.oNada("b"), o.optBoolean("fz"),
                 me.claves().mapNotNull { k -> k.toIntOrNull()?.let { it to me!!.optDouble(k, 1.0) } }.toMap(), o.largo("pl"),
                 bo?.let { BonosDeBotin(it.optDouble(0, 1.0), it.optDouble(1, 1.0), it.optString(2), it.optBoolean(3)) } ?: BonosDeBotin(), o.optDouble("ex", 0.0),
-                o.optBoolean("pz"))
+                o.optBoolean("pz"), if (o.has("eh")) o.optDouble("eh") else null)
         }
 
         private fun habilidad(o: JSONObject) = SkillDelBot(o.optInt("i"), o.optString("k"), o.optString("n"), o.optInt("v"), o.optBoolean("a"),
@@ -271,6 +273,9 @@ class Compartido {
         private set
     /** Se entienden: el otro se presentó y habla lo mismo. */
     val seEntienden: Boolean get() = suContrato == CuentaCompartida.CONTRATO
+
+    /** Ya se le contó cuáles son las cuentas de aquí y cómo están (al menos una). */
+    val contado: Boolean get() = !quienes.isNullOrEmpty()
 
     /** Se enlazaron otra vez: el otro no sabe nada de lo de antes. Lo que él contó se queda hasta que lo cuente de nuevo. */
     fun deNuevo() { dicho.clear(); quienes = null; decision = null; suContrato = null }
