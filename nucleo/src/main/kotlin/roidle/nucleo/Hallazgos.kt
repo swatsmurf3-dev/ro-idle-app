@@ -9,7 +9,7 @@ import org.json.JSONObject
  * de su build o una carta que le faltaba no dejaba rastro, y lo poco que se anotaba se perdía entre las 400 líneas del registro (mapas,
  * tienda, niveles, el bot). Aquí va aparte cada pieza de equipo, cada carta y cada objeto raro o que le sirve a quien lo recogió, con quién, dónde,
  * cuándo, sus runas y qué pasa con él (le sirve, lo guarda o lo vende). Se guarda con el historial y no lo empuja nada: lo que no viste queda
- * marcado hasta que abras la lista. No cambia cómo cazan.
+ * marcado hasta que abras la lista. No cambia cómo cazan. La munición nunca es un hallazgo ([esMunicion], v1.376).
  */
 class Hallazgos(private val tope: Int = TOPE) {
     /** Qué es: una pieza de equipo, una carta o un objeto (raro, buscado o que le sirve). */
@@ -75,6 +75,13 @@ class Hallazgos(private val tope: Int = TOPE) {
     @Synchronized fun marcarVistos(hasta: Long = System.currentTimeMillis()) {
         if (hasta <= visto) return
         visto = hasta; version++
+    }
+
+    /** Saca los que cumplen [cuales] (v1.376: la munición que quedó anotada de antes). Devuelve cuántos eran. */
+    @Synchronized fun quitar(cuales: (Hallazgo) -> Boolean): Int {
+        val antes = lista.size
+        lista.removeAll(cuales)
+        return (antes - lista.size).also { if (it > 0) version++ }
     }
 
     /** Sin ninguno (y sin marca de vistos). */
@@ -166,22 +173,29 @@ class Hallazgos(private val tope: Int = TOPE) {
         /** ¿[o] es una pieza de equipo que se pone? (el arma, la armadura, los accesorios y lo del aspecto; la munición no). */
         fun esEquipo(o: DatosDelJuego.Objeto): Boolean = o.equipo?.let { it.donde and 0x3FFF != 0 } == true
 
+        /**
+         * ¿[o] es munición? (flechas, balas, esferas, shurikens, kunais). Nunca es un hallazgo (v1.376; Angel: «muchas flechas se recogieron y me hace
+         * demasiado spam»): cae de a montones y las de su build contaban como «le sirve», cada tipo con su fila y su aviso.
+         */
+        fun esMunicion(o: DatosDelJuego.Objeto): Boolean = "municion" in sinAcentos(o.tipo) || o.equipo?.let { it.donde and Municion.RANURA != 0 } == true
+
         private fun esRaro(chance: Double?): Boolean = chance != null && chance > 0 && chance < RARO
 
         /**
          * ¿Vale la pena preguntar por qué lo guarda? (barato, para no mirar la mochila con cada Jellopy): el equipo, las cartas, lo raro, lo que
-         * se busca y lo que sale en una build ([deBuild]).
+         * se busca y lo que sale en una build ([deBuild]). La munición, nunca (v1.376).
          */
         fun candidato(o: DatosDelJuego.Objeto?, chance: Double?, buscado: Boolean, deBuild: Boolean): Boolean =
-            o != null && (buscado || deBuild || esEquipo(o) || esCarta(o) || esRaro(chance))
+            o != null && !esMunicion(o) && (buscado || deBuild || esEquipo(o) || esCarta(o) || esRaro(chance))
 
         /**
          * El hallazgo de [o] que recogió [quien], o null si no lo es. Lo son todas las piezas de equipo y todas las cartas; de lo demás, lo
          * raro ([chance] por debajo de [RARO]), lo que se busca ([buscado]) y lo que guarda porque le sirve ([motivo] en [LE_SIRVE]). [motivo]:
-         * por qué lo guarda (null = lo vende).
+         * por qué lo guarda (null = lo vende). La munición no lo es nunca, tampoco la que buscas o la de su build (v1.376).
          */
         fun de(o: DatosDelJuego.Objeto, cantidad: Int, runas: List<Runa>, chance: Double?, motivo: String?, buscado: Boolean, quien: String,
                mapa: String, cuando: Long): Hallazgo? {
+            if (esMunicion(o)) return null
             val tipo = when { esCarta(o) -> Tipo.CARTA; esEquipo(o) -> Tipo.EQUIPO; else -> Tipo.OBJETO }
             val raro = esRaro(chance)
             val destino = when { motivo == null -> Destino.VENDE; motivo in LE_SIRVE -> Destino.LE_SIRVE; else -> Destino.GUARDA }

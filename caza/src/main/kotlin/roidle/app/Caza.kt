@@ -370,6 +370,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 // Los hallazgos (v1.369), con el historial; de los que hay que mirar sí o sí, un aviso.
                 Registro.hallazgos.cargar(guardado("historial-combate").getString("hallazgos",null))
                 hallazgosGuardados = Registro.hallazgos.version
+                // Las flechas que quedaron anotadas de antes de la v1.376, fuera (y así se guarda).
+                Registro.sinMunicionEnHallazgos()
                 Registro.alHallazgo = { h -> avisarHallazgo(h) }
                 runasGuardadas = Registro.runasCaidas.version
                 mapasGuardados = Registro.equipoDelMapa.version

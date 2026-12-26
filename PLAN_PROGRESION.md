@@ -929,6 +929,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Para decidir (Angel): que la app ponga «Quien recoge, gana» mientras dura una búsqueda si las derrotas que mide el juego dicen que a quien busca le tocaría claramente más.
 
   Detalle en `ESPECIFICACION.md`, sección v1.375.
+- ✓ v1.376 · **La munición fuera de Actividad › Hallazgos** (Angel, 26-dic: «muchas flechas se recogieron y me hace demasiado spam»): ninguna munición es un hallazgo, ni la de su build
+  (por eso salían como «le sirve»); las que ya estaban en la lista se sacan solas. Detalle en `ESPECIFICACION.md`, sección v1.376.
 
 ---
 

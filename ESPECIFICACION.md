@@ -15912,3 +15912,18 @@ Separados se pierde el bono por matar entre varios (+25 % de EXP por cada uno qu
   GrinSluner hizo la mitad de las derrotas (928 de unas 1.800 por hora), contra el 25 % que le toca con la «Bolsa común»: el Arco le caería unas dos veces más rápido. La app no lo hace sola
   porque su motor cree que GrinSluner mata mucho menos (y así no le salía mejor). Propuesta: que lo decida con las derrotas que mide el juego de cada uno, mientras dure la búsqueda. A
   cambio, los demás reciben menos.
+
+## La munición fuera de Actividad › Hallazgos (v1.376, 26-dic-2026)
+
+Angel (26-dic): «solo un arreglo rápido en la ventana de actividad en hallazgos solo quiero que las municiones no las detecte ahí porque ahorita muchas flechas se recogieron y me hace
+demasiado spam».
+
+- **Por qué salían**: las flechas están en las guías de su build, así que el hallazgo las daba por «le sirve» («es de su build»). Con dos arqueros en el grupo y un mapa donde caen
+  flechas, cada tipo tenía su fila cada media hora, su línea en el registro y su aviso en el teléfono.
+- **Ahora**: ninguna munición es un hallazgo (flechas, balas, esferas, shurikens y kunais: `Hallazgos.esMunicion`, por su tipo o por su ranura), ni la de su build, ni la rara, ni la que
+  buscas en Mapas. No sale en la lista, ni en Inicio, ni en el registro, ni avisa.
+- **Las que ya estaban** se sacan de la lista al arrancar la caza (`Registro.sinMunicionEnHallazgos`) y así se guarda. Lo demás queda igual, con lo que ya habías visto.
+- Lo que hacen con ellas no cambia: la que usan la guardan y la demás se vende, como siempre.
+
+**Pruebas**: `MunicionFueraDeHallazgosV376Test` en el núcleo (las 48 municiones del juego, una por una; el equipo, las cartas y los materiales siguen; las guardadas de antes se sacan) y en
+la caza (el Bardo que recoge 40 flechas de su build, tres veces: ni fila, ni línea, ni aviso).

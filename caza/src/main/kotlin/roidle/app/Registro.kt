@@ -70,6 +70,8 @@ object Registro {
             if (!hallazgoRoto) { hallazgoRoto = true; anotar("Hallazgos: no pude anotar lo que recogió $quien (${e.javaClass.simpleName}).") }
         }
     }
+    /** Saca la munición de los hallazgos guardados (v1.376: ya no se anota; esto es lo que quedó de antes). */
+    fun sinMunicionEnHallazgos(): Int = hallazgos.quitar { h -> datos.objeto(h.itemId)?.let(roidle.nucleo.Hallazgos::esMunicion) == true }
     @Volatile var activo = false
     @Volatile var paso: Paso = Paso.DETENIDO
     @Volatile var ficha: String = ""
