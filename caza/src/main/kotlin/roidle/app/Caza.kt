@@ -5979,16 +5979,17 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * El refino y la purificación, con su propio reloj (cada minuto) y por personaje (v1.181). Antes iban al final de la vuelta del
-     * autopiloto (cada 3 min), después de la config de combate y de las compras, y con la principal y todo el grupo libres a la vez:
-     * una vuelta que aplicaba config, un acompañante con la config pendiente o una compra se lo saltaban, y una purificación fallida
-     * esperaba 24 h. La noche de KnightSkuner, la Lanza +4 → +5 lista («primero Dietrich», hoy el NPC Purificar Minério) no se refinó nunca. Ahora cada personaje va a
-     * la forja en cuanto él está libre, sin esperar a los demás.
+     * El refino y la purificación, con su propio reloj (cada minuto) y por personaje (v1.181): cada uno va en cuanto está libre, sin esperar a los demás
+     * ni a la vuelta del autopiloto.
      *
-     * Todo lo puesto hasta +10, por igual: una visita empieza por la pieza que más abajo está (los pasos seguros, primero) y sube lo
-     * que alcance con el material y el zeny de la cuenta, también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel);
-     * un paso arriesgado no sigue si otra pieza quedó más abajo. Entre visitas, 10 min; el mismo nivel de la misma pieza, una vez por
-     * hora; purificar, en 1 h (3 seguidas sin purificar, 24 h). Lo que lo impide se dice en «Forja:».
+     * Va cuando junta el mínimo de minerales que elegiste ([Autopiloto.minMinerales]) y el zeny le alcanza ([roidle.nucleo.ReglasDeForja.salida]), y en un
+     * solo viaje hace todo ([roidle.nucleo.ViajeALaForja]): pasa por la Kafra si ahí guarda minerales, purifica y refina pieza tras pieza. Antes de la
+     * v1.383 salía con 2 minerales o con 5 brutos, purificar era un viaje y refinar otro, y cada visita era de una sola pieza (Angel: «que no vaya cuando
+     * tenga exactamente las cantidades para hacerlo 1 vez»).
+     *
+     * Todo lo puesto hasta +10, por igual: empieza por la pieza que más abajo está (los pasos seguros, primero) y sube lo que alcance con el material y el
+     * zeny de la cuenta, también arriba del nivel seguro (fallar no rompe: como mucho baja un nivel). Entre viajes, 10 min; lo que la forja no dejó ni
+     * intentar, en 1 h; purificar, si no salió, en 1 h (3 seguidas sin purificar, 24 h). Lo que lo impide se dice en «Forja:».
      */
     private fun revisarForja(s: Sesion?) {
         // La principal, solo con su sesión cazando en la app; los acompañantes, también con la principal a mano, en el navegador o
@@ -6000,135 +6001,146 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             !Autopiloto.progresionEquipo -> "Apagado (Ajustes › Lo que hace solo › Comprar y refinar equipo)."
             else -> null
         }
-        if (global != null) { Autopiloto.estadoForja = global; forjaUsa.clear(); forjaFalta.clear(); return }
-        // En el grupo de otro líder, solo la principal espera (él decide el mapa); los acompañantes refinan igual (v1.278: antes nadie).
-        val principalEnOtroGrupo = conPrincipal && Registro.grupoMiembro
+        if (global != null) { Autopiloto.estadoForja = global; reglasDeForja.clear(); return }
         val ahora = System.currentTimeMillis()
         val pref = guardado("progresion-equipo")
-        val refinador = Registro.datos.refino?.refinadorPos
-        val motivosRefino = ArrayList<String>()
         val d = Registro.datos
+        val minimo = Autopiloto.minMinerales
+        val motivos = ArrayList<String>(); val sinMinerales = ArrayList<String>(); val sinPiezas = ArrayList<String>()
         // La principal y los acompañantes conectados (antes, solo los que tenían plan de equipo calculado).
         val nombres = (if (conPrincipal) listOf(Registro.nombrePersonaje) else emptyList()) + companeros.map { it.a.nombre }
         for (nombre in nombres.filter { it.isNotBlank() }.distinct()) {
             val principal = conPrincipal && nombre == Registro.nombrePersonaje
-            val c = if(principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
+            val c = if (principal) null else companeros.firstOrNull { it.a.nombre == nombre } ?: continue
             val ss = c?.sesion ?: s ?: continue
             val ac = c?.a
-            if (principal && principalEnOtroGrupo) { motivosRefino += "$nombre: estás en el grupo de otro líder"; continue }
+            // En el grupo de otro líder, solo la principal espera (él decide el mapa); los acompañantes refinan igual (v1.278: antes nadie).
+            if (principal && Registro.grupoMiembro) { motivos += "$nombre: estás en el grupo de otro líder"; continue }
             // Con «Comprar y refinar equipo» apagado en su ficha (v1.281), no refina ni junta materiales del almacén.
-            if (!haceSolo("equipo", nombre)) { motivosRefino += "$nombre: apagado en su ficha"; forjaUsa.remove(nombre); forjaFalta.remove(nombre); continue }
-            // El resultado de la última purificación (v1.200): si purificó, la cuenta de intentos fallidos vuelve a 0; si no, sigue.
-            ss.tomarResultadoDePurificacion()?.let { ok ->
-                pref.edit().putInt("purificarBrutos:$nombre", if (ok) -1 else 0).apply { if (ok) putInt("purificarSeguidos:$nombre", 0) }.apply()
-            }
-            val z = (ac?.parametro("Zeny") ?: if(principal) Registro.parametro("Zeny") else null) ?: continue
+            if (!haceSolo("equipo", nombre)) { motivos += "$nombre: apagado en su ficha"; reglasDeForja.remove(nombre); continue }
+            // A mitad de un viaje la mochila no dice nada: la pieza está fuera y los minerales, a medio gastar.
+            if (ss.enViajeALaForja) continue
+            anotarLaForja(nombre, ss, pref, ahora)
+            val z = (if (ac != null) ac.parametro("Zeny") else Registro.parametro("Zeny")) ?: continue
             val mo = ac?.mochila ?: Registro.mochila
-            val cfg = if(principal) Registro.config else ac?.config
-            // Para la forja, «apoyo» es el apoyo puro: con el mismo refino, su arma no va primero (todo se refina igual, hasta +10).
-            // Para la reserva de SP, cualquiera que cure o dé buffs.
-            val apoyoPuro = if(principal) Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO else ac?.esApoyoPuro()==true
-            val apoya = if(principal) Autopiloto.roles[nombre]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true else ac?.esApoyoPuro()==true
-            val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z,Autopiloto.reserva)
-            // La pieza de la build que rinde menos que la puesta pero la supera refinada se prepara en la mochila (pasos seguros) y,
-            // al superarla, se pone; lo puesto en esa ranura ya no se refina (se va a cambiar) (v1.184).
-            val nivelB = (if (ac != null) ac.nivel else Registro.parametro("Nivel base"))?.toInt()
-            val claseB = roidle.nucleo.DirectorDeEquipo.claseDe(if (ac != null) ac.claseId else Registro.clase)
-            // Lo que una compra de la build va a cambiar pronto tampoco se refina (v1.200): con la progresión en automático, si le alcanza
-            // (las mismas reglas de la compra), no se intentó en las últimas 24 h y puede ir a comprar (un acompañante, contigo y con su bot).
-            val intentadas = Autopiloto.intentadasDe(nombre)
-            val puedeComprar = haceSolo("equipo", nombre) &&
-                (ac == null || ((ac.independiente || Registro.grupo?.apoyoDisponible(ac.nombre) == true) && ac.botLigado == true))
-            val compraria: (roidle.nucleo.EquipoDeBuild.Linea) -> Boolean = { l ->
-                puedeComprar && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 &&
-                    roidle.nucleo.DirectorDeEquipo.claveDeIntento(l.objeto, l.ponerEn) !in intentadas
-            }
-            val prep0 = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(if (ac != null) ac.build else Autopiloto.build,
-                it, claseB, mo, d, z, res, true), d, compraria) } ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
-            // Lo puesto por el mapa que no es de su build no se refina (v1.236): es de un solo mapa, y en la forja ya no está en ese mapa.
-            // Y el arma de su build que cayó y que refinada le gana a la puesta, según la última revisión del Director (v1.349).
-            val prepArma = roidle.nucleo.ArmaQueCae.con(prep0, Autopiloto.planesEquipo[nombre]?.armaPorPreparar, mo, d)
-            val prep = prepArma.copy(reemplazar = prepArma.reemplazar or
-                Registro.equipoDelMapa.sinRefinar(nombre, mo, Registro.piezasDeLaBuild(if (ac != null) ac.build else Autopiloto.build)))
-            // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope o lo que aguantan sus cartas (v1.337).
-            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.hastaQueRefino(this, nombre, p) }
-            // El turno del refino arriesgado (v1.233): el arma y lo definitivo de su build primero, salvo «Refino: todo por igual».
-            val primero = if (Autopiloto.refinoPorIgual) null
-                else nivelB?.let { roidle.nucleo.EquipoDeBuild.refinoPrimero(if (ac != null) ac.build else Autopiloto.build, it, apoyoPuro, d) }
-            val pasos = roidle.nucleo.PlanDeRefino.evaluar(mo,d,z,res,apoyoPuro,prep.piezas,prep.reemplazar,limite,primero)
-            // Para el armazém (v1.207): lo que usa su forja se queda en la mochila y lo que le falta se busca adentro.
-            forjaUsa[nombre] = pasos.map { it.paso.material }.toSet()
-            forjaFalta[nombre] = pasos.filter { it.estado == roidle.nucleo.PlanDeRefino.Estado.FALTA_MATERIAL }.map { it.paso.material }.toSet()
-            val listos = pasos.filter { it.estado==roidle.nucleo.PlanDeRefino.Estado.LISTO }
-            val purificar = pasos.any { it.estado==roidle.nucleo.PlanDeRefino.Estado.PURIFICAR }
-            if(listos.isEmpty() && !purificar) continue
-            val pieza = { p: roidle.nucleo.PlanDeRefino.Paso -> "${d.objeto(p.itemId)?.nombre ?: "#${p.itemId}"} +${p.paso.de} → +${p.paso.a}" +
-                (if (p.ranura == 0L) " (en la mochila, para ponérsela al superar a la puesta)" else "") }
-            val queHay = listos.firstOrNull()?.let(pieza) ?: "purificar minerales"
-            fun no(m: String) { motivosRefino += "$nombre: $queHay listo, pero $m" }
-            if(ac != null && ac.botLigado != true) { no("su bot está apagado"); continue }
-            if(ac?.necesitaTienda() != null) { no("primero va a la tienda"); continue }
-            val hp = (ac?.parametro("HP") ?: if(principal) Registro.parametro("HP") else null) ?: continue
-            val hpMax = (ac?.parametro("HP máximo") ?: if(principal) Registro.parametro("HP máximo") else null) ?: continue
-            if(hpMax<=0 || hp*100<hpMax*70) { no("espera a tener el HP sobre el 70 %"); continue }
-            if(Registro.necesitaSp(ac, ahora)) { no("primero repone pociones de SP"); continue }
-            val visita = "forja:$nombre"
-            val desdeVisita = ahora-pref.getLong(visita,0)
-            if(desdeVisita<10*60_000) { no("espera ${(10*60_000-desdeVisita)/60_000+1} min entre visitas a la forja"); continue }
-            // De los listos (no intentados en la última hora), el primero que se puede refinar ya: si el primero no se puede (lleva
-            // otra pieza igual en la mochila), se prueba el siguiente. Antes se pasaba al siguiente personaje y ese bloqueaba el
-            // refino de todas sus piezas para siempre.
-            val noIntentados = listos.filter { ahora-pref.getLong("refino:$nombre:${it.itemId}:${it.paso.de}",0)>=60*60_000 }
-            val paso = noIntentados.firstOrNull { ss.porQueNoRefina(it) == null } ?: noIntentados.firstOrNull()
-            if(paso==null){
-                val clave = "purificar:$nombre"
-                // En 1 h si la anterior no purificó; tras 3 seguidas así, en 24 h. Si ya hay menos brutos que al intentar, purificó.
-                val brutos = roidle.nucleo.EsperaDePurificacion.brutos(mo)
-                val seguidos = roidle.nucleo.EsperaDePurificacion.seguidos(brutos, pref.getInt("purificarBrutos:$nombre", -1), pref.getInt("purificarSeguidos:$nombre", 0))
-                val espera = roidle.nucleo.EsperaDePurificacion.espera(seguidos)
-                val desdePurificar = ahora - pref.getLong(clave,0)
-                if(purificar && desdePurificar >= espera){
-                    val impide = ss.porQueNoVaALaForja()
-                    if (impide != null) { no(impide); continue }
-                    if (ss.iniciarPurificacion(refinador)) {
-                        // No cuenta como visita a la forja: el refino que esperaba este mineral sale en cuanto vuelve (antes, 10 min después).
-                        pref.edit().putLong(clave,ahora).putInt("purificarBrutos:$nombre", brutos).putInt("purificarSeguidos:$nombre", seguidos + 1).apply()
-                        Autopiloto.estadoForja = "Última acción: purificar minerales de $nombre con el NPC Purificar Mineral (5 brutos → 1 puro) para refinar."
-                        Registro.anotar("Forja [$nombre]: voy a purificar minerales con el NPC Purificar Mineral para el refino.")
-                        return
-                    }
-                    no("no pude empezar la purificación (ocupado o conexión aún no estable)"); continue
-                }
-                listos.firstOrNull()?.let { p ->
-                    val falta = 60*60_000 - (ahora - pref.getLong("refino:$nombre:${p.itemId}:${p.paso.de}",0))
-                    no("ya se intentó hace poco; vuelve a intentarlo en ${falta/60_000 + 1} min (mira «Forja» en el registro)")
-                } ?: no("la purificación ya se intentó hace poco; vuelve a intentarlo en ${(espera - desdePurificar)/60_000 + 1} min" +
-                    (if (seguidos >= roidle.nucleo.EsperaDePurificacion.SEGUIDOS_PARA_LARGA) " ($seguidos intentos seguidos sin purificar; mira «Purificación:» en el registro)" else ""))
+            val reglas = susReglasDeForja(nombre, ac, mo, z, pref, ahora)
+            // Para el armazém (v1.207): lo que usa su forja se queda en la mochila.
+            reglasDeForja[nombre] = reglas
+            val purifica = puedePurificar(nombre, pref, ahora)
+            val kafra = visitaALaKafra(nombre, ss, ac, ahora)
+            val salida = reglas.salida(mo, z, minimo, purifica, kafra?.guardado.orEmpty(),
+                kafra?.pesoLibre(reglas.quiere(mo, kafra.guardado, z, minimo, purifica)) ?: 0L, kafra?.impide)
+            fun pieza(p: roidle.nucleo.PlanDeRefino.Paso) = "${d.objeto(p.itemId)?.nombre ?: "#${p.itemId}"} +${p.paso.de} → +${p.paso.a}" +
+                (if (p.ranura == 0L) " (en la mochila, para ponérsela al superar a la puesta)" else "")
+            if (salida == null) {
+                // Sin piezas que refinar; o con minerales para una que ahora no se puede intentar, y se dice por qué.
+                val pasos = reglas.pasos(mo, z)
+                val espera = pasos.firstOrNull { it.estado == roidle.nucleo.PlanDeRefino.Estado.LISTO || it.estado == roidle.nucleo.PlanDeRefino.Estado.PURIFICAR }
+                if (espera == null) (if (pasos.isEmpty()) sinPiezas else sinMinerales) += nombre
+                else motivos += "$nombre: ${pieza(espera)} listo, pero " + (if (roidle.nucleo.PlanDeRefino.repetida(espera.indice, mo)) Sesion.REPETIDA
+                    else "ya se intentó hace poco; vuelve a intentarlo en ${(HORA_MS - (ahora - pref.getLong(claveDelPaso(nombre, espera), 0))) / 60_000 + 1} min (mira «Forja» en el registro)")
                 continue
             }
-            val impide = ss.porQueNoRefina(paso)
-            if (impide != null) { motivosRefino += "$nombre: ${pieza(paso)} listo, pero $impide"; continue }
-            val clave = "refino:$nombre:${paso.itemId}:${paso.paso.de}"
-            val ranura = paso.ranura
-            val siguiente: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>, Long) -> roidle.nucleo.PlanDeRefino.Paso? = { p, m, zz ->
-                roidle.nucleo.PlanDeRefino.siguiente(p, ranura, m, d, zz, roidle.nucleo.DirectorDeEquipo.reservaReal(zz, Autopiloto.reserva), apoyoPuro, prep.piezas, prep.reemplazar, limite, primero)
+            if (salida.porque != null) {
+                if (reglas.enLaMochila(kafra?.guardado.orEmpty() + mo, reglas.materiales(mo, z)).isBlank()) sinMinerales += nombre
+                else motivos += "$nombre: ${salida.porque}"
+                continue
             }
-            if(ss.iniciarRefino(paso,res,siguiente,refinador)){
-                pref.edit().putLong(clave,ahora).putLong(visita,ahora).apply()
-                Autopiloto.estadoForja = "Última acción: refinar ${pieza(paso)} de $nombre (y los niveles que alcancen)."
-                Registro.anotar("Forja [$nombre]: voy a refinar ${pieza(paso)} (y los niveles que alcancen con el material y el zeny).")
-                return
-            }
-            motivosRefino += "$nombre: ${pieza(paso)} listo, pero no pude empezar la visita"
+            // Va: si algo lo frena ahora, se dice.
+            // Con un mínimo alto puede no caberle todo lo de la Kafra: va con lo que le cabe.
+            val lleva = salida.decision.let { "${it.minerales} ${if (it.minerales < minimo) "de sus ${it.hay} " else ""}minerales " +
+                "(${reglas.enLaMochila(salida.mochila, it.lleva.keys, purifica)})" }
+            fun no(m: String) { motivos += "$nombre: tiene para la forja $lleva, pero $m" }
+            if (ac != null && ac.botLigado != true) { no("su bot está apagado"); continue }
+            if (ac?.necesitaTienda() != null) { no("primero va a la tienda"); continue }
+            val hp = (if (ac != null) ac.parametro("HP") else Registro.parametro("HP")) ?: continue
+            val hpMax = (if (ac != null) ac.parametro("HP máximo") else Registro.parametro("HP máximo")) ?: continue
+            if (hpMax <= 0 || hp * 100 < hpMax * 70) { no("espera a tener el HP sobre el 70 %"); continue }
+            if (Registro.necesitaSp(ac, ahora)) { no("primero repone pociones de SP"); continue }
+            val desde = ahora - pref.getLong("forja:$nombre", 0)
+            if (desde < ENTRE_VIAJES_A_LA_FORJA_MS) { no("espera ${(ENTRE_VIAJES_A_LA_FORJA_MS - desde) / 60_000 + 1} min entre viajes a la forja"); continue }
+            val impide = ss.porQueNoVaALaForja()
+            if (impide != null) { no(impide); continue }
+            val viaje = viajeALaForja(reglas, purifica)
+            val porKafra = kafra?.takeIf { salida.porKafra }
+            if (!(porKafra?.empezar(viaje) ?: ss.irALaForja(viaje))) { no("no pude empezar el viaje"); continue }
+            pref.edit().putLong("forja:$nombre", ahora).apply()
+            val utiles = reglas.utiles(salida.mochila, z)
+            val primera = (utiles.firstOrNull { it.estado == roidle.nucleo.PlanDeRefino.Estado.LISTO } ?: utiles.firstOrNull { it.estado == roidle.nucleo.PlanDeRefino.Estado.PURIFICAR })
+                ?.let { ", primero ${pieza(it)}" }.orEmpty()
+            Autopiloto.estadoForja = "Última acción: $nombre va a la forja con $lleva."
+            Registro.anotar("Forja [${ac?.quien() ?: nombre}]: voy ${if (porKafra != null) "por la Kafra y llego a la forja " else ""}con $lleva" +
+                ". En un solo viaje " + (if (purifica && utiles.any { it.brutos >= roidle.nucleo.PlanDeRefino.PROPORCION }) "purifico y " else "") + "refino lo que alcance$primera.")
+            return
         }
-        Autopiloto.estadoForja = if (motivosRefino.isNotEmpty()) motivosRefino.distinct().take(4).joinToString("; ") + "."
-            else if (Autopiloto.estadoForja.startsWith("Última acción")) Autopiloto.estadoForja
-            else "Nada que refinar ni purificar con lo que hay en las mochilas."
+        Autopiloto.estadoForja = when {
+            motivos.isNotEmpty() -> motivos.distinct().take(4).joinToString("; ") + "."
+            Autopiloto.estadoForja.startsWith("Última acción") -> Autopiloto.estadoForja
+            else -> listOfNotNull("Nada que refinar ni purificar",
+                sinMinerales.takeIf { it.isNotEmpty() }?.let { "Sin minerales de los que usan sus piezas (va con $minimo o más): ${it.joinToString(", ")}" },
+                sinPiezas.takeIf { it.isNotEmpty() }?.let { "Sin nada que se refine: ${it.joinToString(", ")}" }).joinToString(". ") + "."
+        }
     }
 
-    /** Lo que usa la forja de cada personaje (el material de cada paso) y lo que le falta, de su última revisión (v1.207). */
-    private val forjaUsa = java.util.concurrent.ConcurrentHashMap<String, Set<Int>>()
-    private val forjaFalta = java.util.concurrent.ConcurrentHashMap<String, Set<Int>>()
+    /** Lo que dejó el último viaje a la forja de [nombre]: si purificó, y lo que la forja no dejó ni intentar (eso espera 1 h). */
+    private fun anotarLaForja(nombre: String, ss: Sesion, pref: Guardado, ahora: Long) {
+        ss.tomarResultadoDePurificacion()?.let { ok ->
+            pref.edit().putInt("purificarSeguidos:$nombre", if (ok) 0 else pref.getInt("purificarSeguidos:$nombre", 0) + 1).putLong("purificar:$nombre", ahora).apply()
+        }
+        ss.tomarViajeALaForja()?.let { v ->
+            val e = pref.edit()
+            v.sinIntentar.forEach { (id, de) -> e.putLong("refino:$nombre:$id:$de", ahora) }
+            // Los 10 min entre viajes, desde que terminó; el que solo pasó por la Kafra (la mochila pesada) y no hizo nada en la forja no cuenta.
+            if (v.intentos > 0 || v.purifico != null) e.putLong("forja:$nombre", ahora)
+            e.apply()
+        }
+    }
+
+    private fun claveDelPaso(nombre: String, p: roidle.nucleo.PlanDeRefino.Paso) = "refino:$nombre:${p.itemId}:${p.paso.de}"
+
+    /** ¿Puede [nombre] volver a purificar? Si la última vez no salió, espera ([roidle.nucleo.EsperaDePurificacion]). */
+    private fun puedePurificar(nombre: String, pref: Guardado, ahora: Long): Boolean =
+        roidle.nucleo.EsperaDePurificacion.puede(ahora - pref.getLong("purificar:$nombre", 0), pref.getInt("purificarSeguidos:$nombre", 0))
+
+    private fun viajeALaForja(reglas: roidle.nucleo.ReglasDeForja, purifica: Boolean, dePaso: Boolean = false) =
+        roidle.nucleo.ViajeALaForja(reglas, Autopiloto.minMinerales, purifica, Registro.datos.refino?.refinadorPos ?: (163 to 193), dePaso)
+
+    /** Con qué reglas refina la forja a [nombre] ahora (v1.383: en un solo lugar para decidir si va, qué trae de la Kafra y qué hace allí). */
+    private fun susReglasDeForja(nombre: String, ac: Acompanante?, mo: List<roidle.nucleo.EnMochila>, z: Long, pref: Guardado, ahora: Long): roidle.nucleo.ReglasDeForja {
+        val d = Registro.datos
+        val build = if (ac != null) ac.build else Autopiloto.build
+        // Para la forja, «apoyo» es el apoyo puro: con el mismo refino, su arma no va primero (todo se refina igual, hasta +10).
+        val apoyoPuro = if (ac == null) Autopiloto.roles[nombre]?.rol == roidle.nucleo.Rol.APOYO else ac.esApoyoPuro()
+        val res = roidle.nucleo.DirectorDeEquipo.reservaReal(z, Autopiloto.reserva)
+        // La pieza de la build que rinde menos que la puesta pero la supera refinada se prepara en la mochila (pasos seguros) y,
+        // al superarla, se pone; lo puesto en esa ranura ya no se refina (se va a cambiar) (v1.184).
+        val nivelB = (if (ac != null) ac.nivel else Registro.parametro("Nivel base"))?.toInt()
+        val claseB = roidle.nucleo.DirectorDeEquipo.claseDe(if (ac != null) ac.claseId else Registro.clase)
+        // Lo que una compra de la build va a cambiar pronto tampoco se refina (v1.200): con la progresión en automático, si le alcanza
+        // (las mismas reglas de la compra), no se intentó en las últimas 24 h y puede ir a comprar (un acompañante, contigo y con su bot).
+        val intentadas = Autopiloto.intentadasDe(nombre)
+        val puedeComprar = ac == null || ((ac.independiente || Registro.grupo?.apoyoDisponible(ac.nombre) == true) && ac.botLigado == true)
+        val compraria: (roidle.nucleo.EquipoDeBuild.Linea) -> Boolean = { l ->
+            puedeComprar && l.precio > 0 && z - l.precio >= res && l.precio <= z * 6 / 10 &&
+                roidle.nucleo.DirectorDeEquipo.claveDeIntento(l.objeto, l.ponerEn) !in intentadas
+        }
+        val prep0 = nivelB?.let { roidle.nucleo.EquipoDeBuild.preparacion(roidle.nucleo.EquipoDeBuild.revisar(build, it, claseB, mo, d, z, res, true), d, compraria) }
+            ?: roidle.nucleo.EquipoDeBuild.Preparacion(emptyMap(), 0L)
+        // Lo puesto por el mapa que no es de su build no se refina (v1.236): es de un solo mapa, y en la forja ya no está en ese mapa.
+        // Y el arma de su build que cayó y que refinada le gana a la puesta, según la última revisión del Director (v1.349).
+        val prepArma = roidle.nucleo.ArmaQueCae.con(prep0, Autopiloto.planesEquipo[nombre]?.armaPorPreparar, mo, d)
+        val reemplazar = prepArma.reemplazar or Registro.equipoDelMapa.sinRefinar(nombre, mo, Registro.piezasDeLaBuild(build))
+        return roidle.nucleo.ReglasDeForja(d, mo, apoyoPuro, prepArma.piezas, reemplazar,
+            // El límite que elegiste para cada objeto en su detalle (v1.201); sin él, hasta el tope o lo que aguantan sus cartas (v1.337).
+            limite = { p -> Preferencias.hastaQueRefino(this, nombre, p) },
+            // El turno del refino arriesgado (v1.233): el arma y lo definitivo de su build primero, salvo «Refino: todo por igual».
+            primero = if (Autopiloto.refinoPorIgual) null else nivelB?.let { roidle.nucleo.EquipoDeBuild.refinoPrimero(build, it, apoyoPuro, d) },
+            reserva = { roidle.nucleo.DirectorDeEquipo.reservaReal(it, Autopiloto.reserva) },
+            evitar = { p -> ahora - pref.getLong(claveDelPaso(nombre, p), 0) < HORA_MS })
+    }
+
+    /** Con qué reglas refina la forja a cada personaje, de su última revisión: dicen qué materiales usa (v1.207) y si de la Kafra sigue a la forja (v1.383). */
+    private val reglasDeForja = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.ReglasDeForja>()
 
     /** Lo que había en el armazém de [nombre] la última vez que lo abrió (objeto → cantidad); vacío si nunca. */
     private fun contenidoArmazem(pref: Guardado, nombre: String): Map<Int, Int> =
@@ -6157,18 +6169,95 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
+     * Una visita de [nombre] a la Kafra con lo de ahora (v1.383): qué se la impide, qué vio adentro la última vez, cuánto le cabe y el mandado ya armado.
+     * La usan los dos relojes: el del almacén (la mochila pesada) y el de la forja (de paso, por los minerales que guarda ahí).
+     */
+    private inner class VisitaALaKafra(private val nombre: String, private val ss: Sesion, private val ac: Acompanante?, private val ahora: Long,
+                                       private val zeny: Long, private val peso: Long, private val pesoMax: Long, private val mochila: List<roidle.nucleo.EnMochila>) {
+        private val pref = guardado("armazem")
+        private val d = Registro.datos
+        private fun par(n: String) = if (ac != null) ac.parametro(n) else Registro.parametro(n)
+
+        /** Lo que había adentro la última vez que lo abrió. */
+        val guardado: List<roidle.nucleo.EnMochila> = contenidoArmazem(pref, nombre).entries.mapIndexed { i, (id, n) -> roidle.nucleo.EnMochila(i, id, 3, n, 0L, 0) }
+
+        /** Por qué ahora no puede ir, en palabras; null = puede. Como mucho cada 30 min; tras 3 visitas seguidas sin abrirlo, cada 24 h. */
+        val impide: String? = run {
+            val desde = ahora - pref.getLong("visita:$nombre", 0)
+            val espera = if (pref.getInt("fallos:$nombre", 0) >= 3) 24 * HORA_MS else HORA_MS / 2
+            when {
+                // Cada uno con el suyo (v1.281): apagado en su ficha, él no va.
+                !haceSolo("armazem", nombre) -> "«Guardar en el almacén de la Kafra» está apagado"
+                // En el grupo de otro líder, solo la principal no va (v1.278: antes tampoco iban los acompañantes).
+                ac == null && Registro.grupoMiembro -> "estás en el grupo de otro líder"
+                ss.pausadoPorTi -> "apagaste su bot"
+                desde < espera -> "a la Kafra puede volver en " + ((espera - desde) / 60_000 + 1).let { if (it < 120) "$it min" else "${it / 60} h" }
+                Registro.esMapaDeCaza(if (ac == null) Registro.mapaActual else ac.mapa) == false -> "no está en un mapa de caza"
+                ac?.necesitaTienda() != null -> "primero va a la tienda"
+                // Para la tarifa de la Kafra (la dice al abrir; sin zeny no abre y la visita se pierde).
+                zeny < 1_000 -> "no tiene el zeny que cobra la Kafra"
+                else -> ss.porQueNoVaAlArmazem()
+            }
+        }
+
+        /** Lo que usa su forja se queda en la mochila (y lo de un paso de lo puesto que hoy no toca). */
+        private val usa: Set<Int> by lazy { reglasDeForja[nombre]?.materiales(mochila, zeny).orEmpty() +
+            roidle.nucleo.RefinoDelArmazem.enUso(mochila, d) { p -> Preferencias.hastaQueRefino(this@Caza, nombre, p) } }
+        private val noGuardan: Set<Int> = if (ahora - pref.getLong("noGuardablesEn:$nombre", 0) < 24 * HORA_MS)
+            pref.getString("noGuardables:$nombre", "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.toSet() else emptySet()
+
+        /** Cuántos de la pila [o] guarda. [quiere]: los minerales que se lleva a la forja en este viaje. */
+        private fun cuanto(o: roidle.nucleo.EnMochila, m: List<roidle.nucleo.EnMochila>, quiere: Map<Int, Int>): Int =
+            if (o.itemId in noGuardan) 0 else if (ac != null) ac.paraElArmazem(o, usa, m, quiere) else Registro.paraElArmazem(o, usa, m, quiere)
+        private fun guardable(quiere: Map<Int, Int> = emptyMap()): Long = Registro.pesoParaElArmazem(mochila) { cuanto(it, mochila, quiere) }
+
+        /** Con la mochila al 60 % o más y lo que se puede guardar pesando el 10 % o más, va: por qué, en palabras; null = no hace falta. */
+        val porPeso: String? get() {
+            if (peso * 100 / pesoMax < 60) return null
+            return (guardable() * 100 / pesoMax).takeIf { it >= 10 }?.let { "mochila al ${peso * 100 / pesoMax}%, $it% en lo que se guarda" }
+        }
+
+        /** El peso que puede traer sin pasar del 70 %, después de guardar. */
+        fun pesoLibre(quiere: Map<Int, Int>): Long = (pesoMax * 70 / 100 - peso + guardable(quiere)).coerceAtLeast(0)
+
+        /** Empieza la visita; con [viaje], al salir de la Kafra sigue a la forja si con lo que lleva entonces vale la pena. */
+        fun empezar(viaje: roidle.nucleo.ViajeALaForja?): Boolean {
+            // Con lo que de verdad hay adentro, ya abierto.
+            fun quiere(m: List<roidle.nucleo.EnMochila>) = viaje?.quiere(m, ss.armazem.todo(), par("Zeny") ?: zeny).orEmpty()
+            val mandado = roidle.nucleo.MandadoDeArmazem(ss.mapaParaVolver,
+                guardarDe = { m -> val q = quiere(m); m.mapNotNull { o -> cuanto(o, m, q).takeIf { it > 0 }?.let { o.indice to minOf(it, o.cantidad) } } },
+                // Lo que le falta a la forja, sin pasar del 70 % del peso (con lo que pesa ya en la Kafra).
+                retirarDe = { m, arm ->
+                    if (!haceSolo("equipo", nombre)) emptyList()
+                    else quiere(m).let { q -> roidle.nucleo.RefinoDelArmazem.retirar(m, arm, usa + q.keys, d, (pesoMax * 70 / 100 - (par("Peso") ?: peso)).coerceAtLeast(0), q,
+                        conBrutos = viaje?.purifica ?: true) }
+                },
+                nombreDe = { d.objeto(it)?.nombre ?: "objeto $it" })
+            if (!ss.iniciarArmazem(mandado, viaje)) return false
+            pref.edit().putLong("visita:$nombre", ahora).apply()
+            return true
+        }
+    }
+
+    /** null si todavía no se sabe cuánto lleva (recién conectado). */
+    private fun visitaALaKafra(nombre: String, ss: Sesion, ac: Acompanante?, ahora: Long): VisitaALaKafra? {
+        fun par(n: String) = if (ac != null) ac.parametro(n) else Registro.parametro(n)
+        val mo = (ac?.mochila ?: Registro.mochila).takeIf { it.isNotEmpty() } ?: return null
+        return VisitaALaKafra(nombre, ss, ac, ahora, par("Zeny") ?: return null, par("Peso") ?: return null, par("Peso máximo")?.takeIf { it > 0 } ?: return null, mo)
+    }
+
+    /**
      * El armazém de la Kafra (v1.207), cada minuto y por personaje. Va si la mochila está al 60 % o más y lo que se puede guardar
-     * ([Registro.paraElArmazem]: el refino que sobra y lo que se guarda sin usarse) pesa el 10 % o más, o si a su forja le falta un
-     * material que el armazém tenía la última vez. Guarda en lote, retira lo que le falta a la forja (con la progresión de equipo) y
-     * vuelve a su mapa. Antes de la tienda (al 70 %): si no, la tienda ganaba siempre y lo guardado se quedaba en la mochila. Como
-     * mucho cada 30 min por personaje; tras 3 visitas seguidas sin abrirlo, cada 24 h.
+     * ([Registro.paraElArmazem]: el refino que sobra y lo que se guarda sin usarse) pesa el 10 % o más. Guarda en lote, retira lo que le falta a la
+     * forja (con la progresión de equipo) y, si con eso junta lo que pide para ir (v1.383), sigue a la forja, que está al lado; si no, vuelve a su
+     * mapa. Antes de la tienda (al 70 %): si no, la tienda ganaba siempre y lo guardado se quedaba en la mochila. A buscar minerales para la forja va
+     * [revisarForja] (v1.383: antes iba aparte, aunque trajera 2).
      */
     private fun revisarArmazem(s: Sesion?) {
         val conPrincipal = s != null && ranurasExternas == null && Registro.paso == Paso.CAZANDO
         if (!conPrincipal && companeros.isEmpty()) return
         val pref = guardado("armazem")
         val ahora = System.currentTimeMillis()
-        val d = Registro.datos
         val nombres = (if (conPrincipal) listOf(Registro.nombrePersonaje) else emptyList()) + companeros.map { it.a.nombre }
         for (nombre in nombres.filter { it.isNotBlank() }.distinct()) {
             val principal = conPrincipal && nombre == Registro.nombrePersonaje
@@ -6191,52 +6280,20 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             }
             // Lo que se ve en su panel (v1.208): la última visita y lo que vio adentro.
             textoDelArmazem(pref, nombre, ahora)?.let { Registro.armazemTexto[nombre] = it }
-            // En el grupo de otro líder, solo la principal no va (v1.278: antes tampoco iban los acompañantes).
-            // Cada uno con el suyo (v1.281): apagado en su ficha, él no va.
-            if (!haceSolo("armazem", nombre) || (principal && Registro.grupoMiembro) || ss.pausadoPorTi || ss.porQueNoVaAlArmazem() != null) continue
-            val visita = pref.getLong("visita:$nombre", 0)
-            if (ahora - visita < 30 * 60_000L || (pref.getInt("fallos:$nombre", 0) >= 3 && ahora - visita < 24 * 3_600_000L)) continue
-            if (Registro.esMapaDeCaza(if (principal) Registro.mapaActual else ac!!.mapa) == false) continue
-            if (ac?.necesitaTienda() != null) continue
-            fun par(n: String) = if (ac != null) ac.parametro(n) else Registro.parametro(n)
-            val zeny = par("Zeny") ?: continue
-            val peso = par("Peso") ?: continue
-            val max = par("Peso máximo")?.takeIf { it > 0 } ?: continue
-            val mo = ac?.mochila ?: Registro.mochila
-            // Para la tarifa de la Kafra (la dice al abrir; sin zeny no abre y la visita se pierde).
-            if (mo.isEmpty() || zeny < 1_000) continue
-            val limite: (roidle.nucleo.EnMochila) -> Int = { p -> Preferencias.hastaQueRefino(this, nombre, p) }
-            val usa = forjaUsa[nombre].orEmpty() + roidle.nucleo.RefinoDelArmazem.enUso(mo, d, limite)
-            val noGuardan = if (ahora - pref.getLong("noGuardablesEn:$nombre", 0) < 24 * 3_600_000L)
-                pref.getString("noGuardables:$nombre", "").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.toSet() else emptySet()
-            val cuanto: (roidle.nucleo.EnMochila, List<roidle.nucleo.EnMochila>) -> Int = { o, m ->
-                if (o.itemId in noGuardan) 0 else if (ac != null) ac.paraElArmazem(o, usa, m) else Registro.paraElArmazem(o, usa, m) }
-            val guardable = Registro.pesoParaElArmazem(mo) { cuanto(it, mo) }
-            val porPeso = peso * 100 / max >= 60 && guardable * 100 / max >= 10
-            val falta = if (haceSolo("equipo", nombre)) forjaFalta[nombre].orEmpty() else emptySet()
-            // Por la forja, solo si después de guardar cabe al menos un intento (2 del material) sin pasar del 70 %: si no, iría cada
-            // 30 min a no traer nada.
-            val porForja = falta.isNotEmpty() && roidle.nucleo.RefinoDelArmazem.tieneLoQueFalta(contenidoArmazem(pref, nombre), falta, d) &&
-                max * 70 / 100 - peso + guardable >= 2L * falta.maxOf { d.objeto(it)?.peso ?: 0 }
-            if (!porPeso && !porForja) continue
-            val guardar: (List<roidle.nucleo.EnMochila>) -> List<Pair<Int, Int>> = { m ->
-                m.mapNotNull { o -> cuanto(o, m).takeIf { it > 0 }?.let { o.indice to minOf(it, o.cantidad) } } }
-            // Lo que le falta a la forja, hasta 10 de cada material que usa, sin pasar del 70 % del peso (con lo que pesa ya en la Kafra).
-            val retirar: (List<roidle.nucleo.EnMochila>, List<roidle.nucleo.EnMochila>) -> List<Pair<Int, Int>> = { m, arm ->
-                val pesoAhora = par("Peso") ?: peso
-                if (!haceSolo("equipo", nombre)) emptyList()
-                else roidle.nucleo.RefinoDelArmazem.retirar(m, arm, usa, d, (max * 70 / 100 - pesoAhora).coerceAtLeast(0))
-            }
-            val m = roidle.nucleo.MandadoDeArmazem(ss.mapaParaVolver, guardar, retirar, nombreDe = { d.objeto(it)?.nombre ?: "objeto $it" })
-            if (!ss.iniciarArmazem(m)) continue
-            pref.edit().putLong("visita:$nombre", ahora).apply()
-            val quien = ac?.quien() ?: nombre
-            val por = listOfNotNull(
-                "mochila al ${peso * 100 / max}%, ${guardable * 100 / max}% en lo que se guarda".takeIf { porPeso },
-                ("a la forja le falta " + falta.joinToString(", ") { d.objeto(it)?.nombre ?: "#$it" } + " y en el almacén había").takeIf { porForja })
-            Registro.anotar("Almacén [$quien]: voy a la Kafra de Prontera (${por.joinToString("; ")}).")
+            val visita = visitaALaKafra(nombre, ss, ac, ahora)?.takeIf { it.impide == null } ?: continue
+            val porPeso = visita.porPeso ?: continue
+            if (!visita.empezar(forjaDePaso(nombre, ahora))) continue
+            Registro.anotar("Almacén [${ac?.quien() ?: nombre}]: voy a la Kafra de Prontera ($porPeso).")
             return
         }
+    }
+
+    /** El viaje a la forja con el que sigue [nombre] al salir de la Kafra si ahí junta lo que pide para ir; null si ahora no toca. */
+    private fun forjaDePaso(nombre: String, ahora: Long): roidle.nucleo.ViajeALaForja? {
+        val reglas = reglasDeForja[nombre]?.takeIf { Autopiloto.progresionEquipo && haceSolo("equipo", nombre) } ?: return null
+        val pref = guardado("progresion-equipo")
+        if (ahora - pref.getLong("forja:$nombre", 0) < ENTRE_VIAJES_A_LA_FORJA_MS) return null
+        return viajeALaForja(reglas, puedePurificar(nombre, pref, ahora), dePaso = true)
     }
 
     /**
@@ -8676,6 +8733,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     companion object {
+        private const val HORA_MS = 3_600_000L
+        private const val ENTRE_VIAJES_A_LA_FORJA_MS = 10 * 60_000L
         @Volatile private var instancia: Caza? = null
 
         /** Desde la pantalla: una orden a la sesión, si hay una conectada. Devuelve false si no hay. */

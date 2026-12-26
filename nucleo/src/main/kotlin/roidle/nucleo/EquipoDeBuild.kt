@@ -1631,6 +1631,9 @@ object EquipoDeBuild {
                 l.texto.substringAfter(": ").substringBefore(" (objetivo"), false, 0.0)
             vistas += l.objeto
         }
+        // La forja va con el mínimo de minerales que elegiste (v1.383): con menos, el paso que ya alcanza también espera.
+        val minerales = refinos.filter { it.estado != PlanDeRefino.Estado.FALTA_ZENY }.map { it.paso.material }.toSet().sumOf { PlanDeRefino.minerales(mochila, it, datos) }
+        val espera = "al juntar ${PlanDeRefino.minimoParaIr} minerales para ir a la forja (en la mochila, $minerales)".takeIf { minerales < PlanDeRefino.minimoParaIr }
         // El siguiente nivel de cada pieza puesta: la forja, hasta un cuarto del saldo sin bajar de la reserva.
         for (p in refinos) {
             if (p.ranura == 0L) continue
@@ -1645,8 +1648,8 @@ object EquipoDeBuild {
             val gasto = o.equipo?.let { datos.refino?.esperado(it, p.itemId, p.paso.de) }?.let { it.zeny + it.material * venta }
                 ?: ((p.paso.zeny.toLong() + p.paso.porIntento.toLong() * venta) / chance)
             val (cuando, ya) = when (p.estado) {
-                PlanDeRefino.Estado.LISTO -> "ya" to true
-                PlanDeRefino.Estado.PURIFICAR -> "al purificar los minerales" to false
+                PlanDeRefino.Estado.LISTO -> (espera ?: "ya") to (espera == null)
+                PlanDeRefino.Estado.PURIFICAR -> (espera ?: "al purificar los minerales") to false
                 PlanDeRefino.Estado.FALTA_MATERIAL -> "falta ${material?.nombre ?: "material"} (tiene ${p.puros} de ${p.paso.porIntento})" to false
                 PlanDeRefino.Estado.FALTA_ZENY -> cuando(maxOf(p.paso.zeny.toLong() * 4, p.paso.zeny + reserva)).let { (c, _) -> c.ifBlank { "falta zeny" } to false }
             }

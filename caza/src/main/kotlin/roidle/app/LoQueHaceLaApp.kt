@@ -125,8 +125,10 @@ object LoQueHaceLaApp {
         "espera en la mochila. La del arma que ya no va a cambiar la elige el motor (salvo con «Solo la build»): la común que más EXP por hora le " +
         "da en sus mapas; una que da mucho menos que la mejor no la encaja. Refina con el NPC Refinado " +
         "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
-        "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
-        "Purificar Mineral. " +
+        "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Va a la forja cuando junta los minerales de " +
+        "«Mínimo de minerales para ir a la forja» (los de la mochila y los que guarda en el almacén; 5 brutos cuentan como 1) y el zeny le " +
+        "alcanza sin tocar la reserva; en un solo viaje los trae de la Kafra, purifica los brutos con el NPC Purificar Mineral y refina pieza " +
+        "tras pieza todo lo que alcance. Con un mínimo alto, deja encendido «Guardar en el almacén de la Kafra»: si no, los lleva todos encima. " +
         "El refino arriesgado va primero al arma y a lo que su build deja hasta el final (lo que cambia en una fase siguiente, después); " +
         "con «Refino: todo por igual», a la pieza de menor refino. " +
         "Con «Lo que rinda más» también compra en la plaza y farmea lo de fuera de la build que rinde claramente más (un punto de DEF o el " +
@@ -138,13 +140,17 @@ object LoQueHaceLaApp {
         "Reserva por cuenta: la mayor entre la reserva configurada (Límites ›) y el 25 % del saldo. Va con cualquier modo. Apagado, no " +
         "compra, no refina, no encaja ni se pone nada solo."
 
+    /** «Mínimo de minerales para ir a la forja» (v1.383): qué significa el que elegiste. */
+    const val MINIMO_DE_MINERALES = "Mínimo de minerales para ir a la forja"
+    fun explicaMinimo(n: Int): String = (n / 2).let { "Para $it intento${if (it == 1) "" else "s"}" } + " de Elunium u Oridecon. 5 brutos cuentan como 1."
+
     const val EXPLICA_ARMAZEM = "Con la mochila al 60 % o más y lo que se puede guardar pesando el 10 % o más, el personaje viaja " +
         "gratis a la Kafra de Prontera, abre «Usar el almacén» (el de la cuenta, nunca el de la familia) y guarda de una vez: el refino " +
         "que sobra (en la mochila quedan 10 de cada material que usa la forja y 10 de su mineral bruto; lo que la forja no usa va " +
         "entero) y lo que guardas sin usarlo (lo de «Reglas de venta» y lo que el NPC no compra). Nunca guarda lo que se vende, lo " +
         "puesto, lo de su build, lo que se pondrá al renacer, lo que usa su bot, la munición, las cartas que le faltan al álbum ni lo que piden sus misiones. Si a la " +
-        "forja le falta material y en el almacén hay, lo trae (hasta 10; el bruto solo si no hay puro). Como mucho cada 30 min y vuelve " +
-        "a su mapa. Apagado, no va."
+        "forja le falta material y en el almacén hay, lo trae (el bruto solo si no hay puro) y, si con eso junta el mínimo para ir, sigue a la " +
+        "forja, que está al lado. Como mucho cada 30 min y vuelve a su mapa. Apagado, no va."
 
     const val EXPLICA_CULINARIA = "Cada personaje come las comidas de la Cocina (suben un atributo por 20 min) de los libros 1 a 6 " +
         "y de los atributos que usa su build (sin build, de todos) cuando no tiene ese efecto puesto. Si lleva un kit de cocina, el " +

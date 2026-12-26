@@ -523,7 +523,9 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
                                        * Lo que dice debajo del título (v1.258): lo último que hizo y cuándo («Hace 12 min · Bruma: guardé 14
                                        * objetos…»), «Todavía nada en esta sesión» o «Apagado».
                                        */
-                                      val ultimo: String = "")
+                                      val ultimo: String = "",
+                                      /** Un número que se elige debajo de las opciones (v1.383: «Mínimo de minerales para ir a la forja»). */
+                                      val numero: NumeroDeParte? = null)
 
 /**
  * Algo que el autopiloto quiere hacer y espera tu OK (v1.258): «Comprar para Arkan» · «Gorro [1] (12.000 z en …): +1.200 z/h…». [clave]: la
@@ -533,6 +535,12 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
 
 /** Una fila de opciones de un interruptor: los textos y cuál está elegida; [titulo], qué se elige (v1.258: «Cómo van»). */
 @Immutable data class OpcionesDeParte(val textos: List<String>, val elegida: Int, val titulo: String = "")
+
+/** Un número de un interruptor (v1.383), entre [minimo] y [maximo]: se escribe o se cambia con − y +. [ayuda]: lo que significa el elegido. */
+@Immutable data class NumeroDeParte(val titulo: String, val valor: Int, val minimo: Int, val maximo: Int, val ayuda: String = "") {
+    /** El que sigue a [desde] con + ([sube]) o con −: de 5 en 5, en los múltiplos de 5. */
+    fun vecino(desde: Int, sube: Boolean): Int = (if (sube) (desde / 5 + 1) * 5 else (desde - 1) / 5 * 5).coerceIn(minimo, maximo)
+}
 
 /**
  * «Lo que hace la app» (v1.204: el único lugar con estos controles; antes la rueda › Ajustes del autopiloto tenía otra copia de cada

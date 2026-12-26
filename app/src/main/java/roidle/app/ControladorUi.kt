@@ -82,6 +82,7 @@ import roidle.app.ui.VistaBuildsJuntas
 import roidle.app.ui.FilaBuildJunta
 import roidle.app.ui.VistaConSuGrupo
 import roidle.app.ui.OpcionConSuGrupo
+import roidle.app.ui.NumeroDeParte
 import roidle.app.ui.OpcionesDeParte
 import roidle.app.ui.ParteAutomatica
 import roidle.app.ui.InterruptorPropio
@@ -1656,7 +1657,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
             // v1.258: con su título arriba y textos cortos (cabían cortados en medio control: «Refino: el arma y lo defin…»).
             opciones = listOf(OpcionesDeParte(listOf("Solo la build", "Lo que rinda más"), if (Autopiloto.fueraDeLaBuild) 1 else 0, "Qué se pone, compra y farmea"),
-                OpcionesDeParte(listOf("El arma primero", "Todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0, "Refino arriesgado (arriba del nivel seguro)"))),
+                OpcionesDeParte(listOf("El arma primero", "Todo por igual"), if (Autopiloto.refinoPorIgual) 1 else 0, "Refino arriesgado (arriba del nivel seguro)")),
+            // v1.383 (Angel: «Agrega una opción para yo poner cuántos minerales mínimo se ocupan para ir»).
+            numero = NumeroDeParte(LoQueHaceLaApp.MINIMO_DE_MINERALES, Autopiloto.minMinerales, roidle.nucleo.PlanDeRefino.MINIMOS.first,
+                roidle.nucleo.PlanDeRefino.MINIMOS.last, LoQueHaceLaApp.explicaMinimo(Autopiloto.minMinerales))),
         ParteAutomatica("armazem", "Guardar en el almacén de la Kafra", Preferencias.armazemAutomatico(act), LoQueHaceLaApp.EXPLICA_ARMAZEM),
         ParteAutomatica("culinaria", "Comer y cocinar (la Cocina del juego)", Preferencias.culinariaAutomatica(act), LoQueHaceLaApp.EXPLICA_CULINARIA),
         // v1.341: la Poción de Concentración, la Poción para Despertar y la Poción Berserk, si se pagan solas en su mapa.
@@ -1880,6 +1884,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 else "Farmear el equipo apagado: si estaban en una salida, vuelven a seguir al líder y a subir."
             else -> null
         }
+    }
+
+    /** «Mínimo de minerales para ir a la forja» (v1.383): la forja lo mira en su próxima vuelta (cada minuto). */
+    override fun numeroAutomatico(clave: String, valor: Int) {
+        if (clave != "equipo") return
+        Autopiloto.minMinerales = valor
+        Preferencias.guardarAutopiloto(act)
+        refrescarYa()
     }
 
     /**

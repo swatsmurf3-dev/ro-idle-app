@@ -137,7 +137,8 @@ object LoteDelArmazem {
 }
 
 /**
- * Una visita al armazém de la Kafra (v1.207). Viaja a [ciudad] (el «Viajar» del juego deja junto a su Kafra), le habla a la Kafra
+ * Una visita al armazém de la Kafra (v1.207; si después va a la forja, sigue en el mismo viaje: [ViajeALaForja]). Viaja a [ciudad] (el «Viajar»
+ * del juego deja junto a su Kafra), le habla a la Kafra
  * (un NPC con «Kafra» en el nombre, cerca de [kafraX],[kafraY]), elige «Usar o Armazém» y, con el armazém abierto, guarda lo que
  * diga [guardarDe] con la mochila de ese momento y retira lo que diga [retirarDe] con lo que hay en el armazém, en pedidos de hasta
  * 20 (RAGIDLE_ARMAZEM_LOTE). Lo que el servidor dice que no entra no se pide. Cierra el armazém y vuelve a cazar a [regreso].
@@ -299,9 +300,12 @@ class MandadoDeArmazem(
         m.enviar(Escritor(7).u16(184).u32(npc).u8(opcion).bytes())
     }
 
-    /** La Kafra cerró su diálogo: se le contesta. Sin haber elegido, no hay armazém. */
+    /**
+     * La Kafra cerró su diálogo: se le contesta, también con la visita ya terminada (v1.383: si de ahí sigue a la forja, con un diálogo sin cerrar el
+     * juego no deja hablarle al NPC siguiente). Sin haber elegido, no hay armazém.
+     */
     fun cerrado(m: ManosDelMandado, gid: Long) {
-        if (gid != npc || terminado) return
+        if (gid != npc) return
         m.enviar(TiendaPaquetes.cerrarDialogo(gid)); dialogoCerrado = true; menuPendiente = false
         if (fase == Fase.MENU) terminar(m, "la Kafra cerró sin mostrar el menú")
     }
@@ -387,14 +391,20 @@ class MandadoDeArmazem(
 }
 
 /**
- * El refino entre la mochila y el armazém (v1.207). En la mochila quedan [DEJAR] de cada material que usa la forja (el del siguiente
- * paso de lo puesto y de lo que se prepara) y [DEJAR] de su mineral bruto (el NPC Purificar Minério los purifica cuando se acaba el puro); lo demás
- * va al armazém, y lo que la forja no usa va entero (pesan 20 cada uno: 50 minerales brutos eran media mochila). Al volver a la
- * Kafra, si a la mochila le falta de lo que usa la forja, se retira hasta [DEJAR]: primero el puro; el bruto solo si con el puro no
- * llega.
+ * El refino entre la mochila y el armazém (v1.207). De cada material que usa la forja (el del siguiente paso de lo puesto y de lo que se prepara)
+ * quedan en la mochila [DEJAR] y otros [DEJAR] de su mineral bruto; lo demás va al armazém, y lo que la forja no usa va entero (pesan 20 cada uno). Al
+ * volver a la Kafra, si a la mochila le falta de lo que usa la forja, se retira hasta [DEJAR]: primero el puro; el bruto solo si con el puro no llega. Si
+ * de la Kafra sigue a la forja en el mismo viaje (v1.383), lo que ese viaje va a gastar ([ReglasDeForja.quiere]), con los brutos que falten para eso.
  */
 object RefinoDelArmazem {
     const val DEJAR = 10
+
+    /** Cuántos puros de [material] se quedan en la mochila. */
+    private fun dejarPuros(material: Int, quiere: Map<Int, Int>) = maxOf(DEJAR, quiere[material] ?: 0)
+
+    /** Cuántos brutos, con [puros] puros en la mochila: si sigue a la forja, los que completan los que va a gastar. */
+    private fun dejarBrutos(material: Int, puros: Int, quiere: Map<Int, Int>): Int =
+        maxOf(DEJAR, ((quiere[material] ?: 0) - puros) * PlanDeRefino.PROPORCION)
 
     /** Los materiales del siguiente paso de cada pieza puesta que se refina (hasta su [limite]). */
     fun enUso(mochila: List<EnMochila>, datos: DatosDelJuego, limite: (EnMochila) -> Int = { Int.MAX_VALUE }): Set<Int> {
@@ -409,15 +419,17 @@ object RefinoDelArmazem {
     private fun suelto(mochila: List<EnMochila>, id: Int) = mochila.filter { it.itemId == id && !it.equipado }
 
     /**
-     * Cuántos de la pila [o] (un material de refino) van al armazém: lo que pasa de [DEJAR] si la forja lo usa ([usa]: los puros;
+     * Cuántos de la pila [o] (un material de refino) van al armazém: lo que pasa de lo que se deja si la forja lo usa ([usa]: los puros;
      * sus brutos van con ellos), todo si no. Lo que se deja cuenta el material de la cuenta (la forja lo gasta primero) y se queda en
-     * las primeras pilas.
+     * las primeras pilas. [quiere]: los puros que va a gastar si de la Kafra sigue a la forja.
      */
-    fun sobrante(o: EnMochila, mochila: List<EnMochila>, usa: Set<Int>, datos: DatosDelJuego): Int {
+    fun sobrante(o: EnMochila, mochila: List<EnMochila>, usa: Set<Int>, datos: DatosDelJuego, quiere: Map<Int, Int> = emptyMap()): Int {
         if (o.equipado || o.cantidad <= 0) return 0
         val brutos = datos.refino?.brutos.orEmpty()
-        if (o.itemId !in usa && usa.none { brutos[it] == o.itemId }) return o.cantidad
-        var quedan = DEJAR - (PlanDeRefino.deLaCuenta(o.itemId)?.let { c -> suelto(mochila, c).sumOf { it.cantidad } } ?: 0)
+        val material = if (o.itemId in usa) o.itemId else usa.firstOrNull { brutos[it] == o.itemId } ?: return o.cantidad
+        val deLaCuenta = PlanDeRefino.deLaCuenta(material)?.let { c -> suelto(mochila, c).sumOf { it.cantidad } } ?: 0
+        var quedan = if (o.itemId == material) dejarPuros(material, quiere) - deLaCuenta
+            else dejarBrutos(material, suelto(mochila, material).sumOf { it.cantidad } + deLaCuenta, quiere)
         for (p in (suelto(mochila, o.itemId).filter { it.indice != o.indice } + o).sortedBy { it.indice }) {
             val deja = quedan.coerceIn(0, p.cantidad)
             if (p.indice == o.indice) return p.cantidad - deja
@@ -427,10 +439,12 @@ object RefinoDelArmazem {
     }
 
     /**
-     * Qué retirar del [armazem] (índice del armazém, cantidad) para que la mochila tenga [DEJAR] de cada material que usa la forja
-     * ([usa]): primero el puro; el bruto solo si con el puro no llega. Sin pasar de [pesoLibre] (con el peso de cada uno).
+     * Qué retirar del [armazem] (índice del armazém, cantidad) para que la mochila tenga lo que se deja de cada material que usa la forja
+     * ([usa]) y lo que va a gastar si sigue a la forja ([quiere]): primero el puro; el bruto solo si con el puro no llega (y si puede purificarlo,
+     * [conBrutos]). Sin pasar de [pesoLibre] (con el peso de cada uno).
      */
-    fun retirar(mochila: List<EnMochila>, armazem: List<EnMochila>, usa: Set<Int>, datos: DatosDelJuego, pesoLibre: Long): List<Pair<Int, Int>> {
+    fun retirar(mochila: List<EnMochila>, armazem: List<EnMochila>, usa: Set<Int>, datos: DatosDelJuego, pesoLibre: Long,
+                quiere: Map<Int, Int> = emptyMap(), conBrutos: Boolean = true): List<Pair<Int, Int>> {
         val out = ArrayList<Pair<Int, Int>>()
         var libre = pesoLibre
         fun tiene(id: Int) = suelto(mochila, id).sumOf { it.cantidad }
@@ -446,16 +460,14 @@ object RefinoDelArmazem {
             return sacados
         }
         for (m in usa.sorted()) {
-            val puros = tiene(m) + (PlanDeRefino.deLaCuenta(m)?.let { tiene(it) } ?: 0)
-            if (puros >= DEJAR || puros + sacar(m, DEJAR - puros) >= DEJAR) continue
+            val meta = dejarPuros(m, quiere)
+            var puros = tiene(m) + (PlanDeRefino.deLaCuenta(m)?.let { tiene(it) } ?: 0)
+            if (puros < meta) puros += sacar(m, meta - puros)
+            if (puros >= meta || !conBrutos) continue
             val bruto = datos.refino?.brutos?.get(m) ?: continue
-            val brutos = tiene(bruto)
-            if (brutos < DEJAR) sacar(bruto, DEJAR - brutos)
+            val faltan = dejarBrutos(m, puros, quiere) - tiene(bruto)
+            if (faltan > 0) sacar(bruto, faltan)
         }
         return out
     }
-
-    /** ¿El [armazem] (objeto → cantidad, lo visto en la última visita) tiene algo de lo que le falta a la forja ([falta]: puros)? */
-    fun tieneLoQueFalta(armazem: Map<Int, Int>, falta: Set<Int>, datos: DatosDelJuego): Boolean =
-        falta.any { m -> (armazem[m] ?: 0) > 0 || datos.refino?.brutos?.get(m)?.let { (armazem[it] ?: 0) > 0 } == true }
 }

@@ -347,6 +347,12 @@ class Sesion(
     private val faltanAnotados = HashSet<Int>()
     private var refinoActivo: MandadoDeRefino? = null
     private var purificacionActiva: MandadoDePurificacion? = null
+    /** El viaje a la forja en curso (v1.383): encadena la Kafra, purificar y refinar pieza tras pieza sin volver al mapa entre una cosa y otra. */
+    private var viajeALaForja: ViajeALaForja? = null
+    /** Lo que hace ahora en ese viaje: el [MandadoDeRefino] de una pieza o la [MandadoDePurificacion]; null = va por la Kafra. */
+    private var paradaDeForja: Any? = null
+    /** El último que terminó, hasta que la app lo tome ([tomarViajeALaForja]). */
+    private var viajeTerminado: ViajeALaForja? = null
     /** La visita al armazém de la Kafra (v1.207). */
     private var armazemActivo: MandadoDeArmazem? = null
     /** Lo que hay en el armazém de la cuenta, como se vio la última vez que se abrió en esta conexión (v1.207). */
@@ -887,15 +893,72 @@ class Sesion(
         habSaltadas.clear(); habSaltadasVeces.clear()
     }
 
-    /** [cerca]: dónde buscar al NPC Purificar Minério si al llegar no se ve (la plaza de Prontera, junto al refinador). */
-    fun iniciarPurificacion(cerca: Pair<Int, Int>? = null): Boolean {
-        if (!protocoloEstable || !DirectorDeEquipo.forjaAutomaticaValidada) return false
-        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando || configuracionPendiente || turnoDePraca != null ||
-            pruebaCanalPase || botLigado != true || PlanDeRefino.purificar(mochila.todo()) == null) return false
-        purificacionActiva = MandadoDePurificacion(mapaParaVolver, cerca?.first ?: 163, cerca?.second ?: 193)
-        purificacionActiva?.tic(manos,botLigado)
+    // ── El viaje a la forja (v1.383) ─────────────────────────────────────────────────────────────
+
+    /** Empieza el viaje [v] a la forja; false si ahora no puede ([porQueNoVaALaForja]) o no hay nada que hacer allí. */
+    fun irALaForja(v: ViajeALaForja): Boolean {
+        if (porQueNoVaALaForja() != null) return false
+        val que = v.siguiente(mochila.todo(), zeny, ahora)
+        if (que is ViajeALaForja.Que.Volver) return false
+        viajeALaForja = v; paradaDeForja = null
+        return hacerEnLaForja(v, que, mapaParaVolver, seguido = false).also { if (!it) viajeALaForja = null }
+    }
+
+    /** Empieza lo que toca del viaje. [seguido]: ya está en la plaza de Prontera con el bot apagado. */
+    private fun hacerEnLaForja(v: ViajeALaForja, que: ViajeALaForja.Que, regreso: String, seguido: Boolean): Boolean {
+        val (x, y) = v.refinador
+        when (que) {
+            is ViajeALaForja.Que.Purificar -> {
+                val p = MandadoDePurificacion(regreso, x, y, seguido)
+                purificacionActiva = p; paradaDeForja = p
+                p.tic(manos, botLigado)
+            }
+            is ViajeALaForja.Que.Refinar -> {
+                val pieza = mochila.objeto(que.paso.indice)?.takeIf { noEsLaMisma(que.paso, it) == null } ?: return false
+                val r = MandadoDeRefino(que.paso, pieza, v.reglas.reserva(zeny), regreso, { p, m, z -> v.siguienteDe(que.paso, p, m, z) }, x, y, seguido)
+                refinoActivo = r; paradaDeForja = r
+                r.tic(manos, botLigado)
+            }
+            is ViajeALaForja.Que.Volver -> return false
+        }
         return true
     }
+
+    /**
+     * Terminó una parada del viaje a la forja: si queda algo que hacer ahí, sigue sin volver al mapa (true). Antes, después de cada una volvía a
+     * [regreso] y a los 10 min salía otra vez.
+     */
+    private fun seguirEnLaForja(regreso: String): Boolean {
+        val v = viajeALaForja ?: return false
+        val almacen = if (paradaDeForja == null) armazem.todo() else emptyList()
+        when (val p = paradaDeForja) {
+            is MandadoDeRefino -> v.termino(p)
+            is MandadoDePurificacion -> v.termino(p)
+        }
+        paradaDeForja = null
+        val porQueNo = when {
+            paso != Paso.CAZANDO || !conectada || muerto -> "no puede seguir"
+            mapaSinExtension() != "prontera" -> { v.sinLlegar(mochila.todo(), zeny); "no llegó a Prontera" }
+            pausadoPorTi -> "apagaste su bot"
+            turnoDePraca != null -> "le llegó el turno de la plaza"
+            else -> null
+        }
+        val que = porQueNo?.let { ViajeALaForja.Que.Volver(it) } ?: v.siguiente(mochila.todo(), zeny, ahora, almacen)
+        if (hacerEnLaForja(v, que, regreso, seguido = botLigado == false)) return true
+        terminarViaje(v, (que as? ViajeALaForja.Que.Volver)?.motivo ?: "la pieza cambió")
+        return false
+    }
+
+    private fun terminarViaje(v: ViajeALaForja, motivo: String) {
+        v.terminar(motivo); viajeALaForja = null; paradaDeForja = null; viajeTerminado = v
+        v.resumen()?.let { linea("Forja: $it.") }
+    }
+
+    /** Va de camino a la forja o está en ella (o en la Kafra, si de ahí sigue). */
+    val enViajeALaForja: Boolean get() = viajeALaForja != null
+
+    /** El último viaje a la forja terminado, una sola vez (para anotar lo que la forja no dejó hacer); null si no hay uno nuevo. */
+    fun tomarViajeALaForja(): ViajeALaForja? = viajeTerminado.also { viajeTerminado = null }
 
     /** Por qué no puede ir ahora a Prontera, a la forja o a purificar (null = puede). En palabras, para la pantalla. */
     fun porQueNoVaALaForja(): String? {
@@ -942,9 +1005,13 @@ class Sesion(
         return null
     }
 
-    /** Empieza la visita al armazém [m] (vuelve a [MandadoDeArmazem.regreso]); false si ahora no puede. */
-    fun iniciarArmazem(m: MandadoDeArmazem): Boolean {
+    /**
+     * Empieza la visita al armazém [m] (vuelve a [MandadoDeArmazem.regreso]); false si ahora no puede. Con [forja] (v1.383), al terminar sigue a la forja
+     * en el mismo viaje si con lo que lleva entonces vale la pena ([ViajeALaForja.siguiente]).
+     */
+    fun iniciarArmazem(m: MandadoDeArmazem, forja: ViajeALaForja? = null): Boolean {
         if (porQueNoVaAlArmazem() != null) return false
+        viajeALaForja = forja; paradaDeForja = null
         armazemActivo = m
         m.tic(manos, botLigado) { armazem.todo() }
         return true
@@ -963,20 +1030,24 @@ class Sesion(
     /** Por qué no se puede empezar la visita a la forja para [plan] ahora (null = se puede). En palabras, para la pantalla. */
     fun porQueNoRefina(plan: PlanDeRefino.Paso): String? {
         porQueNoVaALaForja()?.let { return it }
-        if (plan.estado != PlanDeRefino.Estado.LISTO) return "le faltan material o zeny"
         val pieza = mochila.objeto(plan.indice) ?: return "la pieza ya no está donde estaba (se recalcula)"
+        return noEsLaMisma(plan, pieza)
+    }
+
+    /** Por qué [plan] no se puede hacer con [pieza] tal como está ahora en la mochila (null = se puede). */
+    private fun noEsLaMisma(plan: PlanDeRefino.Paso, pieza: EnMochila): String? {
+        if (plan.estado != PlanDeRefino.Estado.LISTO) return "le faltan material o zeny"
         if (pieza.itemId != plan.itemId || pieza.refino != plan.paso.de || pieza.puesto != plan.ranura || pieza.cantidad != 1)
             return "la pieza cambió (se recalcula)"
         // Una sola pieza igual (mismo objeto, cartas y runas): si se reconecta a mitad, se reconoce sin dudar cuál era. v1.189: las
         // runas también la distinguen (antes otra copia que cayó, con otras runas, frenaba el refino de la puesta para siempre).
-        if (mochila.todo().count { it.itemId == pieza.itemId && it.cartasPuestas == pieza.cartasPuestas && it.runas == pieza.runas } != 1)
-            return "lleva otra pieza igual en la mochila, con las mismas runas (véndela o guárdala para que sepa cuál refinar)"
+        if (PlanDeRefino.repetida(plan.indice, mochila.todo())) return REPETIDA
         return null
     }
 
     /**
-     * Una visita a la forja para [plan] (y los niveles seguros siguientes que diga [siguiente]). [refinador]: dónde está
-     * el NPC Refino en la plaza de Prontera.
+     * Una visita a la forja para [plan] (y los niveles seguros siguientes que diga [siguiente]): la de «Intentar», a mano; la que decide la app es
+     * [irALaForja]. [refinador]: dónde está el NPC Refino en la plaza de Prontera.
      */
     fun iniciarRefino(plan: PlanDeRefino.Paso, reserva: Long,
                       siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
@@ -1428,7 +1499,7 @@ class Sesion(
         override fun enviar(b: ByteArray) = this@Sesion.enviar(b)
         override fun viajar(mapa: String) { linea("Viajo a $mapa."); this@Sesion.enviar(Armar.czViajar(mapa)) }
         override fun apagarBot() = this@Sesion.apagarBot()
-        override fun volverACazar(mapa: String, config: org.json.JSONObject?) = viajarYCazar(mapa, config)
+        override fun volverACazar(mapa: String, config: org.json.JSONObject?) { if (!seguirEnLaForja(mapa)) viajarYCazar(mapa, config) }
         override fun linea(t: String) = this@Sesion.linea(t)
         override fun casillas(mapa: String): MapaDeCasillas? = fuenteDeCasillas?.casillas(mapa)
         override fun sinCasillas(mapa: String): Boolean = fuenteDeCasillas?.fallo(mapa) ?: true
@@ -2194,6 +2265,7 @@ class Sesion(
         this.config = config
         intentos = 0
         reentrando = false; entradaDeReentrada = false
+        viajeALaForja = null; paradaDeForja = null; viajeTerminado = null
         creacionMandada = false; creacionTerminada = false
         abates = 0; abatesPropios = 0; abatesCompartidos = 0
         combateObservado.limpiar()
@@ -2224,6 +2296,7 @@ class Sesion(
      * pantalla del juego retome esta misma sesión (ver [retomada]) en vez de pedir cuenta y contraseña.
      */
     fun soltarParaRetomar(motivo: String) {
+        viajeALaForja = null; paradaDeForja = null
         CoordinadorDeGrupo.anotarEnPraca(miNombre, false)
         cerrarConexion()
         cambiarPaso(Paso.DETENIDO)
@@ -2271,6 +2344,7 @@ class Sesion(
         private set
 
     fun detener(motivo: String = "Detenida por ti.") {
+        viajeALaForja = null; paradaDeForja = null
         // Ya no está en su praça para el grupo (si no, sus acompañantes no la seguirían hasta que la app la retome).
         CoordinadorDeGrupo.anotarEnPraca(miNombre, false)
         if (paso == Paso.CAZANDO && conectada) {
@@ -3092,7 +3166,7 @@ class Sesion(
                 dialogoSinPedir(gid); claseActiva?.takeIf { !it.terminado }?.siguiente(manos, gid) }
             0x00b6 -> p.lector(false).u32().let { gid -> purificacionActiva?.cerrado(manos,gid); pracaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
                 monedaActiva?.takeIf { !it.terminado }?.cerrado(manos, gid)
-                armazemActivo?.takeIf { !it.terminado }?.cerrado(manos, gid)
+                armazemActivo?.cerrado(manos, gid)
                 claseActiva?.takeIf { !it.terminado }?.cerrado(manos, gid) }
             // ZC_SPRITE_CHANGE2 (y ZC_SPRITE_CHANGE, con el valor en un byte; v1.284): el tipo 0 es la clase. La propia (cuenta o personaje) = el
             // cambio de clase se hizo.
@@ -4658,6 +4732,11 @@ class Sesion(
         // Desconectada no está «viajando»: si no, un acompañante caído frenaba para siempre al autopiloto de la principal
         // (esperaba a que terminara un viaje que ya no iba a terminar). Lo pendiente quedó en [regresoPendiente].
         cazarAlLlegar = null; configAlLlegar = null; canalPedido = null
+        // El viaje a la forja no sigue en otra conexión (v1.383): se termina lo que estaba a medias (ponerse la pieza) y se vuelve a cazar.
+        viajeALaForja?.let { v ->
+            (paradaDeForja as? MandadoDeRefino)?.takeIf { it.intentos > 0 }?.let { v.termino(it) }
+            terminarViaje(v, "se cortó la conexión")
+        }
         refinoActivo?.interrumpir()
         encajeActivo?.interrumpir(manos)
         purificacionActiva?.interrumpir()
@@ -4723,6 +4802,8 @@ class Sesion(
     private fun linea(texto: String) = alEvento(Evento.Linea(texto))
 
     companion object {
+        /** Con dos piezas iguales la forja no sabría cuál es la suya si se reconecta a mitad. */
+        const val REPETIDA = "lleva otra pieza igual en la mochila, con las mismas runas (véndela o guárdala para que sepa cuál refinar)"
         /** Lo que dice al entrar a una cuenta sin personajes (v1.256). */
         const val SIN_PERSONAJES = "La cuenta no tiene personajes todavía. Créalo en la pantalla de inicio con «Crear personaje»."
 

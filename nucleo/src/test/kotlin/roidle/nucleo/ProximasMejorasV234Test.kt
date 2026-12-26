@@ -74,6 +74,18 @@ class ProximasMejorasV234Test {
         assertTrue(m.first { it.texto == "Rosario" }.ya)
     }
 
+    /** v1.383: la forja va con el mínimo de minerales que elegiste; con menos, el paso que ya alcanza no sale como «ya». */
+    @Test fun `con menos minerales que el minimo el refino espera a juntarlos`() {
+        PlanDeRefino.minimoParaIr = 10
+        try {
+            val refinos = mejoras(redingo(4), 600_000).filter { "(refino" in it.texto }
+            assertTrue(refinos.isNotEmpty())
+            // 4 Elunium y 4 Oridecon.
+            for (m in refinos) assertEquals("al juntar 10 minerales para ir a la forja (en la mochila, 8)" to false, m.cuando to m.ya, m.texto)
+            assertTrue(mejoras(redingo(5), 600_000).filter { "(refino" in it.texto }.all { it.ya && it.cuando == "ya" }, "5 y 5 son 10")
+        } finally { PlanDeRefino.minimoParaIr = 1 }
+    }
+
     @Test fun `sin nada que comprar ni refinar no hay mejoras`() {
         // Todo a +10 y lo de su fase completo: la revisión no pide nada y la forja no tiene pasos.
         val todo = listOf(puesta(TSURUGI, 2, 10), puesta(BROQUEL, 32, 10), puesta(GAFAS, 768, 10), puesta(COTA, 16, 10), puesta(SOBREPELIZ, 4, 10),

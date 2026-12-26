@@ -241,8 +241,9 @@ private fun LimiteAutomatico(f: FilaEquipo, r: RefinoVista, alCambiar: (Int) -> 
     }
 }
 
+/** El − o el + de un número. */
 @Composable
-private fun BotonPaso(signo: String, activo: Boolean, alTocar: () -> Unit) {
+fun BotonPaso(signo: String, activo: Boolean, alTocar: () -> Unit) {
     val c = ro
     Box(Modifier.size(46.dp).presionable(0.92f, activo, alTocar).marco(c.bordeFuerte, redondo(12f)), contentAlignment = Alignment.Center) {
         Texto(signo, cifra(22f, if (activo) c.tinta else c.apagado2), lineas = 1)

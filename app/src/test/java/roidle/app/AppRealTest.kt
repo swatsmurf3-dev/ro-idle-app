@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.getOrNull
 import roidle.app.ui.Avanzado
 import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.NuevoPersonajeVista
+import roidle.app.ui.NumeroDeParte
 import roidle.app.ui.EstadoNav
 import roidle.app.ui.LocalQuieto
 import roidle.app.ui.MetaMapa
@@ -1072,6 +1073,50 @@ class AppRealTest {
     }
 
     /**
+     * «Mínimo de minerales para ir a la forja» (v1.383; Angel: «Agrega una opción para yo poner cuántos minerales mínimo se ocupan para ir»), en
+     * «Comprar y refinar equipo»: con − y + de 5 en 5, o escribiéndolo. Se guarda y la forja lo usa desde su próxima vuelta.
+     */
+    @Test
+    fun elMinimoDeMineralesSeEligeEnLaPantalla() {
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        val campo = LoQueHaceLaApp.MINIMO_DE_MINERALES
+        fun numero() = ctl.vista.botApp.partes.first { it.clave == "equipo" }.numero!!
+        fun signo(s: String) = tocar(act) { textos(it) == s }
+        fun enElCampo() = ultimo(act) { descripcion(it) == campo }.config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        try {
+            assertEquals("el de fábrica", 10, Autopiloto.minMinerales)
+            assertEquals(NumeroDeParte(campo, 10, 2, 100, "Para 5 intentos de Elunium u Oridecon. 5 brutos cuentan como 1."), numero())
+            assertEquals(listOf("equipo"), ctl.vista.botApp.partes.filter { it.numero != null }.map { it.clave })
+            simularPrincipal(); ctl.refrescarYa()
+            nav.ir(Pestana.AJUSTES); esperar()
+            assertEquals("10", enElCampo())
+            signo("+"); assertEquals(15, Autopiloto.minMinerales); assertEquals("15", enElCampo())
+            signo("−"); signo("−"); signo("−"); assertEquals("el menor es para un intento", 2, Autopiloto.minMinerales)
+            assertEquals("Para 1 intento de Elunium u Oridecon. 5 brutos cuentan como 1.", numero().ayuda)
+            // Escrito: vale desde que es un número de los suyos; lo que no, no se guarda y al terminar vuelve el que vale.
+            escribir(act, campo, "36"); assertEquals(36, Autopiloto.minMinerales)
+            escribir(act, campo, ""); assertEquals("", enElCampo()); assertEquals(36, Autopiloto.minMinerales)
+            escribir(act, campo, "1"); assertEquals(36, Autopiloto.minMinerales)
+            listo(act, campo); assertEquals("36", enElCampo())
+            escribir(act, campo, "40 z"); assertEquals(40, Autopiloto.minMinerales)
+            escribir(act, campo, "950"); listo(act, campo); assertEquals(100, Autopiloto.minMinerales); assertEquals("100", enElCampo())
+            escribir(act, campo, "38"); signo("+"); assertEquals("40", enElCampo())
+            // Queda guardado.
+            Autopiloto.minMinerales = 7
+            Preferencias.cargarAutopiloto(act); assertEquals(40, Autopiloto.minMinerales)
+            // Con «Comprar y refinar equipo» apagado no hay forja: no se muestra.
+            ctl.parteAutomatica("equipo", false); esperar()
+            assertTrue(nodos(act).none { descripcion(it) == campo })
+            // Otro interruptor no tiene número que cambiar.
+            ctl.numeroAutomatico("armazem", 100); assertEquals(40, Autopiloto.minMinerales)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Autopiloto.minMinerales = roidle.nucleo.PlanDeRefino.MINIMO_DE_FABRICA; Autopiloto.progresionEquipo = true; Preferencias.guardarAutopiloto(act)
+        }
+    }
+
+    /**
      * Bot (v1.258): cada interruptor dice lo último que hizo y de quién (aunque la línea ya se fue de las 400 del registro); lo que espera
      * tu «Hazlo» sale en Bot según el modo; «Ahora no» lo esconde 1 h; «Hazlo» sin el servicio lo dice; y la tarjeta del modo dice dónde
      * cazan y qué hará el autopiloto con el mapa.
@@ -1084,6 +1129,8 @@ class AppRealTest {
         assertEquals(Triple("pracas", null, "Plaza de EXP: adentro (prt_fild08)."), Registro.automatismoDe("Plaza de EXP: adentro (prt_fild08)."))
         assertEquals(Triple("torre", null, "Es la subida gratis de hoy."), Registro.automatismoDe("Torre sin Fin: es la subida gratis de hoy."))
         assertEquals(Triple("equipo", "Prueba", "Voy a refinar Espada +4."), Registro.automatismoDe("Forja [Prueba]: voy a refinar Espada +4."))
+        assertEquals(Triple("equipo", "Bruma", "Purifiqué e hice 7 intentos en 3 piezas (5 logrados) en un solo viaje; no quedan minerales para otro intento."),
+            Registro.automatismoDe("[Bruma] Forja: purifiqué e hice 7 intentos en 3 piezas (5 logrados) en un solo viaje; no quedan minerales para otro intento."))
         assertEquals(Triple("equipo", null, "Encajé Carta Poring en Espada."), Registro.automatismoDe("Cartas: encajé Carta Poring en Espada."))
         assertEquals(Triple("cartas", "Vesper", "Farmeo Carta Poring de Poring."), Registro.automatismoDe("[Vesper] Cartas: farmeo Carta Poring de Poring."))
         assertEquals(Triple("farmeo", "Bruma", "Salgo a Monte Mjolnir."), Registro.automatismoDe("[Bruma] Equipo: salgo a Monte Mjolnir."))

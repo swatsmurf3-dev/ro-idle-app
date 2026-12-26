@@ -270,8 +270,5 @@ class ArmazemTest {
         assertEquals(listOf(1 to 5, 4 to 2), RefinoDelArmazem.retirar(mochila, armazem, setOf(985), datos, 200L * 7))
         // Con 10 en la mochila, nada.
         assertTrue(RefinoDelArmazem.retirar(listOf(puesta(), pila(2, 985, 12)), armazem, setOf(985), datos, Long.MAX_VALUE).isEmpty())
-        // Lo que vio en la última visita dice si vale la pena volver por lo que falta.
-        assertTrue(RefinoDelArmazem.tieneLoQueFalta(mapOf(757 to 40), setOf(985), datos))
-        assertFalse(RefinoDelArmazem.tieneLoQueFalta(mapOf(984 to 20), setOf(985), datos))
     }
 }

@@ -6,7 +6,8 @@ package roidle.nucleo
  */
 object PlanDeRefino {
     val protegidos = setOf(756, 757, 984, 985, 1010, 1011, 9000124, 9000125)
-    private const val PROPORCION = 5
+    /** Cuántos minerales brutos hacen uno puro en el NPC Purificar Mineral. */
+    const val PROPORCION = 5
     /**
      * El Oridecon y el Elunium «de la Cuenta» (los del RO Shop) valen igual en la forja, y el servidor los gasta primero
      * (guía del refino del juego).
@@ -36,16 +37,44 @@ object PlanDeRefino {
             return "Refino $nombre +${paso.de} → +${paso.a}$enMochila: ${paso.porIntento} × $material ($puros puros, $brutos brutos), ${paso.zeny} z · $riesgo · $situacion"
         }
     }
-    private fun cantidad(mochila: List<EnMochila>, id: Int): Int =
+    internal fun cantidad(mochila: List<EnMochila>, id: Int): Int =
         mochila.filter { it.itemId == id && !it.equipado }.sumOf { it.cantidad.coerceAtLeast(0) }
     /** Lo que hay para pagar un paso con [material]: el común más el de la cuenta. */
-    private fun puros(mochila: List<EnMochila>, material: Int): Int =
+    internal fun puros(mochila: List<EnMochila>, material: Int): Int =
         cantidad(mochila, material) + (deLaCuenta(material)?.let { cantidad(mochila, it) } ?: 0)
 
-    /** Si alcanza el material para [necesita] (material → cantidad): el común, el de la cuenta y los brutos que purifica el NPC Purificar Minério (antes, Dietrich). */
-    fun alcanza(mochila: List<EnMochila>, necesita: Map<Int, Int>, datos: DatosDelJuego): Boolean {
-        val brutos = datos.refino?.brutos ?: emptyMap()
-        return necesita.all { (m, n) -> puros(mochila, m) + (brutos[m]?.let { cantidad(mochila, it) } ?: 0) / PROPORCION >= n }
+    /**
+     * Cuántos minerales de [material] lleva para la forja (v1.383): los puros, los de la cuenta y, con [conBrutos], 1 por cada 5 brutos (los que da
+     * el NPC Purificar Mineral).
+     */
+    fun minerales(mochila: List<EnMochila>, material: Int, datos: DatosDelJuego, conBrutos: Boolean = true): Int =
+        puros(mochila, material) + (if (conBrutos) datos.refino?.brutos?.get(material)?.let { cantidad(mochila, it) } ?: 0 else 0) / PROPORCION
+
+    /** El mínimo de fábrica: con 10 de Elunium u Oridecon son 5 intentos. Se puede elegir entre 2 (uno solo, como antes) y 100 (los de un viaje entero). */
+    const val MINIMO_DE_FABRICA = 10
+    val MINIMOS = 2..100
+    /**
+     * El mínimo de minerales para ir a la forja que eligió el jugador (v1.383; lo pone la app, [ReglasDeForja.decidir]). El equipo que se compra o se
+     * guarda para refinarlo cuenta con la forja solo si con lo que lleva va a ir ([alcanza]). Sin la app, 1: con lo justo.
+     */
+    @Volatile var minimoParaIr = 1
+
+    /**
+     * Si alcanza el material para [necesita] (material → cantidad): el común, el de la cuenta y los brutos que purifica el NPC Purificar Minério (antes,
+     * Dietrich). Y si con eso va a la forja (v1.383, [minimoParaIr]): antes compraba una pieza para refinarla con 2 Elunium y ahora quedaría en la
+     * mochila hasta juntar los demás. Con un mínimo mayor que lo que se deja en la mochila ([RefinoDelArmazem.DEJAR]), los demás esperan en el almacén.
+     */
+    fun alcanza(mochila: List<EnMochila>, necesita: Map<Int, Int>, datos: DatosDelJuego): Boolean =
+        necesita.all { (m, n) -> minerales(mochila, m, datos) >= n } &&
+            (necesita.isEmpty() || necesita.keys.sumOf { minerales(mochila, it, datos) } >= minOf(minimoParaIr, RefinoDelArmazem.DEJAR))
+
+    /**
+     * Si lleva otra igual a la pieza [indice] (mismo objeto, cartas y runas) y la forja no sabría cuál de las dos refinar si se reconecta a mitad. Las
+     * runas también la distinguen (v1.189).
+     */
+    fun repetida(indice: Int, mochila: List<EnMochila>): Boolean {
+        val p = mochila.firstOrNull { it.indice == indice } ?: return false
+        return mochila.count { it.itemId == p.itemId && it.cartasPuestas == p.cartasPuestas && it.runas == p.runas } != 1
     }
 
     fun purificar(mochila: List<EnMochila>): Purificacion? {
@@ -65,7 +94,7 @@ object PlanDeRefino {
     }
 
     /** La probabilidad del paso: la del servidor si ya la dio (su ficha manda sobre la guía), si no la de la guía. */
-    private fun chance(p: Paso): Double = RefinoServidor.tasaVista(p.itemId, p.paso.de)?.div(100.0) ?: p.paso.chancePct
+    internal fun chance(p: Paso): Double = RefinoServidor.tasaVista(p.itemId, p.paso.de)?.div(100.0) ?: p.paso.chancePct
     /** Seguro: 100 % (por la del servidor si ya la dio). */
     private fun seguro(p: Paso): Boolean = chance(p) >= 100.0
 
@@ -150,7 +179,9 @@ object PlanDeRefino {
      */
     fun siguiente(pieza: EnMochila, ranura: Long, mochila: List<EnMochila>, datos: DatosDelJuego, zeny: Long, reserva: Long, apoyo: Boolean,
                   preparar: Map<Int, Int> = emptyMap(), reemplazar: Long = 0L, limite: (EnMochila) -> Int = { Int.MAX_VALUE },
-                  primero: ((Int, Long) -> Boolean)? = null): Paso? {
+                  primero: ((Int, Long) -> Boolean)? = null,
+                  /** Los pasos de otras piezas que ahora no se pueden hacer (v1.383): por ellos no se para. */
+                  sinTurno: (Paso) -> Boolean = { false }): Paso? {
         // La que se prepara en la mochila: solo pasos seguros y hasta el refino que la hace superar a la puesta (después, puesta, sigue).
         if (ranura == 0L) {
             val hasta = preparar[pieza.indice] ?: return null
@@ -163,7 +194,7 @@ object PlanDeRefino {
         val turno = rango(p, primero)
         if (!seguro(p) && evaluar(mochila, datos, zeny, reserva, apoyo, preparar, reemplazar, limite, primero).any { q ->
                 val t = rango(q, primero)
-                q.indice != pieza.indice && q.estado == Estado.LISTO && (t < turno || (t == turno && q.paso.de < p.paso.de)) }) return null
+                q.indice != pieza.indice && q.estado == Estado.LISTO && (t < turno || (t == turno && q.paso.de < p.paso.de)) && !sinTurno(q) }) return null
         return p
     }
 }
@@ -198,25 +229,19 @@ object CartasQuePierden {
 /**
  * Cuándo se vuelve a intentar purificar con el NPC Purificar Minério (Dietrich hasta el 07-dic; v1.181). Antes, una vez cada 24 h pasara lo que pasara: si la visita fallaba
  * (no llegó, no vio al NPC, el menú no salió), el refino que esperaba ese mineral quedaba un día entero sin hacerse (la Lanza +4
- * de KnightSkuner, toda la noche con 11 Oridecon brutos). Ahora, en 1 h; tras 3 intentos seguidos que no purificaron, en 24 h.
+ * de KnightSkuner, toda la noche con 11 Oridecon brutos). Desde entonces, en 1 h; tras 3 intentos seguidos que no purificaron, en 24 h. v1.383: solo
+ * espera el que falló; si el anterior purificó, purifica en el viaje siguiente.
  */
 object EsperaDePurificacion {
     const val CORTA = 60 * 60_000L
     const val LARGA = 24 * 60 * 60_000L
     const val SEGUIDOS_PARA_LARGA = 3
 
-    /** Los minerales brutos (Oridecon y Elunium) en la [mochila]: bajan solo al purificar (cazando, suben). */
-    fun brutos(mochila: List<EnMochila>): Int = mochila.filter { it.itemId == 756 || it.itemId == 757 }.sumOf { it.cantidad }
+    /** Cuánto esperar desde el último intento, según los [fallidos] seguidos que no purificaron. */
+    fun espera(fallidos: Int): Long = if (fallidos <= 0) 0L else if (fallidos >= SEGUIDOS_PARA_LARGA) LARGA else CORTA
 
-    /**
-     * Los intentos seguidos que no purificaron, contando hasta el anterior: [brutosAntes] eran los brutos al intentar (-1 = nunca se
-     * intentó); si ahora hay menos, el anterior purificó y la cuenta vuelve a 0.
-     */
-    fun seguidos(brutosAhora: Int, brutosAntes: Int, seguidosAntes: Int): Int =
-        if (brutosAntes >= 0 && brutosAhora >= brutosAntes) seguidosAntes else 0
-
-    /** Cuánto esperar desde el último intento, según los [seguidos] que no purificaron. */
-    fun espera(seguidos: Int): Long = if (seguidos >= SEGUIDOS_PARA_LARGA) LARGA else CORTA
+    /** ¿Puede purificar, si el último intento fue hace [desdeElUltimo] y van [fallidos] seguidos que no purificaron? */
+    fun puede(desdeElUltimo: Long, fallidos: Int): Boolean = desdeElUltimo >= espera(fallidos)
 }
 
 /**

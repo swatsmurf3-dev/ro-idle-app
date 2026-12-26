@@ -84,6 +84,8 @@ interface ControlUi {
     fun parteAutomatica(clave: String, encender: Boolean): String?
     /** La opción [opcion] de la fila [fila] del interruptor [clave] ([ParteAutomatica.opciones]; v1.223). */
     fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? = null
+    /** El número del interruptor [clave] ([ParteAutomatica.numero]; v1.383): se guarda mientras lo cambias. */
+    fun numeroAutomatico(clave: String, valor: Int) {}
     /** Desde la ficha de [clave] (v1.281): un interruptor de lo que hace solo ([parte]) encendido ([hacer]) o apagado solo para él. */
     fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? = null
     /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */

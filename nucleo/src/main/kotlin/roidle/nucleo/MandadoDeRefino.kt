@@ -14,9 +14,11 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     /** El siguiente paso de la pieza quitada (pieza, mochila, zeny); null = parar. Sin él, un solo paso por visita. */
     private val siguiente: ((EnMochila, List<EnMochila>, Long) -> PlanDeRefino.Paso?)? = null,
     /** Dónde suele estar el refinador (para caminar hacia él si al llegar no se ve). */
-    private val npcX: Int = 163, private val npcY: Int = 193) {
+    private val npcX: Int = 163, private val npcY: Int = 193,
+    /** Otra parada del mismo viaje ([ViajeALaForja], v1.383): ya está en Prontera con el bot apagado y va directo al NPC. */
+    private val seguido: Boolean = false) {
     enum class Fase { PAUSAR,VIAJAR,NPC,ABRIR,QUITAR,FICHA,RESULTADO,RESTAURAR,LISTO,BLOQUEADO }
-    var fase = Fase.PAUSAR
+    var fase = if (seguido) Fase.NPC else Fase.PAUSAR
         private set
     val terminado get() = fase == Fase.LISTO
     /** El paso que se está haciendo ahora. */
@@ -24,6 +26,18 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         private set
     /** Niveles subidos en esta visita. */
     var subidos = 0
+        private set
+    /** Los intentos de esta visita (logrados o no). */
+    var intentos = 0
+        private set
+    /** La forja se abrió (v1.383: si no se abre, no es la pieza la que falla). */
+    var abrio = false
+        private set
+    /** La forja dijo que la pieza estaba a otro refino y se corrigió en la mochila, sin gastar. */
+    var corregida = false
+        private set
+    /** Terminó sin poder volver a ponerse la pieza (v1.383): el viaje no sigue con otra. */
+    var sinPonerse = false
         private set
     private var desde = -1L
     private var ultimoPaso = -1L
@@ -71,7 +85,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     }
     /** Termina sin haber tocado la pieza: de vuelta a cazar (el bot se apagó para el viaje). */
     private fun cancelar(m:ManosDelMandado,motivo:String){
-        m.linea("Refino: $motivo. Vuelvo a cazar sin gastar.")
+        m.linea("Refino: $motivo; no gasté nada.")
         cerrar(m); fase=Fase.LISTO; m.volverACazar(regreso,null)
     }
     fun interrumpir(){
@@ -88,7 +102,7 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
             // v1.211: no se queda parado para siempre (el bot apagado, sin EXP y sin otros mandados). Sin encontrar la pieza, a los 2 min;
             // si el servidor no la deja poner, a los 10. Vuelve a cazar sin ella: la revisión del equipo se la pone cuando pueda.
             if(m.ahora-desde >= (if(o==null) BLOQUEADO_SIN_PIEZA_MS else BLOQUEADO_MAX_MS)){
-                fase=Fase.LISTO
+                fase=Fase.LISTO;sinPonerse=true
                 m.linea("Refino: " + (if(o==null) "no encuentro la pieza en la mochila" else "el juego no me deja volver a ponerme la pieza") +
                     "; vuelvo a cazar sin ella (la revisión del equipo se la pone cuando pueda).")
                 m.volverACazar(regreso,null);return
@@ -112,6 +126,8 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
+                // Entre dos paradas del mismo viaje, un momento: el NPC de antes termina de cerrar su diálogo.
+                if(seguido && edad<ENTRE_PARADAS_MS)return
                 if(edad>45000){cancelar(m,"no pude llegar al NPC Refinado (o no lo veo cerca de $npcX,$npcY)");return}
                 val pos=m.posicion ?: return
                 // v1.218: por su nombre de ahora o el de antes, el más cercano a donde suele estar (antes, solo «Hollgrehenn»).
@@ -167,14 +183,14 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
     }
     fun abierta(m:ManosDelMandado){
         if(fase!=Fase.ABRIR || m.mapaActual!="prontera")return
-        ventana=true;pasar(m,Fase.QUITAR)
+        ventana=true;abrio=true;pasar(m,Fase.QUITAR)
     }
     fun ficha(m:ManosDelMandado,f:RefinoServidor.Ficha){
         // La primera ficha de la visita con otro refino: lo que la app creía de la pieza estaba viejo (la forja manda). Se corrige la
         // mochila y se vuelve sin gastar; la próxima vez se planea desde el refino de verdad. Antes se esperaba 10 s y salía «la forja
         // no mandó la ficha».
         if(fase==Fase.FICHA && !gasto && intentos==0 && f.indice==indice && f.itemId==original.itemId && f.refino!=actual.paso.de){
-            m.mochila().refinado(indice,f.refino)
+            m.mochila().refinado(indice,f.refino);corregida=true
             restaurar(m,"la forja dice que la pieza está a +${f.refino} (la app creía +${actual.paso.de}); lo corrijo y lo recalculo")
             return
         }
@@ -208,11 +224,12 @@ class MandadoDeRefino(plan: PlanDeRefino.Paso, private val original: EnMochila,
         }
         restaurar(m,if(intentos>=MAX_INTENTOS) "listo por esta visita ($intentos intentos), +$nivel" else "listo, +$nivel")
     }
-    private var intentos = 0
     companion object {
+        /** Lo que se espera entre dos paradas del mismo viaje antes de hablarle al NPC (v1.383). */
+        const val ENTRE_PARADAS_MS = 2_000L
         /** Tope de niveles por visita (el tope del juego es +10). */
         const val MAX_NIVELES = 10
-        /** Tope de intentos por visita (logrados o no): lo demás, en la siguiente (10 min). */
+        /** Tope de intentos seguidos de una pieza (logrados o no): lo demás, en otra parada del viaje o en el siguiente ([ViajeALaForja]). */
         const val MAX_INTENTOS = 12
         /** Sin poder volver a ponerse la pieza: cuánto espera antes de volver a cazar sin ella (v1.211), y si ni la encuentra. */
         const val BLOQUEADO_MAX_MS = 10 * 60_000L

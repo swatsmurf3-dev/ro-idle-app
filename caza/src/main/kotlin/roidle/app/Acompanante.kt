@@ -318,10 +318,10 @@ class Acompanante(val ranura: Int) {
         guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")), paraEl = Registro.paraEl(nombre),
         renacido = claseId in roidle.nucleo.Trascendidas.CLASES)
 
-    /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja. */
-    fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
+    /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja; [quiere]: los que se lleva a ella ahora. */
+    fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila, quiere: Map<Int, Int> = emptyMap()): Int =
         Registro.paraElArmazem(o, config, misiones, album, Registro.clasesParaVenta(claseId, build), mochilaDe, build, usa, Registro.cocinero(nivel, atributos),
-            Registro.guardadasPorMapa(nombre, mochilaDe, parametro("Peso máximo")), Registro.paraEl(nombre))
+            Registro.guardadasPorMapa(nombre, mochilaDe, parametro("Peso máximo")), Registro.paraEl(nombre), quiere)
 
     @Volatile var combateObservado: org.json.JSONObject? = null
     val telemetria = roidle.nucleo.TelemetriaCombate()

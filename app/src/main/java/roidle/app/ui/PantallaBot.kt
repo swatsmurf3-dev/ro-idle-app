@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -170,8 +177,40 @@ private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav) 
                 ControlSegmentado(o.textos, o.elegida, tam = 12.5f) { nav.aviso.mostrar(control.opcionAutomatica(t.clave, fila, it)) }
             }
         }
+        if (t.encendida) t.numero?.let { n -> NumeroDelInterruptor(n) { control.numeroAutomatico(t.clave, it) } }
         // Lo que haría si lo enciendes, la salida de ahora y lo que dejó la última (v1.226: «Farmear el equipo»).
         if (t.detalle.isNotBlank()) Texto(t.detalle, letra(12.5f, 500, c.tinta3, alto = 1.35f))
+    }
+}
+
+/**
+ * Un número de un interruptor (v1.383, «Mínimo de minerales para ir a la forja»): − y + van de 5 en 5, y tocando el número se escribe. Vale desde que se
+ * puede leer un número entre los suyos; lo que no (vacío, menos del mínimo) no se guarda, y al salir del campo vuelve el que vale.
+ */
+@Composable
+private fun NumeroDelInterruptor(n: NumeroDeParte, alCambiar: (Int) -> Unit) {
+    val c = ro
+    val foco = LocalFocusManager.current
+    var escrito by remember { mutableStateOf<String?>(null) }
+    fun poner(v: Int) { escrito = null; foco.clearFocus(); if (v != n.valor) alCambiar(v) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Texto(n.titulo, letra(12f, 600, c.tinta3), Modifier.padding(start = 2.dp), lineas = 2)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                BotonPaso("−", n.valor > n.minimo) { poner(n.vecino(n.valor, sube = false)) }
+                Box(Modifier.width(62.dp).height(46.dp).background(c.fondo, redondo(12f)).marco(c.borde, redondo(12f)), contentAlignment = Alignment.Center) {
+                    CampoDeTexto(escrito ?: n.valor.toString(), n.minimo.toString(), Modifier.fillMaxWidth().semantics { contentDescription = n.titulo }
+                        .onFocusChanged { if (!it.isFocused) escrito = null }, cifra(20f, c.tinta).copy(textAlign = TextAlign.Center),
+                        teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), alListo = { escrito = null; foco.clearFocus() }) { t ->
+                        val cifras = t.filter { it.isDigit() }.take(3)
+                        escrito = cifras
+                        cifras.toIntOrNull()?.takeIf { it >= n.minimo }?.coerceAtMost(n.maximo)?.let { if (it != n.valor) alCambiar(it) }
+                    }
+                }
+                BotonPaso("+", n.valor < n.maximo) { poner(n.vecino(n.valor, sube = true)) }
+            }
+            if (n.ayuda.isNotBlank()) Texto(n.ayuda, letra(12.5f, 500, c.tinta2, alto = 1.35f), Modifier.weight(1f))
+        }
     }
 }
 

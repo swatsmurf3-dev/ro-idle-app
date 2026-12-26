@@ -16156,3 +16156,48 @@ El interruptor «Registrar cartas del álbum», las de MVP y mini jefe (nunca se
   Director cambia por otra mejor; y la sesión: qué le pide al Álbum y la línea de las que esperan.
 - `CartasDeLaBuildV382Test` (caza, 2): cuándo le va a cambiar el arma, según su plan de equipo, y lo que dice el informe.
 - `SoloLaBuildV356Test` (núcleo): el arma con su carta no deja el lugar a la que solo conviene en un mapa, y sí a la que rinde más en todos.
+
+## A la forja con un mínimo de minerales, y todo en un solo viaje (v1.383, 26-dic-2026)
+
+Angel (26-dic): «revisa y corrige el refino y la purificación de materiales, que no vaya cuando tenga exactamente las cantidades para hacerlo 1 vez…. Agrega una opción para yo poner cuántos
+minerales mínimo se ocupan para ir».
+
+### Qué pasaba
+
+- **Salía con lo justo para un intento**: con 2 Elunium u Oridecon, con 1 Phracon o Emveretarcon, o con 10 brutos que dan 2. También iba a la Kafra solo por traer 2.
+- **Purificar era un viaje y refinar, otro**: purificaba, volvía a su mapa y salía otra vez a refinar.
+- **Cada visita era de una sola pieza**: con dos piezas al mismo refino hacía un intento en una, volvía a su mapa y a los 10 minutos iba por la otra.
+
+### Ahora
+
+- **Va cuando junta un mínimo de minerales: 10 de fábrica**, que en Elunium y Oridecon son 5 intentos (`ReglasDeForja.decidir`). Cuentan los que usan sus piezas, sumados: los puros, los «de la
+  Cuenta» y 1 por cada 5 brutos; los de la mochila y los que guarda en el almacén de la Kafra. Los de una pieza que no se refina o que no puede pagar no cuentan.
+- **El mínimo lo eliges tú**: Ajustes › Lo que hace solo › Comprar y refinar equipo › «Mínimo de minerales para ir a la forja», de 2 (como antes) a 100. Con − y + va de 5 en 5, y el número se
+  puede escribir. Vale para todas tus cuentas y desde la próxima vuelta de la forja (cada minuto).
+- **También mira el zeny**: sin tocar la reserva tiene que pagar los intentos de ese mínimo (cuenta 5 como mucho). Con 40 minerales y zeny para uno solo, el viaje también sería de una vez.
+- **Todo en un solo viaje** (`ViajeALaForja`): pasa por la Kafra, si ahí guarda minerales (trae los de 20 intentos, o los de tu mínimo si es más); purifica los brutos; y refina pieza tras pieza,
+  en el orden de siempre, hasta que no le alcancen los minerales o el zeny. Después vuelve a su mapa.
+- Si a la Kafra va por la mochila pesada y al salir junta el mínimo, sigue a la forja, que está al lado.
+- **Los límites**: 6 minutos o 60 intentos por viaje, 10 minutos entre viajes y 30 entre visitas a la Kafra. Lo que la forja no dejó ni intentar espera 1 hora. Si purificar no sale, refina
+  con los puros que tenga y los brutos no cuentan por 1 hora (a la tercera seguida, 24).
+- **Lo que compra para refinarlo** sigue la misma regla: no compra una pieza que solo sirve refinada si con lo que lleva no va a ir a la forja (`PlanDeRefino.alcanza`).
+- **La app dice qué espera** (en Progresión y en el informe): «Bruma: espera a juntar 10 minerales para ir a la forja: lleva 4 (4 Elunium); en el almacén hay 30 Elunium, pero a la Kafra puede volver
+  en 25 min.». Al salir, el Registro dice con qué va y por qué pieza empieza; al volver, cómo le fue: «Forja: purifiqué e hice 7 intentos en 3 piezas (5 logrados) en un solo viaje; no quedan
+  minerales para otro intento.», que es también lo que se ve debajo del interruptor. «Próximas mejoras» ya no pone «ya» en un refino que espera a juntarlos.
+
+Al encadenar las paradas apareció otra cosa: si el NPC de antes se despide tarde, su diálogo queda abierto y el juego no deja hablarle al siguiente. Ahora se le contesta siempre, también con esa
+parada terminada.
+
+### Lo que no cambia
+
+Qué pieza va primero, hasta qué refino llega cada una, la reserva de zeny y lo que se queda en la mochila al pasar por la Kafra (10 de cada mineral que usa y 10 de su bruto). «Intentar», a mano
+en el detalle de una pieza, no mira el mínimo.
+
+### Pruebas
+
+- `ForjaV383Test` (núcleo, 24): cuándo va, qué cuenta y qué dice; qué trae de la Kafra y con cuántos sale si no le caben todos; y el viaje entero en la sesión contra una Prontera de mentira
+  (`ServidorDeForjaFalso`: la Kafra, el purificador, el refinador, el bot y los viajes): purificar y refinar dos piezas sin volver al mapa, el NPC que se despide tarde, el almacén con menos de lo que
+  se vio, la purificación que no sale, la forja que no se abre, no llegar a Prontera y la conexión que se corta a mitad.
+- `EsperaDePurificacionTest` y `ProximasMejorasV234Test` (núcleo), con las reglas nuevas.
+- `MinimoDeMineralesV383Test` (caza, 8): los dos relojes, el de la forja y el del almacén; la opción guardada; lo que dice y lo que espera cada uno.
+- `AppRealTest.elMinimoDeMineralesSeEligeEnLaPantalla` (app): con − y +, escribiéndolo, lo que no vale y que quede guardado.

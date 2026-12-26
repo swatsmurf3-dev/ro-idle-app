@@ -53,6 +53,14 @@ object Autopiloto {
      * el arma y lo definitivo de su build ([roidle.nucleo.EquipoDeBuild.refinoPrimero]).
      */
     @Volatile var refinoPorIgual = false
+    /**
+     * «Mínimo de minerales para ir a la forja» (v1.383; Angel: «Agrega una opción para yo poner cuántos minerales mínimo se ocupan para ir»): con cuántos
+     * va a purificar y refinar, sumando los que usan sus piezas (5 brutos cuentan como 1). Manda también en lo que compra para refinarlo
+     * ([roidle.nucleo.PlanDeRefino.alcanza]).
+     */
+    var minMinerales: Int
+        get() = roidle.nucleo.PlanDeRefino.minimoParaIr
+        set(v) { roidle.nucleo.PlanDeRefino.minimoParaIr = v.coerceIn(roidle.nucleo.PlanDeRefino.MINIMOS) }
     @Volatile var mejoraEquipoPct = 5
     @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
     /**

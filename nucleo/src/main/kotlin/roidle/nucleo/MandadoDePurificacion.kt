@@ -7,9 +7,11 @@ package roidle.nucleo
  */
 class MandadoDePurificacion(val regreso:String,
     /** Dónde buscarlo si al llegar no se ve (la plaza, junto al refinador). */
-    private val npcX:Int=163, private val npcY:Int=193){
+    private val npcX:Int=163, private val npcY:Int=193,
+    /** Otra parada del mismo viaje ([ViajeALaForja], v1.383): ya está en Prontera con el bot apagado y va directo al NPC. */
+    private val seguido:Boolean=false){
     enum class Fase { PAUSAR,VIAJAR,NPC,MENU,RESULTADO,RECUPERAR,LISTO }
-    var fase=Fase.PAUSAR
+    var fase=if(seguido)Fase.NPC else Fase.PAUSAR
         private set
     val terminado get()=fase==Fase.LISTO
     private var desde=-1L
@@ -67,6 +69,8 @@ class MandadoDePurificacion(val regreso:String,
                 // El pedido de viaje pudo perderse: se repite cada 20 s.
                 else if(ultimoViaje<0 || m.ahora-ultimoViaje>=20000){ultimoViaje=m.ahora;m.viajar("prontera")}
             Fase.NPC -> {
+                // Entre dos paradas del mismo viaje, un momento (como el refino).
+                if(seguido && edad<MandadoDeRefino.ENTRE_PARADAS_MS)return
                 if(edad>45000){finalizar(m,"el NPC Purificar Mineral no se ve cerca de $npcX,$npcY o no tiene camino");return}
                 val p=m.posicion?:return
                 // v1.218: por su nombre de ahora o el de antes, el más cercano a donde suele estar (antes, solo «Dietrich»).
@@ -102,13 +106,17 @@ class MandadoDePurificacion(val regreso:String,
             else -> Unit
         }
     }
-    /** El NPC espera «siguiente»: antes del menú y, tras elegir, mientras explica (hasta 3 veces en cada tramo). */
+    /**
+     * El NPC espera «siguiente»: antes del menú y, tras elegir, mientras explica (hasta 3 veces en cada tramo). También con los minerales ya
+     * confirmados (v1.383): en el mismo viaje se va con el refinador, y con este diálogo a medias el juego no dejaría hablarle.
+     */
     fun siguiente(m:ManosDelMandado,gid:Long){
         if(gid!=npc||siguiente>=6)return
-        if(fase==Fase.MENU || (fase==Fase.RESULTADO && enviado)){siguiente++;menuPendiente=false;m.enviar(Escritor(6).u16(185).u32(gid).bytes())}
+        if(fase==Fase.MENU || ((fase==Fase.RESULTADO || terminado) && enviado)){siguiente++;menuPendiente=false;m.enviar(Escritor(6).u16(185).u32(gid).bytes())}
     }
+    /** El NPC cerró su diálogo: se le contesta siempre, también si la visita ya terminó. */
     fun cerrado(m:ManosDelMandado,gid:Long){
-        if(gid!=npc||terminado)return
+        if(gid!=npc)return
         m.enviar(TiendaPaquetes.cerrarDialogo(gid));dialogoCerrado=true;menuPendiente=false
         when(fase){
             Fase.MENU -> finalizar(m,"diálogo cerrado sin elegir")

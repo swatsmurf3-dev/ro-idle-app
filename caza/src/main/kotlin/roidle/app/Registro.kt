@@ -1232,8 +1232,9 @@ object Registro {
 
     /**
      * Cuántos de la pila [o] van al armazém de la Kafra (v1.207; 0 = se quedan en la mochila o se venden):
-     * - el refino: en la mochila quedan [roidle.nucleo.RefinoDelArmazem.DEJAR] de cada material que usa la forja ([usa]: los puros;
-     *   sus minerales brutos van con ellos) y lo demás se guarda; lo que la forja no usa, entero;
+     * - el refino: en la mochila queda lo que dice [roidle.nucleo.RefinoDelArmazem] de cada material que usa la forja ([usa]: los puros;
+     *   sus minerales brutos van con ellos) y lo que va a gastar si de la Kafra sigue a la forja ([quiere], v1.383); lo demás se guarda; lo que la
+     *   forja no usa, entero;
      * - lo que se guarda solo por tus «Reglas de venta» (cartas que el álbum ya tiene, lo raro, lo valioso, lo de misiones no
      *   aceptadas, el equipo sin build) o porque el NPC no lo compra, menos lo que piden las misiones aceptadas.
      * Nunca lo que se vende, lo puesto, lo refinado o con cartas, lo de la cuenta, las monedas de la praça ni lo que usa o necesita el
@@ -1241,20 +1242,21 @@ object Registro {
      */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, config: JSONObject?, misiones: roidle.nucleo.ListaDeMisiones?, album: roidle.nucleo.AlbumDeCartas?,
                       clases: Collection<String>, mochilaDe: List<roidle.nucleo.EnMochila>, build: roidle.nucleo.Build?, usa: Set<Int>,
-                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet(), paraEl: Set<Int> = emptySet()): Int {
+                      cocinero: roidle.nucleo.Culinaria.Cocinero? = null, guardadas: Set<Int> = emptySet(), paraEl: Set<Int> = emptySet(),
+                      quiere: Map<Int, Int> = emptyMap()): Int {
         val id = o.itemId
         if (o.equipado || o.cantidad <= 0 || id >= 9_000_000 || o.refino > 0 || o.cartas.any { it > 0 } || id in roidle.nucleo.Praca.MONEDAS) return 0
         datos.objeto(id) ?: return 0
         if (sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, cocinero = cocinero, guardadas = guardadas, paraEl = paraEl)) return 0
-        if (id in MATERIALES_REFINO || id in roidle.nucleo.PlanDeRefino.protegidos) return roidle.nucleo.RefinoDelArmazem.sobrante(o, mochilaDe, usa, datos)
+        if (id in MATERIALES_REFINO || id in roidle.nucleo.PlanDeRefino.protegidos) return roidle.nucleo.RefinoDelArmazem.sobrante(o, mochilaDe, usa, datos, quiere)
         if (!sePuedeVender(o, config, misiones, album, clases, mochilaDe, build, SIN_REGLAS, conPrecio = false, cocinero = cocinero, guardadas = guardadas, paraEl = paraEl)) return 0
         return cuantoVender(o, misiones)
     }
 
     /** Lo de la principal que va al armazém (ver la de arriba); [mochilaDe]: su mochila (la de la sesión, ya en la Kafra). */
-    fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =
+    fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila, quiere: Map<Int, Int> = emptyMap()): Int =
         paraElArmazem(o, config, misiones, albumPrincipal, clasesParaVenta(), mochilaDe, Autopiloto.build, usa, cocinero(parametro("Nivel base"), atributos),
-            guardadasPorMapa(nombrePersonaje, mochilaDe, parametro("Peso máximo")), paraEl(nombrePersonaje))
+            guardadasPorMapa(nombrePersonaje, mochilaDe, parametro("Peso máximo")), paraEl(nombrePersonaje), quiere)
 
     /** Cuánto pesa lo que iría al armazém de [mochila] con [cuanto] (de cada pila). */
     fun pesoParaElArmazem(mochila: List<roidle.nucleo.EnMochila>, cuanto: (roidle.nucleo.EnMochila) -> Int): Long =
@@ -1568,6 +1570,8 @@ object Registro {
             // Las cartas esperan a las misiones (v1.277): «Cartas: espero: las misiones van antes …».
             ?: sin("Cartas: espero", "cartas")?.let { Triple(it.first, it.second, "Espero" + it.third) }
             ?: conNombre("Compra", "equipo") ?: conNombre("Forja", "equipo") ?: conNombre("Progresión", "equipo")
+            // Cómo le fue en la forja (v1.383): «Forja: purifiqué e hice 7 intentos en 3 piezas (5 logrados) en un solo viaje; …».
+            ?: sin("Forja:", "equipo")
             ?: sin("Cartas: encaj", "equipo")?.let { Triple(it.first, it.second, "Encaj" + it.third) }
             // La carta del arma, elegida con el motor (v1.342): «[Ana] Cartas: para su Alabarda [1], …».
             ?: sin("Cartas: para su", "equipo")?.let { Triple(it.first, it.second, "Para su " + it.third) }
