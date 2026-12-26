@@ -1254,6 +1254,8 @@ class Sesion(
         if (!configDeGrupo.activo || configDeGrupo.liderExterno || g?.enGrupo != true || g.lider?.yo != true) return
         torreProxima = ahora + 3_600_000L
         if (SubidaDeTorre.hecho(ahora)) return
+        // Con el grupo en dos teléfonos (v1.385) no: la subida la llevan las cuatro a la vez, desde una app.
+        if (losDelOtroTelefono().isNotEmpty()) { avisarTorre("no subo: el grupo va en dos teléfonos y las 4 tienen que ir en uno"); return }
         val motivo = Torre.motivoLocal(g, Torre.Personaje(miNombre, nivelBase, claseActual)) { SubidaDeTorre.libre(it, ahora) }
             ?: Torre.motivoDeHora(ahora, torre?.serverSave)
         if (motivo != null) { avisarTorre("no subo ahora: $motivo"); return }
@@ -3792,8 +3794,8 @@ class Sesion(
             pruebaCanalPase || pausadoPorTi || turnoDePraca != null || pracaActiva?.terminado == false || canalRevision != null) return
         val base = mapaSinExtension()
         if (base.isBlank() || esMapaDeCaza?.invoke(base) == false || base in Praca.CIUDADES) return
-        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue).
-        val cg = configDeGrupo
+        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue). También al del otro teléfono (v1.385).
+        val cg = configEfectiva()
         if (cg.activo && !cg.soyLider(miNombre) && !noSeguirAlLider) return
         if (base != canalRevisadoMapa) {
             canalRevisadoMapa = base; canalRevisadoEn = ahora
@@ -3828,7 +3830,7 @@ class Sesion(
             alEvento(Evento.Canal(base, otrosAqui, 0, masGente))
             return
         }
-        val lider = configDeGrupo.let { it.activo && it.soyLider(miNombre) }
+        val lider = configEfectiva().let { it.activo && it.soyLider(miNombre) }
         linea("Canal: en el $mio hay $otrosAqui jugador(es) más y en el ${mejor.n}, ${mejor.jugadores}; me cambio al ${mejor.n}, " +
             motivoDelCanal(base, masGente) + (if (lider) " (el grupo viene conmigo)." else "."))
         alEvento(Evento.Canal(base, mejor.jugadores, lista.sumOf { it.jugadores }, masGente))

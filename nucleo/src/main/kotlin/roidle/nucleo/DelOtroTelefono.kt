@@ -13,9 +13,13 @@ import kotlin.math.ln
  * El tanque tiene que ser el mismo en los dos teléfonos, y cada uno sabe de verdad solo lo de las suyas: sale de lo que el juego les dice a los dos ([tanque]).
  */
 object DelOtroTelefono {
-    /** Una cuenta del otro teléfono, como se la supone. */
-    class Supuesta(val miembro: MiembroDeGrupo, val armado: BuildsQueVanJuntas.Armado) {
+    /** Una cuenta del otro teléfono, como se la supone. [elegidaCon]: el HP con que se eligió su build. */
+    class Supuesta(val miembro: MiembroDeGrupo, val armado: BuildsQueVanJuntas.Armado, private val elegidaCon: Int = miembro.hpMax) {
         val nombre: String get() = miembro.nombre
+        /** [m] es la misma cuenta con el mismo nivel y casi el mismo HP (una pieza o un buff lo mueven): la build que se le supuso sigue valiendo. */
+        fun sigueSiendo(m: MiembroDeGrupo): Boolean = m.nombre.equals(nombre, ignoreCase = true) && m.clase == miembro.clase && m.nivel == miembro.nivel &&
+            (m.hpMax == elegidaCon || m.hpMax > 0 && elegidaCon > 0 && abs(m.hpMax - elegidaCon) * 10 <= elegidaCon)
+        fun con(m: MiembroDeGrupo) = Supuesta(m, armado, elegidaCon)
         /** Su luchador con el HP que dice el juego, sin los buffs de los demás. */
         val yo: Luchador = if (miembro.hpMax > 0) armado.yo.copy(hpMax = miembro.hpMax) else armado.yo
 
@@ -59,7 +63,8 @@ object DelOtroTelefono {
     /** Las del otro teléfono que cuentan ahora ([alla], [EntreTelefonos.deAlla]): las conectadas que no están en su plaza ni en la Torre sin Fin. */
     fun suponer(alla: List<MiembroDeGrupo>, d: DatosDelJuego): List<Supuesta> = alla.filter { cuenta(it) }.mapNotNull { suponer(it, d) }
 
-    private fun cuenta(m: MiembroDeGrupo) = m.online && !CoordinadorDeGrupo.esSoloSuyo(m.mapa)
+    /** Si [m] cuenta con el grupo ahora: conectada y no en un mapa donde solo está ella. */
+    fun cuenta(m: MiembroDeGrupo): Boolean = m.online && !CoordinadorDeGrupo.esSoloSuyo(m.mapa)
 
     /**
      * El tanque del grupo de los dos teléfonos: el mismo en los dos, porque sale solo de lo que el juego les dice a los dos de cada uno de [todos] (su clase,

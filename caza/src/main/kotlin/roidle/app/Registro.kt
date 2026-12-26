@@ -850,7 +850,13 @@ object Registro {
 
     /** El grupo del personaje principal y si en él es miembro (el líder es otro: el autopiloto no cambia de mapa). */
     @Volatile var grupo: roidle.nucleo.EstadoDeGrupo? = null
-    @Volatile var grupoMiembro = false
+    @Volatile private var deOtroLider = false
+    /** También mientras el grupo lo lleva el otro teléfono (v1.385, [ConOtroTelefono.sigue]): cambia sola con los turnos. */
+    var grupoMiembro: Boolean
+        get() = deOtroLider || ConOtroTelefono.sigue
+        set(v) { deOtroLider = v }
+    /** El autopiloto de este teléfono elige el mapa de siempre. No si el grupo es de otro líder, ni si lo calcula el otro teléfono (v1.385). */
+    val eligeElMapa: Boolean get() = !grupoMiembro && !ConOtroTelefono.soloLoSuyo
 
     /** Para guardar los ajustes del autopiloto desde el núcleo (lo pone el servicio). */
     @Volatile var alGuardarAutopiloto: (() -> Unit)? = null
