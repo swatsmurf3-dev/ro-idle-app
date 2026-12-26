@@ -12,11 +12,44 @@ object ContrasenaDelGrupo {
     /** Lo que deja escribir el juego («maxlength=16»). */
     const val MAX = 16
 
-    /** Sin espacios a los lados ni saltos de línea, y cortada como la corta el juego. */
-    fun limpia(t: String): String = t.filter { !it.isISOControl() }.trim().take(MAX).trim()
+    /** Sin espacios a los lados ni saltos de línea, sin el [CodigoDelGrupo.SEPARADOR] del código y cortada como la corta el juego. */
+    fun limpia(t: String): String = t.filter { !it.isISOControl() && it != CodigoDelGrupo.SEPARADOR }.trim().take(MAX).trim()
 
     /** Una nueva, de 6 cifras (fácil de pasar al otro teléfono), con el azar criptográfico. */
     fun nueva(): String = (100000..999999).random(AzarSeguro.random).toString()
+}
+
+/**
+ * El código de un grupo en dos teléfonos (v1.385; Angel: «agregar algo en la app como poner un código en las dos app para que se sincronicen entre ellas»): su
+ * nombre y su contraseña en uno solo, «Los Pibes#482913». Con él, el otro teléfono sabe a qué grupo entrar en el juego y las dos apps se reconocen en el wifi
+ * ([EnlaceDeTelefonos]).
+ */
+object CodigoDelGrupo {
+    /** Entre el nombre y la contraseña: la contraseña nunca lo lleva ([ContrasenaDelGrupo.limpia]); el nombre puede. */
+    const val SEPARADOR = '#'
+
+    data class Leido(val nombre: String, val contrasena: String) {
+        /** Sin la contraseña a la vista. */
+        override fun toString(): String = "Leido(«$nombre»)"
+    }
+
+    /** El código de ese grupo; null si le falta el nombre o la contraseña. */
+    fun de(nombre: String, contrasena: String): String? {
+        val n = NombreDelGrupo.limpio(nombre); val c = ContrasenaDelGrupo.limpia(contrasena)
+        return if (n.isEmpty() || c.isEmpty()) null else "$n$SEPARADOR$c"
+    }
+
+    /**
+     * Lo que dice [texto], escrito o pegado: la primera línea que tenga las dos partes (al pegarlo de un chat puede venir con otras). Null si no es un código: le
+     * falta una parte o es más largo de lo que deja el juego.
+     */
+    fun leer(texto: String): Leido? = texto.lineSequence().firstNotNullOfOrNull { linea ->
+        val l = linea.filter { !it.isISOControl() }.trim()
+        val i = l.lastIndexOf(SEPARADOR)
+        if (i < 0) return@firstNotNullOfOrNull null
+        val nombre = l.substring(0, i).trim().replace(Regex("\\s+"), " "); val contrasena = l.substring(i + 1).trim()
+        Leido(nombre, contrasena).takeIf { nombre.isNotEmpty() && contrasena.isNotEmpty() && nombre.length <= NombreDelGrupo.MAX && contrasena.length <= ContrasenaDelGrupo.MAX }
+    }
 }
 
 /** Por qué el juego no deja entrar a un grupo por el Buscador de Grupos (v1.385). */
@@ -548,12 +581,13 @@ class EntreTelefonos {
         }
         val quien = c.cabeza.ifBlank { miNombre }
         if (alla.isEmpty() && noEsLaContrasena && c.loLlevaElOtro)
-            return Nota("El juego dice que esa no es la contraseña del grupo $nombre: tiene que ser la misma en los dos teléfonos. Mientras tanto, aquí lo lleva $quien.", true)
+            return Nota("El juego dice que esa no es la contraseña del grupo $nombre: vuelve a poner aquí el código que muestra el otro teléfono. Mientras tanto, " +
+                "aquí lo lleva $quien.", true)
         if (estan.isEmpty()) return when {
             alla.isNotEmpty() -> Nota("${lista(alla)}, del otro teléfono, ${if (alla.size == 1) "está" else "están"} fuera del juego." +
                 if (c.loLlevaElOtro) " Aquí lo lleva $quien mientras tanto." else "")
             c.loLlevaElOtro -> Nota("El otro teléfono todavía no está en el grupo: aquí lo lleva $quien mientras tanto.")
-            else -> Nota("Falta el otro teléfono: en él, une sus cuentas al grupo $nombre con la misma contraseña.")
+            else -> Nota("Falta el otro teléfono: en él, en Cuentas y grupos, toca «Unirme con un código» y pon el del grupo $nombre.")
         }
         val con = "Con ${lista(estan)}, del otro teléfono. "
         val quedan = ((TURNO - (ahora - turnoDesde)) / 60_000).coerceAtLeast(1)
@@ -572,8 +606,8 @@ class EntreTelefonos {
         val r = x?.let { rechazos[it.grupoId] }?.takeIf { ahora < it.hasta }
         val min = r?.nivelMin ?: x?.grupo?.nivelMin; val max = r?.nivelMax ?: x?.grupo?.nivelMax
         return when (motivo(c, ahora)) {
-            NoEntro.CONTRASENA -> Nota("El juego dice que esa no es la contraseña del grupo $nombre: tiene que ser la misma en los dos teléfonos.", true)
-            NoEntro.DEMASIADAS -> Nota("El juego frena por unos minutos las contraseñas equivocadas: revisa que la del grupo $nombre sea la misma en los dos teléfonos.", true)
+            NoEntro.CONTRASENA -> Nota("El juego dice que esa no es la contraseña del grupo $nombre: el código tiene que ser el mismo en los dos teléfonos.", true)
+            NoEntro.DEMASIADAS -> Nota("El juego frena por unos minutos las contraseñas equivocadas: revisa que el código del grupo $nombre sea el mismo en los dos teléfonos.", true)
             NoEntro.NIVEL -> Nota((if (min != null && max != null) "El grupo $nombre acepta del nivel $min al $max" else "El grupo $nombre no acepta su nivel") + ": $miNombre no entra.", true)
             NoEntro.LLENO -> Nota("El grupo $nombre está lleno.", true)
             NoEntro.SIN_LIDER -> Nota("Quien lleva el grupo $nombre está fuera del juego: entro cuando vuelva.")
@@ -583,7 +617,7 @@ class EntreTelefonos {
             NoEntro.YA_EN_GRUPO -> Nota("El juego dice que $miNombre ya está en un grupo: tiene que salir de ese para entrar a $nombre.")
             NoEntro.NO_EXISTE, NoEntro.OTRO -> Nota("El juego no dejó entrar al grupo $nombre: lo vuelvo a probar enseguida.")
             null -> if (c.loLlevaElOtro && sinGrupoDesde != 0L && ahora - sinGrupoDesde >= 60_000 && listaCompletaEn >= sinGrupoDesde && x == null)
-                Nota("No aparece el grupo $nombre: conecta el otro teléfono y revisa que el nombre sea igual en los dos. Lo sigo buscando.", true)
+                Nota("No aparece el grupo $nombre: conecta el otro teléfono y revisa que el código sea el mismo en los dos. Lo sigo buscando.", true)
                 else Nota("Busco el grupo $nombre.")
         }
     }

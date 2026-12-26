@@ -59,6 +59,8 @@ object TusGrupos {
         val enDosTelefonos: Boolean get() = otroTelefono != OtroTelefono.NO && nombre.isNotBlank() && contrasena.isNotBlank()
         /** Si lo lleva el otro teléfono (v1.385): las cuentas de aquí siguen a su líder. */
         val loLlevaElOtro: Boolean get() = enDosTelefonos && otroTelefono == OtroTelefono.SE_UNE
+        /** Lo que se pone en el otro teléfono para que se una ([CodigoDelGrupo]); null si no va en dos. */
+        val codigo: String? get() = if (enDosTelefonos) CodigoDelGrupo.de(nombre, contrasena) else null
 
         /** Sin la contraseña a la vista (el registro y los avisos nunca la muestran). */
         override fun toString(): String = "Grupo($numero, «$nombre», lider=$lider, exp=$expRepartida, botin=$botinComun, creado=$creado, otroTelefono=$otroTelefono)"
@@ -125,8 +127,9 @@ object TusGrupos {
          * El grupo [n] como quedó en su hoja (v1.301, Cuentas y grupos › Crear grupo o Editar): su [nombre], sus cuentas ([miembros], de las
          * guardadas [cuentas]; las que estaban y ya no, juegan solas; las que vienen de otro grupo salen de él), su [lider] (si no es una de
          * ellas, la primera) y sus reglas. Todo de una vez: la app se acomoda (o reconecta) una sola vez. Si va en dos teléfonos
-         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba; con otro grupo que ya va en dos, no. El que
-         * dejas de unir al de otro teléfono queda sin nombre: ese es el del otro, que en el juego sigue armado.
+         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba; con otro grupo que ya va en dos, no. Las que
+         * salen de uno en dos teléfonos no se conectan aquí: van en el otro, y el juego deja una sola conexión por cuenta. El que dejas de unir al
+         * de otro teléfono queda sin nombre: ese es el del otro, que en el juego sigue armado.
          */
         fun conEdicion(n: Int, nombre: String, miembros: Collection<Int>, lider: Int?, expRepartida: Boolean, botinComun: Boolean,
                        cuentas: Collection<Int>, otroTelefono: OtroTelefono = grupo(n).otroTelefono, contrasena: String = grupo(n).contrasena): Reparto {
@@ -134,18 +137,39 @@ object TusGrupos {
             val guardadas = cuentas.filter { it in 0 until CUENTAS }.toSet()
             val dentro = miembros.filter { it in guardadas }.toSet()
             var r = this
-            // Las que salen juegan solas; las que entran vienen de donde estén (y dejan de ser el líder elegido de su grupo de antes).
-            for (c in guardadas.sorted()) {
-                val esta = r.lugar(c) == n
-                if (esta && c !in dentro) r = r.conLugar(c, SOLA)
-                if (!esta && c in dentro) r = r.conLugar(c, n)
-            }
             val antes = grupo(n)
             val conOtro = if (otroEnDosTelefonos(n) == null) otroTelefono else OtroTelefono.NO
+            // Las que salen juegan solas (o no se conectan, si van en el otro teléfono); las que entran vienen de donde estén (y dejan de ser el líder
+            // elegido de su grupo de antes).
+            for (c in guardadas.sorted()) {
+                val esta = r.lugar(c) == n
+                if (esta && c !in dentro) r = r.conLugar(c, if (conOtro == OtroTelefono.NO) SOLA else APAGADA)
+                if (!esta && c in dentro) r = r.conLugar(c, n)
+            }
             val suNombre = NombreDelGrupo.limpio(nombre).takeIf { conOtro != OtroTelefono.NO || antes.otroTelefono != OtroTelefono.SE_UNE || it != antes.nombre }.orEmpty()
             val g = Grupo(n, suNombre, lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true, otroTelefono = conOtro,
                 contrasena = ContrasenaDelGrupo.limpia(contrasena))
             return r.copy(lugares = r.completos(), grupos = r.todos().map { if (it.numero == n) g else it })
+        }
+
+        /**
+         * En qué grupo de aquí van [miembros] al unirse con un código (v1.385): el que ya va en dos teléfonos, el que más tiene de ellos, uno libre o, sin
+         * ninguno, uno sin cuentas. Null si los [GRUPOS] están ocupados con otras.
+         */
+        fun paraUnirse(miembros: Collection<Int>, cuentas: Collection<Int>): Int? {
+            grupos.firstOrNull { it.otroTelefono != OtroTelefono.NO }?.let { return it.numero }
+            val suyas = { n: Int -> miembros(n, cuentas).count { it in miembros } }
+            return (1..GRUPOS).filter { suyas(it) > 0 }.maxByOrNull { suyas(it) } ?: paraCrear(cuentas) ?: (1..GRUPOS).firstOrNull { miembros(it, cuentas).isEmpty() }
+        }
+
+        /**
+         * Con [miembros] unidos al grupo del otro teléfono con su [codigo] (v1.385, «Unirme con un código»): su nombre y su contraseña son los del grupo en el
+         * juego y lo lleva el otro. Las que estaban en ese grupo de aquí y no van, no se conectan en este teléfono ([conEdicion]). Null si no hay dónde ponerlo.
+         */
+        fun conCodigo(codigo: CodigoDelGrupo.Leido, miembros: Collection<Int>, cuentas: Collection<Int>): Reparto? {
+            val n = paraUnirse(miembros, cuentas) ?: return null
+            val g = grupo(n)
+            return conEdicion(n, codigo.nombre, miembros, g.lider, g.expRepartida, g.botinComun, cuentas, OtroTelefono.SE_UNE, codigo.contrasena)
         }
 
         /** Sin el grupo [n] (v1.301, «Quitar grupo»): sus cuentas juegan solas y el número queda libre, sin nombre ni reglas. */
