@@ -1,0 +1,163 @@
+{
+ "monge-combo": {
+  "equipos": [
+   {
+    "nombre": "Guante de Combo +7 [Carta Hidra]",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1822,
+      "refino": 7,
+      "cartas": [
+       4035
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Guante de Combo +7 sin carta",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1822,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   },
+   {
+    "nombre": "Dedo +7 sin carta",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1811,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   }
+  ]
+ },
+ "sabio-bolt": {
+  "equipos": [
+   {
+    "nombre": "Clip [Carta Siroma] por Arete",
+    "quita": [
+     2602
+    ],
+    "pone": [
+     {
+      "id": 2607,
+      "refino": 0,
+      "cartas": [
+       4416
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Clip [Carta Diablillo] por Arete",
+    "quita": [
+     2602
+    ],
+    "pone": [
+     {
+      "id": 2607,
+      "refino": 0,
+      "cartas": [
+       4433
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "sabio-suporte": {
+  "equipos": [
+   {
+    "nombre": "Clip [Carta Siroma] por Guante del celebrante",
+    "quita": [
+     2617
+    ],
+    "pone": [
+     {
+      "id": 2607,
+      "refino": 0,
+      "cartas": [
+       4416
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "bruxo-jupitel": {
+  "equipos": [
+   {
+    "nombre": "Clip [Carta Siroma] por Guante",
+    "quita": [
+     2604
+    ],
+    "pone": [
+     {
+      "id": 2607,
+      "refino": 0,
+      "cartas": [
+       4416
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "sacerdote-suporte": {
+  "extra": {
+   "AL_HOLYLIGHT": 1
+  },
+  "equipos": [
+   {
+    "nombre": "Rosario [1] con Carta Galleta Verde",
+    "quita": [
+     2608
+    ],
+    "pone": [
+     {
+      "id": 2626,
+      "refino": 0,
+      "cartas": [
+       4293
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "templario-crux": {
+  "extra": {
+   "CR_SHIELDBOOMERANG": 5
+  },
+  "equipos": [
+   {
+    "nombre": "Escudo cruzado +4",
+    "quita": [
+     2114
+    ],
+    "pone": [
+     {
+      "id": 2130,
+      "refino": 4,
+      "cartas": [
+       4413
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

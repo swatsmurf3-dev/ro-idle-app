@@ -225,15 +225,15 @@ espacio, con el mismo refino. En 134 la comunidad lleva la misma pieza que la ap
 | Cruzado de Cruz Sagrada `templario-crux` | «Lance» (36 % de los Cruzados) | «Flamígera» + «Broquel de piedra» | +59 % | +15 % y +14 % | «Cruz Sagrada» suma 70 % por nivel con lanza de dos manos y 35 % con cualquier otra arma (lo dice el motor del juego). La app no conoce esa regla |
 | | «Ahlspiess» (17 %) | lo mismo | +81 % | +16 % y +24 % | lo mismo |
 | Cruzado de Gran Cruz `templario-gc` | «Ahlspiess» | lo mismo | +7 % | +1 % y +8 % | |
-| Pistolero de pistola `justiceiro-pistola` | «El proscrito de Wasteland» (49 %) | «Rayo carmesí» | +11 % | +3 % y +8 % | los otros dos Pistoleros de revólver ya la llevan |
-| | «Garrison» (43 %) | «Rayo carmesí» | +9 % | +3 % y +4 % | |
+| Pistolero de pistola `justiceiro-pistola` | «El proscrito de Wasteland» (49 %) | «Rayo carmesí» | +11 % | +4 % y +8 % | los otros dos Pistoleros de revólver ya la llevan |
+| | «Garrison» (43 %) | «Rayo carmesí» | +9 % | +4 % y +4 % | |
 | Sabio de apoyo `sabio-suporte` | «Principios de Magia» (44 %) | «Báculo de caballero» | +5 % | +16 % y +12 % | |
 | | «Diadema de Fricca» (17 %) | «Gorro de Magni» | +5 % | +10 % y −1 % | |
 | Sabio `sabio-bolt` | «Principios de Magia» | «Báculo de caballero» | +4 % | −1 % y +9 % | |
-| Bardos `bardo-bragi`, `bardo-aspd`, `bardo-suporte` y Bailarina `odalisca-control` | «Manzana de Arquero» (16 %) | «Gorro de Magni» | +5 % a +6 % | +3 % a +4 % | DES para quien pega con DES |
+| Bardos `bardo-bragi`, `bardo-aspd`, `bardo-suporte` y Bailarina `odalisca-control` | «Manzana de Arquero» (16 %) | «Gorro de Magni» | +5 % a +6 % | +3 % a +9 % | DES para quien pega con DES |
 | Pistolero de ametralladora `justiceiro-gatling` | «Manzana de Arquero» (42 %) | «Yelmo de Goibne» | +7 % | +4 % y +5 % | |
-| Cazador de halcón `cacador-falcao` | «Manzana de Arquero» (47 %) | «Yelmo de Goibne» | +6 % | +2 % y −1 % | |
-| | «Binoculares» (24 %) · «Mallas» (27 %) | «Máscara de Jefe duende» · «Bendición de Odín» | +5 % | +1 % a +2 % | |
+| Cazador de halcón `cacador-falcao` | «Manzana de Arquero» (47 %) | «Yelmo de Goibne» | +6 % | +1 % y −2 % | |
+| | «Binoculares» (24 %) · «Mallas» (27 %) | «Máscara de Jefe duende» · «Bendición de Odín» | +5 % | −1 % a +2 % | |
 | Herrero `ferreiro-zeny` | «Gorro de Magni» (13 %) | «Cuerno de Íncubo» | +5 % | +2 % | |
 | Ninja mágico `ninja-magico` | «Cinta de Morpheus» (17 %) | «Gorro de Magni» | +6 % | 0 % y +6 % | |
 
@@ -257,7 +257,7 @@ de espada y escudo saca 4,71 M (+38 %), y 19,3 M contra 13,5 M en los mapas duro
 | Herrero | «Gran hacha» | «Hacha de Dos Manos» (45 %) | −4 % |
 | Pistoleros de rifle | «Carabina de selva» | (la comunidad va con revólver) | −28 % a −29 % |
 
-De las 89 armas de la comunidad probadas, la del medio le quita 13 % de daño a la build.
+De las 89 armas de la comunidad probadas, la del medio le quita 12 % de daño a la build.
 
 En armadura, capa, calzado y escudo las piezas de la comunidad quedan iguales o peores: entre +2 % y −6 % en los mapas tranquilos. En
 los duros la diferencia llega a −20 % y −33 % cuando el cambio rompe un conjunto del que vive el personaje (el Caballero AGI sin su
@@ -288,19 +288,19 @@ Un Francotirador de nivel 95 contra un Draco, un uso de cada golpe con la calcul
 
 | Arco y flecha | Golpe normal | «Disparo Doble» | «Tiro Certero» | «Lluvia de Flechas» |
 |---|---|---|---|---|
-| «Arco de Arquero orco» con «Flecha de hierro» (sin conjunto) | 791 | 5.741 | 7.009 | 1.749 |
-| «Arco de Arquero orco» con «Flecha de acero» (conjunto: a distancia +50 %) | 1.185 | 8.545 | 10.430 | 2.603 |
-| «Asalto del Halcón» con «Flecha de hierro» | 715 | 5.687 | 6.946 | 1.576 |
-| «Asalto del Halcón» [Carta Esqueleto Arquero], la misma flecha | 782 | 6.224 | 7.602 | 1.725 |
-| «Asalto del Halcón» [Carta Esqueleto Arquero ×2], la misma flecha | 850 | 6.761 | 8.257 | 1.874 |
+| «Arco de Arquero orco» con «Flecha de hierro» (sin conjunto) | 610 | 4.412 | 5.387 | 1.344 |
+| «Arco de Arquero orco» con «Flecha de acero» (conjunto: a distancia +50 %) | 913 | 6.560 | 8.010 | 1.999 |
+| «Asalto del Halcón» con «Flecha de hierro» | 557 | 4.409 | 5.385 | 1.223 |
+| «Asalto del Halcón» [Carta Esqueleto Arquero], la misma flecha | 609 | 4.825 | 5.894 | 1.338 |
+| «Asalto del Halcón» [Carta Esqueleto Arquero ×2], la misma flecha | 662 | 5.241 | 6.402 | 1.454 |
 
 El conjunto sube los cuatro golpes 49 % a 50 %, igual el normal que las habilidades. El «Asalto del Halcón» tiene menos ATQ (100 contra
-120): su golpe normal y su «Lluvia de Flechas» pegan 10 % menos, y su +10 % deja «Disparo Doble» y «Tiro Certero» donde los tiene el
-otro arco sin conjunto (−1 %). Cada «Carta Esqueleto Arquero» (a distancia +10 %) sube los cuatro golpes 9 %.
+120): su golpe normal y su «Lluvia de Flechas» pegan 9 % menos, y su +10 % deja «Disparo Doble» y «Tiro Certero» donde los tiene el
+otro arco sin conjunto. Cada «Carta Esqueleto Arquero» (a distancia +10 %) sube los cuatro golpes 9 %.
 
 **El +50 % del «Arco de Arquero orco» entra en «Disparo Doble»: confirmado con el motor del juego, no visto en vivo.** Tres pruebas. En
 los datos del motor el conjunto es «daño a distancia +50 %», sin nombrar ninguna habilidad. Su código lo aplica según el alcance del
-golpe, sea normal o de habilidad. Y la cuenta de arriba: 8.545 contra 5.741. La página de «Disparo Doble» en la wiki del juego también
+golpe, sea normal o de habilidad. Y la cuenta de arriba: 6.560 contra 4.412. La página de «Disparo Doble» en la wiki del juego también
 pone las piezas de «daño a distancia» entre lo que la mejora, aparte de las que le suben el daño a ella sola. Lo que no hay es una pelea
 en vivo. Se comprueba en un minuto: con el «Arco de Arquero orco» puesto, tirarle «Disparo Doble» al mismo monstruo con «Flecha de
 acero» y con «Flecha de hierro». Con la de acero tiene que pegar cerca de la mitad más.
@@ -630,5 +630,9 @@ pieza porque diga «daño de tal habilidad +X %» sin medirla con sus ranuras. L
   con −18 % y es −5 %. Y con la munición corregida los Pistoleros de revólver ya no quedan entre los que la app calcula muy por debajo.
 - **La comunidad no es la verdad:** es lo que la gente consiguió y dejó puesto. Por eso acá cada cosa suya se probó con el motor antes
   de darla por buena, y varias perdieron («Patada Voladora», casi todas las armas más usadas).
-- Los programas de la medida quedaron en la sesión, no en el repositorio. Si quieres repetir la revisión cuando cambie el juego, se
-  pueden dejar en `herramientas/`.
+- **La tabla de un solo golpe de los arcos (5.1) se corrigió después:** estaba hecha con «Lanza Dínamo», el buff del Lord Caballero, en
+  lugar de «Mejorar Concentración», y sus números salían cerca de 30 % altos. Las proporciones (+49 % el conjunto, +9 % cada carta) y las
+  tablas de EXP, que llevaban el buff correcto, no cambian.
+- **Las piezas del punto 5 en las builds de munición** se midieron de nuevo con la regla corregida al ordenar los programas: cambiaron de 1 a
+  5 puntos algunas cifras de EXP y ninguna conclusión.
+- **Los programas de la medida** están en `herramientas/revision-de-builds` (su `LEEME.md` dice cómo repetirla cuando cambie el juego).

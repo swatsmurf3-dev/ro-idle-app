@@ -1,0 +1,81 @@
+{
+ "cacador-dex": {
+  "equipos": [
+   {
+    "nombre": "Arco de Arquero orco, sin conjunto",
+    "flecha": 1770,
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1734,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   },
+   {
+    "nombre": "Arco de Arquero orco, con su conjunto",
+    "flecha": 1753,
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1734,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   },
+   {
+    "nombre": "Asalto del Halcón",
+    "flecha": 1770,
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   },
+   {
+    "nombre": "Asalto del Halcón [Carta Esqueleto Arquero]",
+    "flecha": 1770,
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 7,
+      "cartas": [
+       4094
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Asalto del Halcón [Carta Esqueleto Arquero x2]",
+    "flecha": 1770,
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 7,
+      "cartas": [
+       4094,
+       4094
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

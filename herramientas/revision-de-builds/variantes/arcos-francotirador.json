@@ -1,0 +1,106 @@
+{
+ "cacador-dex": {
+  "equipos": [
+   {
+    "nombre": "Arco de Arquero orco +7 · solo Flecha de acero",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1734,
+      "refino": 7,
+      "cartas": []
+     }
+    ],
+    "flecha": 1753
+   },
+   {
+    "nombre": "Arco de Arquero orco +7 · solo Flecha de hierro (sin conjunto)",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1734,
+      "refino": 7,
+      "cartas": []
+     }
+    ],
+    "flecha": 1770
+   },
+   {
+    "nombre": "Asalto del Halcón +7 sin cartas",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   },
+   {
+    "nombre": "Asalto del Halcón +7 · solo Flecha de acero",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 7,
+      "cartas": []
+     }
+    ],
+    "flecha": 1753
+   },
+   {
+    "nombre": "Asalto del Halcón +7 [Carta Esqueleto Arquero x2]",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 7,
+      "cartas": [
+       4094,
+       4094
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Asalto del Halcón +8 [Carta Soldado de juguete + Carta Esqueleto Arquero]",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1745,
+      "refino": 8,
+      "cartas": [
+       4297,
+       4094
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Arco de cazador +7",
+    "quita": [
+     1734
+    ],
+    "pone": [
+     {
+      "id": 1718,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "ninja-arremesso": {
+  "equipos": [
+   {
+    "nombre": "Bisturí +7 [Oso Zipper, Zenorc]",
+    "quita": [
+     13304
+    ],
+    "pone": [
+     {
+      "id": 13027,
+      "refino": 7,
+      "cartas": [
+       4281,
+       4096
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Hoja dentada +7 [Oso Zipper]",
+    "quita": [
+     13304
+    ],
+    "pone": [
+     {
+      "id": 13028,
+      "refino": 7,
+      "cartas": [
+       4281
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Damasco +7 [Oso Zipper, Zenorc]",
+    "quita": [
+     13304
+    ],
+    "pone": [
+     {
+      "id": 1226,
+      "refino": 7,
+      "cartas": [
+       4281,
+       4096
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Shuriken Huuma Alado +7",
+    "quita": [
+     13304
+    ],
+    "pone": [
+     {
+      "id": 13300,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   },
+   {
+    "nombre": "Shuriken Huuma Ardiente +7",
+    "quita": [
+     13304
+    ],
+    "pone": [
+     {
+      "id": 13303,
+      "refino": 7,
+      "cartas": []
+     }
+    ]
+   }
+  ]
+ }
+}

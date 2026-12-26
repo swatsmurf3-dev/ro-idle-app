@@ -1,0 +1,102 @@
+{
+ "monge-combo": {
+  "equipos": [
+   {
+    "nombre": "Dedo [2] +7 [Carta Andre x2]",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1812,
+      "refino": 7,
+      "cartas": [
+       4043,
+       4043
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Dedo [2] +7 [Carta Hidra + Carta Andre]",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1812,
+      "refino": 7,
+      "cartas": [
+       4035,
+       4043
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Guante de Combo +7 [Carta Andre x2]",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1822,
+      "refino": 7,
+      "cartas": [
+       4043,
+       4043
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Guante de Combo +7 [Carta Andre x3]",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1822,
+      "refino": 7,
+      "cartas": [
+       4043,
+       4043,
+       4043
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Guante de Combo +7 [Carta Andre x4]",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1822,
+      "refino": 7,
+      "cartas": [
+       4043,
+       4043,
+       4043,
+       4043
+      ]
+     }
+    ]
+   },
+   {
+    "nombre": "Guante de Combo +4 sin carta",
+    "quita": [
+     1811
+    ],
+    "pone": [
+     {
+      "id": 1822,
+      "refino": 4,
+      "cartas": []
+     }
+    ]
+   }
+  ]
+ }
+}
