@@ -15,7 +15,7 @@ object DeLaMochila {
 
     /**
      * La primera pieza que conviene ponerse ahora, o null. [recientes] (objeto, ranura) dice si ya se intentó hace poco (no se
-     * repite mientras el servidor contesta). Primero la revisión de la build (armadura, cascos, capa, calzado, escudo y
+     * repite mientras el servidor contesta, ni se pone otra de su conjunto: v1.370). Primero la revisión de la build (armadura, cascos, capa, calzado, escudo y
      * accesorios, con lo que no es de la build pero rinde más); después el arma de [plan] (del autopiloto) si ese plan es de algo
      * de la mochila y sigue valiendo con lo que lleva puesto ([firmaSinMapa]), aunque haya cambiado de mapa. [fijas] (v1.236): las ranuras
      * (máscara) de lo que lleva puesto por el mapa donde caza ([EquipoDelMapa]); la revisión no las cambia mientras siga en ese mapa.
@@ -36,9 +36,12 @@ object DeLaMochila {
         fun sePuede(l: EquipoDeBuild.Linea) = mochila.any { o -> o.indice == l.indice && o.itemId == l.objeto && !o.equipado && !todaviaNo(o) } &&
             ((l.ponerEn.takeIf { r -> r != 0 } ?: datos.objeto(l.objeto)?.equipo?.donde ?: l.ranura.mascara) and fijas) == 0
         // Las piezas de un conjunto entero (v1.368; [EquipoDeBuild.Linea.conConjunto]) van todas o ninguna: si una no se puede poner, o uno de sus
-        // lugares está fijo por el mapa, no se pone las demás (a medias no da su bono y pierde lo que llevaba).
+        // lugares está fijo por el mapa, no se pone las demás (a medias no da su bono y pierde lo que llevaba). Tampoco mientras una que ya se pidió
+        // sigue en la mochila ([recientes], v1.370): el servidor todavía no contesta o dijo que no. Antes se ponía la siguiente sola, y con la primera
+        // rechazada (tras tres negativas seguidas se espera horas) el conjunto quedaba a medias, y lo que llevaba no volvía en 24 h ([RecienQuitadas]).
+        // Puesta la primera, siguen las otras.
         val sinArmar = lineas.orEmpty().filter { it.conConjunto != 0 && it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null &&
-            (!sePuede(it) || it.conConjunto and fijas != 0) }.map { it.conConjunto }.toSet()
+            (!sePuede(it) || recientes(it.objeto, it.ponerEn) || it.conConjunto and fijas != 0) }.map { it.conConjunto }.toSet()
         lineas
             ?.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !recientes(it.objeto, it.ponerEn) && sePuede(it) &&
                 it.conConjunto !in sinArmar }

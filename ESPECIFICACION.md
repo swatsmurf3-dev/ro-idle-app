@@ -16982,3 +16982,98 @@ parte. Mirando el registro, la otra parte dice cuántos útiles no viste.
 - **La ficha de cada personaje** sigue como estaba (v1.270): lo que hace el otro grupo se ve en Inicio y en lo que dice su ficha («Por el pase del grupo en…»). El resto de las
   pantallas (Mapas, Ajustes, la ficha) no cambió de orden: dime cuál sigue.
 - **Las cuentas que juegan solas** van una por tarjeta, todas con el título «Sola». Si prefieres que vayan juntas en una sola tarjeta, como antes, se cambia.
+
+## La revisión de errores: el conjunto a medias, el «Ayer» del año nuevo y dos carreras de la pantalla (v1.370, 26-dic-2026)
+
+La corrida de las 00:26 del 26-dic de la revisión de errores: lo nuevo de `main` (la v1.366, la v1.368 y la v1.369) y el área 6 de la
+rotación, las misiones (`Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`,
+`VerificadorDelPase`, `Album`). Es la v1.370 porque `main` llega a la v1.369 (respetó la v1.367 de esta rama).
+
+### Qué estaba mal
+
+- **Un conjunto entero quedaba a medias si el servidor no dejaba poner una pieza** (`DeLaMochila.siguiente`, v1.368).
+  - Las piezas de un conjunto van todas o ninguna, pero eso solo miraba si cada pieza se podía poner, no si ya se había pedido.
+  - La caza deja la pieza pedida como «reciente» 2 min. Si el servidor dice que no tres veces seguidas, la espera crece hasta horas.
+  - Mientras tanto se ponía las otras: a GrinSluner, con la Bendición de Odín pedida, la Bufanda de halcón sola.
+  - Con la primera rechazada, el conjunto quedaba a medias, sin su bono. Lo que llevaba en esos lugares no volvía en 24 h (`RecienQuitadas`).
+- **«Ayer» no salía el 1 de enero** (los hallazgos de la v1.369, `ControladorUi.hallazgos`).
+  - El día se contaba como año × 1000 + día del año, así que el 1 de enero lo del 31 de diciembre daba 636 días y salía «31 dic».
+  - Iba a pasar dentro de 6 días.
+- **Dos lecturas de algo que la caza puede borrar** (`ControladorUi`):
+  - **Lo que hace cada acompañante, «Ahora»** (v1.369). Miraba que `mapaDeSuObjetivo` no fuera null y después lo leía otra vez con «!!». Si el
+    hilo de la caza lo borraba en medio (al terminar lo suyo), la vista de ese personaje se caía. El Registro decía «Pantalla: no pude
+    mostrar lo que hace …» y su «Ahora» quedaba vacío hasta el próximo repintado.
+  - **La hoja «Elegir build» con su grupo** (v1.296). Pasaba lo mismo con la build de cada una: la caza la vuelve a poner al conectarse, null si
+    ya no sigue ninguna. Esa hoja la pide sin `try`, así que cerraba la app.
+
+### Cómo queda
+
+- Mientras una pieza del conjunto que ya se pidió siga en la mochila, no se pone otra del mismo conjunto.
+  - Cuando entra, siguen las otras, normalmente unos segundos después.
+  - Si el servidor no la deja, se queda lo que llevaba.
+- El día de un hallazgo se compara con el día de hoy y el de ayer de verdad (`HallazgoVista.dia`): «Hoy», «Ayer» o «31 dic», también al
+  cambiar de año.
+- Los dos campos se leen una sola vez, en una variable.
+- **Las pruebas:**
+  - **En el núcleo, `LaPiezaQueNoEntraV370Test` (1).**
+    - Con la primera pieza pedida y todavía en la mochila, no se pone otra.
+    - Puesta la primera, sigue la segunda.
+    - Con la segunda pedida, la tercera espera.
+    - Sin la corrección falla: se ponía sola la Bufanda de halcón.
+  - **En la app, `LaPantallaV370Test` (2).**
+    - El día de los hallazgos alrededor del año nuevo y del 29 de febrero.
+    - Que la pantalla no lea con «!!» los campos de un acompañante que la caza puede dejar en null (la prueba los saca de `Acompanante.kt`).
+    - Sin la corrección fallan las dos: «fecha» en vez de «Ayer», y las dos líneas (`ControladorUi.kt:1494` y `:2940`).
+- **En esta sesión:** todo bien: el núcleo (322 clases, 1.961 pruebas), la caza (24, 102) y la app (19, 200).
+- **«Pruebas»:** en curso al subirla.
+
+### Al juntar `main`
+
+- **`EquipoDeBuild.conseguir`:** la línea del conjunto con su medida (v1.368) lleva la mano en la que va la pieza (`ponerEn`, v1.318).
+- **`Sesion.decidirCambioDeCanal`:** el texto nuevo del aviso (v1.366) va con el líder de `configEfectiva` (v1.347).
+- **`PantallaGrupo.FilasDeMisiones`** (la v1.369 la sacó aparte): las listas cuentan solo las que se entregan (v1.336).
+- **`ElCanalDeLaPrincipalV347Test`:** desde la v1.366 la app se va al canal con más gente. El caso va al revés y prueba lo mismo.
+- **`LaCaza3V329Test`** deja `MotorDeCaza.viajes` en null al terminar.
+  - Su aviso de la mochila pone «Peso máximo» 100, y la caza que se medía después en la misma JVM creía que había que vender cada pocos objetos.
+  - Por eso `LosConjuntosDeCadaUnoV368Test` fallaba con toda la caza y pasaba sola: lo de cada grupo daba de 3 a 9 veces menos EXP por hora.
+
+### Lo de `main` que se revisó
+
+- **La v1.366** (el canal con más gente):
+  - `Canales.elegir` y `convieneCambiar` siguen con la regla de antes cuando no hay `masGente`;
+  - `leerPoblacion` lee la respuesta como el cliente (`canaisDe`, `ate`);
+  - un canal lleno se salta como en el cliente: con `lotado`, salvo que traiga `grupoEntra` (`podeIr`).
+- **La v1.368** (los conjuntos medidos):
+  - los `!!` de `delConjunto` van después de mirar `completo`;
+  - `loPuesto` coincide con lo que guarda el Director;
+  - la clase pasa por `claseDe`.
+
+  El error del conjunto a medias es de aquí.
+- **La v1.369** (Inicio y los hallazgos):
+  - lo guardado va y vuelve con `visto`;
+  - los hallazgos se guardan al cambiar, al detenerse y al reiniciar.
+
+  Los errores del «Ayer» y de las dos carreras son de aquí.
+
+### El área 6, las misiones
+
+- **El pase de la Temporada 2** llega igual: `objetivos`, `concluidas`, `queContam`, `paga` y los premios `AVAILABLE`. «Para fazer» y
+  «Concluídas» las arma el cliente.
+- **La semanal del pase** es un solo contador:
+  - 15.000 monstruos en la semana, con un hito cada 1.000;
+  - cuentan los del nivel del personaje menos 20 para arriba (wiki «Passe de Batalha»);
+  - avanza sola cazando en su mapa de subir.
+
+  La app no la lee, y no hace falta para jugar.
+- **La Jornada** paga lo que dice la wiki: 600/400, 3.000/2.000 y 9.000/6.000 por el nivel del mapa.
+- **El piloto** compara los mapas sin el canal, así que los cambios de canal de la v1.366 no lo confunden.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- El grupo se mide con los viajes a vender de la principal para todos (`CazaEnGrupo.rendimiento`). La KDoc de `viajesPropios` dice que un
+  acompañante usa los suyos.
+- Con lo puesto recién cambiado, `ConjuntosMedidos.de` da lo de todos los de su build, y `exacta` puede darle a uno la medida de otro que
+  tiene las mismas copias.
+- «Actividad › Hallazgos» da por vistos todos los hallazgos, aunque la lista esté filtrada.
+- Propuesta: mostrar el avance de la semanal del pase.

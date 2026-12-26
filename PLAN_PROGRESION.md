@@ -617,6 +617,13 @@ Con el próximo diagnóstico confirmar:
       grupo o sube al bajo» por el que la app deja apoyando a propósito desde muy arriba (v1.314); entre los demás sigue avisando.
       *Comprobar:* `ElQueApoyaDesdeArribaV367Test`; con el Bardo 60 apoyando a un personaje nuevo, el registro no dice «se llevan 55
       niveles». Detalle en `ESPECIFICACION.md`, sección v1.367.
+    - ✓ v1.370 · *El conjunto a medias, el «Ayer» del año nuevo y dos carreras de la pantalla* (la corrida de las 00:26 del 26-dic):
+      - un conjunto entero no se pone a medias cuando el servidor no deja una de sus piezas (v1.368): las otras esperan a que entre;
+      - el 1 de enero, los hallazgos del 31 de diciembre dicen «Ayer» (v1.369);
+      - «Ahora» de cada acompañante y la hoja «Elegir build» con su grupo leen una sola vez lo que la caza puede dejar en null (la hoja cerraba
+        la app).
+      *Comprobar:* `LaPiezaQueNoEntraV370Test`, `LaPantallaV370Test`; con una pieza del conjunto rechazada, el registro no dice «me pongo» de
+      las otras. Detalle en `ESPECIFICACION.md`, sección v1.370.
 
 ---
 

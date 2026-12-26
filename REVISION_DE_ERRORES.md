@@ -6,8 +6,11 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
 
 ## Hasta dónde llegó
 
-- **`main` revisado hasta:** `02563a9` (25-dic-2026, el merge del PR #35: la v1.360, la v1.364 y la v1.365). Se revisó en la corrida de
-  las 18:26 del 25-dic: la v1.326 (el Taller de la Navidad, PR #27, `14e0b8a`), la v1.360 («Farmear el equipo» con los dos grupos, `44c90b6`),
+- **`main` revisado hasta:** `ed2bef8` (25-dic-2026, la v1.369, subida directo a `main`). Se revisó en la corrida de las 00:26 del 26-dic:
+  la v1.366 (el canal con más gente, `1bc18ff`), la v1.368 (los conjuntos medidos con el motor de caza: `ffeb1e6` y el merge del PR #37,
+  `063809e`) y la v1.369 (Inicio con lo que hace cada grupo y los hallazgos aparte: `34b8b8b` y `ed2bef8`). Tres errores de ahí, uno de la
+  v1.368 y dos de la v1.369, se corrigieron en la v1.370 (con otro igual de la v1.296); lo dudoso quedó en «Sospechas». Antes, `02563a9`
+  (25-dic-2026, el merge del PR #35: la v1.360, la v1.364 y la v1.365). Se revisó en la corrida de las 18:26 del 25-dic: la v1.326 (el Taller de la Navidad, PR #27, `14e0b8a`), la v1.360 («Farmear el equipo» con los dos grupos, `44c90b6`),
   la v1.363 (la 1.2.7, PR #36, `7ca038a`), la v1.364 y la v1.365 (las builds con sus conjuntos enteros y los ya refinados: `ea7244a`,
   `c9fbaaa` y `46cb1c1`) y los merges `2f78dc6`, `888fc49`, `9df505c`, `d1cedfb` y `02563a9`. Sin regresiones: las piezas que el NPC no compra
   (`Runas.protegida`: runa Legendaria, rareza 3 o más, o 4 runas) y `ZC_RAGIDLE_TRAVAS` como el cliente (`lerRegrasDeRuna`, «Equipamentos com
@@ -29,9 +32,12 @@ qué área le toca a la corrida siguiente y lo que vio sin corregir.
   06:26 del 21-dic, sin regresiones; la v1.311 a la v1.314 son de esta revisión. La v1.319 (los días perdidos de la Navidad) se leyó contra
   `premiosDeAntes` y `atrasadosDoRetrato` del cliente, y la v1.325 (el Espíritu de Asesino: Impacto Sónico +75 %, la espera a la mitad)
   contra el motor 287: sin regresiones. La v1.324 (PR #25) es de otra sesión y sigue abierta.
-- **Próxima área de la rotación:** 6.
-- **Última corrida:** 25-dic-2026, la de las 18:26 UTC (v1.367), con lo nuevo de `main` (la v1.326, la v1.360 y la v1.363 a la v1.365) y
-  el área 5 (los grupos). Esta vez `main` respetó la v1.361 y la v1.362 (su `ESPECIFICACION.md` dice «Hasta la v1.362 las usa el PR #22»):
+- **Próxima área de la rotación:** 7.
+- **Última corrida:** 26-dic-2026, la de las 00:26 UTC (v1.370), con lo nuevo de `main` (la v1.366, la v1.368 y la v1.369) y el área 6
+  (las misiones). `main` respetó la v1.367 de esta rama: nada que renumerar. El árbol estaba limpio al empezar (sin `git stash`). Al
+  juntar `main`, una prueba de esta rama (`LaCaza3V329Test`) dejaba puesto `MotorDeCaza.viajes` y hacía fallar, solo con toda la caza, la
+  `LosConjuntosDeCadaUnoV368Test` de `main`: ahora lo limpia. Antes, la de las 18:26 del 25-dic (v1.367), con lo nuevo de `main` (la v1.326,
+  la v1.360 y la v1.363 a la v1.365) y el área 5 (los grupos). Esta vez `main` respetó la v1.361 y la v1.362 (su `ESPECIFICACION.md` dice «Hasta la v1.362 las usa el PR #22»):
   nada que renumerar. La «Copia del cliente del juego» de las 18:52 trajo el cliente 2.0.0-20261225115505, el mismo que la adaptación de
   `main` (la v1.363) ya había bajado directo, con el motor 289 y la nota 1.2.7. Antes, la de las 12:26 (v1.362): lo nuevo de `main` (la
   v1.352 a la v1.358) y el área 4 (el combate).
@@ -50,7 +56,7 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 | 3 | El protocolo | `Paquetes`, `Bytes`, `Bot`, `ConfigDelJuego`, `Recogidas`, `Casillas`, `Seguridad`, `VersionDelCliente`, `Catalogo*`, `Traductor` | 25-dic-2026 (v1.361) |
 | 4 | El combate | `Combate`, `Medidor`, `AjusteMedido`, `CombateObservado`, `LecturaCombate`, `TelemetriaCombate`, `Riesgo`, `Aguante`, `Municion`, `Buffs` | 25-dic-2026 (v1.362) |
 | 5 | Los grupos | `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas` | 25-dic-2026 (v1.367) |
-| 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 21-dic-2026 (v1.317) |
+| 6 | Las misiones | `Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`, `Album` | 26-dic-2026 (v1.370) |
 | 7 | El equipo | `EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje` | 21-dic-2026 (v1.318) |
 | 8 | La economía | `Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`, `MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador` | 22-dic-2026 (v1.320) |
 | 9 | El personaje | `Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`, `VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex` | 22-dic-2026 (v1.321) |
@@ -195,10 +201,39 @@ Un área por corrida, además de lo nuevo de `main`. Al terminar la última se v
 - **v1.367** (25-dic-2026): los grupos. El líder ya no avisa cada 5 min «Bardo (60) y Nuevo (5) se llevan 55 niveles … Saca a uno del grupo o
   sube al bajo» del que la app deja apoyando a propósito desde muy arriba (v1.314: sin reparto, la EXP de lo que mata quien lleva el grupo es
   toda suya). Entre los demás sigue avisando, y la EXP repartida sigue sin pedirse con él adentro (el juego no la da).
+- **v1.370** (26-dic-2026): lo nuevo de `main` y las misiones.
+  - Un conjunto entero ya no queda a medias cuando el servidor no deja poner una de sus piezas (v1.368): mientras la que se pidió siga en la
+    mochila, no se pone otra del conjunto. Antes se ponía las otras solas (a GrinSluner, la Bufanda de halcón), sin el bono del conjunto, y lo
+    que llevaba no volvía en 24 h.
+  - Los hallazgos del 31 de diciembre dicen «Ayer» el 1 de enero (v1.369): el día se restaba como año × 1000 + día del año y salía «31 dic».
+  - La pantalla lee una sola vez lo que el hilo de la caza puede dejar en null: «Ahora» de cada acompañante (v1.369: se caía su vista) y la
+    build de cada una en «Elegir build» con su grupo (v1.296: la hoja lo pide sin `try` y cerraba la app).
 
 ## Sospechas (para Angel)
 
 Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se tocó.
+
+- **El grupo se mide con los viajes a vender de la principal** (`CazaEnGrupo.rendimiento`, `Ruta.kt`, ~212; v1.370, cambia qué mapa elige).
+  `solo(m)` llama a `MotorDeCaza.rendimiento` sin `viajesPropios`, y cada uno del grupo cuenta los viajes y el peso de la principal
+  (`MotorDeCaza.viajes`). La KDoc de `viajesPropios` (`Combate.kt`, ~1274) dice: «Un acompañante pasa los suyos (o null): antes usaba el peso
+  de la principal y calculaba su regeneración y sus pociones con una mochila que no era la suya». Con la mochila de la principal casi llena,
+  lo del grupo baja mucho: con el «Peso máximo» 100 que dejaba `LaCaza3V329Test`, de 3 a 9 veces menos EXP por hora en
+  `LosConjuntosDeCadaUnoV368Test`. Qué debe contar el grupo (los de cada uno, los de quien lo lleva o ninguno, según si el grupo espera al que
+  va a vender) cambia cómo elige el mapa: no se tocó.
+- **La medida del conjunto de otro personaje** (`ConjuntosMedidos.de`, ~113, con `exacta`, ~79; v1.368). Recién cambiado lo puesto, ningún
+  registro coincide con `loPuesto` y `de` da los de todos los de esa build, clase y nivel (±3), a propósito (lo dice su KDoc). Pero la KDoc de
+  `exacta` dice «null si … lo medido es de otro personaje con la misma build», y solo compara las copias: si otro tiene las mismas, le da su
+  medida, con su `actual` (lo que lleva puesto el otro). Con eso puede ponerse un conjunto que a él no le sube, y lo que se quita no vuelve en
+  24 h, hasta que lo midan de nuevo. Cuál medida vale es una regla de la v1.368: no se tocó.
+- **«Actividad › Hallazgos» da por vistos todos** (v1.369). Al abrir la lista se marcan vistos todos, también con un filtro (de un personaje o
+  de un tipo) que deja otros fuera de la pantalla. Es cómo se pensó la lista: no se tocó.
+- **El canal con más gente puede estar casi lleno** (`Canales.elegir` con `masGente`, v1.366). De los que no están llenos elige el de más
+  gente, aunque tenga 27 a 29 jugadores y vaya un grupo de 4 (`LLENO` = 30). El cliente deja lo mismo (`podeIr`: sin `lotado`, o con
+  `grupoEntra`), y lo decide el servidor: queda como nota.
+- **Propuesta: la semanal del pase** (área 6, v1.370). La Temporada 2 trae la semanal por monstruos: `abates`, `abatesPorMarco`, `marcos`,
+  `marcosFeitos`, `nivelMinimo` y `niveisAbaixo`. Son 15.000 en la semana y 500 de XP del pase cada 1.000, del nivel del personaje menos 20
+  para arriba (wiki «Passe de Batalha»). `EstadoDelPase.leer` no la lee (no se cae) y anda sola cazando en su mapa de subir. Mostrar su
+  avance en la pantalla del pase sería nuevo.
 
 - **Reacomodar tus grupos apaga la caza** (`reiniciar`, 417–435, y la rama `Evento.Detenida` de `alEvento`, 5480; v1.329, confirmado;
   lo arregla el PR #25). Al cambiar quién lleva tu primer grupo, `reiniciar` pone `sesion = null` y detiene la sesión de la principal para

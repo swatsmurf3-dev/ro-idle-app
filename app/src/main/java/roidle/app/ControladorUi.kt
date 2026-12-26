@@ -1477,7 +1477,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         if (mision != null && a.mapaDeSuMision != null) return deMision(mision.first, mision.second)
         val mob = a.mobDeSuObjetivo
-        if (a.mapaDeSuObjetivo != null && mob != null) {
+        // Una sola vez (v1.370): el hilo de la caza lo deja en null cuando termina lo suyo, y leído dos veces (aquí y con «!!» al armar la vista) la
+        // vista de ese personaje se caía a medio camino («no pude mostrar lo que hace…» en el Registro, y su «Ahora» vacío hasta el próximo repintado).
+        val suMapa = a.mapaDeSuObjetivo
+        if (suMapa != null && mob != null) {
             val fuente = when (a.tipoDeSuObjetivo) {
                 roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO.name -> FuenteCaza.EQUIPO
                 roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS.name -> FuenteCaza.CARTAS
@@ -1491,7 +1494,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                         m.alvo.toLong(), falta = ritmo("${s.clave}|pase|${m.id}", m.progreso.toLong(), m.alvo.toLong()))
                 }
             }
-            return AhoraVista(fuente, nombre, a.mapaPropioTexto.ifBlank { null } ?: porLoSuyo(a) + ".", null, nombreMapa(a.mapaDeSuObjetivo!!) ?: mapa, riesgo, objetivos)
+            return AhoraVista(fuente, nombre, a.mapaPropioTexto.ifBlank { null } ?: porLoSuyo(a) + ".", null, nombreMapa(suMapa) ?: mapa, riesgo, objetivos)
         }
         if (mision != null) return deMision(mision.first, mision.second)
         a.mapaFijado?.let { f ->
@@ -1964,16 +1967,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val firma = "${h.version}|${puesto.hashCode()}|$hoy"
         if (firma == hallazgosFirma) return hallazgosVista
         val visto = h.visto
-        val cal = java.util.Calendar.getInstance()
+        val ahora = System.currentTimeMillis()
         hallazgosVista = h.recientes().take(HALLAZGOS_EN_PANTALLA).map { x ->
             val o = Registro.datos.objeto(x.itemId)
-            cal.timeInMillis = x.cuando
-            val dia = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
             val loLleva = x.tipo == roidle.nucleo.Hallazgos.Tipo.EQUIPO && puesto[x.quien]?.contains(x.itemId to x.runas) == true
             HallazgoVista(
                 clave = "${x.cuando}|${x.quien}|${x.itemId}",
                 hora = horaDeHallazgo.format(java.util.Date(x.cuando)),
-                dia = when (hoy - dia) { 0 -> HallazgoVista.HOY; 1 -> "Ayer"; else -> diaDeHallazgo.format(java.util.Date(x.cuando)).trimEnd('.') },
+                dia = HallazgoVista.dia(x.cuando, ahora) { diaDeHallazgo.format(java.util.Date(it)).trimEnd('.') },
                 quien = x.quien, nombre = roidle.nucleo.EquipoDeBuild.nombreConRanuras(o, x.itemId).replaceFirstChar { it.uppercase() }, cantidad = x.cantidad,
                 tipo = when (x.tipo) {
                     roidle.nucleo.Hallazgos.Tipo.EQUIPO -> TipoHallazgo.EQUIPO
@@ -2933,18 +2934,20 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val otros = r.miembros(n, cuentas).filter { it != x.lugar }
         if (otros.isEmpty()) return null
         val enLaApp = personajes().associateBy { it.lugar }
-        val conBuild = otros.mapNotNull { l -> enLaApp[l]?.takeIf { it.build != null && it.nombre.isNotBlank() } }
-        val sinContar = otros.filter { l -> conBuild.none { it.lugar == l } }.map { nombreDelLugar(it) }
+        // La build de cada una, leída una vez (v1.370): la de un acompañante la vuelve a poner el hilo de la caza al conectarse (null si ya no sigue
+        // ninguna), y leída otra vez con «!!» la hoja «Elegir build», que pide esto sin try, cerraba la app.
+        val conBuild = otros.mapNotNull { l -> enLaApp[l]?.takeIf { it.nombre.isNotBlank() }?.let { p -> p.build?.let { b -> p to b } } }
+        val sinContar = otros.filter { l -> conBuild.none { it.first.lugar == l } }.map { nombreDelLugar(it) }
         if (conBuild.isEmpty()) return VistaConSuGrupo(sinContar = sinContar)
         val d = Registro.datos
-        val nombres = conBuild.map { "${it.quien} (${it.build!!.paraClase(it.claseId).nombre})" }
+        val nombres = conBuild.map { (p, b) -> "${p.quien} (${b.paraClase(p.claseId).nombre})" }
         val con = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
         val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien,
             roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }), x.build)) +
-            conBuild.map { roidle.nucleo.BuildsQueVanJuntas.Miembro(it.quien, emptyList(), it.build) }
-        val desde = (listOf(x) + conBuild).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
+            conBuild.map { (p, b) -> roidle.nucleo.BuildsQueVanJuntas.Miembro(p.quien, emptyList(), b) }
+        val desde = (listOf(x) + conBuild.map { it.first }).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "conSuGrupo|$clave"
-        val k = "$base|$desde|${x.claseId}|" + conBuild.joinToString(";") { "${it.clave}:${it.build?.id}" } + "|" + System.identityHashCode(d)
+        val k = "$base|$desde|${x.claseId}|" + conBuild.joinToString(";") { (p, b) -> "${p.clave}:${b.id}" } + "|" + System.identityHashCode(d)
         (calculos[k] as? VistaConSuGrupo)?.let { return it.copy(sinContar = sinContar) }
         lanzar(k, base, calculadorDeBuilds) {
             val l = roidle.nucleo.BuildsQueVanJuntas.conLasDemas(grupo, 0, d, desde) ?: return@lanzar VistaConSuGrupo(con)

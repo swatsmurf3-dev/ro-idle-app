@@ -616,6 +616,20 @@ enum class DestinoHallazgo(val texto: String) { LE_SIRVE("Le sirve"), PUESTO("Lo
     companion object {
         /** El día de los de hoy ([dia]). */
         const val HOY = "Hoy"
+
+        /**
+         * El [dia] de un hallazgo de [cuando] visto en [ahora] (los dos en ms, con la hora de este teléfono): [HOY], «Ayer» o el que da [fecha] («23 dic»).
+         * v1.370: se restaba año × 1000 + día del año, y el 1 de enero lo del 31 de diciembre salía «31 dic» (2027001 − 2026365), no «Ayer».
+         */
+        fun dia(cuando: Long, ahora: Long, fecha: (Long) -> String): String {
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = ahora }
+            fun delCalendario() = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
+            val hoy = delCalendario()
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+            val ayer = delCalendario()
+            cal.timeInMillis = cuando
+            return when (delCalendario()) { hoy -> HOY; ayer -> "Ayer"; else -> fecha(cuando) }
+        }
     }
 }
 
