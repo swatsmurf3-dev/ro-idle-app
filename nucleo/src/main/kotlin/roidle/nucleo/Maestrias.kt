@@ -44,7 +44,15 @@ object Maestrias {
     const val MONTARIA = 63              // Montaria: la que deja subir al Peco Peco
     const val MAESTRIA_CABALLERIA = 64   // montado, el golpe tarda un 50 % más menos un 10 % por nivel (v1.243; motor del juego, `bc`)
     const val CORRER = 411               // Velocidad del Taekwon (Corrida): +10 ATK por nivel sin arma
-    const val ACCION_EN_CADENA = 511      // del Pistolero: golpe doble con revólver (estimado)
+    const val ACCION_EN_CADENA = 511      // del Pistolero: golpe doble con revólver o ametralladora, 5 % por nivel
+    // Las que el servidor ya trae en sus números: solo se suman a quien se arma desde cero ([deCero], v1.385).
+    const val OJO_DE_BUHO = 43           // +1 DES por nivel
+    const val OJO_DE_BUITRE = 44         // +1 HIT por nivel
+    const val EVASION_MEJORADA = 49      // +3 FLEE por nivel; 4 el Asesino, el Pícaro y sus trascendidas
+    const val MAESTRIA_EN_ESQUIVAR = 265 // del Monje: +1,5 FLEE por nivel
+    const val DRAGONOLOGIA = 284         // del Sabio: +2 INT cada dos niveles (2, 2, 4, 4, 6)
+    const val ACCION_SIMPLE = 509        // del Pistolero: +2 HIT por nivel y un 1 % más de velocidad cada dos, con arma de fuego
+    const val OJOS_DE_SERPIENTE = 510    // del Pistolero: +1 HIT por nivel con arma de fuego
     const val TRIPLE = 263               // Golpe Trifecta Furiosa (Combo Triplo): pasiva del Monje, en lugar del golpe normal (v1.303)
 
     /**
@@ -87,6 +95,40 @@ object Maestrias {
     private fun amotionSinBuff(yo: Luchador): Int {
         val a = yo.atributos
         return Luchador.amotionBase(yo.clase, yo.armaTipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * a.agi + a.dex) / 1000) }
+    }
+
+    /** Las armas de fuego del Pistolero. */
+    private val DE_FUEGO = setOf("Revolver", "Rifle", "Gatling", "Shotgun", "Grenade")
+
+    /** Las armas con las que sale el golpe doble de Acción en Cadena (v1.385; motor del juego, `xL`; nota 1.1.10: «ela também funciona com metralhadora»). */
+    val CON_CADENA = setOf("Revolver", "Gatling")
+    /** Lo que multiplica ese golpe doble (el balance de Acción en Cadena para el Pistolero). */
+    const val MULT_CADENA = 1.10
+
+    /** Las clases cuya Evasión Mejorada suma 4 por nivel (motor del juego, `K1`); las demás, 3. */
+    private val ESQUIVA_DE_CUATRO = setOf("assassin", "rogue", "assassincross", "stalker")
+
+    /**
+     * Lo que dan las pasivas que el servidor ya trae en sus números (v1.385; motor del juego, `jc`, `_S`, `AS`, `Bc` y `Bg`): [hit], [flee] y [tasa],
+     * lo que cambia la suma de las tasas de su retraso en milésimas. Solo para quien se arma desde cero (los tiers y las combinaciones de la guía):
+     * sin ellas el Pistolero salía con 30 de HIT de menos, el Cazador con 10 y el Pícaro con 40 de FLEE menos que en el juego.
+     */
+    data class DeCero(val hit: Int, val flee: Int, val tasa: Int)
+
+    fun deCero(niveles: Map<Int, Int>, arma: String, clase: String): DeCero {
+        fun nv(id: Int) = niveles[id] ?: 0
+        val fuego = arma in DE_FUEGO
+        return DeCero(
+            hit = nv(OJO_DE_BUITRE) + if (fuego) 2 * nv(ACCION_SIMPLE) + nv(OJOS_DE_SERPIENTE) else 0,
+            flee = nv(EVASION_MEJORADA) * (if (AjustesDelJuego.clave(clase) in ESQUIVA_DE_CUATRO) 4 else 3) + nv(MAESTRIA_EN_ESQUIVAR) * 3 / 2,
+            tasa = (if (fuego) -10 * ((nv(ACCION_SIMPLE) + 1) / 2) else 0) - (if (arma == "Book") 5 * nv(ESTUDIO_LIBROS) else 0),
+        )
+    }
+
+    /** Los atributos que dan las pasivas (v1.385; motor del juego, `qG`), para quien se arma desde cero: el servidor ya los trae. */
+    fun atributosDeCero(niveles: Map<Int, Int>): Atributos {
+        fun nv(id: Int) = niveles[id] ?: 0
+        return Atributos(if (nv(PUNO_FIRME) > 0) 1 else 0, 0, 0, 2 * ((nv(DRAGONOLOGIA) + 1) / 2), nv(OJO_DE_BUHO), 0)
     }
 
     /** Las pasivas que dependen del tipo de arma (para volver a calcularlas si se prueba otra arma). */
@@ -164,13 +206,14 @@ object Maestrias {
     private val DOBLE_DEL_PICARO = setOf("rogue", "stalker")
 
     /**
-     * La probabilidad de golpe doble que da [arma] (Ataque Doble con daga; Reacción en Cadena con revólver). v1.217: el Pícaro y el
+     * La probabilidad de golpe doble que da [arma] (Doble Ataque con daga; Acción en Cadena con revólver y, desde la v1.385, con ametralladora:
+     * sin ella la build de ametralladora pegaba en la cuenta un 40 % menos que en el juego). v1.217: el Pícaro y el
      * Acosador con daga, 7 % por nivel (70 % en el 10; antes 50 % y su golpe salía un 10 % más bajo que en el juego). v1.331: el Asesino
      * Cruzado, 6 % por nivel (juego 1.2.5; antes 5 %).
      */
     fun dobleDeArma(arma: String, niveles: Map<Int, Int>, clase: String = ""): Double = when (arma) {
         "Dagger" -> (when (AjustesDelJuego.clave(clase)) { in DOBLE_DEL_PICARO -> 0.07; "assassincross" -> 0.06; else -> 0.05 }) * (niveles[ATAQUE_DOBLE] ?: 0).coerceIn(0, 10)
-        "Revolver" -> 0.05 * (niveles[511] ?: 0).coerceIn(0, 10) // Reacción en Cadena: estimación clásica
+        in CON_CADENA -> 0.05 * (niveles[ACCION_EN_CADENA] ?: 0).coerceIn(0, 10)
         else -> 0.0
     }
 
@@ -224,7 +267,7 @@ object Maestrias {
             notas += "${nombre(PERICIA_ARMAMENTO)} +${2 * n} ATQ" + (if (yo.hitDelServidor) "" else " y HIT") + ", acierta un ${2 * n}% más"
         }
         val doble = dobleDeArma(arma, niveles, yo.clase)
-        if (doble > 0) notas += (if (arma == "Revolver") "${nombre(ACCION_EN_CADENA)} (estimada)" else nombre(ATAQUE_DOBLE)) + " ${(doble * 100).toInt()}%"
+        if (doble > 0) notas += nombre(if (arma in CON_CADENA) ACCION_EN_CADENA else ATAQUE_DOBLE) + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)
         if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "${nombre(ATAQUE_DOBLE)} con katar: la otra mano +${Math.round(katar * 100)}%"
         if (nv(DRENAJE_DE_ALMAS) > 0) notas += "${nombre(DRENAJE_DE_ALMAS)} Nv ${nv(DRENAJE_DE_ALMAS)} (SP al matar de a uno con magia)"
@@ -237,7 +280,12 @@ object Maestrias {
         val montura = if (yo.montado == true) max(0, 500 - 100 * nv(MAESTRIA_CABALLERIA)) else 0
         if (montura > 0) notas += "montado: golpe un ${montura / 10}% más lento (${nombre(MAESTRIA_CABALLERIA)} Nv ${nv(MAESTRIA_CABALLERIA)})"
         val conMontura = yo.copy(tasaMontura = montura)
-        var amotion = yo.amotionMs
+        // Lo que el servidor ya trae en su HIT, su FLEE y su velocidad (v1.385): solo si se arma desde cero.
+        val cero = if (yo.hitDelServidor) DeCero(0, 0, 0) else deCero(niveles, arma, yo.clase)
+        if (cero.hit > 0) notas += "pasivas +${cero.hit} HIT"
+        if (cero.flee > 0) notas += "pasivas +${cero.flee} FLEE"
+        if (cero.tasa < 0) notas += "pasivas: ataque ${-cero.tasa / 10}% más rápido"
+        var amotion = if (cero.tasa == 0) yo.amotionMs else conMontura.retrasoConTasa(cero.tasa)
         val sinBuff = amotionSinBuff(yo)
         // «servidor · arma de referencia» también viene del servidor. Ya trae el buff si tarda 200 milésimas menos que sin él (la Rapidez
         // quita 300): con la montura y el equipo en la cuenta (v1.243; antes, el 80 % de lo de a pie, y montado sin la Maestría de
@@ -247,7 +295,7 @@ object Maestrias {
             (nv(ADRENALINA) > 0 && ADRENALINA in usaElBot && arma in CON_HACHA_O_MAZA)
         if (acelera && !yaRapido) {
             val antes = conMontura.tasaDelRetraso
-            amotion = conMontura.retrasoConTasa(-300)
+            amotion = conMontura.retrasoConTasa(cero.tasa - 300)
             notas += "ataque ${300 * 100 / antes}% más rápido (buff)"
         }
         val mult = if (nv(FUERZA_VIOLENTA) > 0 && FUERZA_VIOLENTA in usaElBot) 1 + 0.05 * nv(FUERZA_VIOLENTA) else 1.0
@@ -263,7 +311,7 @@ object Maestrias {
         if (triple != null) notas += "${nombre(TRIPLE)} Nv ${nv(TRIPLE)} en el ${Math.round(pTriple * 100)}% de los golpes normales"
 
         return yo.copy(
-            atkStatus = yo.atkStatus + grito, hit = yo.hit + hit, amotionMs = amotion,
+            atkStatus = yo.atkStatus + grito, hit = yo.hit + hit + cero.hit, flee = yo.flee + cero.flee, amotionMs = amotion,
             atkMaestria = yo.atkMaestria + atk, multDano = yo.multDano * mult,
             atkMaestriaArma = yo.atkMaestriaArma + atkDeArma(arma, niveles, yo.clase, yo.montado == true),
             nivelesPasivos = yo.nivelesPasivos + niveles.filterKeys { it in DE_ARMA },

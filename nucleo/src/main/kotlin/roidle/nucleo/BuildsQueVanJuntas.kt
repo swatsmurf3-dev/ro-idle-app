@@ -167,7 +167,9 @@ object BuildsQueVanJuntas {
             nv[h.id] = hasta; gastados += cuesta
         }
         val base = PlanificadorDeRuta.atributosEn(Atributos(1, 1, 1, 1, 1, 1), 1, nivel, b, d)
-        val bono = ClasesDelMotor.bono(clase, job)
+        // Con lo que dan sus pasivas (v1.385: Ojo de Búho, +10 DES del Cazador), que el servidor ya trae en los de quien está conectado.
+        val bono = ClasesDelMotor.bono(clase, job).let { b -> Maestrias.atributosDeCero(nv).let { p ->
+            Atributos(b.str + p.str, b.agi + p.agi, b.vit + p.vit, b.int + p.int, b.dex + p.dex, b.luk + p.luk) } }
         val atr = Atributos(base.str + bono.str, base.agi + bono.agi, base.vit + bono.vit, base.int + bono.int, base.dex + bono.dex, base.luk + bono.luk)
         // El equipo de la fase: de cada pieza, la primera que su clase y su nivel pueden usar.
         val fase = b.equipoEn(nivel)

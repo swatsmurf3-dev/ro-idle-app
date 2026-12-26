@@ -4175,7 +4175,11 @@ class Sesion(
         val sobrantes = !gastarPuntosParaCambio && gastarPuntosSobrantes &&
             build?.habilidades?.let { hs -> hs.isNotEmpty() && hs.all { (nivelesHab[it.id] ?: 0) >= it.nivel } } == true
         if (sobrantes) {
-            val id = habilidadDeRelleno() ?: return null
+            val id = habilidadDeRelleno(paraLaBuild = true)
+            if (id == null) {
+                if (habilidadDeRelleno() != null) avisoBuild("Build: ya tengo todas las habilidades de la build y las demás son para otra arma: guardo los $puntosHabilidad puntos que sobran.")
+                return null
+            }
             avisoBuild("Build: ya tengo todas las habilidades de la build en su nivel y es la última clase: los $puntosHabilidad puntos que sobran van a las útiles que se pueden subir.")
             return Build.HabilidadDeBuild(id, (nivelesHab[id] ?: 0) + 1, "la habilidad $id", "")
         }
@@ -4191,9 +4195,14 @@ class Sesion(
         return Build.HabilidadDeBuild(id, (nivelesHab[id] ?: 0) + 1, "la habilidad $id", "")
     }
 
-    /** La que se sube de relleno: primero las útiles, después cualquiera que el servidor deje (nunca Berserk ni el Sacrificio). */
-    private fun habilidadDeRelleno(): Int? =
-        (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles).firstOrNull { it !in habSaltadas && it !in NUNCA_DE_RELLENO }
+    /**
+     * La que se sube de relleno: primero las útiles, después cualquiera que el servidor deje (nunca Berserk ni el Sacrificio). [paraLaBuild] (v1.385):
+     * los puntos que sobran en la última clase no hay que gastarlos, así que van solo a lo que sirve con el arma de la build
+     * ([LecturaCombate.sirveDeRelleno]); los que pide un cambio de clase, a cualquiera, como siempre.
+     */
+    private fun habilidadDeRelleno(paraLaBuild: Boolean = false): Int? =
+        (UTILES_PARA_RELLENO.filter { it in habSubibles } + habSubibles)
+            .firstOrNull { it !in habSaltadas && it !in NUNCA_DE_RELLENO && (!paraLaBuild || LecturaCombate.sirveDeRelleno(build, it)) }
 
     fun pedirMisiones() {
         if (paso != Paso.CAZANDO) return

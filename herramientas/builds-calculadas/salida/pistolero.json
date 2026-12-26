@@ -1866,12 +1866,12 @@
   {
    "id": "justiceiro-rifle-crit",
    "reemplaza": true,
-   "nombre": "Pistolero — Rifle de ataque sostenido (AGI/DEX)",
+   "nombre": "Pistolero — Rifle AGI/DES (recomendado)",
    "camino": [
     "Novice",
     "Gunslinger"
    ],
-   "resumen": "Rifle de golpe normal con Rastrear el Objetivo cuando hay SP: Ciclón desde el 24 y Carabina desde el 70, AGI y DEX con algo de VIT. El crítico se probó con el motor y pierde: la LUK queda en 1 y los rifles de crítico no superan a la Carabina.",
+   "resumen": "Rifle de golpe normal, con Seguimiento cuando hay SP: Ciclón desde el 24 y Carabina desde el 70, AGI y DES con algo de VIT. Es el mejor rifle para cazar: esquiva más y bebe muchas menos pociones que el de INT. El crítico se probó con el motor y pierde: la SUE queda en 1.",
    "fases": [
     [
      1,
@@ -1978,34 +1978,16 @@
      "GS_PIERCINGSHOT"
     ],
     [
-     511,
+     513,
      5,
-     "Reacción en Cadena",
-     "GS_CHAINACTION"
+     "Desarme",
+     "GS_DISARM"
     ],
     [
-     515,
-     7,
-     "Ráfaga Certera",
-     "GS_RAPIDSHOWER"
-    ],
-    [
-     516,
-     5,
-     "Desperado",
-     "GS_DESPERADO"
-    ],
-    [
-     517,
-     10,
-     "Ataque Gatling",
-     "GS_GATLINGFEVER"
-    ],
-    [
-     504,
+     505,
      1,
-     "Resistencia Final",
-     "GS_MADNESSCANCEL"
+     "Pánico de Pistolero",
+     "GS_ADJUSTMENT"
     ]
    ],
    "etapas": [
@@ -2042,28 +2024,12 @@
      5
     ],
     [
-     511,
-     3
-    ],
-    [
-     515,
-     7
-    ],
-    [
-     516,
+     513,
      5
     ],
     [
-     517,
-     10
-    ],
-    [
-     504,
+     505,
      1
-    ],
-    [
-     511,
-     5
     ]
    ],
    "equipo": [
@@ -2141,7 +2107,7 @@
         13201,
         13202
        ],
-       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny."
       ],
       [
        "topo",
@@ -2228,7 +2194,7 @@
         13201,
         13202
        ],
-       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny."
       ],
       [
        "topo",
@@ -2338,7 +2304,7 @@
         13201,
         13202
        ],
-       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny: el Desperado gasta 10 balas por uso."
+       "Proyectil (2 z la bala; la app la elige, la compra y también reconoce las Balas de la Cuenta). Proyectil de Plata (sagrado, 30 z) contra no muertos; el Sanguinario (ATQ 30, 60 z) solo si sobra zeny."
       ],
       [
        "topo",
@@ -2429,13 +2395,15 @@
    "cuidados": [
     "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (2 de 4 corridas al 70) y la Egnigem Cenia del Laboratorio Biológico 2 (2 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
     "El crítico no paga en el motor: al 85, el Calibre 12 con dos Goblin a Vapor (daño crítico +10 %) rinde −14,8 % y con dos Esqueleto Soldado (crítico +9) −17,9 % frente a la Carabina sin carta; repartir en LUK cuesta un 10–14 % (abajo).",
-    "Rastrear el Objetivo carga 1,8 s y pide 60 SP: con INT 1 sale con el SP lleno y luego es golpe normal; si en grupo otro mata al monstruo antes, ese disparo se pierde.",
-    "Reacción en Cadena, Ráfaga Certera, Desperado y Ataque Gatling no sirven con rifle: van al final solo para llegar a Resistencia Final, que se enciende a mano en el bot (inmoviliza; ATQ +100 y velocidad +20 % por 4 monedas).",
+    "Seguimiento carga siempre 1,8 s (ni la DES ni el Poema de Bragi lo acortan) y pide 60 SP: con INT 1 sale con el SP lleno y luego es golpe normal; si en grupo otro mata al monstruo antes, ese disparo se pierde.",
+    "Acción en Cadena, Secuencia Frenética, Desperado y Metralleta en Frenesí no sirven con rifle: esta build no las aprende. Con sus 47 puntos tiene todo lo que usa el rifle; los 22 que sobran al llegar al nivel de clase 70 se guardan, por si un día cambia de arma.",
+    "Pánico de Pistolero (esquiva +30 y precisión −30 por 2 monedas) se enciende a mano en el bot del juego: al 85, con los monstruos pegándole, baja casi a la mitad las Pociones Blancas y mata lo mismo. Donde los monstruos esquivan mucho, no: falla tiros.",
     "La Carabina cuesta 112.000 z y la app solo compra si cuesta menos del 25 % del zeny (448.000 z): hasta entonces sigue el Ciclón.",
     "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
    ],
    "porque": [
     "Golpe normal con rifle: la Carabina pega 293 × 1,1 golpes/s al 70 y Rastrear el Objetivo 7.723 por disparo (el juego lo duplica para el Pistolero); en la hora manda el golpe normal, así que la AGI sube con la DEX y el INT queda en 1.",
+    "Contra el rifle de INT/DES, con el mismo equipo, los monstruos pegándole y Poción Blanca al 50 % (medido otra vez el 26-dic-2026 con cuatro monstruos de su nivel): al 99 mata un 19 % más (448 contra 375 por hora) y bebe hasta doce veces menos (3 pociones por minuto contra 36); del 60 al 85 matan casi lo mismo y esta bebe la mitad.",
     "La AGI gana a la LUK: al 85 el 1/68/24/1/90/24 rinde −10 % frente al 1/64/23/1/99/1, y al 99 el 1/92/32/1/90/32 −9 % frente al 1/92/31/1/99/1. VIT 14–23 cuesta menos de un 3 % y da margen contra varios monstruos.",
     "Rinde más que el revólver desde el 85: 919 mil de EXP/h efectivos al 85 y 1,70 millones al 99, contra 807 mil y 1,50 millones de la híbrida.",
     "Contra la build de la app (AGI con LUK 21–40), con el mismo equipo y las mismas habilidades: al 70 527 mil contra 450 mil (+17 %), al 85 919 mil contra 799 mil (+15 %), al 99 1,70 millones contra 1,17 millones (+46 %; la de la app deja 79 puntos sin gastar); la oficial, 417 mil al 70."
@@ -2503,7 +2471,7 @@
     "Novice",
     "Gunslinger"
    ],
-   "resumen": "Sube con revólver hasta el 55 y desde ahí caza con la Errante de la plaza y Ataque Gatling 5 encendido a mano: AGI casi al máximo (91 al 85) porque el Gatling dobla el daño de cada disparo, DEX después. Rinde menos que el revólver en el motor; es para quien quiere jugar con ametralladora.",
+   "resumen": "Sube con revólver hasta el 55 y desde ahí caza con la Errante de la plaza y Ataque Gatling 5 encendido a mano: AGI casi al máximo (91 al 85) porque el Gatling dobla el daño de cada disparo, DEX después. Con ella encendida rinde como el revólver al 70 y un 30 % más al 85.",
    "fases": [
     [
      1,
@@ -2620,12 +2588,6 @@
      1,
      "Aumentar Precisión",
      "GS_INCREASING"
-    ],
-    [
-     512,
-     8,
-     "Rastrear el Objetivo",
-     "GS_TRACKING"
     ]
    ],
    "etapas": [
@@ -2680,10 +2642,6 @@
     [
      515,
      10
-    ],
-    [
-     512,
-     8
     ]
    ],
    "equipo": [
@@ -3152,10 +3110,10 @@
    "cuidados": [
     "Con Poción Blanca al 50 % la tumban el Raydric de la Caballería de Glast Heim 2 (4 de 4 corridas al 70), el Kavach Icarus del Laboratorio Biológico 1 (3 de 4 corridas al 85) y la Egnigem Cenia del Laboratorio Biológico 2 (4 de 4 corridas al 85); contra los demás monstruos probados (11 en total, del 70 al 99) no cae. Que la app evite esos mapas o baje de mapa si muere.",
     "Ataque Gatling se enciende A MANO en el bot (sección del Pistolero, «Ataque Gatling»): la app no lo enciende. Sin él la Errante rinde −32 % al 70 y −44 % al 85.",
-    "Rinde menos que el revólver con los mismos atributos: el Rayo Rojo sin carta da +17 % al 70 y +34 % al 85 sobre la Errante con Gatling 5 (el revólver suma Reacción en Cadena y Desperado; la ametralladora tiene la misma velocidad base en este juego).",
+    "Medido otra vez el 26-dic-2026 contra el Rayo Rojo con los mismos atributos: con Metralleta en Frenesí 5, +4 % al 70 y +31 % al 85; sin encenderla, −29 % y −4 %. Desde el juego 1.1.10 Acción en Cadena también dobla los tiros de la ametralladora.",
     "Gatling 5 y no 10: con este reparto (mucha AGI) el 10 rinde −10 % al 70 y −24 % al 85 porque quita 50 de FLEE (el 5, 25).",
     "VIT 1 y FLEE alto, que el Gatling baja: al 85 le quedan 194 de FLEE (el 95 % contra la Pasana pide 195). Si cae seguido, apaga el Gatling o que la app cambie de mapa.",
-    "La Errante cuesta 160.000 z y la app solo compra si cuesta menos del 25 % del zeny. Reacción en Cadena, Ráfaga, Desperado y Rastrear el Objetivo solo sirven antes del 55 (con revólver).",
+    "La Errante cuesta 160.000 z y la app solo compra si cuesta menos del 25 % del zeny. Secuencia Frenética y Desperado solo sirven antes del 55 (con revólver).",
     "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
    ],
    "porque": [
@@ -3338,18 +3296,6 @@
      1,
      "Aumentar Precisión",
      "GS_INCREASING"
-    ],
-    [
-     511,
-     10,
-     "Reacción en Cadena",
-     "GS_CHAINACTION"
-    ],
-    [
-     512,
-     8,
-     "Rastrear el Objetivo",
-     "GS_TRACKING"
     ]
    ],
    "etapas": [
@@ -3396,14 +3342,6 @@
     [
      520,
      10
-    ],
-    [
-     511,
-     10
-    ],
-    [
-     512,
-     8
     ]
    ],
    "equipo": [
@@ -3769,7 +3707,7 @@
     "Ataque Total queda en 5 a propósito: el bot lo usa al nivel aprendido y el 10 gasta 65 SP por uso; el 5 (40 SP) mata más por hora (al 70 contra el Guerrero Wootan, 168 contra 124 abates/hora con INT 62). Ataque Total puede cegarte (2 % por nivel): deja algunas Pociones Verdes en el bot.",
     "Disparo Espalhado 10 pega a todos los de alrededor del objetivo, pero el motor (y el plan de la app) es de uno contra uno y contra uno solo rinde menos que el Control de Multitud: la app casi no lo elige. Gasta 5 balas por uso.",
     "AGI y no VIT/INT: al 70 el 1/45/1/44/75/1 rinde −25 % y al 85 el 1/55/1/54/90/1 −34 %; con VIT/INT y poca AGI cae antes de matar 2 monstruos por barra de vida.",
-    "Reacción en Cadena y Rastrear el Objetivo van al final como relleno (no salen con escopeta).",
+    "Acción en Cadena y Seguimiento no salen con escopeta: esta build no las aprende y los puntos que sobran se guardan.",
     "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
    ],
    "porque": [
@@ -3958,12 +3896,6 @@
      10,
      "Mina del Pistolero",
      "GS_GROUNDDRIFT"
-    ],
-    [
-     511,
-     8,
-     "Reacción en Cadena",
-     "GS_CHAINACTION"
     ]
    ],
    "etapas": [
@@ -4018,10 +3950,6 @@
     [
      520,
      10
-    ],
-    [
-     511,
-     8
     ]
    ],
    "equipo": [

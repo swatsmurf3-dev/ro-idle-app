@@ -52,6 +52,17 @@ object LecturaCombate {
         b.id.startsWith("odalisca-") && (apoyo || b.id != "odalisca-battle") -> setOf("Whip")
         else -> emptySet()
     }
+
+    /**
+     * Si los puntos que sobran en la última clase pueden ir a [id] (v1.385; Angel, de la build de rifle: «creo esa no debería usar desesperado»): en una
+     * build de un arma fija, solo a lo que sale con esa arma y no gasta las monedas de sus otras habilidades. Antes iban a cualquiera que el servidor
+     * dejara subir: al Pistolero de rifle, a Desperado y a la ametralladora.
+     */
+    fun sirveDeRelleno(b: Build?, id: Int): Boolean {
+        val armas = armasPreferidas(b, false)
+        return armas.isEmpty() || (id !in ReglasHabilidades.gastanMoneda && armas.any { ReglasHabilidades.compatibleArma(id, it) })
+    }
+
     fun avisos(b: Build?, arma: String?, apoyo: Boolean, t: TelemetriaCombate.Resumen?, sp: Long?, max: Long?, clase: Int? = null): List<String> {
         val out=ArrayList<String>()
         val preferidas=armasPreferidas(b,apoyo)

@@ -1025,9 +1025,10 @@ object MotorDeCaza {
 
     /**
      * El daño promedio de UN golpe tuyo que entra y no es crítico, con [razon] (1 = golpe normal; una habilidad, su %
-     * por golpe) y [elemento] del ataque: la % va antes de la DEF; el refino y la maestría, después y sin multiplicar.
+     * por golpe) y [elemento] del ataque: la % va antes de la DEF; el refino y la maestría, después y sin multiplicar. [sinDefensa] (v1.385): una
+     * habilidad a la que la DEF no le quita nada ([HabilidadOfensiva.sinDefensa]).
      */
-    fun golpe(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double = 1.0, elemento: Int = yo.elementoAtaque): Double {
+    fun golpe(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, razon: Double = 1.0, elemento: Int = yo.elementoAtaque, sinDefensa: Boolean = false): Double {
         val tamano = castigoDeTamano(yo, m, t)
         var wMax = yo.atkArma.toDouble()
         var wMin = if (wMax <= 0) 0.0 else min(wMax, yo.atributos.dex * (80.0 + yo.armaNivel * 20) / 100.0)
@@ -1045,7 +1046,7 @@ object MotorDeCaza {
         // golpe normal da lo mismo, en una habilidad de 1.000 % antes contaba ×1,25 y en el juego es ×1,025.
         val razonTotal = razon + (yo.multDano - 1)
         // Lo que ignora de la DEF del monstruo (cartas y armas que ignoran la de una raza o clase; v1.188).
-        val ignora = yo.efectos.ignoraDef(m)
+        val ignora = if (sinDefensa) 1.0 else yo.efectos.ignoraDef(m)
         val defPct = m.def.coerceIn(0, 99) * (1 - ignora)
         val defVit = if (yo.sinDefVitMonstruo) 0.0 else defensaVitMonstruo(m.vit) * (1 - ignora)
         // Las cartas y el equipo (v1.188): al final, multiplican todo, refino incluido.
@@ -1150,7 +1151,9 @@ object MotorDeCaza {
         val golpeTriple = triple?.let { h ->
             golpe(yo, m, t, h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel) * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase)
         } ?: 0.0
-        val porGolpe = (1 - pTriple) * ((1 - pDoble) * sencillo + pDoble * pAciertoDoble * 2 * normalUno) + pTriple * pAcierto * golpeTriple
+        // El de Acción en Cadena lleva su balance, un 10 % más (v1.385; nota 1.1.10: «o tiro duplo que sai por ela agora leva os 10% a mais»).
+        val dosGolpes = 2 * normalUno * (if (yo.armaTipo in Maestrias.CON_CADENA) Maestrias.MULT_CADENA else 1.0)
+        val porGolpe = (1 - pTriple) * ((1 - pDoble) * sencillo + pDoble * pAciertoDoble * dosGolpes) + pTriple * pAcierto * golpeTriple
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
         val pEntra = (1 - pTriple) * ((1 - pDoble) * entraSencillo + pDoble * pAciertoDoble) + pTriple * pAcierto
         val danoQueEntra = porGolpe / max(0.0001, pEntra)

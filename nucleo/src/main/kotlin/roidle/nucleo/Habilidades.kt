@@ -44,7 +44,24 @@ data class HabilidadOfensiva(
     val clave: String = "",
     /** Lo que se suma a la % de cada golpe según el blanco o tu nivel (Magnus contra Muertos vivientes y Demonios…). v1.206. */
     val sumas: SumasDeRazon? = null,
+    /**
+     * Lo que el juego marca en ella, sumando (v1.385; motor del juego, `flagsTempoConjuracao` y `flagsDano`): lo que NO acorta su lanzamiento
+     * ([SIN_DES] la DES, [SIN_ESTADOS] las canciones y los buffs, [SIN_EQUIPO] el equipo) y si no le resta la defensa ([SIN_DEFENSA]). Seguimiento,
+     * el tiro del rifle, tarda siempre lo mismo: 1,8 s al 10. La app se lo acortaba con la DES (0,6 s con 100) y le daba al rifle el triple de tiros.
+     */
+    val marcas: Int = 0,
 ) {
+    companion object {
+        /** Las partes de [marcas]. */
+        const val SIN_DES = 1
+        const val SIN_ESTADOS = 2
+        const val SIN_EQUIPO = 4
+        const val SIN_DEFENSA = 8
+    }
+
+    /** Si pega sin que la DEF (o la MDEF) del monstruo le quite nada: Disparo Lacerante, Pilar de Fuego, Espiral Perforante. */
+    val sinDefensa: Boolean get() = marcas and SIN_DEFENSA != 0
+
     /** Cuánto multiplica el juego el daño final de esta habilidad para [clase] (Crux Divinum ×2 con Cruzado…). */
     fun ajuste(clase: String): Double {
         if (ajustes.isEmpty()) return 1.0
@@ -106,7 +123,9 @@ data class SumasDeRazon(val impuro: Int? = null, val puro: Int? = null, val muer
 
 /** Una habilidad de ataque de la wiki (juego.json `habilidades`): números por nivel con los ajustes del servidor. */
 class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magica: Boolean, val area: Boolean, val elemento: Int?, val niveles: List<IntArray>, val multiplicadores: List<Double>,
-    val golpesPorTamano: List<Int>? = null, val ajustes: Map<String, Double> = emptyMap(), val sumas: List<SumasDeRazon?> = emptyList()) {
+    val golpesPorTamano: List<Int>? = null, val ajustes: Map<String, Double> = emptyMap(), val sumas: List<SumasDeRazon?> = emptyList(),
+    /** Lo que el juego marca en ella ([HabilidadOfensiva.marcas]). */
+    val marcas: Int = 0) {
     fun en(nivel: Int): HabilidadOfensiva? {
         if (niveles.isEmpty()) return null
         val i = (nivel - 1).coerceIn(0, niveles.lastIndex)
@@ -121,7 +140,7 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
         val lanzaMs = if (clave == "AL_HOLYLIGHT") min(n[2], 1000) else n[2]
         return HabilidadOfensiva(id, nombre, nivel, n[0], corregido, magica, elemento,
             lanzaMs / 1000.0, n[4] / 1000.0, area, n[6], n[3] / 1000.0, n[5] / 1000.0, golpesPorTamano, n[1].takeIf { it != 0 } ?: 1, ajustes, clave,
-            sumas.getOrNull(i))
+            sumas.getOrNull(i), marcas)
     }
 
     companion object {
@@ -135,6 +154,7 @@ class HabilidadWiki(val id: Int, val nombre: String, val clave: String, val magi
                 a.optJSONArray(6)?.let { g -> (0 until g.length()).map { g.optInt(it, 1) } }?.takeIf { it.size == 3 },
                 a.optJSONObject(7)?.let { o -> o.keys().asSequence().associateWith { k -> o.optDouble(k, 100.0) } } ?: emptyMap(),
                 filas.map { SumasDeRazon.leer(it.optJSONObject(8)) },
+                a.optInt(8, 0),
             )
         }
     }
@@ -342,9 +362,13 @@ object EstrategiaDeHabilidades {
      */
     fun ritmo(yo: Luchador, h: HabilidadOfensiva): Ritmo {
         // v1.188: el % del lanzamiento y de la espera que dan las canciones (Poema de Bragi) y el equipo; los espíritus, la espera de su habilidad.
-        val lanzaPct = (100 + yo.lanzamientoPct + yo.efectos.castPct).coerceAtLeast(0) / 100.0
+        // v1.385: lo que a esta habilidad no se lo acorta ([HabilidadOfensiva.marcas]: Seguimiento, ni la DES ni las canciones).
+        fun acorta(que: Int) = h.marcas and que == 0
+        val lanzaPct = (100 + (if (acorta(HabilidadOfensiva.SIN_ESTADOS)) yo.lanzamientoPct else 0) +
+            (if (acorta(HabilidadOfensiva.SIN_EQUIPO)) yo.efectos.castPct else 0)).coerceAtLeast(0) / 100.0
+        val porDes = if (acorta(HabilidadOfensiva.SIN_DES)) max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) else 1.0
         val esperaPct = (100 + yo.esperaPct + yo.efectos.delayPct).coerceAtLeast(0) / 100.0 * (yo.habEspera[h.id] ?: 1.0)
-        val lanza = h.lanzamiento * max(0.0, 1 - yo.atributos.dex / AjustesDelJuego.DEX_SIN_LANZAMIENTO) * AjustesDelJuego.factorLanzamiento(yo.clase) * lanzaPct + h.fijo
+        val lanza = h.lanzamiento * porDes * AjustesDelJuego.factorLanzamiento(yo.clase) * lanzaPct + h.fijo
         val accion = yo.accionSeg
         // Una unidad que no se repite en la misma celda (la Demostración) no se vuelve a poner mientras arde (v1.217).
         val lista = max(max(lanza + AjustesDelJuego.espera(h.id, yo.clase, h.espera) * AjustesDelJuego.factorEspera(yo.clase) * esperaPct, h.recarga * AjustesDelJuego.FACTOR_RECARGA), max(accion, lanza + Oleadas.duracion(h)))
@@ -430,7 +454,10 @@ object EstrategiaDeHabilidades {
             // v1.206: con lo que la wiki suma según el blanco o tu nivel (Magnus 130 % contra Muertos vivientes y Demonios, 50 % contra los demás).
             val razonGolpe = h.multiplicador / golpes * h.factorContra(m, yo.nivel)
             // v1.188: el % del equipo en esta habilidad multiplica la % del golpe (antes de la MDEF) y las cartas de magia contra raza, al final.
-            porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - yo.efectos.mdefDe(m)) / 100.0 - (m.int + m.vit / 2)) * elem *
+            // v1.385: el Pilar de Fuego no lo para la MDEF (motor del juego, `IgnoreDefense`).
+            val mdef = if (h.sinDefensa) 0.0 else yo.efectos.mdefDe(m)
+            val resta = if (h.sinDefensa) 0 else m.int + m.vit / 2
+            porUso = golpes * max(1.0, matk * razonGolpe * yo.efectos.habMult(h.clave) * (100 - mdef) / 100.0 - resta) * elem *
                 h.ajuste(yo.clase) * yo.efectos.multMagico(m)
         } else if (h.clave == TERROR_ACIDO) {
             // v1.217 (motor del juego y wiki de la habilidad): (ATQ − VIT del monstruo) × la %, sin DEF, sin refino ni maestrías y sin fallar.
@@ -442,7 +469,7 @@ object EstrategiaDeHabilidades {
             val g = if (h.golpes > 1) (h.golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: h.golpes) else 1
             val acierto = min(1.0, p.aciertoPct / 100 + h.hitExtra / 100.0)
             // Sin elemento propio, el del arma: con arco o arma de fuego, el de la flecha o bala puesta (antes siempre neutro).
-            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase) * acierto
+            porUso = g * MotorDeCaza.golpe(yo, m, t, total / g * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque, h.sinDefensa) * h.ajuste(yo.clase) * acierto
         }
         // Las de suelo pegan varias oleadas al mismo blanco en cada uso (v1.217).
         return porUso * Oleadas.por(h, m)

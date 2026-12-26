@@ -28,6 +28,7 @@ object ReglasHabilidades {
         324, 325, 327, 328, 329, 330 -> arma == "Whip"
         in 306..314 -> arma in setOf("Musical", "Whip")
         515, 516 -> arma == "Revolver"
+        Maestrias.ACCION_EN_CADENA -> arma in Maestrias.CON_CADENA // v1.385: antes «servía» con cualquier arma de fuego
         512, 513, 514 -> arma in setOf("Revolver", "Rifle")
         517 -> arma == "Gatling"
         518, 519 -> arma == "Shotgun"
