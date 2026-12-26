@@ -88,6 +88,8 @@ interface ControlUi {
     fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? = null
     /** El modo del mapa, las pociones y las habilidades (0 Apagado · 1 Me pregunta · 2 Automático). */
     fun modoAutopiloto(modo: Int): String?
+    /** «Cómo caza el grupo» (v1.375): 0 en grupo · 1 «Farmear por mi cuenta», para todo lo que caza. */
+    fun comoCazaElGrupo(opcion: Int): String? = null
     /** «Hazlo» en una propuesta del autopiloto ([PropuestaVista.clave]; v1.258). */
     fun hacerPropuesta(clave: String): String? = null
     /** «Ahora no»: no la vuelve a proponer en 1 h (v1.258). */

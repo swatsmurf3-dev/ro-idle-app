@@ -90,7 +90,7 @@ object FarmeoDeEquipo {
         }
     }
 
-    /** Los que la app pasó a «Farmar» (y por qué: «Equipo», «Pase» o «Misión»): vuelven a «Seguir» aunque se apague el modo. */
+    /** Los que la app pasó a «Farmar» (y por qué: «Equipo», «Pase», «Misión», «Cartas» o «Caza»): vuelven a «Seguir» aunque se apague el modo. */
     private val porRestaurar = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun clave(nombre: String) = nombre.trim().lowercase()
@@ -98,12 +98,19 @@ object FarmeoDeEquipo {
     const val PASE = "Pase"
     const val MISION = "Misión"
     const val EQUIPO = "Equipo"
+    /** Una carta del Álbum (v1.375): como el pase, con su monstruo y su mapa. */
+    const val CARTAS = "Cartas"
+    /** La caza de siempre (v1.375): por la EXP y el zeny, en el mapa que elige el autopiloto. */
+    const val CAZA = "Caza"
 
     /**
      * La misión del pase con cada uno en su zona (v1.371; [roidle.nucleo.PilotoDelPase.enZonas]): el monstruo, su mapa y quiénes cazan su zona. La pone
      * el piloto del pase mientras caza esa misión; null = todos juntos. Lo mismo ([de] = [MISION]) con una misión que el piloto de misiones
      * caza con el grupo: [mision] es la suya, [mob] su monstruo (null si pide juntar algo que cae de varios) e [ignorar], lo que ignora el
      * bot del que caza su zona (lo mismo que el líder: todo el mapa menos lo de la misión).
+     *
+     * Desde la v1.375 («Farmear por mi cuenta» para todo), también una carta del Álbum ([de] = [CARTAS], con su monstruo) y la caza de
+     * siempre ([de] = [CAZA], [mob] null: todo lo que el grupo no ignora en el mapa que eligió el autopiloto).
      */
     class ZonasDelPase(val mob: Int?, val mapa: String, val zonas: roidle.nucleo.PilotoDelPase.Zonas, val de: String = PASE, val mision: String? = null,
                        val ignorar: List<Int>? = null)
@@ -115,6 +122,50 @@ object FarmeoDeEquipo {
     @Volatile var junta: roidle.nucleo.RecogidaDirigida.Junta? = null
     /** El líder ya está en el mapa de esa misión (hasta entonces, y si sale más de 3 min, todos lo siguen). */
     @Volatile var paseEnElMapa = false
+    /**
+     * Cómo va la caza de siempre con «Farmear por mi cuenta» (v1.375), para la pantalla y el informe: quiénes cazan su zona del mapa, o por qué van
+     * juntos. Vacío con «En grupo» elegido, o mientras el grupo caza otra cosa (una pieza, el pase, una carta, una misión: lo dice su línea).
+     */
+    @Volatile var comoCazan = ""
+
+    /**
+     * Los que murieron dos veces en una hora cazando su zona de un mapa (v1.375), hasta cuándo ahí van con el grupo: «nombre|mapa». Lo que
+     * aguanta cada uno solo lo dice el motor; si el juego dice otra cosa, vale el juego.
+     */
+    private val sinZona = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Lo que dura eso, como los demás mapas que la app deja por las muertes. */
+    const val SIN_ZONA_MS = 6 * 60 * 60_000L
+
+    /** [nombre] murió dos veces cazando su zona de [mapa]: ahí va con el grupo [SIN_ZONA_MS]. */
+    fun dejarSuZona(nombre: String, mapa: String, ahora: Long = System.currentTimeMillis()) { sinZona[clave(nombre) + "|" + mapa] = ahora + SIN_ZONA_MS }
+
+    /** Los que ahora no cazan su zona en [mapa] ([dejarSuZona]), en minúsculas. */
+    fun sinZonaEn(mapa: String, ahora: Long = System.currentTimeMillis()): Set<String> {
+        sinZona.values.removeAll { it <= ahora }
+        return sinZona.keys.filter { it.endsWith("|$mapa") }.map { it.substringBeforeLast('|') }.toSet()
+    }
+
+    /** La última vez que se vio a cada uno cazando su zona ([seValoraSolo]). */
+    private val enSuZonaVisto = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Hasta cuánto después de dejar su zona se lo sigue valorando como a quien caza solo. */
+    const val PAPEL_SOLO_MS = 60 * 60_000L
+
+    /** [nombre] caza su zona, o la cazará en el mapa que eligió el autopiloto (v1.375). */
+    fun vistoEnSuZona(nombre: String, ahora: Long = System.currentTimeMillis()) { enSuZonaVisto[clave(nombre)] = ahora }
+
+    /**
+     * Si el equipo de [nombre] se valora como el de quien caza solo (v1.375): caza su zona ahora o, con «Farmear por mi cuenta», la cazaba hace
+     * menos de [PAPEL_SOLO_MS]. Con eso elegido es lo de siempre, y todos vuelven con quien lleva el grupo cada vez que sale un rato (su plaza,
+     * la tienda) o cambia de mapa: sin esto, en cada ida y vuelta se lo valoraba de una forma y de la otra, y se le cambiaban las piezas.
+     */
+    fun seValoraSolo(nombre: String, ahora: Long = System.currentTimeMillis()): Boolean {
+        if (cazaSolo(nombre)) { vistoEnSuZona(nombre, ahora); return true }
+        val visto = enSuZonaVisto[clave(nombre)] ?: return false
+        return Preferencias.porSuCuentaCache && ahora - visto < PAPEL_SOLO_MS
+    }
+
+    /** Sin lo aprendido de quién caza su zona y de las muertes ahí (al empezar a cazar; las pruebas). */
+    fun olvidarZonas() { sinZona.clear(); enSuZonaVisto.clear() }
 
     /** Caza su zona por la misión del pase o del piloto de misiones (v1.371): sin una salida a buscar piezas, que va primero. */
     fun cazaSoloPorElPase(nombre: String): Boolean = paseEnElMapa && salida == null &&
@@ -135,7 +186,7 @@ object FarmeoDeEquipo {
         return if (activo || porRestaurar.containsKey(clave(nombre))) m else null
     }
 
-    /** Por qué la app pasó a [nombre] a «Farmar» (para el registro): «Pase», «Misión» o «Equipo». */
+    /** Por qué la app pasó a [nombre] a «Farmar» (para el registro): «Pase», «Misión», «Cartas», «Caza» o «Equipo». */
     fun porQueFarmea(nombre: String): String = porRestaurar[clave(nombre)] ?: EQUIPO
 
     /** Ya quedó en «Seguir»: deja de vigilarlo. */

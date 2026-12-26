@@ -530,9 +530,9 @@ object DirectorDeEquipo {
         recienQuitada: (EnMochila) -> Boolean = { false },
         /**
          * Con quiénes caza (v1.368), él incluido y con su mochila, como los mide la caza en grupo ([CazaEnGrupo.Miembro]: con el papel de cada uno
-         * y los buffs que se dan); uno solo si caza solo. Con ellos se miden con el motor de caza los conjuntos enteros de su build
-         * ([ConjuntosMedidos]). null = no se mide ahora (va con alguien que no lleva la app, farmea su zona por su cuenta, o es una prueba): vale
-         * lo último que se midió con su grupo; si nunca se midió, sus conjuntos siguen con lo que vale cada bono.
+         * y los buffs que se dan); uno solo si caza solo, también en su zona del mapa del grupo (v1.375). Con ellos se miden con el motor de caza
+         * los conjuntos enteros de su build ([ConjuntosMedidos]). null = no se mide ahora (va con alguien que no lleva la app, o es una prueba):
+         * vale lo último que se midió con su grupo; si nunca se midió, sus conjuntos siguen con lo que vale cada bono.
          */
         grupo: List<CazaEnGrupo.Miembro>? = null): Informe {
         val notas = ArrayList<String>()

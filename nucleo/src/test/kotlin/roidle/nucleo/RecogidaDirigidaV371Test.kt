@@ -1,6 +1,7 @@
 package roidle.nucleo
 
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,6 +20,16 @@ internal fun <T> sinQueSalteElTurno(f: () -> T): T {
 }
 
 /**
+ * Con la recogida dirigida, como de la v1.371 a la v1.373 (nada medido todavía). Desde la v1.375 vale lo medido en el juego
+ * ([RecogidaDirigida.MEDIDO]) y recogen todos; lo de dirigirla queda por si el juego cambia.
+ */
+internal fun <T> dirigiendoLaRecogida(f: () -> T): T {
+    val antes = RecogidaDirigida.sabido
+    RecogidaDirigida.sabido = emptyMap()
+    try { return f() } finally { RecogidaDirigida.sabido = antes }
+}
+
+/**
  * v1.371 (Angel, 25-dic, con lo que le contestó el asistente del juego: «Está información nos ayuda mucho para mejorar los grupos»): el botín
  * como lo reparte el juego. Con «Bolsa común» lo de cada baja va por turnos a uno del grupo y el turno salta al que tiene la recogida
  * apagada: buscando una pieza, recogen solo los que la buscan. Con «Quien recoge, gana» es de quien más daño le hizo al monstruo. Y en el
@@ -26,7 +37,9 @@ internal fun <T> sinQueSalteElTurno(f: () -> T): T {
  */
 class RecogidaDirigidaV371Test {
     private val d = DatosDelJuego.delRecurso()
-    @After fun salta() { PlanDeFarmeo.saltaElTurno = true }
+    /** Lo de estas pruebas es dirigir la recogida: sin lo medido en el juego, que la deja sin dirigir (v1.375). */
+    @Before fun sinMedir() { RecogidaDirigida.sabido = emptyMap() }
+    @After fun salta() { PlanDeFarmeo.saltaElTurno = true; RecogidaDirigida.sabido = RecogidaDirigida.MEDIDO }
 
     // Nivel 70 (como en BotinEnElPlanV352Test): al Caballero le faltan las Sandalias con ranura de su build (caen de los Coco de Monte Mjolnir).
     private val SANDALIAS = 2402
@@ -270,7 +283,7 @@ class RecogidaDirigidaV371Test {
         // El que solo apoya no se separa (ni el líder): con el líder y un apoyo, nadie.
         val conApoyo = l.map { if (it.lider) it else it.copy(apoyo = true) }
         assertNull(PilotoDelPase.enZonas(COCO, m, conApoyo, grupo(conApoyo), d, null, true))
-        // Si separados no matan al menos un 20 % más que juntos, juntos (v1.162: separarlos sin que rinda solo lo hacía más lento).
+        // Si separados matarían menos que juntos, juntos (v1.162: separarlos sin que rinda solo lo hacía más lento).
         assertNull(PilotoDelPase.enZonas(COCO, m.copy(abatesHora = m.abatesHora * 10), l, grupo(l), d, null, true))
         // Uno solo no es un grupo.
         assertNull(PilotoDelPase.enZonas(COCO, m, l.take(1), grupo(l.take(1)), d, null, true))

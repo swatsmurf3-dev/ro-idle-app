@@ -21,7 +21,9 @@ package roidle.nucleo
  *   está en otro mapa o canal y al que tiene la recogida apagada. Por eso en una salida solo recogen los que buscan una pieza ahí
  *   ([quienesRecogen], [Salida.recogen]): lo que mate cualquiera del grupo les toca a ellos. Antes una pieza le tocaba a su dueño 1 vez de
  *   cada tantas como fueran en el grupo. A los demás se les apaga la recogida mientras dura, siempre (v1.372); lo que se mide en vivo
- *   ([RecogidaDirigida.Vigia], [saltaElTurno]) solo cambia entre cuántos se cuentan las piezas.
+ *   ([RecogidaDirigida.Vigia], [saltaElTurno]) solo cambia entre cuántos se cuentan las piezas. Medido en el juego con la v1.373
+ *   ([RecogidaDirigida.MEDIDO]), el turno no salta a quien la tiene apagada y lo que se ignora no le llega a nadie: desde la v1.375 recogen
+ *   todos ([recogenDe] no deja a nadie como «el que recoge») y cada pieza le toca a su dueño 1 vez de cada tantas como sean en el grupo.
  * - «Quien recoge, gana» («Quem pega, fica»): no reparte; lo que suelta un monstruo es de quien más daño le hizo. Cazando juntos, a cada
  *   uno por su parte del daño ([CazaEnGrupo.Resultado.parteDelDano]; antes, igual para todos los que pegan).
  *
@@ -258,14 +260,16 @@ object PlanDeFarmeo {
 
     /**
      * Quiénes recogen en una salida con «Bolsa común» (v1.371): los que buscan ahí una pieza ([buscan]) y el que se quedó sin zeny
-     * ([ZENY_PARA_CEDER]). Vacío si no hay nada que cambiar: recogen todos.
+     * ([ZENY_PARA_CEDER]). Vacío si no hay nada que cambiar: recogen todos. Desde la v1.375, siempre vacío mientras la recogida no se dirija
+     * ([RecogidaDirigida.dirige]): lo de cada baja va por turnos entre todos.
      */
     fun quienesRecogen(integrantes: List<Integrante>, buscan: Collection<String>): Set<String> =
         recogenDe(integrantes.map { it.nombre to it.zeny }, buscan)
 
     /** Lo mismo, con el nombre y el zeny de cada uno del grupo (null = no se sabe): también para lo que pide juntar una misión (v1.371). */
     fun recogenDe(grupo: List<Pair<String, Long?>>, buscan: Collection<String>): Set<String> {
-        if (buscan.isEmpty()) return emptySet()
+        // Lo medido en el juego (v1.375, [RecogidaDirigida.MEDIDO]): ninguna opción del Bot le pasa a uno lo de otro. Recogen todos.
+        if (buscan.isEmpty() || !RecogidaDirigida.dirige()) return emptySet()
         val r = grupo.filter { (nombre, zeny) -> busca(nombre, buscan) || (zeny != null && zeny < ZENY_PARA_CEDER) }.map { it.first }.toSet()
         return if (r.size >= grupo.size) emptySet() else r
     }
@@ -729,16 +733,8 @@ object PlanDeFarmeo {
                 integrantes.firstOrNull { it.nombre.equals(rq.tanque, ignoreCase = true) }, pocionQ, datos, yaAhi) != null) return null
         if (rq.riesgo.orden > riesgo.orden) riesgo = rq.riesgo
         if (rq.riesgo == Riesgo.ARRIESGADO) gastaMas(tanqueQ, rq.pocionesHora, pocionQ, rq.arriesgadoPorPociones)
-        // La EXP como la reparte el juego (v1.228; guía «Jogar em grupo», «Rateio igual»): es elegible quien está vivo en el mapa y el canal
-        // del abate, y los que farmean están en los del líder. Lo que matan todos va a un fondo (lo del grupo del líder sin su bono, con el
-        // de los que ayudan en el abate) que se divide entre todos, con el bono de todos. Antes al que farmea le quedaba la suya entera, sin
-        // dividir ni bono, y lo del líder se dividía solo entre los suyos: con 4, la vista previa quedaba de 11 a 24 % abajo.
-        val exp: Map<String, Double> = if (rq.repartida) {
-            val fondo = propia.values.sum() + rq.expHora.values.sum() / (1 + CazaEnGrupo.bonoDe(quedan.size) / 100.0)
-            val todos = farmean.map { it.nombre } + quedan.map { it.nombre }
-            val parte = fondo / todos.size * (1 + CazaEnGrupo.bonoDe(todos.size) / 100.0)
-            todos.associateWith { parte }
-        } else propia + rq.expHora
+        // La EXP como la reparte el juego (v1.228).
+        val exp = CazaEnGrupo.expEnZonas(propia, rq, quedan.map { it.nombre })
         val atacan = quedan.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
         var recogen = emptySet<String>()
         var cortos = emptySet<String>()
@@ -795,13 +791,20 @@ object PlanDeFarmeo {
      * cambia (Angel decide): solo avisa. Null si no hace falta: en grupo, apagada o la cuenta sin VIP (el bot solo la usa con VIP; [vip]
      * null = no se sabe, y el aviso lo dice).
      */
-    fun avisoAsa(salida: Salida?, lider: String, asa: EditarConfig.AsaAutomatica, vip: Boolean?): String? {
-        if (salida == null || salida.modo != Modo.SOLO || salida.farmean.isEmpty() || !asa.encendida || vip == false) return null
+    fun avisoAsa(salida: Salida?, lider: String, asa: EditarConfig.AsaAutomatica, vip: Boolean?): String? =
+        if (salida == null || salida.modo != Modo.SOLO) null else avisoAsaEnZonas(salida.farmean, lider, asa, vip, "mientras dura la salida")
+
+    /**
+     * Lo mismo con cualquier caza de cada uno en su zona (v1.375: la de siempre, las cartas, el pase, una misión): [farmean], los que cazan la
+     * suya; [cuanto], mientras qué.
+     */
+    fun avisoAsaEnZonas(farmean: Collection<String>, lider: String, asa: EditarConfig.AsaAutomatica, vip: Boolean?, cuanto: String = "mientras cazan su zona"): String? {
+        if (farmean.isEmpty() || !asa.encendida || vip == false) return null
         val siVip = if (vip == null) ", si su cuenta tiene VIP (sin VIP el bot no la usa)" else ""
         val espera = if (asa.sinMonstruoSeg > 0) ": la de «sin monstruos» espera hasta 30 s si están peleando y después se los lleva igual, a media pelea" else ""
         return "Ojo: el Bot de $lider tiene encendida la Asa de Mosca automática (${asa.texto()})$siVip, y en el juego la Asa del líder se lleva " +
-            "a todos los del grupo que están en su mapa, también a los que farmean su zona (${salida.farmean.joinToString(", ")})$espera. " +
-            "La guía del juego dice que el líder la apague. Para que farmeen sin cortes, apágala en el Bot de $lider mientras dura la salida " +
+            "a todos los del grupo que están en su mapa, también a los que farmean su zona (${farmean.joinToString(", ")})$espera. " +
+            "La guía del juego dice que el líder la apague. Para que farmeen sin cortes, apágala en el Bot de $lider $cuanto " +
             "(la app no la toca)."
     }
 

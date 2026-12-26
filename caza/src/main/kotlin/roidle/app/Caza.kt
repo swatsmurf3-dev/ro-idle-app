@@ -313,9 +313,15 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Autopiloto.alCambiarFijado = { Preferencias.guardarMapaFijadoPrincipal(app) }
         // La recogida dirigida (v1.372): si lo medido dice que el juego no salta el turno de quien la tiene apagada, las piezas se cuentan
         // entre todos. La recogida se apaga igual a quien no busca nada ahí (lo guardado por la v1.371, que la volvía a encender, no se lee).
-        // Desde la v1.373, lo que ya se midió de cada forma de quitársela (apagada, con lo de los monstruos ignorado): se sigue desde ahí.
-        roidle.nucleo.RecogidaDirigida.sabido = roidle.nucleo.RecogidaDirigida.deTexto(Preferencias.formasDeRecogida(app))
+        // Desde la v1.373, lo que ya se midió de cada forma de quitársela (apagada, con lo de los monstruos ignorado). Con esa versión quedaron
+        // medidas las tres en el juego y ninguna le pasa a uno lo de otro: desde la v1.375 (Angel, 26-dic: «déjalo así normal») vale eso, la
+        // recogida no se dirige y no se vuelve a probar. A quien la app se la había apagado se le vuelve a encender ([recogidaAcompanante],
+        // [recogidaPrincipal]).
+        roidle.nucleo.RecogidaDirigida.sabido = roidle.nucleo.RecogidaDirigida.MEDIDO
         roidle.nucleo.PlanDeFarmeo.saltaElTurno = roidle.nucleo.RecogidaDirigida.vaAQuienRecoge()
+        // Cómo caza el grupo (v1.375), para el autopiloto desde su primer cálculo.
+        Preferencias.porSuCuenta(app)
+        FarmeoDeEquipo.olvidarZonas()
         fijadoMiradoDe = ""
         Registro.activo = true
         Registro.nuevaSesion()
@@ -667,6 +673,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 paso("lo que se hace solo") { misionesSolas(s, Registro.misiones, Registro.paso, "", Registro.piloto.cola) }
                 paso("la munición") { municionPrincipal(s) }
                 paso("la recogida") { recogidaPrincipal(s) }
+                paso("las zonas de la caza") { zonasDeLaCaza() }
                 paso("las zonas de la misión") { marcarZonasDelPase() }
                 paso("los ensayos del pase") { quitarEnsayosDelPase(s) }
                 paso("la verificación del pase") { revisarVerificacionPase(s) }
@@ -2564,7 +2571,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         })?.takeIf { a.mapa == it.mapa }
         val recogen = deEquipo ?: junta?.recogen
         val por = if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO
-        val dirigida = conLosSuyos && !recogen.isNullOrEmpty() && suComun && hayQuienRecoja(recogen, a.mapa, ahora)
+        // Solo si la recogida se dirige (v1.375, [roidle.nucleo.RecogidaDirigida.dirige]): con lo medido en el juego, no; recogen todos.
+        val dirigida = conLosSuyos && !recogen.isNullOrEmpty() && suComun && roidle.nucleo.RecogidaDirigida.dirige() && hayQuienRecoja(recogen, a.mapa, ahora)
         val leToca = roidle.nucleo.RecogidaDirigida.enciende(a.quien(), recogen, dirigida, suComun)
         // Cómo se le quita lo de los monstruos a quien no le toca (v1.373): la forma que se usa o se prueba ahora. Null = recoge como siempre.
         val forma = if (leToca) null else roidle.nucleo.RecogidaDirigida.forma(partidaDeLaRecogida?.first == a.mapa)
@@ -2807,9 +2815,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * La regla de «Farmear el equipo», también para las misiones que caza el grupo (v1.371; Angel, 26-dic: «Aplica la misma regla para misiones
      * en grupo y para cuando uno tenga que hacer sus misiones del eden»). Mientras el piloto caza [paso] con el grupo:
      * - si pide juntar un objeto, con la bolsa común lo recogen solo los que lo juntan ([juntaDeLaMision]; [recogidaAcompanante] y
-     *   [recogidaPrincipal] apagan la de los demás y la devuelven al terminar): lo que mata cualquiera del grupo les toca a ellos;
-     * - y si elegiste «Cada uno en su zona» en «Hacer las misiones solas», los que aguantan solos cazan su zona del mismo mapa
-     *   ([zonasDeLaMision]). La wiki del juego («Jogar em grupo»): «o abate feito no mesmo mapa conta para as missões e a Jornada dos membros,
+     *   [recogidaPrincipal] apagan la de los demás y la devuelven al terminar): lo que mata cualquiera del grupo les toca a ellos. Desde la
+     *   v1.375 esto no se hace: medido en el juego, no les toca más ([roidle.nucleo.RecogidaDirigida.dirige]) y recogen todos;
+     * - y si elegiste «Farmear por mi cuenta» para el grupo (v1.375; antes, una opción de «Hacer las misiones solas»), los que aguantan solos
+     *   cazan su zona del mismo mapa ([zonasDeLaMision]). La wiki del juego («Jogar em grupo»): «o abate feito no mesmo mapa conta para as missões e a Jornada dos membros,
      *   em qualquer canal».
      * [paso] null = el piloto no caza nada con el grupo ahora: se suelta.
      */
@@ -2837,9 +2846,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val actual = FarmeoDeEquipo.zonasDelPase
         val ignorar = paso.ignorar
         val yo = Registro.luchador()
-        if (!Preferencias.misionesEnZonas(this) || comps.isEmpty() || ignorar == null || yo == null || FarmeoDeEquipo.salida != null ||
+        if (!Preferencias.porSuCuenta(this) || comps.isEmpty() || ignorar == null || yo == null || FarmeoDeEquipo.salida != null ||
             (paso.itemId != null && !Preferencias.botinComunCache)) { soltarZonasDelPase(FarmeoDeEquipo.MISION); return }
-        // El pase espera mientras el piloto caza: lo suyo se suelta.
+        // El pase espera mientras el piloto caza: lo suyo se suelta (y lo de una carta o lo de la caza de siempre, v1.375).
         if (actual != null && actual.de != FarmeoDeEquipo.MISION) soltarZonasDelPase(actual.de)
         val mob = paso.objetivo.monstruo
         val clave = "${paso.mision}|$mob|${paso.mapa}|${comps.map { it.a.quien() }.sorted().joinToString(",")}|${ignorar.sorted().hashCode()}"
@@ -2847,12 +2856,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (clave == misionZonasDe && ahora - misionZonasEn < 15 * 60_000L) return
         misionZonasDe = clave; misionZonasEn = ahora
         val d = Registro.datos
-        val z = Autopiloto.grupoParaFarmear(yo)?.let { (grupo, integrantes) ->
-            roidle.nucleo.PilotoDelPase.juntos(mob, paso.mapa, ignorar, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion)
-                ?.let { roidle.nucleo.PilotoDelPase.enZonas(mob, it, integrantes, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion) }
-        }
         val suya = FarmeoDeEquipo.zonasDelPase?.takeIf { it.de == FarmeoDeEquipo.MISION }
         val antes = suya?.takeIf { it.mision == paso.mision && it.mapa == paso.mapa }?.zonas?.farmean
+        val r = Autopiloto.grupoParaFarmear(yo)?.let { (grupo, integrantes) ->
+            roidle.nucleo.PilotoDelPase.juntos(mob, paso.mapa, ignorar, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion)
+                ?.let { roidle.nucleo.PilotoDelPase.repartir(mob, it, integrantes, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion,
+                    yaSeparados = antes != null, sinZona = FarmeoDeEquipo.sinZonaEn(paso.mapa, ahora)) }
+        }
+        val z = r?.zonas
         if (z == null && suya != null) soltarZonasDelPase(FarmeoDeEquipo.MISION).also { misionZonasDe = clave }
         if (z != null) FarmeoDeEquipo.zonasDelPase = FarmeoDeEquipo.ZonasDelPase(mob, paso.mapa, z, FarmeoDeEquipo.MISION, paso.mision, ignorar)
         if (z?.farmean != antes) {
@@ -2861,7 +2872,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (z != null) Registro.anotar("Misión «$titulo»: cada uno en su zona — ${z.farmean.joinToString(", ")} caza${if (z.farmean.size > 1) "n" else ""} su zona de " +
                 "${d.mapas[paso.mapa]?.nombre ?: paso.mapa} con «Farmear por mi cuenta» (≈ ${z.abatesHora.toInt()} $que por hora entre todos; juntos, ≈ ${z.juntos.toInt()}): " +
                 "lo que se mata en el mismo mapa cuenta para las misiones de todos.")
-            else if (antes != null) Registro.anotar("Misión «$titulo»: vuelven a cazar juntos: separados ya no matan más por hora.")
+            else if (antes != null) Registro.anotar("Misión «$titulo»: vuelven a cazar juntos: ${r?.porQueJuntos?.ifBlank { null } ?: "no se puede medir el mapa"}.")
         }
     }
 
@@ -2898,7 +2909,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val por = if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO
         val mapa = Registro.mapaActual
         // Con la bolsa común y alguno de los que recogen cazando ahí (v1.373: sin nadie que recoja, lo suyo no se le quita a nadie).
-        val dirigida = aqui && !recogen.isNullOrEmpty() && Preferencias.botinComunCache && hayQuienRecoja(recogen, mapa, ahora)
+        // Y solo si la recogida se dirige (v1.375): con lo medido en el juego, no; recogen todos y se le devuelve la que le apagó la app.
+        val dirigida = aqui && !recogen.isNullOrEmpty() && Preferencias.botinComunCache && roidle.nucleo.RecogidaDirigida.dirige() && hayQuienRecoja(recogen, mapa, ahora)
         val leToca = roidle.nucleo.RecogidaDirigida.enciende(nombre, recogen, dirigida, Preferencias.botinComunCache)
         // Cómo se le quita lo de los monstruos (v1.373): la forma que se usa o se prueba ahora. Null = recoge como siempre.
         val forma = if (leToca) null else roidle.nucleo.RecogidaDirigida.forma(partidaDeLaRecogida?.first == mapa)
@@ -3867,7 +3879,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Cazando su zona por una misión del piloto (v1.371), lo de esa misión: lo mismo que ignora el líder.
         val zonaDeMision = FarmeoDeEquipo.cazaSoloPorLaMision(a.quien())
         val filtroZona = FarmeoDeEquipo.filtroDe(a.quien())?.takeIf {
-            !solo && !a.independiente && (if (zonaDeMision) Preferencias.misionesEnZonas(this) else Preferencias.farmearEquipo(this)) &&
+            !solo && !a.independiente && (if (zonaDeMision) Preferencias.porSuCuenta(this) else Preferencias.farmearEquipo(this)) &&
                 a.config?.let { cfg -> EditarConfig.modoNoGrupoDe(cfg) } == EditarConfig.FARMAR && a.mapa == FarmeoDeEquipo.mapaDeLaZona()
         }
         // El que farmea su zona, con el suyo; los demás, con el del grupo.
@@ -4039,9 +4051,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         return true
     }
 
-    /** Si la app lleva el «No grupo» de los acompañantes: con «Farmear el equipo» o con el pase o las misiones de cada uno en su zona (v1.371). */
-    private fun zonasEncendidas() = Preferencias.farmearEquipo(this) || (Preferencias.paseEnZonas(this) && Preferencias.paseActivo(this)) ||
-        Preferencias.misionesEnZonas(this)
+    /**
+     * Si la app lleva el «No grupo» de los acompañantes: con «Farmear el equipo» o con «Farmear por mi cuenta» elegido para el grupo (v1.375;
+     * desde la v1.371, con el pase o las misiones de cada uno en su zona).
+     */
+    private fun zonasEncendidas() = Preferencias.farmearEquipo(this) || Preferencias.porSuCuenta(this)
 
     /** Hasta cuándo un viaje a la tienda pedido a mano lleva a todos los acompañantes ([acompananteATienda]). */
     @Volatile private var tiendaATodosHasta = 0L
@@ -4775,6 +4789,30 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Registro.avisarPantalla()
     }
 
+    /**
+     * Cambió cómo caza el grupo (v1.375, desde la pantalla: en grupo o «Farmear por mi cuenta»): lo que se caza ahora (la caza de siempre, una
+     * pieza, una carta, el pase, una misión) se calcula otra vez con lo elegido.
+     */
+    private fun aplicarComoCazan(s: Sesion?) {
+        val si = Preferencias.porSuCuenta(this)
+        paseZonasDe = ""; misionZonasDe = ""; cazaZonasDe = ""; cazaZonasMiradas = 0L; juntosPorDicho = ""
+        farmeoEvaluadoEn = 0L
+        reelegirLoSuyo()
+        Registro.anotar(if (si) "Grupo: «Farmear por mi cuenta» — en el mapa del grupo, el que aguanta solo ahí caza su zona, en todo lo que caza el grupo: por la " +
+            "EXP y el zeny (el mapa que elige el autopiloto), buscando piezas, cartas, en el Pase de Batalla y en las misiones. Quien lleva el grupo " +
+            "no se separa y quien apoya va con él."
+            else "Grupo: en grupo — todos cazan juntos, con quien lleva el grupo («Seguir al líder»).")
+        // Lo que ya no vale se suelta ya (si no, en la vuelta siguiente del reloj).
+        marcarZonasDelPase()
+        companeros.forEach { it.configurarPronto = true }
+        s?.let { pasear(it); if (Registro.piloto.activo) pilotear(it); zonasDeLaCaza() }
+        if (!Preferencias.farmearEquipo(this)) vistaPreviaEquipo() else FarmeoDeEquipo.vistaPreviaEn = 0L
+        // El mapa de la caza de siempre no es el mismo de una forma y de la otra: se elige ya con lo de ahora, sin esperar lo que le faltaba a este.
+        Autopiloto.cambioComoCazan()
+        recalcularYa()
+        Registro.avisarPantalla()
+    }
+
     /** Encender o apagar el piloto del pase (desde la pantalla): todas las sesiones piden (o dejan de pedir) su pase. */
     private fun aplicarPase(s: Sesion?) {
         val si = Preferencias.paseActivo(this)
@@ -4787,7 +4825,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Las zonas (v1.371) se calculan otra vez con lo elegido ahora.
         paseZonasDe = ""
         if (si) { if (!Registro.objetivoDeCarta) Registro.paseTexto = "Pidiendo las misiones del pase…"; Registro.anotar("Pase: hago las misiones de cazar del pase de batalla con el grupo" +
-            (if (Preferencias.paseEnZonas(this)) ", cada uno en su zona donde aguante solo y así maten más (la baja de uno le cuenta a todos los que están en el mismo mapa y canal)." else ".")) }
+            (if (Preferencias.porSuCuenta(this)) ", cada uno en su zona donde aguante solo (la baja de uno le cuenta a todos los que están en el mismo mapa y canal)." else ".")) }
         // Con el farmeo de cartas cazando su carta, apagar el pase no lo interrumpe; si cazaba una misión del pase, las cartas siguen ya.
         else if (s != null && !(Preferencias.farmearCartas(this) && Registro.objetivoDeCarta && Registro.paseObjetivo != null)) { terminarPase(s, null); if (Preferencias.farmearCartas(this)) pasear(s) }
         Registro.avisarPantalla()
@@ -4864,9 +4902,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 // El mapa y el monstruo como los del pase: los acompañantes toman su filtro y una muerte repetida lo descarta.
                 if (paseMob != o.mobId) { paseMob = o.mobId; paseMapaDe = null }
                 paseMapa = m
+                // Cada uno en su zona (v1.375, si elegiste «Farmear por mi cuenta»): más monstruos por hora, más cartas.
+                val zonas = zonasDelPase(o.mobId, m, comps, yo, comps.map { it.a.ranura }.sorted().joinToString(","), FarmeoDeEquipo.CARTAS)
                 cazarObjetivo(s, comps, o.mobId, m, "Cartas",
-                    "$nombreCarta de $nombreMob en $mapaNombreC · la necesitan: ${o.quienes.joinToString(", ")}",
+                    "$nombreCarta de $nombreMob en $mapaNombreC · la necesitan: ${o.quienes.joinToString(", ")}" +
+                        (zonas?.let { " · cada uno en su zona: ${it.farmean.joinToString(", ")}" } ?: ""),
                     o.quienes.toSet(), "por su carta $nombreCarta; la necesitan: ${o.quienes.joinToString(", ")}")
+                marcarZonasDelPase()
                 return
             }
         }
@@ -4998,41 +5040,178 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var paseZonasFueraDesde = 0L
 
     /**
-     * Las misiones del pase con cada uno en su zona (v1.371, si lo elegiste: «Cada uno en su zona» en «Misiones del Pase de Batalla»;
+     * Las misiones del pase con cada uno en su zona (v1.371, si elegiste «Farmear por mi cuenta» para el grupo;
      * [roidle.nucleo.PilotoDelPase.enZonas]): en el mapa de la misión, los que aguantan solos cazan su zona con «Farmar por conta própria», porque la
      * baja de uno le cuenta a todos los que están en el mismo mapa y canal. Solo si entre todos matan más que juntos. Null = van juntos.
+     *
+     * Desde la v1.375, lo mismo con una carta del Álbum ([de] = [FarmeoDeEquipo.CARTAS]): separados matan más de su monstruo, y con más
+     * monstruos por hora caen más cartas (hasta la v1.373 las cartas iban siempre en grupo).
      */
-    private fun zonasDelPase(mob: Int, m: roidle.nucleo.PilotoDelPase.Mapa, comps: List<Companero>, yo: roidle.nucleo.Luchador, firmaGrupo: String): roidle.nucleo.PilotoDelPase.Zonas? {
-        val actual = FarmeoDeEquipo.zonasDelPase?.takeIf { it.de == FarmeoDeEquipo.PASE }
-        if (!Preferencias.paseEnZonas(this) || comps.isEmpty()) { soltarZonasDelPase(); return null }
-        val clave = "$mob|${m.mapa}|$firmaGrupo|${m.ignorar.hashCode()}"
+    private fun zonasDelPase(mob: Int, m: roidle.nucleo.PilotoDelPase.Mapa, comps: List<Companero>, yo: roidle.nucleo.Luchador, firmaGrupo: String,
+                             de: String = FarmeoDeEquipo.PASE): roidle.nucleo.PilotoDelPase.Zonas? {
+        if (!Preferencias.porSuCuenta(this) || comps.isEmpty()) { soltarZonasDelPase(de); return null }
+        // Lo de la caza de siempre se suelta: ahora el grupo caza esto.
+        if (FarmeoDeEquipo.zonasDelPase?.de == FarmeoDeEquipo.CAZA) soltarZonasDelPase(FarmeoDeEquipo.CAZA)
+        val actual = FarmeoDeEquipo.zonasDelPase?.takeIf { it.de == de }
+        val clave = "$de|$mob|${m.mapa}|$firmaGrupo|${m.ignorar.hashCode()}"
         val ahora = System.currentTimeMillis()
         if (clave == paseZonasDe && ahora - paseZonasEn < 15 * 60_000L) return actual?.zonas
         paseZonasDe = clave; paseZonasEn = ahora
         val d = Registro.datos
-        val z = Autopiloto.grupoParaFarmear(yo)?.let { (grupo, integrantes) ->
-            roidle.nucleo.PilotoDelPase.enZonas(mob, m, integrantes, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion)
-        }
         val antes = actual?.takeIf { it.mob == mob && it.mapa == m.mapa }?.zonas?.farmean
-        FarmeoDeEquipo.zonasDelPase = z?.let { FarmeoDeEquipo.ZonasDelPase(mob, m.mapa, it) }
+        val r = Autopiloto.grupoParaFarmear(yo)?.let { (grupo, integrantes) ->
+            roidle.nucleo.PilotoDelPase.repartir(mob, m, integrantes, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion,
+                yaSeparados = antes != null, sinZona = FarmeoDeEquipo.sinZonaEn(m.mapa, ahora))
+        }
+        val z = r?.zonas
+        FarmeoDeEquipo.zonasDelPase = z?.let { FarmeoDeEquipo.ZonasDelPase(mob, m.mapa, it, de) }
+        val nombre = d.monstruos[mob]?.nombre ?: "monstruo $mob"
+        val mapaNombre = d.mapas[m.mapa]?.nombre ?: m.mapa
         if (z?.farmean != antes) {
             companeros.forEach { it.configurarPronto = true }
-            val nombre = d.monstruos[mob]?.nombre ?: "monstruo $mob"
-            if (z != null) Registro.anotar("Pase: cada uno en su zona — ${z.farmean.joinToString(", ")} caza${if (z.farmean.size > 1) "n" else ""} su zona de " +
-                "${d.mapas[m.mapa]?.nombre ?: m.mapa} con «Farmear por mi cuenta» (≈ ${z.abatesHora.toInt()} $nombre por hora entre todos; juntos, ≈ ${z.juntos.toInt()}): " +
-                "las bajas le cuentan a todos los que están en el mismo mapa y canal.")
-            else if (antes != null) Registro.anotar("Pase: vuelven a cazar juntos: separados ya no matan más $nombre por hora.")
+            if (z != null) Registro.anotar("$de: cada uno en su zona — ${z.farmean.joinToString(", ")} caza${if (z.farmean.size > 1) "n" else ""} su zona de " +
+                "$mapaNombre con «Farmear por mi cuenta» (≈ ${z.abatesHora.toInt()} $nombre por hora entre todos; juntos, ≈ ${z.juntos.toInt()}): " +
+                (if (de == FarmeoDeEquipo.CARTAS) "con más monstruos por hora caen más cartas." else "las bajas le cuentan a todos los que están en el mismo mapa y canal."))
+            else if (antes != null) Registro.anotar("$de: vuelven a cazar juntos en $mapaNombre: ${r?.porQueJuntos?.ifBlank { null } ?: "no se puede medir el mapa"}.")
         }
+        // Por qué van juntos con «Farmear por mi cuenta» elegido (v1.375): una vez por monstruo, mapa y porqué (sin sus números, que cambian).
+        val porQue = if (z == null) r?.porQueJuntos.orEmpty() else ""
+        val dicho = if (porQue.isEmpty()) "" else "$de|$mob|${m.mapa}|${porQue.substringBefore(" (")}"
+        if (dicho.isNotEmpty() && antes == null && dicho != juntosPorDicho) Registro.anotar("$de: en $mapaNombre van juntos: $porQue.")
+        juntosPorDicho = dicho
         return z
     }
 
-    /** Suelta las zonas de [de] (las del pase o las de una misión del piloto, v1.371): las del otro no se tocan. */
+    /** El último porqué de ir juntos que se anotó ([zonasDelPase], [zonasDeLaCaza]): no se repite. */
+    private var juntosPorDicho = ""
+
+    /**
+     * Suelta las zonas de [de] (las del pase o las de una misión del piloto, v1.371; las de una carta o las de la caza de siempre, v1.375): las
+     * de otro no se tocan. Las del pase y las de una carta van juntas: las lleva el mismo piloto ([pasear]), una cosa o la otra.
+     */
     private fun soltarZonasDelPase(de: String = FarmeoDeEquipo.PASE) {
-        if (de == FarmeoDeEquipo.MISION) misionZonasDe = "" else paseZonasDe = ""
+        fun delPiloto(x: String) = x == FarmeoDeEquipo.PASE || x == FarmeoDeEquipo.CARTAS
+        when { de == FarmeoDeEquipo.MISION -> misionZonasDe = ""; de == FarmeoDeEquipo.CAZA -> cazaZonasDe = ""; else -> paseZonasDe = "" }
         val z = FarmeoDeEquipo.zonasDelPase
-        if (z != null && z.de != de) return
+        if (z != null && z.de != de && !(delPiloto(z.de) && delPiloto(de))) return
         if (z != null || FarmeoDeEquipo.paseEnElMapa) companeros.forEach { it.configurarPronto = true }
         FarmeoDeEquipo.zonasDelPase = null; FarmeoDeEquipo.paseEnElMapa = false; paseZonasFueraDesde = 0L
+    }
+
+    /**
+     * Para qué mapa, grupo y filtro se calcularon las zonas de la caza de siempre, desde cuándo se calculan otra vez y la última vez que se miró
+     * ([zonasDeLaCaza]).
+     */
+    private var cazaZonasDe = ""
+    private var cazaZonasEn = 0L
+    private var cazaZonasMiradas = 0L
+
+    /**
+     * La caza de siempre del grupo que lleva la app (v1.375): sin el pase, una carta, una salida a buscar piezas ni una misión del piloto. Es lo
+     * que hace el autopiloto por la EXP y el zeny, en el mapa que calcula y va cambiando.
+     */
+    private fun cazaDeSiempre(): Boolean = Preferencias.porSuCuenta(this) && Preferencias.grupo(this).activo && !Registro.grupoMiembro && ranurasExternas == null &&
+        !paseEnCurso && Registro.paseObjetivo == null && FarmeoDeEquipo.salida == null && !Registro.piloto.activo
+
+    /**
+     * La caza de siempre con cada uno en su zona (v1.375; Angel, 26-dic: «también en autopiloto normal cuando van a cazar solo por experiencia o
+     * zeny… un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta», «me refiero a cuando automáticamente van cambiando de
+     * mapa que el bot calcula»). Hasta la v1.373 solo se separaban buscando piezas, en el pase o en una misión; por la EXP y el zeny iban
+     * siempre juntos.
+     *
+     * En el mapa donde caza el grupo (el que eligió el autopiloto contando con esto, [Autopiloto.formasDeCazar], o el que pusiste tú) y con lo que
+     * ignora quien lo lleva, cazan su zona con «Farmar por conta própria» los que aguantan solos ahí ([roidle.nucleo.PilotoDelPase.repartir]: ni
+     * quien lleva el grupo ni quien apoya), si entre todos no matan menos que juntos. Al cambiar de mapa se calcula para el nuevo; con quien lleva
+     * el grupo fuera más de 3 min (la tienda, su plaza, la Torre), todos lo siguen ([marcarZonasDelPase]). Quien muere dos veces en una hora
+     * cazando su zona vuelve con el grupo en ese mapa ([muerteEnSuZona]). Se mira cada 15 s y se calcula cada 15 min, o al cambiar el mapa, el
+     * grupo o lo que se ignora (esto último, como mucho una vez por minuto).
+     */
+    private fun zonasDeLaCaza() {
+        val ahora = System.currentTimeMillis()
+        if (ahora - cazaZonasMiradas < 15_000L) return
+        cazaZonasMiradas = ahora
+        val suya = FarmeoDeEquipo.zonasDelPase?.takeIf { it.de == FarmeoDeEquipo.CAZA }
+        if (!Preferencias.porSuCuenta(this)) { FarmeoDeEquipo.comoCazan = ""; if (suya != null) soltarZonasDelPase(FarmeoDeEquipo.CAZA); return }
+        if (!cazaDeSiempre()) {
+            if (suya != null) soltarZonasDelPase(FarmeoDeEquipo.CAZA)
+            // Lo que caza ahora el grupo (una pieza, el pase, una carta, una misión) dice lo suyo en su línea.
+            FarmeoDeEquipo.comoCazan = ""
+            return
+        }
+        // Lo de otro (una misión que acaba de terminar) lo suelta quien lo puso ([marcarZonasDelPase]).
+        if (FarmeoDeEquipo.zonasDelPase != null && suya == null) return
+        val s = sesion ?: return
+        val mapa = roidle.nucleo.Lugar.base(Registro.mapaActual)
+        val cfg = Registro.config
+        // Solo con quien lleva el grupo cazando en un mapa de caza: en la tienda, de viaje, en su plaza, en la Torre o en su prueba de clase no
+        // se calcula nada (si tarda, [marcarZonasDelPase] los junta).
+        if (Registro.paso != Paso.CAZANDO || Registro.bot?.ligado != true || s.enMandado || s.viajando || s.muerto || cfg == null || mapa.isBlank() ||
+            Registro.esMapaDeCaza(mapa) != true || roidle.nucleo.Torre.esMapaDeLaTorre(mapa) || principalEnPracaAhora() || s.claseActiva?.terminado == false) return
+        val comps = companeros.filter { conElGrupo(it) }
+        val d = Registro.datos
+        val mapaNombre = d.mapas[mapa]?.nombre ?: mapa
+        val lleva = nombrePrincipal.ifBlank { "quien lleva el grupo" }
+        if (comps.isEmpty()) {
+            if (suya != null) soltarZonasDelPase(FarmeoDeEquipo.CAZA)
+            FarmeoDeEquipo.comoCazan = "no hay otras cuentas cazando con $lleva"
+            return
+        }
+        val yo = Registro.luchador() ?: return
+        val ignorar = EditarConfig.evitadosDe(cfg)
+        // Con quién se cuenta: los que cazan con el grupo (aunque ahora vuelvan de la tienda) y si su Bot ofrece «Farmear por mi cuenta».
+        val grupoDe = comps.filter { it.a.paso == Paso.CAZANDO && it.a.config != null }.map { "${it.a.ranura}${if (it.a.farmarPorConta == true) "+" else ""}" }.sorted().joinToString(",") +
+            FarmeoDeEquipo.sinZonaEn(mapa, ahora).sorted().joinToString("") { "-$it" }
+        val clave = "$mapa|$grupoDe|${ignorar.sorted().hashCode()}"
+        // Lo mismo que la última vez: cada 15 min. Otro mapa u otro grupo: ya. Solo cambió lo que se ignora: como mucho una vez por minuto.
+        val soloLoIgnorado = cazaZonasDe.substringBeforeLast('|') == clave.substringBeforeLast('|')
+        if (ahora - cazaZonasEn < (if (clave == cazaZonasDe) 15 * 60_000L else if (soloLoIgnorado) 60_000L else 0L)) return
+        val antes = suya?.takeIf { it.mapa == mapa }?.zonas?.farmean
+        val r = Autopiloto.grupoParaFarmear(yo, presentes = false)?.let { (grupo, integrantes) ->
+            roidle.nucleo.PilotoDelPase.juntos(null, mapa, ignorar, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion)
+                ?.let { roidle.nucleo.PilotoDelPase.repartir(null, it, integrantes, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion,
+                    yaSeparados = antes != null, sinZona = FarmeoDeEquipo.sinZonaEn(mapa, ahora)) }
+        }
+        // Sin poder medirlo (todavía faltan los números de alguien), otra vez en un minuto.
+        cazaZonasDe = clave; cazaZonasEn = if (r == null) ahora - 14 * 60_000L else ahora
+        if (r == null && antes != null) return
+        val z = r?.zonas
+        if (z == null && suya != null) soltarZonasDelPase(FarmeoDeEquipo.CAZA).also { cazaZonasDe = clave }
+        if (z != null) FarmeoDeEquipo.zonasDelPase = FarmeoDeEquipo.ZonasDelPase(null, mapa, z, FarmeoDeEquipo.CAZA)
+        if (z?.farmean != antes) {
+            companeros.forEach { it.configurarPronto = true }
+            if (z != null) Registro.anotar("Caza: cada uno en su zona — ${z.farmean.joinToString(", ")} caza${if (z.farmean.size > 1) "n" else ""} su zona de " +
+                "$mapaNombre con «Farmear por mi cuenta» (≈ ${z.abatesHora.toInt()} monstruos por hora entre todos; juntos, ≈ ${z.juntos.toInt()}). " +
+                "Los demás siguen con $lleva.")
+            else if (antes != null) Registro.anotar("Caza: vuelven a cazar juntos en $mapaNombre: ${r?.porQueJuntos?.ifBlank { null } ?: "no se puede medir el mapa"}.")
+        }
+        // Por qué van juntos: una vez por mapa y porqué (sin sus números, que cambian de una cuenta a otra).
+        val porQue = if (z == null) r?.porQueJuntos?.ifBlank { null } ?: "todavía no se puede medir el mapa" else ""
+        val dicho = if (porQue.isEmpty() || r == null) "" else "${FarmeoDeEquipo.CAZA}|$mapa|${porQue.substringBefore(" (")}"
+        if (dicho.isNotEmpty() && antes == null && dicho != juntosPorDicho) Registro.anotar("Caza: en $mapaNombre van juntos: $porQue.")
+        if (r != null) juntosPorDicho = dicho
+        FarmeoDeEquipo.comoCazan = (if (z != null) "en $mapaNombre, cada uno en su zona: ${z.farmean.joinToString(", ")} " +
+            "(≈ ${roidle.nucleo.PlanDeFarmeo.miles(z.abatesHora)} monstruos por hora entre todos; juntos, ≈ ${roidle.nucleo.PlanDeFarmeo.miles(z.juntos)})" else "en $mapaNombre van juntos: $porQue") +
+            // La Asa de Mosca automática de quien lleva el grupo se los lleva a todos (como en una salida a buscar piezas): se avisa.
+            (z?.let { roidle.nucleo.PlanDeFarmeo.avisoAsaEnZonas(it.farmean, lleva, EditarConfig.asaAutomatica(cfg), Registro.asaVip) }?.let { " · $it" } ?: "")
+        marcarZonasDelPase()
+        Registro.avisarPantalla()
+    }
+
+    /**
+     * [c] murió en [mapa] cazando su zona (v1.375, «Farmear por mi cuenta»: la caza de siempre, el pase, una carta o una misión): a la segunda en una
+     * hora vuelve con el grupo en ese mapa por 6 h ([FarmeoDeEquipo.dejarSuZona]) y las zonas se calculan otra vez sin él. No cuenta como una
+     * muerte del grupo: el pase no deja la misión por eso. True si cazaba su zona.
+     */
+    private fun muerteEnSuZona(c: Companero, mapa: String): Boolean {
+        val quien = c.a.quien()
+        if (FarmeoDeEquipo.zonasDelPase?.mapa != mapa || !FarmeoDeEquipo.cazaSoloPorElPase(quien)) return false
+        val k = "zona|$quien|$mapa"
+        if (contarMuerte(k) < 2) return true
+        muertesDirigidas.remove(k)
+        FarmeoDeEquipo.dejarSuZona(quien, mapa)
+        paseZonasDe = ""; misionZonasDe = ""; cazaZonasDe = ""; cazaZonasEn = 0L; cazaZonasMiradas = 0L
+        Registro.anotar("[$quien] Murió 2 veces en una hora cazando su zona de ${Registro.datos.mapas[mapa]?.nombre ?: mapa}: ahí vuelve a cazar con el grupo 6 h.")
+        return true
     }
 
     /**
@@ -5042,13 +5221,19 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun marcarZonasDelPase() {
         val z = FarmeoDeEquipo.zonasDelPase ?: run { if (FarmeoDeEquipo.paseEnElMapa) soltarZonasDelPase(); return }
         val ahora = System.currentTimeMillis()
-        val vale = if (z.de == FarmeoDeEquipo.MISION)
+        val vale = when (z.de) {
             // Las de una misión del piloto (v1.371): mientras siga cazando eso ahí (lo mira cada 30 s) y no se haya apagado.
-            Preferencias.misionesEnZonas(this) && Registro.piloto.activo && mapaDelPiloto == roidle.nucleo.Lugar.base(z.mapa) && FarmeoDeEquipo.salida == null &&
+            FarmeoDeEquipo.MISION -> Preferencias.porSuCuenta(this) && Registro.piloto.activo && mapaDelPiloto == roidle.nucleo.Lugar.base(z.mapa) && FarmeoDeEquipo.salida == null &&
                 !Registro.grupoMiembro && ranurasExternas == null && ahora - loDeLaMisionEn < 5 * 60_000L
+            // Las de la caza de siempre (v1.375): mientras el grupo no cace otra cosa (una pieza, el pase, una carta, una misión).
+            FarmeoDeEquipo.CAZA -> cazaDeSiempre()
+            // Las de una carta (v1.375): mientras esa carta sea la de ahora. Con el piloto de misiones cazando, las cartas esperan.
+            FarmeoDeEquipo.CARTAS -> paseEnCurso && Registro.paseObjetivo == z.mob && Registro.objetivoDeCarta && FarmeoDeEquipo.salida == null && paseMapa?.mapa == z.mapa &&
+                Preferencias.porSuCuenta(this) && Preferencias.farmearCartas(this) && !Registro.piloto.activo
             // Las del pase: mientras esa misión sea la de ahora. Con el piloto de misiones cazando, el pase espera: todos con el líder.
-            else paseEnCurso && Registro.paseObjetivo == z.mob && !Registro.objetivoDeCarta && FarmeoDeEquipo.salida == null && paseMapa?.mapa == z.mapa &&
-                Preferencias.paseEnZonas(this) && Preferencias.paseActivo(this) && !Registro.piloto.ocupado
+            else -> paseEnCurso && Registro.paseObjetivo == z.mob && !Registro.objetivoDeCarta && FarmeoDeEquipo.salida == null && paseMapa?.mapa == z.mapa &&
+                Preferencias.porSuCuenta(this) && Preferencias.paseActivo(this) && !Registro.piloto.ocupado
+        }
         if (!vale) { soltarZonasDelPase(z.de); return }
         val aqui = Registro.mapaActual == z.mapa
         if (aqui) paseZonasFueraDesde = 0L else if (FarmeoDeEquipo.paseEnElMapa && paseZonasFueraDesde == 0L) paseZonasFueraDesde = ahora
@@ -5137,8 +5322,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         reelegirLoSuyo()
         farmeoMapasDescartados.olvidar()
         if (Preferencias.farmearEquipo(this)) Registro.anotar("Equipo: farmeo las piezas de la build que le faltan a cada uno, " +
-            (if (Preferencias.farmeoSolo(this)) "cada uno en su zona donde aguante solo (el Sacerdote, con el líder)" else "con el grupo junto") +
-            ", sin límite de tiempo. Con la Bolsa común recogen solo los que buscan una pieza ahí: lo que mata cualquiera del grupo les toca a ellos.")
+            (if (Preferencias.porSuCuenta(this)) "cada uno en su zona donde aguante solo (el Sacerdote, con el líder)" else "con el grupo junto") +
+            ", sin límite de tiempo. Recogen todos: con la Bolsa común, lo de cada baja va por turnos entre los del grupo.")
         else if (FarmeoDeEquipo.salida != null && s != null) terminarSalida(s, "apagaste «Farmear el equipo».")
         else FarmeoDeEquipo.texto = ""
         companeros.forEach { it.configurarPronto = true }
@@ -5166,7 +5351,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val yo = Registro.luchador() ?: return reintentar()
         val delGrupo = Autopiloto.grupoParaFarmear(yo) ?: return reintentar()
         val d = Registro.datos
-        val modo = if (Preferencias.farmeoSolo(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
+        val modo = if (Preferencias.porSuCuenta(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
         val integrantes = conSuBotin(delGrupo.second)
         // Sin salida, lo más que le caería a cada uno y dónde (v1.227; antes, solo que ningún mapa llegaba).
         val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
@@ -5302,7 +5487,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         farmeoEvaluadoEn = ahora; farmeoValoradas = valoradas
         farmeoListos = Autopiloto.listosParaFarmear()
         val delGrupo = if (comps.isEmpty()) null else Autopiloto.grupoParaFarmear(yo)?.let { (g, l) -> g to conSuBotin(l) }
-        val modo = if (Preferencias.farmeoSolo(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
+        val modo = if (Preferencias.porSuCuenta(this)) roidle.nucleo.PlanDeFarmeo.Modo.SOLO else roidle.nucleo.PlanDeFarmeo.Modo.GRUPO
         val salida: roidle.nucleo.PlanDeFarmeo.Salida? = when {
             comps.isEmpty() -> { FarmeoDeEquipo.texto = "Es con el grupo: no hay otras cuentas cazando con ${nombrePrincipal.ifBlank { "quien lleva el grupo" }}."; null }
             delGrupo == null -> { FarmeoDeEquipo.texto = "Esperando los datos del grupo."; null }
@@ -6223,6 +6408,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
     /** Vueltas seguidas del autopiloto que aplicaron config de combate (la siguiente le da el turno al mapa). */
     private var vueltasConConfig = 0
+
+    /** Calcula ya, pedido desde la pantalla: con el autopiloto y el equipo apagados, solo lo que se muestra; si no, la vuelta entera. */
+    private fun recalcularYa() { if (Autopiloto.modo == Autopiloto.Modo.APAGADO && !Autopiloto.progresionEquipo) Autopiloto.calcular() else revisarAutopiloto() }
 
     /**
      * Cada 3 min cazando: el cálculo y lo que el modo deja hacer con él. El modo decide el mapa, las pociones y las habilidades; las
@@ -8178,6 +8366,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun alMorirAcompanante(c: Companero, mapa: String) {
         if (mapa.isBlank()) return
         if (conElGrupo(c)) {
+            // Cazando su zona por su cuenta (v1.375): lo que no aguanta es ir solo, no el mapa.
+            if (muerteEnSuZona(c, mapa)) return
             if (paseEnCurso && paseMapa?.mapa == mapa && roidle.nucleo.Lugar.base(sesion?.mapaConCanal ?: "") == mapa) muerteEnElPase(mapa, c.a.quien())
             else if (Registro.piloto.activo && Registro.piloto.enRelleno && Registro.mapaActual == mapa) muerteEnElRelleno(mapa, c.a.quien())
             return
@@ -8394,6 +8584,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         /** Desde la pantalla: encender o apagar el piloto del pase de batalla. */
         fun aplicarPaseYa(): Boolean = enServicio { i -> i.aplicarPase(i.principalEnLaApp()) }
+
+        /** Desde la pantalla (v1.375): cambió cómo caza el grupo, en grupo o «Farmear por mi cuenta». */
+        fun aplicarComoCazanYa(): Boolean = enServicio { i -> i.aplicarComoCazan(i.principalEnLaApp()) }
 
         /** Desde la pantalla: encender o apagar el farmeo de cartas del Álbum. */
         fun aplicarCartasYa(): Boolean = enServicio { i -> i.aplicarCartas(i.principalEnLaApp()) }
@@ -8631,7 +8824,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         /** Desde la pantalla: recalcular ya. */
         // Sin la principal en la app también (v1.278): el equipo de los acompañantes se calcula sin ella ([revisarAutopiloto]).
-        fun recalcularAutopiloto(): Boolean = enServicio { i -> if (Autopiloto.modo == Autopiloto.Modo.APAGADO && !Autopiloto.progresionEquipo) Autopiloto.calcular() else i.revisarAutopiloto() }
+        fun recalcularAutopiloto(): Boolean = enServicio { i -> i.recalcularYa() }
 
         fun orden(accion: (Sesion) -> Unit): Boolean {
             val s = instancia ?: return false

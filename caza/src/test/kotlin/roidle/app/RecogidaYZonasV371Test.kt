@@ -64,10 +64,15 @@ class RecogidaYZonasV371Test {
     private val SANDALIAS = 2402
     private val COCO = 1104
 
-    @Before @After fun deCero() {
+    /** Al terminar, lo medido en el juego, como al arrancar la app (v1.375). */
+    @After fun loMedido() { deCero(); RecogidaDirigida.sabido = RecogidaDirigida.MEDIDO }
+
+    /** Lo de la recogida dirigida se prueba como si no se hubiera medido nada en el juego ([RecogidaDirigida.dirige], v1.375). */
+    @Before fun deCero() {
         FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; FarmeoDeEquipo.zonasDelPase = null; FarmeoDeEquipo.paseEnElMapa = false
         listOf("Lanza", "Escudo").forEach { FarmeoDeEquipo.restaurado(it) }
         PlanDeFarmeo.saltaElTurno = true; Preferencias.botinComunCache = true; FarmeoDeEquipo.recogida = ""; FarmeoDeEquipo.recogidaMedida = ""
+        Preferencias.porSuCuentaCache = false; FarmeoDeEquipo.olvidarZonas(); FarmeoDeEquipo.comoCazan = ""
         RecogidaDirigida.sabido = emptyMap(); FarmeoDeEquipo.recogidaMedidaCon = emptyMap()
         Registro.nombrePersonaje = ""; Registro.config = null; Registro.mapaActual = ""; Registro.paso = Paso.DETENIDO; Registro.paseObjetivo = null
         Registro.objetivoDeCarta = false; Registro.grupoMiembro = false; Registro.botin.vaciar()
@@ -348,9 +353,9 @@ class RecogidaYZonasV371Test {
 
     @Test fun `las zonas del pase valen con el lider en el mapa de la mision, y se sueltan si la mision cambia`() {
         val caza = nueva()
-        // Por omisión, el pase va siempre en grupo (v1.162).
-        assertFalse(Preferencias.paseEnZonas(caza))
-        Preferencias.guardarPaseEnZonas(caza, true)
+        // Por omisión, el pase va en grupo (v1.162). Se elige para todo a la vez (v1.375: «Farmear por mi cuenta»).
+        assertFalse(Preferencias.porSuCuenta(caza))
+        Preferencias.guardarPorSuCuenta(caza, true)
         caza.poner("paseEnCurso", true); caza.poner("paseMapa", PilotoDelPase.Mapa(MAPA, 813.0, emptyList(), Riesgo.SEGURO))
         Registro.paseObjetivo = COCO; Registro.mapaActual = "prontera"
         FarmeoDeEquipo.zonasDelPase = zonas()
@@ -372,7 +377,7 @@ class RecogidaYZonasV371Test {
         caza.llamar("marcarZonasDelPase")
         assertNull(FarmeoDeEquipo.zonasDelPase); assertFalse(FarmeoDeEquipo.paseEnElMapa)
         Registro.paseObjetivo = COCO; FarmeoDeEquipo.zonasDelPase = zonas(); caza.llamar("marcarZonasDelPase"); assertTrue(FarmeoDeEquipo.paseEnElMapa)
-        Preferencias.guardarPaseEnZonas(caza, false)
+        Preferencias.guardarPorSuCuenta(caza, false)
         caza.llamar("marcarZonasDelPase")
         assertNull(FarmeoDeEquipo.zonasDelPase)
     }
@@ -567,13 +572,13 @@ class RecogidaYZonasV371Test {
         caza.conEllos(companero(escudo))
         val paso = cazarCoco()
         // Por omisión van juntos, como siempre.
-        assertFalse(Preferencias.misionesEnZonas(caza))
+        assertFalse(Preferencias.porSuCuenta(caza))
         Registro.mapaActual = MAPA
         caza.pilotoCaza(paso, "Cazar 30 Coco")
         assertNull(FarmeoDeEquipo.zonasDelPase)
         assertFalse(FarmeoDeEquipo.cazaSolo("Escudo"))
-        // Con «Cada uno en su zona»: Escudo aguanta solo ahí y entre los dos matan más Coco que juntos.
-        Preferencias.guardarMisionesEnZonas(caza, true)
+        // Con «Farmear por mi cuenta» (v1.375): Escudo aguanta solo ahí y entre los dos matan más Coco que juntos.
+        Preferencias.guardarPorSuCuenta(caza, true)
         Registro.mapaActual = "prontera"
         caza.pilotoCaza(paso, "Cazar 30 Coco")
         val z = FarmeoDeEquipo.zonasDelPase!!
@@ -606,7 +611,7 @@ class RecogidaYZonasV371Test {
         val caza = nueva()
         val escudo = lanzaYEscudo()
         caza.conEllos(companero(escudo))
-        Preferencias.guardarMisionesEnZonas(caza, true)
+        Preferencias.guardarPorSuCuenta(caza, true)
         Registro.mapaActual = MAPA
         fun deNuevo() { caza.pilotoCaza(cazarCoco(), "Cazar 30 Coco"); assertTrue(FarmeoDeEquipo.cazaSoloPorLaMision("Escudo")) }
         deNuevo()
@@ -619,11 +624,11 @@ class RecogidaYZonasV371Test {
         FarmeoDeEquipo.salida = null
         deNuevo()
         // La apagas: en la vuelta siguiente del piloto, juntos.
-        Preferencias.guardarMisionesEnZonas(caza, false)
+        Preferencias.guardarPorSuCuenta(caza, false)
         caza.pilotoCaza(cazarCoco(), "Cazar 30 Coco")
         assertNull(FarmeoDeEquipo.zonasDelPase)
         // Lo que pide juntar un objeto, solo con la bolsa común: sin ella es de quien más daño hace, y lo que mate otro en su zona no le llega.
-        Preferencias.guardarMisionesEnZonas(caza, true)
+        Preferencias.guardarPorSuCuenta(caza, true)
         val junta = cazarCoco().let { it.copy(mision = "contrato-j", itemId = JELLOPY) }
         Preferencias.botinComunCache = false
         caza.pilotoCaza(junta, "Juntar"); assertNull(FarmeoDeEquipo.zonasDelPase)

@@ -493,7 +493,8 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
 
 /**
  * Un interruptor de «Lo que hace la app»: cada uno manda solo en lo suyo (v1.204), sin depender del modo del autopiloto. [opciones]: lo que
- * se elige debajo cuando está encendido (v1.223: «Farmear el equipo», en grupo o cada uno en su zona; v1.226: también apagado).
+ * se elige debajo cuando está encendido (v1.230: «Comprar y refinar equipo»). Cómo va el grupo (juntos o cada uno en su zona) ya no es de cada
+ * interruptor: se elige una vez para todo ([ComoCazaVista], v1.375).
  */
 @Immutable data class ParteAutomatica(val clave: String, val texto: String, val encendida: Boolean, val explicacion: String = "",
                                       val opciones: List<OpcionesDeParte> = emptyList(),
@@ -504,8 +505,6 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
                                        * de ahora; y lo que dejó la última salida.
                                        */
                                       val detalle: String = "",
-                                      /** Sus opciones se ven también apagado (v1.226: para elegirlas viendo la vista previa antes de encenderlo). */
-                                      val opcionesApagado: Boolean = false,
                                       /**
                                        * Lo que dice debajo del título (v1.258): lo último que hizo y cuándo («Hace 12 min · Bruma: guardé 14
                                        * objetos…»), «Todavía nada en esta sesión» o «Apagado».
@@ -538,10 +537,27 @@ val VistaPersonaje.municionTrabada: Boolean get() = resumen.municionFalta != nul
      * sola cazando en otro mapa, «Arkan y Bruma cazan en…»); null sin conectar.
      */
     val estadoMapa: String? = null,
+    /** «Cómo caza el grupo» (v1.375); null sin un grupo armado (una cuenta sola no tiene qué elegir). */
+    val comoCaza: ComoCazaVista? = null,
 ) {
     /** «Todo automático»: el modo en Automático y cada interruptor encendido. */
     val todo: Boolean get() = modo == 2 && partes.filter { it.enTodo }.all { it.encendida }
 }
+
+/**
+ * «Cómo caza el grupo» (v1.375; Angel: «un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta»): una sola vez, para todo lo
+ * que caza el grupo que lleva el autopiloto (la EXP y el zeny, las piezas, las cartas, el Pase de Batalla y las misiones). Antes, una opción en cada
+ * uno de tres interruptores, y por la EXP y el zeny iban siempre juntos.
+ */
+@Immutable data class ComoCazaVista(
+    /** «Farmear por mi cuenta»; si no, «En grupo». */
+    val porSuCuenta: Boolean,
+    /** Cómo van ahora («Ahora en …, cada uno en su zona: …»); vacío en grupo, sin conectar o mientras cazan otra cosa. */
+    val ahora: String = "",
+    /** Lo que rinde el grupo de cada forma en su mejor mapa; vacío hasta que el autopiloto lo calcule. */
+    val comparacion: String = "",
+    val explicacion: String = "",
+)
 
 // ── Cuentas › Actualizaciones ──────────────────────────────────────────────────────────────────
 

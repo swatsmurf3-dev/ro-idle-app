@@ -355,6 +355,21 @@ object CazaEnGrupo {
     }
 
     /**
+     * La EXP por hora de cada uno con algunos cazando su zona en el mapa del grupo ([propia]: la de cada uno de ellos, sola) y los demás con quien
+     * lo lleva ([rq], de [quedan]), como la reparte el juego (v1.228; guía «Jogar em grupo», «Rateio igual»): es elegible quien está vivo en el
+     * mapa y el canal del abate, y los que cazan su zona están en los del líder. Lo que matan todos va a un fondo (lo del grupo del líder sin su
+     * bono, con el de los que ayudan en el abate) que se divide entre todos, con el bono de todos. Antes al que farmea le quedaba la suya entera,
+     * sin dividir ni bono, y lo del líder se dividía solo entre los suyos: con 4, la vista previa quedaba de 11 a 24 % abajo.
+     */
+    fun expEnZonas(propia: Map<String, Double>, rq: Resultado, quedan: List<String>): Map<String, Double> {
+        if (!rq.repartida) return propia + rq.expHora
+        val fondo = propia.values.sum() + rq.expHora.values.sum() / (1 + bonoDe(quedan.size) / 100.0)
+        val todos = propia.keys.toList() + quedan
+        val parte = fondo / todos.size * (1 + bonoDe(todos.size) / 100.0)
+        return todos.associateWith { parte }
+    }
+
+    /**
      * Lo que tiene que curar [quien] (el que apoya, con Curar en [nivelCurar]) cazando con [miembros] en [mapa] (v1.231): lo que le quitan al
      * tanque por segundo, lo que recupera solo y lo que le curan los demás (lo suyo, que [Buffs.deGrupo] ya le cuenta al tanque, se resta).
      * null si el grupo no caza ahí.

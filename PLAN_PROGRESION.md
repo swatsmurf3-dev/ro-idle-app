@@ -913,8 +913,22 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - la recogida ya no se devuelve porque quien lleva el grupo esté a mano en el juego, reconectándose o en su plaza: sigue mientras cace ahí alguno de los que recogen;
   - la medida concluye con la ronda entera (todos mirados y medidos 3 min) y de nuevo cuando a uno le cambia la recogida; el informe dice lo medido con cada forma y lo ya probado.
   - Queda por saber, con el próximo informe: si los «Objetos ignorados» cambian a quién le llega el botín que va directo a la mochila.
+    ✓ v1.375: lo dijo su informe: lo que uno ignora no le llega a nadie.
 
   Detalle en `ESPECIFICACION.md`, sección v1.373.
+- ✓ v1.375 · **«Cómo caza el grupo»: un interruptor para todo, y la recogida como siempre** (Angel, 26-dic, con la v1.373 y su informe: «Al parecer no funcionó… déjalo así normal que
+  farmen por su cuenta y también en autopiloto normal cuando van a cazar solo por experiencia o zeny… un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta»;
+  «me refiero a cuando automáticamente van cambiando de mapa que el bot calcula»):
+  - ninguna opción del Bot le pasa a uno lo que le toca a otro (medidas las tres): recogen todos, y al actualizar se devuelve la recogida y los «Objetos ignorados» que la app había
+    cambiado;
+  - Ajustes › Autopiloto › «Cómo caza el grupo»: «En grupo» o «Farmear por mi cuenta», una vez para todo: la EXP y el zeny en el mapa que calcula el autopiloto, las piezas, las cartas, el
+    Pase de Batalla y las misiones. Reemplaza las tres opciones de antes; quien tenía alguna en «Cada uno en su zona» sigue así;
+  - con «Farmear por mi cuenta», el autopiloto elige entre los mapas donde alguien aguanta sin el grupo; quien muere dos veces en una hora en su zona vuelve con el grupo 6 h en ese mapa;
+    su equipo y sus conjuntos se valoran como los de quien caza solo;
+  - debajo del selector, lo que rinde el grupo de cada forma (con el de Angel: por su cuenta, un 34 % menos de EXP y un 52 % más de monstruos).
+  - Para decidir (Angel): que la app ponga «Quien recoge, gana» mientras dura una búsqueda si las derrotas que mide el juego dicen que a quien busca le tocaría claramente más.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.375.
 
 ---
 

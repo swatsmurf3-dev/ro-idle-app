@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,7 +63,11 @@ class FormasDeQuitarLaRecogidaV373Test {
     private val ENCENDIDA_CON_FILTRO = "con la recogida encendida y lo que sueltan los monstruos en sus «Objetos ignorados»"
     private val min = 60_000L
 
-    @Before @After fun deCero() {
+    /** Al terminar, lo medido en el juego, como al arrancar la app (v1.375). */
+    @After fun loMedido() { deCero(); RecogidaDirigida.sabido = RecogidaDirigida.MEDIDO }
+
+    /** Como si no se hubiera medido nada en el juego: desde la v1.375 vale lo medido y la recogida no se dirige. */
+    @Before fun deCero() {
         FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; FarmeoDeEquipo.junta = null
         PlanDeFarmeo.saltaElTurno = true; Preferencias.botinComunCache = true; FarmeoDeEquipo.recogida = ""; FarmeoDeEquipo.recogidaMedida = ""
         RecogidaDirigida.sabido = emptyMap(); FarmeoDeEquipo.recogidaMedidaCon = emptyMap()
@@ -154,10 +159,10 @@ class FormasDeQuitarLaRecogidaV373Test {
         assertEquals(delMapa, ConfigDeRol.ignoradosDe(c.mandada()))
         a.config = c.mandada(); vuelta()
         assertEquals("encendida y con lo de los monstruos en sus «Objetos ignorados» a Escudo", FarmeoDeEquipo.recogida)
-        // Y si ninguna cambió nada: apagada sola, sin el filtro.
+        // Y si ninguna cambió nada (v1.375; en la v1.373 quedaba apagada): recoge como siempre y sin nada ignorado, aunque siga la salida.
         RecogidaDirigida.sabido = mapOf(A to NO_CAMBIA, AF to NO_CAMBIA, F to NO_CAMBIA)
         vuelta()
-        assertFalse(EditarConfig.recogerDe(c.mandada()).first)
+        assertTrue(EditarConfig.recogerDe(c.mandada()).first)
         assertTrue(ConfigDeRol.ignoradosDe(c.mandada()).isEmpty())
     }
 
@@ -332,15 +337,15 @@ class FormasDeQuitarLaRecogidaV373Test {
             "(36 por cada 100 monstruos; antes, 36): lo que le tocaba a Draus no le llega a nadie. Ahora pruebo $ENCENDIDA_CON_FILTRO: en unos minutos se sabe si así " +
             "lo suyo le llega a quien recoge." in registro())
         assertEquals(F, g.forma())
-        // Con la recogida encendida y todo ignorado les sigue llegando: ninguna forma cambia nada. Quedan con la recogida apagada.
+        // Con la recogida encendida y todo ignorado les sigue llegando: ninguna forma cambia nada. Recogen todos (v1.375).
         g.pasan(5, F, 14, 12)
         assertEquals("APAGADA=NO_CAMBIA,APAGADA_Y_FILTRO=SE_PIERDE,FILTRO=NO_CAMBIA", Preferencias.formasDeRecogida(caza))
         assertTrue(registro(), "Equipo: Draus, $ENCENDIDA_CON_FILTRO, sigue recibiendo lo de los monstruos (36 en 3 min; a GrinSluner, que recoge, 42 en 3 min): " +
-            "así tampoco cambia a quién le toca. Ya probé todas las formas que tiene el Bot y con ninguna cambia a quién le llega: quedan con la recogida apagada." in registro())
-        assertEquals(A, g.forma())
+            "así tampoco cambia a quién le toca. Vuelven a recoger todos." in registro())
+        assertNull(g.forma())
         assertFalse(PlanDeFarmeo.saltaElTurno)
-        assertTrue(Registro.todo(), "Recogida · probado: con la recogida apagada: les sigue llegando igual · $CON_FILTRO: lo suyo no le llega a nadie (no se usa) · " +
-            "$ENCENDIDA_CON_FILTRO: les sigue llegando igual" in Registro.todo())
+        assertTrue(Registro.todo(), "Recogida: recogen todos. Medido en el juego: con la recogida apagada les sigue llegando igual, y lo que va a sus «Objetos " +
+            "ignorados» no le llega a nadie. Con la Bolsa común, lo de cada baja va por turnos entre los del grupo." in Registro.todo())
     }
 
     @Test fun `con poco caido para quien recoge se sigue midiendo antes de probar otra forma`() {

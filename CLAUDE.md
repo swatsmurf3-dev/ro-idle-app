@@ -80,6 +80,7 @@ o `EquipoDeBuild.nombreDeBono` (`Atributos.NOMBRES`, STR…LUK, es solo la clave
 y MDEF (`NombresDelJuego.ATAQUE` en las guías; «ATK», «ATK arma» y «MATK mín/máx» son las claves de los parámetros). Los sistemas, como
 en el juego: Torre sin Fin, Plaza de EXP, almacén, Cocina, Asistencia, Maestro de la clase, Pase de Batalla, «Recoger todos»; lo del
 grupo, igual (v1.371): «Bolsa común», «Quien recoge, gana», «Farmear por mi cuenta», «Seguir al líder»; lo del Bot (v1.373): «Recoger objetos del suelo», «Objetos ignorados»;
+«Cómo caza el grupo» (v1.375), el interruptor de todo lo que caza el grupo: «En grupo» o «Farmear por mi cuenta»;
 «Derrotas» en el medidor y «monstruos» (no «abates») en lo demás; lo que se recoge del servidor pasa por el catálogo
 (`Recogidas.comoEnElJuego`). Las claves y lo que se compara con lo que manda el servidor siguen en portugués. Un nombre de
 habilidad o de clase que no sea el del juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva

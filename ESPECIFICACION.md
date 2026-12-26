@@ -15825,3 +15825,90 @@ Arcana.
   18 % a cada golpe), el de Ventisca tardaría un 29 % menos solo y un 34 % menos con un Sacerdote, y un 8 % más con un tanque. La app la mantiene puesta si la aprendió, pero no hace esa misión sola.
 - **Un Hechicero que vaya a subir solo**: una variante con más VIT, si hace falta.
 - **Las otras 29 builds que pueden renacer** siguen sin su parte trascendida.
+
+## «Cómo caza el grupo»: un interruptor para todo, y la recogida como siempre (v1.375, 26-dic-2026)
+
+Angel (26-dic, con la v1.373 puesta y su informe): «Al parecer no funcionó, si crees que no haya más formas Pero así se consiguen ítems más rápido, déjalo así normal que farmen por su
+cuenta y también en autopiloto normal cuando van a cazar solo por experiencia o zeny o buscar objetos etc un interruptor para todo que pueda elegir entre grupo o farmear por su
+cuenta». Y aclaró: «Me refiero a cuando automáticamente van cambiando de mapa que el bot calcula etc».
+
+### Lo que midió su informe: el Bot no tiene más formas
+
+El mismo grupo y el mismo mapa (Sótano de la Torre del Reloj F2), con «Bolsa común». Objetos que le llegan a cada uno por cada 100 monstruos del grupo:
+
+| los que no buscan nada | a GrinSluner, que recoge | a Draus | a MordeSlime | a SandSliner |
+|---|---|---|---|---|
+| con la recogida apagada | 28 | 30 | 37 | 44 |
+| apagada y con eso en sus «Objetos ignorados» | 34 (antes, 31) | 0 | 0 | 0 |
+| encendida y con eso en sus «Objetos ignorados» | 40 (antes, 31) | 0 | 0 | 0 |
+
+Apagar «Recoger objetos del suelo» no cambia nada, y lo que uno ignora **no le llega a nadie**: se pierde (si su turno le pasara a GrinSluner, a él le llegarían unos 125). Ninguna
+opción del Bot le pasa a uno lo que le toca a otro.
+
+### La recogida, como siempre
+
+- Eso queda como sabido (`RecogidaDirigida.MEDIDO`): la app ya no apaga la recogida de nadie ni le agrega nada a sus «Objetos ignorados», ni prueba nada. **Recogen todos** y cada pieza
+  se cuenta como se reparte de verdad: con la «Bolsa común», al que la busca le toca 1 de cada tantas como sean en el grupo.
+- **Al actualizar se devuelve lo que la app había cambiado**: a quien lleva el grupo, la recogida y lo que la app le puso en sus «Objetos ignorados» (lo que él ignoraba por su cuenta
+  se queda); a los demás, igual.
+- El código que lo mide sigue ahí, sin usarse, por si el juego cambia: basta con que `sabido` no sea lo medido.
+
+### El interruptor: Ajustes › Autopiloto › «Cómo caza el grupo»
+
+- **«En grupo»** o **«Farmear por mi cuenta»**, una sola vez para todo lo que caza el grupo que lleva el autopiloto: la EXP y el zeny en el mapa que el autopiloto calcula y va
+  cambiando, las piezas, las cartas, el Pase de Batalla y las misiones. Reemplaza las tres opciones que había («Farmear el equipo», el pase, las misiones); por la EXP y el zeny, y en las
+  cartas, iban siempre juntos.
+- **De entrada**: «Farmear por mi cuenta» si alguna de las tres estaba en «Cada uno en su zona» (el caso de Angel); si no, «En grupo».
+- Al tocarlo se aplica ya: el mapa, la pieza, la carta o la misión de ahora se calcula de nuevo. Se ve solo con un grupo armado; con dos, dice de cuál habla (los otros los lleva su
+  líder y van juntos).
+- **Debajo, para elegir**: cómo van ahora («Ahora, en Biolaboratorio (2), cada uno en su zona: SandSliner (≈ 1.357 monstruos por hora entre todos; juntos, ≈ 1.084)») y lo que rinde
+  el grupo de cada forma en su mejor mapa.
+
+### «Farmear por mi cuenta» en la caza de siempre
+
+- **El mapa.** El autopiloto elige entre los mapas donde alguien aguanta sin el grupo, por lo que rinden así: la EXP como la reparte el juego (`CazaEnGrupo.expEnZonas`), el zeny y los
+  monstruos de cada uno en su zona, sin pasar de los que vuelven en ese mapa. Si en ningún mapa de su nivel aguanta nadie solo, elige como siempre. Lo dice: «… · cada uno en su zona:
+  SandSliner». `Autopiloto.formasDeCazar` guarda las dos cuentas (cada 30 min, o al cambiar algo).
+- **En el mapa.** Con quien lleva el grupo cazando ahí (`Caza.zonasDeLaCaza`), cazan su zona los que aguantan solos, si entre todos no matan menos que juntos
+  (`PilotoDelPase.repartir`). Quien lleva el grupo no se separa y el que solo apoya va con él. Si van juntos, el registro dice por qué: no aguantan ahí, matarían menos, su Bot no
+  ofrece «Farmear por mi cuenta»…
+- **Ya no se pide un 20 % más** para separarse (`MEJORA_EN_ZONAS`): lo elegiste tú, y el juego rinde más de lo que calcula el motor (en ese mapa, unos 1.800 monstruos por hora
+  separados; el motor calculaba 1.170). Ya separados, siguen aunque la cuenta baje hasta un 10 %, para no ir y venir.
+- **Si quien lleva el grupo sale más de 3 min** (su plaza, la tienda), todos lo siguen y al volver se separan.
+- **Quien muere dos veces en una hora cazando su zona vuelve con el grupo en ese mapa por 6 h** (`FarmeoDeEquipo.dejarSuZona`). No cuenta como una muerte del grupo.
+- **Lo medido va aparte**: el historial del mapa con cada uno en su zona no corrige el de cazar juntos, ni al revés (`HistorialRendimiento.conZonas`).
+- **El equipo**: a quien caza su zona se le valora como a quien caza solo (le pegan a él), y así se miden también los conjuntos de su build. Vale hasta una hora después de dejar su zona
+  (`FarmeoDeEquipo.seValoraSolo`): sin eso, cada vez que quien lleva el grupo salía un rato se le cambiaban las piezas y al volver, otra vez.
+- **Las cartas** también: con más monstruos por hora caen más.
+
+### Lo que se gana y lo que cuesta
+
+Con el grupo de Angel y lo medido en su informe (lo que pega y lo que recibe cada uno), según el motor del juego:
+
+| | En grupo | Farmear por mi cuenta | |
+|---|---|---|---|
+| mejor mapa de cada forma | Meseta de El Mes | Tierra sagrada (3) | |
+| EXP por hora, entre todos | 6,9 M | 4,5 M | −34 % |
+| monstruos por hora | 680 | 1.030 | +52 % |
+| en el Sótano de la Torre del Reloj (F2): EXP | 2,5 M | 2,3 M | −10 % |
+| ahí mismo, monstruos | 978 | 1.316 | +35 % |
+
+Separados se pierde el bono por matar entre varios (+25 % de EXP por cada uno que ayuda), y los mapas que más dan (Meseta de El Mes, Lago del abismo F3) no los aguanta nadie solo.
+
+### Pruebas
+
+- `ComoCazaElGrupoV375Test` (núcleo): la recogida con lo medido, el Arco de Arquero orco una de cada cuatro, la EXP y el zeny de cada uno en su zona, el mejor mapa de cada forma, todos los
+  porqués de ir juntos, seguir separados, quien murió dos veces, el historial aparte y la frase que compara.
+- `ComoCazaElGrupoV375Test` (caza, 11, con los cuatro de Angel): lo que se guarda y lo que se hereda; la recogida y los «Objetos ignorados» se devuelven y no se toca a nadie más; el mapa
+  que elige el autopiloto con cada forma; las zonas al cambiar de mapa, con una misión, con una carta y con quien lleva el grupo fuera; las dos muertes; el historial, el papel y los
+  conjuntos.
+- `comoCazaElGrupoUnaVezParaTodo` (app): el selector, solo con un grupo armado, y lo que dice.
+- Al día, por la regla nueva: `RecogidaDirigidaV371Test`, `RecogidaQueQuedaApagadaV372Test`, `FormasDeQuitarLaRecogidaV373Test`, `CazaPorSuCuentaV294Test`, `ElPapelDeCadaUnoV358Test`
+  y `PlanDeFarmeoTest` (núcleo), `RecogidaYZonasV371Test` y `FormasDeQuitarLaRecogidaV373Test` (caza), `AppRealTest` y `LoGuardadoV307Test` (app).
+
+### Para decidir (Angel)
+
+- **La única manera que queda de que a uno le toque más de lo que busca es la regla del grupo «Quien recoge, gana»**: lo que suelta un monstruo es de quien más daño le hizo. En su informe
+  GrinSluner hizo la mitad de las derrotas (928 de unas 1.800 por hora), contra el 25 % que le toca con la «Bolsa común»: el Arco le caería unas dos veces más rápido. La app no lo hace sola
+  porque su motor cree que GrinSluner mata mucho menos (y así no le salía mejor). Propuesta: que lo decida con las derrotas que mide el juego de cada uno, mientras dure la búsqueda. A
+  cambio, los demás reciben menos.

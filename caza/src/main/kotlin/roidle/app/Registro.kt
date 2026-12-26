@@ -385,12 +385,28 @@ object Registro {
         habilidades()?.filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
     fun resumenObservado(): roidle.nucleo.LecturaCombate.Medida? = roidle.nucleo.LecturaCombate.total(combateObservado,mapaActual)
     fun perfilHistorial(): String = roidle.nucleo.HistorialRendimiento.perfil(nombrePersonaje,parametro("Nivel base"),Autopiloto.build?.id,atributos,config,skills,mochila)
-    fun perfilGrupoHistorial(): String? {
+    /**
+     * El perfil del grupo cazando con la principal, para lo medido de cada mapa; null si ahora no se puede medir (alguien fuera del mapa). Sin
+     * quiénes cazan su zona ([perfilGrupoHistorial]).
+     */
+    fun perfilDelGrupo(): String? = losQueSeMiden()?.let { comps ->
+        (listOf(perfilHistorial()) + comps.map { it.perfilHistorial() }).sorted().joinToString("|") + "|exp:" + grupo?.exp
+    }
+
+    private fun losQueSeMiden(): List<Acompanante>? {
         val g = grupo?.takeIf { it.enGrupo } ?: return null
         val comps = Acompanantes.cazando().filter { g.apoyoDisponible(it.nombre) }
         if (comps.isEmpty() || g.miembros.count { it.online } != comps.size + 1) return null
-        if (comps.any { it.mapa != mapaActual || it.botLigado != true }) return null
-        return (listOf(perfilHistorial()) + comps.map { it.perfilHistorial() }).sorted().joinToString("|") + "|exp:" + g.exp
+        return comps.takeIf { l -> l.none { it.mapa != mapaActual || it.botLigado != true } }
+    }
+
+    /**
+     * [perfilDelGrupo] como cazan ahora (v1.375): con los que tienen «Farmear por mi cuenta» en su Bot, cada uno en su zona, lo medido va aparte
+     * ([roidle.nucleo.HistorialRendimiento.conZonas]).
+     */
+    fun perfilGrupoHistorial(): String? = perfilDelGrupo()?.let { p ->
+        roidle.nucleo.HistorialRendimiento.conZonas(p, losQueSeMiden().orEmpty()
+            .filter { a -> a.config?.let { roidle.nucleo.EditarConfig.modoNoGrupoDe(it) } == roidle.nucleo.EditarConfig.FARMAR }.map { it.quien() })
     }
     /** Todas las piezas que pide [build] en alguna fase (v1.236: lo puesto por el mapa que no es de ellas no se refina). */
     fun piezasDeLaBuild(build: roidle.nucleo.Build?): Set<Int> = build?.equipoCompleto?.flatMap { f -> f.piezas.flatMap { it.todas } }?.toSet().orEmpty()
@@ -1728,14 +1744,21 @@ object Registro {
         // Por qué todavía no hay grupo (v1.285) y los tuyos que no están en él y por qué, según el líder (v1.210).
         if (grupoSinArmar.isNotBlank()) appendLine("Grupo · $grupoSinArmar")
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
+        // Cómo caza el grupo (v1.375): con «Farmear por mi cuenta», quiénes cazan su zona en la caza de siempre o por qué van juntos; y lo que rinde
+        // el grupo de cada forma en su mejor mapa.
+        if (Preferencias.porSuCuentaCache) appendLine("Grupo · cómo caza: «Farmear por mi cuenta»" + FarmeoDeEquipo.comoCazan.let { if (it.isBlank()) "" else " · $it" })
+        Autopiloto.formasDeCazar?.let { f -> appendLine("Grupo · cada forma en su mejor mapa · " + roidle.nucleo.ComoCazaElGrupo.texto(f) { datos.mapas[it]?.nombre ?: it }) }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         else if (FarmeoDeEquipo.texto.isNotBlank()) appendLine("Equipo: ${FarmeoDeEquipo.texto}")
         // La recogida dirigida (v1.372): quién recoge ahora, a quién se le apagó y lo que se midió que le llega a cada uno.
         if (FarmeoDeEquipo.recogida.isNotBlank() && System.currentTimeMillis() - FarmeoDeEquipo.recogidaEn < 120_000L) appendLine("Recogida: ${FarmeoDeEquipo.recogida}")
         if (FarmeoDeEquipo.recogidaMedida.isNotBlank()) appendLine("Recogida · lo medido: ${FarmeoDeEquipo.recogidaMedida}")
         FarmeoDeEquipo.recogidaMedidaCon.forEach { (forma, medido) -> appendLine("Recogida · lo medido $forma: $medido") }
+        // Lo medido en el juego (v1.375): ninguna opción del Bot le pasa a uno lo de otro. Recogen todos y no se prueba más.
+        if (!roidle.nucleo.RecogidaDirigida.dirige()) appendLine("Recogida: recogen todos. Medido en el juego: con la recogida apagada les sigue llegando igual, " +
+            "y lo que va a sus «Objetos ignorados» no le llega a nadie. Con la Bolsa común, lo de cada baja va por turnos entre los del grupo.")
         // Lo que ya se sabe de cada forma de quitarle la recogida a quien no le toca (v1.373), y lo que falta probar.
-        roidle.nucleo.RecogidaDirigida.sabido.takeIf { it.isNotEmpty() }?.let { s ->
+        else roidle.nucleo.RecogidaDirigida.sabido.takeIf { it.isNotEmpty() }?.let { s ->
             appendLine("Recogida · probado: " + roidle.nucleo.RecogidaDirigida.Forma.values().joinToString(" · ") { f ->
                 f.nombre + ": " + when (s[f]) {
                     roidle.nucleo.RecogidaDirigida.Resultado.PASA -> "lo suyo le llega a quien recoge (se usa)"

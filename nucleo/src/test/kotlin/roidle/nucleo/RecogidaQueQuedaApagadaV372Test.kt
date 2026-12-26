@@ -1,6 +1,7 @@
 package roidle.nucleo
 
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,7 +18,9 @@ import kotlin.test.assertTrue
  * Desde aquí la recogida se apaga a quien no busca nada ahí y queda apagada; lo medido solo dice entre cuántos se cuentan las piezas.
  */
 class RecogidaQueQuedaApagadaV372Test {
-    @After fun salta() { PlanDeFarmeo.saltaElTurno = true }
+    /** Lo de estas pruebas es dirigir la recogida: sin lo medido en el juego, que la deja sin dirigir (v1.375). */
+    @Before fun sinMedir() { RecogidaDirigida.sabido = emptyMap() }
+    @After fun salta() { PlanDeFarmeo.saltaElTurno = true; RecogidaDirigida.sabido = RecogidaDirigida.MEDIDO }
 
     // El grupo del informe de Angel: Draus lleva el grupo; GrinSluner busca el Arco de Arquero orco en el Sótano de la Torre del Reloj (F2).
     private val grupo = listOf("Draus" to 2_049_573L, "SandSliner" to 79_568L, "GrinSluner" to 11_281_402L, "MordeSlime" to 14_595_590L)

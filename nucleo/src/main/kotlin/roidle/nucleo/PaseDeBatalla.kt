@@ -202,12 +202,24 @@ object PilotoDelPase {
 
     /**
      * El pase con cada uno en su zona (v1.371): quiénes cazan su zona con «Farmar por conta própria» ([farmean]), cuántos del monstruo de la
-     * misión matan por hora entre todos ([abatesHora]; juntos, [juntos]) y el riesgo del que más se arriesga.
+     * misión matan por hora entre todos ([abatesHora]; juntos, [juntos]) y el riesgo del que más se arriesga. Desde la v1.375, también la EXP
+     * por hora de cada uno así ([expHora], [CazaEnGrupo.expEnZonas]) y el zeny del grupo ([zenyHora]; de quien caza su zona, menos sus
+     * pociones): con eso elige el mapa el autopiloto con «Farmear por mi cuenta».
      */
-    data class Zonas(val farmean: Set<String>, val abatesHora: Double, val juntos: Double, val riesgo: Riesgo)
+    data class Zonas(val farmean: Set<String>, val abatesHora: Double, val juntos: Double, val riesgo: Riesgo,
+                     val expHora: Map<String, Double> = emptyMap(), val zenyHora: Double = 0.0)
 
-    /** Cada uno en su zona solo si entre todos matan esto más que juntos: lo que mide el motor supone que su zona está tan llena como el mapa. */
-    const val MEJORA_EN_ZONAS = 1.2
+    /**
+     * Con «Farmear por mi cuenta» elegido, cada uno caza su zona si entre todos no matan menos que juntos (v1.375). Hasta la v1.373 pedía un 20 %
+     * más, porque lo que mide el motor supone que su zona está tan llena como el mapa; lo medido en el juego dice lo contrario (26-dic, el grupo
+     * de Angel en el Sótano de la Torre del Reloj F2: ≈ 1.800 por hora separados, donde el motor calcula ≈ 1.170 así y ≈ 910 juntos).
+     */
+    const val MEJORA_EN_ZONAS = 1.0
+    /**
+     * Ya separados, siguen así aunque la cuenta baje hasta aquí (v1.375): con la cuenta justo en el límite, cada 15 min se juntaban y se volvían a
+     * separar (y cada vez se les cambia el «No grupo» del Bot).
+     */
+    const val MEJORA_PARA_SEGUIR = 0.9
 
     /**
      * Las misiones del pase con cada uno en su zona (v1.371; Angel, 25-dic: «también lo de las misiones del pase o temporada es buena
@@ -218,12 +230,28 @@ object PilotoDelPase {
      * En el mapa que ya eligió el grupo ([juntos], para cazar solo a [mob]), cazan su zona los que no son el líder ni apoyan (ni el que se
      * queda con el Sacerdote líder), tienen «Farmar» en su bot y cazan ahí solos con el mismo filtro del grupo ([PilotoDelPase.Mapa.ignorar]:
      * a [mob] y a los agresivos que el grupo no deja juntarse), sin más riesgo que «con pociones». Los demás siguen con el líder, y ese
-     * grupo también tiene que aguantar. Null si nadie puede, si los del líder no aguantan sin ellos o si entre todos no matan
-     * [MEJORA_EN_ZONAS] veces lo que juntos: entonces van juntos, como siempre (v1.162: separarlos sin que rinda solo lo hacía más lento).
+     * grupo también tiene que aguantar. Null si nadie puede, si los del líder no aguantan sin ellos o si entre todos matarían menos que
+     * juntos ([MEJORA_EN_ZONAS]): entonces van juntos, como siempre (v1.162: separarlos sin que rinda solo lo hacía más lento).
      */
     fun enZonas(mob: Int?, juntos: Mapa, integrantes: List<PlanDeFarmeo.Integrante>, grupo: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego,
-                catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0): Zonas? {
-        if (integrantes.size < 2 || grupo.size < 2) return null
+                catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0, yaSeparados: Boolean = false): Zonas? =
+        repartir(mob, juntos, integrantes, grupo, datos, catalogo, expRepartida, calibracion, yaSeparados).zonas
+
+    /** Lo que resuelve [repartir] (v1.375): las [zonas] o, si van juntos, por qué ([porQueJuntos], para decirlo en el registro). */
+    data class Reparto(val zonas: Zonas?, val porQueJuntos: String = "")
+
+    /**
+     * [enZonas], con el porqué cuando van juntos (v1.375). Vale igual para la caza de siempre (por la EXP y el zeny, [mob] null: todo lo que
+     * el grupo no ignora en el mapa que eligió el autopiloto), las cartas, el pase y las misiones: «Farmear por mi cuenta» en todo (Angel,
+     * 26-dic: «un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta»).
+     */
+    fun repartir(mob: Int?, juntos: Mapa, integrantes: List<PlanDeFarmeo.Integrante>, grupo: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego,
+                 catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0,
+                 /** Ya cazan así en este mapa: siguen con [MEJORA_PARA_SEGUIR]. */
+                 yaSeparados: Boolean = false,
+                 /** Los que murieron dos veces en una hora cazando solos en este mapa (en minúsculas): ahí van con el grupo, diga lo que diga el motor. */
+                 sinZona: Set<String> = emptySet()): Reparto {
+        if (integrantes.size < 2 || grupo.size < 2) return Reparto(null, "no hay nadie más cazando con quien lleva el grupo")
         val mapa = juntos.mapa
         val lider = integrantes.firstOrNull { it.lider } ?: integrantes.first()
         val conElSacerdote = if (!lider.apoyo) null else integrantes.filter { it !== lider && !it.apoyo }
@@ -232,25 +260,58 @@ object PilotoDelPase {
         val ignora = juntos.ignorar.toSet()
         val parte = parteDe(mob, mapa, ignora, datos)
         val farmean = LinkedHashSet<String>()
+        // La EXP de cada uno en su zona (v1.375), sin repartir.
+        val propia = LinkedHashMap<String, Double>()
+        var zeny = 0.0
         var abates = 0.0
         var riesgo = Riesgo.SEGURO
-        for (c in integrantes) {
-            if (c === lider || c.apoyo || c === conElSacerdote || !c.farmarPorConta) continue
+        val pueden = integrantes.filter { it !== lider && !it.apoyo && it !== conElSacerdote }
+        if (pueden.isEmpty()) return Reparto(null, "los demás apoyan a quien lleva el grupo")
+        val conFarmar = pueden.filter { it.farmarPorConta }
+        if (conFarmar.isEmpty()) return Reparto(null, "el Bot de ${pueden.joinToString(", ") { it.nombre }} no ofrece «Farmear por mi cuenta»")
+        for (c in conFarmar) {
+            if (c.nombre.trim().lowercase() in sinZona) continue
             val solo = CazaEnGrupo.Miembro(c.nombre, c.yo, habilidades = c.habilidades, spMax = c.spMax, pocion = c.pocion, mochila = c.mochila, zeny = c.zeny)
                 .en(mapa, datos, ignora)
             val pocion = c.pocion ?: Pociones.de(emptyList(), datos)
             val r = MotorDeCaza.rendimiento(mapa, solo.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
             if (r.abatesHora * parte <= 0 || r.riesgo.orden > Riesgo.POCIONES.orden) continue
-            farmean += c.nombre; abates += r.abatesHora * parte
+            farmean += c.nombre; abates += r.abatesHora; propia[c.nombre] = r.expHora; zeny += r.zenyHora
             if (r.riesgo.orden > riesgo.orden) riesgo = r.riesgo
         }
-        if (farmean.isEmpty()) return null
+        if (farmean.isEmpty()) return Reparto(null, "${conFarmar.joinToString(", ") { it.nombre }} no aguanta${if (conFarmar.size > 1) "n" else ""} ahí sin el grupo")
         val quedan = grupo.filter { m -> farmean.none { it.equals(m.nombre, ignoreCase = true) } }
-        val rq = CazaEnGrupo.rendimiento(mapa, quedan, datos, catalogo, expRepartida, calibracion, ignora) ?: return null
-        if (rq.riesgo.orden > Riesgo.POCIONES.orden) return null
+        val sinEllos = "los que se quedan con quien lleva el grupo no aguantan sin ${farmean.joinToString(", ")}"
+        // La regla de los 15 niveles es de todo el grupo: los que cazan su zona también cuentan (v1.228, [PlanDeFarmeo.enSuZona]).
+        val niveles = integrantes.map { it.yo.nivel }
+        val repartida = expRepartida && niveles.max() - niveles.min() <= 15
+        val rq = CazaEnGrupo.rendimiento(mapa, quedan, datos, catalogo, repartida, calibracion, ignora) ?: return Reparto(null, sinEllos)
+        if (rq.riesgo.orden > Riesgo.POCIONES.orden) return Reparto(null, sinEllos)
         if (rq.riesgo.orden > riesgo.orden) riesgo = rq.riesgo
-        val total = abates + rq.abatesHora * parte
-        return if (total < juntos.abatesHora * MEJORA_EN_ZONAS) null else Zonas(farmean, total, juntos.abatesHora, riesgo)
+        // Entre todos no matan más de los que vuelven (v1.375): cada uno se mide como si el mapa fuera suyo.
+        val sinTope = abates + rq.abatesHora
+        val queda = if (sinTope <= 0) 0.0 else tope(mapa, sinTope, ignora, datos, catalogo) / sinTope
+        val total = sinTope * queda * parte
+        val mejora = if (yaSeparados) MEJORA_PARA_SEGUIR else MEJORA_EN_ZONAS
+        return if (total < juntos.abatesHora * mejora)
+            Reparto(null, "separados matarían menos (≈ ${total.toInt()} por hora; juntos, ≈ ${juntos.abatesHora.toInt()})")
+        else Reparto(Zonas(farmean, total, juntos.abatesHora, riesgo,
+            CazaEnGrupo.expEnZonas(propia, rq, quedan.map { it.nombre }).mapValues { it.value * queda }, (zeny + rq.zenyHoraGrupo) * queda))
+    }
+
+    /** Lo que tarda en volver un monstruo común, en segundos (de 40 a 60, sin los de la Guarida de los Jefes): para el tope de [repartir]. */
+    private const val VUELVEN_EN = 50
+
+    /**
+     * De [abates] por hora entre todos los que cazan [mapa], los que de verdad hay (v1.375): no pasan de los que vuelven
+     * ([MotorDeCaza.conReaparicion]). Con uno solo no se nota (el motor ya lo cuenta en lo que tarda en encontrar al siguiente); con cada uno en
+     * su zona, un mapa de once monstruos daba para todos.
+     */
+    private fun tope(mapa: String, abates: Double, ignora: Set<Int>, datos: DatosDelJuego, catalogo: Catalogo?): Double {
+        val info = datos.mapas[mapa] ?: return abates
+        val hay = info.spawn.sumOf { (id, n) -> if (id in ignora || datos.monstruos[id]?.jefe == true) 0 else n }
+        val lento = info.reaparicionSeg > 0
+        return MotorDeCaza.conReaparicion(abates, if (lento) info.reaparicionSeg else VUELVEN_EN, hay.toDouble(), if (lento) MotorDeCaza.otrosEnElCanal(mapa, catalogo) else 0)
     }
 
     /**

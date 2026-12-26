@@ -235,7 +235,7 @@ fun Chip(texto: String, activo: Boolean, modifier: Modifier = Modifier, relleno:
 
 /** El control segmentado (EXP · Zeny · Objeto · Mejora; Apagado · Me pregunta · Automático…). */
 @Composable
-fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier = Modifier, tam: Float = 13.5f, pesoInactivo: Int = 500,
+fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier = Modifier, tam: Float = 13.5f, pesoInactivo: Int = 500, lineas: Int = 1,
                       alElegir: (Int) -> Unit) {
     val c = ro
     Row(modifier.fillMaxWidth().background(c.superficie, redondo(14f)).marco(c.borde, redondo(14f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -245,7 +245,7 @@ fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier =
             val tinta by animateColorAsState(if (activa) c.acentoTinta else c.tinta2, tween(250), label = "segTinta")
             Box(Modifier.weight(1f).heightIn(min = 42.dp).background(fondo, redondo(11f)).clip(redondo(11f))
                 .clickable(remember { MutableInteractionSource() }, null) { alElegir(i) }, contentAlignment = Alignment.Center) {
-                Texto(t, letra(tam, if (activa) 600 else pesoInactivo, tinta), lineas = 1, alinear = TextAlign.Center)
+                Texto(t, letra(tam, if (activa) 600 else pesoInactivo, tinta), lineas = lineas, alinear = TextAlign.Center)
             }
         }
     }

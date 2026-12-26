@@ -76,6 +76,7 @@ fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: Est
                     Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.MAPAS) }.padding(horizontal = 8.dp, vertical = 10.dp), lineas = 1)
             }
         }
+        a.comoCaza?.let { SelectorDeComoCaza(it, control, nav) }
         // Lo que quiere hacer y espera tu OK está arriba de Grupo, con «Hazlo» (no se repite aquí).
         val n = a.propuestas.size
         if (n > 0) {
@@ -88,6 +89,30 @@ fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: Est
                 Icono("chevron-right", c.ambar, 16f)
             }
         }
+    }
+}
+
+/**
+ * «Cómo caza el grupo» (v1.375): en grupo o «Farmear por mi cuenta», una vez para todo lo que caza. Debajo, cómo van ahora y lo que rinde el grupo de
+ * cada forma, para elegir; tocar el título dice qué hace cada una.
+ */
+@Composable
+private fun SelectorDeComoCaza(g: ComoCazaVista, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    var ayuda by rememberSaveable { mutableStateOf(false) }
+    Separador()
+    Row(Modifier.clickable(remember { MutableInteractionSource() }, null) { ayuda = !ayuda }, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Texto("Cómo caza el grupo", letra(14.5f, 600, c.tinta), lineas = 1)
+        Icono("circle-help", if (ayuda) c.acento else c.apagado, 14f)
+    }
+    // Con la letra del teléfono en grande, «Farmear por mi cuenta» pasa a dos líneas en vez de cortarse.
+    ControlSegmentado(roidle.nucleo.ComoCazaElGrupo.NOMBRES, if (g.porSuCuenta) 1 else 0, tam = 13f, lineas = 2) { nav.aviso.mostrar(control.comoCazaElGrupo(it)) }
+    if (g.ahora.isNotBlank()) Texto(g.ahora, letra(12.5f, 500, c.tinta2, alto = 1.4f))
+    if (g.comparacion.isNotBlank()) Texto(g.comparacion, letra(12.5f, 500, c.tinta3, alto = 1.4f))
+    AnimatedVisibility(ayuda && g.explicacion.isNotBlank(), enter = fadeIn(tween(250)) + expandVertically(tween(300)),
+        exit = fadeOut(tween(150)) + shrinkVertically(tween(200))) {
+        Texto(g.explicacion, letra(12.5f, 500, c.tinta2, alto = 1.4f), Modifier.fillMaxWidth().background(c.superficieAlta, redondo(12f)).padding(12.dp))
     }
 }
 
@@ -138,9 +163,8 @@ private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav) 
             Texto(t.explicacion, letra(12.5f, 500, c.tinta2, alto = 1.4f),
                 Modifier.fillMaxWidth().background(c.superficieAlta, redondo(12f)).padding(12.dp))
         }
-        // Lo que se elige del interruptor encendido (v1.223: «Farmear el equipo», en grupo o cada uno en su zona;
-        // v1.226: también apagado, para ver con ellas lo que haría antes de encenderlo).
-        if (t.encendida || t.opcionesApagado) t.opciones.forEachIndexed { fila, o ->
+        // Lo que se elige del interruptor encendido (v1.230: «Comprar y refinar equipo»).
+        if (t.encendida) t.opciones.forEachIndexed { fila, o ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (o.titulo.isNotBlank()) Texto(o.titulo, letra(12f, 600, c.tinta3), Modifier.padding(start = 2.dp), lineas = 1)
                 ControlSegmentado(o.textos, o.elegida, tam = 12.5f) { nav.aviso.mostrar(control.opcionAutomatica(t.clave, fila, it)) }

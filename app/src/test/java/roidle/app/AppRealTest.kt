@@ -29,6 +29,7 @@ import roidle.app.ui.NuevoPersonajeVista
 import roidle.app.ui.EstadoNav
 import roidle.app.ui.LocalQuieto
 import roidle.app.ui.MetaMapa
+import roidle.app.ui.OpcionesDeParte
 import roidle.app.ui.Pestana
 import roidle.app.ui.RoApp
 import roidle.app.ui.RoTheme
@@ -916,6 +917,58 @@ class AppRealTest {
     }
 
     /**
+     * «Cómo caza el grupo» (v1.375; Angel, 26-dic: «un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta»): arriba, en el
+     * Autopiloto, una sola vez para todo lo que caza el grupo. Sin un grupo armado no se muestra.
+     */
+    @Test
+    fun comoCazaElGrupoUnaVezParaTodo() {
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        try {
+            assertNull("sin un grupo armado no hay qué elegir", ctl.vista.botApp.comoCaza)
+            Credenciales.guardarCuenta(act, 0, roidle.nucleo.Cuenta("u0", "c", "Arkan")); Credenciales.guardarCuenta(act, 1, roidle.nucleo.Cuenta("u1", "c", "Bruma"))
+            Preferencias.guardarReparto(act, roidle.nucleo.TusGrupos.Reparto(listOf(1, 1, 0, 0, 0, 0)))
+            ctl.refrescarYa()
+            ctl.vista.botApp.comoCaza!!.let {
+                assertFalse("en grupo, como siempre", it.porSuCuenta)
+                assertEquals("sin conectar no hay nada que decir", "" to "", it.ahora to it.comparacion)
+                assertEquals(LoQueHaceLaApp.EXPLICA_COMO_CAZA, it.explicacion)
+            }
+            // Tocar la que ya está puesta no hace nada; la otra se guarda y se ve.
+            assertEquals("El grupo ya caza en grupo.", ctl.comoCazaElGrupo(0))
+            ctl.comoCazaElGrupo(1)!!.let { assertTrue(it, it.startsWith("Farmear por mi cuenta, en todo lo que caza el grupo: ") && "dan menos EXP" in it) }
+            assertTrue(Preferencias.porSuCuenta(act) && Preferencias.porSuCuentaCache)
+            assertTrue(ctl.vista.botApp.comoCaza!!.porSuCuenta)
+            assertEquals("El grupo ya caza con «Farmear por mi cuenta».", ctl.comoCazaElGrupo(1))
+            // Cazando: cómo van ahora y lo que rinde de cada forma, para elegir.
+            Registro.activo = true
+            FarmeoDeEquipo.comoCazan = "en Biolaboratorio (2), cada uno en su zona: Bruma (≈ 1.357 monstruos por hora entre todos; juntos, ≈ 1.084)"
+            Autopiloto.formasDeCazar = roidle.nucleo.ComoCazaElGrupo.Comparacion(roidle.nucleo.ComoCazaElGrupo.Forma("spl_fild02", 4_920_000.0, 784.0),
+                roidle.nucleo.ComoCazaElGrupo.Forma("lhz_dun02", 4_020_000.0, 1357.0, setOf("Bruma")))
+            ctl.refrescarYa()
+            ctl.vista.botApp.comoCaza!!.let {
+                assertEquals("Ahora, en Biolaboratorio (2), cada uno en su zona: Bruma (≈ 1.357 monstruos por hora entre todos; juntos, ≈ 1.084).", it.ahora)
+                assertTrue(it.comparacion, it.comparacion.startsWith("En grupo: ≈ 4,92 M de EXP y 784 monstruos por hora") && "Por su cuenta: ≈ 4,02 M de EXP y 1.357 monstruos por hora" in it.comparacion)
+            }
+            // En la pantalla, en la tarjeta del Autopiloto, con sus dos nombres.
+            nav.ir(Pestana.AJUSTES); esperar()
+            val textos = nodos(act).flatMap { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } }
+            for (t in listOf("Cómo caza el grupo") + roidle.nucleo.ComoCazaElGrupo.NOMBRES) assertTrue("$t: $textos", t in textos)
+            // Con otro grupo tuyo armado, de cuál se habla.
+            Credenciales.guardarCuenta(act, 2, roidle.nucleo.Cuenta("u2", "c", "Lumen")); Credenciales.guardarCuenta(act, 3, roidle.nucleo.Cuenta("u3", "c", "Vesper"))
+            Preferencias.guardarReparto(act, roidle.nucleo.TusGrupos.Reparto(listOf(1, 1, 2, 2, 0, 0)))
+            ctl.refrescarYa()
+            ctl.vista.botApp.comoCaza!!.explicacion.let { assertTrue(it, it.endsWith(" Vale para el grupo que lleva el autopiloto (Grupo 1); tus otros grupos van juntos.")) }
+            assertTrue(ctl.comoCazaElGrupo(0)!!.startsWith("En grupo: "))
+            assertFalse(Preferencias.porSuCuenta(act))
+            assertEquals("", ctl.vista.botApp.comoCaza!!.ahora)
+        } finally {
+            Registro.activo = false; FarmeoDeEquipo.comoCazan = ""; Autopiloto.formasDeCazar = null; Preferencias.porSuCuentaCache = false
+            (0..3).forEach { Credenciales.borrarCuenta(act, it) }
+        }
+    }
+
+    /**
      * Bot › Lo que hace la app (v1.204): cada interruptor manda solo en lo suyo y el modo solo en el mapa, las pociones y las
      * habilidades. Antes el modo fuera de «Automático» frenaba el equipo aunque su interruptor siguiera encendido, y había otra copia
      * de todo en la rueda › Ajustes del autopiloto.
@@ -973,21 +1026,11 @@ class AppRealTest {
         ctl.parteAutomatica("equipo", true)
         assertTrue(Autopiloto.progresionEquipo)
         assertEquals(Autopiloto.Modo.APAGADO, Autopiloto.modo)
-        // v1.371: las misiones del pase, en grupo (por omisión, como desde la v1.162) o cada uno en su zona.
-        assertEquals(listOf(0), ctl.vista.botApp.partes.first { it.clave == "pase" }.opciones.map { it.elegida })
-        assertTrue(ctl.opcionAutomatica("pase", 0, 1)!!.contains("la baja de uno le cuenta a todos los del grupo que están en el mismo mapa y canal"))
-        assertTrue(Preferencias.paseEnZonas(act))
-        assertEquals(listOf(1), ctl.vista.botApp.partes.first { it.clave == "pase" }.opciones.map { it.elegida })
-        assertTrue(ctl.opcionAutomatica("pase", 0, 0)!!.startsWith("En grupo: "))
-        assertFalse(Preferencias.paseEnZonas(act))
-        assertNull(ctl.opcionAutomatica("pase", 1, 0))
-        // Y las misiones que caza el grupo (las del piloto y los cursos del Eden de cada uno): la opción se ve también con «Hacer las misiones solas» apagado.
-        ctl.vista.botApp.partes.first { it.clave == "misiones" }.let { assertEquals(listOf(0), it.opciones.map { o -> o.elegida }); assertTrue(it.opcionesApagado) }
-        assertTrue(ctl.opcionAutomatica("misiones", 0, 1)!!.contains("Lo que se mata en el mismo mapa cuenta para las misiones de todos"))
-        assertTrue(Preferencias.misionesEnZonas(act))
-        assertEquals(listOf(1), ctl.vista.botApp.partes.first { it.clave == "misiones" }.opciones.map { it.elegida })
-        assertTrue(ctl.opcionAutomatica("misiones", 0, 0)!!.startsWith("En grupo: "))
-        assertFalse(Preferencias.misionesEnZonas(act))
+        // v1.375: cómo caza el grupo se elige una vez para todo ([comoCazaElGrupoUnaVezParaTodo]), no en cada interruptor.
+        for (clave in listOf("pase", "misiones", "cartas", "farmeo")) {
+            assertEquals(clave, emptyList<OpcionesDeParte>(), ctl.vista.botApp.partes.first { it.clave == clave }.opciones)
+            assertNull(clave, ctl.opcionAutomatica(clave, 0, 1))
+        }
         // Apagar el pase con el farmeo de cartas encendido lo avisa (el grupo puede seguir cazando un solo monstruo).
         ctl.parteAutomatica("cartas", true)
         assertTrue(ctl.parteAutomatica("pase", false)!!.contains("cartas"))
@@ -995,21 +1038,14 @@ class AppRealTest {
         ctl.todoAutomatico(true)
         assertTrue(ctl.vista.botApp.todo)
         assertEquals(Autopiloto.Modo.AUTO, Autopiloto.modo)
-        // Menos «Farmear el equipo» (v1.223): apagado de fábrica y aparte (cuesta EXP). Se enciende solo, con sus opciones.
+        // Menos «Farmear el equipo» (v1.223): apagado de fábrica y aparte (cuesta EXP). Se enciende solo; debajo va lo que dejó la última salida.
         assertFalse(parte("farmeo"))
         assertFalse(Preferencias.farmearEquipo(act))
-        // v1.226: sus opciones se ven también apagado (para elegirlas viendo la vista previa) y debajo va lo que dejó la última salida.
-        assertTrue(ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opcionesApagado)
         FarmeoDeEquipo.ultimoInforme = "Monte Mjolnir (60 min en el mapa): no cayó ninguna de las piezas que buscaba · EXP del grupo: +1,20 M."
         ctl.parteAutomatica("farmeo", true)!!.let { assertTrue(it, "sin límite de tiempo" in it && "el pase y las cartas esperan" in it) }
         assertTrue(Preferencias.farmearEquipo(act) && parte("farmeo"))
         ctl.vista.botApp.partes.first { it.clave == "farmeo" }.detalle.let { assertTrue(it, it.contains("Última salida: Monte Mjolnir (60 min en el mapa)")) }
         FarmeoDeEquipo.ultimoInforme = ""
-        assertEquals(listOf(0), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida }) // en grupo; sin tope por día (v1.352)
-        assertTrue(ctl.opcionAutomatica("farmeo", 0, 1)!!.contains("Sacerdote"))
-        assertTrue(Preferencias.farmeoSolo(act))
-        assertNull(ctl.opcionAutomatica("farmeo", 1, 2))
-        assertEquals(listOf(1), ctl.vista.botApp.partes.first { it.clave == "farmeo" }.opciones.map { it.elegida })
         assertTrue(ctl.vista.botApp.todo) // no cuenta para «Todo automático»
         ctl.parteAutomatica("farmeo", false)
         assertFalse(Preferencias.farmearEquipo(act))

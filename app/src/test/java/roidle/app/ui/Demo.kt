@@ -302,27 +302,29 @@ object Demo {
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
             ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
         ParteAutomatica("misiones", "Hacer las misiones solas", true, roidle.app.LoQueHaceLaApp.EXPLICA_MISIONES,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 0, "Cómo las caza el grupo")), opcionesApagado = true,
             ultimo = "Hace 6 min · Arkan: El contrato «Cazar 30× Zangão» va al piloto de misiones."),
         ParteAutomatica("pase", "Misiones del Pase de Batalla", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 0, "Cómo van")),
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
-        // v1.223: encendido, con sus opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.
-        ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 1, "Cómo van")), enTodo = false,
+        // Fuera de «Todo automático» (v1.223); debajo, la salida de ahora y la última (v1.226).
+        ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO, enTodo = false,
             ultimo = "Hace 25 min · Arkan: Salgo a Monte Mjolnir 06 (≈ 2,2 piezas por hora).",
             detalle = "Ahora: Monte Mjolnir (1) · cada uno en su zona: Redingo · Redingo: Sandalias [1] (una cada 27 min) · contando Redingo: VIP +20 % y Goma de mascar +100 %\n" +
                 "Última salida: Depósito de la Fábrica de Juguetes (60 min en el mapa, 70 min desde que salió): cayó Sandalias [1] para " +
                 "KnightSkuner (ya puesta) · encajó Carta Matyr en Sandalias [1] (KnightSkuner) · EXP del grupo: +1,70 M (cazando como antes " +
-                "de salir, ≈ +3,50 M: 1,80 M menos) · zeny: +8.000.", opcionesApagado = true),
+                "de salir, ≈ +3,50 M: 1,80 M menos) · zeny: +8.000."),
     )
 
     fun vista(pausados: Boolean = false): VistaApp {
         val ps = personajes()
         return VistaApp(true, ps, pausados, registro, BotAppVista(partes, 2, roidle.app.LoQueHaceLaApp.EXPLICA_MODO,
             listOf(PropuestaVista("c:2213", "Comprar para Arkan", "Gorro [1] (12.000 z en Tienda de Prontera): +1.240 z/h · se paga en 9,7 h")),
-            "Cazan en Bosque de Payon. El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más."),
+            "Cazan en Bosque de Payon. El autopiloto se queda aquí: sumando EXP y zeny, ningún otro rinde un 15\u00A0% más.",
+            // v1.375: en grupo o «Farmear por mi cuenta», una vez para todo lo que caza el grupo.
+            ComoCazaVista(true, "Ahora, en Bosque de Payon, cada uno en su zona: Bruma, Vesper (≈ 1.240 monstruos por hora entre todos; juntos, ≈ 890).",
+                roidle.nucleo.ComoCazaElGrupo.texto(roidle.nucleo.ComoCazaElGrupo.Comparacion(roidle.nucleo.ComoCazaElGrupo.Forma("abyss_01", 3_420_000.0, 410.0),
+                    roidle.nucleo.ComoCazaElGrupo.Forma("pay_fild02", 1_610_000.0, 1_240.0, setOf("Bruma", "Vesper")))) { if (it == "abyss_01") "Lago del Abismo (F1)" else "Bosque de Payon" },
+                roidle.app.LoQueHaceLaApp.EXPLICA_COMO_CAZA)),
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, "Cuenta ${k + 1} · " + p.claseNombre, p.icono, true) },
             listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
             version = "1.204",

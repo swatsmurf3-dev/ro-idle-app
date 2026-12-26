@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
 import kotlin.math.roundToInt
+import roidle.app.ui.ComoCazaVista
 import roidle.app.ui.NuevoPersonajeVista
 import roidle.app.ui.CredencialVista
 import roidle.app.ui.EstadoCreacion
@@ -1652,23 +1653,32 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("monedas", "Usar las Monedas de MVP", Preferencias.usarMonedas(act), LoQueHaceLaApp.EXPLICA_MONEDAS),
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
         // v1.275: la Historia, el Prólogo, los contratos del tablero y las misiones de habilidad que el piloto puede hacer, sin elegirlas.
-        // v1.371: lo que el piloto caza con el grupo (lo suyo, lo de cada uno y sus cursos del Eden), en grupo o cada uno en su zona. Se elige
-        // también apagado: vale igual para las misiones que pones tú.
-        ParteAutomatica("misiones", "Hacer las misiones solas", Preferencias.misionesSolas(act), LoQueHaceLaApp.EXPLICA_MISIONES,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.misionesEnZonas(act)) 1 else 0, "Cómo las caza el grupo")),
-            opcionesApagado = true),
+        // Cómo van las misiones, el pase, las cartas y el equipo (en grupo o cada uno en su zona), una vez para todo: [comoCaza] (v1.375).
+        ParteAutomatica("misiones", "Hacer las misiones solas", Preferencias.misionesSolas(act), LoQueHaceLaApp.EXPLICA_MISIONES),
         // v1.274: ya no solo en grupo (quien juega por su cuenta hace el suyo).
-        // v1.371: en grupo (lo de siempre, v1.162) o cada uno en su zona: la baja de uno le cuenta a todos los que están en el mismo mapa y canal.
-        ParteAutomatica("pase", "Misiones del Pase de Batalla", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.paseEnZonas(act)) 1 else 0, "Cómo van"))),
+        ParteAutomatica("pase", "Misiones del Pase de Batalla", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
-        // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), sin límite
-        // de tiempo (v1.352: antes, un tope por día); «Todo automático» no lo enciende.
+        // Sin límite de tiempo (v1.352: antes, un tope por día); «Todo automático» no lo enciende.
         ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
-            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.farmeoSolo(act)) 1 else 0, "Cómo van")),
-            enTodo = false, detalle = detalleFarmeo(), opcionesApagado = true),
+            enTodo = false, detalle = detalleFarmeo()),
     ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida) + apagadoEnFichas(it.clave, it.encendida)) },
-        Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot())
+        Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot(), comoCaza())
+
+    /**
+     * «Cómo caza el grupo» (v1.375; Angel, 26-dic: «un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta»): el grupo que lleva
+     * el autopiloto. Null si ninguno de tus grupos se arma: una cuenta sola no tiene qué elegir.
+     */
+    private fun comoCaza(): ComoCazaVista? {
+        if (!Preferencias.grupo(act).activo) return null
+        val si = Preferencias.porSuCuenta(act)
+        // Con más de un grupo armado, de cuál se habla: los otros los lleva su líder y van juntos.
+        val (r, cuentas) = repartoAhora()
+        val cual = r.armados(cuentas).takeIf { it.size > 1 }?.first()?.let { n ->
+            " Vale para el grupo que lleva el autopiloto (${r.grupo(n).nombre.ifBlank { "Grupo $n" }}); tus otros grupos van juntos." }.orEmpty()
+        return ComoCazaVista(si, FarmeoDeEquipo.comoCazan.takeIf { si && Registro.activo && it.isNotBlank() }?.let { "Ahora, $it." }.orEmpty(),
+            Autopiloto.formasDeCazar?.takeIf { Registro.activo }?.let { f -> roidle.nucleo.ComoCazaElGrupo.texto(f) { nombreMapa(it) ?: it } }.orEmpty(),
+            LoQueHaceLaApp.EXPLICA_COMO_CAZA + cual)
+    }
 
     /**
      * Debajo del título de cada interruptor (v1.258): lo último que hizo, cuándo y quién («Hace 12 min · Bruma: Voy a la Kafra de
@@ -1856,8 +1866,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * Las opciones de «Farmear el equipo» (v1.223) y de «Misiones del Pase de Batalla» (v1.371): en grupo o cada uno en su zona; y las de «Comprar y refinar equipo»
-     * (v1.230): solo la build, o también lo de fuera de la build que rinde claramente más. Se aplican ya.
+     * Las opciones de «Comprar y refinar equipo» (v1.230): solo la build, o también lo de fuera de la build que rinde claramente más; y el refino
+     * arriesgado (v1.233). Se aplican ya.
      */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
         if (clave == "equipo" && fila == 1) {
@@ -1880,35 +1890,22 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                     "Edén, además, mientras ahí no lleve nada de la build (el arma del Edén, si rinde más). Lo que lleva puesto se queda hasta tener " +
                     "algo de la build que rinda igual o más."
         }
-        // Las misiones que caza el grupo (v1.371): en grupo o cada uno en su zona.
-        if (clave == "misiones" && fila == 0) {
-            Preferencias.guardarMisionesEnZonas(act, opcion == 1)
-            Caza.pilotear()
-            refrescarYa()
-            return if (opcion == 1) "Cada uno en su zona: en el mapa de la misión, el que aguanta solo ahí caza su propia zona con «Farmear por mi " +
-                "cuenta». Lo que se mata en el mismo mapa cuenta para las misiones de todos (y para sus cursos del Eden), así que separados matan " +
-                "más. Solo se separan si entre todos matan al menos un 20 % más que juntos; el líder no se separa y el que solo apoya va con él."
-                else "En grupo: van todos juntos a cazar lo de cada misión."
-        }
-        // El pase (v1.371): en grupo o cada uno en su zona.
-        if (clave == "pase" && fila == 0) {
-            Preferencias.guardarPaseEnZonas(act, opcion == 1)
-            Caza.aplicarPaseYa()
-            refrescarYa()
-            return if (opcion == 1) "Cada uno en su zona: en el mapa de la misión, el que aguanta solo ahí caza su propia zona con «Farmear por mi " +
-                "cuenta». En el Pase de Batalla la baja de uno le cuenta a todos los del grupo que están en el mismo mapa y canal, así que separados " +
-                "matan más. Solo se separan si entre todos matan al menos un 20 % más que juntos; el líder no se separa y el que solo apoya va con él."
-                else "En grupo: van todos juntos a cazar el monstruo de la misión."
-        }
-        if (clave != "farmeo" || fila != 0) return null
-        Preferencias.guardarFarmeoSolo(act, opcion == 1)
-        Caza.aplicarEquipoYa()
+        return null
+    }
+
+    /**
+     * «Cómo caza el grupo» (v1.375): en grupo o «Farmear por mi cuenta», para todo lo que caza. Se aplica ya: lo de ahora (el mapa que elige el
+     * autopiloto, una pieza, una carta, el pase, una misión) se calcula otra vez.
+     */
+    override fun comoCazaElGrupo(opcion: Int): String? {
+        val si = opcion == 1
+        if (si == Preferencias.porSuCuenta(act)) return if (si) "El grupo ya caza con «Farmear por mi cuenta»." else "El grupo ya caza en grupo."
+        Preferencias.guardarPorSuCuenta(act, si)
+        Caza.aplicarComoCazanYa()
         refrescarYa()
-        return if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmear por " +
-            "mi cuenta» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Con la Bolsa común cazan " +
-            "su zona todos los que aguantan solos y recogen solo los que buscan una pieza: lo que mata cualquiera les toca a ellos. Donde nadie " +
-            "aguanta solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas. Con la Bolsa común recogen solo los que buscan " +
-            "una pieza ahí: lo que mata cualquiera del grupo les toca a ellos."
+        return if (si) "Farmear por mi cuenta, en todo lo que caza el grupo: en el mismo mapa, el que aguanta solo caza su zona. Matan más y caen más " +
+            "objetos, pero dan menos EXP. Quien lleva el grupo no se separa y el que solo apoya va con él; donde nadie aguanta solo, van juntos."
+            else "En grupo: van todos juntos, con quien lleva el grupo, en todo lo que cazan."
     }
 
     override fun modoAutopiloto(modo: Int): String? {

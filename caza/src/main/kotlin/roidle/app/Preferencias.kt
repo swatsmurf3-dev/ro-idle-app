@@ -138,18 +138,21 @@ object Preferencias {
     fun paseActivo(c: Almacenes): Boolean = p(c).getBoolean("pase_activo", true)
     fun guardarPaseActivo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
     /**
-     * Las misiones del pase con cada uno en su zona (v1.371, [roidle.nucleo.PilotoDelPase.enZonas]); por omisión no: en la v1.162 Angel pidió que el
-     * pase fuera siempre en grupo (los ensayos que los separaban solo lo hacían más lento).
+     * Cómo caza el grupo (v1.375; Angel, 26-dic: «un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta», «me refiero
+     * a cuando automáticamente van cambiando de mapa que el bot calcula»): en grupo (todos con quien lo lleva, «Seguir o líder») o «Farmear por
+     * mi cuenta» (en el mapa del grupo, el que aguanta solo ahí caza su zona con «Farmar por conta própria»). Vale para todo lo que caza el
+     * grupo: la caza de siempre por la EXP y el zeny en el mapa que elige el autopiloto, las piezas de «Farmear el equipo», las cartas, el
+     * Pase de Batalla y las misiones.
+     *
+     * Hasta la v1.373 eran tres opciones, una en cada interruptor («Farmear el equipo», v1.223: `farmeo_solo`; el pase y las misiones,
+     * v1.371: `pase_en_zonas`, `misiones_en_zonas`), y la caza de siempre y las cartas iban siempre en grupo. Quien tenía alguna de las tres en
+     * «Cada uno en su zona» sigue con «Farmear por mi cuenta»; los demás, en grupo.
      */
-    fun paseEnZonas(c: Almacenes): Boolean = p(c).getBoolean("pase_en_zonas", false)
-    fun guardarPaseEnZonas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_en_zonas", si).apply() }
-    /**
-     * Las misiones que caza el grupo (las del piloto: las de quien lo lleva, las de cada uno y sus cursos del Eden) con cada uno en su zona
-     * (v1.371; Angel, 26-dic: «Aplica la misma regla para misiones en grupo y para cuando uno tenga que hacer sus misiones del eden»). Por
-     * omisión no, como el pase: se elige en «Hacer las misiones solas».
-     */
-    fun misionesEnZonas(c: Almacenes): Boolean = p(c).getBoolean("misiones_en_zonas", false)
-    fun guardarMisionesEnZonas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("misiones_en_zonas", si).apply() }
+    fun porSuCuenta(c: Almacenes): Boolean = p(c).let { x ->
+        if (x.contains("por_su_cuenta")) x.getBoolean("por_su_cuenta", false)
+        else x.getBoolean("farmeo_solo", false) || x.getBoolean("pase_en_zonas", false) || x.getBoolean("misiones_en_zonas", false)
+    }.also { porSuCuentaCache = it }
+    fun guardarPorSuCuenta(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("por_su_cuenta", si).apply(); porSuCuentaCache = si }
     /**
      * Lo medido dice que el juego no salta el turno de la Bolsa común de quien tiene la recogida apagada (v1.372, [roidle.nucleo.RecogidaDirigida.Vigia]):
      * las piezas se cuentan entre todos. La recogida se apaga igual. (Lo que guardó la v1.371, «recogida_no_dirige», ya no se lee: con eso
@@ -159,7 +162,8 @@ object Preferencias {
     fun guardarTurnoNoSalta(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("turno_no_salta", si).apply() }
     /**
      * Lo que ya se midió de cada forma de quitarle la recogida a quien no le toca (v1.373, [roidle.nucleo.RecogidaDirigida.aTexto]). Lo que
-     * guardó la v1.372 («el juego no salta el turno de quien la tiene apagada») vale para la primera: no se mide de cero.
+     * guardó la v1.372 («el juego no salta el turno de quien la tiene apagada») vale para la primera: no se mide de cero. Desde la v1.375 la
+     * app no lo lee al arrancar: vale lo medido en el juego ([roidle.nucleo.RecogidaDirigida.MEDIDO]) y no se vuelve a probar.
      */
     fun formasDeRecogida(c: Almacenes): String = p(c).getString("formas_de_recogida", null) ?: if (turnoNoSalta(c)) "APAGADA=NO_CAMBIA" else ""
     fun guardarFormasDeRecogida(c: Almacenes, texto: String) { p(c).edit().putString("formas_de_recogida", texto).apply() }
@@ -194,9 +198,6 @@ object Preferencias {
     /** Las piezas que ya le cayeron a uno y a otro no (v1.353, [roidle.nucleo.PiezasEmpezadas]): siguen al reiniciar la app. */
     fun piezasEmpezadas(c: Almacenes): String? = p(c).getString("farmeo_empezadas", null)
     fun guardarPiezasEmpezadas(c: Almacenes, t: String) { p(c).edit().putString("farmeo_empezadas", t).apply() }
-    /** Cada uno en su zona («Farmar por conta própria») en vez de todos juntos. */
-    fun farmeoSolo(c: Almacenes): Boolean = p(c).getBoolean("farmeo_solo", false)
-    fun guardarFarmeoSolo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmeo_solo", si).apply() }
     /**
      * El mapa que fijaste a la principal (v1.274), con su nombre y el objeto que buscaba ahí («Cazar aquí»; null = solo fijado): al volver a
      * abrir la app con la misma principal, sigue fijado. Null = ninguno.
@@ -620,6 +621,8 @@ object Preferencias {
     @Volatile var expRepartidaCache = true
     /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). */
     @Volatile var botinComunCache = true
+    /** Lo último leído de [porSuCuenta] (v1.375), para el autopiloto. */
+    @Volatile var porSuCuentaCache = false
 
     fun guardarGrupo(c: Almacenes, g: Grupo) {
         p(c).edit().putBoolean("g_activo", g.activo).putString("g_lider", g.lider).putString("g_otros", g.otros).putBoolean("g_exp", g.expRepartida).putBoolean("g_botin", g.botinComun).putInt("g_diferencia", g.diferenciaEntrada ?: 0)

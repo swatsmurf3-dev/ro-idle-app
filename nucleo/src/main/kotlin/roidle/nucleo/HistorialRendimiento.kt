@@ -92,6 +92,12 @@ class HistorialRendimiento {
     companion object {
         /** El nombre de las muestras del grupo cazando junto (la suma de todos). */
         const val GRUPO = "Grupo"
+        /**
+         * El perfil del grupo ([perfil]) con [enSuZona] cazando cada uno su zona del mapa («Farmear por mi cuenta», v1.375): separados matan más que
+         * juntos en el mismo mapa, y lo medido de una forma no corrige el cálculo de la otra. Sin nadie, el mismo.
+         */
+        fun conZonas(perfil: String, enSuZona: Collection<String>): String =
+            enSuZona.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().sorted().let { l -> if (l.isEmpty()) perfil else perfil + "|zonas:" + l.joinToString(",") }
         private fun normalizarMapa(mapa:String) = mapa.substringBefore('@').removeSuffix(".gat")
         fun perfil(nombre:String,nivel:Long?,build:String?,atr:Atributos?,cfg:JSONObject?,skills:List<SkillDelBot>,eq:List<EnMochila>):String {
             val h=skills.filter{it.nivel>0}.sortedBy{it.id}.joinToString(","){"${it.id}:${it.nivel}"}

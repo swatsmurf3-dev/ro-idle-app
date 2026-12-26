@@ -69,12 +69,16 @@ class PlanDeFarmeoTest {
         assertTrue(s.ignorar.none { mob -> piezas.any { PlanDeFarmeo.chance(mob, it, d) > 0 } })
         assertTrue(enMapa.filter { it !in s.ignorar }.all { mob -> piezas.any { PlanDeFarmeo.chance(mob, it, d) > 0 } })
         assertTrue(PlanDeFarmeo.chance(s.objetivo, 2402, d) > 0 || PlanDeFarmeo.chance(s.objetivo, 2217, d) > 0 || PlanDeFarmeo.chance(s.objetivo, 2326, d) > 0)
-        // En bolsa común cada pieza le toca a uno de los tres por turnos; para quien lo recoge, al Sacerdote (no mata) nada.
+        // En bolsa común cada pieza le toca a uno de los tres por turnos: 1/3 a cada uno, pegue lo que pegue (v1.375: recogen todos). Con «Quien
+        // recoge, gana» es de quien más daño le hizo al monstruo (v1.371): entre los dos que pegan se la llevan toda, más el que más pega, y el
+        // Sacerdote (no mata), nada.
         val q = PlanDeFarmeo.juntos(s.mapa, l, l.associate { it.nombre to PlanDeFarmeo.piezas(it, d) }, grupo(l), false, d, null, true, 1.0)!!
         assertTrue(q.aportes.none { it.pieza.quien == "SarenixX" })
-        val porHoraComun = s.aportes.filter { it.pieza.quien == "KnightSkuner" }.sumOf { it.porHora }
-        val porHoraPropia = q.aportes.filter { it.pieza.quien == "KnightSkuner" }.sumOf { it.porHora }
-        assertEquals(porHoraComun * 3 / 2, porHoraPropia, 1e-9) // 1/3 contra 1/2 (dos que pegan)
+        fun porHora(x: PlanDeFarmeo.Salida, quien: String) = x.aportes.filter { it.pieza.quien == quien }.sumOf { it.porHora }
+        assertTrue(porHora(s, "KnightSkuner") > 0, "Los dos que pegan buscan algo en ${s.mapa}")
+        assertEquals(porHora(s, "KnightSkuner"), porHora(s, "Redingo"), 1e-9)
+        assertEquals((porHora(s, "KnightSkuner") + porHora(s, "Redingo")) * 3 / 2, porHora(q, "KnightSkuner") + porHora(q, "Redingo"), 1e-9)
+        assertTrue(porHora(q, "KnightSkuner") > porHora(q, "Redingo"))
     }
 
     @Test

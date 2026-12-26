@@ -29,7 +29,9 @@ class FormasDeQuitarLaRecogidaV373Test {
     private val min = 60_000L
     private val MAPA = "alde_dun02"
 
-    @Before @After fun deCero() { rd.sabido = emptyMap() }
+    /** Como si no se hubiera medido nada: desde la v1.375 vale lo medido en el juego ([RecogidaDirigida.MEDIDO]) y no se prueba más. */
+    @Before fun deCero() { rd.sabido = emptyMap() }
+    @After fun loMedido() { rd.sabido = RecogidaDirigida.MEDIDO }
 
     // ── Qué forma se usa ──
 
@@ -46,20 +48,20 @@ class FormasDeQuitarLaRecogidaV373Test {
         // El filtro con la recogida apagada tampoco: se prueba con la recogida encendida.
         rd.sabido = mapOf(A to NO_CAMBIA, AF to NO_CAMBIA)
         assertEquals(F, rd.forma(conPartida = true)); assertEquals(A, rd.forma(conPartida = false))
-        // Ninguna cambia nada: queda apagada, que es lo que Angel pidió ver, y las piezas se cuentan entre todos.
+        // Ninguna cambia nada: recogen todos (v1.375; en la v1.373 quedaba apagada) y las piezas se cuentan entre todos.
         rd.sabido = mapOf(A to NO_CAMBIA, AF to NO_CAMBIA, F to NO_CAMBIA)
-        assertEquals(A, rd.forma(conPartida = true)); assertFalse(rd.vaAQuienRecoge()); assertTrue(rd.porProbar().isEmpty())
+        assertNull(rd.forma(conPartida = true)); assertFalse(rd.vaAQuienRecoge()); assertTrue(rd.porProbar().isEmpty()); assertFalse(rd.dirige())
     }
 
     @Test fun `la que pasa se queda, y la que pierde lo suyo no se usa`() {
         rd.sabido = mapOf(A to NO_CAMBIA, AF to PASA)
         assertEquals(AF, rd.forma(conPartida = false)); assertEquals(AF, rd.forma(conPartida = true))
         assertTrue(rd.vaAQuienRecoge()); assertTrue(rd.porProbar().isEmpty())
-        // Con el filtro y la recogida apagada lo suyo no le llega a nadie: se prueba la que sigue, y si tampoco, apagada sola.
+        // Con el filtro y la recogida apagada lo suyo no le llega a nadie: se prueba la que sigue, y si tampoco, ninguna (v1.375): recogen todos.
         rd.sabido = mapOf(A to NO_CAMBIA, AF to SE_PIERDE)
         assertEquals(F, rd.forma(conPartida = true)); assertEquals(A, rd.forma(conPartida = false))
         rd.sabido = mapOf(A to NO_CAMBIA, AF to SE_PIERDE, F to SE_PIERDE)
-        assertEquals(A, rd.forma(conPartida = true)); assertFalse(rd.vaAQuienRecoge())
+        assertNull(rd.forma(conPartida = true)); assertFalse(rd.vaAQuienRecoge())
         // Si hasta apagarla perdiera lo suyo, ninguna: recogen todos.
         rd.sabido = mapOf(A to SE_PIERDE, AF to SE_PIERDE, F to SE_PIERDE)
         assertNull(rd.forma(conPartida = true))

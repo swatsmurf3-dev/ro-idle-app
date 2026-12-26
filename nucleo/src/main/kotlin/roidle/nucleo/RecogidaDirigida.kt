@@ -19,6 +19,11 @@ package roidle.nucleo
  * «en el mismo bot hay un filtro para que ignore los ítems»). Desde la v1.373 se prueban, una tras otra, las [Forma]s de quitarle a uno lo que
  * sueltan los monstruos, y de cada una se mide además si lo suyo le pasa a quien recoge o no le llega a nadie ([Resultado], contra lo que le
  * llegaba antes a quien recoge: [Partida]). Lo que se pierde se deshace solo.
+ *
+ * Con la v1.373 quedaron medidas las tres ([MEDIDO]) y ninguna le pasa a uno lo que le toca a otro (Angel, 26-dic: «Al parecer no funcionó…
+ * déjalo así normal»). Desde la v1.375 eso es lo que se da por sabido: la recogida no se dirige ([dirige]), recogen todos, a nadie se le apaga
+ * ni se le pone nada en sus «Objetos ignorados» y las piezas se cuentan repartidas entre todos. Lo de medir queda para volver a probarlo si el
+ * juego cambia (con [sabido] vacío).
  */
 object RecogidaDirigida {
     /** Lo que se espera desde que la recogida quedó como está (o desde que llegó al mapa) antes de contar: lo que ya venía en camino no cuenta. */
@@ -57,20 +62,39 @@ object RecogidaDirigida {
     /** Lo que se midió con una [Forma] (v1.373): lo de los demás le pasa a quien recoge, no le llega a nadie, o les sigue llegando igual. */
     enum class Resultado { PASA, SE_PIERDE, NO_CAMBIA }
 
-    /** Lo que ya se midió de cada forma. Lo carga y lo guarda la app. */
-    @Volatile var sabido: Map<Forma, Resultado> = emptyMap()
+    /**
+     * Lo medido en el juego con la v1.373 (el grupo de Angel, 26-dic-2026, en el Sótano de la Torre del Reloj): con la recogida apagada les
+     * sigue llegando igual (28 objetos por cada 100 monstruos a quien recogía; 30, 37 y 44 a los tres que la tenían apagada); y con lo que
+     * sueltan los monstruos en sus «Objetos ignorados», apagada o encendida, a ellos no les llega nada pero a quien recoge tampoco le llega
+     * más (34 y 40 por cada 100; antes, 31): lo que les tocaba no le llega a nadie. Ninguna opción del Bot le pasa a uno lo de otro.
+     */
+    val MEDIDO: Map<Forma, Resultado> = mapOf(Forma.APAGADA to Resultado.NO_CAMBIA, Forma.APAGADA_Y_FILTRO to Resultado.SE_PIERDE, Forma.FILTRO to Resultado.SE_PIERDE)
+
+    /**
+     * Lo que se sabe de cada forma. Desde la v1.375, lo medido en el juego ([MEDIDO]): no se vuelve a probar. Vacío = nada medido: se prueban
+     * una tras otra, como en la v1.373.
+     */
+    @Volatile var sabido: Map<Forma, Resultado> = MEDIDO
 
     /**
      * La forma que se usa ahora con quien no recoge (v1.373): la primera que se vio pasar; si ninguna, la primera sin probar (las que siguen a
-     * la primera, solo con un punto de partida con qué compararlas: [conPartida]); y si ya se probaron todas, la recogida apagada, que no cambia
-     * nada. Null = ninguna: recogen todos (apagarla perdía lo suyo).
+     * la primera, solo con un punto de partida con qué compararlas: [conPartida]; mientras se mide, la recogida apagada, que no cambia nada).
+     * Null = ninguna: recogen todos. Desde la v1.375, también con todas probadas y ninguna que pase: hasta la v1.373 quedaba la recogida
+     * apagada, que no cambiaba a quién le llegaba.
      */
     fun forma(conPartida: Boolean): Forma? {
         val s = sabido
         Forma.values().firstOrNull { s[it] == Resultado.PASA }?.let { return it }
-        Forma.values().firstOrNull { it !in s }?.let { if (it == Forma.APAGADA || conPartida) return it }
+        val falta = Forma.values().firstOrNull { it !in s } ?: return null
+        if (falta == Forma.APAGADA || conPartida) return falta
         return Forma.APAGADA.takeIf { s[it] != Resultado.SE_PIERDE }
     }
+
+    /**
+     * Si la recogida se dirige (v1.375): hay una forma que se vio pasar o queda alguna por probar. Con [MEDIDO], no: recogen todos, como
+     * siempre, y nadie queda como «el que recoge» ([PlanDeFarmeo.recogenDe]).
+     */
+    fun dirige(): Boolean = sabido.let { s -> s.values.any { it == Resultado.PASA } || Forma.values().any { it !in s } }
 
     /** ¿Lo del grupo va solo a quien recoge? Con una forma que se vio pasar; y antes de medir nada, como dijo el asistente del juego. */
     fun vaAQuienRecoge(): Boolean = sabido.let { s -> s.isEmpty() || s.values.any { it == Resultado.PASA } }

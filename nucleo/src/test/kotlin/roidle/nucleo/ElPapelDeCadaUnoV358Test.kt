@@ -114,12 +114,13 @@ class ElPapelDeCadaUnoV358Test {
         // con «Farmear el equipo» encendido la busca igual, y dice cada cuánto cae.
         val lenta = assertNotNull(elegir(botin = 1.0, comun = true).objetivo)
         assertEquals(listOf(DACTILERA), lenta.piezas.map { it.pieza.itemId })
-        // Con la bolsa común recoge solo GrinSluner (v1.371) y le toca todo lo que mata el grupo: una cada 5.9 h (antes, 1 de cada 2: 11.8 h).
-        assertTrue(lenta.rinde < 0.2 && lenta.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 5.9 h)") &&
-            lenta.texto.endsWith(" · recoge solo GrinSluner (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)"), lenta.texto)
-        assertEquals(setOf("GrinSluner"), lenta.recogen)
-        val entreTodos = sinQueSalteElTurno { assertNotNull(elegir(botin = 1.0, comun = true).objetivo) }
-        assertTrue(entreTodos.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 1"), entreTodos.texto)
+        // Con la bolsa común recogen todos (v1.375, medido en el juego) y le toca 1 de cada 2: una cada 11.8 h. De la v1.371 a la v1.373 se contaba
+        // una cada 5.9 h, como si lo que mata el grupo le llegara solo a él.
+        assertTrue(lenta.rinde < 0.1 && lenta.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 11.8 h)") && "recoge" !in lenta.texto, lenta.texto)
+        assertTrue(lenta.recogen.isEmpty())
+        val dirigida = dirigiendoLaRecogida { assertNotNull(elegir(botin = 1.0, comun = true).objetivo) }
+        assertEquals(setOf("GrinSluner"), dirigida.recogen)
+        assertEquals(lenta.rinde * 2, dirigida.rinde, 1e-9)
         // Lo de antes: al Cazador no le faltaba nada, y el grupo no salía (lo de MordeSlime no lo aguantan los dos).
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
         val antes = elegir(botin = 2.0, comun = false)

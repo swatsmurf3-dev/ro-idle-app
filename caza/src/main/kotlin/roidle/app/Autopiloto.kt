@@ -171,8 +171,9 @@ object Autopiloto {
     }
 
     /** Tu grupo conectado para cazar junto (tú primero, con el tanque marcado); null si no hay acompañantes en el grupo. */
-    fun miembrosDelGrupo(yo: roidle.nucleo.Luchador): List<roidle.nucleo.CazaEnGrupo.Miembro>? {
-        val comps = perfilesAcompanantes(Registro.datos)
+    fun miembrosDelGrupo(yo: roidle.nucleo.Luchador): List<roidle.nucleo.CazaEnGrupo.Miembro>? = miembrosCon(yo, perfilesAcompanantes(Registro.datos))
+
+    private fun miembrosCon(yo: roidle.nucleo.Luchador, comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>): List<roidle.nucleo.CazaEnGrupo.Miembro>? {
         if (comps.isEmpty()) return null
         val pp = perfilPrincipal(yo)
         val asign = roles.ifEmpty { roidle.nucleo.DecisorDeRoles.asignar(listOf(pp) + comps.map { it.second }) }
@@ -234,9 +235,12 @@ object Autopiloto {
         return roidle.nucleo.PapelParaElEquipo.enGrupo(a.quien(), asign, sinNumeros.count { !it.soloApoyo } + suyas.fuera)
     }
 
-    /** El papel de [quien] en el grupo de la principal, con el de cada uno en la última vuelta ([roles]); sin grupo, o farmeando su zona, caza solo. */
+    /**
+     * El papel de [quien] en el grupo de la principal, con el de cada uno en la última vuelta ([roles]); sin grupo, o si suele cazar su zona
+     * ([FarmeoDeEquipo.seValoraSolo]), caza solo.
+     */
     private fun papelEnElGrupo(quien: String): roidle.nucleo.PapelParaElEquipo =
-        if (!enGrupoConMas() || FarmeoDeEquipo.cazaSolo(quien)) roidle.nucleo.PapelParaElEquipo.SOLO else roidle.nucleo.PapelParaElEquipo.enGrupo(quien, roles)
+        if (!enGrupoConMas() || FarmeoDeEquipo.seValoraSolo(quien)) roidle.nucleo.PapelParaElEquipo.SOLO else roidle.nucleo.PapelParaElEquipo.enGrupo(quien, roles)
 
     /**
      * [papelEnElGrupo] de [a] si va con la principal; null si lleva o sigue otro de tus grupos, caza aparte o no está en su grupo del juego. Vale
@@ -256,17 +260,25 @@ object Autopiloto {
      * cada uno, lo que necesita [roidle.nucleo.PlanDeFarmeo]: su build, su mochila, sus pociones, lo que ignora su bot, si ofrece «Farmar» y
      * su zeny y el peso que le queda para pociones (v1.248: contra un mini jefe, el que más pociones toma tiene que poder pagarlas y cargar las de
      * cada viaje). Para cazar solo, sin los buffs de los demás (no le llegan lejos del grupo). La principal, el líder, primero.
+     *
+     * [presentes] en false (v1.375, la caza de siempre con cada uno en su zona): también los que cazan con el grupo y ahora no están a su lado (en
+     * la tienda, llegando al mapa nuevo), como al elegir el mapa.
      */
-    fun grupoParaFarmear(yo: roidle.nucleo.Luchador): Pair<List<roidle.nucleo.CazaEnGrupo.Miembro>, List<roidle.nucleo.PlanDeFarmeo.Integrante>>? {
+    fun grupoParaFarmear(yo: roidle.nucleo.Luchador, presentes: Boolean = true): Pair<List<roidle.nucleo.CazaEnGrupo.Miembro>, List<roidle.nucleo.PlanDeFarmeo.Integrante>>? {
+        val comps = perfilesAcompanantes(Registro.datos, confirmados = presentes)
+        val grupo = miembrosCon(yo, comps) ?: return null
+        return grupo to integrantesDe(grupo, yo, comps)
+    }
+
+    /** Lo que necesita [roidle.nucleo.PlanDeFarmeo] de cada uno de [grupo], los de [comps] y la principal, primero ([grupoParaFarmear]). */
+    private fun integrantesDe(grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>, yo: roidle.nucleo.Luchador,
+                              comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>): List<roidle.nucleo.PlanDeFarmeo.Integrante> {
         val d = Registro.datos
-        val comps = perfilesAcompanantes(d)
-        if (comps.isEmpty()) return null
-        val grupo = miembrosDelGrupo(yo) ?: return null
         val principal = grupo.first()
         // La clase que cada uno tiene de verdad (v1.346), para lo que se farmea: lo que es solo para trascendidas, solo para ellas.
         val claseP = roidle.nucleo.DirectorDeEquipo.claseDe(Registro.clase)
         fun evitados(c: org.json.JSONObject?) = c?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() }.orEmpty()
-        val lista = listOf(roidle.nucleo.PlanDeFarmeo.Integrante(principal.nombre, yo, claseP, build, Registro.mochila, lider = true,
+        return listOf(roidle.nucleo.PlanDeFarmeo.Integrante(principal.nombre, yo, claseP, build, Registro.mochila, lider = true,
             apoyo = !principal.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(claseP), tanque = principal.tanque,
             habilidades = Registro.habilidades().orEmpty(), spMax = Registro.spMax(), pocion = Registro.pocion(), evitar = evitados(Registro.config),
             fueraDeLaBuild = fueraDeLaBuild, zeny = Registro.parametro("Zeny"),
@@ -286,7 +298,6 @@ object Autopiloto {
                         { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) },
                     buscaPiezas = buscaSusPiezas(pa.nombre))
             }
-        return grupo to lista
     }
 
     /**
@@ -707,6 +718,33 @@ object Autopiloto {
     val otrosGruposAqui = java.util.concurrent.ConcurrentHashMap<Int, Pair<roidle.nucleo.CazaEnGrupo.Resultado, Long>>()
 
     /**
+     * Lo que rendiría el grupo de cada forma en su mejor mapa (v1.375; [roidle.nucleo.ComoCazaElGrupo]), para elegir entre «En grupo» y «Farmear por
+     * mi cuenta». Con «Farmear por mi cuenta», en cada vuelta; con «En grupo», cada [COMPARAR_CADA_MS]. Null sin grupo o sin calcular.
+     */
+    @Volatile var formasDeCazar: roidle.nucleo.ComoCazaElGrupo.Comparacion? = null
+    @Volatile private var formasEn = 0L
+    private const val COMPARAR_CADA_MS = 30 * 60_000L
+
+    /** Cambiaste cómo caza el grupo (v1.375): el mapa se elige otra vez ya, sin esperar lo que le falte a este (también si fuiste tú a él). */
+    fun cambioComoCazan() { ultimoCambioDeMapa = 0L; cambioAMano = false; explorandoDesde = 0L; formasEn = 0L }
+
+    /**
+     * Los mapas de [juntos] (lo que rinde el grupo junto en cada uno) donde alguien aguanta cazando su zona (v1.375, «Farmear por mi cuenta»;
+     * [roidle.nucleo.PilotoDelPase.repartir], la misma cuenta con que después se separan ahí: [Caza]), con lo que rinde el grupo así.
+     */
+    private fun enSuZona(juntos: List<roidle.nucleo.CazaEnGrupo.Resultado>, grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>,
+                         integrantes: List<roidle.nucleo.PlanDeFarmeo.Integrante>, evitar: Set<Int>, cal: Double): Map<String, roidle.nucleo.PilotoDelPase.Zonas> {
+        val ahora = System.currentTimeMillis()
+        val ignorar = evitar.sorted()
+        val ahi = FarmeoDeEquipo.zonasDelPase?.takeIf { it.de == FarmeoDeEquipo.CAZA }?.mapa
+        val r = LinkedHashMap<String, roidle.nucleo.PilotoDelPase.Zonas>()
+        for (g in juntos) roidle.nucleo.PilotoDelPase.repartir(null, roidle.nucleo.PilotoDelPase.Mapa(g.mapa, g.abatesHora, ignorar, g.riesgo), integrantes, grupo,
+            Registro.datos, Registro.catalogo, Preferencias.expRepartidaCache, cal, yaSeparados = g.mapa == ahi, sinZona = FarmeoDeEquipo.sinZonaEn(g.mapa, ahora))
+            .zonas?.let { r[g.mapa] = it }
+        return r
+    }
+
+    /**
      * Quién tiene un bono de EXP puesto que todavía suma, o un objeto de EXP para usar (v1.264, [roidle.nucleo.BonoDeExp.quiereMasExp]): la
      * principal o uno de [comps] (los que cazan con el grupo). En palabras («bonos de EXP de Ana»), o null si nadie.
      */
@@ -940,10 +978,10 @@ object Autopiloto {
     @Volatile private var firmaDecision: String? = null
     // Lo que hace viejo un cálculo: el mapa, tu perfil (nivel, atributos, equipo, papel y ataques), quiénes están en el
     // grupo (por nombre: no el perfil de cada uno, que cambia con cada viaje o reconexión y dejaba el cálculo siempre viejo),
-    // la conexión y quién decide el mapa (piloto, pase, otro líder).
+    // la conexión, quién decide el mapa (piloto, pase, otro líder) y cómo caza el grupo (en grupo o «Farmear por mi cuenta», v1.375).
     private fun contextoDecision(): String = listOf(Registro.mapaActual,Registro.perfilHistorial(),
         Registro.grupo?.takeIf { it.enGrupo }?.miembros?.filter { it.online }?.map { it.nombre.lowercase() }?.sorted()?.joinToString(","),
-        Registro.paso, Registro.piloto.activo, Registro.paseObjetivo?.toString(), Registro.grupoMiembro).joinToString("|")
+        Registro.paso, Registro.piloto.activo, Registro.paseObjetivo?.toString(), Registro.grupoMiembro, Preferencias.porSuCuentaCache).joinToString("|")
     fun decisionVigente(): Boolean = firmaDecision != null && firmaDecision == contextoDecision()
 
     /** Se pidió calcular mientras ya se calculaba (p. ej. al subir de nivel): al terminar se vuelve a calcular con lo nuevo. */
@@ -1278,6 +1316,10 @@ object Autopiloto {
         // arriesgados).
         grupoAqui = miembrosGrupo?.takeIf { mapa.isNotBlank() }?.let {
             roidle.nucleo.CazaEnGrupo.rendimiento(roidle.nucleo.Lugar.base(mapa), it, d, cat, Preferencias.expRepartidaCache, cal, evitar)
+        }?.let { g ->
+            // Cada uno en su zona ahora (v1.375): lo que les toca así.
+            FarmeoDeEquipo.zonasDelPase?.takeIf { it.mapa == g.mapa && FarmeoDeEquipo.paseEnElMapa && FarmeoDeEquipo.salida == null && it.zonas.expHora.isNotEmpty() }?.zonas
+                ?.let { z -> g.copy(expHora = z.expHora, abatesHora = z.abatesHora, zenyHoraGrupo = z.zenyHora) } ?: g
         }
         grupoAquiEn = System.currentTimeMillis()
         // Los objetos de EXP (v1.264, [roidle.nucleo.BonoDeExp]): si alguien del grupo tiene un bono de EXP puesto que todavía suma o un objeto
@@ -1293,6 +1335,8 @@ object Autopiloto {
                 a.esApoyoPuro() || roles[pa.nombre]?.rol == roidle.nucleo.Rol.APOYO, emptyList(), null, ahoraRuta)?.let { precios[a.nombre.lowercase()] = it }
         }
         val expPorZenyGrupo = roidle.nucleo.PlanALargoPlazo.expPorZenyDelGrupo(listOf(planP) + comps.map { (a, _, _) -> precios[a.nombre.lowercase()] })
+        // Los mapas donde el grupo caza cada uno en su zona, con «Farmear por mi cuenta» (v1.375); vacío: juntos.
+        var separadosEn = emptyMap<String, roidle.nucleo.PilotoDelPase.Zonas>()
         val opciones = if (miembrosGrupo != null) {
             // La Jornada de cada uno: el abate de cualquiera del grupo en el mapa cuenta para todos.
             val jornadas = listOf(jornadaPrincipal) + comps.map { (a, _, _) -> roidle.nucleo.Jornada.pendientes(a.misiones) { nivelDelMapa(it) } }
@@ -1301,22 +1345,43 @@ object Autopiloto {
             // Solo mapas que el de menor nivel ya puede abrir (si no, él no entra).
             val deGrupo = (PlanificadorDeRuta.mapasPara(niveles.min(), d, cat) + PlanificadorDeRuta.mapasPara(niveles.max(), d, cat) + candidatos).distinct()
                 .filter { m -> roidle.nucleo.AccesoDelGrupo.entran(m, minOf(acceso, niveles.min()), d, cat) }
-            val perfilMedido = Registro.perfilGrupoHistorial()
-            fun valor(g: roidle.nucleo.CazaEnGrupo.Resultado) =
-                roidle.nucleo.BonoDeExp.valorDelMapa(g.zenyHoraGrupo, g.expHora.values.sum(), jornadaGrupo(g.mapa, g.abatesHora), 0.0, porExp, expPorZenyGrupo)
-            deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
+            val perfilMedido = Registro.perfilDelGrupo()
+            fun valorDe(m: String, zeny: Double, exp: Double, abates: Double) =
+                roidle.nucleo.BonoDeExp.valorDelMapa(zeny, exp, jornadaGrupo(m, abates), 0.0, porExp, expPorZenyGrupo)
+            fun valor(g: roidle.nucleo.CazaEnGrupo.Resultado) = valorDe(g.mapa, g.zenyHoraGrupo, g.expHora.values.sum(), g.abatesHora)
+            val juntos = deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
-                .sortedByDescending { valor(it) }.let { l -> EleccionDeMapa.conLaDeAhora(l, mapa) { it.mapa } }
-                .map { g ->
+            // «Farmear por mi cuenta» (v1.375; Angel, 26-dic: «me refiero a cuando automáticamente van cambiando de mapa que el bot calcula»): el mapa
+            // se elige entre los que alguien aguanta sin el grupo, con lo que rinden ahí cada uno en su zona. En los que más dan juntos casi nunca
+            // aguanta nadie solo: elegidos como siempre, iban a esos y el interruptor no hacía nada. Sin ninguno así, como siempre.
+            val porSuCuenta = Preferencias.porSuCuentaCache && !Registro.grupoMiembro
+            val zonas = if (porSuCuenta || ahoraRuta - formasEn >= COMPARAR_CADA_MS) enSuZona(juntos, miembrosGrupo, integrantesDe(miembrosGrupo, yo, comps), evitar, cal) else null
+            fun valorEnZonas(m: String, z: roidle.nucleo.PilotoDelPase.Zonas) = valorDe(m, z.zenyHora, z.expHora.values.sum(), z.abatesHora)
+            if (zonas != null) {
+                formasDeCazar = juntos.maxByOrNull { valor(it) }?.let { g ->
+                    roidle.nucleo.ComoCazaElGrupo.Comparacion(roidle.nucleo.ComoCazaElGrupo.Forma(g.mapa, g.expHora.values.sum(), g.abatesHora),
+                        zonas.entries.maxByOrNull { (m, z) -> valorEnZonas(m, z) }
+                            ?.let { (m, z) -> roidle.nucleo.ComoCazaElGrupo.Forma(m, z.expHora.values.sum(), z.abatesHora, z.farmean) })
+                }
+                formasEn = ahoraRuta
+            }
+            separadosEn = if (porSuCuenta) zonas.orEmpty() else emptyMap()
+            juntos.filter { separadosEn.isEmpty() || it.mapa in separadosEn }
+                .map { g -> Triple(g.mapa, separadosEn[g.mapa]?.let { valorEnZonas(g.mapa, it) } ?: valor(g), separadosEn[g.mapa]?.abatesHora ?: g.abatesHora) }
+                .sortedByDescending { it.second }.let { l -> EleccionDeMapa.conLaDeAhora(l, mapa) { it.first } }
+                .map { (m, vale, abates) ->
                     // Sin un perfil de grupo medible (alguien en otro mapa, reconectando…) no hay con qué comparar: sin la
                     // duda de «sin medir», que hacía explorar otro mapa en cada vuelta.
                     // Si el mapa ya se probó lo dicen las ventanas del grupo en ese mapa con cualquier perfil (subir de nivel o
-                    // los ataques por monstruo de otro mapa cambian el perfil); el ajuste, solo con el perfil de ahora.
+                    // los ataques por monstruo de otro mapa cambian el perfil); el ajuste, solo con el perfil de ahora (y, v1.375, con los mismos
+                    // cazando su zona).
                     val creencia = if (perfilMedido == null) roidle.nucleo.MemoriaDeMapas.Creencia(1.0, 0.0, 2)
-                        else Registro.historial.creencia(perfilMedido,g.mapa,g.abatesHora,corriente = roidle.nucleo.HistorialRendimiento.GRUPO)
-                    EleccionDeMapa.Opcion(g.mapa, valor(g) * creencia.ratio, creencia, jugadores(g.mapa), memoria.muertesParaElegir(g.mapa, 0.0))
+                        else Registro.historial.creencia(roidle.nucleo.HistorialRendimiento.conZonas(perfilMedido, separadosEn[m]?.farmean.orEmpty()), m, abates,
+                            corriente = roidle.nucleo.HistorialRendimiento.GRUPO)
+                    EleccionDeMapa.Opcion(m, vale * creencia.ratio, creencia, jugadores(m), memoria.muertesParaElegir(m, 0.0))
                 }
         } else {
+            formasDeCazar = null
             // Sin acompañantes cazando contigo pero con alguien más en línea en el grupo del juego, el ritmo no se mide
             // (Registro.medir): como en grupo sin perfil medible, sin la duda de «sin medir». Antes dos mapas que nunca se iban a
             // medir se exploraban uno al otro cada 30 min. Lo ya aprendido de cada mapa vale igual.
@@ -1332,11 +1397,17 @@ object Autopiloto {
         }
         val dm = EleccionDeMapa.decidir(opciones, mapa.ifBlank { null })
         decisionMapa = dm
+        // Los que cazarán su zona en ese mapa (v1.375): desde ya, su equipo se valora como el de quien caza solo ([FarmeoDeEquipo.seValoraSolo]).
+        // Mientras el grupo caza otra cosa (una pieza, el pase, una carta, una misión), el mapa no lo elige esto y cuenta lo que hacen ahí.
+        if (dm != null && !Registro.piloto.activo && Registro.paseObjetivo == null && FarmeoDeEquipo.salida == null)
+            separadosEn[dm.mapa]?.farmean?.forEach { FarmeoDeEquipo.vistoEnSuZona(it) }
         expPorZenyElegido = if (porExp) null else if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP
         // Donde se usan los objetos de EXP (v1.264): el mapa que eligió la EXP (no uno que solo se está probando). La sesión los usa al cazar ahí.
         porQueExp = quiereExp
         mapaMasExp = dm?.takeIf { porExp && !it.explorar }?.mapa
-        val notaExp = quiereExp?.let { " · por la EXP ($it)" } ?: (if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP)?.let { " · " + roidle.nucleo.PlanALargoPlazo.textoCorto(it) } ?: ""
+        val notaExp = (quiereExp?.let { " · por la EXP ($it)" } ?: (if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP)?.let { " · " + roidle.nucleo.PlanALargoPlazo.textoCorto(it) } ?: "") +
+            // Con «Farmear por mi cuenta» (v1.375): quiénes cazan su zona en ese mapa.
+            (dm?.let { separadosEn[it.mapa] }?.let { z -> " · cada uno en su zona: ${z.farmean.joinToString(", ")}" } ?: "")
         val enPiloto = Registro.piloto.activo
         val explorandoTodavia = explorandoDesde > 0 && System.currentTimeMillis() - explorandoDesde < 15 * 60_000
         // En grupo como miembro, el mapa lo decide el líder.
@@ -1394,8 +1465,8 @@ object Autopiloto {
             fun necesidad(quien: String, nivel: Int, enMapa: String) = if (nivel <= 0 || enMapa.isBlank()) null
                 else miembrosGrupo?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(enMapa, it, quien, nivel, d, cat, cal, evitar) }
             // Con quiénes caza, para medir con el motor de caza los conjuntos de su build (v1.368; [roidle.nucleo.ConjuntosMedidos]): su grupo (los
-            // mismos con que se elige el mapa), o él solo si no tiene. Mientras farmea su zona por su cuenta, o en un grupo del que no se saben los
-            // números, no se mide de nuevo: vale lo último medido con su grupo, que es con quien caza de costumbre.
+            // mismos con que se elige el mapa), o él solo si no tiene. En un grupo del que no se saben los números no se mide de nuevo: vale lo
+            // último medido con su grupo.
             val grupoMio = when {
                 FarmeoDeEquipo.cazaSolo(nombre) -> null
                 miembrosGrupo != null -> miembrosGrupo.mapIndexed { i, m -> if (i == 0) m.copy(nombre = nombre) else m }
@@ -1416,7 +1487,9 @@ object Autopiloto {
                 planes[a.nombre] = midiendo(a.nombre, a.build, papel) { roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId),a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
                     recibeGolpes = papel.recibeGolpes, atacantes = papel.atacantes, guardarPesos = true,
-                    grupo = miembrosGrupo?.takeIf { !FarmeoDeEquipo.cazaSolo(a.quien()) },
+                    // Quien caza su zona por su cuenta (v1.375), él solo: es como caza de costumbre con «Farmear por mi cuenta», y sin medirlo de nuevo
+                    // un conjunto que terminaba de juntar no se lo ponía nunca. Hasta la v1.373 valía lo último medido con su grupo.
+                    grupo = if (FarmeoDeEquipo.seValoraSolo(a.quien())) listOf(miembro(a, a.nombre, la, null, d)) else miembrosGrupo,
                     fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
                     refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
                     recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null }) }
