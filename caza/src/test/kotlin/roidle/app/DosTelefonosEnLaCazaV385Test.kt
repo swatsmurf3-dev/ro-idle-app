@@ -411,7 +411,7 @@ class DosTelefonosEnLaCazaV385Test {
         t.caza.llamar("pilotear", t.s)
         // No viaja, no cambia la cola y dice por qué.
         assertNull(t.s.leer("cazarAlLlegar")); assertEquals(listOf("m1", "m2"), Registro.piloto.cola.toList())
-        assertTrue(t.misiones(), t.misiones().endsWith("va a ${d.mapas[OTRO]!!.nombre} cuando sea el turno de este teléfono (ahora el grupo lo lleva GrinSluner)"))
+        assertTrue(t.misiones(), t.misiones().endsWith("lo caza el grupo en ${d.mapas[OTRO]!!.nombre} cuando sea el turno de este teléfono (ahora el grupo lo lleva GrinSluner)"))
         assertNull(t.caza.leer("mapaDelPiloto")); assertNull(Registro.objetoBuscado); assertFalse(Registro.cazaPorObjetivo())
         // Con una lista para entregar, la entrega aunque no le toque: eso no mueve al grupo.
         Registro.misiones = lista(cazar("m1", OTRO, 1077), entregar("m2"))

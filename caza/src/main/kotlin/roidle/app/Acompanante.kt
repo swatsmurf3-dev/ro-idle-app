@@ -11,6 +11,8 @@ object Acompanantes {
     fun conectados(): List<Acompanante> = lista.filter { it.paso != Paso.DETENIDO }
     fun cazando(): List<Acompanante> = lista.filter { it.paso == Paso.CAZANDO }
     fun de(ranura: Int): Acompanante? = lista.firstOrNull { it.ranura == ranura }
+    /** De quién es lo que el piloto de quien lleva el grupo caza para [ranura], también si va en el otro teléfono (v1.385); null si no está. */
+    fun quienEs(ranura: Int): String? = (de(ranura) ?: ConOtroTelefono.de(ranura))?.quien()
 }
 
 /**
@@ -153,6 +155,33 @@ class Acompanante(val ranura: Int) {
     }
 
     @Volatile var estados: Map<Int, Int> = emptyMap()
+
+    /**
+     * Es una cuenta del otro teléfono, como la cuenta él por el enlace (v1.385, [ConOtroTelefono.compartidas]): con sus números de verdad entra en los
+     * cálculos del grupo como las de aquí. No tiene sesión ni está en [Acompanantes.lista]: lo que se le hace a una cuenta (comprar, forjar, ponerse equipo)
+     * se lo hace su teléfono. Null en las de este.
+     */
+    @Volatile var compartida: roidle.nucleo.CuentaCompartida? = null
+        private set
+
+    /** Lo último que contó de ella su teléfono ([compartida]). Lo que no cambió desde la vez anterior no se vuelve a leer. */
+    fun contada(c: roidle.nucleo.CuentaCompartida, datos: roidle.nucleo.DatosDelJuego) {
+        val antes = compartida
+        val n = c.numeros
+        nombre = c.nombre
+        nivel = n.nivel.takeIf { it > 0 }?.toLong(); hpMax = n.hpMax.takeIf { it > 0 }?.toLong(); hp = hpMax
+        claseId = n.clase; atributos = n.atributos; estados = n.estados
+        parametros.keys.retainAll(n.parametros.keys); parametros.putAll(n.parametros)
+        if (n.medidos != antes?.numeros?.medidos) medidor.contado(n.medidos)
+        soloApoyo = n.soloApoyo; farmarPorConta = n.farmarPorConta; expGanada = n.expGanada
+        if (build?.id != n.build) build = n.build?.let { id -> datos.builds.firstOrNull { it.id == id } }
+        skills = c.habilidades; mochila = c.mochila; pase = c.pase
+        if (c.config !== antes?.config) config = if (c.config.isBlank()) null else runCatching { org.json.JSONObject(c.config) }.getOrNull()
+        if (c.album !== antes?.album) album = roidle.nucleo.AlbumDeCartas.conBonos(c.album)
+        compartida = c
+        // Sin su nivel o su HP todavía no se puede contar con ella.
+        paso = if (nivel != null && hpMax != null) Paso.CAZANDO else Paso.DETENIDO
+    }
 
     /** Sus números con sus propios buffs (como los de la principal). */
     fun luchador(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorSinAjuste(datos)?.let { roidle.nucleo.AjusteMedido.aplicar(it, medidor.factores) }

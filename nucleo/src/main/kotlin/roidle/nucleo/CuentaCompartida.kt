@@ -41,6 +41,8 @@ class CuentaCompartida(
         /** Lo que solo sabe su teléfono: el peso que le queda para pociones y lo que sube su botín ([PlanDeFarmeo.Integrante]). */
         val pesoLibre: Long? = null, val botin: BonosDeBotin = BonosDeBotin(),
         val expGanada: Double = 0.0,
+        /** Está en su plaza (o en la Sala de MVP): mientras el grupo caza algo del pase, una carta o piezas, van de a uno. */
+        val enSuPlaza: Boolean = false,
     )
 
     /** Algo de una misión de esta cuenta que hay que cazar: con el objetivo y el mapa que eligió el piloto de su teléfono. */
@@ -52,7 +54,9 @@ class CuentaCompartida(
     data class CartasPedidas(val equipo: Map<Int, CartasDeBuild.Una> = emptyMap(), val album: Set<Int>? = null)
 
     /** Quiere que el grupo cace algo suyo. */
-    val pideAlgo: Boolean get() = cazas.isNotEmpty() || pase != null || cartas != null || piezas != null
+    val pideAlgo: Boolean get() = cazas.isNotEmpty() || saleAlgo
+    /** Lo mismo sin las misiones: su Pase de Batalla, sus cartas o su equipo. */
+    val saleAlgo: Boolean get() = pase != null || cartas != null || piezas != null
 
     /** La ranura con que entra en los cálculos y en el piloto del otro teléfono: aparte de las de los acompañantes de ese. */
     val ranura: Int get() = RANURAS + numeros.lugar
@@ -115,7 +119,7 @@ class CuentaCompartida(
             .put("pa", JSONObject().apply { n.parametros.forEach { (k, v) -> put(k, v) } }).put("es", JSONObject().apply { n.estados.forEach { (k, v) -> put(k.toString(), v) } })
             .si("g", n.conElGrupo).si("ap", n.soloApoyo).texto("b", n.build).si("fz", n.farmarPorConta)
             .put("me", JSONObject().apply { n.medidos.forEach { (k, v) -> numero(k.toString(), v) } }).apply { n.pesoLibre?.let { put("pl", it) } }
-            .put("bo", JSONArray().put(n.botin.propio).put(n.botin.evento).put(n.botin.detalle).put(n.botin.sinOir)).numero("ex", n.expGanada)
+            .put("bo", JSONArray().put(n.botin.propio).put(n.botin.evento).put(n.botin.detalle).put(n.botin.sinOir)).numero("ex", n.expGanada).si("pz", n.enSuPlaza)
 
         private fun aJson(h: SkillDelBot) = JSONObject().put("i", h.id).put("k", h.clave).put("n", h.nombre).put("v", h.nivel).si("a", h.sirveParaAtacar)
             .texto("s", h.suporte).si("g", h.alGrupo).si("sg", h.soloGrupo).apply { if (h.armas.isNotEmpty()) put("w", lista(h.armas) { it }) }
@@ -162,7 +166,8 @@ class CuentaCompartida(
                 pa.claves().associateWith { pa!!.optLong(it) }, es.claves().mapNotNull { k -> k.toIntOrNull()?.let { it to es!!.optInt(k) } }.toMap(),
                 o.optBoolean("g"), o.optBoolean("ap"), o.oNada("b"), o.optBoolean("fz"),
                 me.claves().mapNotNull { k -> k.toIntOrNull()?.let { it to me!!.optDouble(k, 1.0) } }.toMap(), o.largo("pl"),
-                bo?.let { BonosDeBotin(it.optDouble(0, 1.0), it.optDouble(1, 1.0), it.optString(2), it.optBoolean(3)) } ?: BonosDeBotin(), o.optDouble("ex", 0.0))
+                bo?.let { BonosDeBotin(it.optDouble(0, 1.0), it.optDouble(1, 1.0), it.optString(2), it.optBoolean(3)) } ?: BonosDeBotin(), o.optDouble("ex", 0.0),
+                o.optBoolean("pz"))
         }
 
         private fun habilidad(o: JSONObject) = SkillDelBot(o.optInt("i"), o.optString("k"), o.optString("n"), o.optInt("v"), o.optBoolean("a"),
@@ -213,10 +218,14 @@ data class DecisionCompartida(
     val papeles: Map<String, DecisorDeRoles.Asignacion> = emptyMap(),
     /** «Cómo caza el grupo» en el teléfono que lo lleva: cada uno su zona («Farmear por mi cuenta») o todos juntos. */
     val porSuCuenta: Boolean = false,
+    /** La misión que caza el grupo ahora, si es de una cuenta del otro teléfono: cuál ([CuentaCompartida.CazaPedida.mision]) y de quién; vacías si no. */
+    val mision: String = "", val misionDe: String = "",
+    /** El grupo va por algo del pase, una carta o piezas: los que no lo necesitan ([quienes]) van a su plaza de a uno. */
+    val conObjetivo: Boolean = false,
 ) {
     fun aJson(): JSONObject = JSONObject().put("t", TIPO).put("x", texto).put("q", textos(quienes)).put("m", mapa ?: "")
         .put("z", textos(enSuZona)).put("i", JSONObject().apply { ignoran.forEach { (k, l) -> put(k, JSONArray().apply { l.forEach { put(it) } }) } })
-        .put("s", salida ?: "").put("cp", textos(contados.pegan)).put("ca", textos(contados.apoyan)).put("pc", porSuCuenta)
+        .put("s", salida ?: "").put("cp", textos(contados.pegan)).put("ca", textos(contados.apoyan)).put("pc", porSuCuenta).put("mi", mision).put("md", misionDe).put("ob", conObjetivo)
         .put("r", JSONObject().apply { papeles.forEach { (k, a) -> put(k, JSONArray().put(a.rol.name).put(a.razon).put(a.duo ?: 0)) } })
 
     companion object {
@@ -234,7 +243,7 @@ data class DecisionCompartida(
                     val a = r.optJSONArray(k) ?: return@mapNotNull null
                     val rol = Rol.values().firstOrNull { it.name == a.optString(0) } ?: return@mapNotNull null
                     k to DecisorDeRoles.Asignacion(rol, a.optString(1), a.optInt(2).takeIf { it > 0 })
-                }.toMap(), o.optBoolean("pc"))
+                }.toMap(), o.optBoolean("pc"), o.optString("mi"), o.optString("md"), o.optBoolean("ob"))
         }
     }
 }
@@ -265,6 +274,9 @@ class Compartido {
 
     /** Se enlazaron otra vez: el otro no sabe nada de lo de antes. Lo que él contó se queda hasta que lo cuente de nuevo. */
     fun deNuevo() { dicho.clear(); quienes = null; decision = null; suContrato = null }
+
+    /** Algo de lo dicho no salió: la próxima vez se le cuenta todo otra vez. */
+    fun repetir() { dicho.clear(); quienes = null; decision = null }
 
     /** Sin nada de lo que contó el otro. */
     fun olvidar() { deNuevo(); alla = emptyList(); suDecision = null; suVersion = "" }

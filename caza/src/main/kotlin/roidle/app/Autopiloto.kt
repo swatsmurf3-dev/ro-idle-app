@@ -153,10 +153,12 @@ object Autopiloto {
     /**
      * Los acompañantes conectados con sus números (para roles, mapa y ruta del grupo). Sin los que están fuera del grupo (adentro
      * de su praça o haciendo su prueba de clase solos), como la principal en su praça: antes contaban al repartir los papeles y,
-     * con el tanque en su praça, Kyrie y Assumptio iban solo a él. [aparte]: el que se está configurando, que cuenta igual.
+     * con el tanque en su praça, Kyrie y Assumptio iban solo a él. [aparte]: el que se está configurando, que cuenta igual. Con los pilotos de los
+     * dos teléfonos juntos (v1.385), también las del otro, detrás de las de aquí ([ConOtroTelefono.conElGrupo]).
      */
     private fun perfilesAcompanantes(d: roidle.nucleo.DatosDelJuego, confirmados: Boolean = true, aparte: Acompanante? = null): List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>> =
-        Acompanantes.cazando().filter { a -> (!confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true) && (a === aparte || !Caza.acompananteFuera(a.ranura)) }
+        (Acompanantes.cazando().filter { a -> (!confirmados || Registro.grupo?.apoyoDisponible(a.nombre) == true) && (a === aparte || !Caza.acompananteFuera(a.ranura)) } +
+            ConOtroTelefono.conElGrupo(presentes = confirmados))
             .mapNotNull { a -> perfilAcompanante(a, d)?.let { (p, l) -> Triple(a, p, l) } }
 
     /** La principal para los cálculos de grupo: el tanque marcado, el que solo apoya no suma daño y, en cada mapa, su munición de ahí (v1.357). */
@@ -194,7 +196,8 @@ object Autopiloto {
 
     /**
      * Las cuentas del grupo que van en el otro teléfono (v1.385, [ConOtroTelefono]), para contar con ellas como con las de aquí; vacío si el grupo no va en
-     * dos. [presentes]: solo las que están ahora en el mapa y el canal de la principal, vivas, como las de aquí en [perfilesAcompanantes].
+     * dos. [presentes]: solo las que están ahora en el mapa y el canal de la principal, vivas, como las de aquí en [perfilesAcompanantes]. Las que cuenta el
+     * otro teléfono por el enlace no están aquí: van con las de aquí, con sus números de verdad.
      */
     private fun delOtroTelefono(presentes: Boolean = false): List<roidle.nucleo.DelOtroTelefono.Supuesta> =
         ConOtroTelefono.supuestas(Registro.datos).filter { !presentes || Registro.grupo?.apoyoDisponible(it.nombre) == true }
@@ -307,7 +310,8 @@ object Autopiloto {
     /**
      * Lo que necesita [roidle.nucleo.PlanDeFarmeo] de cada uno de [grupo], los de [comps] y la principal, primero ([grupoParaFarmear]). Los del otro teléfono
      * ([otras], v1.385) cazan con todos y tienen su turno en la bolsa común, pero sus piezas las busca el suyo; si cazan su zona lo decide su «Cómo caza el
-     * grupo», que se supone como el de aquí.
+     * grupo», que se supone como el de aquí. De los que cuenta el otro teléfono (en [comps], [Acompanante.compartida]), también se buscan sus piezas: las que
+     * les faltan ya las midió él.
      */
     private fun integrantesDe(grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>, yo: roidle.nucleo.Luchador,
                               comps: List<Triple<Acompanante, roidle.nucleo.PerfilDeCombate, roidle.nucleo.Luchador>>,
@@ -329,13 +333,15 @@ object Autopiloto {
                 val m = grupo.firstOrNull { it.nombre == pa.nombre } ?: return@mapNotNull null
                 val clase = roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId)
                 val pocion = roidle.nucleo.Pociones.de(a.config?.let { roidle.nucleo.EditarConfig.pocionesDe(it, "pocoesHp").first }.orEmpty(), d)
+                val deAlla = a.compartida
                 roidle.nucleo.PlanDeFarmeo.Integrante(pa.nombre, la, clase, a.build, a.mochila,
                     apoyo = a.esApoyoPuro() || !m.ataca || roidle.nucleo.PlanDeFarmeo.esSacerdote(clase), tanque = m.tanque,
                     habilidades = a.habilidades(d), spMax = a.spMax(), pocion = pocion, evitar = evitados(a.config), farmarPorConta = a.farmarPorConta == true,
                     fueraDeLaBuild = fueraDeLaBuild, zeny = a.parametro("Zeny"),
-                    pesoLibre = Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
+                    pesoLibre = if (deAlla != null) deAlla.numeros.pesoLibre else Registro.pesoParaPociones(a.parametro("Peso"), a.parametro("Peso máximo"), a.mochila,
                         { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) },
-                    buscaPiezas = buscaSusPiezas(pa.nombre))
+                    buscaPiezas = if (deAlla != null) deAlla.piezas != null else buscaSusPiezas(pa.nombre),
+                    botin = deAlla?.numeros?.botin ?: roidle.nucleo.BonosDeBotin(), yaMiradas = deAlla?.piezas)
             } +
             otras.mapNotNull { o -> grupo.firstOrNull { it.nombre == o.nombre }?.let { o.paraFarmear(it, enSuZona = Preferencias.porSuCuentaCache) } }
     }
@@ -374,7 +380,7 @@ object Autopiloto {
      */
     fun fotosDelGrupo(): List<roidle.nucleo.PlanDeFarmeo.Foto> =
         listOf(roidle.nucleo.PlanDeFarmeo.Foto(nombrePrincipal().ifBlank { "principal" }, Registro.expGanada, Registro.parametro("Zeny"), Registro.mochila)) +
-            deSuGrupo().map { roidle.nucleo.PlanDeFarmeo.Foto(it.quien(), it.expGanada, it.parametro("Zeny"), it.mochila) }
+            (deSuGrupo() + ConOtroTelefono.compartidas).map { roidle.nucleo.PlanDeFarmeo.Foto(it.quien(), it.expGanada, it.parametro("Zeny"), it.mochila) }
 
     /**
      * Los que van con la principal, cacen o no en este momento: sin los que juegan por su cuenta ni los de otro de tus grupos (v1.357; el informe de una
@@ -1619,7 +1625,8 @@ object Autopiloto {
                     mochila = o.armado.equipo) },
                 d, cat, Preferencias.expRepartidaCache, cal, evitar = evitar)
                 // Cuánto les falta a las del otro teléfono lo sabe el suyo (v1.385): cuentan para la EXP de las de aquí y no se dicen.
-                .let { r -> if (otras.isEmpty()) r else r.copy(horasAl99 = r.horasAl99.filterKeys { n -> otras.none { it.nombre == n } }) }
+                .let { r -> (otras.map { it.nombre } + lista.filter { it.first.compartida != null }.map { it.second.nombre }).let { deAlla ->
+                    if (deAlla.isEmpty()) r else r.copy(horasAl99 = r.horasAl99.filterKeys { n -> n !in deAlla }) } }
                 // Se anota de qué se calculó solo si salió (si fallara, la vuelta siguiente lo vuelve a intentar).
                 .also { firmaRutaGrupo = firmaG; rutaGrupoEn = ahoraRuta }
         }

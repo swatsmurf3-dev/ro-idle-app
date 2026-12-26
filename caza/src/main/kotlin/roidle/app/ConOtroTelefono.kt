@@ -1,6 +1,8 @@
 package roidle.app
 
+import roidle.nucleo.CuentaCompartida
 import roidle.nucleo.DatosDelJuego
+import roidle.nucleo.DecisionCompartida
 import roidle.nucleo.DecisorDeRoles
 import roidle.nucleo.DelOtroTelefono
 import roidle.nucleo.EntreTelefonos
@@ -18,6 +20,8 @@ import roidle.nucleo.QueLeToca
  * - [soloLoSuyo]: este lleva el grupo a lo suyo (misiones, pase, equipo y cartas) y nada más: el mapa de siempre lo calcula el otro.
  * - Las cuentas del otro ([alla]) cuentan en los cálculos de este como las de aquí ([supuestas]): en el mapa, en los papeles, en los buffs y en los
  *   turnos de la bolsa común.
+ * - [sincronizados]: en el mismo wifi los dos pilotos van juntos ([Sincronia]; Angel: «Así ya no sería por turnos … que el piloto se sincronicen»): las del
+ *   otro teléfono son las de verdad ([compartidas]), el que lleva el grupo caza también lo de ellas y el otro hace lo que él decidió ([decision]).
  */
 object ConOtroTelefono {
     /** Qué le toca a este teléfono; null si el grupo no va en dos. */
@@ -42,15 +46,17 @@ object ConOtroTelefono {
         private set
 
     val enDos: Boolean get() = leToca != null
-    /** Aquí nadie elige el mapa: lo lleva el otro teléfono, o este todavía lo busca. */
-    val sigue: Boolean get() = leToca == QueLeToca.SEGUIR || leToca == QueLeToca.ESPERAR
+    /** Aquí nadie elige el mapa: lo lleva el otro teléfono (o se le devuelve ahora), o este todavía lo busca. */
+    val sigue: Boolean get() = leToca == QueLeToca.SEGUIR || leToca == QueLeToca.ESPERAR || leToca == QueLeToca.DEVOLVER
     val soloLoSuyo: Boolean get() = leToca == QueLeToca.LO_SUYO
     /** Quién lo lleva, para los textos: su nombre o, mientras se lo busca, «el otro teléfono». */
     val quien: String get() = lider.ifBlank { "el otro teléfono" }
 
-    /** Por qué espera lo que va por turnos (misiones, pase, equipo y cartas), para los textos; null si no espera. */
+    /** Por qué lo de estas cuentas (misiones, pase, equipo y cartas) no se decide en este teléfono, para los textos; null si se decide en él. */
     val espera: String? get() = when (leToca) {
-        QueLeToca.SEGUIR -> "Ahora el grupo lo lleva $quien, en el otro teléfono: sigo cuando sea el turno de este."
+        QueLeToca.SEGUIR, QueLeToca.DEVOLVER -> if (sincronizados) "Los dos teléfonos van juntos: $quien lleva el grupo también para lo de estas cuentas" +
+            (decision?.texto?.takeIf { it.isNotBlank() }?.let { " · ahora: $it" } ?: "") + "."
+            else "Ahora el grupo lo lleva $quien, en el otro teléfono: sigo cuando sea el turno de este."
         QueLeToca.ESPERAR -> "Busco el grupo del otro teléfono: sigo cuando sea el turno de este."
         else -> null
     }
@@ -70,13 +76,17 @@ object ConOtroTelefono {
     /** Las reglas del grupo las pone el teléfono que lo lleva siempre (o el que lo creó): en el otro valen las que dice el juego, no las elegidas ahí. */
     fun reglas(exp: Boolean?, botin: Boolean?) { expRepartida = exp; botinComun = botin }
 
-    fun olvidar() { leToca = null; lider = ""; alla = emptyList(); nota = null; desde = 0L; hechas = null; reglas(null, null) }
+    fun olvidar() {
+        leToca = null; lider = ""; alla = emptyList(); nota = null; desde = 0L; hechas = null; reglas(null, null)
+        sincronizados = false; compartidas = emptyList(); suDecision = null
+    }
 
     /** Para el diagnóstico: qué le toca a este teléfono y hace cuánto, cómo va y las reglas que puso el otro. */
     fun enPalabras(ahora: Long = System.currentTimeMillis()): String {
         val que = when (leToca) {
             QueLeToca.ESPERAR -> "este busca el grupo"
             QueLeToca.SEGUIR -> "lo lleva $quien (el otro)"
+            QueLeToca.DEVOLVER -> "este se lo devuelve a $quien (el otro)"
             QueLeToca.LO_SUYO -> "lo lleva este, para lo suyo"
             QueLeToca.TODO -> "lo lleva este"
             null -> return "no"
@@ -84,7 +94,54 @@ object ConOtroTelefono {
         fun regla(que: String, si: Boolean?) = si?.let { "$que ${if (it) "sí" else "no"}" }
         val reglas = listOfNotNull(regla("EXP en partes iguales", expRepartida), regla("Bolsa común", botinComun))
         return "$que desde hace ${(ahora - desde) / 60_000} min" + (nota?.let { " · ${it.texto}" } ?: "") +
-            (if (reglas.isEmpty()) "" else " · reglas del otro: ${reglas.joinToString(", ")}")
+            (if (reglas.isEmpty()) "" else " · reglas del otro: ${reglas.joinToString(", ")}") +
+            (if (!sincronizados) "" else " · del otro teléfono sé de verdad cómo están: " + compartidas.joinToString(", ") { a ->
+                "${a.quien()} (Nv ${a.nivel ?: "?"}${if (a.compartida?.numeros?.conElGrupo == true) "" else ", aparte"})" }.ifEmpty { "ninguna todavía" })
+    }
+
+    // ── Los dos pilotos juntos ([Sincronia]) ─────────────────────────────────────────────────
+
+    /** Los dos teléfonos se hablan por el wifi y sus pilotos van juntos. */
+    @Volatile var sincronizados = false
+        private set
+    /**
+     * Las del otro teléfono como las cuenta él ([CuentaCompartida]), en su orden: con sus números, su mochila, su config y lo que busca cada una. No están en
+     * [Acompanantes.lista]: entran en los cálculos del grupo y en lo que caza, y nada más.
+     */
+    @Volatile var compartidas: List<Acompanante> = emptyList()
+        private set
+    @Volatile private var suDecision: DecisionCompartida? = null
+    /** La que entra en el piloto de este con [ranura] ([CuentaCompartida.ranura]). */
+    fun de(ranura: Int): Acompanante? = compartidas.firstOrNull { it.ranura == ranura }
+
+    /** Lo que decidió el que lleva el grupo, para las cuentas de aquí; null si lo lleva este, o por turnos. */
+    val decision: DecisionCompartida? get() = suDecision?.takeIf { sincronizados && sigue }
+
+    /** El que lleva el grupo caza ahora [mision] de [quien], de este teléfono ([DecisionCompartida.mision]). */
+    fun cazaAhora(quien: String, mision: String): Boolean = quien.isNotBlank() && mision.isNotBlank() &&
+        decision?.let { it.mision == mision && it.misionDe.trim().equals(quien.trim(), ignoreCase = true) } == true
+
+    /** El mapa donde está quien lleva el grupo en el otro teléfono; vacío si no se sabe. */
+    val mapaDelLider: String get() = alla.firstOrNull { it.nombre.trim().equals(lider.trim(), ignoreCase = true) && it.online }?.mapa?.let { roidle.nucleo.Lugar.base(it) }.orEmpty()
+
+    /** Lo de este segundo del enlace: si van [juntos], cómo están las [cuentas] del otro teléfono y qué decidió ([decidio]). [deAqui]: las que juegan en este. */
+    fun contar(juntos: Boolean, cuentas: List<CuentaCompartida>, decidio: DecisionCompartida?, deAqui: Set<String>, d: DatosDelJuego = Registro.datos) {
+        val antes = compartidas
+        // La que juega aquí es de aquí, aunque el otro teléfono también la tenga guardada.
+        val nuevas = if (!juntos) emptyList() else cuentas.filter { c -> deAqui.none { it.trim().equals(c.nombre.trim(), ignoreCase = true) } }.map { c ->
+            val ya = antes.firstOrNull { it.ranura == c.ranura && it.nombre.equals(c.nombre, ignoreCase = true) }
+            (ya ?: Acompanante(c.ranura)).also { if (it.compartida !== c) it.contada(c, d) }
+        }
+        if (nuevas.size != antes.size || nuevas.indices.any { nuevas[it] !== antes[it] }) compartidas = nuevas
+        suDecision = decidio
+        sincronizados = juntos
+    }
+
+    /** Las [compartidas] que cazan con el grupo: conectadas, y no en su plaza ni en su prueba de clase. [presentes]: además, vivas en el mapa y el canal de quien va delante aquí. */
+    fun conElGrupo(presentes: Boolean = false): List<Acompanante> = compartidas.filter { a ->
+        a.compartida?.numeros?.conElGrupo == true && a.paso == roidle.nucleo.Paso.CAZANDO &&
+            alla.any { it.nombre.trim().equals(a.nombre.trim(), ignoreCase = true) && DelOtroTelefono.cuenta(it) } &&
+            (!presentes || Registro.grupo?.apoyoDisponible(a.nombre) == true)
     }
 
     // ── Las del otro teléfono en los cálculos ────────────────────────────────────────────────
@@ -92,28 +149,36 @@ object ConOtroTelefono {
     private class Hechas(val de: List<MiembroDeGrupo>, val datos: DatosDelJuego, val todas: List<DelOtroTelefono.Supuesta>)
     @Volatile private var hechas: Hechas? = null
 
-    /** Cómo se supone que son las del otro teléfono que cuentan ahora ([DelOtroTelefono.suponer]). Vacío si el grupo no va en dos o si no están. */
+    /**
+     * Cómo se supone que son las del otro teléfono que cuentan ahora ([DelOtroTelefono.suponer]). Vacío si el grupo no va en dos o si no están, y sin las que él
+     * cuenta por el enlace ([compartidas]): de esas se sabe.
+     */
     @Synchronized fun supuestas(d: DatosDelJuego = Registro.datos): List<DelOtroTelefono.Supuesta> {
         val ahora = alla
         if (ahora.isEmpty()) return emptyList()
         val antes = hechas?.takeIf { it.datos === d }
-        if (antes?.de === ahora) return antes.todas
-        val nuevas = ahora.filter { DelOtroTelefono.cuenta(it) }
+        val todas = if (antes?.de === ahora) antes.todas else ahora.filter { DelOtroTelefono.cuenta(it) }
             .mapNotNull { m -> antes?.todas?.firstOrNull { it.sigueSiendo(m) }?.con(m) ?: DelOtroTelefono.suponer(m, d) }
-        hechas = Hechas(ahora, d, nuevas)
-        return nuevas
+            .also { hechas = Hechas(ahora, d, it) }
+        val sabidas = compartidas
+        return if (sabidas.isEmpty()) todas else todas.filter { s -> sabidas.none { it.nombre.trim().equals(s.nombre.trim(), ignoreCase = true) } }
     }
 
-    /** Hay cuentas del otro teléfono en los cálculos ([supuestas]). */
-    val hay: Boolean get() = supuestas().isNotEmpty()
+    /** Hay cuentas del otro teléfono en los cálculos ([conElGrupo], [supuestas]). */
+    val hay: Boolean get() = conElGrupo().isNotEmpty() || supuestas().isNotEmpty()
     /** Quiénes del otro teléfono cuentan, para saber si el grupo es otro que la última vez que se calculó algo. */
-    val quienes: String get() = supuestas().map { it.nombre }.sorted().joinToString("") { "|$it" }
+    val quienes: String get() = (conElGrupo().map { it.nombre } + supuestas().map { it.nombre }).sorted().joinToString("") { "|$it" }
 
     /**
-     * El papel de cada uno del grupo de la cuenta del lugar 0: el de siempre con las de aquí ([aqui]) o, con el grupo en dos teléfonos, contando a las del
-     * otro y con un solo tanque en los dos ([DelOtroTelefono.asignar]).
+     * El papel de cada uno del grupo de la cuenta del lugar 0: el de siempre con las de aquí y las que cuenta el otro teléfono ([aqui]) o, sin el enlace,
+     * suponiendo a las del otro y con un solo tanque en los dos ([DelOtroTelefono.asignar]). Con los pilotos juntos los reparte el que lleva el grupo.
      */
     fun papeles(aqui: List<PerfilDeCombate>, d: DatosDelJuego = Registro.datos): Map<String, DecisorDeRoles.Asignacion> {
+        decision?.papeles?.let { p ->
+            val suyos = aqui.mapNotNull { a -> p.entries.firstOrNull { it.key.trim().equals(a.nombre.trim(), ignoreCase = true) }?.let { a.nombre to it.value } }.toMap()
+            if (aqui.isNotEmpty() && suyos.size == aqui.distinctBy { it.nombre }.size)
+                return suyos + p.filterKeys { k -> suyos.keys.none { it.trim().equals(k.trim(), ignoreCase = true) } }
+        }
         val otras = supuestas(d).filter { s -> aqui.none { it.nombre.trim().equals(s.nombre.trim(), ignoreCase = true) } }
         return if (otras.isEmpty()) DecisorDeRoles.asignar(aqui) else DelOtroTelefono.asignar(aqui, otras, Registro.grupo?.miembros.orEmpty(), d)
     }

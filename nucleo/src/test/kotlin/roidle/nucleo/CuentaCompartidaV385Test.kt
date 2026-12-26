@@ -116,7 +116,8 @@ class CuentaCompartidaV385Test {
     @Test fun `lo que decidio el que lleva el grupo llega igual`() {
         val d = DecisionCompartida("Equipo: Guante de Orleans", setOf("Lola", "Beto"), "pay_dun03", setOf("Lola"), mapOf("Lola" to listOf(1002, 1015), "Beto" to emptyList()),
             "pay_dun03", BonoDeDrop.Contados(setOf("lola"), setOf("beto")),
-            mapOf("lola" to DecisorDeRoles.Asignacion(Rol.TANQUE, "aguanta más", null), "beto" to DecisorDeRoles.Asignacion(Rol.APOYO, "cura", 1234)), porSuCuenta = true)
+            mapOf("lola" to DecisorDeRoles.Asignacion(Rol.TANQUE, "aguanta más", null), "beto" to DecisorDeRoles.Asignacion(Rol.APOYO, "cura", 1234)), porSuCuenta = true,
+            mision = "caca-esqueletos", misionDe = "Lola", conObjetivo = true)
         assertEquals(d, DecisionCompartida.de(viaja(d.aJson())))
         assertEquals(DecisionCompartida(), DecisionCompartida.de(viaja(DecisionCompartida().aJson())))
         val aqui = Compartido()
