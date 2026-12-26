@@ -35,6 +35,11 @@ object ConOtroTelefono {
     /** Desde cuándo le toca lo de ahora. */
     @Volatile var desde = 0L
         private set
+    /** «EXP en partes iguales» y «Bolsa común» del grupo, como las tiene el juego, cuando las pone el otro teléfono; null = las de este ([reglas]). */
+    @Volatile var expRepartida: Boolean? = null
+        private set
+    @Volatile var botinComun: Boolean? = null
+        private set
 
     val enDos: Boolean get() = leToca != null
     /** Aquí nadie elige el mapa: lo lleva el otro teléfono, o este todavía lo busca. */
@@ -42,6 +47,13 @@ object ConOtroTelefono {
     val soloLoSuyo: Boolean get() = leToca == QueLeToca.LO_SUYO
     /** Quién lo lleva, para los textos: su nombre o, mientras se lo busca, «el otro teléfono». */
     val quien: String get() = lider.ifBlank { "el otro teléfono" }
+
+    /** Por qué espera lo que va por turnos (misiones, pase, equipo y cartas), para los textos; null si no espera. */
+    val espera: String? get() = when (leToca) {
+        QueLeToca.SEGUIR -> "Ahora el grupo lo lleva $quien, en el otro teléfono: sigo cuando sea el turno de este."
+        QueLeToca.ESPERAR -> "Busco el grupo del otro teléfono: sigo cuando sea el turno de este."
+        else -> null
+    }
 
     fun esDeAlla(nombre: String): Boolean = nombre.isNotBlank() && alla.any { it.nombre.trim().equals(nombre.trim(), ignoreCase = true) }
 
@@ -55,7 +67,25 @@ object ConOtroTelefono {
         return cambio
     }
 
-    fun olvidar() { leToca = null; lider = ""; alla = emptyList(); nota = null; desde = 0L; hechas = null }
+    /** Las reglas del grupo las pone el teléfono que lo lleva siempre (o el que lo creó): en el otro valen las que dice el juego, no las elegidas ahí. */
+    fun reglas(exp: Boolean?, botin: Boolean?) { expRepartida = exp; botinComun = botin }
+
+    fun olvidar() { leToca = null; lider = ""; alla = emptyList(); nota = null; desde = 0L; hechas = null; reglas(null, null) }
+
+    /** Para el diagnóstico: qué le toca a este teléfono y hace cuánto, cómo va y las reglas que puso el otro. */
+    fun enPalabras(ahora: Long = System.currentTimeMillis()): String {
+        val que = when (leToca) {
+            QueLeToca.ESPERAR -> "este busca el grupo"
+            QueLeToca.SEGUIR -> "lo lleva $quien (el otro)"
+            QueLeToca.LO_SUYO -> "lo lleva este, para lo suyo"
+            QueLeToca.TODO -> "lo lleva este"
+            null -> return "no"
+        }
+        fun regla(que: String, si: Boolean?) = si?.let { "$que ${if (it) "sí" else "no"}" }
+        val reglas = listOfNotNull(regla("EXP en partes iguales", expRepartida), regla("Bolsa común", botinComun))
+        return "$que desde hace ${(ahora - desde) / 60_000} min" + (nota?.let { " · ${it.texto}" } ?: "") +
+            (if (reglas.isEmpty()) "" else " · reglas del otro: ${reglas.joinToString(", ")}")
+    }
 
     // ── Las del otro teléfono en los cálculos ────────────────────────────────────────────────
 
@@ -73,6 +103,11 @@ object ConOtroTelefono {
         hechas = Hechas(ahora, d, nuevas)
         return nuevas
     }
+
+    /** Hay cuentas del otro teléfono en los cálculos ([supuestas]). */
+    val hay: Boolean get() = supuestas().isNotEmpty()
+    /** Quiénes del otro teléfono cuentan, para saber si el grupo es otro que la última vez que se calculó algo. */
+    val quienes: String get() = supuestas().map { it.nombre }.sorted().joinToString("") { "|$it" }
 
     /**
      * El papel de cada uno del grupo de la cuenta del lugar 0: el de siempre con las de aquí ([aqui]) o, con el grupo en dos teléfonos, contando a las del

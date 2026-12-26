@@ -184,6 +184,15 @@ object Preferencias {
         p(c).edit().apply { if (si) putBoolean("recogida_apagada:" + personaje.lowercase(), true) else remove("recogida_apagada:" + personaje.lowercase()) }.apply()
     }
     /**
+     * La app le encendió «Copiar la caza del líder» a [personaje] mientras el otro teléfono lleva el grupo (v1.385): cuando lo lleva este, se la apaga; si
+     * la encendiste tú, no se toca.
+     */
+    fun copiaPuestaPorLaApp(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && p(c).getBoolean("copia_puesta:" + personaje.trim().lowercase(), false)
+    fun guardarCopiaPuestaPorLaApp(c: Almacenes, personaje: String, si: Boolean) {
+        if (personaje.isBlank()) return
+        p(c).edit().apply { if (si) putBoolean("copia_puesta:" + personaje.trim().lowercase(), true) else remove("copia_puesta:" + personaje.trim().lowercase()) }.apply()
+    }
+    /**
      * Farmear cartas con el piloto del pase (por omisión, no): desde la v1.384, primero las de la build de cada personaje, para su equipo, y después
      * las comunes que le faltan al Álbum de alguno. Desde la v1.277, aparte de las misiones: después del pase y de lo que caza el piloto de misiones.
      */
@@ -619,10 +628,19 @@ object Preferencias {
         p(c).edit().putString("g_otros", otros).putInt("g_diferencia", diferenciaEntrada ?: 0).apply()
     }
 
-    /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */
-    @Volatile var expRepartidaCache = true
-    /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). */
-    @Volatile var botinComunCache = true
+    @Volatile private var expRepartidaLeida = true
+    @Volatile private var botinComunLeida = true
+    /**
+     * Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). Con el grupo en dos teléfonos y las reglas puestas por el otro
+     * (v1.385), las que dice el juego ([ConOtroTelefono.reglas]).
+     */
+    var expRepartidaCache: Boolean
+        get() = ConOtroTelefono.expRepartida ?: expRepartidaLeida
+        set(v) { expRepartidaLeida = v }
+    /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). Con las reglas del otro teléfono, las del juego. */
+    var botinComunCache: Boolean
+        get() = ConOtroTelefono.botinComun ?: botinComunLeida
+        set(v) { botinComunLeida = v }
     /** Lo último leído de [porSuCuenta] (v1.375), para el autopiloto. */
     @Volatile var porSuCuentaCache = false
 

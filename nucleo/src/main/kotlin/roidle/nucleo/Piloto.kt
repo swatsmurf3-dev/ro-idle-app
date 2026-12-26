@@ -589,6 +589,21 @@ class PilotoDeMisiones {
     }
 
     /**
+     * Lo primero de la cola que se puede hacer sin cazar (aceptar, entregar, una escena, comprar), sin mover la cola (v1.385): con el grupo en dos
+     * teléfonos, mientras lo lleva el otro ([EntreTelefonos]), lo de cazar espera su turno y esto no. Primero lo que no es relleno. Null si todo caza
+     * o espera.
+     */
+    fun sinCazar(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
+                 ahora: Long = System.currentTimeMillis()): PasoPiloto? {
+        if (pausado) return null
+        for (id in cola.filter { it !in relleno } + cola.filter { it in relleno }) {
+            val p = pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) ?: continue
+            if (p !is PasoPiloto.Cazar && !esEspera(p)) return p
+        }
+        return null
+    }
+
+    /**
      * Lo que toca ahora: lo primero de la cola que tiene algo que hacer (lo que solo espera más de [ESPERA_MAX] deja pasar al siguiente y
      * vuelve al final). Desde la v1.276, en dos partes: primero lo que no es relleno y, si eso solo espera (o no hay), lo de [relleno],
      * salvo que ceda ([cedeA]).

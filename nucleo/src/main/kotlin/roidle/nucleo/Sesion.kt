@@ -1699,6 +1699,16 @@ class Sesion(
     /** Los del grupo que van en el otro teléfono. */
     fun losDelOtroTelefono(): List<MiembroDeGrupo> = if (configDeGrupo.compartido) grupo.enOtro.deAlla(configDeGrupo, estadoGrupo) else emptyList()
 
+    /**
+     * «EXP en partes iguales» y «Bolsa común» como las tiene el juego, si las pone el otro teléfono (el que lleva el grupo siempre, o el que lo creó); null si
+     * las pone este. Cada una, null si el juego todavía no la dijo.
+     */
+    fun reglasDelOtroTelefono(): Pair<Boolean?, Boolean?>? {
+        val c = configDeGrupo; val e = estadoGrupo
+        if (!c.compartido || !c.loLlevaElOtro || grupo.enOtro.creadoAqui || e?.enGrupo != true) return null
+        return e.exp?.let { it == 1 } to e.itens?.let { it == 1 }
+    }
+
     /** Cómo va, en palabras, para Cuentas y grupos y el diagnóstico; null si el grupo no va en dos teléfonos. */
     fun notaDelOtroTelefono(): EntreTelefonos.Nota? = if (configDeGrupo.compartido && miNombre.isNotBlank()) grupo.enOtro.nota(configEfectiva(), miNombre, estadoGrupo, ahora) else null
 

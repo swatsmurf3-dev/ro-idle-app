@@ -857,6 +857,11 @@ object Registro {
         set(v) { deOtroLider = v }
     /** El autopiloto de este teléfono elige el mapa de siempre. No si el grupo es de otro líder, ni si lo calcula el otro teléfono (v1.385). */
     val eligeElMapa: Boolean get() = !grupoMiembro && !ConOtroTelefono.soloLoSuyo
+    /**
+     * En el grupo de un líder que no es de los tuyos: eso le frena también sus mandados. Con quien lleva el grupo en tu otro teléfono (v1.385) no: hace los
+     * suyos como las demás de aquí y vuelve con él.
+     */
+    val enGrupoAjeno: Boolean get() = deOtroLider
 
     /** Para guardar los ajustes del autopiloto desde el núcleo (lo pone el servicio). */
     @Volatile var alGuardarAutopiloto: (() -> Unit)? = null
@@ -1869,6 +1874,8 @@ object Registro {
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         // Cómo caza el grupo (v1.375): con «Farmear por mi cuenta», quiénes cazan su zona en la caza de siempre o por qué van juntos; y lo que rinde
         // el grupo de cada forma en su mejor mapa.
+        // En dos teléfonos (v1.385): con quiénes, a quién le toca y desde cuándo.
+        if (ConOtroTelefono.enDos) appendLine("Grupo en dos teléfonos · ${ConOtroTelefono.enPalabras()}")
         if (Preferencias.porSuCuentaCache) appendLine("Grupo · cómo caza: «Farmear por mi cuenta»" + FarmeoDeEquipo.comoCazan.let { if (it.isBlank()) "" else " · $it" })
         Autopiloto.formasDeCazar?.let { f -> appendLine("Grupo · cada forma en su mejor mapa · " + roidle.nucleo.ComoCazaElGrupo.texto(f) { datos.mapas[it]?.nombre ?: it }) }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")

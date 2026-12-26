@@ -128,6 +128,16 @@ object FarmeoDeEquipo {
      */
     @Volatile var comoCazan = ""
 
+    /**
+     * «Farmear por mi cuenta» mientras el otro teléfono lleva el grupo (v1.385, [ConOtroTelefono]): el mapa lo elige él y los de aquí que pueden
+     * ([farmean]) cazan su zona de ese mapa. Qué monstruos, los que caza su líder («Copiar la caza del líder»). Null si el grupo lo lleva este.
+     */
+    class SuZonaAlSeguir(val mapa: String, val farmean: Set<String>)
+    @Volatile var alSeguir: SuZonaAlSeguir? = null
+
+    /** Caza su zona en el mapa que eligió el otro teléfono ([alSeguir]). */
+    fun cazaSoloAlSeguir(nombre: String): Boolean = alSeguir?.farmean?.any { it.trim().equals(nombre.trim(), ignoreCase = true) } == true
+
     /** La última vez que se vio a cada uno cazando su zona ([seValoraSolo]). */
     private val enSuZonaVisto = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Hasta cuánto después de dejar su zona se lo sigue valorando como a quien caza solo. */
@@ -155,7 +165,8 @@ object FarmeoDeEquipo {
         zonasDelPase?.zonas?.farmean?.any { it.equals(nombre.trim(), ignoreCase = true) } == true
 
     /** Farmea su zona ahora: le pegan solo a él (para lo que valen sus runas de defensa). */
-    fun cazaSolo(nombre: String): Boolean = (enElMapa && PlanDeFarmeo.modoDe(nombre, salida, true) == EditarConfig.FARMAR) || cazaSoloPorElPase(nombre)
+    fun cazaSolo(nombre: String): Boolean =
+        (enElMapa && PlanDeFarmeo.modoDe(nombre, salida, true) == EditarConfig.FARMAR) || cazaSoloPorElPase(nombre) || cazaSoloAlSeguir(nombre)
 
     /**
      * Lo que va en «No grupo» del bot de [nombre]: «farmar» si farmea en la salida (o en la misión del pase, v1.371) y el líder ya llegó;
@@ -164,8 +175,9 @@ object FarmeoDeEquipo {
      */
     fun modoDe(nombre: String, activo: Boolean): String? {
         val porElPase = cazaSoloPorElPase(nombre)
-        val m = if (porElPase) EditarConfig.FARMAR else PlanDeFarmeo.modoDe(nombre, salida, enElMapa)
-        if (m == EditarConfig.FARMAR) { porRestaurar[clave(nombre)] = if (porElPase) zonasDelPase?.de ?: PASE else EQUIPO; return m }
+        val alSeguir = cazaSoloAlSeguir(nombre)
+        val m = if (porElPase || alSeguir) EditarConfig.FARMAR else PlanDeFarmeo.modoDe(nombre, salida, enElMapa)
+        if (m == EditarConfig.FARMAR) { porRestaurar[clave(nombre)] = if (alSeguir) CAZA else if (porElPase) zonasDelPase?.de ?: PASE else EQUIPO; return m }
         return if (activo || porRestaurar.containsKey(clave(nombre))) m else null
     }
 
@@ -189,8 +201,11 @@ object FarmeoDeEquipo {
     /** Caza su zona por una misión del piloto (v1.371). */
     fun cazaSoloPorLaMision(nombre: String): Boolean = zonasDelPase?.de == MISION && cazaSoloPorElPase(nombre)
 
-    /** El mapa donde cada uno caza su zona: el de la salida o, sin ella, el de la misión (del pase o del piloto). */
-    fun mapaDeLaZona(): String? = salida?.mapa ?: zonasDelPase?.mapa
+    /** El mapa donde cada uno caza su zona: el que eligió el otro teléfono (v1.385), el de la salida o, sin ella, el de la misión (del pase o del piloto). */
+    fun mapaDeLaZona(): String? = alSeguir?.mapa ?: salida?.mapa ?: zonasDelPase?.mapa
+
+    /** Si la app pasó a [nombre] a «Farmear por mi cuenta» y todavía no volvió a «Seguir al líder». */
+    fun porVolver(nombre: String): Boolean = porRestaurar.containsKey(clave(nombre))
 
     /**
      * Los avisos de una salida de cada uno en su zona (v1.228): la Asa de Mosca automática del líder (la principal) encendida y los que
