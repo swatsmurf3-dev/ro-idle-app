@@ -6,10 +6,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * v1.373: la parte trascendida de las dos builds de Hechicero (Gran Hechicero) y lo que la app hace con la
+ * v1.374: la parte trascendida de las dos builds de Hechicero (Gran Hechicero) y lo que la app hace con la
  * Amplificación Mística (la mantiene puesta y la cuenta) y con el Drenaje de Almas (el SP que devuelve).
  */
-class GranHechiceroV373Test {
+class GranHechiceroV374Test {
     private val datos = DatosDelJuego.delRecurso()
     private val ids = listOf("bruxo-aoe", "bruxo-jupitel")
     private fun build(id: String) = datos.builds.first { it.id == id }

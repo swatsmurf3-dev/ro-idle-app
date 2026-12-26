@@ -25,7 +25,7 @@ class BuildsTrascendidasV239Test {
     @Test fun `las cuatro builds de hoy traen su parte trascendida, con el camino y el equipo de la base`() {
         // Desde la v1.241 también el Bardo de grupo (BuildsTrascendidasV241Test), desde la v1.245 la Bailarina (BuildsTrascendidasV245Test) y
         // desde la v1.254 la pareja de Percepción Mental (PercepcionMentalV254Test) y desde la v1.262 la de Tambor Ensordecedor
-        // (TamborEnsordecedorV262Test). Desde la v1.373, las dos de Hechicero (GranHechiceroV373Test).
+        // (TamborEnsordecedorV262Test). Desde la v1.374, las dos de Hechicero (GranHechiceroV374Test).
         assertTrue(conTrans.map { it.id }.containsAll(setOf("cavaleiro-lanca", "templario-crux", "sacerdote-suporte", "cacador-dex")))
         val nombres = mapOf("cavaleiro-lanca" to "Lord Caballero", "templario-crux" to "Paladín", "sacerdote-suporte" to "Sumo Sacerdote", "cacador-dex" to "Francotirador",
             "bardo-suporte" to "Ministril", "odalisca-suporte" to "Gitana", "bardo-njord" to "Ministril", "odalisca-njord" to "Gitana",

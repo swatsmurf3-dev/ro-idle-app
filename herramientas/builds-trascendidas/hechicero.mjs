@@ -1,4 +1,4 @@
-// La parte de Gran Hechicero de las dos builds de Hechicero (v1.373), medida con el motor del juego.
+// La parte de Gran Hechicero de las dos builds de Hechicero (v1.374), medida con el motor del juego.
 //
 //   node hechicero.mjs medir            → salida/numeros-hechicero.json (los números; medio minuto por nivel, los cuatro a la vez)
 //   node hechicero.mjs escribir         → salida/hechicero.json y .md
@@ -190,7 +190,7 @@ if (process.argv[2] === 'escribir') {
   fs.writeFileSync('salida/hechicero.json', JSON.stringify({ grupo: 'hechicero', builds: trans }, null, 1) + '\n');
 
   // ── El informe ──
-  const md = ['# Gran Hechicero', '', 'La parte trascendida de las dos builds de Hechicero (v1.373), hecha con `hechicero.mjs`. ' + DE_DONDE, '',
+  const md = ['# Gran Hechicero', '', 'La parte trascendida de las dos builds de Hechicero (v1.374), hecha con `hechicero.mjs`. ' + DE_DONDE, '',
     'Mapas medidos: ' + T.map(L => `al ${L}, ${N[L].mapas.map(m => JUEGO.mapas[m].n).join(', ')}`).join('; ') + '.', ''];
   for (const b of trans) {
     md.push(`## ${b.nombre}`, '', `\`${b.id}\` · ${b.camino.join(' › ')}`, '', b.resumen, '', '| Niveles | FUE | AGI | VIT | INT | DES | SUE |', '|---|---|---|---|---|---|---|', ...b.fases.map(f => `| ${f[0]}–${f[1]} | ${f.slice(2).join(' | ')} |`), '',

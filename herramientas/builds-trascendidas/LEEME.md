@@ -8,7 +8,7 @@ Hoy: `cavaleiro-lanca` (Lord Caballero), `templario-crux` (Paladín), `sacerdote
 (Francotirador), desde la v1.241 `bardo-suporte` (Ministril, el Bardo de grupo) y desde la v1.245 `odalisca-suporte` (Gitana, la
 Bailarina de grupo), desde la v1.254 la pareja de Percepción Mental: `bardo-njord` (Ministril) y `odalisca-njord` (Gitana), y desde la v1.262 la de Tambor Ensordecedor: `bardo-tambor` (Ministril) y `odalisca-tambor` (Gitana). El informe con los números está en `salida/trascendidas.md`.
 
-Desde la v1.373, las dos de Hechicero: `bruxo-aoe` y `bruxo-jupitel` (Gran Hechicero). Van aparte, en `hechicero.mjs`, porque se miden por mapas
+Desde la v1.374, las dos de Hechicero: `bruxo-aoe` y `bruxo-jupitel` (Gran Hechicero). Van aparte, en `hechicero.mjs`, porque se miden por mapas
 enteros y con las habilidades de suelo pegando a varios; salen a `salida/hechicero.json` y `.md`, con los números en `salida/numeros-hechicero.json`.
 
 ## Cómo llega a la app

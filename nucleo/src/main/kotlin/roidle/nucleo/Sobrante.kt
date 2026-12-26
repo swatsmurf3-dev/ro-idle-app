@@ -74,7 +74,7 @@ object Sobrante {
     private const val DE_SIEMPRE = 0x3FF
 
     /**
-     * ¿[o] (en la mochila, sin poner) es solo para clases trascendidas y le rendirá más que lo que lleva? (v1.373, Angel, por la Malla
+     * ¿[o] (en la mochila, sin poner) es solo para clases trascendidas y le rendirá más que lo que lleva? (v1.374, Angel, por la Malla
      * Mejorada de un Cazador que será Francotirador: «haz que guarde las piezas para cuando renazca».) El nombre de la clase que se la
      * pondrá («Sniper»), o null si no la guarda por esto. Desde la v1.346 la app ya sabía que no puede ponérsela todavía, pero con su build
      * elegida la vendía, porque la build no la pide.

@@ -8,10 +8,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.373 (Angel, por la Malla Mejorada de GrinSluner, Cazador que será Francotirador: «haz que guarde las piezas para cuando renazca»). Lo que
+ * v1.374 (Angel, por la Malla Mejorada de GrinSluner, Cazador que será Francotirador: «haz que guarde las piezas para cuando renazca»). Lo que
  * es solo para clases trascendidas y le rendirá más que lo que lleva no se vende ([Sobrante.paraRenacer]).
  */
-class ParaRenacerV373Test {
+class ParaRenacerV374Test {
     private val d = DatosDelJuego.delRecurso()
     private val cazador = d.builds.first { it.id == "cacador-dex" }
     private val hechicero = d.builds.first { it.id == "bruxo-aoe" }

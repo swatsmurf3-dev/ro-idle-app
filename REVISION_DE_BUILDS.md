@@ -537,7 +537,7 @@ con el golpe normal (punto 4).
 
 ## 8. Lo que propongo y lo que decides
 
-Nada de esto está hecho, salvo la parte de Gran Hechicero del punto 12 (v1.373). En esa versión se volvieron a mirar los dos Hechiceros: con más
+Nada de esto está hecho, salvo la parte de Gran Hechicero del punto 12 (v1.374). En esa versión se volvieron a mirar los dos Hechiceros: con más
 VIT ganan solo yendo solos o con el Sacerdote de apoyo nada más; en grupo pierden o empatan, y se quedaron como estaban. Van en el orden en que rinden:
 
 1. **¿La app cuenta la Poción Azul al estimar?** Es la decisión que mueve todo: los tiers, el equipo medido, el mapa que elige y si las

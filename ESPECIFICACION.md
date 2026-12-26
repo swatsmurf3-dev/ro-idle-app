@@ -15655,7 +15655,7 @@ asistente cuál es la «recogida desactivada» que sí salta el turno.
 
 - **Los 20.000 z**: es para que nadie se quede sin pociones ni munición en una salida larga. Si prefieres que ceda siempre, es una línea.
 
-## El Gran Hechicero y las piezas para cuando renazca (v1.373, 26-dic-2026)
+## El Gran Hechicero y las piezas para cuando renazca (v1.374, 26-dic-2026)
 
 Angel (26-dic), después de preguntar qué builds tienen ya su parte trascendida y si a GrinSluner le conviene la suya: «Sí, haz que guarde las piezas para cuando renazca y empieza con los
 renacimientos de los hechiceros solamente, revisa que sus builds estén optimizadas ya».
@@ -15728,8 +15728,8 @@ Arcana.
 
 ### Pruebas
 
-- `ParaRenacerV373Test` (núcleo y caza): la Malla Mejorada de GrinSluner se guarda y dice para qué, no se guarda la segunda ni la que no supera lo puesto, ni la de otra clase, ni en quien no renace.
-- `GranHechiceroV373Test`: las dos partes trascendidas y sus atributos, los de la base como estaban, la Amplificación como apoyo propio y contada una vez, el SP del Drenaje.
+- `ParaRenacerV374Test` (núcleo y caza): la Malla Mejorada de GrinSluner se guarda y dice para qué, no se guarda la segunda ni la que no supera lo puesto, ni la de otra clase, ni en quien no renace.
+- `GranHechiceroV374Test`: las dos partes trascendidas y sus atributos, los de la base como estaban, la Amplificación como apoyo propio y contada una vez, el SP del Drenaje.
 - `BuildsTrascendidasV239Test` cubre también el camino del Mago. Núcleo 1.920, caza 94 y app 171, sin fallas. Los tiers no cambian.
 
 ### Para decidir (Angel)

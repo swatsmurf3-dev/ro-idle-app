@@ -961,7 +961,7 @@ pide VIP queda fuera: el Mercado Central, la troca y depositar en el Armazém da
   - El aviso dice el nombre y el motivo («El servidor no dejó ponerse Malla Mejorada (es solo para clases trascendidas)»), los del
     refinado también van con nombres, y si el servidor sigue diciendo que no la app insiste cada vez menos (1 h, 2 h, 4 h… hasta una vez
     al día; antes, cada hora para siempre).
-  - ✓ v1.373 · Lo de trascendidas que cae antes de renacer y no es de su build se vendía como cualquier otra pieza. Angel: «haz que
+  - ✓ v1.374 · Lo de trascendidas que cae antes de renacer y no es de su build se vendía como cualquier otra pieza. Angel: «haz que
     guarde las piezas para cuando renazca». Ahora guarda en la mochila, de cada lugar, la que le rendirá más que lo que lleva.
 
 ---
@@ -1019,7 +1019,7 @@ puntos de atributo de más, las habilidades de su clase trascendida ni los 20 pu
   - `bardo-ensemble` y `odalisca-ensemble` se quitan: tocaban el mismo Tambor Ensordecedor que la pareja de daño, en peor. Quien las
     seguía pasa a la de Tambor Ensordecedor (elegida igual que antes) y el registro lo dice una vez.
   - Quedan dos parejas con dúo: la de daño (Tambor Ensordecedor) y la de EXP (Percepción Mental).
-- ✓ v1.373 · **Los dos Hechiceros.** Angel: «empieza con los renacimientos de los hechiceros solamente, revisa que sus builds estén
+- ✓ v1.374 · **Los dos Hechiceros.** Angel: «empieza con los renacimientos de los hechiceros solamente, revisa que sus builds estén
   optimizadas ya».
   - «Hechicero — Ventisca / Meteoros» y «Hechicero — Trueno de Jupitel» → Gran Hechicero, con Amplificación Mística 10 (la app la
     mantiene puesta y la cuenta); el de un objetivo, también con Drenaje de Almas 10. Contra el Hechicero al mismo nivel, del 55 al 99:

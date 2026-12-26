@@ -26,7 +26,7 @@ object Trascendidas {
     /** ¿[clase] es una trascendida (por su nombre: «Sniper», «Archer_High», «Novice_High»)? */
     fun es(clase: String): Boolean = clase in BASE
 
-    /** La 1ª o 2ª clase trascendida en que se convierte [clase] al renacer (v1.373: «Hunter» → «Sniper»); ella misma si ya lo es, null si no renace. */
+    /** La 1ª o 2ª clase trascendida en que se convierte [clase] al renacer (v1.374: «Hunter» → «Sniper»); ella misma si ya lo es, null si no renace. */
     fun de(clase: String): String? = if (es(clase)) clase else BASE.entries.firstOrNull { it.value == clase }?.key
 
     /**

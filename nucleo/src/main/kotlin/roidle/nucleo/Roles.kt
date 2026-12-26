@@ -214,7 +214,7 @@ object CatalogoDeApoyo {
         HabilidadDeApoyo(330, "Servicio para Ti", "buff", true),
         // Las de las builds trascendidas (v1.239), por si el juego no las anuncia como apoyo: Aura de Espada del Lord Caballero,
         // Escudo Reflectante del Paladín, Visión Total del Francotirador (las tres, propias) y Assumptio del Sumo Sacerdote (al
-        // tanque, como Kyrie: [destinoDe]). La Amplificación Mística del Gran Hechicero (v1.373), propia.
+        // tanque, como Kyrie: [destinoDe]). La Amplificación Mística del Gran Hechicero (v1.374), propia.
         HabilidadDeApoyo(355, "Aura de Espada", "buff", false),
         HabilidadDeApoyo(252, "Escudo Reflectante", "buff", false),
         HabilidadDeApoyo(380, "Visión Total", "buff", false),

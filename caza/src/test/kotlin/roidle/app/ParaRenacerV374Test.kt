@@ -14,10 +14,10 @@ import roidle.nucleo.PesosDeRunas
 import roidle.nucleo.Runa
 
 /**
- * v1.373 (Angel: «haz que guarde las piezas para cuando renazca»): la pieza solo para trascendidas que le rendirá más que lo que lleva no se
+ * v1.374 (Angel: «haz que guarde las piezas para cuando renazca»): la pieza solo para trascendidas que le rendirá más que lo que lleva no se
  * vende ni va al almacén, antes de renacer y después, hasta que llegue a su nivel.
  */
-class ParaRenacerV373Test {
+class ParaRenacerV374Test {
     private val build = Registro.datos.builds.first { it.id == "cacador-dex" }
     private val album = AlbumDeCartas().apply { recibir("""{"v":1,"tipo":"oi","registradas":[4001]}""") }
     private val uniforme = EnMochila(1, 15031, 5, 1, 16L, 0)
@@ -49,7 +49,7 @@ class ParaRenacerV373Test {
     }
 
     @Test fun `el acompanante tambien la guarda`() {
-        val a = Acompanante(0).apply { nombre = "Grin"; claseId = 11; mochila = this@ParaRenacerV373Test.mochila; build = this@ParaRenacerV373Test.build }
+        val a = Acompanante(0).apply { nombre = "Grin"; claseId = 11; mochila = this@ParaRenacerV374Test.mochila; build = this@ParaRenacerV374Test.build }
         assertEquals("para cuando sea Francotirador", a.motivoParaGuardar(malla))
         assertFalse(a.sePuedeVender(malla)); assertTrue(a.sePuedeVender(sinRunas))
         a.claseId = 4012

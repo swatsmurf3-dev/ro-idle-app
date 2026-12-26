@@ -16,7 +16,7 @@ object Maestrias {
     const val MAESTRIA_ESPADA = 2        // +4 ATK por nivel con espada de una mano o daga
     const val MAESTRIA_DOS_MANOS = 3     // +4 por nivel con espada de dos manos
     const val RECUPERAR_HP = 4           // cada 10 s: 5·nv + 0,2 %·nv del HP máximo
-    const val DRENAJE_DE_ALMAS = 364      // Gran Hechicero: SP al matar con magia de un solo objetivo (v1.373)
+    const val DRENAJE_DE_ALMAS = 364      // Gran Hechicero: SP al matar con magia de un solo objetivo (v1.374)
     const val RECUPERAR_SP = 9           // cada 10 s quieto: 6·nv + 0,4 %·nv del SP máximo
     const val ATAQUE_DOBLE = 48          // golpe doble con daga: 5 % por nivel (7 % Pícaro y Acosador)
     const val MAESTRIA_LANZA = 55        // +4 por nivel con lanza; +5 montado en el Peco Peco (v1.240)

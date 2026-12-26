@@ -13,7 +13,7 @@ import kotlin.math.max
  * - Del Herrero al grupo: Adrenalina Pura (−20 % de retraso con hacha o maza; −30 % el Herrero, ya está en
  *   [Maestrias]), Manejo Perfecto (sin castigo de tamaño) y Fuerza Violenta (+5 % de daño).
  * - Propios: Concentración (+(2+nv) % de AGI y DEX), Guardia automática (bloquea golpes, el escudo) y Amplificación Mística (el Gran
- *   Hechicero: +2 % de MATQ por nivel a todas sus magias; v1.373).
+ *   Hechicero: +2 % de MATQ por nivel a todas sus magias; v1.374).
  *
  * Lo que el servidor ya muestra en tus números (ATK, HIT, ASPD, DEF de VIT…) incluye los buffs que tienes
  * puestos en ese momento: un buff activo que nadie te va a mantener se quita del cálculo, y uno que ya está
