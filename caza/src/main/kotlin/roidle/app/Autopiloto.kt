@@ -755,18 +755,25 @@ object Autopiloto {
         }, "autopiloto").apply { isDaemon = true }
     }
 
-    /** Al elegir canal: los del canal al que fue y, para aprender qué parte del mapa suele tocar, los de todos sus canales. */
-    fun alCanal(mapa: String, jugadores: Int, total: Int = 0) {
+    /**
+     * Al elegir canal: los del canal al que fue y, para aprender qué parte del mapa suele tocar, los de todos sus canales. [masGente]
+     * (v1.366): si fue al de más gente (lo normal) o al más vacío (la Guarida de los Jefes).
+     */
+    fun alCanal(mapa: String, jugadores: Int, total: Int = 0, masGente: Boolean = true) {
         synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] = jugadores }
-        if (total > 0) { memoria.canal(jugadores, total); alGuardarMemoria?.invoke() }
+        if (total > 0) { memoria.canal(jugadores, total, masGente); alGuardarMemoria?.invoke() }
     }
 
     /**
-     * Con cuántos compites en [mapa]: los del canal al que fue (si ya fue en esta sesión) o, si no, la parte del total del mapa
-     * que suele tener el canal más vacío (no el total: la app siempre entra al canal con menos gente).
+     * Con cuántos compites en [mapa]: los del canal al que fue (si ya fue en esta sesión) o, si no, la parte del total del mapa que
+     * suele tener el canal al que entra la app (no el total): desde la v1.366, el de más gente que no esté lleno (ahí el juego pone más
+     * monstruos); donde los monstruos tardan en volver (la Guarida de los Jefes), el más vacío, como antes.
      */
     fun jugadores(mapa: String): Int = synchronized(jugadoresPorMapa) { jugadoresPorMapa[mapa] }
-        ?: roidle.nucleo.Competencia.enCanal(otrosDelCatalogo(mapa), memoria.parteDelCanal)
+        ?: otrosDelCatalogo(mapa).let { total ->
+            if (Registro.tardanEnVolver(mapa)) roidle.nucleo.Competencia.enCanal(total, memoria.parteDelCanal)
+            else roidle.nucleo.Competencia.conMasGente(total, memoria.parteConMasGente)
+        }
 
     /**
      * Los del mapa según el catálogo, sin los nuestros (v1.240): en el mapa donde ya está (al abrir la app cazando ahí, antes de
@@ -1054,9 +1061,18 @@ object Autopiloto {
         val necesidad = if (curar <= 0 || !a.esApoyoPuro() || a.mapa.isBlank() || suyas == null || suyas.fuera > 0) null
             else miembrosDe(suyas.todas.first(), suyas.todas.drop(1))
                 ?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(a.mapa, it, a.quien(), curar, d, Registro.catalogo, cal, evitarPropio) }
+        // Con quiénes caza, para medir con el motor de caza los conjuntos de su build (v1.368; [roidle.nucleo.ConjuntosMedidos]): el grupo que lleva
+        // otra de tus cuentas, o ella sola. Con la principal pero lejos de ella ahora, con alguien que no lleva la app o sin los números de alguno
+        // no se mide de nuevo: vale lo último medido con su grupo.
+        val grupo = when {
+            papelDelGrupo != null -> null
+            suyas == null -> listOf(miembro(a, a.nombre, la, null, d))
+            suyas.fuera > 0 -> null
+            else -> miembrosDe(suyas.todas.first(), suyas.todas.drop(1))?.takeIf { it.size == suyas.todas.size }
+        }
         planes[a.nombre] = midiendo(a.nombre, a.build, papel) { roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,clasePropia,a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,Registro.catalogo,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,evitarPropio,pc,cal,hab,a.spMax(),
             aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
-            recibeGolpes = papel.recibeGolpes, atacantes = papel.atacantes, guardarPesos = true,
+            recibeGolpes = papel.recibeGolpes, atacantes = papel.atacantes, guardarPesos = true, grupo = grupo,
             fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curar, necesidadDeCura = necesidad,
             refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
             recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null }) }
@@ -1383,9 +1399,18 @@ object Autopiloto {
             fun curarDe(skills: List<roidle.nucleo.SkillDelBot>) = skills.firstOrNull { it.id == roidle.nucleo.Buffs.CURAR }?.nivel ?: 0
             fun necesidad(quien: String, nivel: Int, enMapa: String) = if (nivel <= 0 || enMapa.isBlank()) null
                 else miembrosGrupo?.let { roidle.nucleo.CazaEnGrupo.necesidadDeCura(enMapa, it, quien, nivel, d, cat, cal, evitar) }
+            // Con quiénes caza, para medir con el motor de caza los conjuntos de su build (v1.368; [roidle.nucleo.ConjuntosMedidos]): su grupo (los
+            // mismos con que se elige el mapa), o él solo si no tiene. Mientras farmea su zona por su cuenta, o en un grupo del que no se saben los
+            // números, no se mide de nuevo: vale lo último medido con su grupo, que es con quien caza de costumbre.
+            val grupoMio = when {
+                FarmeoDeEquipo.cazaSolo(nombre) -> null
+                miembrosGrupo != null -> miembrosGrupo.mapIndexed { i, m -> if (i == 0) m.copy(nombre = nombre) else m }
+                enGrupoConMas() -> null
+                else -> listOf(miembroPrincipal(nombre, yo, null))
+            }
             if (cfg != null && Registro.bot?.ligado == true) planes[nombre] = midiendo(nombre, build, papelMio) { roidle.nucleo.DirectorDeEquipo.evaluar(nombre,yo,claseEq,build,roles[nombre]?.rol == roidle.nucleo.Rol.APOYO,mapa,Registro.mochila,d,cat,zeny,reserva,topeHoras,mejoraEquipoPct,evitar,pocion,cal,Registro.habilidadesConfiguradas(),Registro.spMax(),
                 aprendidas = Registro.habilidades(), intentadas = intentadasDe(nombre), refinoAhora = refinoAhora,
-                recibeGolpes = papelMio.recibeGolpes, atacantes = papelMio.atacantes, guardarPesos = true, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
+                recibeGolpes = papelMio.recibeGolpes, atacantes = papelMio.atacantes, guardarPesos = true, grupo = grupoMio, fueraDeLaBuild = fueraDeLaBuild, refinoPorIgual = refinoPorIgual,
                 nivelCurar = curarDe(Registro.skills), necesidadDeCura = necesidad(perfilPrincipal(yo).nombre, curarDe(Registro.skills), mapa),
                 ganancias = gananciasDelPlan(nombre), recienQuitada = { o -> Registro.quitadaHasta(nombre, o, Registro.mochila, build, yo.nivel) != null }) }
             for ((a,pa,la) in comps) {
@@ -1397,6 +1422,7 @@ object Autopiloto {
                 planes[a.nombre] = midiendo(a.nombre, a.build, papel) { roidle.nucleo.DirectorDeEquipo.evaluar(a.nombre,la,roidle.nucleo.DirectorDeEquipo.claseDe(a.claseId),a.build,a.esApoyoPuro(),a.mapa,a.mochila,d,cat,a.parametro("Zeny") ?: 0,reserva,topeHoras,mejoraEquipoPct,roidle.nucleo.EditarConfig.evitadosDe(a.config!!).toSet(),pc,cal,hab,a.spMax(),
                     aprendidas = todas, intentadas = intentadasDe(a.nombre), refinoAhora = refinoAhora,
                     recibeGolpes = papel.recibeGolpes, atacantes = papel.atacantes, guardarPesos = true,
+                    grupo = miembrosGrupo?.takeIf { !FarmeoDeEquipo.cazaSolo(a.quien()) },
                     fueraDeLaBuild = fueraDeLaBuild, nivelCurar = curarDe(a.skills), necesidadDeCura = necesidad(pa.nombre, curarDe(a.skills), a.mapa),
                     refinoPorIgual = refinoPorIgual, ganancias = gananciasDelPlan(a.nombre),
                     recienQuitada = { o -> Registro.quitadaHasta(a.nombre, o, a.mochila, a.build, la.nivel) != null }) }

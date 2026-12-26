@@ -89,7 +89,7 @@ object Proyeccion {
     }
 
     /** Lo que da una pieza en la parte del cuerpo que ocupa (DEF con refino y la de sus runas, ATK de arma). */
-    private fun defDe(o: EnMochila, datos: DatosDelJuego): Double {
+    internal fun defDe(o: EnMochila, datos: DatosDelJuego): Double {
         val e = datos.objeto(o.itemId)?.equipo ?: return 0.0
         return e.def + (if (e.grupo == "Armor") o.refino * 0.7 else 0.0) + Runas.bono(o.runas, "def")
     }

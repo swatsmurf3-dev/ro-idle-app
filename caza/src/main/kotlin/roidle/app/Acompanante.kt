@@ -312,9 +312,9 @@ class Acompanante(val ranura: Int) {
     /** ¿Se vende este objeto suyo? Con su config, sus misiones, su álbum y su clase. */
     fun sePuedeVender(o: roidle.nucleo.EnMochila): Boolean = motivoParaGuardar(o) == null
 
-    /** Por qué guarda [o] (null = lo vende): lo que dice su mochila (v1.265). */
-    fun motivoParaGuardar(o: roidle.nucleo.EnMochila): String? = Registro.motivoParaGuardar(o, config, misiones, album,
-        Registro.clasesParaVenta(claseId, build), mochila, build, cocinero = Registro.cocinero(nivel, atributos),
+    /** Por qué guarda [o] (null = lo vende): lo que dice su mochila (v1.265). [conPrecio] en false (v1.369): sin mirar si la tienda lo compra. */
+    fun motivoParaGuardar(o: roidle.nucleo.EnMochila, conPrecio: Boolean = true): String? = Registro.motivoParaGuardar(o, config, misiones, album,
+        Registro.clasesParaVenta(claseId, build), mochila, build, conPrecio = conPrecio, cocinero = Registro.cocinero(nivel, atributos),
         guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")), paraEl = Registro.paraEl(nombre))
 
     /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja. */
@@ -332,7 +332,11 @@ class Acompanante(val ranura: Int) {
         when (e) {
             is Evento.Linea -> if (!e.texto.startsWith("Del mapa llegaron")) Registro.anotar("[${quien()}] ${e.texto}")
             is Evento.CambioDePaso -> { paso = e.paso; if (e.paso != Paso.CAZANDO) { telemetria.limpiar(); Registro.historial.interrumpir("acompanante:$ranura"); Registro.historial.interrumpir("grupo") }; if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis() }
-            is Evento.Recogido -> { botin.agregar(e.itemId, e.cantidad); if (paso == Paso.CAZANDO) Registro.anotarPieza(e.itemId, e.runas, nombre, claseId, mapa) }
+            is Evento.Recogido -> {
+                botin.agregar(e.itemId, e.cantidad); if (paso == Paso.CAZANDO) Registro.anotarPieza(e.itemId, e.runas, nombre, claseId, mapa)
+                // Lo que vale la pena mirar, aparte del registro (v1.369).
+                Registro.anotarHallazgo(e.itemId, e.cantidad, e.runas, nombre, mapa) { o, conPrecio -> motivoParaGuardar(o, conPrecio) }
+            }
             is Evento.Ficha -> with(e.personaje) { this@Acompanante.nombre = nombre; claseId = clase; atributos = roidle.nucleo.Atributos(str, agi, vit, int, dex, luk) }
             is Evento.Puntos -> { e.atributos?.let { atributos = it }; puntosAtributo = e.puntosAtributo; puntosHabilidad = e.puntosHabilidad }
             is Evento.Mochila -> mochila = e.objetos

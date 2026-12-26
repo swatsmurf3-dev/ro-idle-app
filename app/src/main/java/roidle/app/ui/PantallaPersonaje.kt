@@ -65,12 +65,12 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
     // Si se pidió bajar a una parte que este personaje no tiene (un pase), que no quede pendiente para después.
     LaunchedEffect(nav.enfocar) { if (nav.enfocar != null) { delay(1500); nav.enfocar = null } }
     Column(Modifier.padding(top = if (v.personajes.size > 1) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Con uno solo no hay barra del grupo arriba: se vuelve con «‹ Grupo».
+        // Con uno solo no hay barra del grupo arriba: se vuelve con «‹ Inicio».
         if (v.personajes.size <= 1) {
             Row(Modifier.heightIn(min = 44.dp).padding(top = 4.dp).clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.GRUPO) }
                 .padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icono("chevron-left", c.tinta2, 18f, trazo = 2.4f)
-                Texto("Grupo", letra(14f, 600, c.tinta2), lineas = 1)
+                Texto("Inicio", letra(14f, 600, c.tinta2), lineas = 1)
             }
         }
         Entrada(p.clave, 250) {

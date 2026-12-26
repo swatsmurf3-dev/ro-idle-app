@@ -829,7 +829,7 @@ class MainActivity : ComponentActivity() {
                 if (n == 0) "${md.nombre}: sin medir" else "${md.nombre} ×%.2f (%d medidas)".format(f, n)
             }
             k.poner(pa2, k.texto(partes.joinToString(" · "), Hud.TINTA, 12.5f))
-            k.poner(pa2, k.texto("Viaje a vender: ~%.0f s · calibración del ritmo: %.2f · en el canal suele tocar el %.0f%% de la gente del mapa".format(Autopiloto.segundosPorViaje, Registro.calibracion, mem.parteDelCanal * 100), Hud.TENUE, 12f))
+            k.poner(pa2, k.texto("Viaje a vender: ~%.0f s · calibración del ritmo: %.2f · en el canal con más gente suele estar el %.0f%% de la gente del mapa".format(Autopiloto.segundosPorViaje, Registro.calibracion, mem.parteConMasGente * 100), Hud.TENUE, 12f))
             Registro.luchador()?.notasHabilidades?.takeIf { it.isNotEmpty() }?.let { k.poner(pa2, k.texto("Habilidades en el cálculo: " + it.joinToString(", "), Hud.TENUE, 12f)) }
             // Lo calcula el autopiloto en su hilo (v1.193): antes se recalculaba aquí, en el de la pantalla, y el diagnóstico tardaba en abrir.
             Autopiloto.notasBuffsGrupo.takeIf { it.isNotBlank() }?.let { k.poner(pa2, k.texto("Buffs del grupo en el cálculo — $it", Hud.TENUE, 12f)) }

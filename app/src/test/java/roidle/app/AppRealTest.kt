@@ -85,6 +85,7 @@ class AppRealTest {
         Registro.piloto.limpiar()
         Registro.pilotoMision = null
         Registro.pilotoTexto = ""
+        Registro.hallazgos.vaciar()
     }
 
     private var abierta: ActivityController<MainActivity>? = null
@@ -1084,9 +1085,9 @@ class AppRealTest {
         assertEquals(listOf("Roles y habilidades", "Cambiar de mapa"), ctl.vista.botApp.propuestas.map { it.titulo })
         assertEquals("Campo de Prontera — rinde 18 % más", ctl.vista.botApp.propuestas[1].texto)
         assertEquals("Prueba = atacante (caza sola)", ctl.vista.botApp.propuestas[0].texto)
-        assertEquals("Caza en Bosque de Payon. Conviene Campo de Prontera: el autopiloto espera tu OK en Grupo.", ctl.vista.botApp.estadoMapa)
+        assertEquals("Caza en Bosque de Payon. Conviene Campo de Prontera: el autopiloto espera tu OK en Inicio.", ctl.vista.botApp.estadoMapa)
         // En Mapas se sigue diciendo dónde está la propuesta.
-        assertEquals("Conviene Campo de Prontera: el autopiloto espera tu OK en Grupo.", ctl.ahoraMapa(null)?.siguiente)
+        assertEquals("Conviene Campo de Prontera: el autopiloto espera tu OK en Inicio.", ctl.ahoraMapa(null)?.siguiente)
         nav.ir(Pestana.GRUPO); esperar()
         capturar(act, "24-real-grupo-propuestas")
         nav.ir(Pestana.AJUSTES); esperar()
@@ -2057,6 +2058,142 @@ class AppRealTest {
         // Buscar objetos y lo que le falta.
         assertTrue(ctl.buscarObjetos("Orid").any { it.id == 984 })
         ctl.faltantes()
+        assertEquals(emptyList<String>(), erroresDePantalla())
+    }
+
+    /**
+     * v1.369 (Angel: «en la ventana principal saber qué y qué hace cada grupo en específico, no solo lo de 1 grupo»): Inicio lleva una tarjeta por
+     * grupo con lo que hace. La cuenta del autopiloto, la misión de su piloto; el otro grupo, que lleva Lumen, el pase de las dos (con cuánto lleva
+     * cada una). Hasta la v1.368 solo salía lo del primero, y del otro, el mapa.
+     */
+    @Test
+    fun inicioDiceLoQueHaceCadaGrupo() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        limpiarCuentas()
+        simularPrincipal()
+        // Prueba, sola en el Grupo 1; Vesper y Lumen (su líder) en el Grupo 2.
+        listOf("Prueba", "Vesper", "Lumen").forEachIndexed { lugar, n -> Credenciales.guardarCuenta(ctx, lugar, roidle.nucleo.Cuenta(n.lowercase(), "secreta", n)) }
+        Preferencias.guardarReparto(ctx, roidle.nucleo.TusGrupos.Reparto(listOf(1, 2, 2, 0, 0, 0)))
+        Registro.misiones = roidle.nucleo.ListaDeMisiones(listOf(
+            roidle.nucleo.Mision("contrato-lobo", "Contrato del tablero: Wolf", "", "tablero", "em-andamento", aceptada = true, lista = false,
+                ejecutable = true, repetible = false, esperaSeg = 0, dificultad = "", npc = null,
+                objetivos = listOf(roidle.nucleo.Objetivo("matar-1013", "Cazar 50 Wolf", 34, 50, "pay_fild08", "Bosque de Payon", null)),
+                recompensas = listOf("4.500 z")),
+        ), null, 2)
+        Registro.piloto.agregar("contrato-lobo")
+        Registro.pilotoMision = "contrato-lobo"
+        Registro.pilotoTexto = "«Contrato del tablero: Wolf»: Cazar 50 Wolf 34/50 · Bosque de Payon"
+        val pase = roidle.nucleo.EstadoDelPase(1, 50, 0, 1000,
+            listOf(roidle.nucleo.MisionDelPase("v1", "x", 1002, 20, 5, false, true, false, true, "")), 0, null, null)
+        fun cuenta(ranura: Int, nombre: String) = Acompanante(ranura).apply {
+            this.nombre = nombre; mapa = "pay_fild01"; paso = Paso.CAZANDO; independiente = true; numeroDeGrupo = 2; this.pase = pase
+        }
+        val lumen = cuenta(1, "Lumen").apply {
+            lideraGrupo = true; mapaDeSuObjetivo = "pay_fild01"; tipoDeSuObjetivo = "PASE"; mobDeSuObjetivo = 1002; objetivoDelGrupo = true
+        }
+        val vesper = cuenta(0, "Vesper").apply { sigueA = 1 }
+        Acompanantes.lista.addAll(listOf(lumen, vesper))
+        try {
+            val (act, nav) = abrir()
+            val ctl = act.controlador
+            ctl.refrescarYa(); esperar()
+            val v = ctl.vista
+            fun clave(n: String) = v.personajes.first { it.nombre == n }.clave
+            // Lo de cada una que lleva algo: la del autopiloto y la líder del otro grupo; la que la sigue, no (va en la tarjeta de su líder).
+            assertEquals(setOf(clave("Prueba"), clave("Lumen")), v.ahoras.keys)
+            assertEquals(v.ahora, v.ahoras[clave("Prueba")])
+            assertEquals(FuenteCaza.MISION, v.ahoras.getValue(clave("Prueba")).fuente)
+            val deLumen = v.ahoras.getValue(clave("Lumen"))
+            assertEquals(FuenteCaza.PASE, deLumen.fuente)
+            assertEquals("Poring", deLumen.titulo)
+            assertEquals(listOf(5L to 20L, 5L to 20L), deLumen.objetivos.map { it.actual to it.total })
+            assertTrue(deLumen.objetivos.toString(), deLumen.objetivos.any { it.texto.startsWith("Lumen: ") } && deLumen.objetivos.any { it.texto.startsWith("Vesper: ") })
+            // Las tarjetas: cada una con lo suyo, y Vesper con su líder.
+            val tarjetas = roidle.app.ui.unidadesDe(v)
+            val deLaPrincipal = tarjetas.single { u -> u.personajes.any { it.nombre == "Prueba" } }
+            assertEquals("Contrato del tablero: Wolf", deLaPrincipal.ahora?.titulo)
+            val delGrupo2 = tarjetas.single { u -> u.personajes.any { it.nombre == "Lumen" } }
+            assertEquals(setOf("Vesper", "Lumen"), delGrupo2.personajes.map { it.nombre }.toSet())
+            assertFalse(delGrupo2.sola)
+            assertEquals(deLumen, delGrupo2.ahora)
+            capturar(act, "22-real-inicio-cada-grupo")
+            nav.lente = Lente.MISIONES; esperar(600)
+            capturar(act, "22-real-inicio-cada-grupo-misiones")
+            // Con la líder parada, su tarjeta no dice lo que cazaba.
+            lumen.paso = Paso.DETENIDO
+            ctl.refrescarYa(); esperar()
+            assertEquals(setOf(clave("Prueba")), ctl.vista.ahoras.keys)
+            assertNull(roidle.app.ui.unidadesDe(ctl.vista).single { u -> u.personajes.any { it.nombre == "Vesper" } }.ahora)
+            assertEquals(emptyList<String>(), erroresDePantalla())
+        } finally {
+            Acompanantes.lista.clear()
+            limpiarCuentas()
+        }
+    }
+
+    /**
+     * v1.369 (Angel: «saber perfectamente si cayó un equipo o objeto raro o útil al personaje»): lo que recogen queda en los hallazgos, aparte de
+     * las líneas de Actividad. La vista dice de quién es, qué se hizo con él y por qué; la pieza que se puso, «Lo lleva puesto»; los que no viste
+     * van marcados en Inicio y en la pestaña, y al abrir la lista se dan por vistos.
+     */
+    @Test
+    fun losHallazgosEnInicioYEnActividad() {
+        simularPrincipal()
+        Registro.mapaActual = "pay_fild01"
+        val legendaria = listOf(roidle.nucleo.Runa(1, 300, 3))
+        // Una carta que le falta, una pieza con runa Legendaria que guarda, una que vende, la que se puso (la Espada que lleva) y basura (no se anota).
+        Registro.anotarHallazgo(4001, 1, emptyList(), "Prueba", "pay_fild01") { _, _ -> "falta en su álbum" }
+        Registro.anotarHallazgo(2104, 1, legendaria, "Prueba", "pay_fild01") { _, _ -> "la tienda no la compra (runa Legendaria o 4 runas)" }
+        Registro.anotarHallazgo(2301, 1, emptyList(), "Lumen", "prt_fild08") { _, _ -> null }
+        Registro.anotarHallazgo(1101, 1, emptyList(), "Prueba", "pay_fild01") { _, _ -> null }
+        Registro.anotarHallazgo(909, 30, emptyList(), "Prueba", "pay_fild01") { _, _ -> null }
+        val (act, nav) = abrir()
+        val ctl = act.controlador
+        ctl.refrescarYa(); esperar()
+        val hs = ctl.vista.hallazgos
+        assertEquals(4, hs.size)
+        fun de(id: Int) = ctl.vista.hallazgos.first { it.itemId == id }
+        assertTrue(hs.all { it.nuevo && it.hoy })
+        with(de(4001)) {
+            assertEquals(roidle.app.ui.TipoHallazgo.CARTA, tipo)
+            assertEquals(roidle.app.ui.DestinoHallazgo.LE_SIRVE, destino)
+            assertEquals("Falta en su álbum", nota)
+            assertEquals("Prueba", quien)
+            assertEquals("Bosque de Payon", mapa)
+            assertTrue(destacado)
+        }
+        with(de(2104)) {
+            assertEquals(roidle.app.ui.TipoHallazgo.EQUIPO, tipo)
+            assertEquals(roidle.app.ui.DestinoHallazgo.GUARDA, destino)
+            assertEquals("Trae runa Legendaria", nota)
+            assertEquals(listOf(3), runas.map { it.rareza })
+            assertTrue(nombre, nombre.endsWith("[1]"))
+            assertTrue(destacado)
+        }
+        with(de(2301)) {
+            assertEquals(roidle.app.ui.DestinoHallazgo.VENDE, destino)
+            assertEquals("Lumen", quien)
+            assertFalse(destacado)
+        }
+        // La que recogió y lleva puesta: se la puso porque rendía más.
+        with(de(1101)) {
+            assertEquals(roidle.app.ui.DestinoHallazgo.PUESTO, destino)
+            assertEquals("Rinde más que la que llevaba", nota)
+            assertTrue(destacado)
+        }
+        capturar(act, "22-real-inicio-hallazgos")
+        // Al abrir la lista se dan por vistos (y la marca queda guardada con ellos).
+        nav.verHallazgos(); esperar()
+        assertEquals(Pestana.ACTIVIDAD, nav.pestana)
+        assertTrue(ctl.vista.hallazgos.none { it.nuevo })
+        assertEquals(0, Registro.hallazgos.nuevos())
+        capturar(act, "22-real-hallazgos")
+        // Lo que cae después vuelve a ser nuevo.
+        Thread.sleep(5)
+        nav.ir(Pestana.GRUPO); esperar(600)
+        Registro.anotarHallazgo(4002, 1, emptyList(), "Prueba", "pay_fild01") { _, _ -> "es para su arma" }
+        ctl.refrescarYa(); esperar()
+        assertEquals(listOf(4002), ctl.vista.hallazgos.filter { it.nuevo }.map { it.itemId })
         assertEquals(emptyList<String>(), erroresDePantalla())
     }
 }

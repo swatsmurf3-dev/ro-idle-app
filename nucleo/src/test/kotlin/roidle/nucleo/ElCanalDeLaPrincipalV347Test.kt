@@ -9,7 +9,8 @@ import kotlin.test.assertTrue
  * v1.347: la principal que lleva su grupo también revisa su canal cada 15 min (v1.176: «la principal (o el líder)» elige el canal y
  * el grupo la sigue). Desde la v1.292 la caza le pasa el grupo con el líder vacío, que en la sesión quiere decir «yo»
  * ([Sesion.configEfectiva]); la revisión del canal lo leía tal cual y la tomaba por alguien que sigue a otro líder: con el grupo armado
- * no se cambiaba nunca, aunque su canal se llenara.
+ * no se cambiaba nunca, aunque su canal se llenara. Desde la v1.366 se va al canal con más gente (ahí el juego pone más monstruos), no
+ * al más vacío: el caso es al revés, pero lo que se prueba es lo mismo (la principal con su grupo revisa su canal y el grupo la sigue).
  */
 class ElCanalDeLaPrincipalV347Test {
     private val tabla = TablaDeTamanos.delRecurso()
@@ -62,9 +63,10 @@ class ElCanalDeLaPrincipalV347Test {
         // Como se lo pasa la caza a la principal (Preferencias.grupo): el grupo armado, con el líder vacío (= ella).
         cazandoEnElCanal1(ConfigDeGrupo(true, "", setOf("Angelito", "Compa")))
         assertTrue(hastaQuePregunte(16 * 60_000), "a los 15 min pregunta por los canales de su mapa\n" + lineas())
-        llega(canales("""[{"n":1,"jogadores":9},{"n":2,"jogadores":1}]"""))
+        // Ella sola en el 1 y 9 en el 2 (v1.366: el de más gente).
+        llega(canales("""[{"n":1,"jogadores":1},{"n":2,"jogadores":9}]"""))
         assertEquals("prt_fild01@c2", viajes().last(), lineas())
-        assertTrue("me cambio al 2 (el grupo viene conmigo)" in lineas(), lineas())
+        assertTrue("me cambio al 2, el de más gente: donde hay más jugadores el juego pone más monstruos (el grupo viene conmigo)." in lineas(), lineas())
     }
 
     @Test fun `la que sigue a otro lider sigue sin revisar su canal`() {

@@ -102,6 +102,10 @@ interface ControlUi {
     /** Poner o cambiar la llave de GitHub (un diálogo). */
     fun llaveDeGitHub(): String?
 
+    // ── Hallazgos (v1.369) ────────────────────────────────────────────────────────────────────
+    /** Ya viste los hallazgos (al abrir su lista): dejan de salir como nuevos. */
+    fun hallazgosVistos() {}
+
     // ── Seguridad (v1.267) ────────────────────────────────────────────────────────────────────
     /** Borra la lista de lo que el juego dijo de tus cuentas (ya la viste). */
     fun borrarAlertas(): String? = null

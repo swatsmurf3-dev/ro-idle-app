@@ -527,7 +527,14 @@ object DirectorDeEquipo {
         /** «Solo la build» (v1.356; [EquipoDeBuild.soloLaBuild]): también en lo que se pone; las armas, las de su build o las del Edén. */
         soloLaBuild: Boolean = EquipoDeBuild.soloLaBuild,
         /** El arma de la mochila que la app le quitó hace poco (v1.356; [RecienQuitadas]). */
-        recienQuitada: (EnMochila) -> Boolean = { false }): Informe {
+        recienQuitada: (EnMochila) -> Boolean = { false },
+        /**
+         * Con quiénes caza (v1.368), él incluido y con su mochila, como los mide la caza en grupo ([CazaEnGrupo.Miembro]: con el papel de cada uno
+         * y los buffs que se dan); uno solo si caza solo. Con ellos se miden con el motor de caza los conjuntos enteros de su build
+         * ([ConjuntosMedidos]). null = no se mide ahora (va con alguien que no lleva la app, farmea su zona por su cuenta, o es una prueba): vale
+         * lo último que se midió con su grupo; si nunca se midió, sus conjuntos siguen con lo que vale cada bono.
+         */
+        grupo: List<CazaEnGrupo.Miembro>? = null): Informe {
         val notas = ArrayList<String>()
         val reserva = reservaReal(zeny,reservaMin)
         val firma = firma(nombre,yo.nivel,clase,build,mapa,mochila)
@@ -564,11 +571,35 @@ object DirectorDeEquipo {
                 MotorDeCaza.rendimiento(mapa, it, datos, cat, evitar, pocion, calibracion, null, habilidades, spMax) }
             base != null && despues != null && despues.riesgo.orden <= base.riesgo.orden && despues.expHora >= base.expHora * 0.995
         }
+        // Los conjuntos enteros de su build, medidos con el motor de caza con su grupo (v1.368; [ConjuntosMedidos]): cada media hora o cuando
+        // cambia lo que lleva. El que solo apoya no se mide (el motor no cuenta sus curas): se guarda vacío y sigue con sus pesos.
+        val medidos = if (build == null || nombre.isBlank()) null
+            else if (apoyo) emptyMap()
+            else grupo?.let { g -> ConjuntosMedidos.medirGuardado(nombre, ConjuntosMedidos.clave(nombre, g, build, clase, datos, evitar), g.map { it.nombre }.toSet()) {
+                ConjuntosMedidos.medir(nombre, g, build, clase, datos, evitar, perfilGuia) } }
+        // Con lo que venía buscando (la vez anterior) se elige lo que busca ahora, y eso queda dicho para la vez siguiente: lo que ya se busca no se
+        // suelta ni se cambia por otro porque la medida se mueva un poco.
+        var masAdelante = emptyMap<List<Int>, String>()
+        val conjuntos = medidos?.takeIf { it.isNotEmpty() }?.let { m ->
+            val antes = ConjuntosMedidos.deNombre(build?.id, nombre)
+            val conLoDeAntes = m.mapValues { (k, x) -> x.copy(buscado = antes?.get(k)?.buscado == true) }
+            val busca = EquipoDeBuild.conjuntosQueBusca(build, yo.nivel, clase, mochila, datos, ConjuntosMedidos.Medidos(conLoDeAntes), perfilGuia)
+            masAdelante = busca.masAdelante
+            conLoDeAntes.mapValues { (k, x) -> x.copy(buscado = k in busca.claves) }
+        } ?: medidos
+        if (conjuntos != null && guardarPesos) ConjuntosMedidos.guardar(build?.id, nombre, clase, yo.nivel, conjuntos, mochila = mochila)
         val revision = EquipoDeBuild.revisar(build, yo.nivel, clase, mochila, datos, zeny, reserva, refinoAhora, perfilGuia,
-            fueraDeLaBuild = fueraDeLaBuild, probarFuera = probarFuera, soloLaBuild = soloLaBuild)
+            fueraDeLaBuild = fueraDeLaBuild, probarFuera = probarFuera, soloLaBuild = soloLaBuild, conjuntos = conjuntos?.let { ConjuntosMedidos.Medidos(it) })
         val planBuild = revision?.let { planDeLaBuild(nombre, firma, it, zeny, reserva, datos, intentadas, conMochila = false, ganancias = ganancias) }
         val planArma = revision?.let { armaDeLaFase(nombre, firma, it, yo, clase, mochila, datos, zeny, reserva, intentadas) }
         revision?.let { notas += it.titulo() }
+        // Lo que se midió de sus conjuntos (v1.368), para el diagnóstico: en % frente a lo que llevaría sin ninguno.
+        conjuntos?.forEach { (piezas, m) ->
+            notas += "Conjunto ${piezas.joinToString(" + ") { datos.objeto(it)?.nombre ?: "objeto $it" }}, medido con el motor de caza en ${m.mapas} mapas" +
+                "${if (m.grupo) " con su grupo" else ""}: entero y refinado ${"%+.0f".format(m.refinado)} %" +
+                (m.comoEsta?.let { ", con las tuyas como están ${"%+.0f".format(it)} %" } ?: "") + "; lo que llevas ${"%+.0f".format(m.actual)} %." +
+                (if (m.buscado) " Lo busca." + (masAdelante[piezas]?.let { " $it: hasta entonces junta las demás." } ?: "") else "")
+        }
         if (pesos != null && !apoyo) PesosDeRunas.texto(pesos).takeIf { it.isNotBlank() }?.let {
             notas += "Lo que vale una runa Legendaria (% de EXP por hora${if (atacantes > 1) " del grupo" else ""}; la defensa, en DEF): $it"
         }

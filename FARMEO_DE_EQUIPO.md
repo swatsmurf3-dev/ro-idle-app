@@ -510,6 +510,10 @@ El juego no publica las probabilidades, así que esto solo sirve para ver el tam
 >
 > **v1.365:** frente a una pieza que no se refina (el equipo del Edén), la que se busca cuenta con su refino seguro (+4), que es como la guía la deja en la mochila antes de ponérsela. A +0
 > la Bendición de Odín quedaba siempre debajo del Uniforme del Edén IV y no se buscaba.
+>
+> **v1.368:** lo que rinde un conjunto entero ya no sale de lo que vale cada bono: se mide con el motor de caza, con el grupo cazando en los mapas de su nivel (`ConjuntosMedidos`).
+> Se sale a buscar si entero y refinado sube un 5 % o más (lo empezado se termina desde un 3 %), y con todas las piezas se pone entero de una vez. Las piezas sueltas (punto 2) siguen con
+> los pesos.
 
 1. **Anotar** cada pieza que cae en los cuatro, con sus runas (efecto, valor y rareza), el tipo de pieza y el mapa. Una pantalla con lo
    medido: cuántas runas trae una pieza y qué tan seguido sale cada rareza y cada efecto. Esto no cambia cómo cazan.

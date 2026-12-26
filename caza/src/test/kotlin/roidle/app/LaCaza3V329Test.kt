@@ -81,6 +81,9 @@ class LaCaza3V329Test {
         Registro.paso = Paso.DETENIDO
         // El mapa, el bot, los parámetros y lo demás de la sesión.
         Registro.nuevaSesion()
+        // Y los viajes a vender que salieron de su peso (el aviso de la mochila pone «Peso máximo» 100): la caza que se mide después en la misma
+        // JVM creía que había que vender cada pocos objetos (LosConjuntosDeCadaUnoV368Test medía los conjuntos con eso).
+        roidle.nucleo.MotorDeCaza.viajes = null
     }
 
     @Test fun `las muertes del piloto de una acompañante cuentan en el mapa de su misión`() {

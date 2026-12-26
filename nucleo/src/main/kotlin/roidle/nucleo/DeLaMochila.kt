@@ -31,10 +31,17 @@ object DeLaMochila {
                   refinoPosible: Boolean, plan: DirectorDeEquipo.Plan?, firmaSinMapa: String, fijas: Int,
                   mapa: String = "", todaviaNo: (EnMochila) -> Boolean = { false }, recientes: (Int, Int) -> Boolean): Ponerse? {
         if (mochila.isEmpty()) return null
-        EquipoDeBuild.revisar(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible)?.lineas
-            ?.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !recientes(it.objeto, it.ponerEn) &&
-                mochila.any { o -> o.indice == it.indice && o.itemId == it.objeto && !o.equipado && !todaviaNo(o) } &&
-                ((it.ponerEn.takeIf { r -> r != 0 } ?: datos.objeto(it.objeto)?.equipo?.donde ?: it.ranura.mascara) and fijas) == 0 }
+        val lineas = EquipoDeBuild.revisar(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible)?.lineas
+        /** Si esa pieza de la mochila se puede poner ahora: sigue ahí, la app no se la quitó hace poco y su lugar no está fijo por el mapa. */
+        fun sePuede(l: EquipoDeBuild.Linea) = mochila.any { o -> o.indice == l.indice && o.itemId == l.objeto && !o.equipado && !todaviaNo(o) } &&
+            ((l.ponerEn.takeIf { r -> r != 0 } ?: datos.objeto(l.objeto)?.equipo?.donde ?: l.ranura.mascara) and fijas) == 0
+        // Las piezas de un conjunto entero (v1.368; [EquipoDeBuild.Linea.conConjunto]) van todas o ninguna: si una no se puede poner, o uno de sus
+        // lugares está fijo por el mapa, no se pone las demás (a medias no da su bono y pierde lo que llevaba).
+        val sinArmar = lineas.orEmpty().filter { it.conConjunto != 0 && it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null &&
+            (!sePuede(it) || it.conConjunto and fijas != 0) }.map { it.conConjunto }.toSet()
+        lineas
+            ?.firstOrNull { it.estado == EquipoDeBuild.Estado.EN_MOCHILA && it.indice != null && !recientes(it.objeto, it.ponerEn) && sePuede(it) &&
+                it.conConjunto !in sinArmar }
             ?.let { l ->
                 val donde = l.ponerEn.takeIf { it != 0 } ?: datos.objeto(l.objeto)?.equipo?.donde ?: return@let null
                 return Ponerse(l.indice!!, donde, l.objeto, l.texto)
