@@ -905,6 +905,16 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Queda por saber, con el próximo informe: si el juego de verdad salta el turno de quien tiene apagado «Coletar itens do chão».
 
   Detalle en `ESPECIFICACION.md`, sección v1.372.
+- ✓ v1.373 · **La recogida apagada no basta: se prueban las otras formas del Bot, y no se devuelve con el líder fuera** (Angel, 26-dic, con la v1.372 y su informe: «A pesar de
+  estar apagado recogen los ítems… solamente para probar trata de que también ignoren los ítems», «un soporte salió a refinar y al regresar al mapa no desactivó la recogida»):
+  - su informe lo midió: con la recogida apagada a los tres les llegaba como a quien recoge. Apagar «Recoger objetos del suelo» no cambia a quién le llega lo de los monstruos;
+  - la app prueba, de a una, las otras formas: además lo que sueltan los monstruos del mapa en sus «Objetos ignorados», con la recogida apagada y después encendida. De cada una
+    mide si lo de los demás le pasa a quien recoge (queda así), no le llega a nadie (se deshace) o les sigue llegando igual, contra lo que le llegaba antes por cada 100 monstruos;
+  - la recogida ya no se devuelve porque quien lleva el grupo esté a mano en el juego, reconectándose o en su plaza: sigue mientras cace ahí alguno de los que recogen;
+  - la medida concluye con la ronda entera (todos mirados y medidos 3 min) y de nuevo cuando a uno le cambia la recogida; el informe dice lo medido con cada forma y lo ya probado.
+  - Queda por saber, con el próximo informe: si los «Objetos ignorados» cambian a quién le llega el botín que va directo a la mochila.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.373.
 
 ---
 

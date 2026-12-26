@@ -720,11 +720,24 @@ object ConfigDeRol {
     fun botinQueDeja(c: JSONObject, comun: Boolean, conSuGrupo: Boolean, mapa: String, datos: DatosDelJuego): Set<Int> =
         if (comun || !conSuGrupo || EditarConfig.modoNoGrupoDe(c) == EditarConfig.FARMAR) emptySet() else botinDelMapa(mapa, datos)
 
+    /** Los «Objetos ignorados» del bot con la config [c]: lo que no recoge. */
+    fun ignoradosDe(c: JSONObject): Set<Int> =
+        c.optJSONObject("coleta")?.optJSONArray("ignorar")?.let { a -> (0 until a.length()).map { a.optInt(it) }.toSet() } ?: emptySet()
+
+    /** Lo que cabe en los «Objetos ignorados» del Bot, como el juego (`itensIgnoradosNaColeta`). */
+    const val TOPE_DE_IGNORADOS = 300
+
+    /**
+     * Los de [ids] que caben en los «Objetos ignorados» (hasta [TOPE_DE_IGNORADOS]) además de los [suyos], que se quedan todos: lo que la
+     * app agrega no le saca a nadie lo que ya ignoraba por su cuenta.
+     */
+    fun losQueCaben(ids: Set<Int>, suyos: Set<Int> = emptySet()): Set<Int> =
+        (ids - suyos).sorted().take((TOPE_DE_IGNORADOS - suyos.size).coerceAtLeast(0)).toSet()
+
     /** Los objetos que el bot no recoge ([ids], hasta 300 como el juego). Null si ya está así. */
     fun ignorarAlRecoger(c: JSONObject, ids: Set<Int>): JSONObject? {
-        val col = c.optJSONObject("coleta")
-        val antes = col?.optJSONArray("ignorar")?.let { a -> (0 until a.length()).map { a.optInt(it) }.toSet() } ?: emptySet()
-        val quiere = ids.sorted().take(300)
+        val antes = ignoradosDe(c)
+        val quiere = ids.sorted().take(TOPE_DE_IGNORADOS)
         if (antes == quiere.toSet()) return null
         val n = EditarConfig.copiar(c)
         val nc = n.optJSONObject("coleta") ?: JSONObject().put("ligada", true).put("raio", 20)

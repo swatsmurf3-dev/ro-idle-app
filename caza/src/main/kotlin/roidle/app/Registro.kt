@@ -1733,6 +1733,18 @@ object Registro {
         // La recogida dirigida (v1.372): quién recoge ahora, a quién se le apagó y lo que se midió que le llega a cada uno.
         if (FarmeoDeEquipo.recogida.isNotBlank() && System.currentTimeMillis() - FarmeoDeEquipo.recogidaEn < 120_000L) appendLine("Recogida: ${FarmeoDeEquipo.recogida}")
         if (FarmeoDeEquipo.recogidaMedida.isNotBlank()) appendLine("Recogida · lo medido: ${FarmeoDeEquipo.recogidaMedida}")
+        FarmeoDeEquipo.recogidaMedidaCon.forEach { (forma, medido) -> appendLine("Recogida · lo medido $forma: $medido") }
+        // Lo que ya se sabe de cada forma de quitarle la recogida a quien no le toca (v1.373), y lo que falta probar.
+        roidle.nucleo.RecogidaDirigida.sabido.takeIf { it.isNotEmpty() }?.let { s ->
+            appendLine("Recogida · probado: " + roidle.nucleo.RecogidaDirigida.Forma.values().joinToString(" · ") { f ->
+                f.nombre + ": " + when (s[f]) {
+                    roidle.nucleo.RecogidaDirigida.Resultado.PASA -> "lo suyo le llega a quien recoge (se usa)"
+                    roidle.nucleo.RecogidaDirigida.Resultado.SE_PIERDE -> "lo suyo no le llega a nadie (no se usa)"
+                    roidle.nucleo.RecogidaDirigida.Resultado.NO_CAMBIA -> "les sigue llegando igual"
+                    null -> if (roidle.nucleo.RecogidaDirigida.porProbar().contains(f)) "sin probar" else "no hizo falta"
+                }
+            })
+        }
         // Lo que dejó la última salida de «Farmear el equipo» (v1.226).
         if (FarmeoDeEquipo.ultimoInforme.isNotBlank()) appendLine("Equipo · última salida: ${FarmeoDeEquipo.ultimoInforme}")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")
