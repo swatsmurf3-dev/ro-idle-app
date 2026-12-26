@@ -54,6 +54,9 @@ class CuentaCompartida(
     /** Quiere que el grupo cace algo suyo. */
     val pideAlgo: Boolean get() = cazas.isNotEmpty() || pase != null || cartas != null || piezas != null
 
+    /** La ranura con que entra en los cálculos y en el piloto del otro teléfono: aparte de las de los acompañantes de ese. */
+    val ranura: Int get() = RANURAS + numeros.lugar
+
     /** Una parte de la cuenta que viaja sola: [de], de dónde sale (si es el mismo objeto que la última vez, no cambió) y cómo se escribe. */
     internal class Parte(val clave: String, val de: Any?, val escribir: () -> Any)
 
@@ -92,6 +95,9 @@ class CuentaCompartida(
          * sincronizan (siguen por turnos) y cada uno pide actualizar la app.
          */
         const val CONTRATO = 1
+
+        /** Desde aquí, las ranuras de las cuentas del otro teléfono ([ranura]). */
+        const val RANURAS = 10
 
         /** Lo que no sirve para calcular y cambia a cada segundo: no se manda. */
         val NO_VIAJAN = setOf("HP", "SP", "EXP base", "EXP de clase")
@@ -205,10 +211,12 @@ data class DecisionCompartida(
     val salida: String? = null,
     val contados: BonoDeDrop.Contados = BonoDeDrop.Contados(),
     val papeles: Map<String, DecisorDeRoles.Asignacion> = emptyMap(),
+    /** «Cómo caza el grupo» en el teléfono que lo lleva: cada uno su zona («Farmear por mi cuenta») o todos juntos. */
+    val porSuCuenta: Boolean = false,
 ) {
     fun aJson(): JSONObject = JSONObject().put("t", TIPO).put("x", texto).put("q", textos(quienes)).put("m", mapa ?: "")
         .put("z", textos(enSuZona)).put("i", JSONObject().apply { ignoran.forEach { (k, l) -> put(k, JSONArray().apply { l.forEach { put(it) } }) } })
-        .put("s", salida ?: "").put("cp", textos(contados.pegan)).put("ca", textos(contados.apoyan))
+        .put("s", salida ?: "").put("cp", textos(contados.pegan)).put("ca", textos(contados.apoyan)).put("pc", porSuCuenta)
         .put("r", JSONObject().apply { papeles.forEach { (k, a) -> put(k, JSONArray().put(a.rol.name).put(a.razon).put(a.duo ?: 0)) } })
 
     companion object {
@@ -226,7 +234,7 @@ data class DecisionCompartida(
                     val a = r.optJSONArray(k) ?: return@mapNotNull null
                     val rol = Rol.values().firstOrNull { it.name == a.optString(0) } ?: return@mapNotNull null
                     k to DecisorDeRoles.Asignacion(rol, a.optString(1), a.optInt(2).takeIf { it > 0 })
-                }.toMap())
+                }.toMap(), o.optBoolean("pc"))
         }
     }
 }
@@ -255,7 +263,7 @@ class Compartido {
     /** Se entienden: el otro se presentó y habla lo mismo. */
     val seEntienden: Boolean get() = suContrato == CuentaCompartida.CONTRATO
 
-    /** Se enlazaron (o se cortó): el otro no sabe nada de lo de antes. Lo que él contó se queda hasta que lo cuente otra vez. */
+    /** Se enlazaron otra vez: el otro no sabe nada de lo de antes. Lo que él contó se queda hasta que lo cuente de nuevo. */
     fun deNuevo() { dicho.clear(); quienes = null; decision = null; suContrato = null }
 
     /** Sin nada de lo que contó el otro. */
@@ -294,7 +302,8 @@ class Compartido {
     /** Lo que mandó el otro. Devuelve si cambió algo de lo que se sabe de él; lo que no se entiende (una app más nueva) se deja pasar. */
     fun recibir(o: JSONObject): Boolean {
         when (o.optString("t")) {
-            HOLA -> { suContrato = o.optInt("c"); suVersion = o.optString("v").take(20) }
+            // Empieza una conexión: el otro puede haberse reiniciado, así que se le cuenta todo otra vez.
+            HOLA -> { deNuevo(); suContrato = o.optInt("c"); suVersion = o.optString("v").take(20) }
             CUENTA -> {
                 val quien = o.optString("q").trim().ifEmpty { return false }
                 val s = o.optJSONObject("s") ?: return false

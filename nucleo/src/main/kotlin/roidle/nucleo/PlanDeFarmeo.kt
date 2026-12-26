@@ -85,6 +85,8 @@ object PlanDeFarmeo {
         val buscaPiezas: Boolean = true,
         /** Lo que sube su botín (v1.352; [BonoDeDrop.cuenta]): el VIP, el objeto que usaría en la salida y el Evento de Botín. */
         val botin: BonosDeBotin = BonosDeBotin(),
+        /** Las que le faltan, ya miradas por su teléfono (v1.385, [CuentaCompartida.piezas]): lo que vale cada una se mide allá. Null: se miran aquí. */
+        val yaMiradas: List<Pieza>? = null,
     )
 
     /**
@@ -387,7 +389,7 @@ object PlanDeFarmeo {
      * los que no simulan su arma: [Integrante.apoyo] o una build de magia; desde la v1.349, también la del que pega, si el motor dice que le sube
      * la EXP por hora: [ArmaQueCae]). Las que casi no mejoran lo que tiene, no (v1.357; [MEJORA_MINIMA]). [pegan]: cuántos del grupo pegan.
      */
-    fun piezas(i: Integrante, datos: DatosDelJuego, pegan: Int = 1): List<Pieza> = if (!i.buscaPiezas) emptyList() else
+    fun piezas(i: Integrante, datos: DatosDelJuego, pegan: Int = 1): List<Pieza> = if (!i.buscaPiezas) emptyList() else i.yaMiradas ?:
         (EquipoDeBuild.paraFarmear(i.build, i.yo.nivel, i.clase, i.mochila, datos, i.apoyo, fueraDeLaBuild = i.fueraDeLaBuild) +
             listOfNotNull(armaQueCae(i, datos, pegan)))
             .filter { datos.objeto(it.itemId)?.tipo != "Carta" && (it.mejora ?: SIN_MEDIR) >= MEJORA_MINIMA }

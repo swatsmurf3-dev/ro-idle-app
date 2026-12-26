@@ -16,6 +16,8 @@ object MisionesDelGrupo {
     const val HISTORIA = "historia-grupo"
     /** Una misión de un acompañante, en el piloto de la principal. */
     const val MISION = "mision-grupo"
+    /** La prueba de clase de un acompañante, en el piloto de la principal: va primero. */
+    const val PRUEBA = "prueba-grupo"
 
     /** Las de su propio piloto (lo que piden lo compra él; aquí solo se caza). */
     fun esDeSuPiloto(tipo: String) = tipo == HISTORIA || tipo == MISION
@@ -35,6 +37,39 @@ object MisionesDelGrupo {
             "em-andamento", aceptada = true, lista = false, ejecutable = true, repetible = false, esperaSeg = 0, dificultad = "", npc = null,
             objetivos = listOf(obj), recompensas = emptyList())
     }
+
+    /**
+     * Lo que pide cazar una cuenta del otro teléfono (v1.385, [CuentaCompartida.cazas]), como misión de la principal de este: con el objetivo y el mapa que eligió
+     * el piloto de allá, y de quién es. Aceptar, comprar y entregar, en su teléfono.
+     */
+    fun delOtroTelefono(ranura: Int, c: CuentaCompartida.CazaPedida, quien: String): Mision {
+        val que = c.que
+        val historia = que == CuentaCompartida.CazaPedida.Que.HISTORIA
+        return Mision(id(ranura, c.mision), (if (historia) "Historia: ${c.nombre}" else c.nombre) + " (de $quien)", "",
+            if (historia) HISTORIA else if (que == CuentaCompartida.CazaPedida.Que.PRUEBA) PRUEBA else MISION,
+            "em-andamento", aceptada = true, lista = false, ejecutable = true, repetible = false, esperaSeg = 0, dificultad = "", npc = null,
+            objetivos = listOf(c.objetivo), recompensas = emptyList())
+    }
+
+    /** Lo que publica un teléfono de [cazas] (la cola de quien va delante ahí, [PilotoDeMisiones.cazas]): de quién es cada una y cómo la pide ([delOtroTelefono]). */
+    fun pedidas(cazas: List<Pair<String, PasoPiloto.Cazar>>, misiones: List<Mision>, tituloDeLaHistoria: String?): List<Pair<Int?, CuentaCompartida.CazaPedida>> =
+        cazas.map { (id, paso) ->
+            val m = misiones.firstOrNull { it.id == id }
+            val suya = suya(id) ?: id
+            val que = when {
+                suya == PilotoDeMisiones.HISTORIA || m?.tipo == HISTORIA -> CuentaCompartida.CazaPedida.Que.HISTORIA
+                m?.tipo == PRUEBA || m?.origen == "marco" -> CuentaCompartida.CazaPedida.Que.PRUEBA
+                else -> CuentaCompartida.CazaPedida.Que.MISION
+            }
+            // El nombre pelado: sin de quién es ni «Historia:», que se los pone el otro teléfono.
+            val nombre = when {
+                suya(id) != null -> m?.nombre.orEmpty().substringBeforeLast(" (de ").removePrefix("Historia: ")
+                que == CuentaCompartida.CazaPedida.Que.HISTORIA -> tituloDeLaHistoria.orEmpty()
+                else -> m?.nombre.orEmpty()
+            }.ifBlank { paso.objetivo.texto }
+            PilotoDeMisiones.ranuraDelGrupo(id) to CuentaCompartida.CazaPedida(suya, que, nombre,
+                paso.objetivo.copy(mapa = paso.mapa, itemId = paso.objetivo.itemId ?: paso.itemId))
+        }
 
     /** La misión del acompañante en una del grupo («grupo:ranura:misión» → «misión»); null si no es del grupo. */
     fun suya(id: String): String? = if (id.startsWith("grupo:")) id.split(':', limit = 3).getOrNull(2) else null

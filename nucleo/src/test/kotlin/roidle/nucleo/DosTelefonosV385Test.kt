@@ -141,6 +141,71 @@ class DosTelefonosV385Test {
         assertFalse(p.rellenoVetado("prt_fild08", 3 * PilotoDeMisiones.RELLENO_SIN_AVANCE_MS)); assertEquals(listOf("caza"), p.cola.toList()); assertTrue(p.avisos.isEmpty())
     }
 
+    // ── Con los pilotos sincronizados: lo que uno caza se lo cuenta al que lleva el grupo ──
+
+    private fun mision(id: String, mapa: String, mob: Int, van: Long = 0, total: Long = 60, tipo: String = "", nombre: String = id) =
+        Mision(id, nombre, "", tipo, "em-andamento", true, van >= total, true, false, 0, "", null, listOf(Objetivo("matar-$mob", "Derrota $total", van, total, mapa, null, null)), emptyList())
+
+    @Test fun `lo que hay que cazar se cuenta en su orden, sin mover la cola ni lo de relleno`() {
+        val p = PilotoDeMisiones().also { it.nivelPersonaje = 30 }
+        listOf("rocker", "lista", "poring").forEach { p.agregar(it) }
+        p.agregarSola("sobra", 1L, relleno = true)
+        val l = ListaDeMisiones(listOf(mision("poring", "prt_fild08", 1002), mision("lista", "prt_fild08", 1002, 60), mision("rocker", "mjolnir_06", 1052), mision("sobra", "prt_fild08", 1002)), null, 4)
+        val cola = p.cola.toList()
+        p.protegerIgnorados = { _, _ -> error("lo que se ignora lo decide el teléfono que lo caza") }
+        val c = p.cazas(l, mapas, "prt_fild08", ahora = 2L)
+        assertEquals(listOf("rocker" to "mjolnir_06", "poring" to "prt_fild08"), c.map { it.first to it.second.mapa })
+        assertEquals(cola, p.cola.toList()); assertNotNull(p.protegerIgnorados)
+        p.pausado = true; assertEquals(emptyList(), p.cazas(l, mapas, "prt_fild08", ahora = 2L))
+    }
+
+    @Test fun `cada caza va con su dueno y vuelve como mision del grupo`() {
+        val p = PilotoDeMisiones().also { it.nivelPersonaje = 30 }
+        val suya = MisionesDelGrupo.id(2, "arma-1"); val prueba = "grupo:3:prueba"
+        val l = ListaDeMisiones(listOf(mision("kafra", "mjolnir_06", 1052, nombre = "Encargo de la Kafra"), mision("clase", "prt_fild08", 1002, tipo = "marco", nombre = "Prueba de Caballero"),
+            mision(suya, "prt_fild08", 1002, tipo = MisionesDelGrupo.MISION, nombre = "El arma (vieja) (de Beto)"), mision(prueba, "prt_fild08", 1002, tipo = MisionesDelGrupo.PRUEBA, nombre = "Prueba de Sabio (de Ana)")), null, 4)
+        listOf("clase", prueba, "kafra", suya).forEach { p.agregar(it) }
+        val pedidas = MisionesDelGrupo.pedidas(p.cazas(l, mapas, "prt_fild08", ahora = 2L), l.misiones, "La última vela")
+        fun q(x: String) = CuentaCompartida.CazaPedida.Que.valueOf(x)
+        assertEquals(listOf(Triple(null, "clase", q("PRUEBA")), Triple(3, "prueba", q("PRUEBA")), Triple(null, "kafra", q("MISION")), Triple(2, "arma-1", q("MISION"))),
+            pedidas.map { (r, c) -> Triple(r, c.mision, c.que) })
+        assertEquals(listOf("Prueba de Caballero", "Prueba de Sabio", "Encargo de la Kafra", "El arma (vieja)"), pedidas.map { it.second.nombre })
+        assertEquals("prt_fild08", pedidas.last().second.objetivo.mapa)
+        // En el otro teléfono: una misión del grupo, de esa cuenta, que el piloto de allá sabe cazar en el mismo sitio.
+        val alla = MisionesDelGrupo.delOtroTelefono(11, pedidas.last().second, "Beto")
+        assertEquals("grupo:11:arma-1", alla.id); assertEquals("El arma (vieja) (de Beto)", alla.nombre); assertEquals(MisionesDelGrupo.MISION, alla.tipo)
+        assertEquals(11, PilotoDeMisiones.ranuraDelGrupo(alla.id)); assertEquals("arma-1", MisionesDelGrupo.suya(alla.id))
+        val o = PilotoDeMisiones().also { it.nivelPersonaje = 30 }; o.agregar(alla.id)
+        val paso = o.decidir(ListaDeMisiones(listOf(alla), null, 1), mapas, "prt_fild08", ahora = 2L)
+        assertTrue(paso is PasoPiloto.Cazar, "$paso"); assertEquals("prt_fild08", (paso as PasoPiloto.Cazar).mapa); assertEquals(1002, paso.objetivo.monstruo)
+        // La Historia lleva su nombre, y la prueba de clase, su tipo.
+        val h = CuentaCompartida.CazaPedida("h-9", q("HISTORIA"), "La última vela", pedidas.first().second.objetivo)
+        MisionesDelGrupo.delOtroTelefono(10, h, "Ana").let { assertEquals("Historia: La última vela (de Ana)", it.nombre); assertEquals(MisionesDelGrupo.HISTORIA, it.tipo) }
+        assertEquals(MisionesDelGrupo.PRUEBA, MisionesDelGrupo.delOtroTelefono(10, pedidas.first().second, "Ana").tipo)
+    }
+
+    @Test fun `la Historia de quien va delante se cuenta con su titulo`() {
+        val o = Objetivo("matar-1002", "Derrota 20", 3, 20, "prt_fild08", null, null)
+        val cazar = PasoPiloto.Cazar(PilotoDeMisiones.HISTORIA, o, "prt_fild08", null, 909)
+        val (r, c) = MisionesDelGrupo.pedidas(listOf(PilotoDeMisiones.HISTORIA to cazar), emptyList(), "La última vela").single()
+        assertNull(r); assertEquals(CuentaCompartida.CazaPedida.Que.HISTORIA, c.que); assertEquals("La última vela", c.nombre); assertEquals(909, c.objetivo.itemId)
+        // Sin título todavía, lo que pide.
+        assertEquals("Derrota 20", MisionesDelGrupo.pedidas(listOf(PilotoDeMisiones.HISTORIA to cazar), emptyList(), null).single().second.nombre)
+    }
+
+    @Test fun `las piezas que ya miro su telefono valen aqui tal cual, y de su Album lo que suma`() {
+        val a = assertNotNull(DelOtroTelefono.suponer(m("Lola", 11, 60, 4321), d))
+        val i = a.paraFarmear(a.paraCazar(null, Pociones.de(emptyList(), d)), false)
+        val suyas = listOf(PlanDeFarmeo.Pieza("Lola", 2701, "Orleans's Glove", "para tu build", 4.25))
+        assertEquals(suyas, PlanDeFarmeo.piezas(i.copy(buscaPiezas = true, yaMiradas = suyas), d))
+        assertEquals(emptyList(), PlanDeFarmeo.piezas(i.copy(buscaPiezas = true, yaMiradas = emptyList()), d))
+        assertEquals(emptyList(), PlanDeFarmeo.piezas(i.copy(buscaPiezas = false, yaMiradas = suyas), d))
+        val bonos = listOf(AlbumDeCartas.Bono("danoRaca:Brute", 5.0, 2), AlbumDeCartas.Bono("hp", 100.0))
+        val l = a.yo
+        assertEquals(5, assertNotNull(l.conAlbum(AlbumDeCartas.conBonos(bonos)).album).raza["Brute"])
+        assertEquals(l, l.conAlbum(AlbumDeCartas.conBonos(emptyList())))
+    }
+
     // ── Las del otro teléfono en los cálculos ────────────────────────────────────────────
 
     private fun m(nombre: String, clase: Int, nivel: Int, hp: Int = 0, mapa: String = "pay_fild10", online: Boolean = true, yo: Boolean = false, vivo: Boolean = true) =

@@ -92,6 +92,11 @@ class CuentaCompartidaV385Test {
         assertEquals(toda.mochila, alla.alla.single().mochila)
         assertNotNull(aqui.cambio(DecisionCompartida("x")))
         assertNull(aqui.cambio(DecisionCompartida("x")))
+        // El otro se reinició y se presenta de nuevo sin que aquí se notara el corte: también se le cuenta todo.
+        assertEquals(emptyList(), aqui.cambios(listOf(toda)))
+        aqui.recibir(viaja(Compartido().saludo("1.385")))
+        assertTrue(aqui.seEntienden)
+        assertEquals(2, aqui.cambios(listOf(toda)).size)
     }
 
     @Test fun `la que se quita de un telefono se quita en el otro, y van en su orden`() {
@@ -111,7 +116,7 @@ class CuentaCompartidaV385Test {
     @Test fun `lo que decidio el que lleva el grupo llega igual`() {
         val d = DecisionCompartida("Equipo: Guante de Orleans", setOf("Lola", "Beto"), "pay_dun03", setOf("Lola"), mapOf("Lola" to listOf(1002, 1015), "Beto" to emptyList()),
             "pay_dun03", BonoDeDrop.Contados(setOf("lola"), setOf("beto")),
-            mapOf("lola" to DecisorDeRoles.Asignacion(Rol.TANQUE, "aguanta más", null), "beto" to DecisorDeRoles.Asignacion(Rol.APOYO, "cura", 1234)))
+            mapOf("lola" to DecisorDeRoles.Asignacion(Rol.TANQUE, "aguanta más", null), "beto" to DecisorDeRoles.Asignacion(Rol.APOYO, "cura", 1234)), porSuCuenta = true)
         assertEquals(d, DecisionCompartida.de(viaja(d.aJson())))
         assertEquals(DecisionCompartida(), DecisionCompartida.de(viaja(DecisionCompartida().aJson())))
         val aqui = Compartido()

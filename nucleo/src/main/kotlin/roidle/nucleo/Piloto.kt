@@ -604,6 +604,21 @@ class PilotoDeMisiones {
     }
 
     /**
+     * Lo de la cola que hay que cazar ahora, cada cosa en el mapa que le toca y en su orden, sin mover la cola (v1.385): con los dos teléfonos del grupo
+     * sincronizados ([EnlaceDeTelefonos]), el que sigue al otro se lo cuenta y lo caza el grupo entero. Lo de relleno no: es de quien elige el mapa.
+     */
+    fun cazas(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
+              ahora: Long = System.currentTimeMillis()): List<Pair<String, PasoPiloto.Cazar>> {
+        if (pausado) return emptyList()
+        // Qué se ignora ahí lo decide el teléfono que lo caza.
+        val protege = protegerIgnorados
+        protegerIgnorados = null
+        try {
+            return cola.filter { it !in relleno }.mapNotNull { id -> (pasoDe(id, lista, catalogo, mapaActual, historia, escena, ahora) as? PasoPiloto.Cazar)?.let { id to it } }
+        } finally { protegerIgnorados = protege }
+    }
+
+    /**
      * Lo que toca ahora: lo primero de la cola que tiene algo que hacer (lo que solo espera más de [ESPERA_MAX] deja pasar al siguiente y
      * vuelve al final). Desde la v1.276, en dos partes: primero lo que no es relleno y, si eso solo espera (o no hay), lo de [relleno],
      * salvo que ceda ([cedeA]). [mapaDeOtro] (v1.385): el mapa lo elige el otro teléfono; que ahí no avance lo de relleno no dice nada.
