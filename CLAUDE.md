@@ -103,8 +103,11 @@ lo que la gente consiguió, no una lista de lo mejor.
 `REVISION_DE_BUILDS.md` (26-dic-2026) es la revisión de las 54 builds de la app con ese criterio y con el motor del juego: los
 atributos y el equipo están bien; lo mejorable es concreto («Mammonita» y su zeny, el Cruzado con lanza de dos manos, «Luz Sagrada»,
 el Ninja con Kunai) y lo grande está en la estimación (el riesgo de quien pega en área, la Poción Azul que no cuenta, el golpe de área
-que se estima de una forma y se manda de otra). Nada de eso está hecho: su punto 8 son las propuestas y las decisiones de Angel. Leerlo
-antes de tocar las builds, los tiers o cómo estima la caza.
+que se estima de una forma y se manda de otra). Su punto 5.1 (segunda pasada) es lo que le sube el daño a una habilidad: «daño de
+la habilidad» sube solo esa y «daño a distancia» sube todo golpe dado de lejos, habilidades incluidas; una pieza con ese bono no es
+mejor sin medirla con sus ranuras («Guante de Combo», «Asalto del Halcón»); y la munición se mide una por mapa, con la regla de compra
+de la app (`Municion.kt`). Nada de eso está hecho: su punto 8 son las propuestas y las decisiones de Angel. Leerlo antes de tocar las
+builds, los tiers o cómo estima la caza.
 
 ## El plan vigente
 

@@ -7,6 +7,12 @@ Es la segunda parte de `BUILDS_DE_LA_COMUNIDAD.md`. Allá está cómo arma sus p
 pensar para revisar las 54 builds de la app (las de la guía, las calculadas y sus variantes, con su equipo medido). No cambia nada de la
 app: es una revisión, con lo que se puede mejorar y lo que queda para que decidas.
 
+**Segunda pasada, el mismo día,** por dos preguntas de Angel. La primera: si se habían mirado las piezas y las cartas que le suben el
+daño a una habilidad (su ejemplo, el «Guante de Combo»). Es el punto 5.1, nuevo. La segunda: si el +50 % a distancia del «Arco de
+Arquero orco» con la «Flecha de acero» entra en «Disparo Doble» o solo en el golpe normal. Entra (5.1). Al comprobarlo salió un defecto
+de la primera pasada: a las builds de flecha, de bala y de lanzamiento se les había probado solo una parte de su munición. Están
+medidas de nuevo y sus cifras, corregidas en todo el documento; qué cambió, en el punto 9.
+
 Dos varas, las dos con los datos del 25-dic:
 
 - **el motor de combate del juego** (el de su servidor, `wiki/motor.js.gz`, revisión e3cd16511e): cada build a nivel 95, con el equipo que
@@ -21,19 +27,27 @@ Cómo se midió y hasta dónde vale, en el punto 9.
 ## En corto
 
 1. **Los atributos y el equipo de nuestras builds están bien.** Con el motor del juego, pasar a los atributos que más usa la comunidad
-   mueve la EXP por hora entre −10 % y +15 %, y en la mayoría menos de 8 %. De 671 comparaciones de pieza (las dos más usadas por la
+   mueve la EXP por hora entre −10 % y +14 %, y en la mayoría menos de 8 %. De 671 comparaciones de pieza (las dos más usadas por la
    comunidad en cada espacio, build por build), en 134 la comunidad lleva la misma que la app y solo unas veinte suben el daño 3 % o
    más, casi todas con tres piezas. Las armas de la app le ganan a las más usadas por la comunidad casi siempre: lo más usado no es lo
-   mejor, es lo que la gente consiguió.
+   mejor, es lo que la gente consiguió. Y donde hay una pieza que le sube el daño a la habilidad de la build y se consigue, la app ya
+   la pone: el laúd de los Bardos, el látigo de las Bailarinas, la «Muñeca de hierro» de los Herreros, el arco que hace conjunto con
+   su flecha de los Cazadores (punto 5.1). Una pieza no es mejor por decir «daño de tal habilidad +X %»: el «Guante de Combo» y el
+   «Asalto del Halcón», sin cartas, rinden igual o menos que lo que la app ya pone. Lo que decide son sus ranuras.
 2. **Lo que sí se puede mejorar es poco y concreto** (puntos 4 y 5):
    - el Cruzado de «Cruz Sagrada» va con espada y escudo, y ese golpe pega entre 59 % y 81 % más con lanza de dos manos;
-   - el Herrero y el Alquimista cazan con «Mammonita», que gasta zeny en cada golpe: de 590.000 a 1.040.000 por hora si se usa con
-     todos los monstruos, cuando el mapa deja de 62.000 a 122.000. La app no cuenta ese gasto;
+   - el Herrero y el Alquimista cazan con «Mammonita», que gasta zeny en cada golpe: de 560.000 a 780.000 por hora si se usa con
+     todos los monstruos, de 2 a 4 veces lo que deja el mapa a ese ritmo. La app no cuenta ese gasto;
    - el Ninja de lanzamiento es, para el motor, la build que más EXP saca sin Poción Azul, y la app la tiene en el puesto 41 de 54;
      además rinde 40 % más con «Arrojar Kunai» que con «Arrojar Shuriken» por el mismo zeny, y la app no le compra ni uno ni otro;
    - los Sacerdotes de apoyo cazan con el golpe normal, y con «Luz Sagrada» (habilidad de misión, no gasta puntos) cazan 10 veces
      más rápido;
    - los Bardos y las Bailarinas tienen su golpe a nivel 1; más de la mitad de la comunidad lo lleva a nivel 5 (2,35 veces el daño);
+   - al Monje la app lo estima a golpe normal, y la comunidad lo lleva con el combo entero. El «Remate Furioso» (91 % en su Bot), que la
+     app ya manda, no lo cuentan ni su estimación ni la calculadora del juego con la que se mide el equipo; con el combo entero y Poción
+     Azul saca 10 % más que con «Golpe Furioso Cuádruple» solo y 49 % más que a golpe normal (punto 5.1);
+   - las cartas que suben una habilidad nunca entran al equipo medido, porque caen 1 vez cada 20.000 monstruos: la «Carta Siroma» o la
+     «Carta Diablillo» le darían al Sabio de lanzas de 21 % a 26 % más de EXP en los mapas duros (punto 5.1);
    - piezas sueltas: el revólver «El proscrito de Wasteland» para el Pistolero de pistola (+11 %), el libro «Principios de Magia» para el
      Sabio (+4 % a +5 %), la «Manzana de Arquero» para quien pega con DES y no lleva conjunto en la cabeza (+5 % a +7 %);
    - faltan builds para lo que más se juega arriba: el Maestro de Taekwon (la clase con más personajes de nivel 90 a 99), el Vinculador
@@ -42,10 +56,11 @@ Cómo se midió y hasta dónde vale, en el punto 9.
    mapas, sin riesgo y sin pociones de SP), la app y el motor del juego ordenan las builds casi igual: el cálculo del golpe está bien.
    Pero el orden de los tiers casi no tiene relación con el del motor, por tres cosas: la regla de riesgo, que deja en «mortal» mapas
    enteros, sobre todo a quien pega en área; que la estimación nunca cuenta la Poción Azul, aunque la app la compra (con ella las builds
-   que viven de un golpe sacan entre 2 y 3,5 veces más EXP); y tres familias que calcula muy por debajo (Pistoleros, Ninjas y Sacerdotes
-   de «Magnus Exorcismus»). Por eso arriba quedan las que pegan con el golpe normal y aguantan (Monje, Sacerdote de batalla, Caballero
-   AGI) y abajo las que el motor pone primeras (Pistoleros de revólver, Ninja de lanzamiento, Cruzado de lanza, Caballero de Golpe
-   Expansivo). Y por eso las guías cargan INT en builds de cuerpo a cuerpo, que la comunidad y las guías oficiales del juego dejan en 1.
+   que viven de un golpe sacan entre 2 y 3,5 veces más EXP); y unas pocas builds que calcula muy por debajo (los Ninjas, los Sacerdotes
+   de «Magnus Exorcismus» y los Pistoleros de rifle y de ametralladora). Por eso arriba quedan las que pegan con el golpe normal y
+   aguantan (Monje, Sacerdote de batalla, Caballero AGI) y abajo las que el motor pone primeras (Pistoleros de revólver, Ninja de
+   lanzamiento, Cruzado de lanza, Caballero de Golpe Expansivo). Y por eso las guías cargan INT en builds de cuerpo a cuerpo, que la
+   comunidad y las guías oficiales del juego dejan en 1.
 4. **Lo que te toca decidir** está en el punto 8. La primera decisión es la que mueve todo lo demás: si la app debe contar la Poción Azul
    al estimar.
 
@@ -76,9 +91,10 @@ de lanzamiento lo dice con todas las letras: «la INT casi no entra: el SP viene
 Blanca cuando la vida baja del 50 % y, si se le da, Poción Azul cuando el SP baja del 30 %. De ahí sale cuánto tarda en caer cada
 monstruo, cuántas pociones se van y si el personaje muere. Con eso se armó la EXP por hora en cuatro mapas de nivel 95: dos tranquilos
 (Raíz de Yggdrasil (1) y Campo de Splendide (02)) y dos duros (Monasterio maldito (3) y Mazmorra de gremio subterránea). Las cifras de
-abajo son de los dos tranquilos salvo que se diga otra cosa. El golpe se elige por monstruo, como las listas del Bot. No cuenta el daño
-en área a varios monstruos ni que ataquen varios a la vez: mide bien el golpe, los atributos y las piezas; mide de menos a quien pega
-en área y de más cuánto aguanta.
+abajo son de los dos tranquilos salvo que se diga otra cosa. El golpe se elige por monstruo, como las listas del Bot. La munición, una
+por mapa y con la regla de compra de la app: de la que vende la plaza hasta 8 zeny, la que antes mata a sus monstruos (una más cara
+solo si hace conjunto con el arma o si no hay otra, como las esferas y los Kunai). No cuenta el daño en área a varios monstruos ni que
+ataquen varios a la vez: mide bien el golpe, los atributos y las piezas; mide de menos a quien pega en área y de más cuánto aguanta.
 
 Las cifras del motor son la EXP de la ficha del monstruo. El juego después la multiplica por 40 % (niveles 50 a 99) y por la penalidad
 de nivel, igual para todas las builds: sirven para comparar una build con otra, no para compararlas con las horas de la app.
@@ -104,10 +120,10 @@ cuánta EXP por hora más o menos saca el reparto de la comunidad puesto en nues
 | Cruzado de Gran Cruz `templario-gc` | 35 1 85 85 33 1 | FUE/VIT (28 %; es para otro golpe) | −10 % | −17 % | ×2,4 | Bien |
 | Hechiceros `bruxo-aoe`, `bruxo-jupitel` | 1 1 46 98 75 1 · 1 1 26 98 85 1 | INT/DES (89 %): 1 1 13 98 91 1 | +4 % · +2 % | +1 % · +4 % | no gastan | Bien: dan 2 % a 4 % por 21 % y 9 % más de HP |
 | Sabios `sabio-bolt`, `sabio-suporte` | 1 1 41 98 77 1 · 1 1 48 97 74 1 | INT/DES (58 %): 1 1 13 99 90 1 | −5 % | −5 % | no gastan | Bien |
-| Cazador `cacador-dex` | 1 76 28 14 92 36 | DES/AGI (74 %): 1 92 1 1 99 1 | +4 % | +6 % | ×1,1 | Bien: da 4 % a 6 % por 25 % más de HP |
-| Cazador de halcón `cacador-falcao` | 1 71 28 43 60 68 | DES/AGI (74 %) | +15 % | +7 % | ×1,4 | Mejorable: DES 60 es poca |
-| Cazador de trampas `cacador-armadilha` | 1 14 30 82 92 21 | DES/AGI (74 %) | +14 % | +4 % | ×2,8 | Mejorable mientras cace con el arco |
-| Bardos y Bailarinas (12) | DES 86 a 97, AGI 53 a 80, INT 45 a 60 | DES/AGI (28 % y 30 %): 1 75 32 27 99 1 | +6 % a +14 % | −12 % a +1 % | casi nada | Bien para su papel: la INT paga las canciones |
+| Cazador `cacador-dex` | 1 76 28 14 92 36 | DES/AGI (74 %): 1 92 1 1 99 1 | +3 % | +7 % | ×1,1 | Bien: da 3 % a 7 % por 25 % más de HP |
+| Cazador de halcón `cacador-falcao` | 1 71 28 43 60 68 | DES/AGI (74 %) | +14 % | +10 % | ×1,2 | Mejorable: DES 60 es poca |
+| Cazador de trampas `cacador-armadilha` | 1 14 30 82 92 21 | DES/AGI (74 %) | +12 % | +6 % | ×2,7 | Mejorable mientras cace con el arco |
+| Bardos y Bailarinas (12) | DES 86 a 97, AGI 53 a 80, INT 45 a 60 | DES/AGI (28 % y 30 %): 1 75 32 27 99 1 | +5 % a +13 % | −14 % a −1 % | casi nada | Bien para su papel: la INT paga las canciones |
 | Sacerdotes de apoyo y de magia (4) | INT 90 a 97 con VIT o DES | INT/DES/VIT (31 %), INT/DES (29 %) e INT/VIT (28 %) | −7 % a +6 % (los dos de magia) | igual | no gastan | Bien: son los mismos repartos |
 | Sacerdotes de batalla `sacerdote-batalha`, `sacerdote-critico` | 92 73 33 1 43 1 · 89 71 30 1 25 42 | (ningún reparto de la comunidad lleva FUE) | — | — | — | Sin comparación: ver el punto 4 |
 | Monje `monge-combo` | 95 76 10 15 41 1 | FUE/AGI (66 %): 94 85 11 1 35 1 | +2 % | 0 % | ×1,3 | Bien |
@@ -118,19 +134,19 @@ cuánta EXP por hora más o menos saca el reparto de la comunidad puesto en nues
 | Asesino de katar `assassino-katar` | 76 86 24 9 48 1 | FUE/AGI (46 %): 95 87 1 1 32 4 | +2 % | +20 % | ×1,1 | Bien con pociones; el de la comunidad lleva 18 % menos de HP |
 | Asesino crítico `assassino-critico` | 67 86 19 1 33 50 | FUE/AGI (46 %) · AGI/FUE/SUE (24 %, el suyo) | +7 % · −2 % | +23 % · +2 % | ×1,0 | Igual al crítico de la comunidad; el de FUE rinde algo más |
 | Pícaro `arruaceiro-farm` | 69 77 30 1 62 21 | AGI/FUE (39 %): 89 91 6 1 36 1 | +7 % | +30 % | ×0,8 | Bien: el de la comunidad pega más, pero con 18 % menos de HP y cae en los mapas duros |
-| Pícaro de arco `arruaceiro-arco` | 19 78 28 1 95 20 | DES/AGI (13 %): 1 90 13 1 99 1 | +3 % | +23 % | ×0,8 | Bien |
+| Pícaro de arco `arruaceiro-arco` | 19 78 28 1 95 20 | DES/AGI (13 %): 1 90 13 1 99 1 | +2 % | +19 % | ×0,8 | Bien |
 | Superprincipiante `superaprendiz` · mago `superaprendiz-mago` | 79 86 40 1 40 1 · 1 1 67 96 63 1 | AGI/FUE (19 %) · INT/DES (57 %) | +3 % · −1 % | +8 % · −5 % | ×1,0 | Bien |
-| Pistoleros (8) | DES 93 a 99 con AGI (el de rifle, con INT 81) | DES/AGI (69 %): 11 84 23 2 99 4 | −4 % a +6 % | −26 % a +19 % | ×0,9 a ×2,3 | Bien |
+| Pistoleros (8) | DES 93 a 99 con AGI (el de rifle, con INT 81) | DES/AGI (69 %): 11 84 23 2 99 4 | −4 % a +7 % | −23 % a +16 % | ×0,8 a ×2,3 | Bien |
 | Ninja mágico `ninja-magico` | 1 24 34 96 78 1 | INT/DES (56 %): 1 1 9 98 92 1 | +7 % | +4 % | ×1,2 | Bien (algo más de DES rinde 7 %) |
-| Ninja de lanzamiento `ninja-arremesso` | 58 58 29 1 96 2 | FUE/AGI (16 %): 95 79 11 1 44 1 | +2 % | +2 % | ×1,0 | Bien |
+| Ninja de lanzamiento `ninja-arremesso` | 58 58 29 1 96 2 | FUE/AGI (16 %): 95 79 11 1 44 1 | +3 % | +2 % | ×0,4 | Bien |
 | Taekwon `taekwon-chutes` | 72 86 35 1 54 2 | FUE/AGI (57 %): 86 86 27 1 39 1 | +10 % | +11 % | — | Algo mejorable: más FUE, menos DES y VIT |
 
 Lo que se lee:
 
-- **Los atributos no son el problema.** Con Poción Azul, el reparto de la comunidad queda entre −10 % y +15 % del nuestro, y en la
+- **Los atributos no son el problema.** Con Poción Azul, el reparto de la comunidad queda entre −10 % y +14 % del nuestro, y en la
   mayoría a menos de 8 %; menos de 5 % es ruido de la medida. Los que pasan de +10 %: el Caballero de lanza (+14 % a +17 %), los dos
-  Cazadores que no son de arco puro (+14 % y +15 %), el Taekwon (+10 % a +13 %) y, por poco, tres de los Bardos y Bailarinas (+11 % a
-  +14 %).
+  Cazadores que no son de arco puro (+12 % y +14 %), el Taekwon (+10 % a +13 %) y, por poco, tres de los Bardos y Bailarinas (+11 % a
+  +13 %).
 - **La INT de las builds físicas no está tirada: es un cambio.** El Caballero de Golpe Expansivo con INT 55 saca hasta 5 % menos EXP
   que los de la comunidad con INT 1 cuando hay Poción Azul, pero gasta la mitad (443 por hora contra 930 a 975). Sin pociones es al
   revés: los de la comunidad sacan 4 % a 26 % menos. A cambio, el nuestro lleva 14 % a 19 % menos HP que los dos que suben VIT. La
@@ -153,42 +169,49 @@ En casi todas la app elige el mismo golpe que la comunidad pone en su Bot: «Gol
 | Herrero `ferreiro-zeny` | «Mammonita» | «Revolución Rodante» 71 %, «Mammonita» 6 % | «Mammonita» 4,99 M con 452 Azules **y 666.000 zeny por hora**; «Revolución Rodante» (carrito lleno) 4,28 M con 1.212 Azules y 0 zeny, y además pega a los de al lado; golpe normal 1,86 M | **Mejorable**: la comunidad tiene razón |
 | Herrero de carrito `ferreiro-carrinho` | «Mammonita» | lo mismo | «Mammonita» 5,22 M con 238 Azules y 699.000 zeny por hora; «Revolución Rodante» 3,92 M con 777 Azules | **Mejorable**: la build se llama por «Revolución Rodante» y caza con «Mammonita» |
 | Alquimistas `alquimista-acido`, `-homunculus` (y `-potter`) | «Mammonita» | «Terror Ácido» 70 % | Con Azul: «Terror Ácido» 5,11 M (348 Azules, 0 zeny) contra «Mammonita» 5,02 M (96 Azules y 594.000 zeny). Sin Azul: «Mammonita» 2,36 M (225.000 zeny por hora), «Bomba» 2,29 M (0 zeny) | **Mejorable**: hoy pierde zeny cazando |
-| Ninja de lanzamiento `ninja-arremesso` | «Arrojar Shuriken» | «Arrojar Kunai» 30 % (el resto es mágico) | «Arrojar Shuriken» 3,44 M con el Shuriken de 8 zeny (3,85 M con el de 200, que cuesta más de 630.000 zeny por hora); «Arrojar Kunai» 4,91 M sin pociones y 6,25 M con 56 Azules; en los mapas duros 15,2 M | **Mejorable y mal medida** (ver abajo) |
+| Ninja de lanzamiento `ninja-arremesso` | «Arrojar Shuriken» | «Arrojar Kunai» 30 % (el resto es mágico) | «Arrojar Shuriken» 3,44 M con el Shuriken de 8 zeny (3,85 M con el de 200, que cuesta más de 630.000 zeny por hora); «Arrojar Kunai» 4,77 M sin pociones y 6,04 M con 55 Azules; en los mapas duros 15,2 M | **Mejorable y mal medida** (ver abajo) |
 | Sacerdotes de apoyo `sacerdote-suporte`, `sacerdote-tu` | golpe normal | «Lex Aeterna» 48 %, «Luz Sagrada» 20 % (suben en grupo) | Golpe normal 0,29 M y 0,24 M; con «Luz Sagrada» 2,94 M y 2,77 M (8,4 M y 7,9 M en los duros) | **Mejorable y mal medida** |
 | Sacerdotes de batalla `sacerdote-batalha`, `sacerdote-critico` | golpe normal con maza | nadie lleva FUE | 1,31 M y 1,32 M: menos de la mitad que un Sacerdote de apoyo con «Luz Sagrada» | Sobrevaloradas por la app (tier A, puestos 2 y 3) |
-| Monje `monge-combo` | golpe normal | «Golpe Furioso Cuádruple» 94 %, «Remate Furioso» 91 % | Golpe normal 3,53 M; con «Golpe Furioso Cuádruple» 3,76 M sin Azul y 4,77 M con 289 Azules (+35 %; +52 % en los duros) | Bien; con pociones conviene el combo |
+| Monje `monge-combo` | golpe normal | «Golpe Furioso Cuádruple» 94 %, «Remate Furioso» 91 % | Golpe normal 3,53 M; con «Golpe Furioso Cuádruple» 3,76 M sin Azul y 4,77 M con 289 Azules (+35 %; +52 % en los duros); con el combo entero («Remate Furioso» y sus esferas, punto 5.1), 5,25 M con 406 Azules (+49 %) | Bien; con pociones conviene el combo entero |
 | Caballero AGI `cavaleiro-agi` | golpe normal (no aprende otro) | «Golpe Expansivo» 81 % | Golpe normal 1,81 M; con «Golpe Expansivo» sacaría 5,44 M con 956 Azules | Es lo que dice ser, «sin SP»: rinde un tercio de la otra |
 | Caballero de lanza `cavaleiro-lanca` | «Perforar» | «Perforar» 15 % | «Perforar» 4,52 M con 125 Azules; con «Golpe Expansivo» sacaría 5,48 M | Bien en lo suyo |
-| Bardos y Bailarinas | «Ataque Musical» y «Flecha Honda» **nivel 1** | 53 % y 58 % los tienen a nivel 5; en su Bot, «Disparo Doble» (con arco) 40 % y 32 %, «Ataque Musical» 34 %, «Flecha Honda» 38 % | Nivel 1: 3,3 M a 3,6 M. A nivel 5 el daño es 2,35 veces (con 861 Azules por hora de pelea); a nivel 3, 1,67 veces (444). Con arco no se midió | **Mejorable** si sobran puntos |
-| Cazador de halcón `cacador-falcao` | «Disparo Doble» (la guía la arma para el halcón) | «Disparo Doble» 96 %, «Bombardeo Feroz» 28 % | «Disparo Doble» 5,93 M; «Bombardeo Feroz» 3,31 M | Caza bien; el halcón solo no alcanza |
-| Pistoleros de pistola | «Desperado» | «Secuencia Frenética» 92 %, «Desperado» 55 % | «Secuencia Frenética» 7,17 M (669 Azules); «Desperado» 7,13 M (360 Azules) y en área | Bien: tienen los dos |
-| Pistolero de ametralladora `justiceiro-gatling` | golpe normal | — | 2,89 M: con esa arma no sale ninguna habilidad | Floja: con revólver la misma clase saca 7,2 M |
-| Pistolero de granadas `justiceiro-granadas` | «Ataque Generalizado» | — | Para el motor ese golpe no hace nada con lanzagranadas; «Mina de Pistolero» da 3,33 M gastando 2.168 Azules por hora | Floja |
+| Bardos y Bailarinas | «Ataque Musical» y «Flecha Honda» **nivel 1** | 53 % y 58 % los tienen a nivel 5; en su Bot, «Disparo Doble» (con arco) 40 % y 32 %, «Ataque Musical» 34 %, «Flecha Honda» 38 % | Nivel 1: 3,9 M a 4,4 M. A nivel 5 el daño es 2,35 veces (con 861 Azules por hora de pelea); a nivel 3, 1,67 veces (444). Con arco no se midió | **Mejorable** si sobran puntos |
+| Cazador de halcón `cacador-falcao` | «Disparo Doble» (la guía la arma para el halcón) | «Disparo Doble» 96 %, «Bombardeo Feroz» 28 % | «Disparo Doble» 6,27 M; «Bombardeo Feroz» 3,36 M | Caza bien; el halcón solo no alcanza |
+| Pistoleros de pistola | «Desperado» | «Secuencia Frenética» 92 %, «Desperado» 55 % | «Secuencia Frenética» 6,97 M (790 Azules); «Desperado» 7,01 M (394 Azules) y en área | Bien: tienen los dos |
+| Pistolero de ametralladora `justiceiro-gatling` | golpe normal | — | 2,75 M: con esa arma no sale ninguna habilidad | Floja: con revólver la misma clase saca 7,0 M |
+| Pistolero de granadas `justiceiro-granadas` | «Ataque Generalizado» | — | Para el motor ese golpe no hace nada con lanzagranadas; «Mina de Pistolero» da 3,01 M gastando 2.361 Azules y 535.000 zeny en esferas por hora | Floja |
 | Taekwon `taekwon-chutes` | «Patada Remolino» | «Patada Voladora» 62 % | «Patada Remolino» 1,70 M; «Patada Voladora» 0,95 M a 1,17 M con 1.962 Azules | Bien: la app elige mejor que la comunidad |
 
 Lo que se lee:
 
 - **«Mammonita» es el error más claro.** Gasta de 20 a 200 zeny por golpe según el nivel (140 a nivel 7, 200 a nivel 10). La guía del
-  juego la deja fuera de la lista del Bot «porque gasta zeny», y la usa el 6 % de los Herreros. La app la trata como un golpe de 5 de
-  SP y no le cuenta el zeny (`zenyHora` resta las pociones y nada más). Según la propia app, cada monstruo de los mejores mapas del
-  Herrero deja de 175 a 360 zeny; matarlo a «Mammonitas» cuesta de 750 a 1.000 (5 a 7 golpes). En una hora son 590.000 a 975.000 zeny
-  de gasto contra 62.000 a 98.000 de lo recogido. Hoy al Herrero el SP le alcanza para usarla en uno de cada cinco monstruos (dos de
-  cada cinco al de carrito), pero la app le compra Poción Azul justamente «para usar la habilidad con todos». Y al Alquimista le pasa
-  ya sin pociones, porque su INT le paga el 80 % de los monstruos: 216.000 a 302.000 zeny por hora contra 77.000 a 122.000 que deja el
-  mapa. En el cliente del juego «Mammonita» no es de las que el Bot deja apagadas hasta que las enciendes (eso es solo para dos del
-  Ninja): si está en la lista, la usa. Una build que se llama «Farmador de Zeny» no puede cazar con eso.
+  juego la deja fuera de la lista del Bot «porque gasta zeny», y la usa el 6 % de los Herreros. La app la trata como un golpe de 5 de SP
+  y no le cuenta el zeny (`zenyHora` resta las pociones y nada más). Según la propia app, cada monstruo de los mejores mapas del Herrero
+  deja de 175 a 360 zeny; matarlo a «Mammonitas» cuesta de 750 a 1.000 (5 a 7 golpes). En una hora, usándola con todos, son 590.000 a
+  780.000 zeny de gasto contra los 136.000 a 280.000 que deja el mapa a ese ritmo. Hoy al Herrero el SP le alcanza para usarla en uno de
+  cada cinco monstruos (dos de cada cinco al de carrito), pero la app le compra Poción Azul justamente «para usar la habilidad con
+  todos». Y al Alquimista le pasa ya sin pociones, porque su INT le paga el 80 % de los monstruos: 216.000 a 302.000 zeny por hora
+  contra 77.000 a 122.000 que deja el mapa. En el cliente del juego «Mammonita» no es de las que el Bot deja apagadas hasta que las
+  enciendes (eso es solo para dos del Ninja): si está en la lista, la usa. Una build que se llama «Farmador de Zeny» no puede cazar con
+  eso.
 - **El Ninja de lanzamiento está mal medido y caza con el golpe más flojo.** La app le calcula los lanzamientos sin el ATQ ni el
   elemento de lo que lanza (para ella solo usan munición el arco y las armas de fuego: `Luchador.CON_MUNICION`). En Raíz de Yggdrasil
-  (1) la app le da el 42 % de la EXP del Monje, y el motor le da el 101 % con el Shuriken de 8 zeny y el 132 % con Kunai. Para el
-  motor es la primera de las 54 builds sin Poción Azul y la séptima con ella; para la app, la 41 (11.730 horas). El Kunai no sale más
-  caro: cuesta 20 zeny contra 8 del Shuriken, pero caen con 2 Kunai los monstruos que piden de 6 a 8 Shuriken. Son unos 40 zeny por
-  monstruo con Kunai y de 47 a 68 con Shuriken; por hora, de 27.000 a 40.000 zeny con cualquiera de los dos, contra los 175 a 360 que
+  (1) la app le da el 42 % de la EXP del Monje, y el motor le da el 96 % con el Shuriken de 8 zeny y el 118 % con Kunai. Para el
+  motor es la primera de las 54 builds sin Poción Azul y la undécima con ella; para la app, la 41 (11.730 horas). El Kunai no sale más
+  caro: cuesta 20 zeny contra 8 del Shuriken, pero caen con 2 Kunai los monstruos que piden de 6 a 8 Shuriken. Son de 40 a 49 zeny por
+  monstruo con Kunai y de 47 a 68 con Shuriken; por hora, de 27.000 a 42.000 zeny con cualquiera de los dos, contra los 175 a 360 que
   deja cada monstruo. La guía oficial del Ninja de lanzamiento también va con Kunai. Y hay algo más: no encontré que la app compre
   Shuriken ni Kunai (su compra de munición es de flechas, balas y esferas). Si el personaje no lleva, la app saca el lanzamiento de la
   lista y caza a golpe normal, que para el motor son 0,61 M.
 - **«Luz Sagrada» no gasta puntos:** la wiki del juego la marca como habilidad de misión, de un solo nivel, y la guía oficial del
   Sacerdote Exorcista la trae en sus tres fases. Ninguna build de Sacerdote de la app la tiene en su plan, así que la medida los hace
   cazar a golpes de bastón.
+- **Lo que se va en munición** (por hora, en los mapas tranquilos y con Poción Azul; solo lo que gastan las habilidades). Los tres
+  Pistoleros de revólver, de 26.000 a 32.000 zeny en balas («Desperado» gasta 10 por uso y «Secuencia Frenética» 5): cerca de una décima
+  parte de lo que deja el mapa a ese ritmo. Los Cazadores, de 14.000 a 18.000 zeny en flechas; los Bardos y las Bailarinas, de 18.000 a
+  21.000; el Ninja con Kunai, unos 41.000. El Pistolero de granadas, 535.000 zeny en esferas (160 cada una): de 3 a 7 veces lo que deja
+  el mapa. Lo que deja el mapa es la cuenta de la app: unos 173 zeny por monstruo en Raíz de Yggdrasil (1) y 357 en Campo de Splendide
+  (02).
 
 ## 5. El equipo: la app elige bien
 
@@ -226,7 +249,7 @@ de espada y escudo saca 4,71 M (+38 %), y 19,3 M contra 13,5 M en los mapas duro
 | Build | Arma de la app | La más usada por la comunidad | Con la de la comunidad |
 |---|---|---|---|
 | Caballero de Golpe Expansivo | «Katzbalger» | «Claymore» (23 %), «Mandoble» (16 %) | −5 % y −8 % |
-| Cazador | «Arco de Arquero orco» (el segundo de la comunidad, 28 %) | «Arco de cazador» (43 %) | −18 % |
+| Cazador | «Arco de Arquero orco» con «Flecha de acero» (el segundo de la comunidad, 28 %) | «Arco de cazador» (43 %) | −5 %, cada arco con su mejor flecha en cada mapa (punto 5.1) |
 | Bardos | «Laúd oriental» (13 %) | «Violín» (29 %) | −36 % |
 | Bailarinas | «Látigo de la Reina» | «Cuerda» (42 %) | −36 % a −38 % |
 | Asesinos | «Infiltrado» | «Jamadhar» (28 %), «Jur» (12 %) | −7 % y −18 % |
@@ -243,6 +266,173 @@ la comunidad («Gafas de sol» y parecidas) dan lo mismo que las de la app en lo
 igual para casi todos los que pegan con armas («Anillo de plata», «Anillo de oro» y «Anillo de calavera» dan de 0 % a −6 %): confirma
 que ahí la pieza casi no importa y lo que vale es la runa. Para los magos no: esos anillos le quitan 33 % del daño a los Sacerdotes de
 «Magnus Exorcismus» (que llevan «Anillo espiritual» y «Rosario») y 23 % al Superprincipiante mago.
+
+### 5.1 Lo que le sube el daño a una habilidad: piezas, cartas y conjuntos
+
+Segunda pasada. La pregunta de Angel: si se miraron las piezas que le suben el daño a una habilidad, con el «Guante de Combo» de ejemplo
+(«Daño del [Remate Furioso] +20 %. Daño del [Golpe Trifecta Furiosa] y [Golpe Furioso Cuádruple] +15 %»).
+
+**Qué estaba hecho y qué no.** El motor del juego cuenta esos bonos, así que todo lo del punto 5 se midió con ellos, y el «Guante de
+Combo» fue una de las 671 comparaciones: al Monje le sube 1 % el daño de «Golpe Furioso Cuádruple». Lo que faltaba era buscarlos uno por
+uno. El punto 5 probó solo las dos piezas más usadas de cada espacio, sin cartas ni ranuras, y nunca midió el «Remate Furioso». Esto es
+esa búsqueda.
+
+**Hay dos clases de bono y no hacen lo mismo.**
+
+- «Daño de [una habilidad] +X %» sube solo esa habilidad. No toca el golpe normal ni las demás.
+- «Daño físico a distancia +X %» sube todo golpe físico que se da de lejos: el golpe normal del arco y también sus habilidades («Disparo
+  Doble», «Tiro Certero», «Lluvia de Flechas»).
+- Si hay de los dos, se multiplican.
+
+Un Francotirador de nivel 95 contra un Draco, un uso de cada golpe con la calculadora del motor (arcos +7):
+
+| Arco y flecha | Golpe normal | «Disparo Doble» | «Tiro Certero» | «Lluvia de Flechas» |
+|---|---|---|---|---|
+| «Arco de Arquero orco» con «Flecha de hierro» (sin conjunto) | 791 | 5.741 | 7.009 | 1.749 |
+| «Arco de Arquero orco» con «Flecha de acero» (conjunto: a distancia +50 %) | 1.185 | 8.545 | 10.430 | 2.603 |
+| «Asalto del Halcón» con «Flecha de hierro» | 715 | 5.687 | 6.946 | 1.576 |
+| «Asalto del Halcón» [Carta Esqueleto Arquero], la misma flecha | 782 | 6.224 | 7.602 | 1.725 |
+| «Asalto del Halcón» [Carta Esqueleto Arquero ×2], la misma flecha | 850 | 6.761 | 8.257 | 1.874 |
+
+El conjunto sube los cuatro golpes 49 % a 50 %, igual el normal que las habilidades. El «Asalto del Halcón» tiene menos ATQ (100 contra
+120): su golpe normal y su «Lluvia de Flechas» pegan 10 % menos, y su +10 % deja «Disparo Doble» y «Tiro Certero» donde los tiene el
+otro arco sin conjunto (−1 %). Cada «Carta Esqueleto Arquero» (a distancia +10 %) sube los cuatro golpes 9 %.
+
+**El +50 % del «Arco de Arquero orco» entra en «Disparo Doble»: confirmado con el motor del juego, no visto en vivo.** Tres pruebas. En
+los datos del motor el conjunto es «daño a distancia +50 %», sin nombrar ninguna habilidad. Su código lo aplica según el alcance del
+golpe, sea normal o de habilidad. Y la cuenta de arriba: 8.545 contra 5.741. La página de «Disparo Doble» en la wiki del juego también
+pone las piezas de «daño a distancia» entre lo que la mejora, aparte de las que le suben el daño a ella sola. Lo que no hay es una pelea
+en vivo. Se comprueba en un minuto: con el «Arco de Arquero orco» puesto, tirarle «Disparo Doble» al mismo monstruo con «Flecha de
+acero» y con «Flecha de hierro». Con la de acero tiene que pegar cerca de la mitad más.
+
+**El arco del Francotirador, mapa por mapa.** Francotirador de nivel 95 con el equipo de `cacador-dex`, cazando con «Disparo Doble», y
+cada arco con la flecha que más le rinde en ese mapa. EXP por hora en millones, sin Poción Azul / con Poción Azul. Entre paréntesis, la
+flecha que elige el arco de la app:
+
+| Mapa | «Arco de Arquero orco» +7 (el de la app) | «Asalto del Halcón» +7 sin cartas | «Asalto del Halcón» +7 [Carta Esqueleto Arquero ×2] | «Asalto del Halcón» +8 [Carta Soldado de juguete + Carta Esqueleto Arquero] | «Arco de cazador» +7 |
+|---|---|---|---|---|---|
+| Raíz de Yggdrasil (1) (acero) | 3,76 / 6,28 | 3,18 / 6,12 | 3,35 / 6,28 | 3,34 / 6,28 | 3,49 / 6,28 |
+| Campo de Splendide (02) (fuego) | 4,22 / 7,87 | 4,11 / 7,87 | 4,45 / 7,87 | 4,38 / 7,87 | 4,24 / 7,87 |
+| Monasterio maldito (3) (sagrada) | 5,14 / 18,66 | 4,90 / 18,46 | 5,55 / 20,61 | 5,34 / 19,71 | 5,21 / 18,96 |
+| Mazmorra de gremio subterránea (acero) | 9,43 / 23,57 | 7,80 / 20,97 | 8,43 / 21,62 | 8,26 / 21,58 | 8,58 / 21,58 |
+| Volcán Thor (F1) (cristal) | 8,07 / 27,20 | 7,73 / 27,20 | 8,76 / 28,62 | 8,41 / 28,38 | 8,19 / 27,20 |
+| Volcán Thor (F3) (cristal) | 7,54 / 31,74 | 7,19 / 32,37 | 8,05 / 35,18 | 7,88 / 34,15 | 7,67 / 32,37 |
+
+- **Sin cartas, el «Asalto del Halcón» no le gana al «Arco de Arquero orco» en ninguno de los seis mapas:** sin Poción Azul queda de 3 %
+  a 17 % abajo; con ella, entre 11 % abajo y 2 % arriba.
+- **Con dos «Carta Esqueleto Arquero» gana de 5 % a 9 %** (hasta 11 % con Poción Azul) en los cuatro mapas donde manda una flecha de
+  elemento, y pierde 11 % sin Poción Azul y hasta 8 % con ella en los dos donde lo mejor es la «Flecha de acero».
+- **Por qué.** El +50 % del arco orco solo existe con la «Flecha de acero», que es neutra. Donde los monstruos son débiles a un
+  elemento, la flecha de ese elemento le da lo mismo o más a cualquier arco, y el arco orco tiene que soltar su conjunto: en cuatro de
+  los seis mapas él mismo prefiere la flecha de elemento. Ahí el «Asalto del Halcón» pone encima su +10 % y sus dos cartas. Donde no hay
+  debilidad que aprovechar (monstruos neutros o de elementos mezclados), el conjunto no tiene rival.
+- **La comunidad:** el 56 % de los Francotiradores lleva el «Asalto del Halcón» (refino típico +8) y el 23 % el arco orco. Lleva cartas
+  el 41 % de sus armas: «Carta Soldado de juguete» el 55 % y «Carta Esqueleto Arquero» el 47 %. Con ese armado típico gana 4 % a 5 % en
+  los mapas de flecha de elemento y pierde 11 % a 12 % en los otros dos.
+- **Para la app.** Los Cazadores sin trascender no pueden llevar el «Asalto del Halcón» (es solo para trascendidos), así que sus cuatro
+  builds de arco siguen bien con el arco orco: contra el «Arco de cazador» de la tienda (128.000 z; con «Flecha de Caza», a distancia
+  +20 %) le saca 5 % de daño, de 8 % a 9 % de EXP en los mapas de «Flecha de acero» y nada en los de flecha de elemento. La parte
+  trascendida de `cacador-dex` no tiene equipo propio (su texto lo dice: «El plan de equipo y cartas por nivel es el de la build del
+  Cazador»), así que al Francotirador nunca se le compara el «Asalto del Halcón».
+- **Un detalle de la guía del Cazador:** pide la «Carta Esqueleto Arquero» y dice que va en la capa o en un accesorio. En el motor es
+  carta de arma, y ni el arco orco ni el «Arco de cazador» tienen ranura: hoy no tiene dónde ir.
+
+**Qué piezas hay.** En el motor son 62 bonos de este tipo en 36 objetos, para 41 habilidades: 9 piezas de segunda clase (3 no salen de
+ningún lado), 17 cartas y 10 armas que solo llevan los trascendidos. Aparte van seis conjuntos: cinco de un arco con su flecha, que
+suben todo golpe a distancia (+50 % el del arco orco, +25 % los tres de elemento y +20 % el del «Arco de cazador»), y el del «Anillo
+espiritual». Lo de segunda clase que se consigue:
+
+| Pieza | Qué sube | De dónde sale | Builds de la app que la llevan |
+|---|---|---|---|
+| «Laúd oriental» (ATQ 150, sin ranuras, nivel 65) | «Ataque Musical» +10 % | Evil Nymph 0,20 % (Mazmorra de Gonryun (F2)) y Caja Antigua Azul | los 6 Bardos |
+| «Látigo de la Reina» (ATQ 150, sin ranuras, nivel 65) | «Flecha Honda» +10 % | Zealotus 1 % (Guarida de los Jefes III) y Caja Antigua Azul | las 6 Bailarinas |
+| «Muñeca de hierro» (accesorio, nivel 50) | «Golpe Fulminante» y «Mammonita» +6 % | Wood Goblin 0,10 % (Mazmorra de Moscovia (F2)) | los 2 Herreros |
+| «Arco de Arquero orco» con «Flecha de acero» (conjunto) | todo golpe a distancia +50 % | Orc Archer 0,04 %; la flecha, 8 z en la plaza | los 3 Cazadores y el Pícaro de arco |
+| «Anillo espiritual» con «Rosario» o «Clip» (conjunto) | «Magnus Exorcismus» +30 % y «Curar» +50 % | el anillo, de jefes: Ifrit 30 %, Fallen Bishop Hibram 5 % | los 4 Sacerdotes de apoyo y de magia |
+| «Huuma de tranquilidad» [2] (ATQ 112, nivel 70) | «Arrojar Huuma Shuriken» +30 % | Kapha 0,40 % (Mazmorra de Geffen (1)) y Caja Antigua Azul | el Ninja de lanzamiento (que caza con otro golpe: abajo) |
+| «Guante de Combo» [4] (ATQ 30, nivel 60) | «Golpe Trifecta Furiosa» y «Golpe Furioso Cuádruple» +15 %, «Remate Furioso» +20 % | Roween 0,04 % (Campo de Rachel (04)), Caja Antigua Azul y Caja Antigua Morada | ninguna (abajo) |
+| «Escudo cruzado» [1] (nivel 80) | «Escudo Bumerán» e «Impacto Rápido» +30 % | Incarnation of Morocc 0,15 % (Guarida de los Jefes IV) | ninguna (abajo) |
+
+Las cartas (todas caen 0,005 %, una cada 20.000 monstruos, y salen del Álbum Antiguo de Cartas): «Carta Siroma» («Lanzas de Hielo» +25 %
+y se lanza 25 % más rápido), «Carta Diablillo» (lo mismo para «Lanzas de Fuego»), «Carta Galleta Verde» («Luz Sagrada» +10 %), «Carta
+Cola de dragón» («Disparo Doble» y «Lluvia de Flechas» +5 %), «Carta Zealotus» («Ataque Musical» y «Flecha Honda» +10 %), «Carta
+Salamandra» («Tormenta de Meteoros» y «Pilar de Fuego» +40 %), «Carta Viento de la Colina» («Trueno de Jupitel», «Ira de Thor» y
+«Tormenta de Rayo» +5 %), «Carta Laurell Weinder» («Ventisca» y «Congelar» +3 %), «Carta Tamruan» («Escudo Bumerán» y «Golpe de Escudo»
++10 %), «Carta Congelador» («Golpe Fulminante» +10 % con refino +9) y siete más de menos peso.
+
+Las de trascendidos: «Asalto del Halcón» («Tiro Certero», «Disparo Doble» y «Flecha de Empuje» +10 %), «Hacha gigante» («Embestida de
+Carreta Veloz» +15 %), «Hacha Vecer» («Mammonita» +15 % con DES o SUE de 90), «Daga de Cazador» y «Krieg» («Puñalada por la Espalda»
++20 % y +15 %), «Erde» y «Bolso rojo cuadrado» («Terror Ácido» y «Bomba» +20 %), «Chakram» («Asalto Meteórico» +20 %), «Krishna»
+(«Colmillo Sombrío» +10 %) y «Vara La'cryma» («Ventisca», según el refino).
+
+No hay ninguna pieza para «Golpe Expansivo», «Perforar», «Cruz Sagrada», «Gran Cruz», «Impacto Sónico», «Revolución Rodante», «Secuencia
+Frenética», «Desperado», «Arrojar Kunai», «Arrojar Shuriken» ni las patadas del Taekwon. A esas builds les vale el ATQ, las cartas y el
+conjunto, que es lo que ya mira el punto 5.
+
+**Las builds que tienen una pieza para su golpe y se consigue, ya la llevan:** Bardos, Bailarinas, Herreros, Cazadores, el Pícaro de
+arco y los Sacerdotes. Lo que queda:
+
+**El «Guante de Combo» vale por sus cuatro ranuras, no por su bono.** Monje de nivel 95, armas +7 salvo donde dice. EXP por hora en
+millones en los mapas tranquilos:
+
+| Arma | Daño: golpe normal · «Golpe Furioso Cuádruple» · «Remate Furioso» | A golpe normal | Con «Golpe Furioso Cuádruple» y Poción Azul | Con el combo entero y Poción Azul | Combo entero en Mazmorra de gremio subterránea |
+|---|---|---|---|---|---|
+| «Dedo» [Carta Hidra] (el de la app; tienda, 116.000 z) | 2.401 · 2.883 · 3.855 | 3,53 | 4,77 | 5,25 | 15,5 |
+| «Guante de Combo» [Carta Hidra] | 2.390 · 2.913 · 4.058 | 3,51 | 4,79 | 5,28 | 15,8 |
+| «Guante de Combo» +4 sin cartas (como lo lleva la comunidad) | 2.240 · 2.736 · 3.820 | 3,38 | 4,73 | 5,19 | 15,0 |
+| «Dedo» de dos ranuras [Carta Andre ×2] | 2.628 · 3.163 · 4.230 | 3,73 | 5,06 | 5,36 | 16,1 |
+| «Guante de Combo» [Carta Andre ×2] | 2.652 · 3.241 · 4.517 | 3,72 | 5,07 | 5,38 | 16,4 |
+| «Guante de Combo» [Carta Andre ×3] | 2.808 · 3.438 · 4.792 | 3,81 | 5,14 | 5,53 | 16,8 |
+| «Guante de Combo» [Carta Andre ×4] | 2.966 · 3.635 · 5.067 | 3,97 | 5,22 | 5,80 | 17,3 |
+
+- Con las mismas cartas rinden igual. El +15 % y el +20 % apenas compensan que el «Guante de Combo» tiene 30 de ATQ y el «Dedo» 97: el
+  «Golpe Furioso Cuádruple» sube 1 % a 3 %, el «Remate Furioso» 5 % a 7 % y el golpe normal queda igual. En EXP, nada.
+- Lo que vale son la tercera y la cuarta ranura. Con cuatro «Carta Andre» saca de 9 % a 12 % más EXP que la build de hoy, y de 3 % a 8 %
+  más que un «Dedo» de dos ranuras con dos. Esa carta cae una vez cada 20.000 monstruos.
+- La comunidad lo lleva casi siempre vacío: el 33 % de los Monjes (refino típico +4; con carta, el 4 % de sus armas) y el 37 % de los
+  Campeones (+7; con carta, el 34 %). Así rinde de 1 % a 4 % menos que el «Dedo» +7 de la tienda. La guía oficial del Monje de combo
+  termina con el «Puño» y deja el «Guante de Combo» de alternativa.
+
+**El «Remate Furioso» no lo cuenta nadie.** La app sí lo manda: desde la v1.303 lo pone en la lista del Bot detrás del «Golpe Furioso
+Cuádruple» (`ConfigDeRol.conCombos`). Pero su estimación lo deja fuera de los golpes (`ReglasHabilidades.noSonGolpes`), y la calculadora
+del juego, con la que se mide el equipo, prueba cada habilidad suelta: el «Remate Furioso» solo sale detrás del «Golpe Furioso
+Cuádruple» y gastando una esfera, así que ahí no cuenta. Acá se le dio al motor la lista entera: «Golpe Furioso Cuádruple», «Invocar
+Esfera Espiritual» y «Remate Furioso». Con Poción Azul el combo entero saca 5,25 M con 406 Azules por hora: 10 % más que con «Golpe
+Furioso Cuádruple» solo (4,77 M con 289) y 49 % más que a golpe normal (3,53 M). Sin Poción Azul da lo mismo que el «Golpe Furioso
+Cuádruple» (3,79 M contra 3,76 M). En la comunidad, el 91 % de los Monjes lo tiene en su Bot y el 90 % tiene «Invocar Esfera Espiritual»
+entre sus apoyos.
+
+**El Ninja de lanzamiento lleva una pieza para un golpe con el que no caza.** El equipo medido se eligió con «Arrojar Huuma Shuriken»
+(por eso la «Huuma de tranquilidad», que le da +30 %), la app caza con «Arrojar Shuriken» y la comunidad con «Arrojar Kunai». «Arrojar
+Huuma Shuriken» no conviene: da 1,89 M sin Poción Azul y 6,03 M con 846 por hora, lo mismo que «Arrojar Kunai» con 55 (6,04 M). Con
+Kunai el arma cambia poco: sin Poción Azul rinden 7 % a 8 % más los dos Huuma de más ATQ («Shuriken Huuma Alado», de la tienda a
+180.000 z, y «Shuriken Huuma Ardiente»), y con Poción Azul rinde 10 % más una daga con ranuras y las mismas dos cartas («Bisturí» o
+«Damasco»: 6,62 M; en los mapas duros, de 13 % a 18 % más), porque ataca más rápido. La guía oficial del Ninja de lanzamiento va con
+daga («Gladius») y esas dos cartas.
+
+**Las cartas que suben una habilidad nunca entran.** El equipo medido cambia piezas y deja las cartas que trae la guía, y de todos modos
+no prueba nada que caiga menos de 0,02 %. Ninguna guía nuestra de Sabio, Sacerdote o Hechicero trae una de estas cartas (el
+Superprincipiante mago sí lleva la «Carta Siroma»). Medidas en un «Clip» en lugar de un accesorio de la build:
+
+| Build | Carta | Daño del golpe | EXP por hora, mapas tranquilos | EXP por hora, mapas duros |
+|---|---|---|---|---|
+| Sabio `sabio-bolt` | «Carta Siroma» | «Lanzas de Hielo» +24 % | +1 % | +21 % (7,39 M a 8,91 M) |
+| Sabio `sabio-bolt` | «Carta Diablillo» | «Lanzas de Fuego» +23 % | +1 % | +26 % (7,39 M a 9,31 M) |
+| Sabio de apoyo `sabio-suporte` | «Carta Siroma» | «Lanzas de Hielo» +30 % | 0 % | +16 % (7,41 M a 8,60 M) |
+| Sacerdote de apoyo `sacerdote-suporte`, cazando con «Luz Sagrada» | «Carta Galleta Verde» en un «Rosario» con ranura | «Luz Sagrada» +11 % | +6 % (2,94 M a 3,13 M) | +9 % (8,40 M a 9,12 M) |
+
+En los mapas tranquilos los monstruos del Sabio ya caen de un lanzamiento y la carta casi no cambia nada; en los duros es donde rinde.
+Las demás cartas de la lista no se midieron.
+
+**El «Escudo cruzado» no alcanza.** Le sube 48 % el daño a «Escudo Bumerán» (753 a 1.115), pero cazando con ese golpe el Cruzado saca
+2,50 M con Poción Azul contra 4,71 M con «Cruz Sagrada».
+
+**Con qué golpe se mide el equipo.** La herramienta del equipo medido elige las piezas con el golpe que más daño por segundo da en la
+calculadora del motor, y en doce builds ese no es el golpe con que la app caza: el Monje («Golpe Furioso Cuádruple» contra golpe
+normal), los tres Alquimistas («Terror Ácido» contra «Mammonita»), los tres Pistoleros de revólver («Secuencia Frenética» contra
+«Desperado»), el de granadas («Mina de Pistolero» contra «Ataque Generalizado»), el Ninja de lanzamiento, los dos Hechiceros («Ventisca»
+contra las lanzas y «Trueno de Jupitel») y el Superprincipiante mago. Solo importa donde una pieza sube un golpe y no el otro; hoy, en
+el Ninja.
 
 ## 6. Las runas: poco en la segunda clase, más en los magos
 
@@ -271,7 +461,7 @@ es el orden:
 | Sacerdote de batalla `sacerdote-batalha` | 3 · 1.400 | 1,31 | 1,31 | 0 |
 | Caballero AGI `cavaleiro-agi` | 4 · 1.561 | 1,86 | 1,86 | 0 |
 | Pícaro `arruaceiro-farm` | 5 · 1.567 | 2,22 | 6,18 | 836 |
-| Cazador `cacador-dex` | 8 · 1.928 | 3,00 | 6,54 | 435 |
+| Cazador `cacador-dex` | 8 · 1.928 | 3,23 | 6,94 | 369 |
 | Cruzado de Cruz Sagrada `templario-crux` | 10 · 2.085 | 1,44 | 4,71 | 502 |
 | Hechicero `bruxo-aoe` | 12 · 2.307 | 4,47 | 4,50 | 1 |
 | Herrero `ferreiro-zeny` | 15 · 2.533 | 1,89 | 4,99 | 452 |
@@ -279,25 +469,25 @@ es el orden:
 | Cruzado de lanza `templario-lanca` | 25 · 5.350 | 1,97 | 6,49 | 516 |
 | Caballero de Golpe Expansivo `cavaleiro-tyr` | 28 · 7.588 | 1,81 | 5,59 | 443 |
 | Ninja mágico `ninja-magico` | 32 · 8.887 | 3,49 | 4,78 | 81 |
-| Ninja de lanzamiento `ninja-arremesso` | 41 · 11.730 | 4,91 | 6,25 | 56 |
-| Pistolero de pistola `justiceiro-pistola` | 43 · 13.266 | 3,06 | 7,23 | 421 |
+| Ninja de lanzamiento `ninja-arremesso` | 41 · 11.730 | 4,77 | 6,04 | 55 |
+| Pistolero de pistola `justiceiro-pistola` | 43 · 13.266 | 2,79 | 7,02 | 545 |
 
 Los dos Sacerdotes de batalla, que la app tiene segundo y tercero, están para el motor entre los cinco últimos de 54. Los tres
-Pistoleros de revólver, que la app tiene en los puestos 30, 42 y 43, son para el motor los tres primeros con Poción Azul. El Ninja de
-lanzamiento, puesto 41 para la app, es el primero sin Poción Azul.
+Pistoleros de revólver, que la app tiene en los puestos 30, 42 y 43, son para el motor los tres primeros con Poción Azul (con el
+gasto en balas y pociones del punto 4). El Ninja de lanzamiento, puesto 41 para la app, es el primero sin Poción Azul.
 
 Para ponerle número se usa la coincidencia de orden (correlación de rangos: 1 es el mismo orden, 0 ninguna relación, −1 el orden
 inverso), con las 54 builds.
 
 **Primero, lo que sí coincide.** Puestas a medir lo mismo (los dos mapas tranquilos, cada build sola, sin mirar el riesgo y sin Poción
-Azul), la app y el motor ordenan las builds casi igual: **0,74**. Y la EXP del motor es de 1,8 a 2,8 veces la de la app en casi
-todas, que es lo que corresponde a la regla del 40 %. El cálculo del golpe de la app está bien.
+Azul), la app y el motor ordenan las builds casi igual: **0,76**. Y la EXP del motor es de 1,8 a 3,3 veces la de la app en 46 de las
+54, alrededor de las 2,5 veces que corresponden a la regla del 40 %. El cálculo del golpe de la app está bien.
 
-**Después, lo que las separa.** El orden final de los tiers (las horas a 99) contra el motor a nivel 95 da 0,27 sin Poción Azul y
-−0,19 con ella: casi ninguna relación. Entre 0,74 y eso hay siete cosas, las tres primeras grandes.
+**Después, lo que las separa.** El orden final de los tiers (las horas a 99) contra el motor a nivel 95 da −0,37 sin Poción Azul y
+0,09 con ella: ninguna relación, y sin pociones algo al revés. Entre 0,76 y eso hay siete cosas, las tres primeras grandes.
 
 **7.1 La regla de riesgo.** Un mapa «arriesgado» cuenta la mitad y uno «mortal» no cuenta. Solo con aplicar esa regla a los dos mapas
-tranquilos, la coincidencia con el motor baja de 0,74 a 0,55; con los cuatro mapas, de 0,50 a −0,04. En los dos mapas duros la app da
+tranquilos, la coincidencia con el motor baja de 0,76 a 0,62; con los cuatro mapas, de 0,56 a 0,03. En los dos mapas duros la app da
 «mortal» en ambos a 31 de las 54 builds. De los doce mapas de nivel 95, le salen «mortal» 3 a los Sacerdotes de batalla y 5 al Monje y
 al Caballero AGI, que son los de arriba de la lista; 9 al Caballero de Golpe Expansivo y al Taekwon, y 10 a los tres Pistoleros de
 revólver y al Ninja de lanzamiento. Acá ninguna de las dos varas tiene toda la razón: el motor mide de a un monstruo y con pociones que
@@ -319,17 +509,18 @@ en vivo.
 solo: según la propia app, para el 25 % a 32 % de los monstruos del Cazador, el 18 % a 22 % de los del Herrero y el 13 % a 43 % de los
 de los Pistoleros de pistola. Pero la app sí compra Poción Azul (`CompraDePociones.sp`, hasta 200 por viaje, «para usar la habilidad
 con todos los monstruos»), y la lista que le escribe al Bot usa la habilidad con todos mientras haya SP. La estimación es más pesimista
-que lo que la propia app hace. Si el motor usa Poción Azul, la coincidencia de orden con la app baja de 0,74 a 0,25. Con Poción Azul
+que lo que la propia app hace. Si el motor usa Poción Azul, la coincidencia de orden con la app baja de 0,76 a 0,27. Con Poción Azul
 el Caballero de Golpe Expansivo pasa de 312 monstruos por hora a 874 en Raíz de Yggdrasil (1), gastando unas 380 pociones: 19.000 zeny
 y 1.900 de peso por hora (5 cada una), dos viajes a la ciudad con el tope de hoy. Casi triplica la EXP y también lo que recoge. Este
 es el motivo de que las guías lleven INT en builds de cuerpo a cuerpo y de que el equipo medido y los conjuntos se elijan pensando en
 un personaje sin SP.
 
-**7.3 Calcula muy por debajo a tres familias.** En casi todas las builds la EXP del motor es de 1,8 a 2,8 veces la de la app. En los
-Pistoleros es de 2,8 a 5,3 veces (más de 3 en siete de los ocho); en el Ninja mágico, 4,2; en el Ninja de lanzamiento, 7; en los
-dos Sacerdotes de «Magnus Exorcismus», 7,4 y 8,5. La causa del Ninja de lanzamiento está en el punto 4 (lo que lanza no le suma). La
-de los Pistoleros no la encontré. La de «Magnus Exorcismus» puede ser del motor, que mide un duelo y ese hechizo es de suelo: no lo
-comprobé.
+**7.3 Calcula muy por debajo a ocho builds.** En 46 de las 54 la EXP del motor es de 1,8 a 3,3 veces la de la app (los Bardos, las
+Bailarinas, el Cazador de halcón y los Pistoleros de revólver, de 2,7 a 3,3). Las otras ocho: los dos Pistoleros de rifle y el de
+ametralladora (4,0 a 5,0), el Ninja mágico (4,2), el Alquimista que fabrica pociones (4,7), el Ninja de lanzamiento (6,9) y los dos
+Sacerdotes de «Magnus Exorcismus» (7,4 y 8,5). La causa del Ninja de lanzamiento está en el punto 4 (lo que lanza no le suma). La de los
+Pistoleros de rifle y de ametralladora no la encontré. La de «Magnus Exorcismus» puede ser del motor, que mide un duelo y ese hechizo es
+de suelo: no lo comprobé.
 
 **7.4 El golpe de área lo estima de una forma y lo manda de otra.** La estimación cuenta el golpe de área solo en las peleas con 2 o
 más monstruos, como hace la lista por defecto del Bot. Pero la lista que la app le escribe al Bot no lleva esa condición
@@ -359,12 +550,15 @@ Nada de esto está hecho. Van en el orden en que rinden:
    si no, ponerle a la lista la condición de 2 o más enemigos, que es lo que la estimación supone. Recomiendo que sí.
 4. **El Cruzado de «Cruz Sagrada» con lanza de dos manos.** Enseñarle la regla al motor de la app y rehacer su equipo. Recomiendo que sí.
 5. **«Luz Sagrada» en las builds de Sacerdote** y, en general, contar las habilidades de misión. Recomiendo que sí.
-6. **El Ninja de lanzamiento con Kunai**: que sus lanzamientos cuenten lo que lanza y que la app le compre los Kunai. Recomiendo que
-   sí.
+6. **El Ninja de lanzamiento con Kunai**: que sus lanzamientos cuenten lo que lanza, que la app le compre los Kunai y que su equipo se
+   mida con el golpe con que caza (hoy se mide con «Arrojar Huuma Shuriken»; con Kunai le rinde más una daga con ranuras, punto 5.1).
+   Recomiendo que sí.
 7. **El riesgo de quien pega en área.** Recomiendo medirlo en vivo con un Caballero o un Pistolero antes de tocar la regla: es la que
    decide si un mapa se pisa o no.
-8. **Los Pistoleros.** Buscar por qué la app los calcula a un tercio de lo que da el motor (7.3). Recomiendo mirarlo: son las builds
-   que más EXP sacan con Poción Azul y la app las tiene en la mitad de abajo.
+8. **Las ocho builds que la app calcula muy por debajo** (7.3): los Pistoleros de rifle y de ametralladora, los dos Ninjas, «Magnus
+   Exorcismus» y el Alquimista que fabrica pociones. Recomiendo buscar la causa en los de rifle, que es donde no la encontré. Los
+   Pistoleros de revólver, que para el motor son los primeros con Poción Azul, no están mal calculados: los bajan la regla de riesgo y
+   la Poción Azul (puntos 1 y 7).
 9. **Bardos y Bailarinas: ¿«Ataque Musical» y «Flecha Honda» a nivel 5?** Son 4 puntos que hoy van a canciones. Depende de para qué
    los quieres: si acompañan a un grupo, como están; si suben solos, a nivel 5.
 10. **Atributos, solo retoques:** menos INT y más FUE en el Caballero de lanza (si se cuenta la Poción Azul), más DES en el Cazador de
@@ -379,8 +573,24 @@ Nada de esto está hecho. Van en el orden en que rinden:
     solo las usa para completar el equipo de las builds que tiene.
 13. **Las runas en la medida del equipo.** Primero para los magos (+8 % a +13 %). Es lo último.
 
-Lo que **no** recomiendo: copiar los atributos de la comunidad build por build, ni cambiar piezas por las más usadas. Lo medido dice
-que ahí la app ya está igual o mejor.
+De la segunda pasada (punto 5.1):
+
+14. **El «Remate Furioso» y sus esferas, en la estimación y en el equipo medido.** La app ya lo manda desde la v1.303 y no lo cuenta. Va
+    detrás del punto 1: sin Poción Azul no cambia nada, y con ella es 10 % más que el «Golpe Furioso Cuádruple» solo. Recomiendo que sí.
+15. **Las cartas que suben el golpe de la build, en lo que la app te propone buscar:** «Carta Siroma» y «Carta Diablillo» para los
+    Sabios (+16 % a +26 % en los mapas duros) y «Carta Galleta Verde» para el Sacerdote que cace con «Luz Sagrada» (+6 % a +9 %). Caen
+    una vez cada 20.000 monstruos: son una meta larga, no para armar la build con ellas. Tú decides si vale mostrarlas.
+16. **El «Guante de Combo» para el Monje: no.** Con una carta o dos rinde igual que el «Dedo» de la tienda. Conviene solo con tres o
+    cuatro cartas de arma puestas.
+17. **El equipo de las partes trascendidas** (va con el punto 12). Hoy usan el plan de equipo de la segunda clase, así que nunca se les
+    prueban las diez armas que solo llevan los trascendidos, y casi todas le suben el daño justo a su golpe («Asalto del Halcón», «Daga
+    de Cazador», «Erde», «Chakram»). Recomiendo medirlas con el motor cuando se arme ese equipo, con sus ranuras y cartas y mapa por
+    mapa: el «Asalto del Halcón» gana o pierde según la flecha que pida el mapa.
+18. **Un texto de la guía del Cazador:** dice que la «Carta Esqueleto Arquero» va en la capa o en un accesorio, y es carta de arma. Con
+    el arco orco o el «Arco de cazador», que no tienen ranura, no hay dónde ponerla.
+
+Lo que **no** recomiendo: copiar los atributos de la comunidad build por build, ni cambiar piezas por las más usadas, ni elegir una
+pieza porque diga «daño de tal habilidad +X %» sin medirla con sus ranuras. Lo medido dice que ahí la app ya está igual o mejor.
 
 ## 9. Cómo se midió y hasta dónde vale
 
@@ -402,6 +612,22 @@ que ahí la app ya está igual o mejor.
   la «Ventisca»), varios atacantes a la vez, el grupo, ni otro nivel que el 95 (salvo el Caballero a nivel 64). Las pociones no se
   acaban: el peso y los viajes a la ciudad van aparte, y en los mapas duros eso lo vuelve optimista. Diferencias de menos de 5 % son
   ruido; en los mapas duros, donde el personaje a veces cae, de menos de 10 %.
+- **La munición (segunda pasada).** Una por mapa y por golpe: la que antes mata a sus monstruos entre las que la app compraría
+  (`Municion.kt`). Son las de la plaza de hasta 8 zeny, una más cara si completa un conjunto con el arma puesta («Flecha de Caza») y las
+  caras solo si no hay otra para ese golpe (Kunai a 20 zeny, esferas a 160). La primera pasada probaba solo las cuatro primeras
+  municiones de cada build y elegía por monstruo. Al corregirlo cambiaron las 26 builds de flecha, de bala y de lanzamiento. En los
+  mapas tranquilos los Bardos y las Bailarinas suben 21 % a 25 %, los Cazadores 6 % a 9 % y el Pícaro de arco 7 % a 13 %; los Pistoleros
+  bajan hasta 10 % (el de granadas, 10 % a 23 %) y el Ninja de lanzamiento 2 % a 3 %. Las conclusiones no cambiaron.
+- **El combo del Monje.** La calculadora del motor prueba una habilidad por vez. Para el combo entero se usó una copia del motor con una
+  línea cambiada, que le pasa a su simulador la lista de tres habilidades en lugar de una (el simulador ya acepta listas). Con el
+  combo, el motor marca que el Monje cae contra dos de cada tres monstruos del Monasterio maldito (3): ese mapa no se usó.
+- **Las cartas y las ranuras.** Cada carta se probó con una sola copia, en un «Clip» o un «Rosario» con ranura en lugar de un accesorio
+  de la build. Las ranuras del arma, con «Carta Andre» (ATQ +20) y con las cartas que más usa la comunidad.
+- **Las partes trascendidas no se revisaron,** salvo el arco del Francotirador (5.1).
+- **Otras correcciones a la primera pasada.** La coincidencia de orden entre los tiers y el motor estaba escrita con el signo cambiado.
+  El gasto de «Mammonita» por hora estaba comparado con lo que deja el mapa al ritmo de la app; al ritmo del motor el mapa deja más, y
+  la diferencia es de 2 a 4 veces, no de casi 10 (la cuenta por monstruo no cambió). El «Arco de cazador» frente al arco orco figuraba
+  con −18 % y es −5 %. Y con la munición corregida los Pistoleros de revólver ya no quedan entre los que la app calcula muy por debajo.
 - **La comunidad no es la verdad:** es lo que la gente consiguió y dejó puesto. Por eso acá cada cosa suya se probó con el motor antes
   de darla por buena, y varias perdieron («Patada Voladora», casi todas las armas más usadas).
 - Los programas de la medida quedaron en la sesión, no en el repositorio. Si quieres repetir la revisión cuando cambie el juego, se
