@@ -387,6 +387,30 @@ object Demo {
     }
 
     /**
+     * «Los de Payon» en dos teléfonos (v1.385): aquí, Arkan y Bruma; en el otro, Lumen y Vesper. [lleva]: lo lleva este; [estado]: 0, sin conectar; 1, por turnos;
+     * 2, los dos pilotos sincronizados.
+     */
+    fun enDosTelefonos(lleva: Boolean = true, estado: Int = 2): TusGruposVista {
+        val t = tusGrupos(dosGrupos = true)
+        val alla = listOf(QuienVista("Lumen", "Sacerdote · Nv 71", "cross", lider = !lleva), QuienVista("Vesper", "Pistolero · Nv 61", "crosshair"))
+        val notas = when (estado) {
+            0 -> emptyList()
+            1 -> listOf(NotaDelGrupo("Con Lumen y Vesper, del otro teléfono. " + if (lleva) "El mapa lo elige este." else "El mapa lo elige Lumen."),
+                NotaDelGrupo("No encuentro el otro teléfono: pon los dos en el mismo wifi (no en el de invitados) y con RO Idle encendido. Mientras tanto se turnan.", true))
+            else -> listOf(NotaDelGrupo("Con Lumen y Vesper, del otro teléfono. Los dos pilotos van sincronizados: " + if (lleva) "este elige el mapa para todos, también " +
+                "para lo que buscan las del otro." else "Lumen elige el mapa para todos, también para lo que buscan las de aquí."))
+        }
+        val d = DosTelefonosVista(lleva, "Los de Payon#482913", "482913", if (estado == 0) emptyList() else alla, juntos = estado == 2, notas = notas)
+        val aqui = t.cuentas.filter { it.grupo == 1 }.map { cu ->
+            if (lleva) cu else cu.copy(lider = false, queHace = "Los de Payon · sigue al otro teléfono", puedeApoyar = cu.lugar != 0)
+        }
+        val g = t.grupos.first().copy(lider = if (lleva) "Arkan" else "Lumen", dosTelefonos = d, expHora = if (estado == 0) null else "1,9 M", mapa = if (estado == 0) null else "Bosque de Payon",
+            nombreAhora = if (estado == 0) null else "Los de Payon")
+        return t.copy(cuentas = aqui + t.cuentas.filter { it.grupo == 2 }.map { it.copy(grupo = TusGruposVista.APAGADA, lider = false, conectada = false, queHace = "No se conecta") },
+            grupos = listOf(g), resumen = "1 grupo en 2 teléfonos (2 aquí) · 2 apagadas", nuevo = 2)
+    }
+
+    /**
      * Bruma por su cuenta (v1.270): caza en su mapa, con su piloto y lo que le conviene. [propuesto]: el mapa que le conviene (con «Ir»);
      * [fijado]: el que le fijaste (con «Soltar»).
      */

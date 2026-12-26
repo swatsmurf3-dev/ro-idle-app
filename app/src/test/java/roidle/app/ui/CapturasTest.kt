@@ -188,6 +188,23 @@ class CapturasTest {
     @Test fun grupoNuevo() = capturar("11j-grupo-nuevo", dosGrupos()) {
         it.pestana = Pestana.AJUSTES; it.nuevoCon = 2; it.grupoAbierto = EstadoNav.GRUPO_NUEVO
     }
+    // v1.385: un grupo en dos teléfonos: su tarjeta (con el código sin conectar, por turnos y sincronizado), su hoja, «Unirme con un código» e Inicio.
+    private fun enDosTelefonos(lleva: Boolean = true, estado: Int = 2) = ControlDemo().apply {
+        val t = Demo.enDosTelefonos(lleva, estado)
+        vista = vista.copy(grupos = t, personajes = vista.personajes.filter { it.lugar < 2 })
+    }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun dosTelefonosCodigo() =
+        capturar("11k-dos-telefonos-codigo", enDosTelefonos(estado = 0)) { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun dosTelefonosPorTurnos() =
+        capturar("11l-dos-telefonos-por-turnos", enDosTelefonos(lleva = false, estado = 1)) { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun dosTelefonosSincronizados() =
+        capturar("11m-dos-telefonos-sincronizados", enDosTelefonos()) { it.pestana = Pestana.AJUSTES }
+    @Test fun dosTelefonosEditar() = capturar("11n-dos-telefonos-editar", enDosTelefonos(estado = 0)) { it.pestana = Pestana.AJUSTES; it.grupoAbierto = 1 }
+    @Test fun dosTelefonosEditarElQueSeUnio() = capturar("11o-dos-telefonos-editar-el-que-se-unio", enDosTelefonos(lleva = false)) {
+        it.pestana = Pestana.AJUSTES; it.grupoAbierto = 1
+    }
+    @Test fun unirmeConUnCodigo() = capturar("11p-unirme-con-un-codigo", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.uniendome = true }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun inicioEnDosTelefonos() = capturar("00p-inicio-en-dos-telefonos", enDosTelefonos(lleva = false))
     @Test fun personajeDeOtroGrupo() = capturar("01g-personaje-de-otro-grupo", dosGrupos()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
     @Test fun personajeSextoDeSeis() = capturar("01f-personaje-sexto-de-seis", seis()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a4" }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =

@@ -38,7 +38,7 @@ class RedDelWifi(contexto: Context) : RedLocal {
     override fun preparar(s: Socket) { porElWifi { it.bindSocket(s) } }
 
     override fun buscando(si: Boolean) {
-        try { candado?.let { if (si) it.acquire() else if (it.isHeld) it.release() } } catch (_: RuntimeException) {}
+        try { candado?.let { if (si != it.isHeld) if (si) it.acquire() else it.release() } } catch (_: RuntimeException) {}
     }
 
     /** Si una VPN no deja salirse de ella (o el wifi se fue justo ahora), sigue como va todo lo demás. */

@@ -523,7 +523,7 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Texto(if (nuevo) "Grupo nuevo" else g?.titulo ?: "Grupo $numero", letra(18f, 700, c.tinta), lineas = 1)
-                Texto(if (nuevo) "Ponle nombre y elige sus cuentas" else "Nombre, cuentas, líder y reglas", letra(12.5f, 500, c.tinta3), lineas = 1)
+                Texto(if (nuevo) "Ponle nombre y elige sus cuentas" else if (seUne) "Lo lleva tu otro teléfono" else "Nombre, cuentas, líder y reglas", letra(12.5f, 500, c.tinta3), lineas = 1)
             }
             BotonIcono("x", descripcion = "Cerrar") { nav.grupoAbierto = null; nav.nuevoCon = null }
         }

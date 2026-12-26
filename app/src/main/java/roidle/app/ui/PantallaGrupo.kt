@@ -704,7 +704,7 @@ private fun LoQueHace(u: UnidadDeCaza, v: VistaApp, varias: Boolean) {
         // Lo que suma (de una cuenta sola entre varias, su fila ya lo dice).
         if (conectadas.isNotEmpty() && (!varias || !u.sola)) {
             if (a != null || (cazan && u.mapa != null)) Separador()
-            TotalesDe(u.personajes, v.pausados, if (u.dosTelefonos != null) "EXP de las de aquí/h" else if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h",
+            TotalesDe(u.personajes, v.pausados, if (u.dosTelefonos != null) "EXP aquí/h" else if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h",
                 Modifier.padding(top = 1.dp))
         }
     }
