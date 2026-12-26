@@ -545,7 +545,7 @@ Con el próximo diagnóstico confirmar:
 - **Cómo:**
   - encajar en su pieza las cartas que pide la build, si la pieza tiene ranura libre y es la definitiva de esa fase;
   - registrar en el álbum las repetidas y las que la build no usa (arregla 1.3);
-  - el removedor, más adelante y solo para pasar una carta valiosa a la pieza nueva.
+  - el removedor no se usa (Angel, 26-dic).
 - **Comprobar:** prueba del protocolo con el formato del cliente. El registro dice «Encajo Carta X en Y».
 
 ### 2.3 Piezas que solo caen de monstruos · ✓ v1.185 (suman al valor del mapa donde caen)
@@ -956,7 +956,7 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.382 · **La carta que es de su build va a su equipo, no al Álbum** (Angel, 26-dic: «si la carta que llega es de su build que no la registre, que la use en el equipamiento como debe ser»): de las
   871 cartas que piden las fases de las 54 builds, 215 se registraban aunque la fase las pedía. Ahora ninguna que su build pida desde su nivel se registra; se encaja en la pieza que lleva, también en
   una de paso (que se cambia después como cualquier otra, con su carta en la mochila), y si todavía no tiene dónde, espera y la app dice por qué. Detalle en `ESPECIFICACION.md`, sección v1.382.
-  Pendiente, si Angel lo quiere: pagarle al NPC «Quitar Cartas» para pasar la carta de la pieza de paso a la nueva (100.000 z por intento, falla la mitad de las veces; punto 2.2 de este plan).
+  La app no le paga al NPC «Quitar Cartas» para pasar la carta de la pieza de paso a la nueva (Angel, 26-dic: «No así está bien»): la carta se queda en la pieza que se quita.
 - ✓ v1.383 · **A la forja con un mínimo de minerales, y todo en un solo viaje** (Angel, 26-dic: «que no vaya cuando tenga exactamente las cantidades para hacerlo 1 vez… Agrega una opción para yo
   poner cuántos minerales mínimo se ocupan para ir»): salía con 2 minerales, purificar y refinar eran dos viajes y cada visita era de una sola pieza. Ahora va al juntar 10 (o los que elijas, de 2 a
   100, en «Comprar y refinar equipo»), contando los del almacén, y en el mismo viaje pasa por la Kafra, purifica y refina todo lo que alcance. Detalle en `ESPECIFICACION.md`, sección v1.383.
