@@ -519,8 +519,28 @@ class EstadoMisionesV2 {
         sobrepor("degrau", edenJson?.optJSONObject("vagas"))
         // Las faixas de un contrato a la vez (`simultaneidade: "uma"`, como `vagaDaFaixa` del juego; v1.275): una sola vaga, aunque el
         // tablero diga 3. Si no, el piloto ponía tres en su cola y el servidor rechazaba los otros dos («uno a la vez»).
-        if (quadro?.optString("simultaneidade") == "uma") ex.optJSONObject("limites")?.let { l -> if (l.optInt("quadro", 0) > 1) l.put("quadro", 1) }
+        quadro?.takeIf { it.optString("simultaneidade") == "uma" }?.let { q -> vagaDeLaFaixa(q, ex) }
         return ex
+    }
+
+    /**
+     * La vaga de una faixa de un contrato a la vez (v1.317, como `vagaDaFaixa` del juego: «Uma missão por vez nesta faixa · até {max} no
+     * total»). La ocupan solo los contratos de esta faixa en curso o listos; los que siguen de la faixa anterior (`faixaDeOrigem`) cuentan
+     * para el total del tablero, no para ella. Antes se contaba el total contra 1: al subir de faixa con un contrato de la anterior en curso,
+     * el piloto no tomaba ninguno nuevo y la ficha decía «sin vaga» hasta entregarlo (si era uno que el piloto no hace, para siempre).
+     */
+    private fun vagaDeLaFaixa(q: JSONObject, ex: JSONObject) {
+        // Sin las vagas del tablero, como el juego: 0 de 3.
+        val total = q.optJSONObject("vagas")?.takeIf { it.opt("usadas") is Number && it.opt("max") is Number }
+        val usadasTotal = total?.optInt("usadas") ?: 0
+        val maxTotal = total?.optInt("max") ?: 3
+        val mq = q.optJSONArray("missoes")
+        val enLaFaixa = (0 until (mq?.length() ?: 0)).mapNotNull { mq?.optJSONObject(it) }.count { m ->
+            (m.optString("estado") == "em-curso" || m.optString("estado") == "pronta") && m.opt("faixaDeOrigem") !is String
+        }
+        val usadas = ex.optJSONObject("vagas") ?: JSONObject().also { ex.put("vagas", it) }
+        val limites = ex.optJSONObject("limites") ?: JSONObject().also { ex.put("limites", it) }
+        usadas.put("quadro", if (enLaFaixa >= 1 || usadasTotal >= maxTotal) 1 else 0); limites.put("quadro", 1)
     }
 
     /**

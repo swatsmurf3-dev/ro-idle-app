@@ -79,8 +79,13 @@ object Torre {
     /** El viaje al Guardião (RAGIDLE_CACA_ACAO, como el botón «Viajar» de la pestaña Instâncias): `ir` y, al cargar el mapa, `chegou`. */
     fun viaje(passo: String): ByteArray = Armar.czCacaAcao(JSONObject().put("acao", "torre").put("passo", passo).toString())
 
-    /** Del piso 1 al 25 el mapa es `1@tower` y del 26 al 50 `2@tower` (el nombre crudo, con su «@»). */
-    fun esMapaDeLaTorre(mapa: String): Boolean = Regex("^\\d+@tower$").matches(mapa.trim().lowercase().removeSuffix(".gat"))
+    /**
+     * Del piso 1 al 25 el mapa es `1@tower` y del 26 al 50 `2@tower` (el nombre crudo, con su «@»). Como `ehAndarDaTorre` del cliente
+     * (v1.322): también con lo que siga a otra «@» o con `.rsw`; antes `1@tower@…` no contaba como la Torre (se cancelaba la subida o se
+     * daba por terminada adentro).
+     */
+    fun esMapaDeLaTorre(mapa: String): Boolean = MAPA_DE_PISO.containsMatchIn(mapa.trim())
+    private val MAPA_DE_PISO = Regex("^[12]@tower(?:@|\\.gat$|\\.rsw$|$)", RegexOption.IGNORE_CASE)
 
     // ── Las líneas de clase («Uma classe por grupo») ─────────────────────────────────────────────
 
@@ -483,7 +488,8 @@ object Torre {
             val quienes = j.miembros.filter { it.personajeId in ids }.joinToString(" y ") { it.nombre }.ifBlank { "dos del grupo" }
             return Motivo("$quienes son de la misma línea de clase (en la Torre cuenta como la misma)")
         }
-        j.miembros.groupBy { linea(it.claseId) }.values.firstOrNull { it.size >= 2 }?.let { l ->
+        // Sin los que no se sabe su clase, como `repeticoesDoGrupo` del cliente (v1.322): antes contaban todos como una misma línea.
+        j.miembros.filter { linea(it.claseId) != null }.groupBy { linea(it.claseId) }.values.firstOrNull { it.size >= 2 }?.let { l ->
             return Motivo(l.joinToString(" y ") { it.nombre } + " son de la misma línea de clase (en la Torre cuenta como la misma)")
         }
         j.vagas?.let { v ->
@@ -523,7 +529,7 @@ object Torre {
             (if (m.yo) yo else deLaApp(m.nombre)) ?: return "${m.nombre} no está cazando en la app ahora (o tiene apagada la Torre)"
         }
         todos.firstOrNull { it.nivel < NIVEL_MINIMO }?.let { return "${it.nombre} tiene nivel ${it.nivel} (la Torre pide $NIVEL_MINIMO)" }
-        todos.groupBy { linea(it.clase) }.values.firstOrNull { it.size >= 2 }?.let { l ->
+        todos.filter { linea(it.clase) != null }.groupBy { linea(it.clase) }.values.firstOrNull { it.size >= 2 }?.let { l ->
             return l.joinToString(" y ") { it.nombre } + " son de la misma línea de clase (en la Torre cuenta como la misma)"
         }
         return null

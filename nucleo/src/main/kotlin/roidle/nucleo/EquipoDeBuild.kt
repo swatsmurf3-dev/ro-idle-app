@@ -460,9 +460,16 @@ object EquipoDeBuild {
         "hpreg%" to "regeneración de HP %", "spreg%" to "regeneración de SP %", "neutro%" to "menos daño neutro %",
         "esquivaPerfeita" to "esquiva perfecta", "cura%" to "curación %", "regenSp%" to "regeneración de SP %", "regenHp%" to "regeneración de HP %",
         "reducaoDistancia%" to "menos daño a distancia %", "aspd" to "velocidad de ataque", "conjuracao%" to "tiempo de lanzamiento %",
-        "custoSp%" to "costo de SP %")
+        "custoSp%" to "costo de SP %", "danoCritico%" to "daño crítico %", "distancia%" to "daño físico a distancia %",
+        // Las claves de los efectos ([Conjuntos.bonos]), como las runas ([Runas.texto]): desde la v1.354 dan los bonos de lo que tiene guion.
+        "atk%" to "ATQ %", "critDano%" to "daño crítico %", "posConjuracao%" to "retraso tras el lanzamiento %")
 
-    /** El nombre de un bono para la pantalla («des» → «DES», como en el juego en español). */
+    /**
+     * El nombre de un bono para la pantalla («des» → «DES», como en el juego en español). v1.332: con el daño crítico y el daño a distancia
+     * (antes salían como la clave, «danoCritico% +10»); `NombresDeBonosV332Test` revisa que todos los de los datos tengan el suyo. v1.361:
+     * con las tres claves de los efectos que faltaban («critDano% +15» en la Carta Mafioso); `NombresDeBonosV361Test` revisa todas las de
+     * [Conjuntos.bonos].
+     */
     fun nombreDeBono(k: String): String = NOMBRES_DE_BONOS[k] ?: k
 
     /** Los bonos en palabras («DES +2 · SUE +2»), para la pantalla. */
@@ -872,7 +879,7 @@ object EquipoDeBuild {
                         "frente ${e.frente}, medido con el motor de caza" }.orEmpty()
                     return Linea(pieza.ranura, pieza, Estado.CAE, id, "${nombre(id)}: $cae (objetivo: ${e.deConjunto} " +
                         "${e.conjuntos.joinToString(" y ") { c -> "${Conjuntos.nombre(c, datos)}, ${Conjuntos.texto(c.para(clase), datos)}" }}; tienes ${e.tiene} de " +
-                        "${e.piezas}$sube). Sola rinde menos que ${nombre(puesta.itemId)}, que se queda hasta tenerlo entero.", vacia = vacia)
+                        "${e.piezas}$sube). Sola rinde menos que ${nombre(puesta.itemId)}, que se queda hasta tenerlo entero.", ponerEn = ponerEn, vacia = vacia)
                 }
                 // La que cae y, refinada con pasos seguros, le gana a la puesta, que no se refina (v1.365; [refinoDeLaNueva]): es un objetivo.
                 // Antes se comparaba a +0 y decía «se queda».
@@ -883,23 +890,28 @@ object EquipoDeBuild {
                     // Ya cayó y espera en la mochila: no llegó a prepararse ([nivelParaSuperar]: sin el material, sin zeny o sin viaje a la forja).
                     val suya = mochila.firstOrNull { it.itemId == id && !it.equipado && it.cantidad > 0 }
                     if (suya != null) return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda hasta refinar " +
-                        "${nombre(id)}, que ya tienes en la mochila, a +$a con pasos seguros (${loQuePide(id, suya.refino, a, datos)}): entonces me la pongo.")
+                        "${nombre(id)}, que ya tienes en la mochila, a +$a con pasos seguros (${loQuePide(id, suya.refino, a, datos)}): entonces me la pongo.",
+                        ponerEn = ponerEn)
                     if (!datos.caeDeComunes(id)) continue
                     val cae = datos.objeto(id)?.let { dondeCae(it, nivel, datos) } ?: continue
                     return Linea(pieza.ranura, pieza, Estado.CAE, id, "${nombre(id)}: $cae (objetivo: a +$a, con pasos seguros, rinde más que " +
-                        "${nombre(puesta.itemId)}, que no se refina).", vacia = vacia)
+                        "${nombre(puesta.itemId)}, que no se refina).", ponerEn = ponerEn, vacia = vacia)
                 }
-                return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).")
+                return Linea(pieza.ranura, pieza, Estado.SE_QUEDA, puesta.itemId, "${nombre(puesta.itemId)}: se queda (rinde igual o más que ${nombre(pieza.item)}).",
+                    ponerEn = ponerEn)
             }
             val meta = validas.firstOrNull() ?: pieza.item
             val o = datos.objeto(meta)
             if (validas.isEmpty() && pideNivel != null)
-                return Linea(pieza.ranura, pieza, Estado.PIDE_NIVEL, pieza.item, "${nombre(pieza.item)}: se usa desde el nivel $pideNivel.", vacia = vacia)
+                return Linea(pieza.ranura, pieza, Estado.PIDE_NIVEL, pieza.item, "${nombre(pieza.item)}: se usa desde el nivel $pideNivel.", ponerEn = ponerEn, vacia = vacia)
             val cae = o?.let { dondeCae(it, nivel, datos) }
-            return if (cae != null) Linea(pieza.ranura, pieza, Estado.CAE, meta, "${nombre(meta)}: $cae (objetivo; no se vende en la plaza de Prontera).", vacia = vacia)
+            // Todas con la mano en la que va (v1.318: un accesorio con los dos puestos; antes solo las de comprar y las de la mochila, y «Próximas
+            // mejoras» lo comparaba con los dos a la vez).
+            return if (cae != null) Linea(pieza.ranura, pieza, Estado.CAE, meta, "${nombre(meta)}: $cae (objetivo; no se vende en la plaza de Prontera).",
+                ponerEn = ponerEn, vacia = vacia)
             else Linea(pieza.ranura, pieza, Estado.OTRA_FUENTE, meta,
                 "${nombre(meta)}: " + (o?.let { deMvp(it, datos) } ?: if (o?.tiendas?.isNotEmpty() == true) "se vende fuera de la plaza de Prontera (${o.tiendas.first()})"
-                    else "sale de misiones o cajas") + " (objetivo).", vacia = vacia)
+                    else "sale de misiones o cajas") + " (objetivo).", ponerEn = ponerEn, vacia = vacia)
         }
 
         /**

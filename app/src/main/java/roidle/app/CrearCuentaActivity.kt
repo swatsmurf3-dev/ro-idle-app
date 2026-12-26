@@ -203,6 +203,11 @@ class CrearCuentaActivity : Activity() {
         if (web.canGoBack()) web.goBack() else finish()
     }
 
+    // Mientras la miras, la app no se instala sola encima ([Actualizador.pantallasVisibles], como el motor). v1.333: esta no se contaba; al
+    // dejar la pantalla principal para venir aquí se instalaba la versión nueva ya bajada y la página se cerraba en medio del registro.
+    override fun onStart() { super.onStart(); Actualizador.pantallasVisibles++ }
+    override fun onStop() { super.onStop(); Actualizador.pantallasVisibles-- }
+
     override fun onDestroy() {
         manejador.removeCallbacksAndMessages(null)
         try { web.destroy() } catch (e: Exception) { }

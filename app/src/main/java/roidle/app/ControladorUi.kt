@@ -407,6 +407,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return when {
             t.startsWith("Bot apagado") ->
                 AvisoPj(if (t.endsWith("por ti")) "Apagaste el bot de ${x.quien}." else "El bot de ${x.quien} está apagado.", "Encender", AccionAviso.ENCENDER_BOT)
+            // Tiene build, pero no la elegiste tú, y ya puede cambiar de clase: que la confirmes (v1.332: decía «no tiene build: elige una para
+            // que reparta sus puntos», y los reparte).
+            t.contains("confirma su build") ->
+                AvisoPj("${x.quien} " + t.replaceFirstChar { it.lowercase() }, "Elegir build", AccionAviso.ELEGIR_BUILD)
             t.startsWith("Sin build") || t.contains("su build") || t.startsWith("Puntos sin repartir") ->
                 AvisoPj("${x.quien} no tiene build: elige una para que reparta sus puntos.", "Elegir build", AccionAviso.ELEGIR_BUILD)
             t.startsWith("Sin pociones") -> AvisoPj("${x.quien} se quedó sin pociones de HP.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
@@ -578,15 +582,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val partes = ArrayList<String>()
         if (e != null && e.atk > 0) partes += "ATQ ${e.atk}"
         if (e != null && e.def > 0) partes += "DEF ${e.def}"
-        o.bonus.entries.sortedByDescending { abs(it.value) }.take(2).forEach { (k, v) -> partes += "${nombreBono(k)} ${if (v > 0) "+" else ""}$v" }
+        // Con los nombres del juego en español, los mismos de las builds (v1.332: aquí había otra lista; lo que no tenía salía con la clave de
+        // los datos en mayúsculas: «MATK% +15», «ATK +10», «CONJURACAO% +20»).
+        o.bonus.entries.sortedByDescending { abs(it.value) }.take(2).forEach { (k, v) ->
+            partes += "${roidle.nucleo.EquipoDeBuild.nombreDeBono(k)} ${if (v > 0) "+" else ""}$v" }
         if (partes.isEmpty() && e != null && e.grupo == "Weapon") partes += "Arma Nv ${e.nivel}"
         return partes.joinToString(" · ").ifBlank { null }
-    }
-
-    private fun nombreBono(k: String): String = when (k.lowercase()) {
-        "for", "str" -> "FUE"; "agi" -> "AGI"; "vit" -> "VIT"; "int" -> "INT"; "des", "dex" -> "DES"; "sor", "luk" -> "SUE"
-        "mdef" -> "MDEF"; "matk" -> "MATQ"; "hp", "hpmax" -> "HP"; "sp", "spmax" -> "SP"; "flee", "esquiva" -> "FLEE"; "hit", "precisao" -> "HIT"
-        "crit", "critico" -> "CRIT"; "aspd" -> "ASPD"; else -> k.uppercase()
     }
 
     private fun cantidad(mo: List<roidle.nucleo.EnMochila>, id: Int): Int = mo.filter { it.itemId == id }.sumOf { it.cantidad }
@@ -954,7 +955,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 lugarLider = lider)
         }
         return TusGruposVista(filas, grupos, roidle.nucleo.TusGrupos.resumen(r, cuentas), porLider = liderDelNavegador() != null,
-            titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas))
+            titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas),
+            guardadas = Credenciales.version())
     }
 
     /**
@@ -1420,12 +1422,18 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val detalle = Registro.paseTexto.ifBlank { null } ?: FarmeoDeEquipo.texto.takeIf { fuente == FuenteCaza.EQUIPO }?.ifBlank { null }
             return AhoraVista(fuente, nombre, detalle, null, mapa, riesgo, objetivos)
         }
-        if (Autopiloto.mapaFijado != null) {
+        Autopiloto.mapaFijado?.let { f ->
+            // El mapa que fijaste, no el de ahora (v1.332: de camino a él, o en la ciudad para un mandado, decía «Se quedan en» donde estaban).
+            val fijado = nombreMapa(f) ?: "el mapa que elegiste"
             val buscado = Registro.objetoBuscado?.let { Registro.datos.objeto(it)?.nombre }
-            return AhoraVista(if (buscado != null) FuenteCaza.OBJETO else FuenteCaza.FIJADO, buscado ?: mapa ?: "El mapa que elegiste",
-                "Se quedan en ${mapa ?: "ese mapa"} hasta que lo sueltes en Mapas, elijas otro o pongas todo en automático.", null, mapa, riesgo)
+            return AhoraVista(if (buscado != null) FuenteCaza.OBJETO else FuenteCaza.FIJADO, buscado ?: fijado.replaceFirstChar { it.uppercase() },
+                "Se quedan en $fijado hasta que lo sueltes en Mapas, elijas otro o pongas todo en automático.", null, mapa, riesgo)
         }
-        val exp = lista.filter { it.cazando }.mapNotNull { it.expHora()?.first }.sum().takeIf { it > 0 }
+        // Los de su grupo que cazan en su mapa, como «Ahora» en Mapas (v1.332: sumaba a todas las que cazaban, también las que juegan por su
+        // cuenta o llevan otro grupo en otro mapa).
+        val aqui = roidle.nucleo.Lugar.base(Registro.mapaActual)
+        val exp = lista.filter { it.cazando && roidle.nucleo.Lugar.base(it.mapa) == aqui && (it as? PersonajeAcompanante)?.a?.independiente != true }
+            .mapNotNull { it.expHora()?.first }.sum().takeIf { it > 0 }
         val detalle = Autopiloto.estadoMapa?.ifBlank { null } ?: exp?.let { "El grupo gana ${compacto(it)} de EXP por hora aquí." }
         return AhoraVista(FuenteCaza.EXP, mapa ?: "Sin mapa todavía", detalle, null, mapa, riesgo)
     }
@@ -1469,7 +1477,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         if (mision != null && a.mapaDeSuMision != null) return deMision(mision.first, mision.second)
         val mob = a.mobDeSuObjetivo
-        if (a.mapaDeSuObjetivo != null && mob != null) {
+        // Una sola vez (v1.370): el hilo de la caza lo deja en null cuando termina lo suyo, y leído dos veces (aquí y con «!!» al armar la vista) la
+        // vista de ese personaje se caía a medio camino («no pude mostrar lo que hace…» en el Registro, y su «Ahora» vacío hasta el próximo repintado).
+        val suMapa = a.mapaDeSuObjetivo
+        if (suMapa != null && mob != null) {
             val fuente = when (a.tipoDeSuObjetivo) {
                 roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO.name -> FuenteCaza.EQUIPO
                 roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS.name -> FuenteCaza.CARTAS
@@ -1483,7 +1494,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                         m.alvo.toLong(), falta = ritmo("${s.clave}|pase|${m.id}", m.progreso.toLong(), m.alvo.toLong()))
                 }
             }
-            return AhoraVista(fuente, nombre, a.mapaPropioTexto.ifBlank { null } ?: porLoSuyo(a) + ".", null, nombreMapa(a.mapaDeSuObjetivo!!) ?: mapa, riesgo, objetivos)
+            return AhoraVista(fuente, nombre, a.mapaPropioTexto.ifBlank { null } ?: porLoSuyo(a) + ".", null, nombreMapa(suMapa) ?: mapa, riesgo, objetivos)
         }
         if (mision != null) return deMision(mision.first, mision.second)
         a.mapaFijado?.let { f ->
@@ -1878,8 +1889,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Preferencias.guardarFarmeoSolo(act, opcion == 1)
         Caza.aplicarEquipoYa()
         refrescarYa()
-        return if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmar por " +
-            "conta própria» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
+        return if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmear por " +
+            "mi cuenta» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
             "solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
     }
 
@@ -1956,16 +1967,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val firma = "${h.version}|${puesto.hashCode()}|$hoy"
         if (firma == hallazgosFirma) return hallazgosVista
         val visto = h.visto
-        val cal = java.util.Calendar.getInstance()
+        val ahora = System.currentTimeMillis()
         hallazgosVista = h.recientes().take(HALLAZGOS_EN_PANTALLA).map { x ->
             val o = Registro.datos.objeto(x.itemId)
-            cal.timeInMillis = x.cuando
-            val dia = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
             val loLleva = x.tipo == roidle.nucleo.Hallazgos.Tipo.EQUIPO && puesto[x.quien]?.contains(x.itemId to x.runas) == true
             HallazgoVista(
                 clave = "${x.cuando}|${x.quien}|${x.itemId}",
                 hora = horaDeHallazgo.format(java.util.Date(x.cuando)),
-                dia = when (hoy - dia) { 0 -> HallazgoVista.HOY; 1 -> "Ayer"; else -> diaDeHallazgo.format(java.util.Date(x.cuando)).trimEnd('.') },
+                dia = HallazgoVista.dia(x.cuando, ahora) { diaDeHallazgo.format(java.util.Date(it)).trimEnd('.') },
                 quien = x.quien, nombre = roidle.nucleo.EquipoDeBuild.nombreConRanuras(o, x.itemId).replaceFirstChar { it.uppercase() }, cantidad = x.cantidad,
                 tipo = when (x.tipo) {
                     roidle.nucleo.Hallazgos.Tipo.EQUIPO -> TipoHallazgo.EQUIPO
@@ -2115,9 +2124,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     private fun aManoVista(m: Preferencias.AMano): List<AManoVista> {
         if (m.nadie) return emptyList()
+        // Sin su nombre, como en tus grupos: la cuenta del lugar r + 1 (v1.332: decía «Cuenta ${r + 1}», el número de la de antes; la segunda
+        // salía «Cuenta 1», como la principal).
         return listOfNotNull(m.principal.ifBlank { null }?.let { AManoVista(it, null) }) + m.acompanantes.sorted().map { r ->
-            AManoVista(Acompanantes.de(r)?.nombre?.ifBlank { null } ?: Credenciales.leerAcompanante(act, r).personaje.trim()
-                .takeUnless { it.isEmpty() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}", r)
+            AManoVista(Acompanantes.de(r)?.nombre?.ifBlank { null } ?: nombreDelLugar(r + 1), r)
         }
     }
 
@@ -2131,8 +2141,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private val ordenCalculos = ArrayDeque<String>()
     private val ultimos = HashMap<String, Any>()
     private val enCurso = HashSet<String>()
-    /** Lo que se calculó por mapa (para la config al ir: su estrategia de ataque). */
+    /**
+     * Lo que se calculó por mapa (para la config al ir: su estrategia de ataque), de cada uno ([deQuien]). v1.332: era solo por mapa, y lo
+     * calculado para otra de tus cuentas pisaba lo de la principal: con Mapas guardado de antes, «Ir a cazar» o «Fijar» le ponía el modo
+     * de ataque y la habilidad de la otra (y «Ahora» su zeny por hora).
+     */
     private val sugerencias = HashMap<String, Recomendador.Sugerencia>()
+    private fun deQuien(x: Personaje, mapa: String) = "${x.clave}|$mapa"
 
     /**
      * Con los números de quién se calcula: «g» = la cuenta del lugar 0 y su grupo; si el líder va en el navegador, la cuenta elegida; la que
@@ -2242,7 +2257,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                     monstruos = monstruosDe(s, d).take(4).joinToString(" · ") { it.first.nombre }.ifBlank { null },
                     detalle = detalleDe(s, meta, d, e.quien))
             }
-            manejador.post { l.forEach { s -> sugerencias[s.mapa] = s } }
+            manejador.post { l.forEach { s -> sugerencias[deQuien(x, s.mapa)] = s } }
             VistaMapas(e.paraQuien, unidad(meta), filas, vacio = "No hay mapas abiertos con datos para su nivel.", grupo = e.grupo != null, sePuedeFijar = fijable)
         }
         val viejo = ultimos[base] as? VistaMapas
@@ -2365,12 +2380,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 (it === x || (it as? PersonajeAcompanante)?.a?.sigueA == suya.ranura) }
             else -> listOf(x)
         }
+        // Lo medido aquí (v1.336), de los mismos: antes Mapas sumaba las muertes de todos los personajes de la app.
+        val quienes = lista.map { it.clave }
         // Con la parte de cada uno cuando cazan juntos (v1.266), también la del que solo apoya: el juego se la da igual.
         val exps = lista.mapNotNull { it.expHora() }
         val exp = exps.sumOf { it.first }.takeIf { it > 0 && it.isFinite() }
         val combate = combateDe(x)
         val abates = combate?.abatesHora?.takeIf { it > 0 }
-        val s = sugerencias[aqui]
+        val s = sugerencias[deQuien(x, aqui)]
         val zeny = (s?.grupo?.zenyHoraGrupo?.takeIf { lista.size > 1 } ?: s?.rendimiento?.zenyHora ?: x.rendimiento()?.zenyHora)
             ?.takeIf { it.isFinite() && kotlin.math.abs(it) >= 1 }
         val cifras = listOfNotNull(exp?.let { compacto(it) to "EXP/h" }, zeny?.let { zenyCorto(it) to "zeny/h" }, abates?.let { miles(it) to "monstruos/h" })
@@ -2385,13 +2402,16 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 a.mapaDeSuObjetivo == aqui -> porLoSuyo(a).uppercase()
                 else -> "LO ELIGE LA APP"
             }
-            return AhoraMapa(aqui, nombre, "AHORA · $porQue", riesgo, cifras, medido, a.mapaPropioTexto.ifBlank { null }, a.mapaFijado == aqui, propio = true)
+            return AhoraMapa(aqui, nombre, "AHORA · $porQue", riesgo, cifras, medido, a.mapaPropioTexto.ifBlank { null }, a.mapaFijado == aqui, propio = true,
+                conQuienes = quienes)
         }
         // La que sigue a la líder de otro grupo (v1.294): lo de su grupo, si lo caza aquí.
-        suya?.let { loDelGrupoDe(it, aqui) }?.let { l -> return AhoraMapa(aqui, nombre, "AHORA · " + porLoSuyo(l).uppercase(), riesgo, cifras, medido) }
-        if (!principal || Caza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido)
+        suya?.let { loDelGrupoDe(it, aqui) }?.let { l ->
+            return AhoraMapa(aqui, nombre, "AHORA · " + porLoSuyo(l).uppercase(), riesgo, cifras, medido, conQuienes = quienes)
+        }
+        if (!principal || Caza.ranurasIndividuales != null) return AhoraMapa(aqui, nombre, "AHORA", riesgo, cifras, medido, conQuienes = quienes)
         val fijado = Autopiloto.mapaFijado == aqui
-        return AhoraMapa(aqui, nombre, "AHORA · " + porQueAqui(), riesgo, cifras, medido, siguienteMapa(aqui), fijado)
+        return AhoraMapa(aqui, nombre, "AHORA · " + porQueAqui(), riesgo, cifras, medido, siguienteMapa(aqui), fijado, conQuienes = quienes)
     }
 
     /** Lo que manda en el mapa ahora, en el orden en que manda (el mismo de «Ahora» en Grupo). */
@@ -2417,6 +2437,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      */
     private fun siguienteMapa(aqui: String): String? {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
+        // En el orden de [porQueAqui] (v1.332: la salida a farmear el equipo, que también caza un solo monstruo, decía «el monstruo del pase»).
         if (Registro.paseObjetivo != null) return when {
             FarmeoDeEquipo.salida != null -> "Se quedan mientras buscan las piezas de «Farmear el equipo»."
             Registro.objetivoDeCarta -> "Se quedan mientras cazan la carta del álbum."
@@ -2471,7 +2492,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 val porHora = if (r == null) 0.0 else if (g != null && r.abatesHora > 0) r.objetoHora * g.abatesHora / r.abatesHora else r.objetoHora
                 FilaObjetoMapa(s.mapa, s.nombre, porHora, riesgoDe(s), Recomendador.quienLoSuelta(cat, s.mapa, id).first.joinToString(" · ") { it.nombre }.ifBlank { "—" })
             }.sortedByDescending { it.porHora }
-            manejador.post { l.forEach { s -> sugerencias["$id@${s.mapa}"] = s } }
+            manejador.post { l.forEach { s -> sugerencias[deQuien(x, "$id@${s.mapa}")] = s } }
             val abiertos = filas.map { it.mapa }.toSet()
             val cerrados = ob?.dondeCae.orEmpty().map { it.mapa }.distinct()
                 .filter { m -> m !in abiertos && (cat.mapa(m)?.nivelQueAbre ?: 0) > e.acceso }.take(3)
@@ -2683,15 +2704,16 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun irACazar(clave: String?, mapa: FilaMapa): String? {
         val x = quienCalcula(clave) ?: return "Primero conéctate."
-        val s = sugerencias[mapa.id]
+        val s = sugerencias[deQuien(x, mapa.id)]
         if (x.ranura == null) {
             if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
             val base = Registro.config
             val quitar = base?.let { EditarConfig.evitadosDe(it).isNotEmpty() } == true
             val cfg = Registro.configPara(base, if (quitar) emptyList() else null, s?.rendimiento?.estrategia)
+            val antes = Autopiloto.mapaFijado to Registro.objetoBuscado
             Registro.objetoBuscado = null
             Autopiloto.mapaFijado = null
-            if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) return "No está conectada."
+            if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) { volverAlFijado(antes); return "No está conectada." }
             return if (conElGrupoAhora()) "El grupo viaja a ${mapa.nombre}." else "${x.quien} viaja a ${mapa.nombre}."
         }
         val a = (x as PersonajeAcompanante).a
@@ -2719,11 +2741,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
         if (x.ranura != null) return "${x.quien} va con su grupo: el mapa lo elige quien lo lleva."
         if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
-        val s = sugerencias[mapa.id]
+        val s = sugerencias[deQuien(x, mapa.id)]
         val aqui = roidle.nucleo.Lugar.base(Registro.mapaActual) == mapa.id
         // Los monstruos ignorados eran del mapa de antes (o de buscar un objeto): aquí cuentan todos.
         val base = Registro.config
         val quitar = base?.let { EditarConfig.evitadosDe(it).isNotEmpty() } == true && (!aqui || Registro.objetoBuscado != null)
+        val antes = Autopiloto.mapaFijado to Registro.objetoBuscado
         Registro.objetoBuscado = null
         Autopiloto.mapaFijado = mapa.id
         pulso++
@@ -2733,10 +2756,16 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             return "Fijado: se quedan en ${mapa.nombre} hasta que lo sueltes."
         }
         val cfg = Registro.configPara(base, if (quitar) emptyList() else null, s?.rendimiento?.estrategia)
-        if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) { Autopiloto.mapaFijado = null; return "No está conectada." }
+        if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.id, cfg) }) { volverAlFijado(antes); return "No está conectada." }
         return (if (conElGrupoAhora()) "El grupo viaja a ${mapa.nombre}" else "${x.quien} viaja a ${mapa.nombre}") +
             " y se queda ahí hasta que lo sueltes."
     }
+
+    /**
+     * La orden de viajar no llegó a la caza: el mapa fijado y el objeto buscado vuelven a como estaban (v1.332: «Cazar aquí» los dejaba
+     * cambiados, y «Fijar» e «Ir a cazar» soltaban el que tenías). Primero el objeto: al poner el mapa se guardan los dos.
+     */
+    private fun volverAlFijado(antes: Pair<String?, Int?>) { Registro.objetoBuscado = antes.second; Autopiloto.mapaFijado = antes.first }
 
     /** Si algún acompañante caza con el grupo de la principal (no por su cuenta, v1.269): «El grupo viaja…». */
     private fun conElGrupoAhora(): Boolean = Acompanantes.cazando().any { !it.independiente }
@@ -2745,8 +2774,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // La que juega sola (v1.269) o lleva otro grupo (v1.292): su mapa fijado; si no, el de la cuenta del lugar 0 y su grupo.
         val a = (quienCalcula(clave) as? PersonajeAcompanante)?.a?.takeIf { it.eligeSuMapa } ?: return soltarMapa()
         val f = a.mapaFijado ?: Caza.mapaFijadoDe(a.ranura) ?: return null
-        Credenciales.guardarMapaFijado(act, a.ranura, null)
+        // Lo guardado, solo si llegó la orden, como al fijarlo (v1.333: se borraba antes y decía «No está conectado.»).
         if (!Caza.fijarMapaAcompanante(a.ranura, null)) return "No está conectado."
+        Credenciales.guardarMapaFijado(act, a.ranura, null)
         pulso++
         Registro.avisarPantalla()
         return "Soltado ${nombreMapa(f) ?: f}: la app vuelve a elegir el mapa de ${a.quien()}."
@@ -2773,15 +2803,17 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val x = quienCalcula(clave) ?: return "Primero conéctate."
         val cat = Registro.catalogo ?: return "Primero conéctate."
         val ignorar = Recomendador.quienLoSuelta(cat, mapa.mapa, objeto.id).second.map { it.id }
-        val s = sugerencias["${objeto.id}@${mapa.mapa}"]
+        val s = sugerencias[deQuien(x, "${objeto.id}@${mapa.mapa}")]
         if (x.ranura == null) {
             if (Registro.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
             // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata, para que no se junten.
             val cfg = Registro.configPara(Registro.config, Autopiloto.protegerIgnorados(mapa.mapa, ignorar), s?.rendimiento?.estrategia)
+            val antes = Autopiloto.mapaFijado to Registro.objetoBuscado
             Registro.objetoBuscado = objeto.id
             // El grupo se queda ahí hasta que elijas otro mapa (el autopiloto no lo mueve).
             Autopiloto.mapaFijado = mapa.mapa
-            if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.mapa, cfg) }) return "No está conectada."
+            // Sin la orden nadie viaja: queda como estaba (v1.332: quedaba «buscando un objeto» en un mapa al que no iba nadie).
+            if (!Caza.orden { Autopiloto.marcarViajeManual(); it.viajarYCazar(mapa.mapa, cfg) }) { volverAlFijado(antes); return "No está conectada." }
             return "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
         }
         val a = (x as PersonajeAcompanante).a
@@ -2902,18 +2934,20 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val otros = r.miembros(n, cuentas).filter { it != x.lugar }
         if (otros.isEmpty()) return null
         val enLaApp = personajes().associateBy { it.lugar }
-        val conBuild = otros.mapNotNull { l -> enLaApp[l]?.takeIf { it.build != null && it.nombre.isNotBlank() } }
-        val sinContar = otros.filter { l -> conBuild.none { it.lugar == l } }.map { nombreDelLugar(it) }
+        // La build de cada una, leída una vez (v1.370): la de un acompañante la vuelve a poner el hilo de la caza al conectarse (null si ya no sigue
+        // ninguna), y leída otra vez con «!!» la hoja «Elegir build», que pide esto sin try, cerraba la app.
+        val conBuild = otros.mapNotNull { l -> enLaApp[l]?.takeIf { it.nombre.isNotBlank() }?.let { p -> p.build?.let { b -> p to b } } }
+        val sinContar = otros.filter { l -> conBuild.none { it.first.lugar == l } }.map { nombreDelLugar(it) }
         if (conBuild.isEmpty()) return VistaConSuGrupo(sinContar = sinContar)
         val d = Registro.datos
-        val nombres = conBuild.map { "${it.quien} (${it.build!!.paraClase(it.claseId).nombre})" }
+        val nombres = conBuild.map { (p, b) -> "${p.quien} (${b.paraClase(p.claseId).nombre})" }
         val con = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
         val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien,
             roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }), x.build)) +
-            conBuild.map { roidle.nucleo.BuildsQueVanJuntas.Miembro(it.quien, emptyList(), it.build) }
-        val desde = (listOf(x) + conBuild).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
+            conBuild.map { (p, b) -> roidle.nucleo.BuildsQueVanJuntas.Miembro(p.quien, emptyList(), b) }
+        val desde = (listOf(x) + conBuild.map { it.first }).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "conSuGrupo|$clave"
-        val k = "$base|$desde|${x.claseId}|" + conBuild.joinToString(";") { "${it.clave}:${it.build?.id}" } + "|" + System.identityHashCode(d)
+        val k = "$base|$desde|${x.claseId}|" + conBuild.joinToString(";") { (p, b) -> "${p.clave}:${b.id}" } + "|" + System.identityHashCode(d)
         (calculos[k] as? VistaConSuGrupo)?.let { return it.copy(sinContar = sinContar) }
         lanzar(k, base, calculadorDeBuilds) {
             val l = roidle.nucleo.BuildsQueVanJuntas.conLasDemas(grupo, 0, d, desde) ?: return@lanzar VistaConSuGrupo(con)

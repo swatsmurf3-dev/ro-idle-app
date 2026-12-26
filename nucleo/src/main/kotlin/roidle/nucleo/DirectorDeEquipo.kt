@@ -817,6 +817,10 @@ object DirectorDeEquipo {
                 (expDeLaMochila[p.objeto.id] ?: -1.0) >= -0.01 -> p.copy(mejora = 0.1)
                 else -> null
             } }
+            // La que la app le quitó hace poco tampoco vuelve por aquí (v1.362; [RecienQuitadas]): como arriba, solo si aquí rinde mucho más. Antes
+            // volvía con el 0,1 de esto, y sin la media de sus mapas: arriba ya no se medía.
+            ?.takeIf { p -> apoyo || sinArma || (expDeLaMochila[p.objeto.id] ?: 0.0) >= ArmaQueCae.MUCHO_AQUI ||
+                mochila.firstOrNull { it.indice == p.indice }?.let(recienQuitada) != true }
             ?.takeIf { p -> candidatos.none { it.objeto.id == p.objeto.id && it.indice == p.indice } }?.let { candidatos += it }
         // La principal del arma de la fase que cayó (v1.224), para quien no se simula su arma (el que apoya, el que pega con magia o tiene build
         // de magia, el Sacerdote): antes que otra de la mochila. Con la principal ya puesta, no vuelve a una de más atrás de la lista de la fase

@@ -405,7 +405,12 @@ object EleccionDeMapa {
     fun <T> conLaDeAhora(ordenadas: List<T>, actual: String?, n: Int = 12, mapa: (T) -> String): List<T> =
         ordenadas.take(n) + ordenadas.drop(n).filter { mapa(it) == actual }
 
-    fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = TOPE_MUERTES): Decision? {
+    /**
+     * [nombre]: cómo se llama cada mapa en la razón (v1.330: el autopiloto pasa el nombre del juego; antes la razón decía el código,
+     * «pruebo prt_fild08», y así salía en la propuesta «Cambiar de mapa» y en el Registro).
+     */
+    fun decidir(opciones: List<Opcion>, actual: String?, margenCambio: Double = 0.15, margenProbar: Double = 0.10, topeMuertes: Double = TOPE_MUERTES,
+                nombre: (String) -> String = { it }): Decision? {
         val validas = opciones.filter { it.muertesHora <= topeMuertes && it.valor > 0 }.ifEmpty { return null }
         val mejor = validas.maxBy { it.esperado }
         val actualOp = validas.firstOrNull { it.mapa == actual }
@@ -414,10 +419,10 @@ object EleccionDeMapa {
         val conocido = validas.filter { it.creencia.muestras >= 2 }.maxByOrNull { it.esperado } ?: actualOp
         val probar = validas.filter { it.creencia.muestras < 2 && it.mapa != actual }.maxByOrNull { it.optimista }
         if (probar != null && conocido != null && probar.optimista > conocido.esperado * (1 + margenProbar))
-            return Decision(probar.mapa, true, "pruebo ${probar.mapa}: podría rendir hasta ${"%.0f".format((probar.optimista / conocido.esperado - 1) * 100)}% más que el mejor medido (aún sin medir)", validas)
+            return Decision(probar.mapa, true, "pruebo ${nombre(probar.mapa)}: podría rendir hasta ${"%.0f".format((probar.optimista / conocido.esperado - 1) * 100)}% más que el mejor medido (aún sin medir)", validas)
         if (actualOp != null && mejor.esperado < actualOp.esperado * (1 + margenCambio))
             return Decision(actualOp.mapa, false, "me quedo: ningún mapa supera a este por más del ${"%.0f".format(margenCambio * 100)}%", validas)
         val gana = actualOp?.let { " (+${"%.0f".format((mejor.esperado / it.esperado - 1) * 100)}% contra el actual)" } ?: ""
-        return Decision(mejor.mapa, false, "el mejor con lo medido: ${mejor.mapa}$gana", validas)
+        return Decision(mejor.mapa, false, "el mejor con lo medido: ${nombre(mejor.mapa)}$gana", validas)
     }
 }

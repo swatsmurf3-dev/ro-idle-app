@@ -85,8 +85,13 @@ object Registro {
     // Bot
     @Volatile var bot: EstadoBot? = null
     @Volatile var config: JSONObject? = null
-    /** La primera config que se vio en esta instalación de la app: para «volver a la de antes». */
-    @Volatile var configOriginal: JSONObject? = null
+    /**
+     * La primera config que vio la app de cada personaje (por su nombre en minúsculas), para «volver a la de antes». v1.332: era una sola;
+     * al cambiar la principal sin cerrar la app (otro perfil, tus grupos), el botón le mandaba al nuevo la config del anterior.
+     */
+    private val configsOriginales = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+    /** La de la principal de ahora (null si todavía no llegó la suya). */
+    val configOriginal: JSONObject? get() = nombrePersonaje.trim().lowercase().ifBlank { null }?.let { configsOriginales[it] }
     @Volatile var pociones: List<PocionDelBot> = emptyList()
     @Volatile var skills: List<SkillDelBot> = emptyList()
     /** El grupo como lo ve el bot de la principal (ids de personaje, para dirigir buffs) y lo que le falta a sus habilidades. */
@@ -763,6 +768,8 @@ object Registro {
         h = 31 * h + (albumPrincipal?.registradas?.size ?: -1)
         h = 31 * h + (if (albumPrincipal?.disponible == true) 1 else 0)
         h = 31 * h + roidle.nucleo.DropsDelServidor.version
+        // La Cocina guarda sus kits, libros y comidas (v1.332: al encenderla o apagarla la respuesta guardada seguía la de antes).
+        h = 31 * h + (if (culinariaActiva) 1 else 0)
         return h
     }
 
@@ -1144,7 +1151,10 @@ object Registro {
     fun comprasDePociones(tienda: roidle.nucleo.Tienda): List<roidle.nucleo.CompraDePociones.Compra> {
         val yo = luchador()
         val r = rendimientoActual()
-        val curaActual = pocion().curaProm * (1 + (yo?.atributos?.vit ?: 1) * 0.02)
+        // Lo que cura cada una con su bono entero: la VIT y sus habilidades (v1.330, [roidle.nucleo.Luchador.multPocion], como el motor; antes solo
+        // la VIT, mientras que la compra divide por lo que cura cada candidata con el bono entero: a quien tiene Aumentar Recuperación de HP le
+        // compraba menos de lo que gasta).
+        val curaActual = pocion().curaProm * (yo?.multPocion ?: roidle.nucleo.Pociones.bono(1))
         val hpPorHora = (r?.pocionesHora ?: 0.0) * curaActual
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
@@ -1479,7 +1489,8 @@ object Registro {
             is Evento.Linea -> { anotar(e.texto); return }
             is Evento.CambioDePaso -> {
                 paso = e.paso
-                if (e.paso != Paso.CAZANDO) { medidaMapa = null; telemetria.limpiar(); historial.interrumpir("principal"); historial.interrumpir("grupo") }
+                // Las horas en grupo vuelven a empezar con la medida de cazar solo (v1.332: contaban también el rato sin conexión).
+                if (e.paso != Paso.CAZANDO) { medidaMapa = null; horasGrupoMapa = ""; telemetria.limpiar(); historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 if (e.paso == Paso.CAZANDO && conectadoDesde == 0L) conectadoDesde = System.currentTimeMillis()
                 anotar("Paso: ${e.paso.texto}")
                 return
@@ -1506,7 +1517,7 @@ object Registro {
             is Evento.AlertaDeCuenta -> return
             is Evento.Album -> { if (albumTexto != e.resumen) { albumTexto = e.resumen; anotar(e.resumen) }; return }
             is Evento.MapaActual -> {
-                if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
+                if (mapaActual != e.mapa) { medidaMapa = null; horasGrupoMapa = ""; historial.interrumpir("principal"); historial.interrumpir("grupo") }
                 mapaActual = e.mapa
             }
             is Evento.Canal -> Autopiloto.alCanal(e.mapa, e.jugadores, e.total, e.masGente)
@@ -1544,7 +1555,7 @@ object Registro {
                 bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
                 b.config?.let {
                     config = it
-                    if (configOriginal == null) configOriginal = it
+                    nombrePersonaje.trim().lowercase().ifBlank { null }?.let { n -> configsOriginales.putIfAbsent(n, it) }
                     versionConfig++
                 }
                 b.pociones?.let { pociones = it }
@@ -1573,7 +1584,7 @@ object Registro {
     fun nuevaSesion() {
         parametros.clear()
         combateObservado = null
-        telemetria.limpiar(); historial.interrumpirTodo(); firmaMedida = null; medidaMapa = null
+        telemetria.limpiar(); historial.interrumpirTodo(); firmaMedida = null; medidaMapa = null; horasGrupoMapa = ""
         abatesHoraReal = null; abatesHoraCalculado = null
         nivelInicial = null; zenyInicial = null; expGanada = 0.0
         pilotoTexto = ""; pilotoMision = null

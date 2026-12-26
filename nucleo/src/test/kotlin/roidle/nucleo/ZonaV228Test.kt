@@ -159,8 +159,9 @@ class ZonaV228Test {
         val asa = EditarConfig.AsaAutomatica(10, 0, 0, false)
         val t = assertNotNull(PlanDeFarmeo.avisoAsa(z, "KnightSkuner", asa, true))
         println(t)
-        assertTrue(t.startsWith("Ojo: el Bot de KnightSkuner tiene encendida la Asa de Mosca automática (sin monstruos 10 s), y en el juego " +
-            "la Asa del líder se lleva a todos los del grupo que están en su mapa, también a los que farmean su zona (Redingo): la de " +
+        // El Ala de mosca, como en el juego en español (v1.330: «la Asa de Mosca», como en portugués).
+        assertTrue(t.startsWith("Ojo: el Bot de KnightSkuner tiene encendida el Ala de mosca automática (sin monstruos 10 s), y en el juego " +
+            "el Ala de mosca del líder se lleva a todos los del grupo que están en su mapa, también a los que farmean su zona (Redingo): la de " +
             "«sin monstruos» espera hasta 30 s si están peleando y después se los lleva igual, a media pelea."), t)
         assertTrue(t.endsWith("apágala en el Bot de KnightSkuner mientras dura la salida (la app no la toca)."), t)
         // Sin saber si la cuenta es VIP, lo dice.

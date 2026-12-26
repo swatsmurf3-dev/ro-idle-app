@@ -10,7 +10,7 @@ import org.json.JSONObject
  *
  * Lo que manda el servidor, como lo lee el cliente 2.0.0-20261125: el retrato (ZC 4067, `v: 2`, pedido con CZ 4068 {acao: pedir,
  * aberta: true, porCampo: true, base: null}) trae `pontos.disponiveis`, `tetoDeNivel` y `eixos` (`eixo`, `nivel`, `custoDoProximo`
- * —null en el tope—, `recusa` —null si se puede subir ahora, «sem-ponto» o «eixo-no-teto»— y `porNivel` en centésimas de %; Acierto y
+ * —null en el tope—, `recusa` —null si se puede subir ahora, «sem-ponto» o «eixo-no-teto»— y `porNivel` en centésimas de %; Precisión y
  * Esquiva en centésimas de punto, ~1 % cada punto). Los cambios llegan en parciales (`v: 3`, `de`/`rev`, `campos`); uno fuera de orden
  * se resuelve pidiendo el retrato otra vez. Un nivel se compra con CZ 4068 {acao: gastar, eixo}; el servidor contesta con el eje un
  * nivel más arriba, o lo rechaza (`avisoDeMarcacao` o `recusa`, o un retrato sin el nivel nuevo). Al terminar, {acao: fechar}.
@@ -23,7 +23,7 @@ object PuntosDelCodex {
     private val NOMBRES = mapOf(
         "ataque" to "Ataque físico", "ataqueMagico" to "Ataque mágico", "defesa" to "Defensa física", "defesaMagica" to "Defensa mágica",
         "regenHp" to "Recuperación de HP", "regenSp" to "Recuperación de SP", "hpMax" to "HP máximo", "spMax" to "SP máximo",
-        "aspd" to "Velocidad de ataque", "recarga" to "Reducción de recarga", "esquiva" to "Esquiva", "acerto" to "Acierto",
+        "aspd" to "Velocidad de ataque", "recarga" to "Reducción de recarga", "esquiva" to "Esquiva", "acerto" to "Precisión",
     )
     fun nombre(eje: String): String = NOMBRES[eje] ?: eje
 
@@ -79,7 +79,7 @@ object PuntosDelCodex {
         "regenSp" to 0.15, "ataqueMagico" to 0.1, "regenHp" to 0.05)
 
     /**
-     * Cuánto vale cada 1 % (o cada punto de Acierto o Esquiva) de cada atributo para un personaje con este [rol]. El ataque es daño
+     * Cuánto vale cada 1 % (o cada punto de Precisión o Esquiva) de cada atributo para un personaje con este [rol]. El ataque es daño
      * (multiplica el daño hecho); la velocidad de ataque, casi lo mismo para el que pega; la defensa y el HP, lo que aguanta. Lo que no
      * le sirve (el ataque mágico para el que pega con armas) vale 0 y nunca recibe puntos.
      */
@@ -96,11 +96,11 @@ object PuntosDelCodex {
     }
 
     /**
-     * El Acierto y la Esquiva con sus números de verdad contra los monstruos de su mapa (v1.185). Acierto: si el golpe ya entra casi
+     * La Precisión y la Esquiva con sus números de verdad contra los monstruos de su mapa (v1.185). Precisión: si el golpe ya entra casi
      * siempre, no da nada; si falla, cada punto (~1 % de acierto) vale como 1/acierto % de daño (lo que vale el ataque dividido por la
      * probabilidad de acertar). Esquiva: cada punto quita ~1 % de los golpes solo contra los monstruos que pueden fallarle (ni los que
      * le aciertan siempre ni los que ya casi nunca): su peso, en la proporción de los que pegan con esa chance. Los que pegan con magia
-     * aciertan siempre: su Acierto sigue en 0. Sin monstruos conocidos, los pesos de su papel.
+     * aciertan siempre: su Precisión sigue en 0. Sin monstruos conocidos, los pesos de su papel.
      */
     fun conAciertoYEsquiva(pesos: Map<String, Double>, yo: Luchador?, monstruos: List<Pair<MonstruoInfo, Int>>): Map<String, Double> {
         // Los que caza (sin jefes), por cuántos hay de cada uno.

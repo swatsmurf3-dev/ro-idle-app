@@ -13275,6 +13275,319 @@ EXP de lo que mata el nuevo es toda suya.
 - **En «Pruebas»** ([50730323717](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50730323717), sobre `108db5d`): el núcleo,
   la caza, la app, las capturas y el APK final, todo bien a la primera.
 
+## Lo que preguntó Angel: la ventana de caza y la EXP; el que sube por su cuenta caza donde más EXP da (v1.315, 21-dic-2026)
+
+Angel: «indaga profundamente y comprende como funciona la ventana de caza, como calcula la exp por clase etc y todos sus filtros y también
+el como afecta la exp cuando es de nivel bajo el mapa etc», y después: «¿caza siempre los de su nivel?».
+
+### Cómo lo hace el juego (la copia del 20-dic)
+
+El servidor no viene en la copia y el motor (`motor.js`) no calcula EXP: lo de abajo sale del cliente (`taxaDaPenalidade`, `paraVoce$1`,
+`faixaDeExp`, `encaixeDeNivel`, `renderList$1`), de `wiki/tabelas.json`, de las guías y de las notas de parche.
+
+**La EXP de cada monstruo** (la de base y la de clase, igual): máx(1, ⌊⌊EXP del monstruo × tasa de nivel / 100⌋ × estágio / 100⌋).
+- **La tasa de nivel** (`penalidadeDeNivel`, la misma tabla que el catálogo del servidor manda como `taxaDeExpPorDiferenca`). Va por la
+  diferencia entre el nivel del monstruo y tu nivel base:
+
+  | Diferencia | EXP |
+  |---|---|
+  | +2 o menos, y todo lo de abajo | 100 % |
+  | +3 a +10 | 102, 105, 107, 110, 112, 115, 117 y 120 % |
+  | +11 a +15 | 100 % |
+  | +16 o más | 40 % |
+
+  Desde el parche 1.0.8 los mapas bajos no pierden EXP («Abaixo do seu nível, a EXP vem cheia»): solo rinden menos porque sus monstruos
+  dan poca EXP y no tienen el bono de +3 a +10. El MVP no lleva tasa.
+- **El estágio**, por tu nivel base: 300 % (1–10), 100 % (11–30), 80 % (31–49) y 40 % (50–99). También a la EXP de clase y al MVP.
+- **Élite:** 1 de cada 100 monstruos comunes, con el triple de EXP.
+- **En grupo:** con 15 niveles o menos entre el más bajo y el más alto, la EXP se divide igual entre los vivos del mismo mapa y canal, con
+  +26 % (2) a +100 % (10), y +25 % por cada atacante de más con al menos el 5 % del daño. Con más de 15, quien abate, lleva.
+- **Los bonos personales se suman:** VIP +30 %, manuales +50 %, voto +25 %, Twitch +10 %, Galleta +20 % (solo base) y el Cofre. El tope
+  es +150 % y solo recorta el Cofre.
+- **Dormido:** el 70 % de la EXP por hora de los últimos 10 min de caza en ese mapa, hasta 4 h (8 h con VIP).
+
+**La ventana «Mapa de Caça»** (botón «Caçar»):
+- **No calcula EXP por hora.** Muestra lo que el servidor midió mientras cazabas (`RAGIDLE_CACA_MEDIDA`, 4021): por mapa trae los
+  minutos, la EXP base y de clase por hora, el zeny, las pociones, las muertes y los monstruos por hora. Enseña la base, el zeny, las
+  pociones, las muertes y los minutos. Un mapa sale medido a los 10 min o con «Explorar» (hasta 3 mapas, 10 min cada uno).
+- **En cada mapa:**
+  - «EXP média por abate», de base y de clase: la media de los monstruos comunes por cuántos hay, sin el MVP, antes de la tasa, el estágio
+    y los bonos;
+  - «EXP aqui: X–Y %»: la tasa de nivel en el rango de niveles de sus monstruos, sin el estágio;
+  - el encaje: Bloqueado (no te abre), Covil, Fácil (pasas al monstruo más fuerte), Ideal (tu nivel dentro del rango de sus monstruos) o
+    Desafio (por debajo).
+- **Filtros:**
+  - el modo: «Para mim» (solo los ideales), «Seus mapas» (los medidos o los del Explorar), «Todos» o «Favoritos»;
+  - la región y «Somente liberados»;
+  - la búsqueda: sin tildes, por el comienzo de la palabra, en el mapa, sus monstruos y sus drops;
+  - «Classe»: los mapas que sueltan equipo de esa clase, no tiene que ver con la EXP.
+
+  Con búsqueda o clase, se ignoran la región, el modo y «Somente liberados».
+- **Orden:**
+  - por nivel (el que abre y después el nivel medio), o al revés;
+  - «Para meu nível» (la distancia del nivel medio al tuyo);
+  - por nombre;
+  - con caza medida, «Sua EXP/h» y «Seu zeny/h».
+
+### Lo que hace la app
+
+- **Coincide con el juego:**
+  - la tasa de nivel por monstruo, con la tabla que manda el servidor;
+  - el estágio por el nivel base;
+  - la EXP de clase con lo mismo;
+  - el MVP fuera y el Élite (×1,02 en promedio);
+  - el reparto del grupo y su bono.
+- **No modela** el VIP, los eventos, los manuales ni la Plaza: los absorbe lo que aprende de la EXP real.
+- **Para elegir mapa** mira los que les abren a todos, con monstruos de 45 niveles abajo a 20 arriba y riesgo hasta «con pociones». Entre
+  ellos, el que más rinde: por debajo del 99, la EXP, con el zeny por lo que compra. Las misiones, la Jornada, el Pase, el Edén, un mapa
+  fijado y las plazas mandan antes.
+
+### Lo que estaba mal
+
+El acompañante que sube por su cuenta no elegía por EXP. Son dos casos:
+- el apoyo atrasado (`cazarParaSubir`);
+- el que no entra al mapa del grupo (`cazarDondePueda`).
+
+Tomaba el primer mapa seguro de `PlanificadorDeRuta.mapasPara`, que sale de un `HashMap` y no va en ningún orden. El KDoc decía «el mapa
+de su nivel» y «el más seguro para su nivel».
+
+Medido con el motor de la app, el primer mapa seguro comparado con el que más EXP da:
+
+| Personaje | El primer mapa seguro da |
+|---|---|
+| Caballero 25 | 4 % |
+| Caballero 35 | 3 %, en el Campo de Geffen (07), con monstruos de nivel 3 |
+| Sacerdote 35 | 18 % |
+| Sacerdote 45 | 16 % |
+| Caballero 80 | casi nada |
+
+### Cómo queda
+
+- **`ApoyoAtrasado.dondeSubir`:** de los mapas de su nivel que le abren, toma los seguros (riesgo hasta «con pociones»). De ellos, el que
+  más EXP da por hora.
+- **Con Curar** sigue yendo donde al menos el 40 % son no muertos.
+- **Sin ninguno seguro**, como antes: el que abre más bajo, con su aviso.
+
+### Comprobado
+
+- **`SubirDondeMasExpV315Test`** (núcleo, 3 pruebas, nueva):
+  - entre los seguros, el que más EXP da (también «con pociones»); los que no tienen cálculo no cuentan;
+  - con Curar, donde hay no muertos;
+  - un Caballero 60 con el motor de verdad: antes el Campo de Lighthalzen (02) con 62 312 EXP/h, ahora la Fortaleza de Saint Darmain (sur)
+    con 66 996.
+- **`ApoyoAtrasadoTest`:** la de Curar, ahora con «sin Curar, el que más EXP da».
+- **Contra la elección de antes** fallan las 4 que tocan la elección.
+- **En esta sesión:** el núcleo entero (259 archivos de prueba, 1.552 pruebas) y la caza (21 pruebas), todo bien.
+- **En «Pruebas»** ([50740215767](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50740215767), sobre `e06aa9a`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Para Angel (propuestas, sin tocar)
+
+1. **La medida del servidor.** El juego ya mide la EXP base y de clase por hora de cada mapa donde cazaste (`RAGIDLE_CACA_MEDIDA`). La app
+   no la lee: aprende la suya. Leerla daría la EXP de clase real de cada mapa.
+2. **Sin el catálogo del servidor** la app cuenta el 100 % en cualquier diferencia de nivel: no ve el +20 % ni el 40 % de +16. Pasa en los
+   tiers de las builds, que se arman sin conexión, y en los primeros segundos de cada conexión. Podría usar la tabla de la wiki
+   (`penalidadeDeNivel`).
+3. **Los estágios** (`combate.stages`) no los pasa ninguna herramienta de la adaptación. Hoy coinciden con los del juego; si el juego los
+   cambia, no se actualizan solos.
+
+## La revisión de errores: la cuenta que no se conecta y lo nuevo de `main` (v1.316, 21-dic-2026)
+
+La corrida de las 06:26 UTC del 21-dic. Revisó lo nuevo de `main` (la caza sin Android, v1.307 a v1.310) y el área 5 de la rotación (los
+grupos: `Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`, `BuildsQueVanJuntas`).
+
+### Lo que estaba mal
+
+**El líder invitaba a la cuenta que no se conecta.** En Ajustes › Cuentas y grupos, «No se conecta» deja la cuenta guardada y apagada: la
+app no la conecta y no va en ningún grupo («Su líder lo crea, invita a las suyas», v1.292). Pero el líder del grupo de la cuenta que lleva
+el autopiloto la seguía tratando como una de las suyas que falta:
+- la invitaba cada 45 s y, cuando el juego contestaba que no está en línea, cada 10 min;
+- a los 20 s le ponía contraseña al grupo y pedía la lista de grupos cada 30 s, para que entrara directo;
+- la tarjeta del grupo y el diagnóstico decían «Falta Zaida: …».
+
+En los grupos que lleva otra de tus cuentas no la invitaba, pero la tarjeta decía «Falta Zaida: caza aparte por el nivel (no la invito)».
+
+**Por qué.** Tus personajes (`ConfigDeGrupo.misPersonajes`) son todas las cuentas guardadas, también las apagadas. Las listas que dejan a una
+fuera de las invitaciones (las que cazan aparte, las que van en otro de tus grupos) salen de las cuentas que la app lleva, y a la apagada no la
+lleva.
+
+**La versión «?».** La versión de la app la ponía la pantalla (`MainActivity`). Si Android cerraba la app por falta de memoria y volvía a
+arrancar el servicio solo, sin la pantalla, el juego veía «RoIdleApp/? (Android)» en cada pedido y el informe decía «versión ?».
+
+### Cómo queda
+
+- **`ConfigDeGrupo.apagadas`** (núcleo): las cuentas guardadas que no se conectan. El líder no las invita, no les abre la entrada directa y no
+  las cuenta entre las que faltan (`quienFalta`).
+- **Siguen siendo tuyas** (siguen en `misPersonajes`): si juegas una en el navegador y entra al grupo, no se la saca, y su invitación se acepta
+  como la de cualquiera de las tuyas.
+- **`TusGrupos.Reparto.apagadas`** saca sus nombres: el personaje escrito en cada cuenta que está en «No se conecta». No cuenta las que
+  juegas a mano, las que la app lleva igual (el «líder en navegador» con una apagada elegida), ni una que se llame como una que juega o como el
+  líder. «1», «2»… son ranuras, no nombres.
+- **La caza** (`Caza.aplicarGrupo`) se las pasa a los grupos que pueden invitar: el de la cuenta que lleva el autopiloto, los que llevan otras
+  de tus cuentas y el de un líder que es una acompañante.
+- **La versión** la pone la app al arrancar (`AppRoIdle`), antes que la pantalla y el servicio.
+
+### Lo nuevo de `main`: la caza sin Android (v1.307 a v1.310)
+
+Sin regresiones: la conexión, el autopiloto, el registro, lo guardado y tus cuentas pasaron a `caza/` con la misma lógica, y en el celular
+usan las mismas piezas de Android que antes. De ahí salió lo de la versión «?», que ya pasaba antes de la mudanza. La herramienta que escribe
+las envolturas con `Context` queda como sospecha en `REVISION_DE_ERRORES.md`: hoy no la afecta ninguna función.
+
+### Comprobado
+
+- **`CuentaApagadaV316Test`** (núcleo, 4 pruebas, nueva):
+  - en 10 minutos de grupo armado, la líder no invita a la apagada, no abre la entrada directa y no dice que falta; antes de la corrección
+    la invitaba al primer tic y ponía la contraseña a los 20 s;
+  - la que sí se conecta y falta se sigue invitando y se dice que falta;
+  - la apagada que juegas en el navegador y entra al grupo no sale de él;
+  - los nombres: sin las ranuras con número ni las que juegas a mano, y si se llaman igual, manda la que juega.
+- **`VersionAlArrancarV316Test`** (app, Robolectric, nueva): la app arranca sin la pantalla y el juego ve su versión. Antes de la
+  corrección, «?».
+- **Antes de la corrección** fallan las dos que la miran: la primera del núcleo y la de la app.
+- **En esta sesión:** el núcleo entero (260 archivos de prueba, 1.556 pruebas), la caza (21 pruebas) y la app (148 pruebas, con Robolectric),
+  todo bien.
+- **En «Pruebas»** ([50748074879](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50748074879), sobre `282566d`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: las misiones (v1.317, 21-dic-2026)
+
+La corrida de las 12:26 UTC del 21-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 6 de la rotación,
+las misiones (`Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`, `VerificadorDelPase`,
+`Album`), contra el cliente del juego de la copia del 20-dic.
+
+> **La versión.** La rama `claude/epic-knuth-p42p04`, de otra sesión y sin PR, también usa la v1.316 y la v1.317. La regla de `CLAUDE.md`
+> («la siguiente a la mayor de `main` y de los PR abiertos») da la v1.317 para esta. La que entre a `main` después se renumera al fusionar.
+
+### Lo que estaba mal
+
+**El Tablón: la faixa de un contrato a la vez.** Algunas faixas del Tablón dicen «Uma missão por vez nesta faixa · até 3 no total». En el
+juego (`vagaDaFaixa`), la vaga de la faixa la ocupan solo sus contratos en curso o listos para entregar. Los que siguen de la faixa anterior,
+los que aceptaste antes de subir de nivel (traen `faixaDeOrigem`), cuentan para el total del Tablón, no para la faixa. La app contaba el total
+contra 1. Al subir de faixa con un contrato de la anterior en curso, el piloto no tomaba ninguno de la nueva hasta entregarlo, y la ficha
+decía «sin vaga»; si era un contrato que el piloto no hace, no tomaba ninguno más. Si el Tablón llegaba sin sus vagas, la faixa se quedaba
+sin el tope de uno: el piloto tomaba otro con uno en curso y el servidor lo rechazaba («uno a la vez»).
+
+**La Troca de Classe en la Historia.** Cuando la Historia llega al paso de la Troca de Classe, el juego no lo acepta desde ahí: al tocarlo
+abre la pestaña del Maestro de la clase y no le manda nada al servidor (`tratarToqueDaCronica`, el id `troca-de-classe`). El piloto le
+mandaba «aceitar» con ese id cada 20 s y, rechazado, cada 10 min, ocupando el turno de la cola.
+
+**La cola del piloto entre los dos hilos.** La cola la cambian la pantalla («Hacer», «Quitar», «Detener») y el servicio. Para poner algo
+detrás de lo que no es relleno, el piloto calculaba el lugar y después insertaba. Si en el medio el otro hilo quitaba algo, la inserción
+se caía (`IndexOutOfBoundsException`): en la pantalla se cerraba la app; en el servicio, la misión que pasaba al final de su parte, ya
+sacada de la cola para moverla, no volvía a entrar.
+
+### Cómo queda
+
+- **El Tablón** (`EstadoMisionesV2.vagaDeLaFaixa`): en una faixa de uno a la vez, la vaga está ocupada con uno de esta faixa en curso o
+  listo, o con el Tablón lleno (las usadas llegan al máximo). Los de la faixa anterior no la ocupan. Sin las vagas del Tablón, como el
+  juego: 0 de 3, y la faixa sigue con su vaga de uno.
+- **La Historia** (`PilotoDeMisiones.decidirHistoria`): en el paso de la Troca de Classe espera, como con las pruebas de clase: «no se
+  acepta en la ventana Misiones: la da el Maestro de la clase, y el cambio de clase de la app va con él cuando la build que elegiste lo
+  pide». Los demás pasos de aceptar se mandan como antes.
+- **La cola** (`PilotoDeMisiones.trasLoQueNoEsRelleno`): calcula el lugar sobre una copia y, si ya no cabe ahí, lo pone al final, como
+  `MisionesDelGrupo.insertar`.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- la mochila repartida entre las misiones aceptadas (parche 1.0.4);
+- la `execucao` de un delta, que el juego junta y la app reemplaza;
+- el estado que la app vuelve a pedir en cada parte desordenada;
+- la formación del Pase de Batalla, que no se usa.
+
+El Pase de Batalla, el Álbum, la Jornada y las misiones que el piloto toma solo están como en el cliente.
+
+### Comprobado
+
+- **`VagaDeLaFaixaV317Test`** (núcleo, 3 pruebas, nueva):
+  - el contrato que sigue de la faixa anterior no ocupa la vaga y el piloto toma uno nuevo;
+  - uno de esta faixa en curso, o el Tablón lleno, ocupan la vaga;
+  - sin las vagas del Tablón, la faixa sigue siendo de uno a la vez.
+- **`PasoDeCambioDeClaseV317Test`** (núcleo, 2 pruebas, nueva): el paso de la Troca de Classe espera al Maestro de la clase, también con la
+  tarjeta de la troca en la lista; los demás pasos de aceptar se siguen mandando.
+- **`ColaEntreHilosV317Test`** (núcleo, 3 pruebas, nueva): el otro hilo quita algo justo entre el cálculo y la inserción. `agregar` no se
+  cae y la misión que pasa al final de su parte no se pierde. Sin nadie en el medio, el orden es el de siempre.
+- **Antes de las correcciones** fallan todas las que las miran: las tres del Tablón, la primera de la Historia y las dos de la cola con el
+  otro hilo en el medio (`Index: 2, Size: 1`).
+- **En esta sesión:** el núcleo entero (263 archivos de prueba, 1.564 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([50806787615](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50806787615), sobre `0dbab45`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el equipo (v1.318, 21-dic-2026)
+
+La corrida de las 18:26 UTC del 21-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 7 de la rotación,
+el equipo (`EquipoDeBuild`, `DirectorDeEquipo`, `Equipo`, `EquipoDelMapa`, `EfectosDeEquipo`, `Conjuntos`, `Encaje`), contra el cliente y el
+motor del juego de la copia del 21-dic (cliente `2.0.0-20261221122313`).
+
+> **El juego cambió a la 1.2.3** (nota de parche nueva en la copia del 21-dic). La adapta la sesión de la adaptación, no esta. Una línea de
+> la nota es para Angel: «Adicionado novo anti-cheat para detectar automações».
+
+### Lo que estaba mal
+
+**El accesorio que cae, en «Próximas mejoras».** La guía de la build dice en qué mano va cada accesorio (`ponerEn`: 8 o 128). Solo lo
+llevaban las líneas de comprar y las de la mochila. Las de un accesorio que cae, que se queda, que pide nivel o que sale de otra fuente iban
+sin mano. «Próximas mejoras» lo comparaba entonces con los dos a la vez: «Clip [1] en lugar de Anillo de oro y Anillo de plata».
+
+**La segunda carta de los accesorios.** El Superaprendiz de magia (la build oficial, del 71 al 99) pide un Clip y un Brazalete para
+Principiantes, con la Carta Siroma y la Carta Diablillo, una en cada uno. `Encaje` miraba cada pieza por su lado. Con la Siroma ya en un
+accesorio y otra Siroma en la mochila, la encajaba en el otro, y la Diablillo ya no cabía.
+
+**La firma de lo forjado leída como cartas.** En una pieza forjada (la primera palabra de las cartas en 255), hecha por alguien (254:
+pociones, comida) o en un huevo de mascota (65280), las cuatro palabras son la firma: las estrellas y el elemento, y el personaje que la
+hizo. El cliente del juego no muestra sus huecos y el motor lleva la forja aparte. La app sumaba lo del objeto con cada número:
+- un arma forjada con dos estrellas (2560) traía lo del Manto del Grupo del Edén I, 10 % menos de daño neutro, y el riesgo salía más bajo;
+- el número del herrero sumaba lo del objeto con ese id, o completaba un conjunto que no estaba.
+
+### Cómo queda
+
+- **El accesorio** (`EquipoDeBuild.conseguir`): todas las líneas llevan la mano en la que va. «Próximas mejoras» dice «Clip [1] en lugar de
+  Anillo de oro», el de esa mano.
+- **Las cartas de los accesorios** (`Encaje.siguiente`): con cartas distintas para la misma ranura, cada una va en un solo accesorio; se
+  cuentan las puestas en los dos. Con la Siroma en el Clip, la que sigue es la Diablillo en el Brazalete. Con una sola carta para los dos
+  («Carta Zerom en cada Cinturón», 114 fases de las builds calculadas), una en cada pieza, como antes.
+- **La firma** (`EnMochila.firmada`, `EnMochila.cartasConEfecto`): las cartas que suman son las puestas, ninguna en una pieza firmada. Lo usan
+  los efectos de lo puesto (`Efectos.de`), la pieza propia que se proyecta (`Proyeccion.conPiezaPropia`) y los conjuntos
+  (`Conjuntos.puestos`). La firma se guarda tal cual: distingue una pieza de otra. Lo demás sigue como estaba: una pieza firmada no se
+  vende, no va al almacén y no se cambia, como una con cartas (queda para Angel, abajo).
+
+### Para Angel: el equipo de las clases trascendidas
+
+Un error confirmado que no se corrigió porque toca muchas partes. En el motor del juego, 94 objetos son solo para la clase trascendida (su
+`classes` es `['Upper']`): `v6` mira las clases y también la capa (`camada`, «Upper» en las trascendidas). La app no conoce la capa:
+`claseValida` mira solo el nombre de la clase, y `Build.CLASES` da el nombre de la clase base a las trascendidas.
+- **Con una clase normal**, la app propone 65 de esos objetos, que el juego no le deja poner. Un Caballero recibe las Botas de Cuero Negro
+  (caen en gefenia01) o la Armadura, el Manto y las Botas de Valquiria. El servidor lo rechaza, y la app lo intenta otra vez a los 2 min
+  (3 veces) y después cada hora. La línea de las botas tapa la compra de las de la build, y el registro lo guarda como «equipo de su clase».
+- **Con una trascendida**, no recibe nunca los 25 objetos que en los datos llevan solo nombres de clase trascendida (Arma de Atroce, Botas
+  diabólicas, Manto de Dragón, Yelmo de Diabolus, Trapo divino…).
+
+La propuesta: llevar la marca `Upper` del motor a `juego.json` (`wiki-oficial.py`) y pasar la capa del personaje a `claseValida`. Con un
+valor por omisión, lo de hoy no cambia (`trascendida: Boolean? = null`). Son unas 15 entradas (la guía, el director, la mochila, el equipo
+del mapa) y unas 28 llamadas.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`: lo firmado protegido como si llevara cartas; el accesorio que cae sin mirar las ranuras protegidas; el sombrero
+de dos ranuras contado dos veces; lo que el resumen de los conjuntos no mira; lo que los efectos no leen; la DEF del refino; la forja sin
+sus estrellas; la marca del equipo del mapa antes de que el servidor confirme.
+
+### Comprobado
+
+- **`AccesorioEnSuManoV318Test`** (núcleo, 2 pruebas, nueva): la línea de un accesorio que cae lleva su mano, y «Próximas mejoras» lo compara
+  con el de esa mano.
+- **`CartasDeLosAccesoriosV318Test`** (núcleo, 2 pruebas, nueva): con la Siroma en el Clip, la otra Siroma no va al Brazalete y la que sigue
+  es la Diablillo; con una sola carta para los dos (la Zerom), una en cada uno, como antes.
+- **`FirmaDeLaForjaV318Test`** (núcleo, 5 pruebas, nueva): un arma forjada leída de la lista de la mochila no suma lo del Manto del Grupo del
+  Edén I; tampoco lo hecho por alguien ni el huevo. La firma no completa conjuntos, y una pieza firmada se proyecta sin la Carta Pupa de su
+  número. Las cartas de verdad siguen sumando.
+- **Antes de las correcciones:**
+  - fallan las dos del accesorio («Clip [1] en lugar de Anillo de oro y Anillo de plata»);
+  - falla la de la segunda Siroma, que iba al otro Clip;
+  - fallan cuatro de las cinco de la firma («expected:<0> but was:<10>», y el conjunto con `2560`, `19145`…).
+- **En esta sesión:** el núcleo entero (266 archivos de prueba, 1.573 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([50876736916](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50876736916), sobre `dc8027e`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
 ## La 1.2.3: los días perdidos de la Navidad y la tienda de balas (v1.319, 21-dic-2026)
 
 Adaptación de la sesión automática a la copia del cliente del 21-dic-2026 a las 15:52 UTC (cliente 2.0.0-20261221122313, wiki
@@ -13330,6 +13643,317 @@ revisión de errores.
 - `CombateV313Test`: la tienda de balas ya no vende las de elemento.
 - El núcleo y la caza en la sesión (`adaptar.py --pruebas`): 263 clases de prueba, 1.572 pruebas; fallaba solo la de la tienda de balas,
   corregida; después, las de la Navidad, el combate y los tiers, bien.
+
+## La revisión de errores: la economía (v1.320, 22-dic-2026)
+
+La corrida de las 00:26 UTC del 22-dic. `main` sigue en `4068d86`, sin nada nuevo desde la corrida anterior. Revisó el área 8 de la rotación,
+la economía (`Tienda`, `Armazem`, `Despensa`, `Sobrante`, `DeLaMochila`, `Culinaria`, `Botin`, `Recompensas`, `RefinoServidor`,
+`MandadoDeRefino`, `PlanDeRefino`, `MandadoDePurificacion`, `Fragmentador`, `FragmentosDeCatalizador`), contra el cliente, el motor y la
+wiki del juego de la copia del 21-dic.
+
+> **La versión.** La v1.319 es del PR #23 (la adaptación a la 1.2.3, abierto); a esta le toca la siguiente.
+
+### Lo que estaba mal
+
+**La forja que no refina una pieza.** Cuando la forja no refina una pieza, su ficha trae el rechazo: «Esta peça chegou ao topo» (`no-teto`)
+o «Esta peça não aceita refino» (`nao-refinavel`). En el cliente del juego la ficha puede venir sin el paso siguiente (`degrau`):
+`onFichaDeRefino` la toma igual y el rechazo se mira antes que el paso («A tabela não cobre o próximo degrau» si no hay rechazo). En el
+tope no hay paso siguiente. La app tiraba la ficha entera si no traía el paso. Así:
+- el rechazo no quedaba anotado como 0 % (la v1.172 lo hizo para que no se volviera por esa pieza), y la forja la planeaba otra vez cada
+  hora, con un viaje a Prontera cada vez;
+- la visita esperaba 10 s y salía con «la forja no mandó la ficha de la pieza»;
+- la pieza que la app creía a otro refino no se corregía.
+
+El servidor no viene en la copia: que mande el rechazo sin el paso sale del cliente, que lo espera así. Si lo manda con el paso, se lee
+como antes.
+
+**La Despensa del homúnculo casi llena.** No se guardan menos de 10 comidas (`MINIMO`: «no se pide cada media hora por 2 o 3 comidas»).
+La app miraba ese mínimo en lo que sobra de la mochila, no en lo que entra en la Despensa. Con 997 de 1.000 guardaba 3, y como el homúnculo
+come primero de la Despensa, en cada revisión (cada media hora) volvía a pedir 2 o 3.
+
+### Cómo queda
+
+- **La ficha de la forja** (`RefinoServidor.leer`): sin el paso, o con uno incompleto, la ficha de un rechazo se lee igual. Lleva la marca
+  `sinPaso`, y su material, cuántos, precio y tasa en 0. Con eso:
+  - «ya está en el tope» y «no acepta refino» quedan como 0 % y la pieza ya no se planea;
+  - un rechazo pasajero sin paso no deja ninguna tasa;
+  - la visita vuelve enseguida, sin gastar, y si la ficha trae otro refino, corrige la mochila.
+
+  Sin rechazo («pode») y sin paso no hay ficha, como antes: no autoriza nada.
+- **La Despensa** (`Despensa.aGuardar`): el mínimo vale también para lo que entra. Con menos de 10 lugares no guarda; cuando la Despensa
+  baja, guarda de a 10 o más.
+- **La compra de pociones**: el comentario decía del 10 % al 60 % del HP; el código usa del 12 % al 40 % (`Pociones.rango`). Solo el texto.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- la tienda que se abandona después de comprar no guarda la lista de pociones nueva;
+- el arma de la mano izquierda no se refina;
+- la cocina que cuenta como quemada una poción que bebió el bot;
+- el orden del refino, distinto de su comentario.
+
+Lo demás del área está como el cliente: la tienda y sus precios, el almacén y sus lotes, la Despensa, la purificación, la cocina (las 60
+recetas), los fragmentos de catalizador y el `Fragmentador`.
+
+### Comprobado
+
+- **`RechazoDeLaForjaV320Test`** (núcleo, 3 pruebas, nueva):
+  - «no acepta refino» sin el paso (con `degrau` en null y sin la clave) se lee, no autoriza nada, queda en 0 % y la pieza ya no se planea;
+  - «la pieza está puesta» sin el paso no deja tasa; «pode» sin el paso o con uno incompleto no da ficha, y con el paso se lee como siempre;
+  - en la forja, el rechazo sin paso termina la visita enseguida sin refinar, y «ya está en el tope» a +1 corrige la mochila.
+- **`DespensaCasiLlenaV320Test`** (núcleo, 2 pruebas, nueva): con 3 o 9 lugares no guarda; con 10, 50 o más, lo que entra.
+- **Antes de las correcciones** fallan las tres de la forja (la ficha llegaba null) y la primera de la Despensa («expected:<0> but was:<3>»).
+- **En esta sesión:** el núcleo entero (268 archivos de prueba, 1.578 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([50939447229](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/50939447229), sobre `dfeeb5c`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: el personaje (v1.321, 22-dic-2026)
+
+La corrida de las 06:26 UTC del 22-dic. `main` trajo la v1.319 (el PR #23, la adaptación a la 1.2.3), que se metió en la rama: los días
+perdidos de la Navidad se leyeron contra el cliente (`premiosDeAntes`, `atrasadosDoRetrato`) y están como él. Revisó el área 9 de la
+rotación, el personaje (`Roles`, `Habilidades`, `ReglasHabilidades`, `HabilidadesDeCosto`, `Maestrias`, `Actuaciones`, `Perfiles`, `Build`,
+`VagasDeAtributos`, `CambioDeClase`, `Aprendizaje`, `Codex`, `PuntosDelCodex`), contra el cliente, el motor y la wiki del juego de la copia
+del 21-dic.
+
+### Lo que estaba mal
+
+**Un atributo del Codex con otro nombre.** El cliente llama «Acerto» al atributo `acerto` del Codex (`PN`), y el catálogo oficial lo
+traduce «Precisión». La app decía «Acierto» en el registro («Codex: subo Acierto a Nv 3…») y en la línea del Codex del diagnóstico. Los
+otros once ya eran los del juego, y la app misma dice «Precisión» en el álbum y en «Aumentar Precisión».
+
+**El Mestre que vuelve a abrir su diálogo.** Cuando el servidor cierra el diálogo, la visita al Mestre lo anota como cerrado. Si el mismo
+NPC abría otro diálogo después (cada paquete suyo pasa por `adoptar`), seguía «cerrado». Al terminar la visita no se cancelaba su menú
+(255, como el cliente): el menú se quedaba abierto en el servidor, con el personaje dentro del diálogo.
+
+**Lo que usa el bot, con las habilidades apagadas.** `Maestrias.queUsaElBot` contaba las que el jugador apagó en «Por habilidad»
+(`porSkill[id].ativa = false`), que el bot del juego salta (`listaEfetiva` del cliente las marca «desligada»). Un Caballero con Blandir
+Lanza apagada y Maestría de Caballería bajo 5 subía igual al Peco Peco (`Montura.porQue`), y pegaba más lento por una habilidad que su bot
+no usa. La misma lista va a las maestrías (`Maestrias.aplicar`), a los buffs que da (`Buffs.queDa`) y al acompañante.
+
+**El acierto de Golpe Fulminante, Perforar e Impacto Explosivo.** El bono de acierto de la habilidad es del 5 % por nivel (Impacto
+Explosivo, 10 %). En el motor del juego (`Ga`, con `ol` y `qt`) multiplica la probabilidad cruda (80 + HIT − esquiva). Después va la
+Investigación de Armamento (2 % por nivel) y al final el tope de 5 a 100; rAthena hace lo mismo. La app sumaba el bono en puntos a la
+probabilidad ya cortada. Con Golpe Fulminante 10:
+- contra un monstruo al que se acierta el 40 %, daba 90 % en vez de 60 %;
+- contra uno que esquiva casi todo, 55 % en vez de 5 %.
+
+Así sobrevaloraba esas tres habilidades contra los que esquivan: en lo que rinde cada mapa, en qué habilidad elige y en los tiers.
+
+**El Espíritu de Trascendente.** Es el espíritu del Espiritualista para una primera clase trascendida bajo el nivel 70. En el motor (`wP`
+y `bb`; status.cpp:11416) sube cada atributo de base hasta el nivel − 10, 50 como mucho: el que ya llega no sube. La app sumaba el nivel − 10
+a los seis. Un Espadachín T. de nivel 60 con FUE 50 quedaba con 100, y eso inflaba el ATQ, el HIT y la esquiva del grupo
+(`Buffs.deGrupo`, que usan `BuildsQueVanJuntas` y el autopiloto).
+
+**Ataque Generalizado con lanzagranadas.** El motor pide escopeta (`requisitos.armas: ["Shotgun"]`), la wiki dice «Apenas com
+Espingardas» y esta especificación ya decía que no sale con lanzagranadas (la build de granadas). `ReglasHabilidades.compatibleArma`
+aceptaba también el lanzagranadas, y las proyecciones contaban su daño en área para un Pistolero con lanzagranadas. El bot no la usaba: el
+servidor filtra por el arma.
+
+**El área de Ataque Generalizado.** La app la tomaba de 9×9 en todos los niveles (`RADIO_WIKI`, radio 4). El motor (`areaSplash`) y la
+wiki la hacen crecer con el nivel: 3×3 en los niveles 1 a 3, 5×5 en 4 a 6, 7×7 en 7 a 9 y 9×9 en el 10.
+
+### Cómo queda
+
+- **El Codex** (`PuntosDelCodex`): «Precisión».
+- **El Mestre** (`MandadoDeClase.adoptar`): un diálogo que llega del NPC está abierto. Al terminar se cancela su menú o se cierra, como el
+  cliente.
+- **Lo que usa el bot** (`Maestrias.queUsaElBot`): sin las apagadas (`EditarConfig.skillsApagadas`). La lista de apoyo, como antes.
+- **El acierto** (`MotorDeCaza.aciertoConBono`): la fórmula del motor. `Pelea.aciertoCrudo` lleva la probabilidad cruda y
+  `EstrategiaDeHabilidades.danoPorUso` la usa para las habilidades con bono. El golpe normal sale de la misma función, sin bono, y no cambia.
+- **El Espíritu de Trascendente** (`Actuaciones.espiritu`): cada atributo hasta el nivel − 10 (50 como mucho), mirando los de base sin los
+  buffs del grupo (`Buffs.deGrupo` se los pasa). Si ninguno sube, nada.
+- **Ataque Generalizado:** solo con escopeta (`ReglasHabilidades.compatibleArma`), y su área por nivel (`DanoEnArea`).
+- **`BuildPropiaTest`** fijaba el lanzagranadas para Ataque Generalizado: ahora fija la escopeta sola.
+- **Los tiers** (`tiers-de-builds.json`) se rehicieron con `gradle -p nucleo tiersDeBuilds` (21 minutos):
+  - la que más se mueve es la de granadas (`justiceiro-granadas`), que ya no cuenta Ataque Generalizado: sola, de F a D, y en pareja, de
+    B a A (9.233 horas en vez de 11.866);
+  - en grupo, otras 14 se mueven de 1 a 3 puntos, y dos cambian de letra: `bruxo-jupitel`, de SS a S, y `superaprendiz-mago`, de SSS a SS;
+  - las de Golpe Fulminante, Perforar e Impacto Explosivo cambian menos del 2 % en las horas: en los mapas de su nivel aciertan casi
+    siempre.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- las habilidades de misión en 24 de las 35 builds hacen que, en la última clase, los puntos que sobran no se gasten sin esas misiones;
+- el Espíritu del Cazador (FUE para Azote Bestial, en el motor) no se modela;
+- el acierto de Impacto Sónico con Aceleración Sónica (+50 %) y el de Impacto Rápido (+20 después del tope) no se cuentan.
+
+Lo demás del área está como el juego:
+- lo que cuesta cada punto de atributo (de 2 a 11, como `custoDoPonto` del cliente, con el tope de 99);
+- los niveles de las habilidades de las builds, dentro del máximo de la wiki;
+- los atributos guardados (`VagasDeAtributos`) y el Codex (la lectura, el gasto y los rechazos);
+- los perfiles;
+- las canciones, los dúos y los demás espíritus;
+- las maestrías y el retraso;
+- los ataques que gastan moneda, el tope de 6 pociones y los golpes de Perforar por tamaño.
+
+### Comprobado
+
+- **`ElPersonajeV321Test`** (núcleo, 7 pruebas, nueva):
+  - los doce atributos del Codex con la traducción oficial de los del cliente, y «Precisión Nv 3» en el resumen;
+  - el Mestre que vuelve a abrir su diálogo después de cerrarlo: al terminar se cancela su menú (255);
+  - Blandir Lanza apagada no cuenta y no sube al Peco Peco; encendida, sí;
+  - el acierto con bono:
+    - 60 % al 40 % con Golpe Fulminante y Perforar, y 80 % con Impacto Explosivo;
+    - 5 % contra uno que esquiva casi todo, y el tope al 90 %;
+    - 72 % con la Investigación de Armamento 10;
+    - el golpe normal, igual que antes;
+  - el Espíritu de Trascendente:
+    - hasta 50 en el nivel 60 y hasta 20 en el 30;
+    - nada si ya llegan;
+    - con la Bendición de un Sacerdote, la FUE de 45 queda en 60;
+  - Ataque Generalizado, solo con escopeta;
+  - su área: 9, 9, 9, 25, 25, 25, 49, 49, 49 y 81 casillas.
+- **Antes de las correcciones** fallan las siete:
+  - «expected:<[Precisión]> but was:<[Acierto]>»;
+  - 0 menús cancelados;
+  - Blandir Lanza contada;
+  - 0,9 en vez de 0,6;
+  - «[100, 80, 80, 51, 70, 51]» en vez de 50 en todos;
+  - el lanzagranadas aceptado;
+  - 81 casillas en todos los niveles.
+- **`BuildPropiaTest`**, **`TiersDeBuildsV298Test`** y **`TiersDeBuildsV300Test`**, con los tiers rehechos.
+- **En esta sesión:** el núcleo entero (270 archivos de prueba, 1.587 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51000164331](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51000164331), sobre `8f83bd5`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: los mapas (v1.322, 22-dic-2026)
+
+La corrida de las 12:26 UTC del 22-dic. `main` sigue en `1f7c108`, sin nada nuevo. Revisó el área 10 de la rotación, los mapas (`Torre`,
+`Plazas`, `Ruta`, `Recomendador`, `PlanDeFarmeo`, `Ignorados`, `CazaPorSuCuenta`), contra el cliente, el motor y la wiki del juego de la copia
+del 21-dic.
+
+### Lo que estaba mal
+
+**La salida de farmeo que se terminaba con un mapa mejor a mano.** Cada 15 min la app vuelve a elegir el mapa de la salida
+(`PlanDeFarmeo.evaluar`): sigue en el de ahora mientras otro no dé 1,5 veces más, y no sale si el elegido no llega a una pieza cada 5 h
+(0,2 por hora). Con lo que ya cayó fuera de la lista, el mapa de ahora podía bajar de 0,2 mientras otro sí llegaba con menos de 1,5 veces
+lo suyo. Se quedaba en el de ahora, que no llegaba, y la salida se terminaba:
+- se cerraba el informe y el objetivo del pase, y el grupo volvía a cazar;
+- el motivo se contradecía («una cada 4,3 h… tiene que dar al menos una pieza cada 5 h»);
+- a los 15 min volvía a salir, al otro mapa.
+
+En la caza por su cuenta (`CazaPorSuCuenta`) las piezas dejaban su lugar al pase o a las cartas por 15 min. Su propia descripción decía
+«null si ninguno llega».
+
+**La ruta del grupo con la EXP de una sola forma en todo el tramo.** `RutaDeGrupo` junta en un tramo los pasos seguidos en el mismo mapa
+y le deja la forma de la EXP del primero. Un grupo que empieza a más de 15 niveles (EXP por daño) y se acerca hasta repartirla sin cambiar
+de mapa quedaba con «EXP por daño» en todo el tramo. Con un Knight 49 y un Herrero 33, la ruta al 60 era un solo tramo de 99,5 h «por
+daño», cuando a los 12 min ya se repartía. En «Ruta al 99 del grupo» se veía así.
+
+**Los pisos de la Torre sin Fin.** El cliente (`ehAndarDaTorre`) cuenta como la Torre a `1@tower` y `2@tower` también con lo que siga a
+otra «@» o con `.rsw`. La app no, y en cambio contaba `3@tower`, que el cliente no. Con un `1@tower@…`:
+- antes de entrar se habría cancelado la subida (el líder la cancela para los 4);
+- adentro, se habría dado por terminada al pasar al piso 26.
+
+Por lo que se ve en el cliente (el minimapa trata justo `1@tower` y `2@tower`), hoy el servidor manda los nombres sin nada detrás.
+
+**Los que no se sabe su clase, como una misma línea.** La Torre pide 4 líneas de clase distintas. La app junta a los del grupo por su
+línea (`Torre.linea`, que da null si no es una clase), y los que no traían clase caían todos en la misma. Decía «Alqui y Sombra son de la
+misma línea de clase» y no subía; el líder esperaba de 6 a 24 h para volver a probar. El cliente (`repeticoesDoGrupo`) no los cuenta. Lo
+mismo pasaba antes de preguntar (`motivoLocal`) con una cuenta recién conectada, que todavía tiene la clase en −1.
+
+### Cómo queda
+
+- **El farmeo** (`PlanDeFarmeo.evaluar`): el de ahora se queda si él mismo llega al mínimo y el mejor no da 1,5 veces más. Si no llega,
+  va al mejor, siempre que ese llegue.
+- **La ruta del grupo** (`RutaDeGrupo`): un tramo es un mapa con la EXP de una sola forma; si cambia en el mismo mapa, empieza otro tramo.
+  Las horas y cuándo llega cada uno no cambian.
+- **La Torre** (`Torre.esMapaDeLaTorre`): la expresión del cliente.
+- **Las líneas de clase** (`Torre.motivoParaNoSubir` y `Torre.motivoLocal`): sin los que no se sabe su clase. La lista del servidor
+  (`classesRepetidas`) va primero, como antes.
+- **Los tiers** no cambian: no usan ni la ruta del grupo ni la salida de farmeo.
+
+### Lo que queda como sospecha
+
+En `REVISION_DE_ERRORES.md`:
+- el objetivo de quien farmea en su zona puede ser un MVP. Hoy no pasa: solo pasaría con la Maligna Varita de Huesos, y ninguna build la
+  busca;
+- la app revisa las líneas de clase de la Torre siempre, y el cliente solo si la ventana trae `umaClassePorGrupo`. Hoy la regla está;
+- mientras viaja a Alberta, cualquier cambio de mapa cuenta como llegar. Si muere antes, espera unos minutos en vez de terminar enseguida.
+
+Lo demás del área está como el juego:
+- de la Torre: lo que lee (la ventana, los miembros, la trilha, los lugares, la confirmación, el rescate y el resumen), las líneas de clase
+  (`PPe` del cliente), la semana y la hora;
+- de la Plaza de EXP: el pedido, la espera de 30 s, salir de la fila, las plazas, las franjas y los menús;
+- la ruta, el recomendador (la Guarida a la mitad), los ignorados y la caza por su cuenta.
+
+### Comprobado
+
+- **`LosMapasV322Test`** (núcleo, 4 pruebas, nueva):
+  - la salida de farmeo: el Codex del servidor da las Sandalias a 4 de cada 10.000 y el grupo mata un 15 % más lento de lo calculado.
+    Desde el Campo de Ayothaya (01) (0,176 por hora) va al Infierno de hormigas 02 (0,232); desde los que llegan, sigue en ellos;
+  - la ruta de un Knight 49 y un Herrero 33: dos tramos en el Bosque de Payon (Spores), por daño los primeros 12 min y repartida hasta el
+    60;
+  - los pisos de la Torre, como el cliente;
+  - los que no se sabe su clase, en la ventana y antes de preguntar.
+- **Antes de las correcciones** fallan las cuatro:
+  - sin salida desde el Campo de Ayothaya (01) («una cada 4,3 h… tiene que dar al menos una pieza cada 5 h»);
+  - un solo tramo de 99,5 h «por daño»;
+  - `1@tower.rsw` no era la Torre;
+  - «Alqui y Sombra son de la misma línea de clase».
+- **En esta sesión:** el núcleo entero (271 archivos de prueba, 1.591 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51062582114](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51062582114), sobre `ebb321b`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+## La revisión de errores: los planes y los bonos (v1.323, 22-dic-2026)
+
+La corrida de las 18:26 UTC del 22-dic. `main` sigue en `1f7c108`, sin nada nuevo. Revisó el área 11 de la rotación, los planes y los
+bonos (`PlanALargoPlazo`, `Asesor`, `BonoDeExp`, `BonoDeDrop`, `Runas`, `RegistroDeRunas`, `NatalDeLutie`, `ProgresoDiario`,
+`HistorialRendimiento`, `TiersDeBuilds`), contra el cliente, el motor, la wiki y la traducción del juego. La copia de las 14:25 del 22-dic
+trae la 1.2.4 y el motor 287 (issue #24): eso le toca a la sesión de adaptación. Aquí solo se corrigió lo que ya estaba mal antes, con el
+cliente anterior.
+
+### Lo que estaba mal
+
+**Morir en el nivel 50 contaba como subir de nivel.** La app cuenta la EXP ganada entre dos lecturas de la EXP base (`ExpGanada.entre`).
+Si la EXP baja, es una de dos:
+- murió: el juego quita el 1 % de lo que pide el nivel, y la app lo acepta hasta el 2 %;
+- subió de nivel: baja casi todo.
+
+Medía ese 2 % con lo que pedía el nivel anterior (`curva[nivel - 1]`; la wiki: `curva[n]` es la EXP para pasar del nivel n al n + 1). En
+el 50 la curva más que se duplica (102.468 → 230.508; trascendido, 174.196 → 852.880), y el 1 % del 50 pasa del 2 % del 49. La muerte
+contaba como subir de nivel: con 150.000 de EXP en el 50, sumaba 147.695 que nunca se ganó (trascendido, con 400.000, 391.472). Se
+veía en:
+- la EXP por hora y en cuánto falta para el nivel;
+- el informe del farmeo;
+- lo que la app recuerda de cada mapa (la EXP de la ventana de 5 min).
+
+**Las runas con nombres que no son del juego.** La traducción del juego dice «Poco común», «Regeneración de SP» y «Lanzamiento»; la app
+decía «Incomún» (que no es una palabra), «recuperación de SP» y «conjuración». Salían en:
+- la razón del cambio de arma;
+- el equipo;
+- el registro;
+- la pantalla de las runas.
+
+Y «espera tras lanzar», que el motor no tira, en vez de «Retraso tras el lanzamiento».
+
+**El SP máx. fijo y el SP máx. % se leían igual.** En la pantalla de las runas (`RegistroDeRunas.nombre`), el nombre de cada efecto perdía
+el valor y también el %. «SP máx. +80» y «SP máx. +11 %» salían los dos como «SP máx.», en «Efectos…» y en «Legendarias vistas», y las dos
+salen en las runas.
+
+### Cómo queda
+
+- **La EXP ganada:** la muerte se mide con lo que pide el nivel de ahora (`curva[nivel]`, o lo del anterior si es más). La subida de
+  nivel suma lo mismo que antes.
+- **Las runas:** «Poco común», «regeneración de SP», «lanzamiento» y «retraso tras el lanzamiento», como la traducción del juego.
+- **El nombre corto de cada efecto** se queda con el %: «SP máx.» y «SP máx. %», «regeneración de SP %», como en
+  `EquipoDeBuild.nombreDeBono`.
+- **La prueba:** `LosPlanesV323Test` (3 pruebas). Sin las correcciones fallaban las tres: 112.949 de EXP de más, «Incomún», y «SP máx.»
+  donde va «SP máx. %».
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.594 pruebas) y la caza (21 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51142330054](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51142330054), sobre `67dd09c`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- el asesor de equipo calcula el farmeo de un drop a golpe normal, sin las habilidades;
+- un objeto de EXP en pausa sigue llevando al mapa de más EXP;
+- la EXP de una subida de nivel si la EXP llega antes que el nivel;
+- los accesorios en el asesor de equipo;
+- el perfil del equipo con cartas vacías;
+- el reclamo de la Navidad fuera de fase.
 
 ## La 1.2.4: el balance, los MVP y los mapas altos (v1.325, 22-dic-2026)
 
@@ -13406,6 +14030,452 @@ Angel: «Sí, haz lo del Taller».
 - `FabricaDeRegalosV326Test` (núcleo, 5 pruebas): la receta se pide una vez; fabrica lo que alcanza y lo dice; el máximo y el material que
   falta; cerrada, nada; una receta que no entiende, nada; el rechazo, la pausa y la receta nueva.
 - El núcleo (1.557 pruebas) y la caza (21) en la sesión, todas bien.
+
+## La revisión de errores: la caza (1) (v1.327, 23-dic-2026)
+
+La corrida de las 00:26 UTC del 23-dic. Primero metió `main` en la rama: la v1.325 (la 1.2.4, PR #26). Su cambio en el código, el
+Espíritu de Asesino que suma un 75 % al Impacto Sónico (antes lo duplicaba), se leyó contra el motor 287 (`SL_ASSASIN`: `bonusDeDano`
+`AS_SONICBLOW` 75 %, `atrasoDividido` 2): sin regresiones. Con la v1.325 y las correcciones de la v1.321 juntas, los tiers se calcularon
+otra vez (`gradle -p nucleo tiersDeBuilds`). Contra los de `main` cambian cinco letras, las de la v1.321:
+- la de granadas (`justiceiro-granadas`), que ya no cuenta Ataque Generalizado: sola y en grupo, de F a D; en pareja, de C a A;
+- el Sacerdote de batalla crítica en grupo, de SS a S (de 75 a 74 puntos);
+- el Sacerdote de apoyo en grupo, de D a F.
+
+Después revisó el área 12 de la rotación: la caza hasta la línea 2600 de `Caza.kt` (conectar, quién lleva el autopiloto, tus grupos, las
+acompañantes que juegan solas o en otro de tus grupos, su mapa y lo suyo).
+
+### Lo que estaba mal
+
+**La que pasaba a seguir a otra se quedaba con lo de su misión.** La acompañante que juega sola, o lleva otro de tus grupos, hace sus
+misiones con su piloto: va al mapa de la misión e ignora lo que no le sirve para ella. Si la ponías a seguir a la que lleva su grupo (o a
+una que juegas a mano), la app soltaba su mapa, su objetivo y lo del grupo de antes (`cambioDeGrupo`). No soltaba lo de su piloto: el mapa
+de la misión, lo que ignoraba por ella y adónde iba. Se notaba en dos cosas:
+- cuando cazaba aparte del grupo (por el nivel, o en un mapa que no le abre al grupo), su config se armaba con lo que ignoraba por su
+  misión de antes;
+- las demás de tus cuentas, al elegir su mapa, la contaban en el mapa de su misión.
+
+Al volver con el grupo de la cuenta del lugar 0 (`cambioPorSuCuenta`) sí se soltaba.
+
+**La que pasaba al lugar 0 para llevar el grupo perdía su mapa fijado.** Al conectar, la cuenta que lleva tu primer grupo pasa al lugar 0
+con lo suyo (`ponerConductoraEnSuLugar`), y su mapa fijado se guarda como el de la principal. Enseguida la app soltaba el mapa fijado que
+tenía, y al soltarlo guarda «sin mapa fijado» (`Autopiloto.alCambiarFijado`): borraba el que acababa de guardar. La que llevaba el grupo
+cazaba donde eligiera el autopiloto.
+
+**Sin saber aún el nivel de la principal, contaba como nivel 1.** Al conectarse, hasta que el juego dice el nivel de la principal, la app
+lo tomaba como 1 (`atrasadoParaElReparto`). Una acompañante que mata y ya estaba cazando salía del grupo («Su líder, que lleva el grupo,
+está 59 niveles por debajo (Nv 1)… Salgo del grupo y cazo en mi nivel»). Iba a su mapa y volvía en cuanto llegaba el nivel. Con la
+acompañante que lleva otro de tus grupos, y en `ApoyoAtrasado`, un nivel que no se sabe no cambia nada.
+
+### Cómo queda
+
+- **La que pasa a seguir a otra** suelta lo de su piloto de cuando elegía su mapa, como al volver con el grupo de la cuenta del lugar 0.
+  Lo que ignoraba antes de su primera misión sigue guardado: vuelve cuando otra vez elige su mapa. La que pasa a llevar su grupo sigue
+  con su piloto.
+- **El mapa fijado de la que llega al lugar 0:** primero se suelta el de la app, y después se guarda el suyo.
+- **El nivel de la principal:** mientras no se sabe, nada cambia; con él, la regla de siempre.
+- **La prueba:** `LaCaza1V327Test` (3 pruebas, en la caza; lo de adentro de la caza es privado y se llama por reflexión). Sin las
+  correcciones fallaban las tres:
+  - lo que ignoraba por su misión seguía ahí;
+  - el mapa fijado no estaba;
+  - la acompañante salía del grupo.
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas) y la caza (24 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51214721265](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51214721265), sobre `b77c417`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- detener la caza mientras arranca puede dejar abierta la conexión de la principal;
+- lo último de las runas y del equipo de los mapas (los últimos 15 s) no se guarda al detener;
+- el mapa propio y lo suyo se miran con «juega aparte» y no con «elige su mapa»;
+- los objetos de EXP y la regla de la Plaza de EXP en los grupos que lleva una acompañante;
+- el tiempo de farmeo del equipo se escribe cada segundo;
+- el mapa fijado de la principal se guarda con el nombre escrito en la ranura y no con el del juego;
+- un mapa con su código en el registro, y «la cuenta N» con un número de menos al volver al automático;
+- dos cosas del PR #25 (v1.324), que todavía no está en `main`.
+
+## La revisión de errores: la caza (2) (v1.328, 23-dic-2026)
+
+La corrida de las 06:26 UTC del 23-dic. `main` sigue en la v1.325, como en la corrida anterior; el PR #22 no tiene comentarios, no hay
+issues, y «Pruebas» está en verde en `main` y en la rama. Revisó el área 13 de la rotación: la caza de la línea 2600 a la 5200 de
+`Caza.kt` (la config de cada acompañante, el pase y su filtro, el farmeo de cartas, la salida a farmear el equipo, la forja y la mejora del
+equipo, las Plazas de EXP y la munición).
+
+### Lo que estaba mal
+
+**La salida a farmear el equipo que cambiaba de mapa dejaba en el de antes a los que farmean en su zona.** La salida se vuelve a elegir
+cada 15 min, y puede pasar a otro mapa («Equipo: salgo a…»). Cada uno en su zona, el que farmea pasa a «Farmear por mi cuenta» solo con
+el líder ya en el mapa de la salida; hasta que llega, todos van en «Seguir al líder» (`PlanDeFarmeo.modoDe`). Al cambiar de mapa, la app
+seguía contando al líder en el mapa porque estaba en el de antes: le daba los 3 min de un mandado (`marcarEnElMapa`). Los que farmeaban
+seguían en «Farmear por mi cuenta» en el mapa de antes. Si el líder llegaba al nuevo antes de esos 3 min, nunca pasaban a «Seguir al
+líder», y no lo seguían.
+
+**Apagar el pase, o las cartas con el pase apagado, cortaba la salida a farmear el equipo.** La salida caza su monstruo con lo del pase
+(el viaje y el filtro). Al apagar el pase (`aplicarPase`), o el farmeo de cartas con el pase apagado (`aplicarCartas`), la app terminaba
+lo que cazaba el pase aunque fuera de la salida. Devolvía lo que ignoraba cada uno, y lo de relleno del piloto podía tomar el mapa hasta
+que la salida lo retomaba (otra vez el filtro en todas).
+
+**La que pasaba a jugar sola en medio del pase del grupo seguía con el filtro del pase.** Durante el pase del grupo de la cuenta del lugar
+0, las acompañantes que van con él ignoran todo menos el monstruo del pase. Lo que ignoraban antes queda guardado para devolvérselo
+(`configurarAcompanante`). Si una pasaba a jugar sola, o a llevar otro de tus grupos, con el pase todavía en curso, lo suyo no volvía
+hasta que terminara el pase del grupo, que ya no era suyo: cazaba sola con lo que ignoraba el grupo por el pase. Si en ese rato empezaba
+lo suyo (su misión con su piloto, sus cartas o sus piezas), guardaba como «lo de siempre» el filtro del pase
+(`cazarSuObjetivoYa`, su piloto). Al terminar lo suyo se le devolvía ese filtro, y si el pase del grupo ya había terminado, le quedaba como
+suyo.
+
+**Tres textos con el código del mapa.** El aviso de lo que cayó («¡Cayó…! Lo recogió el bot en prt_fild08»), la vuelta de una Plaza de
+EXP a medias («vuelvo a prt_fild08») y el bot de la principal que se apagó solo («quedó apagado en prt_fild08») decían el código del mapa
+y no su nombre en el juego.
+
+### Cómo queda
+
+- **La salida que cambia de mapa:** estar en el mapa de antes ya no cuenta. Hasta que el líder llega al nuevo, todos van en «Seguir al
+  líder»; ya ahí, cada uno a su zona. Un mandado corto en la misma salida sigue sin juntarlos (los 3 min de siempre).
+- **Apagar el pase o las cartas** con la salida en curso no la corta: lo que caza es de la salida, y se termina con ella
+  (`terminarSalida`, como siempre).
+- **La que pasa a jugar sola** recupera enseguida lo que ignoraba antes del pase del grupo, aunque el pase siga. Con eso todavía por
+  devolver, lo que se guarda como suyo al empezar su misión o lo suyo es lo de antes del pase, como con la principal.
+- **Los textos**, con el nombre del mapa en el juego («Campo de Prontera»), sin su canal (`nombreDelMapa`).
+- **La prueba:** `LaCaza2V328Test` (7 pruebas, en la caza; lo de adentro de la caza es privado y se llama por reflexión). Sin las
+  correcciones fallaban las siete:
+  - con la salida ya en el mapa nuevo, el que farmea seguía en «Farmear por mi cuenta»;
+  - al apagar el pase, la salida dejaba de cazar su monstruo;
+  - lo de antes del pase no volvía;
+  - lo de siempre guardado era el filtro del pase;
+  - los tres textos decían «prt_fild08».
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas; no cambió) y la caza (31 pruebas), todo bien. La app no
+  cambió.
+- **En «Pruebas»** ([51272272966](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51272272966), sobre `d0b2220`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- la reserva de SP de la forja cuenta como apoyo solo a la acompañante de apoyo puro; la mejora del equipo, también a la que cura o da
+  buffs, como dice su comentario;
+- «espera 0 min entre mejoras»;
+- la que caza aparte del grupo en medio del pase (por su nivel o un mapa cerrado) sigue con el filtro del pase, y devolver lo de antes
+  del pase no tiene tope de intentos;
+- los tres viajes sin llegar de la salida a farmear el equipo ponen a su monstruo en los descartes del pase, y el pase y las cartas
+  también lo apartan;
+- con turno en la fila de la Plaza de EXP se entra sin volver a mirar la munición;
+- la principal que sueltas para jugarla a mano antes de que llegue su nombre queda guardada como «La que lleva el grupo», y al volver a
+  conectar se busca a una líder con ese nombre;
+- volver al automático a una acompañante no mira si está apagada, y «la cuenta N» sale con un número de menos;
+- más textos con el código del mapa: la munición, `porQueNoSigo`, lo que se ignora al recoger y, en la sesión, «Vuelvo a cazar a…».
+
+
+## La revisión de errores: la caza (3) (v1.329, 23-dic-2026)
+
+La corrida de las 12:26 UTC del 23-dic. `main` sigue en la v1.325, como en las dos corridas anteriores; el PR #22 no tiene comentarios,
+no hay issues, y «Pruebas» está en verde en `main` y en la rama. Revisó el área 14 de la rotación: la caza desde la línea 5200 de
+`Caza.kt` (la compra de piezas, el Maestro de la clase, las misiones del grupo, el piloto de las acompañantes, las muertes, los avisos y
+las órdenes de la pantalla) y `ServicioCaza.kt`, el servicio de Android que la lleva.
+
+### Lo que estaba mal
+
+**Las muertes del piloto de una acompañante se contaban en todos los mapas juntos.** La que juega por su cuenta con su piloto de
+misiones tiene dos topes (`muertePorSuCuenta`):
+- a la tercera muerte en una hora en el mapa de una misión, su piloto se pausa y ese mapa queda 6 h fuera;
+- a la segunda en el mapa de lo de relleno (su Jornada, un contrato repetido), deja ese mapa.
+
+La app llevaba una sola lista para todos los mapas, y para la misión y lo de relleno a la vez. Una muerte en el mapa de la misión de antes
+y dos en el de la siguiente pausaban su piloto, y ese mapa quedaba 6 h fuera con solo dos muertes. Una en el de la misión y una en el de
+lo de relleno le quitaban el de relleno. Con la principal ya se contaban por mapa, y lo de relleno aparte (`alMorir`).
+
+**Las órdenes de la pantalla decían que sí sin la principal en la app.** «Ir de compras» («Voy a la tienda; lo ves en el Registro»),
+«Hazlo» del autopiloto, lo del piloto de misiones y la vista previa de «Farmear el equipo» se mandan a la sesión de la principal, en el
+hilo de la caza (`Caza.orden`). Sin esa sesión (la sueltas para jugarla a mano y las acompañantes siguen) o sin el hilo (arrancando, o en
+los 4 s en que se reacomodan tus grupos), no las hacía nadie y la pantalla decía que sí. Su comentario dice «Devuelve false si no hay».
+Canjear un cupón en todas fallaba igual sin el hilo.
+
+**La notificación de la caza y tres avisos con el código del mapa.** Decían el código del mapa y no su nombre en el juego:
+- la notificación fija («… · prt_fild08 · 120 monstruos»);
+- los dos avisos de que murió tu personaje («En prt_fild08. …»);
+- «El bot lleva 3 min sin objetivo».
+
+**La compra de una pieza sin precio culpaba a la reserva de zeny.** Sin el precio de la tienda (`comprarPieza` con precio 0), decía
+«no compro …: tocaría su reserva de zeny», aunque tuviera zeny de sobra.
+
+**El comentario de la espera del Maestro de la clase** decía «30 min, 1 h, 2 h; tras tres, 6 h». El código espera 10, 30 y 60 min, y 6 h
+desde el cuarto intento fallido seguido. Solo cambió el comentario.
+
+### Cómo queda
+
+- **Las muertes del piloto de una acompañante** se cuentan por mapa, y lo de relleno aparte, como las de la principal. Tres en una hora en
+  el mapa de una misión pausan su piloto; dos en el de lo de relleno le quitan ese mapa.
+- **Las órdenes** sin la principal en la app o sin el hilo dicen que no. La pantalla avisa («Conéctate primero.», «No está conectada.»)
+  en vez de dar por hecho algo que no llegó a nadie. Con la principal conectada, todo sigue igual.
+- **Los textos** dicen el nombre del mapa en el juego («Campo de Prontera», `nombreDelMapa`).
+- **La compra sin precio** dice «no sé cuánto cuesta en» y el nombre de la tienda.
+- **El comentario** del Maestro dice lo que hace el código.
+- **La prueba:** `LaCaza3V329Test` (5 pruebas, en la caza; lo de adentro de la caza es privado y se llama por reflexión). Sin las
+  correcciones fallaban las cinco:
+  - una muerte en el mapa de la misión de antes y dos en el de ahora pausaban su piloto;
+  - una en el de la misión y una en el de lo de relleno le quitaban ese mapa;
+  - «Ir de compras», el piloto y el cupón decían que sí sin el hilo, y las órdenes decían que sí sin la principal;
+  - la notificación y los tres avisos decían «prt_fild08»;
+  - la compra sin precio decía «tocaría su reserva de zeny» con 50.000 zeny.
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas; no cambió) y la caza (36 pruebas), todo bien. La app no
+  cambió.
+- **En «Pruebas»** ([51338852406](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51338852406), sobre `e767e29`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Reacomodar tus grupos apaga la caza** (confirmado; lo arregla el PR #25). Al cambiar quién lleva tu primer grupo, la app detiene la
+  sesión de la principal para volver a conectar a los 4 s (`reiniciar`). Pero la caza toma esa parada como si la hubieras detenido tú: se
+  apaga y no vuelve. Está en `main` desde la v1.292. No se tocó para no chocar con el PR #25, que lo arregla (`reconectando`).
+- Lo que impide ir al almacén solo por un rato (la plaza, la config sin confirmar, el turno en la fila, la vuelta tras reconectar) cuenta
+  como visita fallida. A la segunda, el piloto deja de sacar eso de la Kafra. Pasa lo mismo al comprar sin saber aún el zeny o el peso.
+- La lista de monstruos que se ignoraban antes del piloto se olvida apenas se manda, aunque el juego no la guarde.
+- La cola del piloto de una acompañante puede caerse con su prueba de clase si la pantalla quita algo al mismo tiempo, como la de la
+  v1.317.
+- Más textos: el título del paso de la Historia sin traducir; «Me quedan pocas pociones» también cuando solo falta SP.
+- De la revisión de la primera mitad:
+  - la preferencia de grupo de la principal se guarda antes de mandarse;
+  - el nivel de la principal vale 1 hasta que llega;
+  - la revisión del autopiloto a los 45 s se repite;
+  - la tienda para todas no se suelta si falla;
+  - las desconexiones alargan lo que mide el viaje a la tienda.
+
+## La revisión de errores: el autopiloto y las acompañantes (v1.330, 23-dic-2026)
+
+La corrida de las 18:26 UTC del 23-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. Del juego llegó una copia nueva (la 1.2.5, del 23-dic: el Algoz y otras clases más fuertes, ayudar en
+la Torre sin Fin, el menú nuevo en el celular y el aviso en pantalla de la carta de MVP); adaptarla le toca a la sesión de la adaptación.
+Revisó el área 15 de la rotación: `Autopiloto`, `Acompanante`, `FarmeoDeEquipo`, `LoQueHaceLaApp` y `CasillasDelJuego` (en `caza/`).
+
+### Lo que estaba mal
+
+**Lo que curan las pociones, con la VIT sola.** En el juego, una poción de HP cura un 2 % más por punto de VIT, un 10 % más por nivel de
+Aumentar Recuperación de HP y un 5 % más por nivel de Aprender Pociones (motor del juego: `100 + 2·VIT + 10·nivel + 5·nivel`). La app lo
+cuenta así desde la v1.217 (`Luchador.multPocion`) en el riesgo y en la config de los roles, pero tres lugares seguían con la VIT sola:
+- **Las pociones que el autopiloto le da a elegir a la simulación del riesgo** (`pocionesPosibles`). Deja fuera las «muy chicas» para su
+  HP (menos de la mitad del 12 % de su HP máximo). Con VIT 20, Aumentar Recuperación de HP Nv 10 y 4.000 de HP, la Poción Naranja cura 300
+  y la contaba como 175: quedaba fuera, y el autopiloto elegía entre pociones más caras.
+- **El orden de la lista al aplicar el cambio de pociones** (`hacer`), con el mismo bono a medias.
+- **La compra de pociones** (`Registro.comprasDePociones`). Lo que cura por hora (las pociones que toma por hora por lo que cura cada
+  una) contaba la VIT sola, y lo dividía por lo que cura cada candidata con el bono entero. Con VIT 20 y Aumentar Recuperación de HP Nv 10
+  la compra salía al 58 % (1,4 / 2,4) de lo que debía.
+
+**Textos con el nombre en portugués o con el código del mapa**, en lo que ve el jugador:
+- **«Farmear el equipo».** Cuando el que aguanta solo caza su zona del mapa del líder, el Registro decía «[Bea] Equipo: farmea su zona
+  del mapa («Farmar por conta própria»).» y, al volver, «(«Seguir o líder»)». La ayuda de «Farmear el equipo» decía «Farmar por conta
+  própria» y «Quem pega, fica». En el juego en español: «Farmear por mi cuenta», «Seguir al líder» y «Quien recoge, gana».
+- **El aviso del Ala de mosca.** En la salida en que cada uno caza su zona, decía «la Asa de Mosca automática» y «la Asa del líder». En
+  el juego: «Ala de mosca automática».
+- **El panel del homúnculo** decía «para evolucionar le falta … la Pedra do Sábio en la mochila». En el juego: «Piedra de Sabio».
+- **La ficha de cada acompañante** (en «Avanzado › Grupo») decía el código de su mapa: «Bea · Nv 50 · prt_fild08 · bot encendido».
+- **La razón del cambio de mapa** del autopiloto decía el código: «pruebo prt_fild08: podría rendir…», «el mejor con lo medido:
+  prt_fild08 (+20% contra el actual)». Sale en la propuesta «Cambiar de mapa» del modo «Me pregunta», en el panel del autopiloto y en el
+  Registro.
+
+### Cómo queda
+
+- **Las pociones** se cuentan con el bono entero en los tres lugares (`bonoDePociones` en el autopiloto, `multPocion` en la compra), como
+  en el riesgo y los roles. Con Aumentar Recuperación de HP, la Poción Naranja vuelve a estar entre las que elige el autopiloto, y la compra
+  es para lo que se gasta. Sin esas habilidades no cambia nada.
+- **Los textos** dicen los nombres del juego en español: «Farmear por mi cuenta», «Seguir al líder», «Quien recoge, gana», «Ala de
+  mosca automática», «Piedra de Sabio».
+- **La ficha de la acompañante y la razón del cambio de mapa** dicen el nombre del mapa en el juego («Campo de Prontera»).
+  `EleccionDeMapa.decidir` recibe cómo se llama cada mapa, y el autopiloto le pasa el nombre del juego. Sin nombres, como lo usa el resto
+  del núcleo, dice el código, como antes.
+- **La prueba:** `ElAutopilotoV330Test` (6 pruebas, en la caza):
+  - las pociones que prueba el autopiloto: con Aumentar Recuperación de HP Nv 10 entra la Poción Naranja (antes quedaba fuera);
+  - la compra: en la Cueva de Payon, las pociones por hora de la que compra son las que gasta (antes, 75 en vez de 129);
+  - el Registro dice «Farmear por mi cuenta» y «Seguir al líder» (antes, «Farmar por conta própria»);
+  - las ayudas de «Lo que hace solo» citan los nombres del juego (compara cada «…» con la traducción oficial del juego);
+  - la ficha de la acompañante dice «Campo de Prontera»;
+  - la razón del cambio de mapa dice el nombre (sin la corrección no compilaba: `decidir` no recibía los nombres).
+
+  Las cinco primeras fallaban sin la corrección. En el núcleo, `ZonaV228Test` (el aviso del Ala de mosca) y `DespensaTest` (el homúnculo
+  sin la piedra) también fallaban sin ella.
+- **En esta sesión:** el núcleo entero (272 archivos de prueba, 1.595 pruebas) y la caza (42 pruebas), todo bien. La app no cambió.
+- **En «Pruebas»** ([51414709221](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51414709221), sobre `a651ebb`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **El plan de zeny de una acompañante de apoyo se rehace cada 3 min.** En el grupo, la que hace de apoyo no tiene plan a largo plazo
+  (`planDe` lo suelta), pero después `precioSolo` se lo calcula de cero si su propio rol no dice apoyo, como en la prueba de clase. Lo
+  pesado, que debía rehacerse cada 30 min, va en cada vuelta, y la pantalla le muestra lo que vale su zeny.
+- **La línea «Mapa:» no siempre dice lo que va a hacer:**
+  - con el mapa fijado y alguien que no entra en él, dice «se queda» hasta que el automático se va;
+  - en una ciudad dice «estoy midiendo este mapa (15 min)»;
+  - en una ciudad con el bot apagado dice «en ~N min» y se va enseguida.
+
+  Casi siempre dura segundos. Va al área 16, con la pantalla.
+- **«· farmeo de la build: …»** se suma a la razón del cambio de mapa también cuando el mapa se eligió por la EXP, donde no contó.
+- **Más textos con el código del mapa** (para el área 16, la del Registro): «Moriste en prt_fild08.» y, en una acompañante, también
+  «[Bea] murió en prt_fild08.» (la misma muerte en dos líneas); «Grupo: llamo al grupo a prt_fild08.». El aviso de una acompañante de
+  apoyo sin habilidades de apoyo cita el tipo que manda el servidor («[ressurreicao]»).
+- **Poco:** «Farmear» con «Hazlo» no suelta la medición del mapa de antes ni el objeto buscado; `Acompanante.reiniciar` no borra sus
+  misiones, su pase ni su álbum de la sesión anterior; pedir una casilla después de apagar se cae.
+
+## La revisión de errores: el registro y la pantalla (v1.332, 24-dic-2026)
+
+La corrida de las 00:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. La adaptación a la 1.2.5 (el PR #28, de la otra sesión) ya usa la v1.331. Revisó el área 16 de la
+rotación: `Registro` (en `caza/`), `ControladorUi` y `ui/Modelo`.
+
+### Lo que estaba mal
+
+**En el registro** (`caza/`):
+- **«Volver a la config de la primera conexión» podía ser de otro personaje.** La app guardaba una sola config «de antes», la primera que
+  veía, y nada la borraba. Al cambiar la principal sin cerrar la app (otro perfil, o en tus grupos otra cuenta que pasa al lugar 0), el
+  botón seguía en BOT y le mandaba al personaje nuevo la config del anterior: sus habilidades, sus pociones y los monstruos que ignoraba.
+- **Las horas cazando en grupo contaban el rato sin conexión.** En grupo, la app suma las horas que caza en cada mapa para que las
+  muertes se olviden con el tiempo (la mitad cada 6 h cazando, en todos los mapas). Esa cuenta no se cortaba al perder la conexión, al
+  cambiar de mapa ni con una sesión nueva: al volver a cazar en el mismo mapa sumaba todo el rato de afuera. Tras 3 h sin conexión
+  contaba 3 h en ese mapa, y las muertes de todos los mapas bajaban al 71 % (tras una noche, al 40 %): un mapa descartado por morir
+  volvía antes de tiempo. Cazando solo no pasaba: esa medida sí se corta.
+- **La venta no seguía a la Cocina.** Lo que se vende se guarda por objeto mientras no cambien tus reglas, y encender o apagar la Cocina
+  no contaba como un cambio. Al apagarla, sus kits, libros y comidas seguían «guardados» en el zeny por hora de los mapas (y al revés)
+  hasta la conexión siguiente.
+
+**En la pantalla** (`ControladorUi`):
+- **Lo que Mapas calculaba para otra de tus cuentas pisaba lo de la principal.** Se guardaba solo por mapa. Después de mirar los mapas de
+  una acompañante que juega por su cuenta, «Ir a cazar», «Fijar» y «Cazar aquí» de la principal en ese mapa le ponían el modo de ataque y
+  la habilidad que la app había elegido para la otra, y «Ahora» en Mapas mostraba el zeny por hora de la otra.
+- **Si la orden de viajar no llegaba a la caza, el mapa fijado quedaba cambiado.** Decía «No está conectada.», pero «Cazar aquí» del
+  buscador de objetos dejaba fijado el otro mapa y «buscando» el objeto, sin que nadie fuera, y «Fijar» e «Ir a cazar» soltaban el que
+  tenías.
+- **La tarjeta de quien ya puede cambiar de clase** decía «no tiene build: elige una para que reparta sus puntos», y tiene build: lo que
+  pide es que la confirmes (el cambio de clase es definitivo y solo sigue la que elijas tú).
+- **«Ahora», con un mapa fijado,** decía el mapa de ahora: de camino al que fijaste, o en la ciudad por un mandado, «Se quedan en Bosque
+  de Payon…».
+- **Mapas, en la salida a farmear el equipo,** decía «Se quedan mientras cazan el monstruo del pase.».
+- **«El grupo gana … de EXP por hora aquí.»**, en «Ahora», sumaba a todas tus cuentas, también las que juegan por su cuenta o llevan otro
+  grupo en otro mapa (en Mapas, desde la v1.269, solo cuentan los de su grupo en su mapa).
+- **La fila del equipo** decía los bonos con otra lista que la de las builds: lo que no tenía salía con la clave de los datos en
+  mayúsculas («MATK% +15», «CONJURACAO% +20»), y la esquiva, la precisión y el crítico como «FLEE», «HIT» y «CRIT». En las builds
+  faltaban dos: «danoCritico% +10» y «distancia% +…» (12 objetos).
+- **La cuenta que juegas a mano, sin su nombre guardado,** salía «Cuenta 1», como la principal: la primera acompañante es la del lugar 2.
+
+### Cómo queda
+
+- **La config de antes** es la de cada personaje: la primera que la app vio de él. Hasta que llega la suya, no hay botón.
+- **Las horas en grupo** vuelven a empezar cuando empieza la medida de cazar solo: al dejar de cazar, al cambiar de mapa y con una sesión
+  nueva.
+- **La venta** se vuelve a calcular al encender o apagar la Cocina.
+- **Lo que calcula Mapas** se guarda por cuenta y por mapa.
+- **Sin la orden,** el mapa fijado y el objeto buscado quedan como estaban.
+- **La tarjeta:** «Prueba ya puede ser Hechicero: confirma su build en BOT (…)», con «Elegir build».
+- **«Ahora»** dice el mapa que fijaste, y la EXP del grupo es la de los que cazan con la principal en su mapa, como en Mapas. **Mapas:**
+  «Se quedan mientras farmean el equipo.».
+- **La fila del equipo** usa los nombres de las builds (`EquipoDeBuild.nombreDeBono`): «MATQ % +15», «tiempo de lanzamiento % +20»,
+  «esquiva +10». Con el daño crítico y el daño físico a distancia, ya no queda ningún bono con la clave.
+- **«Cuenta 2»,** como en tus grupos.
+- **Las pruebas** (todas fallaban sin la corrección):
+  - `ElRegistroV332Test` (3, en la caza): la config de antes de Ana y la de Beto; 3 h sin conexión no suman horas (antes, 3,0) y 10 min
+    cazando sí; el Kit de cocina profesional se guarda con la Cocina y se vende sin ella;
+  - `NombresDeBonosV332Test` (en el núcleo): cada bono de los objetos del juego tiene su nombre (faltaban `danoCritico%` y `distancia%`;
+    también con el `juego.json` de la 1.2.5 del PR #28);
+  - `LaPantallaV332Test` (8, en la app): la tarjeta de la que confirma su build; la fila del Báculo de Arco («ATQ 60 · MATQ % +15 · INT
+    +3»; antes, «MATK% +15»); «Ahora» con el mapa fijado; Mapas en la salida de farmeo; la orden que no llega, con «Cazar aquí», «Fijar»
+    e «Ir a cazar»; «Cuenta 2»; la EXP del grupo (100 k y no 150 k); y lo que Mapas calcula para Bea, que ya no le da a la principal su
+    zeny por hora (antes, «+23 k zeny/h»).
+- **En esta sesión:** el núcleo entero (273 archivos de prueba, 1.596 pruebas), la caza (45 pruebas) y la app (14 archivos, 156
+  pruebas, con las capturas), todo bien. Maven Central contestaba 429 (demasiados pedidos): la app se probó con su espejo de Google, con
+  un script de inicio de Gradle fuera del repositorio.
+- **En «Pruebas»** ([51481228658](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51481228658), sobre `a1fbb9f`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Las líneas del Registro con el código del mapa** («Viajo a prt_fild08.», «Llegué a…», «Entré al mapa…», «Cambio de mapa: …»,
+  «Moriste en…», las del grupo, las runas por mapa y el diagnóstico). Son una docena de líneas de la sesión, que no tiene los nombres de
+  los mapas: conviene cambiarlas todas juntas (que la sesión reciba los nombres de la caza), no de a una. Propuesta para Angel.
+- **La línea «Mapa:»** sigue como estaba: arreglar «estoy midiendo» en la ciudad deja a la vista el «en ~N min» de la parada. Van juntos.
+- **Las builds de tu grupo** (`buildsConSuGrupo`) leen la build dos veces: si cambia en el medio, la hoja del objeto se cae (raro).
+- **El ranking de Mapas guardado** no se rehace al cambiar el reparto de EXP, lo ignorado, la poción, las habilidades de ataque, el SP
+  ni quién te sigue.
+- **El mapa fijado y el pase, las cartas o el farmeo:** «Fijar» promete que se quedan hasta que lo sueltes, y ese piloto los lleva al
+  mapa de su monstruo. Para Angel: ¿manda el mapa fijado o el pase?
+- **Poco:** el aviso de la caza con «la cuenta N» (`Caza`, 3483) tiene el corrimiento que tenía «Cuenta 1»; «Soltar» de una acompañante
+  borra lo guardado antes de saber si llegó la orden, y «Hazlo» dice «Vamos a…» aunque no llegue; un nombre con «%» en el diagnóstico
+  del grupo; en BOT, la séptima poción y el borrador sin guardar se pierden sin aviso.
+
+## La revisión de errores: la app por fuera (v1.333, 24-dic-2026)
+
+La corrida de las 06:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. Revisó el área 17 de la rotación: lo que rodea a la caza y a las pantallas (`MainActivity`,
+`AppRoIdle`, `Seguridad`, `Actualizador`, `JuegoActivity`, `CrearCuentaActivity`, `FlujoDeCuentaNueva`, `Hud`, `AlmacenesAndroid`,
+`CuentasCifradas` y las envolturas `*ConContext`) y, en `caza/`, `Preferencias`, `Credenciales`, `Personajes`, `RedOkHttp`,
+`Plataforma`, `Guardado`, `AlmacenesEnArchivos` y `LadoDeLaCaza`.
+
+### Lo que estaba mal
+
+**La actualización** (`Actualizador`, `CrearCuentaActivity`):
+- **Se instalaba sola mientras creabas una cuenta.** La app no se instala sola mientras está a la vista una de sus pantallas, y la página
+  de crear cuenta no se contaba. Al pasar a ella, la pantalla principal se detiene: con una versión nueva ya bajada, se instalaba en ese
+  momento y la página se cerraba en medio del registro (también con el reloj del servicio, cada minuto).
+- **Una bajada que fallaba volvía a probar siempre a los 30 min.** Los fallos seguidos volvían a cero al llegar la lista de versiones,
+  antes de bajar el APK: la espera, que se duplica con cada fallo hasta 3 h, no crecía nunca, y cada media hora bajaba otra vez el APK
+  entero. Lo bajado a medias (`.parcial`) quedaba en el teléfono hasta la vez siguiente.
+
+**Tus cuentas** (en `caza/`):
+- **El mapa fijado de una acompañante se quedaba en su ranura.** Al cambiar la cuenta de una ranura (en Ajustes, al cargar un perfil o
+  cuando otra pasa al lugar 0 para llevar tu primer grupo), la cuenta nueva iba al mapa que le habías fijado a la de antes: la caza lo
+  recordaba en memoria y lo usaba antes que lo guardado (que Ajustes sí borra), y cargar un perfil no lo borraba. Fijar o soltar el mapa
+  de una acompañante sin la caza andando decía «No está conectado.» y lo cambiaba igual en memoria; «Soltar» borraba además lo guardado.
+- **Un fallo pasajero del almacén de llaves podía borrar tus perfiles.** Las cuentas van cifradas; si el almacén de llaves de Android
+  falla un momento, la app lee otro archivo sin cifrar, que no tiene los perfiles. Esa lista vacía quedaba en memoria hasta cerrar la
+  app, y «Guardar perfil» la escribía después en el cifrado, con el nuevo solo: se perdían los que tenías.
+- **El registro de «Crear cuenta»** tapaba el usuario de la cuenta nueva pero no el de las otras de su grupo («en Grupo 1 con
+  juan_ro»), y el registro es lo que se copia y se pega en el chat.
+
+**Los nombres del juego** (`MainActivity`, `Piloto`, `Preferencias`):
+- **La Guía de builds** decía el camino con las claves de los datos («NOVICE › SWORDMAN › KNIGHT»; en la parte trascendida,
+  «NOVICE_HIGH › SWORDMAN_HIGH › LORD_KNIGHT») y los puntos como «PUNTOS JOB».
+- **La ficha de cada acompañante** decía su postura y su modo de ataque con los códigos del bot del juego («Postura: ranged-buff-ataque ·
+  Ataque: skills-e-basico»).
+- **Las misiones sin cupo** decían «SIN VAGA», en portugués, en su tarjeta y en el piloto («Sin vaga para aceptar…»), y las del Álbum de
+  Memorias «SIN VAGA» por no ocupar cupo.
+- **Las notas de la build** decían «Ana es Novicio» y la clase con su clave («ahora es Knight»).
+
+### Cómo queda
+
+- **La página de crear cuenta** se cuenta como pantalla a la vista: mientras está abierta, no se instala.
+- **Los fallos seguidos** vuelven a cero solo cuando termina bien (o no hay nada que bajar): 30, 60, 120 y 180 min. Lo bajado a medias
+  se borra al cortarse.
+- **El mapa fijado** de cada ranura es el guardado: se olvida al cambiar la cuenta de la ranura, también al cargar un perfil. Sin la
+  caza andando, fijar o soltar no cambia nada: «Soltar» guarda el cambio solo si llega la orden, como «Fijar».
+- **Los perfiles** quedan en memoria solo si se leyeron del archivo cifrado, como la lista de cuentas; si no, se vuelven a leer.
+- **El registro** tapa el usuario de todas («en Grupo 1 con ju•••ro»); la pantalla las sigue nombrando como antes.
+- **Los nombres,** como en el juego en español: «PRINCIPIANTE › ESPADACHÍN › CABALLERO», «PRINCIPIANTE T. › ESPADACHÍN T. › LORD
+  CABALLERO» y «PUNTOS DE HABILIDAD»; las posturas Tanque, Cuerpo a cuerpo, A distancia, Apoyo y ataque y Solo apoyo, y los modos Solo
+  ataque básico, Habilidades y ataque básico y Solo habilidades; «SIN CUPO: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA», «Sin cupo
+  para aceptar…» y «ÁLBUM DE MEMORIAS · NO OCUPA CUPO»; «Ana es Principiante», «ahora es Caballero».
+- **Las pruebas** (todas fallaban sin la corrección):
+  - `ElGuardadoV333Test` (6, en la caza): el perfil con otra cuenta en la ranura olvida su mapa fijado (con la misma, lo deja); la cuenta
+    nueva de una ranura no va al mapa de la de antes; la que pasa al lugar 0 no se lo lleva; fijar o soltar sin la caza andando; el almacén
+    de llaves que falla un momento y vuelve: «Guardar perfil» deja los dos perfiles (antes, solo el nuevo); las notas de la build;
+  - `LaAppPorFueraV333Test` (7, en la app): las pantallas a la vista con la página abierta (antes, ninguna); la Guía de builds, la ficha de
+    una acompañante y las misiones sin cupo con los nombres del juego; «Soltar» sin que llegue la orden deja lo guardado (antes, nada); la
+    bajada que se corta: sin `.parcial`, y 30 min y después 60 (antes, 30 las dos veces); el registro de «Crear cuenta» sin «juan_ro»;
+  - `TodasLasMisionesTest` (en el núcleo): «Sin cupo para aceptar».
+- **En esta sesión:** el núcleo entero (273 archivos de prueba, 1.596 pruebas), la caza (10 archivos, 51 pruebas) y la app (15 archivos,
+  163 pruebas, con las capturas), todo bien. La app, con el espejo de Maven de Google, como en la v1.332 (Maven Central contestaba 429).
+- **En «Pruebas»** ([51533860233](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51533860233), sobre `be5bd7f`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Girar el teléfono mientras se crea el personaje** empieza otra creación con la misma cuenta. La pantalla principal se rehace al girar,
+  y lo que lleva la creación (cuál se está creando y cuáles ya se probaron) vive en ella: la nueva no ve la que sigue en marcha. Propuesta
+  para Angel: que la creación viva fuera de la pantalla.
+- **El juego abierto de una ranura** se trae al frente si se vuelve a pedir, y si recarga entra con la cuenta y el nombre de cuando se
+  abrió: si cambiaste la cuenta de esa ranura entretanto, con la de antes.
+- **Poco:** la llave de GitHub leída mientras falla el almacén de llaves queda como «sin llave» hasta cerrar la app; la copia sin cifrar
+  de tus cuentas no se borra si la cifrada ya tenía una; cargar un perfil cambia las cuentas sin esperar a que la caza termine de
+  pararse; el APK ya bajado se vuelve a bajar después de cerrar la app; la nota de la build quitada se pierde con un Principiante o si
+  cambió de camino; girar el teléfono cierra los diálogos de la pantalla principal; un nombre con «%» en «Sin grupo, …: ~N h».
 
 ## Lo que pidió Angel: los MVP y las plazas con las Campanas (v1.334, 24-dic-2026)
 
@@ -13585,6 +14655,98 @@ elige ese MVP en el menú del juego, pelea en su arena y vuelve a cazar. Si esta
 - Ajustadas: `BoletosDeLaPlazaV334Test` (el texto de las Monedas), `LoQueHaceCadaUnoV281Test` y `AppRealTest` (el interruptor nuevo en
   la lista).
 
+## La revisión de errores: las pantallas (v1.336, 24-dic-2026)
+
+La corrida de las 12:26 UTC del 24-dic. `main` sigue en la v1.325; el PR #22 no tiene comentarios ni revisiones, no hay issues, y
+«Pruebas» está en verde en la rama. La «Copia del cliente del juego» de las 06:26 falló en GitHub: el que la corre no encontró
+github.com al bajar el código. No es de la app, y la copia siguiente lo vuelve a intentar. Revisó el área 18 de la rotación, la última:
+las pantallas (`ui/*`, con lo que llaman de `ControladorUi`). Es la v1.336 porque otra sesión ya usa la v1.334 y la v1.335.
+
+### Lo que estaba mal
+
+**La ficha y Grupo** (`PantallaPersonaje`, `PantallaGrupo`):
+- **«Bot del juego: solo básico» cuando no ataca.** Con «Solo habilidades» y ninguna habilidad en la rotación, la celda del bot decía
+  «solo básico». En ese modo el bot del juego no usa el ataque básico, así que no ataca: «no tiene con qué atacar y se queda sin
+  objetivo», dice el juego. La ayuda del modo, en el editor, ya lo decía.
+- **La Jornada completa salía «lista para entregar».** La cabecera de Misiones y la lente Misiones de Grupo contaban como listas las
+  completas que no se entregan: la Jornada de Midgard la paga el juego solo, y su fila no tiene «Entregar». La celda ya no la contaba.
+
+**Lo que explica la app** (`LoQueHaceLaApp`, `ControladorUi`):
+- **El refino seguro del arma.** La ayuda de «Comprar y refinar equipo» decía que el arma es segura hasta +7, +6, +5 o +4 según su
+  nivel, como en el Ragnarok de siempre. En este juego todo es seguro hasta +4: lo dice su tabla, y la app la usa. El +5 sale con el
+  48 % y, si falla, baja un nivel con el 35 %. La hoja de cada pieza ya lo decía bien.
+- **«Farmar por conta própria»,** en portugués, en el aviso de «Farmear el equipo › Cómo van › Cada uno en su zona».
+
+**Tus cuentas** (`CuentasYGrupos`, `PantallaCuentas`, `PantallaAjustes`):
+- **La hoja de la cuenta seguía con la contraseña vieja.** Si con «Cambiar datos» cambiabas solo la contraseña, la hoja seguía
+  mostrando y copiando la vieja hasta cerrarla y abrirla otra vez. Lo leído se recordaba por el usuario y el personaje, que no cambiaban.
+- **El cupón se borraba aunque no se canjeara.** Sin conectar o con el código mal escrito, el campo quedaba vacío y había que escribirlo
+  de nuevo. En la pantalla de inicio pasaba siempre, porque ahí no estás conectado.
+- **«Ir a Ajustes» sin conectar** cerraba las hojas sin llevar a ningún lado, porque sin conectar no hay pestañas. Además, al conectar,
+  la app abría en Ajustes.
+- **El resumen de «Guardar tus cuentas»** cuenta también las cuentas de los perfiles, pero no se rehacía al borrar o cambiar uno:
+  seguía contando las del perfil borrado.
+
+**Mapas** (`PantallaMapas`):
+- **«Medido aquí» sumaba las muertes de todos.** Con el grupo, sumaba las de todos los personajes de la app, también las de quien juega
+  por su cuenta en otro mapa o lleva otro grupo. Las cifras de «Ahora» sí eran solo de los que cazan ahí.
+- **En «Buscar», al volver a la pestaña,** se olvidaba que cada uno caza por su lado, y no salían los chips para elegir para quién.
+
+### Cómo queda
+
+- **El bot:** con «Solo habilidades» y la rotación vacía, la celda dice «no ataca», en rojo. Con «Habilidades y ataque básico» sin
+  habilidades sigue diciendo «solo básico».
+- **Las misiones:** «lista para entregar» y «1 lista» cuentan solo las que se entregan.
+- **La ayuda del refino:** «arriba de +4 puede fallar y bajar un nivel, nunca se rompe».
+- **El aviso del farmeo** usa el nombre del juego en español: «(así es «Farmear por mi cuenta» en el juego…)».
+- **La hoja de la cuenta** vuelve a leer sus datos cada vez que cambian las cuentas guardadas. Va con `Credenciales.version`, dentro de
+  la vista de tus grupos.
+- **El cupón** se borra solo cuando se manda a canjear.
+- **El panel del autopiloto:** sin conectar dice «…están en Ajustes › Lo que hace solo, al conectar.», sin el botón. Conectada, sigue
+  llevando a Ajustes.
+- **El resumen** se rehace también cuando cambian tus perfiles.
+- **«Medido aquí»** es de los mismos que las cifras de «Ahora» (`AhoraMapa.conQuienes`): no cuenta a quien está en otro mapa ni a quien
+  juega por su cuenta.
+- **Para quién** se guarda en `EstadoNav`, así que sigue igual al salir de Mapas y volver.
+- **Las pruebas:** `LasPantallasV336Test`, 11 en la app; las 10 primeras fallaban sin la corrección.
+  - La celda del bot en los tres modos.
+  - La ayuda del refino contra la tabla del juego: en las armas de nivel 1 a 4, el +4 es seguro y el +5 no.
+  - «Farmear por mi cuenta».
+  - La Jornada completa, en la ficha y en la lente Misiones.
+  - La contraseña nueva en la hoja.
+  - El cupón que no se canjea sigue escrito.
+  - «Ir a Ajustes», sin conectar y conectada. La de conectada ya pasaba: queda para que no se rompa.
+  - El resumen al borrar un perfil.
+  - «Medido aquí: 1 muerte en 25 min.» con Vesper, que juega sola y murió 3 veces. Antes salía «4 muertes en 50 min.».
+  - Los chips de «Buscar» al volver a Mapas.
+- **En esta sesión, todo bien:**
+  - el núcleo: 273 archivos de prueba, 1.596 pruebas, sin cambios;
+  - la caza: 10 archivos, 51 pruebas;
+  - la app: 16 archivos, 174 pruebas, con las capturas.
+- **En «Pruebas»** ([51590837841](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51590837841), sobre `9cfd3de`): el núcleo,
+  la caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **«Botín de hoy» es el de la sesión.** La ficha y la tarjeta «HOY, DESDE LAS 00:00» de Actividad dicen el botín recogido desde que
+  se conectó: no se vacía a medianoche y vuelve a cero al reconectar. La EXP, los monstruos y las muertes de la misma tarjeta sí son los
+  del día. Hay dos arreglos: guardar el botín por día, o llamarlo «de esta sesión». Lo decide Angel.
+- **La fila abierta de Mapas se recuerda por su posición.** Si el ranking se reordena con ella abierta (la calibración lo rehace cada 5
+  min), queda abierto otro mapa, y «Fijar aquí» o «Ir a cazar aquí» van a ese.
+- **«Cazar aquí» para una acompañante** dice que se queda «hasta que elijas otro mapa o lo sueltes». Para ella no hay nada que soltar, y
+  la app puede cambiarle el mapa a la media hora.
+- **«Entrar con» el personaje recién creado** entra con lo que haya en ese momento en el formulario de arriba. Si lo cambiaste o lo
+  vaciaste después de crearlo, ya no es la cuenta donde lo creaste.
+- **Poco:**
+  - con dos cuentas iguales (solo llegan así de un perfil), la hoja de la segunda abre la primera;
+  - una habilidad de la rotación que el personaje no tiene cuenta para el máximo de 5, pero no se ve ni se puede quitar;
+  - la línea «Poción de HP» del editor no sigue al borrador, y la de SP sí;
+  - «Medido en esta sesión.» también abarca el zeny/h, que es calculado;
+  - el rombo y el número de «Refina sola hasta» pueden decir límites distintos;
+  - textos en singular o en plural que no tocan: «1 piezas», «1 cosas esperan tu atención», «Sin contar a Arkan, Vesper: conéctala»;
+  - la hoja de la cuenta se cierra al cambiarle el usuario o el personaje.
+
 ## El refino: lo que cuesta, el MATQ que da, las cartas que lo pierden y el equipo en el informe (v1.337, 24-dic-2026)
 
 Angel, después de preguntar qué da cada refino y si su informe traía el equipo: «sí, corrige los fallos y añade el equipo completo al
@@ -13640,6 +14802,77 @@ otras.
 - `RefinoYEquipoV337Test` (caza, 2): la línea en el informe, corta y detallada, de la principal y de un acompañante; el límite por la carta y
   el que eliges tú.
 - `AppRealTest`: el límite y el aviso en la hoja de la pieza, y que elegir el tope se guarda aunque una carta la deje antes.
+
+## La revisión de errores: la sesión y lo nuevo de `main` (v1.339, 24-dic-2026)
+
+La corrida de las 18:26 UTC del 24-dic. A `main` llegó el PR #29 (la v1.334 y la v1.335: las Campanas para los MVP, los Boletos de la
+Plaza de EXP y las Monedas de MVP que eligen al MVP). Está en la rama; una prueba de la v1.328 busca el texto nuevo de la vuelta a medias
+(«a la plaza o a la Sala de MVP»). «Pruebas» y «Compilar APK» de `main`, en verde. Revisó lo nuevo de `main` y el área 1 de la rotación,
+que volvió a empezar: la sesión, con la conexión, el mapa y los viajes (`Sesion.kt` hasta `procesar`). Es la v1.339 porque otras sesiones
+ya usan la v1.337 y la v1.338. La «Copia del cliente del juego» falló a las 06:26 (GitHub no encontró github.com) y no corrió a las
+12:23 (GitHub no la arrancó). La de las 18:23 arrancó a las 18:59 y salió bien: trae la 1.2.6 (cliente 2.0.0-20261224115506, con nota de
+parche y el motor 288), que adapta la sesión de la adaptación.
+
+### Lo que estaba mal
+
+**Los objetos de EXP en la Plaza de EXP** (`Sesion.ticBonoDeExp`, `usarObjeto`):
+- **La Bonificación de EXP (1 hora) no se usaba nunca adentro de la plaza.** Desde la v1.264 (Angel: «que se usen en el mapa que más les
+  da exp»), la app usa los objetos de EXP adentro de la Plaza de EXP, primero esa bonificación, que dura lo que la visita, o en el mapa
+  que más EXP da. `ticBonoDeExp` la elegía para la plaza, pero `usarObjeto` no usa nada durante un mandado, y la visita a la plaza cuenta
+  como uno: no se mandaba nada y no se anotaba nada. Con el autopiloto apagado la plaza es el único lugar donde se usan, así que no se
+  usaban nunca.
+
+**La Sala de MVP** (v1.335, de `main`; `Sesion.revisarMuerte`):
+- **Morir en la arena terminaba en un viaje a la arena.** Al caer, la app pide salir sin pagar; el juego la deja en Prontera, revivida,
+  y la visita termina y la manda a su mapa con la config de antes de entrar. Pero lo que revisa las muertes no conocía la Sala: a los 5
+  s de revivir anotaba «Reviví: vuelvo a cazar en sala_mvp.» y pedía el viaje a la arena.
+  - Pasaba hasta 60 s «viajando»: el grupo no la seguía y no empezaba ningún mandado, y terminaba con «No llegué a sala_mvp en 60 s».
+  - Si la vuelta a su mapa todavía no había llegado, la pisaba: llegaba sin encender el bot ni devolver su config, con los monstruos
+    que ignoras.
+  - La plaza ya tenía esta guarda; la Sala, no.
+
+**La fila de la Plaza de EXP** (`Sesion.entradaSolaDesdeLaFila`):
+- **El viaje a la Valquiria con la cuenta en la fila contaba como entrar a la plaza.** Con la plaza llena, la cuenta espera en la fila
+  (hasta 90 min) y sigue cazando. Si mientras tanto le toca renacer o pasar a una clase trascendida, va con la Valquiria (`valkyrie`),
+  que no es un mapa de caza ni una ciudad, y la app lo tomaba por «el servidor me metió desde la fila»:
+  - olvidaba la fila, y el servidor le seguía guardando el lugar;
+  - encendía el bot con la config de adentro, en medio de la visita al Maestro;
+  - a los 3 min sin monstruos daba la plaza por «no caza», y no volvía a ella en 2 h (6, 18 y 24 h si se repetía), aunque nunca entró;
+  - las dos vueltas a cazar, la de la plaza y la del cambio de clase, chocaban: una de las dos se rechazaba, y se podía perder la config
+    de antes de la fila, o renacer y volver a un mapa de su nivel de antes.
+
+### Cómo queda
+
+- **En la plaza,** el objeto de EXP se usa como en el cliente (CZ_USE_ITEM2 con su lugar en la mochila). En los demás mandados sigue sin
+  usar nada.
+- **La muerte en la Sala de MVP** se trata como la de la plaza: la visita ya la manda de vuelta, y lo que revisa las muertes no pide nada
+  más.
+- **La entrada sola desde la fila** no cuenta durante los mandados que viajan solos: el cambio de clase, la Sala de MVP y la Torre. El
+  cambio del espacio de la build no viaja y puede ir con el turno de la fila, así que ese no la frena.
+- **Las pruebas:** `LaSesionV339Test`, 3 en el núcleo, que fallan las tres sin la corrección:
+  - con una Bonificación de EXP (1 hora) adentro de la plaza, la usa con su lugar y anota «lo uso en la Plaza de EXP»;
+  - en la fila, el viaje a la Valquiria para renacer deja la visita en la fila, sin «me metió desde la fila»;
+  - tras morir en la Sala de MVP, en 30 s no pide la arena, ni el viaje ni sus canales, y el último viaje sigue siendo a su mapa.
+- **`LaCaza2V328Test`** busca el texto nuevo de `main`.
+- **En esta sesión,** todo bien: el núcleo entero (278 archivos, 1.652 pruebas), la caza (11 archivos, 55) y la app (16 archivos, 174,
+  con las capturas).
+- **«Pruebas»** ([51648185275](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51648185275), sobre `9b7fa26`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Los boletos de la Plaza de EXP** (v1.334): la visita con boleto cuenta para las 2 del día al empezar, aunque no entre; y la que
+  entra con boleto desde el turno de la fila no cuenta.
+- **El diagnóstico de los MVP** dice «la app elige el más fácil de la semana» también con «Usar las Monedas de MVP» apagado.
+- **Poco:**
+  - en la Sala de MVP, a los 30 s de elegir con el estado ya visto, la visita cuenta como adentro esté donde esté;
+  - el cambio de semana con el menú abierto la da por no entrada, con 6 h de espera;
+  - las esperas de la Sala de MVP solo viven en memoria;
+  - el turno de la fila que se pierde tras un cambio del espacio de la build sin soltarse;
+  - la Torre que terminó sin procesarse y se reemplaza al reconectar en un piso;
+  - una invitación o el grupo de la conexión anterior;
+  - los cupones sin respuesta.
 
 ## Mejorar a los personajes: las piezas por sus runas (v1.340, 24-dic-2026)
 
@@ -13981,6 +15214,88 @@ y contra el archivo con que el cliente arma su filtro «por clase»:
 - **La letra de la etapa 10–48 en la Guía de builds** bajó en 43 builds por el reescalado de arriba. Es lo que da la medición con el equipo que cada
   build puede ponerse; si prefieres que una sola build muy rápida en una etapa no mueva las letras de las demás, se puede medir contra otra referencia.
 - En vivo: que GrinSluner ya no intente la malla y que, si el servidor rechaza otra pieza, el aviso salga con su nombre y cada vez más espaciado.
+
+## La revisión de errores: lo nuevo de `main` y la sesión (v1.347, 25-dic-2026)
+
+La corrida de las 00:26 UTC del 25-dic. A `main` llegaron, con los PR #28 y #31 a #33:
+- la v1.337: el refino, con lo que cuesta recuperar los niveles, su MATQ y las cartas que lo pierden;
+- la v1.340 a la v1.342: las piezas por sus runas, las pociones de velocidad de ataque y la carta del arma elegida con el motor;
+- la v1.331 y la v1.343: la 1.2.5 y la 1.2.6 del juego, con el motor 288;
+- la v1.344 a la v1.346: los mapas con el terreno de otro, quién puede tomar cada poción de velocidad y quién se pone cada pieza.
+
+Están en la rama. Al juntarlas:
+- **La ficha del refino** lleva el «sin paso siguiente» de la v1.320 y los nombres de la v1.346.
+- **La ayuda del equipo** lleva la carta del arma de la v1.342 y el refino seguro hasta +4 de la v1.336: en `main` decía «+7/+6/+5/+4 en
+  arma», y la tabla del juego dice +4 para todo.
+- **La prueba de quién se pone qué** (`QuienSePoneQueV346Test`) cita la runa 12 como en el juego: «regeneración de SP», como desde la
+  v1.323 en la rama. La tabla de runas del cliente dice «Regeneração de SP +%d%%», y el catálogo, «Regeneración de SP».
+- **Los tiers** se calcularon otra vez (abajo).
+
+«Compilar APK» de `main`, en verde. Este PR, sin comentarios. El issue #30 (el motor) es de antes de que entrara la 1.2.6 y lo cierra el
+workflow de la copia. La v1.346 resolvió lo de las clases trascendidas, la sospecha de la v1.318 con la capa `Upper`.
+
+Revisó lo nuevo de `main` y el área 2: la sesión desde `procesar`, con los paquetes, la config, el bot, el pase, el Codex y la conexión.
+Es la v1.347 porque `main` llega a la v1.346.
+
+### Lo que estaba mal
+
+**El canal de la principal** (`Sesion.revisarCanal`; v1.176 y v1.292):
+- **Con su grupo armado, la principal no revisaba nunca su canal.** Desde la v1.176 mira cada 15 min si otro canal de su mapa tiene
+  bastante menos gente y se cambia, con el grupo detrás: «la principal (o el líder)» elige el canal.
+- Desde la v1.292 la caza le pasa el grupo con el líder vacío, que el resto de la sesión lee como «yo» (`configEfectiva`). La revisión
+  del canal lo leía tal cual y la tomaba por alguien que sigue a otro líder: no preguntaba.
+- Si su canal se llenaba, se quedaba ahí, con todo el grupo, hasta el viaje siguiente.
+
+**Lo forjado en lo nuevo de la v1.337** (`EquipoPuesto`, `CartasQuePierden`). Desde la v1.318, lo forjado no lleva cartas: sus cuatro
+palabras son la firma del herrero (`cartasConEfecto`), y el cliente no le muestra huecos.
+- **El informe del equipo puesto** leía esa firma como cartas: «Cuchillo +5 [carta 255, Manto del Grupo del Edén I, carta 19145, carta
+  2]».
+- **`CartasQuePierden` también.** Si el número del herrero caía en el de una de sus 8 cartas (unos 8 de cada 65.536 personajes), el arma
+  forjada se refinaba solo hasta +5 o +4, con el aviso de una carta que no tiene.
+
+**La carta del arma con una copia de repuesto** (v1.342; `CartasDeArma.tiene`):
+- **Con el arma final puesta y llena,** otra igual sin cartas en la mochila dejaba la carta del arma «calculando» para siempre.
+  - La caza no calculaba nada, porque en la puesta no hay en qué encajar.
+  - La sesión, que esperaba el cálculo, guardaba del álbum las 109 cartas de arma.
+- **Así no se registraban, y lo que falta en el álbum no se vende:** se juntaban en la mochila mientras la copia siguiera ahí.
+- **Esa copia no se va sola:** las armas no son sobrante, y es de su build. Y cae: la Claymore en lhz_dun03, la Biblia en gl_church…
+
+### Cómo queda
+
+- **El canal:** la revisión lee el grupo como el resto de la sesión. Con el líder vacío, la líder es ella; la que sigue a otro líder sigue
+  sin revisar. Al cambiarse, el aviso dice «(el grupo viene conmigo)».
+- **Lo forjado** sale en el informe sin corchetes, y no se frena por cartas.
+- **`tiene`** mira primero el arma puesta: si está llena, no hay nada que esperar. La guardada por ahora, sin ninguna puesta, sigue
+  contando: cambió de arma para un mapa, o se la quitó para encajar.
+- **Los tiers,** calculados otra vez sobre la rama (`gradle -p nucleo tiersDeBuilds`). Los de `main` se calcularon sin la v1.321 de esta
+  rama, la de «Ataque Generalizado» solo con escopeta. El motor 288 la sigue pidiendo (`armas: ['Shotgun']`), y la wiki, «Apenas com
+  Espingardas».
+  - Con eso, la build de granadas del Justiceiro ya tiene mapas del nivel 49 al 84: pasa de F a D sola y de C a A en pareja.
+  - En otras 13 cambian unos puntos, casi todas en grupo: la de apoyo del Sacerdote pasa ahí de D a F (de 0 a −2), y las demás siguen
+    con su letra.
+- **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
+  - `ElCanalDeLaPrincipalV347Test` (2): la principal con su grupo armado (el líder vacío) pregunta por los canales a los 15 min y se
+    cambia; la que sigue a otro líder, no.
+  - `LoForjadoSinCartasV347Test` (2): el Cuchillo forjado en el informe, sin cartas ni encajes; forjado por el personaje 135.222, que da
+    el número de la Carta Cabra, sin límite ni aviso; con la carta de verdad, hasta +5.
+  - `LaCopiaDelArmaV347Test` (2): `tiene` con la puesta llena y una copia en la mochila. En la sesión, con la carta del arma elegida por
+    el motor, la de Drops va al álbum.
+- **En esta sesión, todo bien:**
+  - el núcleo entero: 291 archivos de prueba, 1.735 pruebas;
+  - la caza: 13 archivos, 62 pruebas;
+  - la app: 16 archivos, 174 pruebas, con las capturas.
+- **«Pruebas»** ([51698740816](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51698740816), sobre `c7429b5`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **De la v1.337:** el límite de refino que eliges se guarda por pieza y no por la copia con cartas. Y dos cálculos del MATQ que se
+  quedan unos puntos cortos.
+- **De la v1.342:** si el cálculo de la carta del arma falla, no se reintenta en 6 h.
+- **De la v1.346:** el código «le falta nivel» al ponerse algo puede estar al revés. Y la ruta del autopiloto todavía mira la clase base
+  para lo que compra en el camino.
+- **De la sesión:** la config de antes de un mandado que se pierde si guardarla da error, y el Codex tras un corte.
 
 ## Ver en vivo: el juego en pantalla mientras la app sigue jugando (v1.348, 25-dic-2026)
 
@@ -14939,6 +16254,160 @@ La lista no cambió en esta versión. Con el equipo del informe, lo que la app b
   `PiezasEmpezadasV353Test` y, en la caza, `EsperaYGrupoV357Test`.
 - El núcleo (1.824) y la caza (58), enteros.
 
+## La revisión de errores: «Ver en vivo», el protocolo y lo nuevo de `main` (v1.361, 25-dic-2026)
+
+La corrida de las 06:26 UTC del 25-dic. A `main` llegaron, y están en la rama:
+- la v1.348 (PR #34): «Ver en vivo», el juego en pantalla mientras la app sigue jugando;
+- la v1.349 a la v1.355, subidas directo a `main`: el mejor equipo calculado, el equipo medido de las 54 builds, el botín en las salidas
+  y en su zona, «Farmear el equipo» sin límite de tiempo, la Bendición que no se usó, todos los bonos de cada pieza y el informe de la
+  v307 (el día en cero, el pase que no era y el daño medido).
+
+Al juntarlas:
+- **La ayuda de «Farmear el equipo»** va sin la fila de los minutos por día, que quitó la v1.352. Lleva el nombre del juego en español,
+  «Farmear por mi cuenta» (v1.336); en `main` dice «Farmar por conta própria».
+- **Los efectos de lo puesto y lo que suma una pieza** (`EfectosDeEquipo`, `Asesor`) llevan lo de la v1.354: el refino, la clase y los
+  atributos de quien lo lleva. Siguen sin leer la firma de lo forjado como cartas (v1.318).
+- **La cuenta que deja de elegir su mapa** (`Caza`) suelta el bono de botín como en la v1.352 (`sinBonoDeDrop`), y lo de su piloto como
+  en la v1.327.
+- **`MainActivity`:** el camino de la build con los nombres del juego (v1.333) y «Ver en vivo» (v1.348), las dos.
+- **`LaCopiaDelArmaV347Test`** usa las piezas de la guía sin lo medido (`GuiaSinMedir.datos`, v1.350), como las demás pruebas de la carta
+  del arma: con lo medido, la build de lanza cambia de arma a nivel 95.
+- **Los tiers** se calcularon otra vez, dos veces: los de `main` siguen sin la regla de la v1.321.
+- **`NombresDeBonosV332Test` falló** con lo de la v1.354: un bono sin su nombre en español. Es la tercera corrección, abajo.
+- **Mapas, en una salida de «Farmear el equipo»,** dice el texto nuevo de la v1.355 («Se quedan mientras buscan las piezas de «Farmear el
+  equipo»»), y `LaPantallaV332Test` lo cita así.
+
+«Compilar APK» de `main` está en verde en el último commit (`f705110`), y este PR no tiene comentarios. La copia del cliente de las
+00:23 no arrancó; la de las 06:23 arrancó a las 06:33 y no trajo nada nuevo (sigue la 1.2.6). El issue #30, del motor, sigue abierto
+aunque ya no hace falta.
+
+Revisó la v1.348 a la v1.351 de `main` y el área 3, el protocolo: los paquetes, el bot, la config del juego, lo que se recoge, el catálogo
+y el traductor, contra el cliente 2.0.0-20261224115506. La v1.352 a la v1.355 llegaron mientras tanto y quedan para la corrida
+siguiente. Salió como la v1.356, porque `main` llegaba a la v1.355. En la corrida de las 12:26 pasó a la v1.361: `main` usó también la
+v1.356 y llega a la v1.358, y otras dos sesiones tienen la v1.359 y la v1.360 en sus ramas.
+
+### Lo que estaba mal
+
+**«Ver en vivo» le borraba la fila y el turno de la Plaza de EXP** (`Sesion.noReentrarPor`; v1.348):
+- **Volver a entrar al mapa borra la fila y el turno.** La app lo hace para que el juego en pantalla lo reciba todo desde el principio, y
+  pasa por lo mismo que un corte de la conexión: se pierden el lugar en la fila de la Plaza de EXP y el turno de 60 s.
+- **La guarda no los veía.** Es la que no deja volver a entrar con algo a medias, y miraba solo la visita a la plaza, que en la fila ya
+  cuenta como terminada. El turno no lo miraba.
+- **Con el turno,** la app ya no iba a la plaza: se le pasaban los 60 s, sin el aviso de «se me pasó el turno».
+- **En la fila,** la daba por libre: dejaba de esperar la entrada sola del servidor, y la Torre sin Fin, el grupo y otra visita la contaban
+  libre hasta el aviso siguiente de la fila.
+- **Contradecía lo que dice la app:** el diálogo de «Ver en vivo» dice que con una Plaza a medias hay que esperar, y la KDoc de `reentrar`,
+  «sin nada a medias».
+
+**La línea del estado del bot salía en portugués con 12 estados del juego** (`EstadoBot.frase`):
+- La tabla de estados del cliente tiene 36 y la app conocía 24. Los otros salían con el código: «Indo ao armazem», «Suspenso manual»,
+  «Voltando a caca»…
+- Salen en la pantalla y en la línea del estado cuando el bot va al almacén, compra, vuelve a la caza, usa el Ala de mosca, se pausa por el
+  control manual o cambia de flecha.
+
+**Tres bonos salían con la clave de los datos** (`EquipoDeBuild.nombreDeBono`; desde la v1.354):
+- **La v1.354 arma los bonos con los efectos.** En las piezas cuyo efecto depende del refino, la clase o los atributos (111 con guion),
+  `bonus` y `bonusDe` salen de `Conjuntos.bonos`, con las claves de los efectos.
+- **Tres claves no tenían nombre:** «critDano%», «atk%» y «posConjuracao%». Salían así en los datos y los bonos de un objeto, en la build,
+  en los cambios de pieza, en los conjuntos y en los pesos de las runas. Por ejemplo, la Carta Mafioso: «critDano% +15».
+- **La prueba de la v1.332** solo mira los bonos a +0, y vio el primero.
+
+### Cómo queda
+
+- **La fila y el turno** cuentan como algo a medias. «Ver en vivo» dice «… está en la fila de la Plaza de EXP: el juego en vivo empieza
+  apenas termine, sin cortarle nada» (o «tiene su turno en la Plaza de EXP») y espera.
+- **Los 12 estados** van como los dice el juego en español (su catálogo): «Yendo al almacén», «Guardando objetos en el almacén», «Comprando
+  en la tienda», «Volviendo a la caza», «Usando Ala de mosca», «Pausado por el control manual», «Cambiando de flecha», «La flecha elegida
+  se acabó», «Habilidad vetada en el área», «Almacén no disponible», «Falla operativa» y, sentado, «Descansando». Los 24 de antes, igual.
+- **Los tres bonos** van como en las runas, que los dicen como el juego en español: «daño crítico %», «ATQ %» y «retraso tras el
+  lanzamiento %».
+- **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
+  - `LaPlazaEnVivoV361Test` (2): con el turno y en la fila, `reentrar` dice por qué no, no suelta el mapa, y el turno y la fila siguen.
+    Fuera de la fila, ya puede.
+  - `ElEstadoDelBotV361Test` (2): los 12 como en el juego, y los 24 de antes, igual.
+  - `NombresDeBonosV361Test` (2): todas las claves que arma `Conjuntos.bonos` (29) tienen su nombre, y la Carta Mafioso dice «daño
+    crítico % +15».
+- **En esta sesión, todo bien:** el núcleo (304 clases, 1.844 pruebas), la caza (16, 69) y la app (17, 182).
+- **«Pruebas»** ([51747712612](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51747712612), sobre `b0a1070`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien en el segundo intento. En el primero, el núcleo y la caza pasaron, y la app no llegó
+  a empezar: Maven Central contestó 429 (demasiados pedidos) al bajar un jar de Robolectric.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **De «Ver en vivo»:** volver a entrar con la ventana de la Torre o el álbum pedidos pierde la respuesta. Tampoco mira si está muerto.
+- **Del protocolo:**
+  - el caché del traductor no tiene candado entre hilos: se pierden entradas del caché, y no hay una prueba que falle siempre;
+  - el umbral de las pociones llega a 100, y el cliente, a 99;
+  - los textos de varias líneas, que el cliente traduce línea por línea.
+- **Del equipo medido (v1.350):** en unas 150 fases, la pieza medida no tiene huecos y la fase sigue pidiendo su carta: la app la guarda
+  para la build y no la pone en el Álbum.
+
+## La revisión de errores: la esquiva perfecta, el arma recién quitada y lo que no hiere (v1.362, 25-dic-2026)
+
+La corrida de las 12:26 del 25-dic de la revisión de errores: lo nuevo de `main` (la v1.352 a la v1.358) y el área 4 de la rotación, el
+combate (`Combate`, `AjusteMedido`, `Buffs`, `Habilidades`…), contra el motor del juego (la copia 2.0.0-20261224115506). Es la v1.362 porque
+`main` llega a la v1.358, las ramas de otras dos sesiones tienen la v1.359 y la v1.360, y la v1.361 es la de la corrida de las 06:26.
+
+### Qué estaba mal
+
+- **La esquiva perfecta de las piezas con guion no contaba** (`Conjuntos.bonos`, v1.354). Desde la v1.354, los bonos de una pieza con guion
+  salen de sus efectos, y ahí faltaba la esquiva perfecta (`bFlee2` en el motor; `fleeP` en los efectos). El combate la contaba; al
+  valorar la pieza (qué ponerse, qué guardar) y en su texto, no. La Carta Kavach Icarus la había perdido (la wiki le da «esquivaPerfeita»
+  1), y la del Manto de las Valquirias (5 más 2 por refino, a las líneas del Mago, el Arquero y el Acólito), la Carta Rosa silvestre (5, a
+  la del Ladrón) y la Carta Calentador (3, a la del Espadachín) no contaba nunca.
+- **El arma recién quitada volvía por otro camino** (`DirectorDeEquipo.evaluar`, v1.356). Lo que la app le quita a un personaje para ponerle
+  otra pieza no vuelve en 24 horas, salvo que en el mapa de ahora rinda mucho más (un 10 %). El cálculo de EXP la frenaba, pero después
+  entraba igual como «el arma de la mochila que rinde igual o más en todo que la puesta» (`armaSinPerder`). Esa compara solo el ATQ y los
+  bonos, no lo que da contra una raza, un elemento o una habilidad, ni la munición. Volvía con su mejora de 0,1 y sin pasar por la media de
+  sus mapas. GrinSluner, con el Arco de cazador puesto y el Arco del Edén III recién quitado: volvía en 15 de sus mapas. Con el Arco de
+  Arquero orco puesto era peor: en tres mapas el cálculo no le ponía el del Edén, y por estar recién quitado se lo ponía.
+- **Lo medido de lo que pega se comparaba también con los que no hiere** (`AjusteMedido.factores`). El daño que se ve en el juego sale de
+  los golpes a los monstruos que el bot ataca, y al que no hiere no lo ataca: busca otro (el cliente: «Este monstro é imune ao ataque que
+  você tem agora. O Bot procura outro alvo»; la app lo sabe desde la v1.356, `MotorDeCaza.hiere`). Lo calculado contaba a esos con daño 0.
+  En la Mazmorra de la mina (F1), con un arma neutra, el Noxious (Fantasma 3) es 30 de cada 110: el factor del golpe básico llegaba a
+  1,35 a los 1.000 golpes (y a 1,375 con más) aunque pegara justo lo calculado, y ese factor vale en todos sus mapas.
+- **Una pelea que no acaba salía como la más rápida** (`EstrategiaDeHabilidades.peleaCon`). Cada ciclo es la habilidad y los golpes normales
+  de su espera. El golpe normal de un elemento que cura al monstruo (el motor del juego no lo corta en 0: la Sombra contra un No-muerto)
+  puede deshacer lo que le quita la habilidad, y entonces los usos y los segundos salían negativos.
+
+### Cómo queda
+
+- **La esquiva perfecta** está en los bonos que salen de los efectos, como «esquivaPerfeita», con su peso (sin medir, el fijo de 0,5). La
+  Carta Kavach Icarus vuelve a dar «esquiva perfecta +1» (con la pieza a +5 o más, no: su guion). El Manto de las Valquirias +4 da 13 a un
+  Cazador y nada a un Caballero, y la Carta Rosa silvestre, 5 a un Asesino: para él vale 2,5 más que para un Caballero.
+- **El arma recién quitada** tampoco entra como «rinde igual o más en todo», con la misma regla: solo si en este mapa rinde mucho más. El de
+  apoyo y el que no lleva arma, como antes.
+- **Lo calculado** de lo que pega (el golpe básico y cada habilidad) es la media de los monstruos que el bot ataca. El daño recibido sigue
+  con todos los que pegan. El medidor pasa el SP máximo de cada uno, para saber con qué habilidades hiere (`MedidorDeCombate.actualizar`,
+  `spMax`).
+- **La pelea** cuyo ciclo no le quita nada no acaba nunca, como la de una habilidad que no le hace daño.
+- **Las pruebas,** en el núcleo; las que prueban lo corregido fallan sin la corrección:
+  - `LaEsquivaPerfectaV362Test` (4): la Carta Kavach Icarus y su texto, el Manto de las Valquirias por clase y refino, las Cartas Rosa
+    silvestre y Calentador, y lo que vale la Rosa silvestre para un Asesino y para un Caballero.
+  - `LaArmaQuitadaV362Test` (3): con el Arco de cazador, el del Edén recién quitado no vuelve donde rinde algo más; con el de Arquero orco,
+    tampoco donde el cálculo no lo pondría; donde rinde mucho más, vuelve (esta ya pasaba).
+  - `LoQueNoHiereV362Test` (4): en la Mazmorra de la mina (F1) la Katana no hiere al Noxious; el golpe básico y el Golpe Fulminante
+    se comparan solo con los demás, también desde el medidor.
+  - `LaPeleaQueNoAcabaV362Test` (2): con golpes que lo curan más de lo que le quita, no acaba; la de siempre, igual.
+  - `NombresDeBonosV361Test` revisa ahora las 30 claves.
+- **En esta sesión, todo bien:** el núcleo (312 clases, 1.890 pruebas), la caza (20, 88) y la app (17, 182).
+- **«Pruebas»** ([51790336939](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51790336939), sobre `2ed0e93`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- **Del combate:**
+  - `Buffs.comoEsta` no pone Perfección de Arma, Propulsión Máxima ni los espíritus: el factor medido los aprende y el cálculo del grupo los
+    suma otra vez;
+  - el medidor junta los golpes de antes y de después de cambiar de arma en el mismo mapa;
+  - Mejorar Concentración se calcula después de Bendición y Aumentar Agilidad, y el motor, antes (2 o 3 puntos de DES o AGI).
+- **De lo nuevo de `main`:**
+  - ya en una salida que se paga entre 150 y 225 h, la saca cualquier otra que se pague en 150 h (v1.357);
+  - durante una salida, el mejor mapa contra el que se mide lo que cuesta sale de la config de la salida;
+  - «ahí rinde mucho más» también cuando el mapa de ahora ya no es una opción.
+
 ## La 1.2.7: las piezas con runas que el NPC ya no compra (v1.363, 25-dic-2026)
 
 Adaptación del 25-dic-2026 (Angel: «Revisa si hay actualización»), con el cliente bajado directo a las 16:47 UTC (2.0.0-20261225115505, wiki
@@ -15242,6 +16711,58 @@ En el código: `Canales.elegir(canales, masGente)`, `Canales.convieneCambiar`, `
   (más lo aprendido por jugador). Lo que rinde de verdad cada mapa lo corrige lo medido, como siempre. Con los números de la población se podrá poner en la cuenta los monstruos que hay
   de verdad en el canal.
 
+## La revisión de errores: el Bardo que apoya desde arriba y lo nuevo de `main` (v1.367, 25-dic-2026)
+
+La corrida de las 18:26 del 25-dic de la revisión de errores: lo nuevo de `main` (la v1.326, la v1.360 y la v1.363 a la v1.365) y el área 5
+de la rotación, los grupos (`Grupo`, `TusGrupos`, `LoDeCadaUno`, `CadaUno`, `LoQueHaceCadaUno`, `MisionesDelGrupo`, `TiendaEnGrupo`,
+`BuildsQueVanJuntas`). Es la v1.367 porque `main` llega a la v1.365 y la rama de otra sesión tiene la v1.366.
+
+### Qué estaba mal
+
+- **El líder pedía sacar del grupo al Bardo que la app deja apoyando** (`CoordinadorDeGrupo.tic`). Desde la v1.314, el que va a más de 30
+  niveles por encima de quien lleva el grupo y solo apoya se queda con él. Angel: «el objetivo es que lo apoye (sin experiencia compartida,
+  que el más nuevo mate y gane exp) hasta tener su nivel». Sin reparto, la EXP de lo que mata quien lleva el grupo es toda suya. Pero el líder
+  lo seguía contando en su aviso de los niveles, y cada 5 min el registro decía «Grupo: Bardo (60) y Nuevo (5) se llevan 55 niveles: con más
+  de 15 el juego no reparte la EXP. Saca a uno del grupo o sube al bajo.», lo contrario de lo que hace la app.
+
+### Cómo queda
+
+- La config del grupo lleva a los que se quedan arriba apoyando (`ConfigDeGrupo.apoyanDesdeArriba`). Con `ApoyoAtrasado.seQuedaArriba`, son
+  los que van con el grupo a más de 30 niveles por encima de quien lo lleva, apoyando o mientras no se sabe si matan. El aviso de los niveles
+  no los cuenta.
+- Entre los demás sigue avisando: con el Nuevo en el 5, una Cura en el 25 y el Bardo arriba, «Cura (25) y Nuevo (5) se llevan 20 niveles».
+  La EXP repartida sigue sin pedirse con el Bardo adentro, porque el juego no la da.
+- La caza le pasa esa lista a cada grupo: al de la cuenta del lugar 0 y a los que lleva una acompañante. Se la vuelve a pasar cuando una
+  acompañante se queda arriba o deja de estarlo.
+- **Las pruebas,** en el núcleo: `ElQueApoyaDesdeArribaV367Test` (3).
+  - Sin aviso por el Bardo que apoya desde arriba (sin la marca, el aviso de siempre) y sin pedir la EXP repartida.
+  - El aviso entre los demás.
+  - Quién se queda arriba.
+  Las dos primeras fallan sin la corrección: avisaban del Bardo.
+- **En esta sesión:** todo bien: el núcleo (318 clases, 1.919 pruebas), la caza (21, 90) y la app (17, 182).
+- **«Pruebas»** ([51833308522](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51833308522), sobre `4cc0b3b`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien a la primera.
+
+### Lo de `main` que se revisó
+
+- **La v1.363** (la 1.2.7) coincide con el cliente:
+  - las piezas que el NPC no compra (`Runas.protegida`: runa Legendaria, rareza 3 o más, o 4 runas) y `ZC_RAGIDLE_TRAVAS`, como
+    `lerRegrasDeRuna`;
+  - «Solo contraataca», como `alternarCaca`.
+- **La v1.326** (el Taller de la Navidad): `Fabrica.alcanza` y la fábrica abierta, como `vistaDaFabrica`.
+- **La v1.360** resuelve una sospecha de la v1.362: con `mejorQue`, una salida ya no saca a la de ahora por poco que dé.
+- **La v1.364 y la v1.365** (los conjuntos enteros y los ya refinados): sin regresiones. Al fusionarlas, las líneas de `EquipoDeBuild.conseguir`
+  llevan la mano en la que va la pieza (`ponerEn`, v1.318).
+- **Al fusionar la v1.360,** la regla de la v1.322 ya no está. Con la v1.322, desde un mapa que bajaba de una pieza cada 5 h, la salida iba al
+  mejor. La v1.360 la reemplaza: el mínimo es una pieza por día y la salida sigue en el de ahora hasta que cae la pieza. Con las dos, la salida
+  no se termina. `LosMapasV322Test` prueba ahora la de la v1.360, con el mínimo nuevo: el grupo mata 5,75 veces más lento de lo calculado, y
+  los mapas quedan cerca de una pieza al día.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`: al que no es tuyo, el líder lo saca del grupo «a más de 15 niveles» contando también al que apoya desde
+arriba. Sacarlo o no cambia cómo juega, así que queda para Angel.
+
 ## Los conjuntos, medidos con el motor de caza para cada personaje (v1.368, 25-dic-2026)
 
 Angel, a lo que quedó para decidir en la v1.365 («GrinSluner sigue sin buscar su conjunto: habría que medir los conjuntos enteros con el motor de caza también para cada
@@ -15461,3 +16982,100 @@ parte. Mirando el registro, la otra parte dice cuántos útiles no viste.
 - **La ficha de cada personaje** sigue como estaba (v1.270): lo que hace el otro grupo se ve en Inicio y en lo que dice su ficha («Por el pase del grupo en…»). El resto de las
   pantallas (Mapas, Ajustes, la ficha) no cambió de orden: dime cuál sigue.
 - **Las cuentas que juegan solas** van una por tarjeta, todas con el título «Sola». Si prefieres que vayan juntas en una sola tarjeta, como antes, se cambia.
+
+## La revisión de errores: el conjunto a medias, el «Ayer» del año nuevo y dos carreras de la pantalla (v1.370, 26-dic-2026)
+
+La corrida de las 00:26 del 26-dic de la revisión de errores: lo nuevo de `main` (la v1.366, la v1.368 y la v1.369) y el área 6 de la
+rotación, las misiones (`Piloto`, `Misiones`, `PlanDeMisiones`, `MisionesSolas`, `Jornada`, `PaseDeBatalla`, `FormacionDelPase`,
+`VerificadorDelPase`, `Album`). Es la v1.370 porque `main` llega a la v1.369 (respetó la v1.367 de esta rama).
+
+### Qué estaba mal
+
+- **Un conjunto entero quedaba a medias si el servidor no dejaba poner una pieza** (`DeLaMochila.siguiente`, v1.368).
+  - Las piezas de un conjunto van todas o ninguna, pero eso solo miraba si cada pieza se podía poner, no si ya se había pedido.
+  - La caza deja la pieza pedida como «reciente» 2 min. Si el servidor dice que no tres veces seguidas, la espera crece hasta horas.
+  - Mientras tanto se ponía las otras: a GrinSluner, con la Bendición de Odín pedida, la Bufanda de halcón sola.
+  - Con la primera rechazada, el conjunto quedaba a medias, sin su bono. Lo que llevaba en esos lugares no volvía en 24 h (`RecienQuitadas`).
+- **«Ayer» no salía el 1 de enero** (los hallazgos de la v1.369, `ControladorUi.hallazgos`).
+  - El día se contaba como año × 1000 + día del año, así que el 1 de enero lo del 31 de diciembre daba 636 días y salía «31 dic».
+  - Iba a pasar dentro de 6 días.
+- **Dos lecturas de algo que la caza puede borrar** (`ControladorUi`):
+  - **Lo que hace cada acompañante, «Ahora»** (v1.369). Miraba que `mapaDeSuObjetivo` no fuera null y después lo leía otra vez con «!!». Si el
+    hilo de la caza lo borraba en medio (al terminar lo suyo), la vista de ese personaje se caía. El Registro decía «Pantalla: no pude
+    mostrar lo que hace …» y su «Ahora» quedaba vacío hasta el próximo repintado.
+  - **La hoja «Elegir build» con su grupo** (v1.296). Pasaba lo mismo con la build de cada una: la caza la vuelve a poner al conectarse, null si
+    ya no sigue ninguna. Esa hoja la pide sin `try`, así que cerraba la app.
+
+### Cómo queda
+
+- Mientras una pieza del conjunto que ya se pidió siga en la mochila, no se pone otra del mismo conjunto.
+  - Cuando entra, siguen las otras, normalmente unos segundos después.
+  - Si el servidor no la deja, se queda lo que llevaba.
+- El día de un hallazgo se compara con el día de hoy y el de ayer de verdad (`HallazgoVista.dia`): «Hoy», «Ayer» o «31 dic», también al
+  cambiar de año.
+- Los dos campos se leen una sola vez, en una variable.
+- **Las pruebas:**
+  - **En el núcleo, `LaPiezaQueNoEntraV370Test` (1).**
+    - Con la primera pieza pedida y todavía en la mochila, no se pone otra.
+    - Puesta la primera, sigue la segunda.
+    - Con la segunda pedida, la tercera espera.
+    - Sin la corrección falla: se ponía sola la Bufanda de halcón.
+  - **En la app, `LaPantallaV370Test` (2).**
+    - El día de los hallazgos alrededor del año nuevo y del 29 de febrero.
+    - Que la pantalla no lea con «!!» los campos de un acompañante que la caza puede dejar en null (la prueba los saca de `Acompanante.kt`).
+    - Sin la corrección fallan las dos: «fecha» en vez de «Ayer», y las dos líneas (`ControladorUi.kt:1494` y `:2940`).
+- **En esta sesión:** todo bien: el núcleo (322 clases, 1.961 pruebas), la caza (24, 102) y la app (19, 200).
+- **«Pruebas»** ([51874724591](https://github.com/swatsmurf3-dev/ro-idle-app/actions/runs/51874724591), sobre `b01340a`): el núcleo, la
+  caza, la app, las capturas y el APK final, todo bien en el segundo intento. En el primero la app no llegó a probarse: Maven Central
+  contestó 429 («Too Many Requests») al bajar un archivo de Robolectric.
+
+### Al juntar `main`
+
+- **`EquipoDeBuild.conseguir`:** la línea del conjunto con su medida (v1.368) lleva la mano en la que va la pieza (`ponerEn`, v1.318).
+- **`Sesion.decidirCambioDeCanal`:** el texto nuevo del aviso (v1.366) va con el líder de `configEfectiva` (v1.347).
+- **`PantallaGrupo.FilasDeMisiones`** (la v1.369 la sacó aparte): las listas cuentan solo las que se entregan (v1.336).
+- **`ElCanalDeLaPrincipalV347Test`:** desde la v1.366 la app se va al canal con más gente. El caso va al revés y prueba lo mismo.
+- **`LaCaza3V329Test`** deja `MotorDeCaza.viajes` en null al terminar.
+  - Su aviso de la mochila pone «Peso máximo» 100, y la caza que se medía después en la misma JVM creía que había que vender cada pocos objetos.
+  - Por eso `LosConjuntosDeCadaUnoV368Test` fallaba con toda la caza y pasaba sola: lo de cada grupo daba de 3 a 9 veces menos EXP por hora.
+
+### Lo de `main` que se revisó
+
+- **La v1.366** (el canal con más gente):
+  - `Canales.elegir` y `convieneCambiar` siguen con la regla de antes cuando no hay `masGente`;
+  - `leerPoblacion` lee la respuesta como el cliente (`canaisDe`, `ate`);
+  - un canal lleno se salta como en el cliente: con `lotado`, salvo que traiga `grupoEntra` (`podeIr`).
+- **La v1.368** (los conjuntos medidos):
+  - los `!!` de `delConjunto` van después de mirar `completo`;
+  - `loPuesto` coincide con lo que guarda el Director;
+  - la clase pasa por `claseDe`.
+
+  El error del conjunto a medias es de aquí.
+- **La v1.369** (Inicio y los hallazgos):
+  - lo guardado va y vuelve con `visto`;
+  - los hallazgos se guardan al cambiar, al detenerse y al reiniciar.
+
+  Los errores del «Ayer» y de las dos carreras son de aquí.
+
+### El área 6, las misiones
+
+- **El pase de la Temporada 2** llega igual: `objetivos`, `concluidas`, `queContam`, `paga` y los premios `AVAILABLE`. «Para fazer» y
+  «Concluídas» las arma el cliente.
+- **La semanal del pase** es un solo contador:
+  - 15.000 monstruos en la semana, con un hito cada 1.000;
+  - cuentan los del nivel del personaje menos 20 para arriba (wiki «Passe de Batalha»);
+  - avanza sola cazando en su mapa de subir.
+
+  La app no la lee, y no hace falta para jugar.
+- **La Jornada** paga lo que dice la wiki: 600/400, 3.000/2.000 y 9.000/6.000 por el nivel del mapa.
+- **El piloto** compara los mapas sin el canal, así que los cambios de canal de la v1.366 no lo confunden.
+
+### Lo que quedó como sospecha
+
+Detalle en `REVISION_DE_ERRORES.md`:
+- El grupo se mide con los viajes a vender de la principal para todos (`CazaEnGrupo.rendimiento`). La KDoc de `viajesPropios` dice que un
+  acompañante usa los suyos.
+- Con lo puesto recién cambiado, `ConjuntosMedidos.de` da lo de todos los de su build, y `exacta` puede darle a uno la medida de otro que
+  tiene las mismas copias.
+- «Actividad › Hallazgos» da por vistos todos los hallazgos, aunque la lista esté filtrada.
+- Propuesta: mostrar el avance de la semanal del pase.

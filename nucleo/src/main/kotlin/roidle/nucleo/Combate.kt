@@ -734,6 +734,11 @@ data class Pelea(
      */
     val basicos: Double = golpes,
     val usos: Double = 0.0,
+    /**
+     * La probabilidad cruda de acertar: 80 + HIT − esquiva del monstruo, antes de la Investigación de Armamento y del tope de 5 a 100. Con
+     * ella sale la de una habilidad con bono de acierto ([MotorDeCaza.aciertoConBono]; v1.321).
+     */
+    val aciertoCrudo: Double = Double.NaN,
 )
 
 /**
@@ -1119,10 +1124,7 @@ object MotorDeCaza {
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %. La esquiva del monstruo es
         // la del motor del juego ([MonstruoInfo.flee]: ×0,8 en casi la mitad; v1.217).
         // Con la Investigación de Armamento, ×(1 + 2 % por nivel) antes del tope (v1.313; motor del juego, `Ga` y `qt`).
-        fun acierto(extra: Int): Double {
-            val crudo = 80.0 + yo.hit - m.flee + extra
-            return clamp(crudo + (crudo * 2 * yo.nivelInvestigacion / 100).toInt(), 5.0, 100.0) / 100.0
-        }
+        fun acierto(extra: Int): Double = aciertoConBono(80.0 + yo.hit - m.flee + extra, 0, yo.nivelInvestigacion)
         val pAcierto = acierto(0)
         // Doble Ataque con daga y Acción en Cadena (v1.313; motor del juego, `Bc` y `OI`): se tiran antes que el crítico y, si salen, son un
         // golpe doble que no puede ser crítico; el del Doble Ataque acierta más (`Fc`). Antes el crítico iba primero y el doble solo
@@ -1153,7 +1155,20 @@ object MotorDeCaza {
         // La EXP extra por raza del equipo (Carta Am Mut…; v1.188).
         val expExtra = yo.efectos.expMult(m) * (1 + yo.expPct / 100.0)
         return Pelea(m, pAcierto * 100, porGolpe, golpes, segundos, recibido, teAcierta * 100,
-            m.exp * expFactor * expTasa / 100.0 * expExtra, m.expClase * expFactor * expTasa / 100.0 * expExtra, zeny)
+            m.exp * expFactor * expTasa / 100.0 * expExtra, m.expClase * expFactor * expTasa / 100.0 * expExtra, zeny,
+            aciertoCrudo = 80.0 + yo.hit - m.flee)
+    }
+
+    /**
+     * La probabilidad de acertar (0 a 1) con la cruda [crudo] (80 + HIT − esquiva), como el motor del juego (`Ga`, con `ol` y `qt`): el bono
+     * de la habilidad ([bonoPct]: Golpe Fulminante y Perforar, 5 % por nivel; Impacto Explosivo, 10 %) la multiplica, después la
+     * Investigación de Armamento (2 % por nivel) y al final va el tope de 5 a 100. Antes la app sumaba el bono en puntos a la probabilidad ya
+     * cortada: Golpe Fulminante 10 contra un monstruo al que se acierta el 40 % daba 90 % en vez de 60 %, y contra uno que esquiva casi todo,
+     * 55 % en vez de 5 % (v1.321).
+     */
+    fun aciertoConBono(crudo: Double, bonoPct: Int, investigacion: Int): Double {
+        val conBono = crudo + (crudo * bonoPct / 100).toInt()
+        return clamp(conBono + (conBono * 2 * investigacion / 100).toInt(), 5.0, 100.0) / 100.0
     }
 
     /**

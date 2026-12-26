@@ -5,16 +5,20 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import roidle.caza.BuildConfigLite
 import roidle.caza.Pantalla
 import roidle.caza.Plataforma
 
 /**
- * La app de Android (v1.308): al arrancar, antes que la pantalla y el servicio, le da a la caza lo de Android ([plataformaAndroid]).
+ * La app de Android (v1.308): al arrancar, antes que la pantalla y el servicio, le da a la caza lo de Android ([plataformaAndroid]) y su
+ * versión (v1.316: antes la ponía la pantalla; si Android volvía a arrancar el servicio sin ella, el juego veía «RoIdleApp/? (Android)» y el
+ * informe decía «versión ?»).
  */
 class AppRoIdle : Application() {
     override fun onCreate() {
         super.onCreate()
         plataformaAndroid()
+        BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
     }
 }
 

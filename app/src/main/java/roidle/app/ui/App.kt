@@ -118,6 +118,8 @@ class EstadoNav {
     var vistaActividad by mutableStateOf(VistaActividad.HALLAZGOS)
     var filtroHallazgos by mutableIntStateOf(0)
     var meta by mutableStateOf(MetaMapa.EXP)
+    /** Mapas (v1.336): si lo último calculado era para el grupo (sin chips) o para cada uno; en «Buscar», sin lista, vale esto. */
+    var paraElGrupo by mutableStateOf(true)
     var mapaAbierto by mutableIntStateOf(-1)
     var busqueda by mutableStateOf("")
     var objeto by mutableStateOf<ObjetoBuscable?>(null)

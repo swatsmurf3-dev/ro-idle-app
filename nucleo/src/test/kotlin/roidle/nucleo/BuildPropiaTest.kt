@@ -37,7 +37,9 @@ class BuildPropiaTest {
         kotlin.test.assertFalse(compatible(512, "Shotgun"))
         kotlin.test.assertTrue(compatible(519, "Shotgun"))
         kotlin.test.assertFalse(compatible(519, "Grenade"))
-        kotlin.test.assertTrue(compatible(520, "Grenade"))
+        // Ataque Generalizado, solo con escopeta (v1.321: motor del juego y wiki, «Apenas com Espingardas»; antes se aceptaba el lanzagranadas).
+        kotlin.test.assertTrue(compatible(520, "Shotgun"))
+        kotlin.test.assertFalse(compatible(520, "Grenade"))
         kotlin.test.assertTrue(compatible(521, "Grenade"))
         kotlin.test.assertFalse(compatible(521, "Gatling"))
         assertEquals(0.5, Maestrias.aplicar(yo.copy(armaTipo = "Revolver"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)

@@ -21,7 +21,7 @@ import kotlin.math.max
  *   mano), Ferreiro (con Adrenalina 5: +30 % él y +20 % el grupo con cualquier arma menos arco), Sacerdote (Luz Divina ×5 de daño y de
  *   SP), Templário (Escudo Bumerangue ×2 y la mitad de espera), Mercenário (Lâminas Destruidoras +75 % de daño —+100 % hasta la 1.2.4— y la mitad de espera), Monge (los
  *   combos cuestan 2 de SP), Artistas (sus canciones les llegan enteras a ellos; sin el espíritu, el 10 %), Transcendentais (primera clase trascendida bajo el 70:
- *   cada atributo + (nivel − 10), hasta 50) y Kaahi al tanque (cura por golpe que recibe, pagada con su SP).
+ *   cada atributo sube hasta el nivel − 10, 50 como mucho; v1.321) y Kaahi al tanque (cura por golpe que recibe, pagada con su SP).
  *   Los que en este servidor no cambian nada (Bruxo, Caçador, Superaprendiz, Arruaceiro, Alquimista) o no se modelan (Sábio, Mestre
  *   Taekwon) no se aplican.
  */
@@ -277,8 +277,11 @@ object Actuaciones {
         (l.amotionMs - n.amotionMs) * 0.5 + (l.lanzamientoPct - n.lanzamientoPct) + (l.esperaPct - n.esperaPct) + (n.hpMax - l.hpMax) * 0.01 +
         (n.curaExtraSeg - l.curaExtraSeg) + (n.spMaxPct - l.spMaxPct) + (l.spUsoPct - n.spUsoPct)
 
-    /** El espíritu que le da un Espiritualista del grupo a [p] (según su clase), si lo sabe. */
-    fun espiritu(p: Buffs.Persona, gente: List<Buffs.Persona>): Pair<Luchador, String>? {
+    /**
+     * El espíritu que le da un Espiritualista del grupo a [p] (según su clase), si lo sabe. [base]: sus atributos sin los buffs del grupo
+     * (los que mira el de los Transcendentales; por defecto, los de [p]).
+     */
+    fun espiritu(p: Buffs.Persona, gente: List<Buffs.Persona>, base: Atributos = p.yo.atributos): Pair<Luchador, String>? {
         val sl = gente.filter { it.nombre != p.nombre && it.yo.clase == "Soul_Linker" }
         if (sl.isEmpty()) return null
         fun sabe(id: Int) = sl.any { (it.niveles[id] ?: 0) > 0 }
@@ -302,10 +305,16 @@ object Actuaciones {
                     "${NOMBRES.getValue(ESP_MERCENARIO)}: ${NOMBRES.getValue(IMPACTO_SONICO)} +$ESP_MERCENARIO_PCT% de daño"
             c in setOf("Monk", "Champion") && sabe(ESP_MONGE) ->
                 l.copy(habSpFijo = l.habSpFijo + COMBOS.associateWith { 2 }) to "${NOMBRES.getValue(ESP_MONGE)}: los combos cuestan 2 de SP"
+            // Sube cada atributo hasta el nivel − 10 (50 como mucho), mirando los de base sin los buffs: lo que ya llega no sube (motor del
+            // juego, `wP` y `bb`; status.cpp:11416). Antes sumaba lo mismo a todos: FUE 50 en el nivel 60 quedaba en 100 (v1.321).
             c in TRANS_PRIMERA && l.nivel < 70 && sabe(ESP_TRANSCENDENTAIS) && p.activos[EFST_ENLACE] == null -> {
-                val s = minOf(50, max(0, l.nivel - 10))
-                Buffs.atributos(l, str = s, agi = s, dex = s, int = s, luk = s).let { it.copy(atributos = it.atributos.copy(vit = it.atributos.vit + s), defVit = it.defVit + s) } to
-                    "${NOMBRES.getValue(ESP_TRANSCENDENTAIS)}: +$s a cada atributo"
+                val tope = minOf(50, l.nivel - 10)
+                fun sube(v: Int) = max(0, tope - v)
+                val s = Atributos(sube(base.str), sube(base.agi), sube(base.vit), sube(base.int), sube(base.dex), sube(base.luk))
+                if (s == Atributos(0, 0, 0, 0, 0, 0)) null
+                else Buffs.atributos(l, str = s.str, agi = s.agi, dex = s.dex, int = s.int, luk = s.luk)
+                    .let { it.copy(atributos = it.atributos.copy(vit = it.atributos.vit + s.vit), defVit = it.defVit + s.vit) } to
+                    "${NOMBRES.getValue(ESP_TRANSCENDENTAIS)}: los atributos hasta $tope"
             }
             else -> null
         }

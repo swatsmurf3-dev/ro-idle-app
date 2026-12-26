@@ -25,18 +25,18 @@ class ForjaYHabilidadesTest {
         assertEquals(emptyList(), Maestrias.inutilesConArma(niveles, "Unknown") { "?" })
     }
 
-    @Test fun `el Codex pesa el Acierto y la Esquiva contra los monstruos del mapa`() {
+    @Test fun `el Codex pesa la Precisión y la Esquiva contra los monstruos del mapa`() {
         val d = DatosDelJuego.delRecurso()
         val katana = EnMochila(1, 1116, 5, 1, 34, 0)
         val yo = Luchador.armar(40, Atributos(45, 10, 25, 1, 25, 1), 1100, emptyMap(), listOf(katana), d)
         val base = PuntosDelCodex.pesos(Rol.CUERPO, false)
         val poring = d.monstruos.getValue(1002)
-        // Contra el Poring (nivel 1) acierta siempre: el Acierto no vale nada.
+        // Contra el Poring (nivel 1) acierta siempre: la Precisión no vale nada.
         assertEquals(0.0, PuntosDelCodex.conAciertoYEsquiva(base, yo, listOf(poring to 50)).getValue("acerto"), 1e-9)
-        // Contra uno que esquiva la mitad de los golpes: el Acierto vale más que el ataque.
+        // Contra uno que esquiva la mitad de los golpes: la Precisión vale más que el ataque.
         val esquivo = poring.copy(nivel = 50, agi = 45 + (yo.hit - 65))
         assertTrue(PuntosDelCodex.conAciertoYEsquiva(base, yo, listOf(esquivo to 50)).getValue("acerto") > base.getValue("ataque"))
-        // Un jefe esquivo entre 90 Porings no infla el Acierto (antes salía mayor que el ataque en gef_fild02).
+        // Un jefe esquivo entre 90 Porings no infla la Precisión (antes salía mayor que el ataque en gef_fild02).
         assertEquals(0.0, PuntosDelCodex.conAciertoYEsquiva(base, yo, listOf(poring to 90, esquivo.copy(jefe = true) to 1)).getValue("acerto"), 1e-9)
         // En el piso del 5 % un punto más no cambia nada.
         assertEquals(0.0, PuntosDelCodex.conAciertoYEsquiva(base, yo, listOf(poring.copy(nivel = 99, agi = 200) to 10)).getValue("acerto"), 1e-9)

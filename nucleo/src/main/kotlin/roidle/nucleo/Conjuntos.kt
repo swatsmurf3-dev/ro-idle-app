@@ -64,7 +64,8 @@ object Conjuntos {
         for (o in equipo) {
             if (!o.equipado) continue
             m[o.itemId] = (m[o.itemId] ?: 0) + 1
-            for (c in o.cartasPuestas) m[c] = (m[c] ?: 0) + 1
+            // Las cartas de verdad: la firma de una pieza forjada o hecha por alguien no cuenta (v1.318; [EnMochila.cartasConEfecto]).
+            for (c in o.cartasConEfecto) m[c] = (m[c] ?: 0) + 1
         }
         return m
     }
@@ -136,8 +137,8 @@ object Conjuntos {
     }
 
     /**
-     * Lo que suma [ef] con las claves de los bonos de las piezas (for, agi, vit… def, hp%, spreg%…): así se valora con los mismos pesos que
-     * los bonos de una pieza ([EquipoDeBuild.valorDeBonos], [PerfilDeRunas.peso]).
+     * Lo que suma [ef] con las claves de los bonos de las piezas (for, agi, vit… def, hp%, spreg%, esquivaPerfeita…): así se valora con los
+     * mismos pesos que los bonos de una pieza ([EquipoDeBuild.valorDeBonos], [PerfilDeRunas.peso]).
      */
     fun bonos(ef: Efectos): Map<String, Int> {
         val b = LinkedHashMap<String, Int>()
@@ -147,6 +148,8 @@ object Conjuntos {
         p("atk", ef.atk); p("matk", ef.matk); p("atk%", ef.atkPct); p("matk%", ef.matkPct)
         p("hp", ef.hp); p("hp%", ef.hpPct); p("sp", ef.sp); p("sp%", ef.spPct); p("def", ef.def); p("mdef", ef.mdef)
         p("hit", ef.hit); p("flee", ef.flee); p("crit", ef.crit.roundToInt()); p("aspd%", ef.aspdPct); p("aspd", ef.aspd)
+        // La esquiva perfecta (v1.362): antes faltaba, y en las piezas con guion no contaba al valorarlas ni salía en su texto.
+        p("esquivaPerfeita", ef.fleeP)
         p("conjuracao%", ef.castPct); p("posConjuracao%", ef.delayPct); p("custoSp%", ef.spUsoPct); p("critDano%", ef.critDanoPct)
         p("distancia%", ef.distPct); p("regenHp%", ef.regenHpPct); p("regenSp%", ef.regenSpPct); p("cura%", ef.curaPct)
         return b

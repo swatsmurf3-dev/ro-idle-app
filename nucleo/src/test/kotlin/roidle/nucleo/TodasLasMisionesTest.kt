@@ -112,7 +112,7 @@ class VagasPorTipoTest {
         val p = PilotoDeMisiones().also { it.agregar("curso-2") }
         assertEquals(PasoPiloto.Aceptar("curso-2"), p.decidir(l, null, null))
         val q = PilotoDeMisiones().also { it.agregar("quadro-4") }
-        assertTrue((q.decidir(l, null, null) as PasoPiloto.Esperar).texto.startsWith("Sin vaga"))
+        assertTrue((q.decidir(l, null, null) as PasoPiloto.Esperar).texto.startsWith("Sin cupo para aceptar"))
         // Y el Eden de la app lo pone en la cola.
         assertEquals(listOf("curso-2"), PlanDeEden.cola(l))
     }

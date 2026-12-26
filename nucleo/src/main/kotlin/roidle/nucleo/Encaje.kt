@@ -96,6 +96,11 @@ object Encaje {
             if (validas.isEmpty()) continue
             val pide = cuantas(build, nivel, c.ranura, c.item)
             if (pide <= 0) continue
+            // Con cartas distintas para la misma ranura (los dos accesorios del Superaprendiz de magia: Siroma y Diablillo), cada una va en
+            // un solo accesorio: se cuentan las puestas en los dos (v1.318). Antes, cada pieza por su lado: una segunda Siroma iba al otro y
+            // la Diablillo ya no cabía. Con una sola carta para los dos («Carta Zerom en cada Cinturón»), una en cada pieza, como antes.
+            if (fase.cartas.filter { it.ranura == c.ranura }.map { it.item }.distinct().size > 1 &&
+                mochila.filter { it.equipado && it.puesto.toInt() and c.ranura.mascara != 0 }.sumOf { o -> o.cartasPuestas.count { it == c.item } } >= pide) continue
             val pieza = mochila.filter { o -> o.equipado && o.cantidad == 1 && o.puesto.toInt() and c.ranura.mascara != 0 && o.itemId in validas }
                 .sortedBy { orden(fase, c.ranura, it.itemId) }
                 .firstOrNull { o ->

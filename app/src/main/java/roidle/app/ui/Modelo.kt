@@ -215,6 +215,11 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     /** Cómo se llama cada grupo (1 a 3), tenga cuentas o no: para elegir a cuál va una cuenta. */
     val titulos: List<String> = (1..GRUPOS).map { "Grupo $it" },
     val nuevo: Int? = null,
+    /**
+     * La versión de las cuentas guardadas (v1.336, `Credenciales.version`): con otra, la hoja de la cuenta vuelve a leer sus datos. Antes,
+     * cambiar solo la contraseña con «Cambiar datos» dejaba la vieja a la vista y para copiar hasta cerrar la hoja.
+     */
+    val guardadas: Int = 0,
 ) {
     fun titulo(n: Int) = titulos.getOrNull(n - 1) ?: "Grupo $n"
 
@@ -611,6 +616,20 @@ enum class DestinoHallazgo(val texto: String) { LE_SIRVE("Le sirve"), PUESTO("Lo
     companion object {
         /** El día de los de hoy ([dia]). */
         const val HOY = "Hoy"
+
+        /**
+         * El [dia] de un hallazgo de [cuando] visto en [ahora] (los dos en ms, con la hora de este teléfono): [HOY], «Ayer» o el que da [fecha] («23 dic»).
+         * v1.370: se restaba año × 1000 + día del año, y el 1 de enero lo del 31 de diciembre salía «31 dic» (2027001 − 2026365), no «Ayer».
+         */
+        fun dia(cuando: Long, ahora: Long, fecha: (Long) -> String): String {
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = ahora }
+            fun delCalendario() = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
+            val hoy = delCalendario()
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+            val ayer = delCalendario()
+            cal.timeInMillis = cuando
+            return when (delCalendario()) { hoy -> HOY; ayer -> "Ayer"; else -> fecha(cuando) }
+        }
     }
 }
 
@@ -675,6 +694,11 @@ enum class MetaMapa { EXP, ZENY, OBJETO, MEJORA }
     val fijado: Boolean = false,
     /** De un acompañante que juega por su cuenta (v1.269): «Soltar» lo deja elegir a la app. */
     val propio: Boolean = false,
+    /**
+     * Las claves de los que cazan aquí con él (v1.336: los de [cifras], sin quien está en otro mapa ni quien juega por su cuenta): lo
+     * medido aquí (las muertes) es de ellos.
+     */
+    val conQuienes: List<String> = emptyList(),
 )
 
 @Immutable data class VistaMapas(

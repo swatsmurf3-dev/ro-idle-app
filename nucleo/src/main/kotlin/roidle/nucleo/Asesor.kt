@@ -266,9 +266,10 @@ object Proyeccion {
         val sinCartas = conPieza(yo, equipado, o, datos, pieza.runas, pieza.refino) ?: return null
         // Lo que sale: lo mismo que quita [conPieza] (un accesorio sin ranura dada, el de menos DEF).
         val salen = quita(equipado, ranura).let { if (ranura == 136) it.sortedBy { x -> defDe(x, datos) }.take(1) else it }
-        fun cartas(l: List<EnMochila>) = l.flatMap { x -> x.cartasPuestas.mapNotNull { datos.objeto(it)?.efectosDe(x.refino, yo.quien) } }.fold(Efectos()) { a, b -> a + b }
+        fun cartas(l: List<EnMochila>) = l.flatMap { x -> x.cartasConEfecto.mapNotNull { datos.objeto(it)?.efectosDe(x.refino, yo.quien) } }.fold(Efectos()) { a, b -> a + b }
         val refino = if (e.grupo == "Armor") (pieza.refino * 0.7).toInt() else 0
         var l = if (refino == 0) sinCartas else sinCartas.copy(defEquipo = sinCartas.defEquipo + refino)
+        // Las cartas que suman: las de una pieza firmada son la firma de quien la hizo (v1.318; [EnMochila.cartasConEfecto]).
         l = conEstadisticas(l, cartas(salen), -1, spMax)
         l = conEstadisticas(l, cartas(listOf(pieza)), 1, spMax)
         // Los efectos de lo puesto, ya con la pieza de verdad (sus cartas y sus runas): [conPieza] los hizo con una a +0 y sin cartas.

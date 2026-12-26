@@ -46,14 +46,17 @@ class ApoyoAtrasadoTest {
         assertTrue(ConfigDeRol.caza(Rol.APOYO, enPrueba = false, atacaEnGrupo = true))
     }
 
-    @Test fun `con Curar caza donde hay no muertos y sin Curar el primero seguro`() {
+    @Test fun `con Curar caza donde hay no muertos y sin Curar donde mas EXP da`() {
         val conNoMuertos = d.mapas.keys.sorted().first { ApoyoAtrasado.parteNoMuertos(it, d) >= 0.6 }
         val sinNoMuertos = "prt_fild08"
         assertEquals(0.0, ApoyoAtrasado.parteNoMuertos(sinNoMuertos, d))
-        assertEquals(conNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos, conNoMuertos), curar = true, datos = d))
-        assertEquals(sinNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos, conNoMuertos), curar = false, datos = d))
-        // Con Curar pero sin mapas de no muertos entre los seguros, el primero.
-        assertEquals(sinNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos), curar = true, datos = d))
-        assertEquals(null, ApoyoAtrasado.mapaParaSubir(emptyList(), curar = true, datos = d))
+        // v1.315: sin Curar, el que más EXP da por hora (antes, el primero de la lista).
+        val exp = mapOf(sinNoMuertos to 1_000.0, conNoMuertos to 5_000.0)
+        assertEquals(conNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos, conNoMuertos), curar = true, datos = d) { exp.getValue(it) })
+        assertEquals(conNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos, conNoMuertos), curar = false, datos = d) { exp.getValue(it) })
+        assertEquals(sinNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos, conNoMuertos), curar = false, datos = d) { 6_000.0 - exp.getValue(it) })
+        // Con Curar pero sin mapas de no muertos entre los seguros, el que más EXP da.
+        assertEquals(sinNoMuertos, ApoyoAtrasado.mapaParaSubir(listOf(sinNoMuertos), curar = true, datos = d) { exp.getValue(it) })
+        assertEquals(null, ApoyoAtrasado.mapaParaSubir(emptyList(), curar = true, datos = d) { 0.0 })
     }
 }

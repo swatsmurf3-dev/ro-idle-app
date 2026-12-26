@@ -453,7 +453,9 @@ object RutaDeGrupo {
             }
             t += dt
             val previo = tramos.lastOrNull()
-            if (previo != null && previo.mapa == res.mapa)
+            // Un tramo es un mapa con la EXP de una sola forma (v1.322): antes, al pasar a repartida en el mismo mapa, todo el tramo
+            // quedaba con la del primer paso (toda la ruta decía «EXP por daño»).
+            if (previo != null && previo.mapa == res.mapa && previo.repartida == res.repartida)
                 tramos[tramos.size - 1] = previo.copy(niveles = previo.niveles.mapValues { (n, d) -> d.first to nivel[n]!! }, horas = previo.horas + dt, expHora = res.expHora)
             else tramos += Tramo(grupo.associate { it.nombre to (antes[it.nombre]!! to nivel[it.nombre]!!) }, res.mapa, datos.mapas[res.mapa]?.nombre ?: res.mapa, dt, res.expHora, res.repartida)
         }

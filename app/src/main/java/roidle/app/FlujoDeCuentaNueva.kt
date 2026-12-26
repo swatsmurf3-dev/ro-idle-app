@@ -259,6 +259,8 @@ class FlujoDeCuentaNueva(
         val cuenta = Cuenta(c0.usuario, c0.contrasena, personaje)
         val primera = Credenciales.lugaresGuardados(contexto).isEmpty()
         val lugar = TusCuentas.guardarOAgregar(contexto, cuenta)?.first
+        // Lo mismo para el registro, que se copia y se pega en el chat: las otras cuentas con el usuario tapado, como el de esta (v1.333).
+        var paraElRegistro: String? = null
         val texto = when {
             lugar == null -> "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: quedó guardada en la lista de abajo, sin usar."
             primera && Registro.activo -> "Quedó en la app: entra a cazar la próxima vez que conectes."
@@ -266,21 +268,29 @@ class FlujoDeCuentaNueva(
             else -> {
                 // Con la app conectada, el servicio la suma enseguida a su grupo (o la conecta sola).
                 val conectada = ServicioCaza.reacomodar(contexto)
-                "Quedó en la app, " + TusCuentas.conQuienes(contexto, lugar, ::nombreDe) +
-                    if (conectada) ", y ya se está conectando." else ": entra al conectar."
+                val fin = if (conectada) ", y ya se está conectando." else ": entra al conectar."
+                paraElRegistro = "Quedó en la app, " + TusCuentas.conQuienes(contexto, lugar, ::nombreTapado) + fin
+                "Quedó en la app, " + TusCuentas.conQuienes(contexto, lugar, ::nombreDe) + fin
             }
         }
         // Lo guardado: el lugar 0 como antes la «principal» (CuentaNueva.PRINCIPAL), los demás en su ranura (lugar − 1).
         val destino = lugar?.let { if (it == 0) CuentaNueva.PRINCIPAL else it - 1 }
         guardar(c0.copy(personaje = personaje, conPersonaje = true, destino = destino))
         terminadas[id] = texto
-        Registro.anotar("Crear cuenta: ${roidle.nucleo.Tapar.usuario(c0.usuario)} ya tiene a $personaje. $texto")
+        Registro.anotar("Crear cuenta: ${roidle.nucleo.Tapar.usuario(c0.usuario)} ya tiene a $personaje. ${paraElRegistro ?: texto}")
     }
 
     /** El nombre de la cuenta del lugar [lugar] para los avisos: su personaje o, sin él, su usuario. */
     private fun nombreDe(lugar: Int): String {
         val c = Credenciales.cuenta(contexto, lugar)
         return c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: c.usuario.trim().ifBlank { "Cuenta ${lugar + 1}" }
+    }
+
+    /** Como [nombreDe], para el registro: sin personaje, el usuario tapado ([roidle.nucleo.Tapar.usuario]). */
+    private fun nombreTapado(lugar: Int): String {
+        val c = Credenciales.cuenta(contexto, lugar)
+        return c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null }
+            ?: c.usuario.trim().takeIf { it.isNotEmpty() }?.let { roidle.nucleo.Tapar.usuario(it) } ?: "Cuenta ${lugar + 1}"
     }
 
     /** Dónde va a quedar al terminar, para decirlo antes de crearla. */

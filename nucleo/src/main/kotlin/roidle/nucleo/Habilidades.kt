@@ -226,10 +226,12 @@ object DanoEnArea {
         21 to List(10) { 5 }, 47 to List(10) { 5 }, 70 to List(10) { 7 }, 79 to List(10) { 9 }, 83 to List(10) { 13 },
         85 to List(10) { 13 }, 89 to List(10) { 11 }, 91 to List(5) { 5 }, 110 to List(5) { 5 }, 229 to List(5) { 3 },
         521 to List(10) { 3 }, 536 to List(5) { 5 }, 538 to listOf(3, 3, 3, 5, 5, 5, 7, 7, 7, 9),
+        // Ataque Generalizado: de 3×3 a 9×9 según el nivel (el `areaSplash` del motor y la wiki; v1.321). Antes, 9×9 en todos.
+        520 to listOf(3, 3, 3, 5, 5, 5, 7, 7, 7, 9),
     )
     /** La wiki de las que el motor no publica: el radio (el lado es 2·radio + 1). */
     private val RADIO_WIKI = mapOf(7 to 2, 17 to 2, 57 to 2, 62 to 1, 81 to 7, 137 to 1, 153 to 1, 214 to 1, 273 to 2, 413 to 2, 417 to 1,
-        516 to 3, 520 to 4, 525 to 1, 527 to 3, 1006 to 1)
+        516 to 3, 525 to 1, 527 to 3, 1006 to 1)
     /** El Ataque Espiritual reparte el daño entre los que alcanza (no pega más); el Último Dragón es de área solo con el espíritu del Monge. */
     private val REPARTE = setOf(11)
 
@@ -391,6 +393,9 @@ object EstrategiaDeHabilidades {
         if (porUso <= 0.0) return nunca
         // En cada ciclo entran además los golpes normales que el bot mete mientras la habilidad espera.
         val porCiclo = porUso + ritmo.basicos * p.danoPorGolpe
+        // Un golpe normal de un elemento que lo cura (la Sombra contra un No-muerto) puede deshacer lo que la habilidad le quita (v1.362): así no
+        // lo mata nunca. Antes los usos y los segundos salían negativos y la pelea contaba como la más rápida.
+        if (porCiclo <= 0.0) return nunca
         val usos = ceil(m.hp / porCiclo)
         // El último uso no espera: solo cuenta su lanzamiento (y al menos lo que un golpe normal, como en el cálculo del básico); si
         // pega en oleadas, hasta la que lo termina (v1.217).
@@ -430,7 +435,12 @@ object EstrategiaDeHabilidades {
             // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
             val total = h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel)
             val g = if (h.golpes > 1) (h.golpesPorTamano?.getOrNull(m.tamano.coerceIn(0, 2))?.takeIf { it > 0 } ?: h.golpes) else 1
-            val acierto = min(1.0, p.aciertoPct / 100 + h.hitExtra / 100.0)
+            // El bono de acierto multiplica la probabilidad cruda antes del tope, como el motor ([MotorDeCaza.aciertoConBono]; v1.321).
+            val acierto = when {
+                h.hitExtra == 0 -> p.aciertoPct / 100
+                p.aciertoCrudo.isNaN() -> min(1.0, p.aciertoPct / 100 * (1 + h.hitExtra / 100.0))
+                else -> MotorDeCaza.aciertoConBono(p.aciertoCrudo, h.hitExtra, yo.nivelInvestigacion)
+            }
             // Sin elemento propio, el del arma: con arco o arma de fuego, el de la flecha o bala puesta (antes siempre neutro).
             porUso = g * MotorDeCaza.golpe(yo, m, t, total / g * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase) * acierto
         }

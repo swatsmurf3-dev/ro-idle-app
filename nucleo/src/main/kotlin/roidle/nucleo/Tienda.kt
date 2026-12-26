@@ -560,8 +560,8 @@ class MandadoDeTienda(
 
 /**
  * Qué pociones comprar y cuántas. HP: la más barata por punto de HP entre las que la tienda vende y
- * que curan al menos el 10 % de tu HP y 2 s del daño que recibes (para no beber a cada rato), y no
- * más del 60 % (para no desperdiciar). SP: Poción Azul cuando el motor usa habilidades y tu SP no
+ * que curan al menos el 12 % de tu HP y 2 s del daño que recibes (para no beber a cada rato), y no
+ * más del 40 % (para no desperdiciar; [Pociones.rango]). SP: Poción Azul cuando el motor usa habilidades y tu SP no
  * alcanza para todos los abates. Cantidad: lo que se gasta en 1,5 h, entre 30 y 300 (HP) o hasta 200 (SP).
  */
 object CompraDePociones {

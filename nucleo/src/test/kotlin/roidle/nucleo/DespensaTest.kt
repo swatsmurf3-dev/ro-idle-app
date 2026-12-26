@@ -42,6 +42,9 @@ class DespensaTest {
         assertEquals(listOf(537, 912, 910, 911, 9002101), e.aceptadas)
         assertNull(e.resultado)
         assertEquals("intimidad 456/1000 (Neutro), Leal en ~3,5 h de juego, comida para ~12 h, para evolucionar le falta ser Leal", Despensa.panel(e))
+        // Sin la piedra, con su nombre en el juego en español (v1.330: «la Pedra do Sábio»).
+        assertEquals("intimidad 456/1000 (Neutro), Leal en ~3,5 h de juego, comida para ~12 h, para evolucionar le falta ser Leal y la Piedra de Sabio " +
+            "en la mochila", Despensa.panel(e.copy(piedra = false)))
         // Ya Leal: horasAteLeal viene en null.
         val leal = Despensa.leer(estado(horasAteLeal = null))!!
         assertTrue(leal.yaLeal); assertNull(leal.horasHastaLeal)

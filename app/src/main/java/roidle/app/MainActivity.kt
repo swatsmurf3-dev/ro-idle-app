@@ -1,6 +1,5 @@
 package roidle.app
 
-import roidle.caza.BuildConfigLite
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -76,7 +75,6 @@ class MainActivity : ComponentActivity() {
         Autopiloto.alCambiarFijado = { Preferencias.guardarMapaFijadoPrincipal(app) }
         Thread { try { Preferencias.cargarCodex(applicationContext) } catch (e: Exception) { } }.start()
         roidle.nucleo.CatalogoOficial.precargar()
-        BuildConfigLite.version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
         window.statusBarColor = Hud.FONDO
         window.navigationBarColor = Hud.FONDO_NAV
         controlador = ControladorUi(this)
@@ -380,6 +378,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * El camino de una build con los nombres de las clases del juego en español (juego.json › clases › n): «Principiante › Espadachín ›
+     * Caballero». v1.333: salían las claves de los datos, «NOVICE › SWORDMAN › KNIGHT» (y «NOVICE_HIGH › SWORDMAN_HIGH › LORD_KNIGHT»).
+     */
+    private fun caminoEnElJuego(camino: List<String>): String = camino.joinToString(" › ") { Registro.datos.clases[it]?.nombreEs ?: it }
+
+    /**
      * «Ver en vivo» (v1.348): abre el juego para mirar a [nombre] ([ranura] null = la del lugar 0) mientras la app lo sigue llevando. No
      * suelta nada: la pantalla del juego no se conecta, muestra lo que le llega a la app ([EnVivoActivity]).
      */
@@ -435,7 +439,7 @@ class MainActivity : ComponentActivity() {
                     if (b.id == sigues) k.poner(f, k.rotulo("LA SIGUES", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
                     k.poner(p, f)
                     tabla?.get(b.id)?.let { x -> k.poner(p, filaDeTiers(x, tierDeLaGuia)) }
-                    k.poner(p, k.rotulo(b.camino.joinToString(" › ") + (if (b.calculada) " · CALCULADA CON EL MOTOR DEL JUEGO" else "") + (if (b.equipoCompleto.isNotEmpty()) " · EQUIPO COMPLETO EN ${b.equipoCompleto.size} FASES · ${b.equipoCompleto.sumOf { it.cartas.size }} CARTAS"
+                    k.poner(p, k.rotulo(caminoEnElJuego(b.camino) + (if (b.calculada) " · CALCULADA CON EL MOTOR DEL JUEGO" else "") + (if (b.equipoCompleto.isNotEmpty()) " · EQUIPO COMPLETO EN ${b.equipoCompleto.size} FASES · ${b.equipoCompleto.sumOf { it.cartas.size }} CARTAS"
                         else " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS") + (if (b.trascendida != null) " · CON SU PARTE TRASCENDIDA" else ""), Hud.TENUE, 9.5f))
                     k.poner(col, p)
                 }
@@ -454,7 +458,7 @@ class MainActivity : ComponentActivity() {
             k.poner(col, k.rotulo("Después del renacimiento la app sigue sola la parte trascendida: el mismo equipo, 52 puntos de atributo más y las habilidades del camino trascendido.", Hud.APAGADO, 9.5f))
         }
         val cab = k.panel(Hud.CIAN, corte = true, pad = 14, gap = 8)
-        k.poner(cab, k.rotulo((if (mostrarTrans) roidle.nucleo.Trascendidas.camino(elegida).takeLast(3) else abierta.camino).joinToString(" › ")))
+        k.poner(cab, k.rotulo(caminoEnElJuego(if (mostrarTrans) roidle.nucleo.Trascendidas.camino(elegida).takeLast(3) else abierta.camino)))
         k.poner(cab, k.texto(abierta.nombre, Hud.TINTA, 19f, Hud.titulo()))
         if (abierta.resumen.isNotBlank()) k.poner(cab, k.texto(abierta.resumen, Hud.TENUE, 13f))
         abierta.porque.take(3).forEach { k.poner(cab, k.texto("· $it", Hud.TINTA, 12.5f)) }
@@ -479,14 +483,14 @@ class MainActivity : ComponentActivity() {
                 // El orden real en que la app las aprende (las etapas parciales primero), con los puntos que usa.
                 val orden = roidle.nucleo.SeguirBuild.ordenDeAprendizaje(abierta).filter { it.first.id != 1 }
                 val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
-                k.poner(hab, k.rotulo("ORDEN DE HABILIDADES · $puntos PUNTOS JOB", Hud.AMBAR, 11f))
+                k.poner(hab, k.rotulo("ORDEN DE HABILIDADES · $puntos PUNTOS DE HABILIDAD", Hud.AMBAR, 11f))
                 orden.forEachIndexed { i, (h, nv) -> k.poner(hab, k.texto("${i + 1}. ${h.nombre} → Nv $nv", Hud.TINTA, 12f)) }
             } else if (presupuesto == null) {
                 val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
-                mostrarEtapas("ORDEN DE HABILIDADES · $puntos/69 PUNTOS JOB", roidle.nucleo.BuildsPistolero.etapas(abierta.id))
+                mostrarEtapas("ORDEN DE HABILIDADES · $puntos/69 PUNTOS DE HABILIDAD", roidle.nucleo.BuildsPistolero.etapas(abierta.id))
             } else {
-                mostrarEtapas("PRIMERA CLASE · ${presupuesto.first}/49 PUNTOS JOB", roidle.nucleo.BuildsClases.etapasPrimera(abierta.id))
-                mostrarEtapas("SEGUNDA CLASE · ${presupuesto.second}/49 PUNTOS JOB", roidle.nucleo.BuildsClases.etapasSegunda(abierta.id))
+                mostrarEtapas("PRIMERA CLASE · ${presupuesto.first}/49 PUNTOS DE HABILIDAD", roidle.nucleo.BuildsClases.etapasPrimera(abierta.id))
+                mostrarEtapas("SEGUNDA CLASE · ${presupuesto.second}/49 PUNTOS DE HABILIDAD", roidle.nucleo.BuildsClases.etapasSegunda(abierta.id))
             }
             k.poner(hab, k.texto("Son metas de entrenamiento; el servidor decide qué se puede aprender. Los puntos ya usados no se reinician.", Hud.TENUE, 11.5f))
             k.poner(col, hab)
@@ -1005,6 +1009,15 @@ class MainActivity : ComponentActivity() {
         Acompanantes.lista.forEach { a -> armarFichaAcompanante(col, a, conBuild = false) }
     }
 
+    /**
+     * La postura y el modo de ataque del bot del juego como los nombra el juego en español (los botones de su menú, del catálogo). v1.333:
+     * la ficha de cada acompañante decía los códigos de su config («Postura: ranged-buff-ataque · Ataque: skills-e-basico»).
+     */
+    private val POSTURAS = mapOf("tank" to "Tanque", "melee-dps" to "Cuerpo a cuerpo", "ranged-dps" to "A distancia",
+        "ranged-buff-ataque" to "Apoyo y ataque", "ranged-buff" to "Solo apoyo")
+    private val MODOS_DE_ATAQUE = mapOf("apenas-basico" to "Solo ataque básico", "skills-e-basico" to "Habilidades y ataque básico",
+        "apenas-skills" to "Solo habilidades")
+
     /** [conBuild] = false cuando su build ya se elige en su tarjeta de arriba (antes, en la pestaña BOT). */
     private fun armarFichaAcompanante(col: LinearLayout, a: Acompanante, conBuild: Boolean = true) {
         val p = k.panel(gap = 6)
@@ -1046,7 +1059,8 @@ class MainActivity : ComponentActivity() {
             val geral = roidle.nucleo.EditarConfig.skillsDe(cfgA).joinToString(", ") { nombres[it] ?: "#$it" }
             val pm = cfgA.optJSONObject("skills")?.optJSONObject("porMonstro")?.length() ?: 0
             k.poner(p, k.rotulo("CONFIG DE SU BOT (EN EL JUEGO)"))
-            k.poner(p, k.texto("Postura: ${cfgA.optJSONObject("postura")?.optString("tipo") ?: "?"} · Ataque: ${roidle.nucleo.EditarConfig.modo(cfgA)}" +
+            k.poner(p, k.texto("Postura: ${cfgA.optJSONObject("postura")?.optString("tipo")?.let { POSTURAS[it] ?: it } ?: "?"} · " +
+                "Ataque: ${roidle.nucleo.EditarConfig.modo(cfgA).let { MODOS_DE_ATAQUE[it] ?: it }}" +
                 "\nHabilidades: ${geral.ifBlank { "ninguna" }}" + (if (pm > 0) " · lista propia para $pm monstruos" else "") +
                 "\nApoyo: ${lista.ifBlank { "ninguno" }}" + (if (cfgA.optBoolean("curaComoAtaque")) "\nCura como ataque contra no-muertos" else ""), Hud.TINTA, 12f))
         }
@@ -1273,7 +1287,7 @@ class MainActivity : ComponentActivity() {
         k.poner(p, f)
         when (m.tipo) {
             "tablero" -> "TABLERO DE MISIONES"; "eden" -> "EDEN · EQUIPAMIENTO"; "jornada" -> "JORNADA DE MIDGARD"
-            "arma" -> "MISIÓN DE ARMA"; "taekwon" -> "MISIÓN TAEKWON"; "marco" -> "PRUEBA DE CLASE"; "album" -> "ÁLBUM DE MEMORIAS · SIN VAGA"; else -> null
+            "arma" -> "MISIÓN DE ARMA"; "taekwon" -> "MISIÓN TAEKWON"; "marco" -> "PRUEBA DE CLASE"; "album" -> "ÁLBUM DE MEMORIAS · NO OCUPA CUPO"; else -> null
         }?.let { k.poner(p, k.rotulo(it + (m.descripcion.takeIf { d -> m.tipo == "eden" && d.isNotBlank() }?.let { d -> " · ${d.uppercase()}" } ?: ""), Hud.AMBAR, 10f)) }
         if (bloqueada) { m.descripcion.takeIf { it.isNotBlank() }?.let { k.poner(p, k.texto(it, Hud.TENUE, 12.5f).apply { maxLines = 3 }) } }
         m.objetivos.forEach { o ->
@@ -1327,7 +1341,7 @@ class MainActivity : ComponentActivity() {
                 k.poner(p, acc)
             }
             m.sePuedeAceptar && !datos.sinVagaPara(m) -> k.poner(p, k.boton("Aceptar") { orden("Aceptar") { it.mision("iniciar", m.id) } })
-            m.sePuedeAceptar && datos.sinVagaPara(m) -> k.poner(p, k.rotulo("SIN VAGA: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA", Hud.AMBAR, 10f))
+            m.sePuedeAceptar && datos.sinVagaPara(m) -> k.poner(p, k.rotulo("SIN CUPO: ENTREGA O ABANDONA OTRA DE SU TIPO PARA ACEPTARLA", Hud.AMBAR, 10f))
             // v1.215: la prueba de clase la da el Mestre y la hace el cambio de clase de la app; las demás se empiezan con su NPC.
             !m.aceptada && !m.ejecutable && m.rechazo == null && m.estado == "disponivel" && (m.tipo == "marco" || m.tipo == "prueba-grupo") ->
                 k.poner(p, k.rotulo("LA DA EL MAESTRO DE LA CLASE: LA HACE EL CAMBIO DE CLASE DE LA APP", Hud.TENUE, 10f))

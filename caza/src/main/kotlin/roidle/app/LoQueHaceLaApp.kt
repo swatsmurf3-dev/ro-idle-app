@@ -113,8 +113,8 @@ object LoQueHaceLaApp {
         "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. La del " +
         "arma la elige el motor (salvo con «Solo la build»): la común que más EXP por hora le da en sus mapas, cuando el arma ya no cambia y tiene " +
         "un encaje libre; una que da mucho menos que la mejor no la encaja, porque encajada no sale. Refina con el NPC Refinado " +
-        "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
-        "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
+        "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 " +
+        "puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
         "Purificar Mineral. " +
         "El refino arriesgado va primero al arma y a lo que su build deja hasta el final (lo que cambia en una fase siguiente, después); " +
         "con «Refino: todo por igual», a la pieza de menor refino. " +
@@ -238,8 +238,8 @@ object LoQueHaceLaApp {
         "para todos donde lo que les cae por hora mejora más su equipo. Solo sale por una pieza que mejora de verdad lo que llevan, y si " +
         "lo que mejora devuelve en 150 h de caza la EXP que cuesta buscarla; esa la busca hasta que cae. «En grupo»: van todos juntos y cazan solo a " +
         "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa común la pieza le toca a cualquiera por " +
-        "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmar por " +
-        "conta própria» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quem pega, fica» mientras dura: lo que cae " +
+        "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmear por " +
+        "mi cuenta» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quien recoge, gana» mientras dura: lo que cae " +
         "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
         "sube mucho menos): por eso «Todo automático» no lo enciende (apagarlo, sí lo apaga). No tienen límite de tiempo: siguen mientras " +

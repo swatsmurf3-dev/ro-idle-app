@@ -54,22 +54,28 @@ object AjusteMedido {
 
     /**
      * Los factores de [yo] (sus números SIN ajuste y como está, con los buffs que tiene puestos: [Buffs.comoEsta]) en [mapa], contra los monstruos que no ignora ([evitar]), con lo sumado en [medido]
-     * (daño e impactos por clave; ver [totales]).
+     * (daño e impactos por clave; ver [totales]). [spMax]: su SP máximo, para saber con qué habilidades hiere a cada uno ([MotorDeCaza.hiere]).
      */
     fun factores(yo: Luchador, habilidades: List<HabilidadOfensiva>, medido: Map<Int, Suma>, mapa: String, datos: DatosDelJuego,
-                 evitar: Set<Int> = emptySet()): List<Factor> {
+                 evitar: Set<Int> = emptySet(), spMax: Int = 0): List<Factor> {
         val t = datos.combate ?: return emptyList()
         val base = mapa.substringBefore('@').removeSuffix(".gat")
         val spawn = datos.mapas[base]?.spawn.orEmpty().mapNotNull { (id, n) -> datos.monstruo(id, base)?.takeIf { !it.jefe && it.id !in evitar }?.let { it to n } }
         if (spawn.isEmpty()) return emptyList()
         val total = spawn.sumOf { it.second }.toDouble()
         val peleas = spawn.map { (m, n) -> MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 } to n / total }
+        // Lo que pega se mide solo en los que ataca: al que no hiere, el bot no lo ataca y busca otro (v1.356, [MotorDeCaza.hiere]). Lo calculado,
+        // igual (v1.362): antes contaban con daño 0. En la Mazmorra de la mina (F1), con arma neutra (30 de 110 son Nuvem Tóxica, Fantasma 3), el
+        // factor del golpe básico llegaba a 1,35 a los 1.000 golpes (y a 1,375 con más) aunque pegara justo lo calculado, y valía en todos sus mapas.
+        val hiere = spawn.filter { (m, _) -> MotorDeCaza.hiere(yo, m, habilidades, spMax, t) }
+        val totalHiere = hiere.sumOf { it.second }.toDouble()
+        val peleasQueHiere = if (hiere.size == spawn.size) peleas else hiere.map { (m, n) -> MotorDeCaza.pelea(yo, m, t, 1.0, 100) { 0 } to n / totalHiere }
         // El golpe básico medido son solo los golpes normales: la Golpe Trifecta Furiosa llega aparte, como habilidad #263. Desde la
         // v1.303 el golpe calculado la incluye (sale en lugar del golpe normal: el 70 % de los golpes del Monje), así que lo medido se
         // compara con el golpe normal sin ella (v1.304). Antes Draus medía 284 contra 898 y el factor bajaba hacia 0,5: la app creía
         // que pegaba un 3 a 5 % menos.
         val normal = if (yo.tripleAtaque != null && yo.probTriple > 0) yo.copy(tripleAtaque = null, probTriple = 0.0) else yo
-        val peleasNormales by lazy { if (normal === yo) peleas else spawn.map { (m, n) -> MotorDeCaza.pelea(normal, m, t, 1.0, 100) { 0 } to n / total } }
+        val peleasNormales by lazy { if (normal === yo) peleasQueHiere else hiere.map { (m, n) -> MotorDeCaza.pelea(normal, m, t, 1.0, 100) { 0 } to n / totalHiere } }
         return medido.mapNotNull { (clave, suma) ->
             val dano = suma.dano; val impactos = suma.impactos
             if (impactos < MIN_IMPACTOS || dano <= 0 || clave == 77) return@mapNotNull null
@@ -78,7 +84,8 @@ object AjusteMedido {
                 // Los que pegan (por golpe que te tiran, fallos incluidos).
                 RECIBIDO -> peleas.filter { it.first.monstruo.ataca }.let { l -> val s = l.sumOf { it.second }
                     if (s <= 0) 0.0 else l.sumOf { (p, w) -> MotorDeCaza.teAcierta(yo, p.monstruo) * MotorDeCaza.golpeSuyo(yo, p.monstruo) * w } / s }
-                else -> habilidades.firstOrNull { it.id == clave }?.let { h -> peleas.sumOf { (p, w) -> EstrategiaDeHabilidades.danoPorUso(yo, p, h, t) * w } } ?: 0.0
+                else -> habilidades.firstOrNull { it.id == clave }
+                    ?.let { h -> peleasQueHiere.sumOf { (p, w) -> EstrategiaDeHabilidades.danoPorUso(yo, p, h, t) * w } } ?: 0.0
             }
             if (calculado <= 0 || calculado.isNaN()) return@mapNotNull null
             // Los lanzamientos que no llegan (v1.199): una habilidad con carga (Rastrear el Objetivo, 1,8 s) se corta si otro del grupo mata
@@ -114,13 +121,13 @@ class MedidorDeCombate {
 
     /** true si aprendió algo nuevo. */
     fun actualizar(yo: Luchador, habilidades: List<HabilidadOfensiva>, observado: JSONObject?, mapa: String, datos: DatosDelJuego,
-                   evitar: Set<Int>, nombre: (Int) -> String): Boolean {
+                   evitar: Set<Int>, nombre: (Int) -> String, spMax: Int = 0): Boolean {
         val ahora = AjusteMedido.totales(observado, mapa)
         val f = mapa.substringBefore('@') + "|" + evitar.sorted().joinToString(",")
         // Otra ventana: otro mapa, otro filtro o la observación empezó de nuevo (reconexión).
         if (f != firma || ahora.any { (k, v) -> v.impactos < (inicio[k]?.impactos ?: 0L) || v.inicios < (inicio[k]?.inicios ?: 0L) }) { firma = f; inicio = ahora; return false }
         val ventana = ahora.mapValues { (k, v) -> v - (inicio[k] ?: AjusteMedido.Suma(0, 0, 0)) }
-        val nuevos = AjusteMedido.factores(yo, habilidades, ventana, mapa, datos, evitar)
+        val nuevos = AjusteMedido.factores(yo, habilidades, ventana, mapa, datos, evitar, spMax)
         if (nuevos.isEmpty()) return false
         factores = factores + nuevos.associate { it.skill to it.factor }
         texto = nuevos.joinToString(" · ") { it.texto(when (it.skill) { AjusteMedido.BASICO -> "Golpe básico"; AjusteMedido.RECIBIDO -> "Daño recibido"; else -> nombre(it.skill) }) }

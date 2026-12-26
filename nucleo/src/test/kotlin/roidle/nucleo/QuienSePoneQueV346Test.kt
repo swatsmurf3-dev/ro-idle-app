@@ -113,7 +113,7 @@ class QuienSePoneQueV346Test {
 
     /**
      * Lo de la captura: Cazador de nivel 91 con el Uniforme del Edén IV puesto y, en la mochila, la Malla Mejorada [1] que cayó con las
-     * runas «recuperación de SP +54 % (Legendaria) · ATQ +1 (Común)».
+     * runas «regeneración de SP +54 % (Legendaria) · ATQ +1 (Común)».
      */
     @Test fun `al Cazador ya no le propone ponerse la malla del Francotirador`() {
         val build = d.builds.first { it.id == "cacador-dex" }
@@ -128,7 +128,7 @@ class QuienSePoneQueV346Test {
         val francotirador = assertNotNull(ponerse(DirectorDeEquipo.claseDe(SNIPER)!!, 91))
         assertEquals(MALLA, francotirador.objeto)
         assertEquals(16, francotirador.donde)
-        assertTrue("Malla Mejorada [1] (runas: recuperación de SP +54 % (Legendaria) · ATQ +1 (Común))" in francotirador.texto &&
+        assertTrue("Malla Mejorada [1] (runas: regeneración de SP +54 % (Legendaria) · ATQ +1 (Común))" in francotirador.texto &&
             "rinde más que Uniforme del Edén IV" in francotirador.texto, francotirador.texto)
         // Y con la build de su parte trascendida, igual.
         assertEquals(MALLA, DeLaMochila.siguiente(build.paraClase(SNIPER), 91, "Sniper", mochila, d, 1_000_000, 250_000, false, null, "") { _, _ -> false }?.objeto)

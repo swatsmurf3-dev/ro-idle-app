@@ -507,6 +507,123 @@ Con el próximo diagnóstico confirmar:
       de clase con la Percepción Mental; la observación del combate no se llena. Con eso se rehicieron los tiers de las builds.
       *Comprobar:* `CombateV313Test`, `TiersDeBuildsV298Test`; con un Pistolero, que compre y se ponga la bala de elemento que más hiere
       en su mapa. Detalle en `ESPECIFICACION.md`, sección v1.313.
+    - ✓ v1.316 · *Los grupos y la caza sin Android* (la corrida de las 06:26 del 21-dic): el líder ya no invita a la cuenta en «No se
+      conecta» ni la tarjeta del grupo dice que falta; la app le dice al juego su versión aunque Android la arranque sin la pantalla. La caza
+      sin Android (v1.307 a v1.310), revisada sin regresiones.
+      *Comprobar:* `CuentaApagadaV316Test`, `VersionAlArrancarV316Test`; con una cuenta en «No se conecta», que Actividad no anote
+      «Grupo: invito a …» con ella y que la tarjeta del grupo no diga «Falta». Detalle en `ESPECIFICACION.md`, sección v1.316.
+    - ✓ v1.317 · *Las misiones* (la corrida de las 12:26 del 21-dic): en el Tablón, el contrato que sigue de la faixa anterior ya no ocupa
+      la vaga de una faixa de uno a la vez, y sin las vagas del Tablón la faixa sigue con su tope de uno; el paso de la Troca de Classe de
+      la Historia espera al Maestro de la clase en vez de mandarse cada 20 s; la cola del piloto no se cae si la pantalla quita algo
+      mientras el servicio inserta. *Comprobar:* `VagaDeLaFaixaV317Test`, `PasoDeCambioDeClaseV317Test`, `ColaEntreHilosV317Test`; al subir
+      de faixa con un contrato de la anterior en curso, que el piloto tome uno de la nueva. Detalle en `ESPECIFICACION.md`, sección v1.317.
+    - ✓ v1.318 · *El equipo* (la corrida de las 18:26 del 21-dic): el accesorio que cae, se queda o pide nivel lleva la mano en la que va
+      («Próximas mejoras» lo comparaba con los dos a la vez); con dos cartas distintas para los accesorios, cada una va en uno solo (la
+      segunda Siroma ocupaba el lugar de la Diablillo); la firma de lo forjado ya no suma como cartas. *Comprobar:*
+      `AccesorioEnSuManoV318Test`, `CartasDeLosAccesoriosV318Test`, `FirmaDeLaForjaV318Test`. *Pendiente de Angel:* el equipo de las clases
+      trascendidas (94 objetos son solo para ellas en el juego, y la app le propone 65 a una clase normal). Detalle en `ESPECIFICACION.md`,
+      sección v1.318.
+    - ✓ v1.320 · *La economía* (la corrida de las 00:26 del 22-dic): la ficha de la forja con un rechazo y sin el paso siguiente («ya está
+      en el tope», «no acepta refino») se lee, queda en 0 % y la pieza ya no se planea (antes, un viaje a Prontera cada hora por ella); la
+      Despensa del homúnculo casi llena ya no recibe 2 o 3 comidas cada media hora. *Comprobar:* `RechazoDeLaForjaV320Test`,
+      `DespensaCasiLlenaV320Test`; con una pieza en su tope, que la forja no vuelva por ella. Detalle en `ESPECIFICACION.md`, sección v1.320.
+    - ✓ v1.321 · *El personaje* (la corrida de las 06:26 del 22-dic): el Codex dice «Precisión», como el juego; el Mestre que vuelve a abrir su
+      diálogo ya no se queda con el menú abierto; lo que usa el bot no cuenta lo apagado en «Por habilidad» (el Caballero con Blandir Lanza
+      apagada ya no sube al Peco Peco por ella); el bono de acierto de Golpe Fulminante, Perforar e Impacto Explosivo multiplica como en el
+      motor; el Espíritu de Trascendente sube cada atributo hasta el nivel − 10; Ataque Generalizado va solo con escopeta y su área crece
+      con el nivel. Tiers rehechos. *Comprobar:* `ElPersonajeV321Test`; con Blandir Lanza apagada, que el Caballero no monte. Detalle en
+      `ESPECIFICACION.md`, sección v1.321.
+    - ✓ v1.322 · *Los mapas* (la corrida de las 12:26 del 22-dic): la salida de farmeo ya no se termina cuando el mapa de ahora baja de
+      una pieza cada 5 h y otro sí llega (va a ese); la ruta del grupo separa en otro tramo lo que pasa a EXP repartida en el mismo mapa
+      (decía «EXP por daño» en toda la ruta); la Torre reconoce sus pisos como el cliente y ya no junta como una misma línea a los que
+      no se sabe su clase. *Comprobar:* `LosMapasV322Test`; en «Ruta al 99 del grupo», un grupo a más de 15 niveles muestra dos
+      tramos (por daño y repartida). Detalle en `ESPECIFICACION.md`, sección v1.322.
+    - ✓ v1.323 · *Los planes y los bonos* (la corrida de las 18:26 del 22-dic): morir en el nivel 50 ya no cuenta como subir de nivel
+      (sumaba de 100.000 a 228.000 de EXP que nunca se ganó, y de 165.000 a 844.000 trascendido, en la EXP por hora y en lo que recuerda de
+      cada mapa); las runas con los nombres del juego («Poco común», «regeneración de SP», «lanzamiento»); el SP máx. fijo y el SP máx. %
+      ya no se leen igual en la pantalla de las runas. *Comprobar:* `LosPlanesV323Test`; en RUNAS, «Poco común» y «SP máx. %». Detalle en
+      `ESPECIFICACION.md`, sección v1.323.
+    - ✓ v1.327 · *La caza (1)* (la corrida de las 00:26 del 23-dic, con la v1.325 de `main` adentro y los tiers calculados otra vez): la
+      acompañante que pasa a seguir a otra suelta lo de su piloto de cuando elegía su mapa; la que pasa al lugar 0 para llevar el grupo
+      conserva su mapa fijado; sin saber aún el nivel de la principal, la que mata no sale del grupo. *Comprobar:* `LaCaza1V327Test`; con un
+      mapa fijado en la cuenta que lleva tu primer grupo, al conectar sigue fijado («Mapa: sigue fijado…»). Detalle en `ESPECIFICACION.md`,
+      sección v1.327.
+    - ✓ v1.328 · *La caza (2)* (la corrida de las 06:26 del 23-dic): la salida a farmear el equipo que cambia de mapa junta a todos hasta
+      que el líder llega al nuevo; apagar el pase o las cartas no corta la salida; la que pasa a jugar sola en medio del pase del grupo
+      recupera lo suyo enseguida, y lo de antes del pase es lo que se le guarda como de siempre; tres textos con el nombre del mapa.
+      *Comprobar:* `LaCaza2V328Test`; con «Farmear el equipo» cada uno en su zona, al pasar la salida a otro mapa, «Seguir al líder» en
+      los que farmean hasta que llega el líder. Detalle en `ESPECIFICACION.md`, sección v1.328.
+    - ✓ v1.329 · *La caza (3)* (la corrida de las 12:26 del 23-dic): las muertes del piloto de una acompañante, por mapa (y lo de relleno
+      aparte), como las de la principal; las órdenes de la pantalla sin la principal en la app dicen que no; la notificación y tres avisos
+      con el nombre del mapa; la compra sin precio ya no culpa a la reserva. *Comprobar:* `LaCaza3V329Test`; con la principal suelta para
+      jugarla a mano, «Ir de compras» dice «Conéctate primero.». Detalle en `ESPECIFICACION.md`, sección v1.329.
+    - ✓ v1.330 · *El autopiloto y las acompañantes* (la corrida de las 18:26 del 23-dic): las pociones del autopiloto y la compra cuentan
+      lo que suman Aumentar Recuperación de HP y Aprender Pociones (antes, la VIT sola: dejaba fuera pociones que curan lo justo y compraba
+      menos de lo que se gasta); los textos de «Farmear el equipo», el aviso del Ala de mosca y el homúnculo con los nombres del juego en
+      español; la ficha de la acompañante y la razón del cambio de mapa con el nombre del mapa. *Comprobar:* `ElAutopilotoV330Test`; un
+      Espadachín con Aumentar Recuperación de HP compra pociones para lo que gasta. Detalle en `ESPECIFICACION.md`, sección v1.330.
+    - ✓ v1.332 · *El registro y la pantalla* (la corrida de las 00:26 del 24-dic): la config «de antes» es la de cada personaje; las horas
+      cazando en grupo ya no cuentan el rato sin conexión (las muertes se olvidaban antes de tiempo); la venta sigue a la Cocina; lo que
+      Mapas calcula para otra cuenta ya no le cambia a la principal el modo de ataque ni el zeny por hora; sin la orden de viajar, el mapa
+      fijado queda como estaba; y la tarjeta del cambio de clase, «Ahora», Mapas, la fila del equipo y lo que juegas a mano dicen lo que
+      es. *Comprobar:* `ElRegistroV332Test`, `LaPantallaV332Test`; con un mapa fijado lejos, «Ahora» dice ese mapa. Detalle en
+      `ESPECIFICACION.md`, sección v1.332.
+    - ✓ v1.333 · *La app por fuera* (la corrida de las 06:26 del 24-dic): la versión nueva no se instala mientras creas una cuenta; una
+      bajada que falla espera el doble cada vez y no deja lo bajado a medias; el mapa fijado de una acompañante no pasa a la cuenta nueva de
+      su ranura (tampoco al cargar un perfil); un fallo pasajero del almacén de llaves no borra los perfiles; el registro de «Crear cuenta»
+      tapa todos los usuarios; y la Guía de builds, la ficha de cada acompañante, las misiones sin cupo y las notas de la build dicen los
+      nombres del juego. *Comprobar:* `ElGuardadoV333Test`, `LaAppPorFueraV333Test`; en BUILDS, «PRINCIPIANTE › ESPADACHÍN › CABALLERO».
+      Detalle en `ESPECIFICACION.md`, sección v1.333.
+    - ✓ v1.336 · *Las pantallas* (la corrida de las 12:26 del 24-dic):
+      - la ficha dice «no ataca» con «Solo habilidades» y la rotación vacía;
+      - la Jornada completa no sale como lista para entregar;
+      - la ayuda del refino dice «seguro hasta +4», como el juego;
+      - el aviso del farmeo dice «Farmear por mi cuenta»;
+      - la hoja de la cuenta muestra la contraseña nueva;
+      - el cupón que no se canjea sigue escrito;
+      - sin conectar no hay «Ir a Ajustes»;
+      - el resumen de tus cuentas sigue a los perfiles;
+      - «Medido aquí» es de los que cazan ahí;
+      - en «Buscar», los chips de para quién siguen al volver a Mapas.
+      *Comprobar:* `LasPantallasV336Test`. Detalle en `ESPECIFICACION.md`, sección v1.336.
+    - ✓ v1.339 · *La sesión y lo nuevo de `main`* (la corrida de las 18:26 del 24-dic):
+      - adentro de la Plaza de EXP se usa la Bonificación de EXP (1 hora);
+      - quien muere en la Sala de MVP vuelve a su mapa con su config, sin pedir un viaje a la arena;
+      - el viaje a la Valquiria con la cuenta en la fila de la plaza no cuenta como entrar.
+      *Comprobar:* `LaSesionV339Test`; en la plaza, «Bonificación de EXP (1 hora): lo uso en la Plaza de EXP». Detalle en
+      `ESPECIFICACION.md`, sección v1.339.
+    - ✓ v1.347 · *Lo nuevo de `main` y la sesión* (la corrida de las 00:26 del 25-dic):
+      - la principal con su grupo armado revisa su canal cada 15 min;
+      - lo forjado no lleva cartas en el informe del equipo ni en el límite del refino;
+      - una copia del arma final en la mochila ya no deja del álbum las cartas de arma;
+      - los tiers, otra vez con «Ataque Generalizado» solo con escopeta.
+      *Comprobar:* `ElCanalDeLaPrincipalV347Test`, `LoForjadoSinCartasV347Test`, `LaCopiaDelArmaV347Test`; en el registro, «me cambio al N
+      (el grupo viene conmigo)». Detalle en `ESPECIFICACION.md`, sección v1.347.
+    - ✓ v1.361 · *«Ver en vivo», el protocolo y lo nuevo de `main`* (la corrida de las 06:26 del 25-dic):
+      - «Ver en vivo» espera con el personaje en la fila de la Plaza de EXP o con su turno, en vez de borrárselos al volver a entrar;
+      - los 12 estados del bot que salían en portugués («Indo ao armazem») van como los dice el juego en español;
+      - los bonos de las piezas con guion (v1.354) dicen en español el daño crítico, el ATQ % y el retraso tras el lanzamiento.
+      *Comprobar:* `LaPlazaEnVivoV361Test`, `ElEstadoDelBotV361Test`, `NombresDeBonosV361Test`; con la fila de la Plaza, «Ver en
+      vivo» dice «… está en la fila de la Plaza de EXP: el juego en vivo empieza apenas termine». Detalle en `ESPECIFICACION.md`, sección
+      v1.361.
+    - ✓ v1.362 · *La esquiva perfecta, el arma recién quitada y lo que no hiere* (la corrida de las 12:26 del 25-dic):
+      - las piezas con guion (v1.354) cuentan la esquiva perfecta al valorarlas y en su texto (Kavach Icarus, Manto de las Valquirias);
+      - el arma que la app quitó hace poco no vuelve en 24 h por «rinde igual o más en todo» (v1.356);
+      - lo medido de lo que pega se compara solo con los monstruos que el bot ataca: los que no hiere subían el factor;
+      - una pelea con habilidad cuyo ciclo cura al monstruo ya no sale con segundos negativos.
+      *Comprobar:* `LaEsquivaPerfectaV362Test`, `LaArmaQuitadaV362Test`, `LoQueNoHiereV362Test`, `LaPeleaQueNoAcabaV362Test`; la Carta
+      Kavach Icarus dice «esquiva perfecta +1». Detalle en `ESPECIFICACION.md`, sección v1.362.
+    - ✓ v1.367 · *El Bardo que apoya desde arriba* (la corrida de las 18:26 del 25-dic): el líder ya no pide cada 5 min «Saca a uno del
+      grupo o sube al bajo» por el que la app deja apoyando a propósito desde muy arriba (v1.314); entre los demás sigue avisando.
+      *Comprobar:* `ElQueApoyaDesdeArribaV367Test`; con el Bardo 60 apoyando a un personaje nuevo, el registro no dice «se llevan 55
+      niveles». Detalle en `ESPECIFICACION.md`, sección v1.367.
+    - ✓ v1.370 · *El conjunto a medias, el «Ayer» del año nuevo y dos carreras de la pantalla* (la corrida de las 00:26 del 26-dic):
+      - un conjunto entero no se pone a medias cuando el servidor no deja una de sus piezas (v1.368): las otras esperan a que entre;
+      - el 1 de enero, los hallazgos del 31 de diciembre dicen «Ayer» (v1.369);
+      - «Ahora» de cada acompañante y la hoja «Elegir build» con su grupo leen una sola vez lo que la caza puede dejar en null (la hoja cerraba
+        la app).
+      *Comprobar:* `LaPiezaQueNoEntraV370Test`, `LaPantallaV370Test`; con una pieza del conjunto rechazada, el registro no dice «me pongo» de
+      las otras. Detalle en `ESPECIFICACION.md`, sección v1.370.
 
 ---
 
@@ -1137,6 +1254,11 @@ sea lo más inteligente posible no solo en decisiones, si no en todo lo demas».
   demás dejan de repartir la EXP. No cuenta para el reparto de los demás y el registro ya no dice «renació» (`ApoyoAtrasado.arriba`).
   *Comprobar:* `ApoyoDesdeArribaV314Test`; en Actividad, «… pero solo apoyo: me quedo con el grupo». Detalle en `ESPECIFICACION.md`,
   sección v1.314.
+- ✓ v1.315 · **10.21 El que sube por su cuenta caza donde más EXP da** (Angel: «¿caza siempre los de su nivel?»). Lo hacen dos: el apoyo
+  atrasado y el que no entra al mapa del grupo. Antes tomaban el primer mapa seguro de una lista sin orden (con nivel 35, monstruos de
+  nivel 3); ahora, de los seguros, el que más EXP les da por hora (`ApoyoAtrasado.dondeSubir`). *Comprobar:* `SubirDondeMasExpV315Test`;
+  en Actividad, «Para alcanzar al grupo cazo en …» con un mapa de su nivel. Detalle en `ESPECIFICACION.md`, sección v1.315, con cómo
+  calcula el juego la EXP y cómo funciona su «Mapa de Caça».
 
 ## Fase 11 · El servidor opcional, con Google Cloud (pedido del 21-dic)
 

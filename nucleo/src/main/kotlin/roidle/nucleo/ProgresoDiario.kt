@@ -231,12 +231,18 @@ class ProgresoDiario {
  *   ganancia: 0. Antes contaba como subir de nivel y sumaba casi un nivel entero a la EXP ganada;
  * - subió de nivel: lo que faltaba del nivel anterior más lo de ahora.
  * Se distinguen por cuánto bajó: al morir, el 1 % de lo que pide el nivel (se acepta hasta el 2 %); al subir, casi todo.
+ * [curva]: la de la wiki («baseExpParaNivel[n] = EXP para sair do nivel n para o n+1»): lo que pide el nivel de ahora es `curva[nivel]`
+ * y lo que pedía el anterior, `curva[nivel - 1]`. v1.323: la muerte se medía con lo del nivel anterior, y en el 50, donde la curva más que
+ * se duplica (102.468 → 230.508; trascendido, 174.196 → 852.880), el 1 % pasaba del 2 % del anterior: la muerte contaba como subir de
+ * nivel y sumaba de 100.000 a 228.000 de EXP que nunca se ganó (trascendido, de 165.000 a 844.000): en la EXP por hora, en cuánto falta
+ * para el nivel y en lo que recuerda de cada mapa.
  */
 object ExpGanada {
     fun entre(antes: Long, ahora: Long, nivel: Int, curva: List<Long>): Double {
         if (ahora >= antes) return (ahora - antes).toDouble()
         val pide = curva.getOrNull(nivel - 1) ?: curva.getOrNull(nivel) ?: 0L
-        if (pide > 0 && antes - ahora <= pide / 50) return 0.0
+        val delNivel = maxOf(pide, curva.getOrNull(nivel) ?: 0L)
+        if (delNivel > 0 && antes - ahora <= delNivel / 50) return 0.0
         return (maxOf(0L, pide - antes) + ahora).toDouble()
     }
 }

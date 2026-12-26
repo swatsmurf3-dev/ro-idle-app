@@ -731,8 +731,12 @@ class Sesion(
     private fun entradaSolaDesdeLaFila() {
         val v = pracaActiva ?: return
         if (v.fase != MandadoDePraca.Fase.FILA || (filaDePraca == null && turnoDePraca == null)) return
+        // Tampoco en los mandados que viajan solos (v1.339: el cambio de clase, la Sala de MVP y la Torre). Antes, con la cuenta en la fila,
+        // el viaje a la Valquiria (renacer y las clases trascendidas), que no es de caza ni una ciudad, contaba como entrar a la plaza. El
+        // cambio del espacio de la build no viaja y puede ir con el turno de la fila: ese no frena.
         if (muerto || viajando || mandado?.terminado == false || refinoActivo?.terminado == false || purificacionActiva?.terminado == false ||
-            armazemActivo?.terminado == false) return
+            armazemActivo?.terminado == false || claseActiva?.terminado == false || monedaActiva?.terminado == false ||
+            torreActiva?.terminado == false) return
         val m = mapaSinExtension()
         // Ni de caza ni una ciudad (si el servidor la manda a la ciudad estando en fila, no es la praça).
         if (esMapaDeCaza?.invoke(m) != false || Lugar.base(m) in Praca.CIUDADES) return
@@ -1841,6 +1845,9 @@ class Sesion(
         if (!volverTrasMorir || enMandado) { muerteMapa = null; return }
         // Murió adentro de su praça: la visita ya la manda de vuelta a su mapa de caza (no a la praça).
         if (pracaActiva?.mapaPraca?.let { Lugar.base(it) == Lugar.base(m) } == true) { muerteMapa = null; volverEn = 0; return }
+        // Lo mismo en la Sala de MVP (v1.339): al salir de la arena la visita ya la manda a su mapa, con la config de antes de entrar. Antes,
+        // a los 5 s de revivir pedía también un viaje a la arena («Reviví: vuelvo a cazar en sala_mvp»), que pisaba esa vuelta.
+        if (monedaActiva?.mapaSala?.let { Lugar.base(it) == Lugar.base(m) } == true) { muerteMapa = null; volverEn = 0; return }
         if (volverEn == 0L) { volverEn = ahora + 5_000; return }
         if (ahora < volverEn) return
         muerteMapa = null; volverEn = 0
@@ -1995,7 +2002,8 @@ class Sesion(
             else -> null
         }
         val donde = if (lugar == BonoDeExp.Lugar.PLAZA) "en la Plaza de EXP" else "en ${mapa ?: "este mapa"}, el que más EXP da"
-        if (bonoExp.tic(ahora, lugar, donde, expBaseSirve, expClaseSirve, mochila.todo(), estadosActivos.keys, { usarObjeto(it.indice) }) { linea(it) })
+        if (bonoExp.tic(ahora, lugar, donde, expBaseSirve, expClaseSirve, mochila.todo(), estadosActivos.keys,
+                { usarObjetoDeExp(it.indice, enPlaza = lugar == BonoDeExp.Lugar.PLAZA) }) { linea(it) })
             cocina.ultimoUso = ahora
     }
 
@@ -2075,9 +2083,15 @@ class Sesion(
     }
 
     /** Usa el objeto de la mochila [indice] (CZ_USE_ITEM2, como el cliente: índice y el id del personaje), p. ej. abrir un baú. */
-    fun usarObjeto(indice: Int): Boolean {
+    fun usarObjeto(indice: Int): Boolean = usarObjetoDeExp(indice, enPlaza = false)
+
+    /**
+     * [usarObjeto], también adentro de la Plaza de EXP con [enPlaza] (v1.339): ahí la visita cuenta como mandado, y es justo donde
+     * [ticBonoDeExp] usa primero la Bonificación de EXP (1 hora). Antes no se usaba nunca: con el mandado, aquí no se mandaba nada.
+     */
+    private fun usarObjetoDeExp(indice: Int, enPlaza: Boolean): Boolean {
         val aid = login?.aid ?: return false
-        if (paso != Paso.CAZANDO || !conectada || enMandado || muerto || viajando) return false
+        if (paso != Paso.CAZANDO || !conectada || (enMandado && !enPlaza) || muerto || viajando) return false
         enviar(TiendaPaquetes.usarObjeto(indice, aid))
         return true
     }
@@ -2177,9 +2191,10 @@ class Sesion(
      * alrededor), que es lo que la pantalla del juego necesita para mostrarse. Mientras tanto el bot del juego sigue cazando en el
      * servidor, como en cualquier reconexión.
      *
-     * Solo cazando y sin nada a medias (un mandado, un viaje, un guardado, una comida): devuelve por qué no se puede ahora, o null si ya
-     * va. Si el servidor no acepta la sesión, o algo corta la reentrada antes de que el mapa la acepte (un rechazo de los que no se
-     * reintentan también), la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión: mirar nunca deja la sesión detenida.
+     * Solo cazando y sin nada a medias (un mandado, un viaje, un guardado, una comida, la fila de la Plaza de EXP): devuelve por qué no se
+     * puede ahora, o null si ya va. Si el servidor no acepta la sesión, o algo corta la reentrada antes de que el mapa la acepte (un
+     * rechazo de los que no se reintentan también), la entrada sigue con la cuenta y la contraseña, como en cualquier reconexión: mirar
+     * nunca deja la sesión detenida.
      */
     fun reentrar(): String? {
         if (paso != Paso.CAZANDO || !conectada) return "todavía no está en el mapa"
@@ -2193,6 +2208,10 @@ class Sesion(
     /** Lo que la sesión tiene a medias y una reentrada cortaría (v1.348); null si se puede reentrar ya. */
     private fun noReentrarPor(): String? = when {
         pracaActiva?.terminado == false -> "está en una Plaza"
+        // La fila y el turno de la Plaza de EXP (v1.361): en la fila la visita ya cuenta como terminada, y la reentrada pasa por [falla],
+        // que borra los dos. Con el turno ya no iba a la plaza (se le pasaban los 60 s); con la fila, la daba por libre.
+        turnoDePraca != null -> "tiene su turno en la Plaza de EXP"
+        filaDePraca != null -> "está en la fila de la Plaza de EXP"
         torreActiva?.terminado == false -> "está en la Torre sin Fin"
         monedaActiva?.terminado == false -> "está en la Sala de MVP"
         claseActiva?.terminado == false -> "está con el Maestro de la clase"
@@ -3596,8 +3615,9 @@ class Sesion(
             pruebaCanalPase || pausadoPorTi || turnoDePraca != null || pracaActiva?.terminado == false || canalRevision != null) return
         val base = mapaSinExtension()
         if (base.isBlank() || esMapaDeCaza?.invoke(base) == false || base in Praca.CIUDADES) return
-        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue).
-        val cg = configDeGrupo
+        // El que sigue al líder va al canal del líder (salvo en su prueba de clase sola, donde no lo sigue). Con el líder vacío, el líder es
+        // ella, como en el resto de la sesión (v1.347): la caza le pasa así el grupo a la principal desde la v1.292, y antes nunca revisaba.
+        val cg = configEfectiva()
         if (cg.activo && !cg.soyLider(miNombre) && !noSeguirAlLider) return
         if (base != canalRevisadoMapa) {
             canalRevisadoMapa = base; canalRevisadoEn = ahora
@@ -3632,7 +3652,7 @@ class Sesion(
             alEvento(Evento.Canal(base, otrosAqui, 0, masGente))
             return
         }
-        val lider = configDeGrupo.let { it.activo && it.soyLider(miNombre) }
+        val lider = configEfectiva().let { it.activo && it.soyLider(miNombre) }
         linea("Canal: en el $mio hay $otrosAqui jugador(es) más y en el ${mejor.n}, ${mejor.jugadores}; me cambio al ${mejor.n}, " +
             motivoDelCanal(base, masGente) + (if (lider) " (el grupo viene conmigo)." else "."))
         alEvento(Evento.Canal(base, mejor.jugadores, lista.sumOf { it.jugadores }, masGente))

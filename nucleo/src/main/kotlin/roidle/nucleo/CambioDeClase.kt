@@ -483,7 +483,9 @@ class MandadoDeClase(val destino: ClaseDelJuego, val nombre: String, private val
         if (npc == 0L && !enSuMapa && m.entidades().firstOrNull { it.gid == gid }?.let { conSuNombre(it) } != true) return
         if (npc == 0L) m.linea("Cambio de clase: el servidor abrió el diálogo de un NPC; lo contesto para ser $nombre.")
         if (npc != gid) { npcNombre = m.entidades().firstOrNull { it.gid == gid }?.nombre ?: "el NPC"; porPistas = false; dudoso = false; probados += gid; menuPendiente = false }
-        npc = gid; contesto = true; fase = Fase.DIALOGO; desde = m.ahora
+        // Un diálogo que llega del NPC está abierto, aunque antes se hubiera cerrado: al soltarlo se cierra o se cancela su menú (v1.321).
+        // Antes, si el mismo NPC lo volvía a abrir, seguía «cerrado» y su menú se quedaba abierto en el servidor.
+        npc = gid; contesto = true; dialogoCerrado = false; fase = Fase.DIALOGO; desde = m.ahora
     }
 
     fun dialogoTexto(gid: Long, texto: String) { if (gid == npc && !terminado) { contesto = true; limpiar(texto).takeIf { it.isNotBlank() }?.let { dialogo += it } } }
