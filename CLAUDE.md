@@ -100,6 +100,12 @@ DES si lanza, VIT si recibe); el arma vale por lo que le suma a la habilidad o p
 accesorio y lo de abajo y el medio de la cabeza se llenan con piezas sin efecto que caen seguido, por sus runas. Es una estadística de
 lo que la gente consiguió, no una lista de lo mejor.
 
+`REVISION_DE_BUILDS.md` (26-dic-2026) es la revisión de las 54 builds de la app con ese criterio y con el motor del juego: los
+atributos y el equipo están bien; lo mejorable es concreto («Mammonita» y su zeny, el Cruzado con lanza de dos manos, «Luz Sagrada»,
+el Ninja con Kunai) y lo grande está en la estimación (el riesgo de quien pega en área, la Poción Azul que no cuenta, el golpe de área
+que se estima de una forma y se manda de otra). Nada de eso está hecho: su punto 8 son las propuestas y las decisiones de Angel. Leerlo
+antes de tocar las builds, los tiers o cómo estima la caza.
+
 ## El plan vigente
 
 `PLAN_PROGRESION.md`: las fases de mejora (errores, runas, cartas, Jornada, peso, MVP) y las decisiones pendientes de Angel. Al
