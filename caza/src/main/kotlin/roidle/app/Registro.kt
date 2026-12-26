@@ -1655,6 +1655,8 @@ object Registro {
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             // Lo que el juego dijo de la cuenta (v1.267): lo anota y lo avisa la caza (`Caza`; en el celular, en Ajustes › Seguridad), con quién es.
             is Evento.AlertaDeCuenta -> return
+            // La guarda la caza (v1.385: a quién sacó del grupo), y el registro ya lo dijo.
+            is Evento.SacadoDelGrupo -> return
             is Evento.Album -> { if (albumTexto != e.resumen) { albumTexto = e.resumen; anotar(e.resumen) }; return }
             is Evento.MapaActual -> {
                 if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }

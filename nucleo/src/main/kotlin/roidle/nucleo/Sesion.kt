@@ -29,6 +29,8 @@ enum class Paso(val texto: String) {
 /** Lo que la sesión le cuenta a la app. */
 sealed class Evento {
     data class Linea(val texto: String) : Evento()
+    /** El líder sacó del grupo a [nombre], que ya no era de aquí (v1.385): el juego solo lo deja volver invitado ([ConfigDeGrupo.sacados]). */
+    data class SacadoDelGrupo(val nombre: String) : Evento()
     data class CambioDePaso(val paso: Paso) : Evento()
     data class Ficha(val personaje: Personaje, val mapa: String) : Evento()
     /**
@@ -1608,7 +1610,7 @@ class Sesion(
             val queHago = when (codigo) {
                 RespuestaAInvitacion.INVITACIONES_APAGADAS -> if (mio) " Su sesión las enciende y la vuelvo a invitar." else ""
                 RespuestaAInvitacion.EN_OTRO_GRUPO -> if (mio) " Si no está en un grupo, su sesión contesta la invitación que quedó colgada." else ""
-                RespuestaAInvitacion.NO_ESTA_EN_LINEA -> " Lo vuelvo a intentar en 10 min."
+                RespuestaAInvitacion.NO_ESTA_EN_LINEA -> " Lo vuelvo a intentar en ${if (configDeGrupo.compartido && configDeGrupo.sacados.any { it.trim().equals(nombre.trim(), true) }) 2 else 10} min."
                 else -> ""
             }
             linea("Grupo: el juego contesta a la invitación: ${RespuestaAInvitacion.texto(codigo, nombre)}.$queHago")
@@ -1915,10 +1917,13 @@ class Sesion(
             }
             is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en Bolsa común." else "con «Quien recoge, gana» (de quien más daño le hace al monstruo).")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
             CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
-            is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); CoordinadorDeGrupo.anotarInvitacion(a.nombre, System.currentTimeMillis()); enviar(GrupoPaquetes.invitar(a.nombre)) }
+            is CoordinadorDeGrupo.Accion.Invitar -> { if (!a.otraVez) linea("Grupo: invito a ${a.nombre}."); CoordinadorDeGrupo.anotarInvitacion(a.nombre, System.currentTimeMillis()); enviar(GrupoPaquetes.invitar(a.nombre)) }
             is CoordinadorDeGrupo.Accion.ReglaDiferencia -> { linea("Grupo: solicito diferencia de entrada de ${a.niveles} niveles; pendiente de confirmación del juego."); enviar(GrupoPaquetes.reglaDiferencia(a.niveles)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
-            is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); ${a.paraQue}."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
+            is CoordinadorDeGrupo.Accion.Expulsar -> {
+                linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); ${a.paraQue}."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado())
+                if (!a.entroSolo) alEvento(Evento.SacadoDelGrupo(a.nombre))
+            }
             is CoordinadorDeGrupo.Accion.AvisoNivel -> linea("Grupo: ${a.texto}")
             is CoordinadorDeGrupo.Accion.SalirDelGrupo -> {
                 linea("Grupo: salgo del grupo (${a.porque})" + (if (a.alDelLider) " para entrar al de tu líder." else "."))

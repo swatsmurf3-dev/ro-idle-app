@@ -27,10 +27,12 @@ class JuegoDeGrupos {
     }
 
     /** Un teléfono con la app: sus cuentas ([gente]; la primera va delante) y lo que su caza dice cada segundo de lo que les falta ([leFalta]). */
-    inner class Telefono(val nombre: String, val otro: TusGrupos.OtroTelefono) {
+    inner class Telefono(val nombre: String, var otro: TusGrupos.OtroTelefono) {
         val gente = ArrayList<Personaje>()
         private val conocidos = java.util.concurrent.ConcurrentHashMap<String, EntreTelefonos.Conocido>()
         var elGrupo = "Los Pibes"; var contrasena = "445566"
+        /** No se acuerda de a quiénes sacó del grupo (los sacó otro, o desde el juego). */
+        var olvidadizo = false
         /** Lo que la caza de ese teléfono ve que les falta a las suyas, con la corona allí: qué y a qué mapa las lleva. Null = todavía no lo sabe. */
         var leFalta: () -> Pair<LoSuyo, String>? = { LoSuyo.NADA to "" }
         /** El mapa de siempre que calcula este teléfono. */
@@ -47,7 +49,9 @@ class JuegoDeGrupos {
         val nota get() = adentro { primera.sesion.notaDelOtroTelefono() }
         fun configurar() {
             val suyos = gente.map { it.nombre }.toSet()
-            gente.forEach { p -> p.sesion.configDeGrupo = ConfigDeGrupo(true, primera.nombre, suyos, nombre = elGrupo, otroTelefono = otro, contrasena = contrasena, deAqui = suyos, cabeza = primera.nombre) }
+            val sacados = if (olvidadizo) emptySet() else gente.flatMap { it.eventos }.filterIsInstance<Evento.SacadoDelGrupo>().map { it.nombre }.toSet()
+            gente.forEach { p -> p.sesion.configDeGrupo = ConfigDeGrupo(true, primera.nombre, suyos, nombre = elGrupo, otroTelefono = otro, contrasena = contrasena, deAqui = suyos,
+                cabeza = primera.nombre, sacados = sacados) }
         }
         fun encender() { encendido = true; configurar(); gente.forEach { entrar(it) } }
         /** El teléfono se queda sin señal o sin batería. */

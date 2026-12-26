@@ -37,6 +37,10 @@ class DosTelefonosV385Test {
         // Editarlo sin decir nada del otro teléfono lo deja como estaba.
         assertEquals(OtroTelefono.LLEVA, r.conEdicion(1, "Los Pibes", listOf(0, 1), 1, true, false, cuatro).grupo(1).otroTelefono)
         assertEquals("445566", r.conEdicion(1, "Los Pibes", listOf(0, 1), 1, true, false, cuatro).grupo(1).contrasena)
+        // El que lo lleva deja de compartirlo: el grupo sigue siendo suyo, con su nombre. El que se unía: ese nombre es del grupo del otro, que sigue armado.
+        fun sin(otro: OtroTelefono, nombre: String = "Los Pibes") = r.conEdicion(1, "Los Pibes", listOf(0, 1), 0, true, true, cuatro, otro, "445566")
+            .conEdicion(1, nombre, listOf(0, 1), 0, true, true, cuatro, OtroTelefono.NO).grupo(1).nombre
+        assertEquals("Los Pibes", sin(OtroTelefono.LLEVA)); assertEquals("", sin(OtroTelefono.SE_UNE)); assertEquals("Mis dos", sin(OtroTelefono.SE_UNE, "Mis dos"))
     }
 
     @Test fun `con una sola cuenta aqui ya es un grupo si va en dos telefonos`() {
@@ -92,6 +96,49 @@ class DosTelefonosV385Test {
         val c = JSONObject("""{"versao":3,"copiarCacaDoLider":false,"lootear":true}""")
         assertTrue(EditarConfig.copiaLaCazaDelLider(EditarConfig.copiarLaCazaDelLider(c, true))); assertFalse(EditarConfig.copiaLaCazaDelLider(c))
         assertTrue(EditarConfig.copiarLaCazaDelLider(c, true).getBoolean("lootear"))
+    }
+
+    // ── Las misiones mientras lo lleva el otro ──
+
+    private val mapas = ArmadorDeCatalogo.armar(listOf(JSONObject("""{"mapas":[
+        {"mapa":"prt_fild08","rotulo":"Campo de Prontera 08","nivelQueAbre":1,"nivelMedio":5,"monstros":[{"mobId":1002,"nome":"Poring","drops":[909]}]},
+        {"mapa":"mjolnir_06","rotulo":"Mjolnir 06","nivelQueAbre":1,"nivelMedio":30,"monstros":[{"mobId":1052,"nome":"Rocker","drops":[]}]}]}""")))
+    private fun jornada(id: String, mapa: String, mob: Int, van: Int, total: Int, estado: String = "disponivel") =
+        """{"id":"$id","origem":"jornada","estado":"$estado","titulo":"$id","mapa":"$mapa","mapaRotulo":"$mapa","objetivos":[{"id":"matar-$mob","progresso":$van,"alvo":$total}]}"""
+    private fun misiones(vararg l: String) = LectorDeMisiones.leer(EstadoMisionesV2().apply {
+        aplicar("""{"v":1,"tipo":"estado","rev":1,"cartoes":[],"execucao":{"maximo":3,"aceitas":[]}}""")
+        aplicar("""{"v":1,"tipo":"especiais","parte":1,"partes":1,"completo":true,"jornada":{"cartoes":[${l.joinToString(",")}],"concluidas":3,"total":200,"desbloqueada":true},"armas":[]}""")
+    }.comoLista())!!
+
+    @Test fun `el piloto dice lo que puede hacer sin cazar, sin mover la cola`() {
+        val p = PilotoDeMisiones().also { it.nivelPersonaje = 30 }
+        listOf("caza", "lista", "otra").forEach { p.agregarSola(it, 1L, relleno = true) }
+        fun m(id: String, mapa: String, mob: Int, van: Long, total: Long) = Mision(id, id, "", "", "em-andamento", true, van >= total, true, false, 0, "", null,
+            listOf(Objetivo("matar-$mob", "Derrota $total", van, total, mapa, null, null)), emptyList())
+        val caza = m("caza", "prt_fild08", 1002, 10, 60); val otra = m("otra", "mjolnir_06", 1052, 0, 30)
+        val l = ListaDeMisiones(listOf(caza, m("lista", "mjolnir_06", 1052, 30, 30), otra), null, 3)
+        val cola = p.cola.toList()
+        // Lo primero que toca es cazar; sin cazar, entregar la que ya está.
+        p.decidir(l, mapas, "prt_fild08", ahora = 2L).let { assertTrue(it is PasoPiloto.Cazar, "$it") }
+        assertEquals<PasoPiloto?>(PasoPiloto.Entregar("lista"), p.sinCazar(l, mapas, "prt_fild08", ahora = 2L)); assertEquals(cola, p.cola.toList())
+        // Solo de cazar: nada que hacer hasta que le toque.
+        assertNull(p.sinCazar(ListaDeMisiones(listOf(caza, otra), null, 2), mapas, "prt_fild08", ahora = 2L))
+        // En pausa, nada.
+        p.pausado = true; assertNull(p.sinCazar(l, mapas, "prt_fild08", ahora = 2L))
+    }
+
+    @Test fun `en el mapa que eligio el otro, que lo de relleno no avance no lo deja por seis horas`() {
+        val l = misiones(jornada("caza", "prt_fild08", 1002, 10, 60))
+        fun trasUnaHora(deOtro: Boolean): PilotoDeMisiones {
+            val p = PilotoDeMisiones().also { it.nivelPersonaje = 30 }
+            p.agregarSola("caza", 1L, relleno = true)
+            var t = 1_000L
+            while (t < 2 * PilotoDeMisiones.RELLENO_SIN_AVANCE_MS) { p.decidir(l, mapas, "prt_fild08", ahora = t, mapaDeOtro = deOtro); t += 2 * 60_000L }
+            return p
+        }
+        assertTrue(trasUnaHora(false).rellenoVetado("prt_fild08", 3 * PilotoDeMisiones.RELLENO_SIN_AVANCE_MS))
+        val p = trasUnaHora(true)
+        assertFalse(p.rellenoVetado("prt_fild08", 3 * PilotoDeMisiones.RELLENO_SIN_AVANCE_MS)); assertEquals(listOf("caza"), p.cola.toList()); assertTrue(p.avisos.isEmpty())
     }
 
     // ── Las del otro teléfono en los cálculos ────────────────────────────────────────────

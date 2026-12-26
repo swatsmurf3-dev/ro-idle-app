@@ -193,6 +193,23 @@ object Preferencias {
         p(c).edit().apply { if (si) putBoolean("copia_puesta:" + personaje.trim().lowercase(), true) else remove("copia_puesta:" + personaje.trim().lowercase()) }.apply()
     }
     /**
+     * A quiénes sacó la app del grupo en los últimos 30 días porque ya no eran de este teléfono y seguían en él desconectados (v1.385). Si después el grupo
+     * va en dos teléfonos y juegan en el otro, el juego no los deja entrar con la contraseña: el que lo lleva los invita
+     * ([roidle.nucleo.ConfigDeGrupo.sacados]) hasta que vuelven ([olvidarSacados]).
+     */
+    fun sacadosDelGrupo(c: Almacenes, ahora: Long = System.currentTimeMillis()): Set<String> = p(c).getString("sacados_del_grupo", "")!!.split('\n')
+        .mapNotNull { l -> l.substringAfter('\t', "").takeIf { it.isNotBlank() && ahora - (l.substringBefore('\t').toLongOrNull() ?: 0L) < 30 * 86_400_000L } }.toSet()
+    fun guardarSacado(c: Almacenes, nombre: String, ahora: Long = System.currentTimeMillis()) {
+        if (nombre.isBlank()) return
+        val antes = p(c).getString("sacados_del_grupo", "")!!.split('\n').filter { it.isNotBlank() && !it.substringAfter('\t', "").equals(nombre.trim(), true) }
+        p(c).edit().putString("sacados_del_grupo", (antes + "$ahora\t${nombre.trim()}").takeLast(12).joinToString("\n")).apply()
+    }
+    fun olvidarSacados(c: Almacenes, nombres: Collection<String>) {
+        val antes = p(c).getString("sacados_del_grupo", "")!!.split('\n').filter { it.isNotBlank() }
+        val quedan = antes.filter { l -> nombres.none { it.trim().equals(l.substringAfter('\t', ""), true) } }
+        if (quedan.size < antes.size) p(c).edit().putString("sacados_del_grupo", quedan.joinToString("\n")).apply()
+    }
+    /**
      * Farmear cartas con el piloto del pase (por omisión, no): desde la v1.384, primero las de la build de cada personaje, para su equipo, y después
      * las comunes que le faltan al Álbum de alguno. Desde la v1.277, aparte de las misiones: después del pase y de lo que caza el piloto de misiones.
      */

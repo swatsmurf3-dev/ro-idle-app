@@ -575,6 +575,11 @@ data class ConfigDeGrupo(
      */
     val deAqui: Set<String> = emptySet(),
     val cabeza: String = "",
+    /**
+     * A quiénes sacó la app del grupo cuando no iba en dos teléfonos (v1.385): los que ya no eran de aquí y seguían en él desconectados, como las cuentas
+     * que pasaste al otro. El juego no los deja volver con la contraseña, solo invitados: los invita el que lo lleva.
+     */
+    val sacados: Set<String> = emptySet(),
 ) {
     /** El grupo va en dos teléfonos (v1.385): lo elegiste y tiene nombre y contraseña. */
     val compartido: Boolean get() = activo && otroTelefono != TusGrupos.OtroTelefono.NO && nombre.isNotBlank() && contrasena.isNotBlank()
@@ -651,7 +656,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
          * para siempre).
          */
         data class Crear(val nombre: String, val comoElJuego: Boolean = true) : Accion()
-        data class Invitar(val nombre: String) : Accion()
+        /** [otraVez]: es la misma invitación de hace un momento (v1.385, [ConfigDeGrupo.sacados]); no se dice en el registro. */
+        data class Invitar(val nombre: String, val otraVez: Boolean = false) : Accion()
         data class ReglaExp(val repartir: Boolean) : Accion()
         data class ReglaDiferencia(val niveles: Int) : Accion()
         data class ReglaBotin(val comun: Boolean) : Accion()
@@ -662,8 +668,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         /** El teletransporte al líder falla: viajar a su mapa y canal directamente. */
         data class ViajarAlLider(val lugar: String) : Accion()
         data class Aviso(val texto: String) : Accion()
-        /** Sacar a quien no es tuyo; [paraQue], lo que se gana (para el registro). */
-        data class Expulsar(val cuenta: Long, val nombre: String, val porque: String, val paraQue: String = "así vuelve la EXP repartida") : Accion()
+        /** Sacar a quien no es tuyo; [paraQue], lo que se gana (para el registro). [entroSolo]: nadie lo invitó, entró con el grupo en «Público». */
+        data class Expulsar(val cuenta: Long, val nombre: String, val porque: String, val paraQue: String = "así vuelve la EXP repartida", val entroSolo: Boolean = false) : Accion()
         data class AvisoNivel(val texto: String) : Accion()
         /**
          * Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. [alDelLider] = false: no es
@@ -1232,7 +1238,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                         !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
                     if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) {
                         ultimaExpulsion[m.cuenta] = ahora
-                        out += if (entroSolo) Accion.Expulsar(m.cuenta, m.nombre, porque, "así la EXP y el botín quedan entre los tuyos") else Accion.Expulsar(m.cuenta, m.nombre, porque)
+                        out += if (entroSolo) Accion.Expulsar(m.cuenta, m.nombre, porque, "así la EXP y el botín quedan entre los tuyos", entroSolo = true) else Accion.Expulsar(m.cuenta, m.nombre, porque)
                     }
                 }
                 // Entre los tuyos (al que no es tuyo ya se le saca arriba; el que caza aparte ya está saliendo).
@@ -1459,7 +1465,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             if (ahora - ultimoCrear > 60_000) senhaPropia = null
             diferenciaSolicitada = null
             if (salirDelQueNoSeVe(ahora, ocupado, "para entrar al de los dos teléfonos", out)) return
-            if (!cabeza) poderSerInvitada(ahora, miNombre, estado, out)
+            // A quien sacó el líder solo lo deja volver una invitación: que le pueda llegar.
+            if (!cabeza || enOtro.motivo(c, ahora) == NoEntro.EXPULSADA) poderSerInvitada(ahora, miNombre, estado, out)
             when (val p = enOtro.buscar(c, miNombre, ahora, ocupado || invitacionReciente(miNombre, ahora))) {
                 is EntreTelefonos.Paso.Listar -> out += Accion.BuscarElGrupo(p.filtros)
                 is EntreTelefonos.Paso.Entrar -> out += Accion.EntrarAlGrupo(p.grupoId, c.contrasena, p.lider)
@@ -1512,11 +1519,25 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val estan = estado.miembros.filter { it.online && it.nivel > 0 && !c.esAparte(it.nombre) }
         avisarDiferencia(estan, ahora, out)
         invitar(c.deAqui.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(miNombre, true) && it.lowercase() !in dentro && !c.esAMano(it) && !c.esAparte(it) }, ahora, out)
+        if (!c.loLlevaElOtro) invitarALosSacados(dentro, ahora, out)
         // Las reglas son las del teléfono que lo lleva; el otro solo las pone si el grupo lo creó él.
         if (!c.loLlevaElOtro || enOtro.creadoAqui) { rangoDeEntrada(estado, out); pedirReglas(estado, estan.map { it.nivel }, ahora, out) }
         llamarAlViajar(estado, ahora, out)
         llamar(estado, estado.miembros.any { !it.yo && it.online && !c.esAMano(it.nombre) && !c.esAparte(it.nombre) && it.lugar != aqui && !estaEnPraca(it.nombre) && !esSoloSuyo(it.mapa) },
             base, ocupado, ahora, out)
+    }
+
+    /**
+     * Los que esta app sacó del grupo ([ConfigDeGrupo.sacados]) y ahora pueden estar en el otro teléfono: cada 2 minutos hasta que entren; si el juego dice
+     * que no aceptó o que ya está en otro grupo, cada 10.
+     */
+    private fun invitarALosSacados(dentro: Set<String>, ahora: Long, out: MutableList<Accion>) = config.sacados.map { it.trim() }.filter {
+        it.isNotEmpty() && it.lowercase() !in dentro && !config.esDeAqui(it) && !config.esAMano(it) && !config.estaEnOtroGrupo(it) && !config.esAparte(it)
+    }.forEach { n ->
+        val k = n.lowercase()
+        val noQuiso = respuesta(n)?.takeIf { it.first == RespuestaAInvitacion.NO_ACEPTO || it.first == RespuestaAInvitacion.EN_OTRO_GRUPO }?.second
+        if (ahora - (ultimaInvitacion[k] ?: Long.MIN_VALUE / 2) < 120_000 || noQuiso != null && ahora - noQuiso < 600_000) return@forEach
+        out += Accion.Invitar(n, otraVez = k in ultimaInvitacion); ultimaInvitacion[k] = ahora
     }
 
     /**

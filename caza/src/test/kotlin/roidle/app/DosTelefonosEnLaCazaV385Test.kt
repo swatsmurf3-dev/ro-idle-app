@@ -223,6 +223,21 @@ class DosTelefonosEnLaCazaV385Test {
         assertFalse(Registro.todo(), "445566" in Registro.todo()); assertFalse(registro(), "445566" in registro())
     }
 
+    @Test fun `a las que la app saco del grupo las invita el que lo lleva, hasta que vuelven`() {
+        // Con las cuatro en este teléfono y sin el otro, quitaste a GrinSluner y a MordeSlime de la app: el líder los saca por desconectados.
+        val t = Telefono(OtroTelefono.NO)
+        t.caza.llamar("alEvento", Evento.SacadoDelGrupo("GrinSluner")); t.caza.llamar("alEvento", Evento.SacadoDelGrupo("MordeSlime"))
+        assertEquals(setOf("GrinSluner", "MordeSlime"), Preferencias.sacadosDelGrupo(t.caza))
+        t.caza.llamar("aplicarGrupo"); assertTrue(t.s.configDeGrupo.sacados.isEmpty())
+        t.repartir(OtroTelefono.LLEVA); t.caza.llamar("aplicarGrupo")
+        assertEquals(setOf("GrinSluner", "MordeSlime"), t.s.configDeGrupo.sacados)
+        // Volvió una: a esa ya no se la invita más.
+        t.ve(grupo("Draus", quienes = listOf("Draus", "SandSliner", "GrinSluner")))
+        assertEquals(setOf("MordeSlime"), t.s.configDeGrupo.sacados); assertEquals(setOf("MordeSlime"), Preferencias.sacadosDelGrupo(t.caza))
+        // Pasado un mes no se insiste.
+        assertTrue(Preferencias.sacadosDelGrupo(t.caza, System.currentTimeMillis() + 31 * 86_400_000L).isEmpty())
+    }
+
     // ── De quién es el mapa ──
 
     @Test fun `mientras lo lleva el otro telefono aqui no se elige mapa`() {
@@ -361,9 +376,7 @@ class DosTelefonosEnLaCazaV385Test {
         val t = Telefono(OtroTelefono.SE_UNE, porSuCuenta = true)
         Registro.bot = EstadoBot.leer("""{"tipo":"resposta","ok":true,"ligado":true,"capacidades":{"farmarPorConta":true}}""")!!
         Registro.bot!!.farmarPorConta.let { assertEquals("el Bot lo ofrece", true, it) }
-        val empieza = System.nanoTime()
         t.ve(grupo("GrinSluner"))
-        println("quiénes cazan su zona: ${(System.nanoTime() - empieza) / 1_000_000} ms")
         val z = FarmeoDeEquipo.alSeguir!!
         assertEquals(TORRE, z.mapa); assertTrue(z.farmean.toString(), "SandSliner" in z.farmean && z.farmean.none { it in setOf("GrinSluner", "MordeSlime") })
         assertEquals(EditarConfig.FARMAR, FarmeoDeEquipo.modoDe("SandSliner", true)); assertEquals("cualquier monstruo del mapa", null, FarmeoDeEquipo.filtroDe("SandSliner"))

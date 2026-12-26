@@ -39,6 +39,8 @@ class EntreTelefonosV385Test {
         assertNull(a.adentro { a.primera.sesion.liderDelOtroTelefono() })
         juego.pasar(2 * 60_000)
         assertEquals(1, g.exp); assertEquals(1, g.itens); assertTrue(g.llama)
+        // Las reglas las pone el que lo lleva; el que se une cuenta con las que tiene el juego.
+        assertNull(a.primera.sesion.reglasDelOtroTelefono()); assertEquals<Pair<Boolean?, Boolean?>?>(true to true, b.primera.sesion.reglasDelOtroTelefono())
         // El mapa de siempre lo eligió el que lo lleva y los cuatro cazan ahí, en el mismo canal.
         assertEquals(setOf("pay_fild10@c1"), (a.gente + b.gente).map { it.lugar }.toSet())
         assertTrue(juego.expulsiones.isEmpty(), juego.expulsiones.toString())
@@ -213,6 +215,67 @@ class EntreTelefonosV385Test {
         juego.pasar(60_000)
         assertTrue(baja.adentro { baja.primera.sesion.fueraDelGrupoPorNivel() })
         assertTrue("acepta del nivel 45 al 70: Peque no entra" in baja.nota!!.texto, baja.nota!!.texto)
+    }
+
+    @Test fun `al quitarlo en el que se une, sus cuentas salen y arman el suyo, y las del otro siguen juntas`() {
+        a.encender(); b.encender()
+        assertNotNull(juego.hasta(3 * 60_000) { juntos() && enElMismoLugar() })
+        juego.pasar(60_000)
+        // (El nombre era del grupo del otro teléfono: [TusGrupos.Reparto.conEdicion] lo deja en blanco.)
+        b.otro = OtroTelefono.NO; b.elGrupo = ""; b.configurar()
+        assertNull(b.leToca)
+        assertNotNull(juego.hasta(5 * 60_000) { juego.grupos.size == 2 && juego.conQuien(b.primera) == setOf("Arco", "Llama") }, b.lineas())
+        assertEquals(setOf("Escudo", "Vara"), juego.conQuien(a.primera))
+        juego.pasar(30 * 60_000)
+        assertEquals(setOf("Escudo", "Vara"), juego.conQuien(a.primera)); assertEquals(QueLeToca.TODO, a.leToca)
+        assertEquals(setOf("Arco", "Llama"), juego.conQuien(b.primera))
+        // Y al volver a ponerlo, otra vez las cuatro.
+        b.otro = OtroTelefono.SE_UNE; b.elGrupo = "Los Pibes"; b.configurar()
+        assertNotNull(juego.hasta(5 * 60_000) { juntos() && enElMismoLugar() }, a.lineas() + "\n" + b.lineas())
+    }
+
+    /** Las cuatro en el teléfono A sin el otro, y dos pasan al B: la app de A las saca por desconectadas, y el juego no las deja volver con la contraseña. */
+    private fun pasarDosAlOtro() {
+        a.encender(); b.encender()
+        assertNotNull(juego.hasta(3 * 60_000) { juntos() && enElMismoLugar() })
+        juego.pasar(60_000); b.apagar(); juego.pasar(60_000)
+        a.otro = OtroTelefono.NO; a.configurar(); juego.pasar(2 * 60_000)
+        assertEquals(setOf("Arco", "Llama"), juego.expulsiones.toSet()); assertEquals(setOf("Escudo", "Vara"), juego.conQuien(a.primera))
+        a.otro = OtroTelefono.LLEVA; a.configurar(); juego.pasar(5 * 60_000)
+    }
+
+    @Test fun `las cuentas que la app saco del grupo antes de pasarlas al otro telefono vuelven invitadas`() {
+        pasarDosAlOtro()
+        b.reiniciar()
+        val tardo = juego.hasta(20 * 60_000) { juntos() && enElMismoLugar() }
+        assertNotNull(tardo, a.lineas() + "\n" + b.lineas()); assertTrue(tardo <= 3 * 60_000, "tardó $tardo ms")
+        assertTrue("Grupo: me invitan a «Los Pibes»; acepto (es tu grupo)." in b.lineas(), b.lineas())
+        assertEquals("Escudo", lider); assertEquals(2, juego.expulsiones.size)
+        // Mientras el otro teléfono estaba apagado las invitó cada 2 minutos, y lo dijo una vez por cada una.
+        assertEquals(1, a.lineas().lines().count { it == "Grupo: invito a Arco." }, a.lineas())
+    }
+
+    @Test fun `a la que saco otro del grupo se lo dice, y las de aqui no quedan sueltas`() {
+        a.olvidadizo = true
+        pasarDosAlOtro()
+        b.reiniciar(); juego.pasar(5 * 60_000)
+        assertTrue(juego.conQuien(b.primera).isEmpty())
+        assertTrue("había sacado a Arco" in b.nota!!.texto && "otro nombre" in b.nota!!.texto && b.nota!!.problema, b.nota!!.texto)
+        // A los 10 minutos arman el suyo, para compartir la EXP.
+        assertNotNull(juego.hasta(8 * 60_000) { juego.conQuien(b.primera) == setOf("Arco", "Llama") }, b.lineas())
+        // Con otro nombre en los dos teléfonos es otro grupo, y ahí entran.
+        listOf(a, b).forEach { it.elGrupo = "Los Pibes de Angel"; it.configurar() }
+        assertNotNull(juego.hasta(10 * 60_000) { juntos() && enElMismoLugar() }, a.lineas() + "\n" + b.lineas())
+        assertEquals("Los Pibes de Angel", juego.grupos.single().nombre)
+    }
+
+    @Test fun `si ninguna de aqui entra por su nivel, cazan juntas en el suyo`() {
+        val alta = juego.telefono("C", OtroTelefono.SE_UNE, Triple("Alba", 90, 7), Triple("Brisa", 88, 8))
+        a.encender(); alta.encender()
+        assertNotNull(juego.hasta(6 * 60_000) { juego.conQuien(alta.primera) == setOf("Alba", "Brisa") }, alta.lineas())
+        juego.pasar(30 * 60_000)
+        assertEquals(setOf("Alba", "Brisa"), juego.conQuien(alta.primera)); assertEquals(setOf("Escudo", "Vara"), juego.conQuien(a.primera))
+        assertEquals(QueLeToca.TODO, alta.leToca)
     }
 
     @Test fun `la contrasena nunca sale en el registro ni en el texto de la config`() {

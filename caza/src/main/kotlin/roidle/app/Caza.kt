@@ -919,7 +919,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // En dos teléfonos (v1.385): con el nombre y la contraseña lo encuentran las de aquí, y quien va delante lo lleva o sigue a quien lo lleva allá.
         val enDos = enDosTelefonos(g.activo, r)
         fun roidle.nucleo.ConfigDeGrupo.conElOtro() = if (enDos == null) this else
-            copy(otroTelefono = enDos.grupo.otroTelefono, contrasena = enDos.grupo.contrasena, deAqui = enDos.deAqui, cabeza = nombrePrincipal.trim())
+            copy(otroTelefono = enDos.grupo.otroTelefono, contrasena = enDos.grupo.contrasena, deAqui = enDos.deAqui, cabeza = nombrePrincipal.trim(),
+                sacados = Preferencias.sacadosDelGrupo(this@Caza))
         // Los que cazan aparte por el nivel (v1.200) y los que juegan por su cuenta o en otro de tus grupos (v1.269, v1.292): salen del grupo y
         // el líder no los invita ni los llama (hasta que vuelvan al rango o con el grupo).
         // En dos teléfonos, a quien no entra por su nivel no se lo deja aparte: sigue probando ([fueraPorSuNivel]).
@@ -1025,6 +1026,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val recien = !ConOtroTelefono.enDos
             val cambio = ConOtroTelefono.ver(toca, s.liderDelOtroTelefono().orEmpty(), otras, s.notaDelOtroTelefono(), ahora)
             s.reglasDelOtroTelefono().let { ConOtroTelefono.reglas(it?.first, it?.second) }
+            // Volvió la que esta app había sacado: ya no hay que invitarla.
+            if (otras.any { m -> s.configDeGrupo.sacados.any { it.equals(m.nombre, true) } }) {
+                Preferencias.olvidarSacados(this, otras.map { it.nombre }); aplicarGrupo()
+            }
             if (cambio) cambioDeTurno(s, toca, recien)
             susMuertes(s, toca, otras)
             if (toca?.lleva == true) loSuyoAhora(s, ahora)?.let { (que, hace) -> conAlgoSuyo = que == roidle.nucleo.LoSuyo.ALGO; s.loSuyoEntreTelefonos(que, hace) }
@@ -1315,6 +1320,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 }
                 is Evento.CatalogoListo -> if (ranurasExternas != null) Registro.catalogo = Registro.tr.catalogo(e.catalogo)
                 is Evento.MapaActual -> c?.let { it.configurarPronto = true; it.firmaPreferencia = "" }
+                is Evento.SacadoDelGrupo -> Preferencias.guardarSacado(this, e.nombre)
                 is Evento.Grupo -> c?.let {
                     // Si el líder elegido es este acompañante: quién falta en su grupo y por qué, para el diagnóstico (v1.210), o por qué todavía
                     // no lo tiene (v1.285). Si lleva otro de tus grupos (v1.292), lo de ese grupo queda con ella.
@@ -7242,6 +7248,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             is Evento.Misiones -> if (!e.nuevas) sesion?.let { pilotear(it) }
             is Evento.MisionRechazada -> { Registro.piloto.rechazada(e.id, e.motivo, System.currentTimeMillis()); solaRechazada(sesion, e.id) }
             is Evento.Muerte -> sesion?.let { alMorir(it, e.mapa) }
+            is Evento.SacadoDelGrupo -> Preferencias.guardarSacado(this, e.nombre)
             is Evento.Codex -> alCodex(e)
             is Evento.Pase -> sesion?.let { verificarEventoPase(nombrePrincipal,it,e); pasear(it) }
             is Evento.MapaActual -> sesion?.let { pilotear(it); sincronizarTodos(forzar = true); pasear(it) }

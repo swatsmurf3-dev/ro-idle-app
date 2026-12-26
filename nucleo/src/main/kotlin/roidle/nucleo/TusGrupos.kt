@@ -125,7 +125,8 @@ object TusGrupos {
          * El grupo [n] como quedó en su hoja (v1.301, Cuentas y grupos › Crear grupo o Editar): su [nombre], sus cuentas ([miembros], de las
          * guardadas [cuentas]; las que estaban y ya no, juegan solas; las que vienen de otro grupo salen de él), su [lider] (si no es una de
          * ellas, la primera) y sus reglas. Todo de una vez: la app se acomoda (o reconecta) una sola vez. Si va en dos teléfonos
-         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba; con otro grupo que ya va en dos, no.
+         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba; con otro grupo que ya va en dos, no. El que
+         * dejas de unir al de otro teléfono queda sin nombre: ese es el del otro, que en el juego sigue armado.
          */
         fun conEdicion(n: Int, nombre: String, miembros: Collection<Int>, lider: Int?, expRepartida: Boolean, botinComun: Boolean,
                        cuentas: Collection<Int>, otroTelefono: OtroTelefono = grupo(n).otroTelefono, contrasena: String = grupo(n).contrasena): Reparto {
@@ -139,8 +140,11 @@ object TusGrupos {
                 if (esta && c !in dentro) r = r.conLugar(c, SOLA)
                 if (!esta && c in dentro) r = r.conLugar(c, n)
             }
-            val g = Grupo(n, NombreDelGrupo.limpio(nombre), lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true,
-                otroTelefono = if (otroEnDosTelefonos(n) == null) otroTelefono else OtroTelefono.NO, contrasena = ContrasenaDelGrupo.limpia(contrasena))
+            val antes = grupo(n)
+            val conOtro = if (otroEnDosTelefonos(n) == null) otroTelefono else OtroTelefono.NO
+            val suNombre = NombreDelGrupo.limpio(nombre).takeIf { conOtro != OtroTelefono.NO || antes.otroTelefono != OtroTelefono.SE_UNE || it != antes.nombre }.orEmpty()
+            val g = Grupo(n, suNombre, lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true, otroTelefono = conOtro,
+                contrasena = ContrasenaDelGrupo.limpia(contrasena))
             return r.copy(lugares = r.completos(), grupos = r.todos().map { if (it.numero == n) g else it })
         }
 

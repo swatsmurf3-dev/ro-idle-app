@@ -374,7 +374,8 @@ class EntreTelefonos {
 
     /**
      * ¿Lo crea este personaje? Solo el que va delante de los de aquí, y con la lista revisada entera (o si el juego no la contesta). El teléfono que lo
-     * lleva, enseguida; el otro, a los [ESPERA_PARA_CREAR], si tiene otra cuenta con quien compartirlo y no es solo este el que no entra.
+     * lleva, enseguida; el otro, a los [ESPERA_PARA_CREAR], si tiene otra cuenta con quien compartirlo y no es solo este el que no entra (otra de aquí
+     * ya está adentro). Al que sacó el líder lo pueden estar invitando: espera más ([ESPERA_LA_INVITACION]).
      */
     private fun tocaCrear(c: ConfigDeGrupo, miNombre: String, ahora: Long): Boolean {
         if (!c.esCabeza(miNombre)) return false
@@ -383,7 +384,8 @@ class EntreTelefonos {
         val porque = motivo(c, ahora)
         // Está, con su líder reconectándose o en la Torre: el que lo lleva espera un poco antes de armar otro.
         if (!c.loLlevaElOtro) return lleva >= 2 * 60_000L || porque != NoEntro.SIN_LIDER && porque != NoEntro.TORRE
-        return c.deAqui.size >= 2 && lleva >= ESPERA_PARA_CREAR && porque?.soloSuyo != true
+        if (c.deAqui.size < 2 || lleva < (if (porque == NoEntro.EXPULSADA) ESPERA_LA_INVITACION else ESPERA_PARA_CREAR)) return false
+        return porque?.soloSuyo != true || candidatos(c, ahora).none { x -> x.grupo?.miembros?.any { c.esDeAqui(it) } == true }
     }
 
     /** Se supo el número del grupo en que está este personaje: los demás de este teléfono entran con él sin esperar a que salga en su lista. */
@@ -575,7 +577,8 @@ class EntreTelefonos {
             NoEntro.NIVEL -> Nota((if (min != null && max != null) "El grupo $nombre acepta del nivel $min al $max" else "El grupo $nombre no acepta su nivel") + ": $miNombre no entra.", true)
             NoEntro.LLENO -> Nota("El grupo $nombre está lleno.", true)
             NoEntro.SIN_LIDER -> Nota("Quien lleva el grupo $nombre está fuera del juego: entro cuando vuelva.")
-            NoEntro.EXPULSADA -> Nota("El líder del grupo $nombre sacó a $miNombre: solo vuelve con una invitación suya.", true)
+            NoEntro.EXPULSADA -> Nota("El líder del grupo $nombre había sacado a $miNombre y el juego solo deja volver a quien él invita. Si en unos minutos no entra, " +
+                "ponle otro nombre al grupo en los dos teléfonos.", true)
             NoEntro.TORRE -> Nota("El grupo $nombre está en la Torre sin Fin: entro cuando termine.")
             NoEntro.YA_EN_GRUPO -> Nota("El juego dice que $miNombre ya está en un grupo: tiene que salir de ese para entrar a $nombre.")
             NoEntro.NO_EXISTE, NoEntro.OTRO -> Nota("El juego no dejó entrar al grupo $nombre: lo vuelvo a probar enseguida.")
@@ -595,6 +598,8 @@ class EntreTelefonos {
         const val ESPERA_AL_LIDER = 3 * 60_000L
         /** El teléfono que se une no encuentra el grupo: a los cuánto lo crea él para las suyas. */
         const val ESPERA_PARA_CREAR = 3 * 60_000L
+        /** Lo mismo cuando el líder lo había sacado: el que lo lleva lo invita cada 2 minutos si lo sacó su app ([ConfigDeGrupo.sacados]). */
+        const val ESPERA_LA_INVITACION = 10 * 60_000L
         /** Lo que dura el turno de un teléfono con algo suyo que hacer. */
         const val TURNO = 60 * 60_000L
         /** Un turno que duró casi una hora se acabó por tiempo. */
