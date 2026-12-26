@@ -367,6 +367,8 @@ data class Luchador(
     val hitDelServidor: Boolean = false,
     /** % de más que curan sus pociones por habilidades: +10 por nivel de Aumentar Recuperação de HP, +5 por nivel de Aprender Poções (v1.217). */
     val curaPocionPct: Int = 0,
+    /** % de más que dan sus pociones de SP por habilidades: +10 por nivel de Aumentar Recuperación de SP, +5 por nivel de Aprender Pociones (v1.380). */
+    val spPocionPct: Int = 0,
     /**
      * El SP máximo que suma o quita la pieza que se prueba ponerse (v1.223; [Proyeccion.conPieza]): el SP del servidor ya trae lo puesto.
      * El % va en [spMaxPct]. Antes una pieza o una runa de SP no cambiaba nada en el cálculo.
@@ -435,6 +437,8 @@ data class Luchador(
      * ([curaPocionPct]), como el motor del juego (v1.217; antes solo la VIT).
      */
     val multPocion: Double get() = Pociones.bono(atributos.vit, curaPocionPct)
+    /** Lo mismo con sus pociones de SP (v1.380): 100 % + 2 % por punto de INT + lo de sus habilidades ([spPocionPct]). */
+    val multPocionSp: Double get() = Pociones.bono(atributos.int, spPocionPct)
 
     /**
      * El retraso real de cada golpe: el de la ventana de estado ([amotionMs]) menos el bono del juego
@@ -676,8 +680,14 @@ object Pociones {
      */
     fun bono(vit: Int, extraPct: Int = 0): Double = (100 + 2 * max(0, vit) + extraPct) / 100.0
 
-    /** SP promedio que devuelve cada poción de SP. */
+    /** SP promedio que devuelve cada poción de SP, antes del bono de INT y de sus habilidades ([Luchador.multPocionSp]). */
     val SP = mapOf(505 to 50, 533 to 20, 9000111 to 50)
+
+    /**
+     * El SP que de verdad le da la poción [id] a [l] (v1.380; motor del juego): la Poción Azul, 50 de promedio, le da 85 a un Espadachín con 35 de
+     * INT y 153 a un Mago con 53 y Aumentar Recuperación de SP al 10. La app contaba 50 para todos.
+     */
+    fun spQueDa(id: Int, l: Luchador): Int = ((SP[id] ?: 0) * l.multPocionSp + 1e-9).toInt()
 
     /** Lo que debe curar una poción para quien tiene [maximo] de HP (o SP): entre el 12 % y el 40 %, y al menos [minimoExtra]. */
     fun rango(maximo: Int, minimoExtra: Double = 0.0): ClosedFloatingPointRange<Double> {
@@ -1165,7 +1175,7 @@ object MotorDeCaza {
     private data class Pedido(val mapa: String, val yo: Luchador, val datos: DatosDelJuego, val evitar: Set<Int>, val pocion: Pocion, val calibracion: Double,
                               val objetoId: Int?, val habilidades: List<HabilidadOfensiva>?, val spMax: Int, val corregir: Boolean, val viajes: Viajes?,
                               val catalogo: Catalogo?, val correccion: MemoriaDeMapas?, val versionCorreccion: Int, val vende: ((Int) -> Boolean)?,
-                              val versionVenta: Int, val jugadores: Int?, val drops: Int, val saltarInmunes: Boolean)
+                              val versionVenta: Int, val jugadores: Int?, val drops: Int, val saltarInmunes: Boolean, val spExtraHora: Double)
 
     /** Cuánto vale un cálculo guardado (con el reloj que no salta si cambia la hora del teléfono). */
     private const val VIGENCIA_NS = 60_000_000_000L
@@ -1236,15 +1246,17 @@ object MotorDeCaza {
         viajesPropios: Viajes? = viajes,
         /** Saltarse, como el bot, a los que no puede herir (v1.356, [hiere]). false: el grupo ([CazaEnGrupo]), que mira si los hiere otro. */
         saltarInmunes: Boolean = true,
+        /** El SP por hora que además le dan sus pociones de SP (v1.380; [PocionesDeSp]). 0: solo lo que recupera, como siempre. */
+        spExtraHora: Double = 0.0,
     ): Rendimiento? {
         val mem = correccion
         val pedido = Pedido(mapa, yo, datos, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, catalogo,
-            mem, mem?.version ?: 0, seVende, versionVenta?.invoke() ?: 0, jugadoresDe?.invoke(mapa), DropsDelServidor.version, saltarInmunes)
+            mem, mem?.version ?: 0, seVende, versionVenta?.invoke() ?: 0, jugadoresDe?.invoke(mapa), DropsDelServidor.version, saltarInmunes, spExtraHora)
         val ahora = System.nanoTime()
         synchronized(guardados) { guardados[pedido]?.takeIf { ahora - it.first < VIGENCIA_NS }?.let { aciertosGuardados++; return it.second } }
         val local = apartado.get()
         if (local != null && local.containsKey(pedido)) { synchronized(guardados) { aciertosGuardados++ }; return local[pedido] }
-        val r = calcular(mapa, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, saltarInmunes)
+        val r = calcular(mapa, yo, datos, catalogo, evitar, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, saltarInmunes, spExtraHora = spExtraHora)
         if (local != null) { local[pedido] = r; synchronized(guardados) { calculados++ } }
         else synchronized(guardados) { calculados++; guardados[pedido] = ahora to r }
         return r
@@ -1265,6 +1277,7 @@ object MotorDeCaza {
         saltarInmunes: Boolean = true,
         /** Los que se saltó por no poder herirlos (para la nota); ya van en [evitar]. */
         inmunes: List<MonstruoInfo> = emptyList(),
+        spExtraHora: Double = 0.0,
     ): Rendimiento? {
         val t = datos.combate ?: return null
         val info = datos.mapas[mapa] ?: return null
@@ -1280,7 +1293,7 @@ object MotorDeCaza {
         if (saltarInmunes && habilidades != null) {
             val nada = objetivos.filter { !hiere(yo, it.first, habilidades, spMax, t) }.map { it.first }
             if (nada.isNotEmpty() && nada.size < objetivos.size)
-                return calcular(mapa, yo, datos, catalogo, evitar + nada.map { it.id }, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, false, nada)
+                return calcular(mapa, yo, datos, catalogo, evitar + nada.map { it.id }, pocion, calibracion, objetoId, habilidades, spMax, corregir, viajesPropios, false, nada, spExtraHora)
         }
 
         // EXP: la de la wiki escalada a lo que dice el catálogo del servidor para ese mapa.
@@ -1320,7 +1333,7 @@ object MotorDeCaza {
         // Con lo que suma la pieza que se prueba ponerse (v1.223): su SP fijo y su % ([Luchador.spMaxExtra], [Luchador.spMaxPct]).
         val spConCanciones = yo.spCon(spMax).let { if (yo.spMaxPct != 0) it * (100 + yo.spMaxPct) / 100 else it }
         // Las de área (v1.188): cuántos otros alcanza cada uso aquí (los agresivos que se suman y los vecinos por la densidad del mapa).
-        val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spConCanciones, busqueda) { h -> DanoEnArea.otros(h, mapa, datos, ag.pSuma) } }
+        val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spConCanciones, busqueda, spExtraHora / 3600) { h -> DanoEnArea.otros(h, mapa, datos, ag.pSuma) } }
         if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
             val h = estrategia.habilidad
             peleas = peleas.map { p ->

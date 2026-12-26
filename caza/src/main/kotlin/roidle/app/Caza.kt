@@ -562,6 +562,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         h.scheduleWithFixedDelay({ try { revisarCulinaria() } catch (e: Throwable) { Registro.anotar("Cocina: ${e.message}") } }, 20, 30, TimeUnit.SECONDS)
         // Las pociones de velocidad (v1.341): cada 30 s se mira qué toma cada uno (el cálculo se guarda 10 min por mapa); las toma su sesión.
         h.scheduleWithFixedDelay({ try { revisarVelocidad() } catch (e: Throwable) { Registro.anotar("Velocidad: ${e.message}") } }, 40, 30, TimeUnit.SECONDS)
+        // Las de SP de quien ataca (v1.380): cada 30 s se mira la cuenta de cada uno en su mapa (se guarda 10 min); se compran en el viaje a la tienda.
+        h.scheduleWithFixedDelay({ try { revisarPocionesDeSp() } catch (e: Throwable) { Registro.anotar("Pociones de SP: ${e.message}") } }, 50, 30, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({ try { revisarCartasDeArma() } catch (e: Throwable) { Registro.anotar("Cartas de arma: ${e.message}") } }, 25, 20, TimeUnit.SECONDS)
         // Las versiones nuevas de la app (v1.204): busca cada 3 h y, con «Actualizar sola», se instala en un momento tranquilo.
         h.scheduleWithFixedDelay({ try { lado.alReloj(momentoTranquilo()) } catch (e: Throwable) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
@@ -5872,11 +5874,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (hpMax <= 0 || hp*100 < hpMax*70) { motivos += "${plan.personaje}: HP bajo el 70 %"; continue }
             val mo = a?.mochila ?: Registro.mochila
             val cfg = if (a != null) a.config else Registro.config
-            val sp = if (a != null) a.parametro("SP") else Registro.parametro("SP")
-            val spMax = if (a != null) a.spMax() else Registro.spMax()
-            val apoya = if (a != null) a.esApoyoPuro() || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-                else Autopiloto.roles[plan.personaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-            if (plan.precio > 0 && roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,sp,spMax,mo)) { motivos += "${plan.personaje}: primero repone pociones de SP"; continue }
+            if (plan.precio > 0 && Registro.necesitaSp(a, ahora)) { motivos += "${plan.personaje}: primero repone pociones de SP"; continue }
             if (plan.precio > 0 && a?.necesitaTienda() != null) { motivos += "${plan.personaje}: primero va a la tienda"; continue }
             val nivel = (if (a != null) a.nivel else Registro.parametro("Nivel base"))?.toInt() ?: continue
             val clase = roidle.nucleo.DirectorDeEquipo.claseDe(if (a != null) a.claseId else Registro.clase)
@@ -6069,7 +6067,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val hp = (ac?.parametro("HP") ?: if(principal) Registro.parametro("HP") else null) ?: continue
             val hpMax = (ac?.parametro("HP máximo") ?: if(principal) Registro.parametro("HP máximo") else null) ?: continue
             if(hpMax<=0 || hp*100<hpMax*70) { no("espera a tener el HP sobre el 70 %"); continue }
-            if(roidle.nucleo.CompraDePociones.faltaSp(cfg,apoya,if(principal) Registro.parametro("SP") else ac?.parametro("SP"),if(principal) Registro.spMax() else ac?.spMax() ?: 0,mo)) { no("primero repone pociones de SP"); continue }
+            if(Registro.necesitaSp(ac, ahora)) { no("primero repone pociones de SP"); continue }
             val visita = "forja:$nombre"
             val desdeVisita = ahora-pref.getLong(visita,0)
             if(desdeVisita<10*60_000) { no("espera ${(10*60_000-desdeVisita)/60_000+1} min entre visitas a la forja"); continue }
@@ -6370,6 +6368,47 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         companeros.forEach { c -> c.sesion.velocidad = elegir(c.sesion, c.a.nombre, c.a.mapa, c.a.claseId, c.a.esApoyoPuro(), { c.a.luchador(d) }, { c.a.rendimientoCon(it, d) }) }
     }
 
+    /** Con qué y cuándo se hizo la última cuenta de SP de cada uno (v1.380). */
+    private val spCalculado = java.util.concurrent.ConcurrentHashMap<String, Pair<List<Any?>, Long>>()
+
+    /**
+     * Las pociones de SP de quien ataca (v1.380): la cuenta de cada uno en su mapa ([roidle.nucleo.PocionesDeSp.cuenta], con el motor de caza y lo que vale su
+     * zeny), para saber cuántas comprar y si vale el viaje. Se rehace al cambiar de mapa, de nivel, de arma, de INT o de habilidades, y cada 10 min; en la
+     * ciudad sigue la última: así se compran en el viaje a la tienda. Quien apoya no tiene: compra para curar, como siempre.
+     */
+    private fun revisarPocionesDeSp() {
+        val ahora = System.currentTimeMillis()
+        val d = Registro.datos
+        val tienda = Registro.tiendaDelMandado()
+        fun nombreDe(id: Int) = d.objeto(id)?.nombre ?: "Objeto $id"
+        fun una(nombre: String, mapa: String, apoya: Boolean, spMax: Int, mochila: List<roidle.nucleo.EnMochila>, luchador: () -> roidle.nucleo.Luchador?,
+                habilidades: () -> List<roidle.nucleo.HabilidadOfensiva>, medir: (roidle.nucleo.Luchador, Double) -> roidle.nucleo.Rendimiento?) {
+            val k = nombre.trim().lowercase()
+            if (k.isEmpty()) return
+            if (apoya) { Registro.cuentasDeSp.remove(k); Registro.sinCuentaDeSp.remove(k); spCalculado.remove(k); return }
+            if (spMax <= 0 || Registro.esMapaDeCaza(mapa) != true) return
+            val l = luchador() ?: return
+            val hab = habilidades()
+            val clave = listOf<Any?>(mapa.substringBefore('@'), l.nivel, l.armaTipo, l.clase, l.atributos.int, spMax, hab.map { it.id to it.nivel }.sortedBy { it.first })
+            val antes = spCalculado[k]
+            if (antes != null && antes.first == clave && ahora - antes.second in 0L until 600_000L) return
+            val id = tienda?.let { roidle.nucleo.CompraDePociones.spJusta(it, spMax) }
+            val c = roidle.nucleo.PocionesDeSp.cuenta(l, hab, spMax, id, id?.let { tienda.items[it] }, Autopiloto.precioZenyDe(nombre), ::nombreDe) { sp -> medir(l, sp) }
+            val previa = Registro.cuentasDeSp[k]
+            spCalculado[k] = clave to ahora
+            if (c == null) { Registro.cuentasDeSp.remove(k); Registro.sinCuentaDeSp += k; return }
+            Registro.cuentasDeSp[k] = c; Registro.sinCuentaDeSp -= k
+            if (previa == null || previa.habilidad != c.habilidad || (previa.compra == null) != (c.compra == null))
+                Registro.anotar("[$nombre] SP en ${d.mapas[clave[0]]?.nombre ?: mapa}: ${roidle.nucleo.PocionesDeSp.resumen(c, mochila, ::nombreDe)}.")
+        }
+        if (sesion != null && ranurasExternas == null) una(Registro.nombrePersonaje, Registro.mapaActual, Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true,
+            Registro.spMax(), Registro.mochila, { Registro.luchador() }, { Registro.habilidadesConfiguradas().orEmpty() }) { l, sp -> Registro.rendimientoCon(l, sp) }
+        companeros.forEach { c -> val a = c.a
+            una(a.nombre, a.mapa, a.esApoyoPuro() || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true, a.spMax(), a.mochila, { a.luchador(d) },
+                { val usa = roidle.nucleo.LecturaCombate.ataques(a.config); a.habilidades(d).filter { it.id in usa } }) { l, sp -> a.rendimientoCon(l, d, sp) }
+        }
+    }
+
     /** Cuándo fue cada uno a la tienda solo por las pociones de velocidad (v1.341; por nombre). */
     private val viajePorVelocidad = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -6565,9 +6604,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // (Lo vendible se calcula solo si hace falta: esto corre con cada evento.)
             val alcanza by lazy { (Registro.parametro("Zeny") ?: 0) + Registro.valorVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) } >= 400 }
             val pocas = gasta && quedan < umbralPociones && Registro.mochila.isNotEmpty() && alcanza
-            val apoyo = Autopiloto.roles[Registro.nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-            val faltaSp = Registro.mochila.isNotEmpty() &&
-                roidle.nucleo.CompraDePociones.faltaSp(Registro.config,apoyo,Registro.parametro("SP"),Registro.spMax(),Registro.mochila) && alcanza
+            val faltaSp = Registro.necesitaSp(null, ahora) && alcanza
             // Llena de lo que guardas (cartas, materiales, lo del álbum): ir a la tienda no la vacía y se repetía cada 10 min.
             val vendible = if (lleno) Registro.pesoVendible(Registro.mochila, { Registro.cuantoVender(it, Registro.misiones) }) { Registro.sePuedeVender(it) } else 0L
             val llenoUtil = lleno && vendible * 100 / max!! >= 10
@@ -6595,7 +6632,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 }
             }
             Registro.anotar(if (llenoUtil) "Mochila al ${peso!! * 100 / max!!}%: voy a vender y a reponer pociones." else if (pocas) "Quedan $quedan pociones: voy a reponer."
-                else if (faltaSp) "Reserva SP baja: voy a reponer."
+                else if (faltaSp) "Me quedan pocas pociones de SP: voy a reponer."
                 else if (rapidas) "Sin pociones de velocidad: voy por ${Registro.velocidadDe(Registro.nombrePersonaje)?.comprar?.nombre}." else "Llevo ≈ ${"%,d".format(monedas)} z en monedas de la Plaza de Zeny: voy a venderlas (y a reponer pociones).")
         }
         val plan = Registro.planDeTienda(volverA = s.mapaParaVolver) ?: run { ultimaTienda = ahora; Registro.anotar("No encontré una tienda para las pociones."); return false }
@@ -9027,6 +9064,16 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (i == null) emptyList() else
                 (listOfNotNull(i.sesion?.let { Registro.nombrePersonaje.ifBlank { "Tu cuenta" } to de(Registro.nombrePersonaje, it, Registro.mochila, Registro.estados.keys) }) +
                     i.companeros.toList().map { c -> c.a.quien() to de(c.a.nombre, c.sesion, c.a.mochila, c.a.estados.keys) }).filter { it.second.isNotBlank() }
+        } catch (e: Exception) { emptyList() }
+
+        /** El SP de quien ataca (v1.380): lo que gasta su habilidad, lo que recupera, las pociones que se le pagan solas y las que lleva. */
+        fun estadoSp(): List<Pair<String, String>> = try {
+            val i = instancia
+            fun de(nombre: String, mochila: List<roidle.nucleo.EnMochila>) =
+                roidle.nucleo.PocionesDeSp.resumen(Registro.cuentaDeSp(nombre), mochila) { id -> Registro.datos.objeto(id)?.nombre ?: "Objeto $id" }
+            if (i == null) emptyList() else
+                (listOfNotNull(i.sesion?.let { Registro.nombrePersonaje.ifBlank { "Tu cuenta" } to de(Registro.nombrePersonaje, Registro.mochila) }) +
+                    i.companeros.toList().map { c -> c.a.quien() to de(c.a.nombre, c.a.mochila) }).filter { it.second.isNotBlank() }
         } catch (e: Exception) { emptyList() }
 
         /** La munición de quien la usa (principal y acompañantes), en una frase cada uno. */

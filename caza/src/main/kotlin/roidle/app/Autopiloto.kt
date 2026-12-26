@@ -590,10 +590,15 @@ object Autopiloto {
         // Los encantos de arma (Envenenar Arma…) solo donde ayudan contra los monstruos de este mapa.
         @Suppress("NAME_SHADOWING") val perfil = perfil.copy(sinEncantar = roidle.nucleo.Encantos.queNoConvienen(mapa, d, evitar))
         // El SP de los buffs que mantiene no está para atacar: ~10 % por buff, hasta la mitad.
-        val buffs = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque, grupo, duo).count { it.optString("gatilho") == "manter" }
+        val apoyos = roidle.nucleo.ConfigDeRol.apoyos(perfil, rol, enGrupo, hayTanque, grupo, duo)
+        val buffs = apoyos.count { it.optString("gatilho") == "manter" }
+        // Quien no cura usa su habilidad con todos mientras tenga SP (v1.380); quien cura, solo con lo que paga el SP que recupera.
+        val cuidaSuSp = roidle.nucleo.ConfigDeRol.cuidaSuSp(rol, apoyos)
         val plan = if (rol != roidle.nucleo.Rol.APOYO && d.mapas.containsKey(mapa)) roidle.nucleo.HabilidadesPorMonstruo.elegir(mapa, yo, d, Registro.catalogo, evitar, habilidades, spMax, Registro.calibracion, minOf(0.5, buffs * 0.1),
-            perfil, roidle.nucleo.EditarConfig.skillsApagadas(base)) else null
+            perfil, roidle.nucleo.EditarConfig.skillsApagadas(base), mientrasTengaSp = !cuidaSuSp) else null
         val cfg = roidle.nucleo.ConfigDeRol.aplicar(base, perfil, rol, enGrupo, hayTanque, plan, conNoMuertos(mapa, d), grupo, topeGeneral, duo)
+        // …y el propio bot le guarda SP para los buffs que mantiene.
+        if (plan != null && !cuidaSuSp) roidle.nucleo.ConfigDeRol.guardarSp(cfg, { id -> perfil.delJuego[id]?.sp ?: 0 }, spMax)
         val reserva = roidle.nucleo.ConfigDeRol.reservarSp(cfg, base, spActual, spMax, reanudar = plan == null)
         // Quien cura: con poco SP, los buffs prescindibles esperan (el SP es para curar).
         roidle.nucleo.ConfigDeRol.reservarApoyo(cfg, base, spActual, spMax)

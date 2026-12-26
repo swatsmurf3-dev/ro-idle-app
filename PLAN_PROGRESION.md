@@ -946,6 +946,13 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.379 · **El grupo de tus cuentas no queda en «Público»** (Angel, 26-dic, con su informe: «busca porque entraron 2 ajenos al grupo»): la app no miraba quién puede entrar solo por el
   Buscador de Grupos. Ahora lo pasa a «Privado», con contraseña (y si el juego insiste, a «Cerrado»), y saca a quien entró solo; a quien invites tú con el grupo cerrado, no. El informe y
   Cuentas y grupos dicen cómo está. Detalle en `ESPECIFICACION.md`, sección v1.379.
+- ✓ v1.380 · **Usan su habilidad mientras tengan SP, y la Poción Azul se calcula** (Angel, 26-dic, con su informe: «la mayoría no está usando habilidades»; «revisa si se calcula el uso de
+  pociones azules»): a los monstruos que no pagaba el SP que se recupera solo, la app les ponía golpe normal siempre, aunque el SP estuviera lleno.
+  - La habilidad va contra todos mientras tenga SP; el propio Bot guarda el SP de los buffs («Guardar SP para los buffs»).
+  - Cada uno tiene su cuenta en su mapa: lo que gasta, lo que recupera, lo que de verdad le da cada Poción Azul y cuántas se pagan solas. Con eso compra y con eso decide el viaje.
+  - Pendiente: contarlas también al elegir mapa, en los tiers y en el equipo medido (decisión 1 de `REVISION_DE_BUILDS.md`).
+
+  Detalle en `ESPECIFICACION.md`, sección v1.380.
 
 ---
 

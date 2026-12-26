@@ -458,6 +458,8 @@ object EstrategiaDeHabilidades {
      * menos el 3 % del tiempo con el SP que regeneras (el SP sin usar se pierde); si no, la que más ahorra.
      */
     fun elegir(yo: Luchador, peleas: List<Pair<Pelea, Double>>, habilidades: List<HabilidadOfensiva>, t: TablasDeCombate, spMax: Int, busquedaSeg: Double,
+               /** El SP por segundo que además le dan sus pociones de SP (v1.380; [PocionesDeSp]). */
+               spExtraSeg: Double = 0.0,
                /** Cuántos otros monstruos alcanza cada habilidad de área (v1.188; [DanoEnArea.otros]); 0 = ninguno. */
                area: (HabilidadOfensiva) -> Double = { 0.0 }): Estrategia {
         val total = peleas.sumOf { it.second }.coerceAtLeast(0.0001)
@@ -468,7 +470,7 @@ object EstrategiaDeHabilidades {
         val hayArea = disponibles.any { DanoEnArea.deArea(yo, it) && area(it) >= 0.05 }
         if (golpes <= 2.2 && !hayArea) return Estrategia(false, null, "Caen en ${"%.1f".format(golpes)} golpes: con ataque básico basta y no gastas SP.", segBasico, segBasico, 0.0, 1.0)
         if (disponibles.isEmpty()) return Estrategia(false, null, "No tienes habilidades de ataque que el motor sepa simular.", segBasico, segBasico, 0.0, 1.0)
-        val regen = regenSp(spMax, yo.atributos.int) * yo.multRegenSp
+        val regen = regenSp(spMax, yo.atributos.int) * yo.multRegenSp + spExtraSeg
         // La Recuperación de SP solo quieto: mientras pelea, no mientras busca al siguiente (v1.186).
         val regenQuieto = regenSpHabilidad(yo.nivelRecuperarSp, spMax)
         var mejor: Estrategia? = null

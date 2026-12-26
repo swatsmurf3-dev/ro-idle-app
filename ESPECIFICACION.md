@@ -16051,3 +16051,66 @@ Angel (26-dic), con su informe de la versión 1.322: «Revisa este y busca porqu
 `GrupoPublicoV379Test` (núcleo, 6): lo que manda el juego; se cierra aunque no falte ninguno de los tuyos, y a la tercera, «Cerrado»; el que ya está cerrado no se toca; salen los que entraron
 solos y se queda quien invitas después; ninguno de tus personajes cuenta como ajeno; y la sesión del líder con el servidor de mentira: lo que manda y lo que dice. En la caza (2): la cuenta
 tuya que todavía no se conectó (con su lugar en blanco o con un número) se sabe tuya sin invitarla por eso, y lo que dice el informe.
+
+## Usan su habilidad mientras tengan SP, y la Poción Azul se calcula (v1.380, 26-dic-2026)
+
+Angel (26-dic), con su informe de la versión 1.322: «revisa porque la mayoría no está usando habilidades» y «También revisa si se calcula el uso de pociones azules etc».
+
+### Qué pasaba
+
+- **A la mayoría de los monstruos la app les ponía «golpe normal siempre».** Reparte el SP que el personaje recupera solo entre los monstruos donde más rinde su habilidad. A los que ese SP no
+  alcanzaba a pagar les dejaba la lista vacía en el Bot, y con la lista vacía el Bot no usa la habilidad **aunque tenga el SP lleno**. En su informe, el Golpe Fulminante de sus dos Espadachines
+  y el Disparo Doble de su Arquero iban contra uno de los tres monstruos del mapa; el Mago, que recupera mucho, contra todos.
+- **Ese reparto no contaba las pociones de SP**, y las estaban tomando: dos de ellos gastaban unas tres y cuatro veces el SP que recuperan solos, con el mismo zeny (se deduce de sus
+  números; el informe no dice qué llevaba cada uno).
+- Cuando dos monstruos rendían casi igual, el elegido cambiaba con cualquier detalle y la app volvía a guardar la config: de 5 a 11 veces en una hora cada uno, casi siempre por las
+  habilidades.
+- Con Primeros Auxilios en el Bot (lo trae cualquiera desde Principiante) y el SP al 20 %, la app además lo pasaba a golpe normal hasta recuperar el 45 %.
+- **La Poción Azul no se calculaba.** Contaba 50 de SP para cualquiera, y solo al comprar: las que faltaran para usar la habilidad con todos, costaran lo que costaran, con el peso que dejaran
+  las de HP. Y con el SP al 30 % o menos y pocas encima salía a la tienda cada 10 min.
+
+### Ahora
+
+- **La habilidad va contra todos mientras tenga SP** (`HabilidadesPorMonstruo.elegir`, `mientrasTengaSp`). Con SP la usa; sin SP pega normal, que es lo que ya hace el Bot. Siguen con golpe
+  normal los monstruos que caen en uno o dos golpes. Se queda con el reparto de antes:
+  - quien cura o apoya: su SP es para curar (`ConfigDeRol.cuidaSuSp`);
+  - lo que gasta algo más que SP: zeny (Mammonita), HP (Gran Cruz) o un objeto (`ReglasHabilidades.gastanAlgoMas`);
+  - el monstruo que le quitaría el SP a algo mucho mejor (Mammonita cuesta 5): si sin pociones se ahorraría menos del 70 % de lo de antes, a ese se le sigue pegando normal.
+- **El SP de los buffs lo guarda el propio Bot**, con su opción «Guardar SP para los buffs» (pestaña Ataque; `ConfigDeRol.guardarSp`). Por debajo de ese % no usa habilidades de ataque y los
+  buffs siguen. El % sale de lo que cuesta el buff más caro que mantiene (lo dice el servidor al entrar): Mejorar Concentración, 70 de los 155 del Arquero, 50 %. Es lo que hace el perfil del
+  Cazador del propio juego. Si tú pusiste más, se queda lo tuyo. Si el servidor no aceptara esa parte, la app guarda la config sin ella y lo dice.
+- Primeros Auxilios y Desintoxicación ya no frenan los ataques.
+- **Lo que da cada poción de SP, como el motor del juego** (`Pociones.spQueDa`): su base × (100 + 2 por punto de INT + 10 por nivel de Aumentar Recuperación de SP + 5 por nivel de Aprender
+  Pociones) %. Una Poción Azul da 85 a un Espadachín con 35 de INT, 60 a un Arquero con 10 y unos 150 a un Mago.
+- **La cuenta de cada uno en su mapa** (`PocionesDeSp`, con el motor de caza): lo que gasta por hora usando su habilidad siempre que le conviene, lo que recupera solo y cuántas pociones se
+  pagan solas, con la EXP y el zeny que suben menos lo que cuestan. Aunque suban la EXP, no se compran si el zeny que deja cada hora bajara más de un tercio. Se rehace al cambiar de mapa, de
+  nivel, de arma, de INT o de habilidades, y cada 10 min.
+- **La compra**: las de hora y media a ese ritmo (o las del tiempo que pasó desde las últimas), contando las que lleva, también las gratis de la cuenta. Topes: 300 encima, el 30 % de su peso
+  máximo, la mitad de lo que le cabe (dejando lugar para media hora de las de HP) y un cuarto de su zeny. Menos de 10 no se compran.
+- **El viaje solo por ellas**: con menos de 10 encima y el SP al 30 % o menos, si lo que gana con las que puede comprar vale al menos tres veces lo que deja de cazar en el camino, y como mucho
+  cada 30 min. Quien apoya sigue como siempre.
+- El Bot las toma desde el 30 % de SP, o desde el % de «Guardar SP para los buffs» si es más: por debajo no ataca con habilidades.
+- **El informe** lleva una línea «SP · …» por personaje: lo que gasta, lo que recupera, las que le convienen y las que lleva.
+
+Lo que calcula el motor con personajes inventados parecidos a los suyos (nivel 50; el Mago, 45), cada uno solo:
+
+| Mapa | Quién | Monstruos por hora, sin pociones de SP | Con las que le convienen | Poción Azul por hora |
+|---|---|---|---|---|
+| Mazmorra de los Orcos (F2) | Espadachín | 337 | 920 | 425 (21.250 z) |
+| | Arquero | 305 | 894 | 488 (24.400 z) |
+| | Mago | 587 | 699 | 36 (1.800 z) |
+| Bosque de Payon (10) | Espadachín | 223, perdiendo zeny | 738, ganándolo | 620 (31.000 z) |
+| | Arquero | 140, perdiendo zeny | 607 | 760 (38.000 z) |
+
+Matando más rápido también se gastan menos pociones de HP. En la práctica los topes de peso y de zeny dejan comprar menos que ese ritmo: se gana la parte que toque de cada diferencia.
+
+### Lo que no cambia
+
+La elección de mapa, los tiers de las builds y el equipo medido se siguen calculando sin pociones de SP: contarlas ahí mueve todo lo demás y es la decisión 1 de `REVISION_DE_BUILDS.md`.
+
+### Pruebas
+
+- `HabilidadesConSpV380Test` (núcleo, 16): contra quién va la habilidad antes y ahora, lo que le llega al Bot, lo que gasta algo más que SP; el % que se guarda para los buffs y desde dónde se
+  toman las pociones; Primeros Auxilios; el SP que cuesta cada habilidad, leído de lo que manda el servidor; la sesión cuando el juego rechaza esa parte de la config; lo que da cada poción;
+  la cuenta, cuántas se compran, cuándo vale el viaje y lo que dice el informe.
+- `HabilidadesConSpV380Test` (caza, 6): lo que se le escribe al Bot, la cuenta en su mapa, su viaje a la tienda, quien apoya, y que todo ataque que gasta algo de la mochila siga con el reparto.

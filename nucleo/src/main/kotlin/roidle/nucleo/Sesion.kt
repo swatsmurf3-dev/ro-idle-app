@@ -2120,6 +2120,8 @@ class Sesion(
     private val nivelesHab = LinkedHashMap<Int, Int>()
     /** Las habilidades que el servidor dice que ahora se pueden subir (el árbol y los requisitos los sabe él). */
     private val habSubibles = LinkedHashSet<Int>()
+    /** El SP que cuesta cada una a su nivel de ahora (v1.380), para la reserva de sus buffs ([ConfigDeRol.guardarSp]). */
+    private val spHab = HashMap<Int, Int>()
     /**
      * Lo pone la app: el siguiente cambio de clase pide gastar todos los puntos de habilidad y ya tiene el nivel de clase. Si la
      * build ya no pide más habilidades de esta clase, los que sobran van a otras que se puedan subir (si no, el Mestre no la
@@ -2758,10 +2760,12 @@ class Sesion(
                 val l = Leer.habilidadesConSubible(p)
                 nivelesHab.clear(); nivelesHab.putAll(l.mapValues { it.value.first })
                 habSubibles.clear(); habSubibles.addAll(l.filterValues { it.second }.keys)
+                spHab.clear(); spHab.putAll(Leer.spDeHabilidades(p))
             }
             Id.ZC_SKILLINFO_UPDATE, Id.ZC_ADD_SKILL -> {
                 val (id, nivel) = Leer.habilidad(p)
                 Leer.habilidadSubible(p)?.let { if (it) habSubibles += id else habSubibles -= id }
+                Leer.habilidadSp(p)?.let { (h, sp) -> spHab[h] = sp }
                 val antes = nivelesHab[id] ?: 0
                 nivelesHab[id] = nivel
                 // Subió tarde (después de darla por no permitida): vuelve a contar.
@@ -4396,7 +4400,7 @@ class Sesion(
     }
 
     private fun recibirBot(texto: String) {
-        val e = EstadoBot.leer(texto) ?: return linea("No pude leer el estado del bot (${texto.length} caracteres).")
+        val e = EstadoBot.leer(texto)?.conSp(spHab) ?: return linea("No pude leer el estado del bot (${texto.length} caracteres).")
         val verbo = if (e.tipo == "resposta") e.requestId?.let { pedidos.remove(it) } else null
         // Una respuesta vencida no debe modificar ni la revisión ni la configuración publicada.
         if (e.tipo == "resposta" && e.requestId != null && verbo == null) return
@@ -4433,6 +4437,11 @@ class Sesion(
                     if (verbo == "aplicar" && e.error == "config-invalida" && enviada != null) {
                         rechazosConfig.rechazada(enviada)
                         val nuevos = rechazosConfig.aprender(enviada, e.problemas)
+                        if (rechazosConfig.aprenderReserva(e.problemas)) {
+                            linea("Config: el juego no aceptó «Guardar SP para los buffs»; sigo sin eso.")
+                            configEnCola = rechazosConfig.limpiar(configEnCola ?: enviada)
+                            reintento = true
+                        }
                         if (nuevos.isNotEmpty()) {
                             linea("Config: excluyo apoyos rechazados por el servidor ${nuevos.joinToString()}; reintento los cambios restantes.")
                             configEnCola = rechazosConfig.limpiar(configEnCola ?: enviada)

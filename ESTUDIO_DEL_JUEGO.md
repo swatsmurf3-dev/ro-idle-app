@@ -200,7 +200,7 @@ reclamado sigue valiendo, y dormir no cuenta para el contrato.
 ### 2.2 La config del bot: lo que el juego trae y la app no escribe
 
 La app escribe la config del bot de cada personaje (`ConfigDeRol`, `EditarConfig`). En su código no aparecen nunca `condicoes`,
-`guardarSp`, `soSemOEfeito`, `consumiveis.limpeza`, `descanso` ni `atacarSemDano`. Por orden de lo que darían:
+`guardarSp` (desde la v1.380, sí), `soSemOEfeito`, `consumiveis.limpeza`, `descanso` ni `atacarSemDano`. Por orden de lo que darían:
 
 1. **Las habilidades de área, «Solo con 2 o más enemigos» (alta).**
    - La app calcula la EXP por hora de cada mapa suponiendo que el bot usa las habilidades de área solo con 2 o más monstruos juntos
@@ -225,6 +225,8 @@ La app escribe la config del bot de cada personaje (`ConfigDeRol`, `EditarConfig
      os buffs e as curas, que continuam normalmente». Los perfiles listos lo usan con el 35, el 60 y el 70 %.
    - Propuesta: quien mantiene apoyos o cura, `guardarSp` con el % que ya calcula `configDeRol`. `reservarApoyo` sigue.
    - Sin comprobar: si también frena «Curar como ataque», que hoy la app apaga.
+   - **Hecho a medias (v1.380):** quien ataca y mantiene un buff caro va con `guardarSp` (el % que cubre ese buff). Quien cura o apoya
+     sigue con `reservarSp` y `reservarApoyo`.
 3. **El nivel de uso (media).**
    - La app pone siempre `"nivel": "aprendido"`. El juego deja un nivel fijo por entrada: «Nivel de uso: un nivel menor gasta menos
      SP».

@@ -509,7 +509,8 @@ en vivo.
 solo: según la propia app, para el 25 % a 32 % de los monstruos del Cazador, el 18 % a 22 % de los del Herrero y el 13 % a 43 % de los
 de los Pistoleros de pistola. Pero la app sí compra Poción Azul (`CompraDePociones.sp`, hasta 200 por viaje, «para usar la habilidad
 con todos los monstruos»), y la lista que le escribe al Bot usa la habilidad con todos mientras haya SP. La estimación es más pesimista
-que lo que la propia app hace. Si el motor usa Poción Azul, la coincidencia de orden con la app baja de 0,76 a 0,27. Con Poción Azul
+que lo que la propia app hace. (Corrección, v1.380: hasta la v1.379 la lista por monstruo dejaba con golpe normal a los que el SP que se
+recupera no pagaba; con todos mientras haya SP, desde la v1.380.) Si el motor usa Poción Azul, la coincidencia de orden con la app baja de 0,76 a 0,27. Con Poción Azul
 el Caballero de Golpe Expansivo pasa de 312 monstruos por hora a 874 en Raíz de Yggdrasil (1), gastando unas 380 pociones: 19.000 zeny
 y 1.900 de peso por hora (5 cada una), dos viajes a la ciudad con el tope de hoy. Casi triplica la EXP y también lo que recoge. Este
 es el motivo de que las guías lleven INT en builds de cuerpo a cuerpo y de que el equipo medido y los conjuntos se elijan pensando en
@@ -544,6 +545,9 @@ VIT ganan solo yendo solos o con el Sacerdote de apoyo nada más; en grupo pierd
    guías llevan INT. Recomiendo que sí, con su costo en zeny, en peso y en viajes, un tope de pociones por hora, y que la build diga
    cuántas necesita. Es lo que hacen la comunidad y las guías oficiales del juego. Si prefieres que los personajes cacen sin gastar en
    Poción Azul, entonces las builds de hoy ya son las correctas para eso, y lo que cambia es lo de los puntos 2 a 7.
+   *(v1.380, 26-dic: hecha la mitad, la de cazar. En el mapa donde está, cada uno tiene su cuenta de SP: cuántas Pociones Azules se le
+   pagan solas, con su costo, su peso y su zeny, y con eso compra. Los tiers, el equipo medido y la elección de mapa siguen sin
+   contarla: eso es lo que queda por decidir.)*
 2. **«Mammonita».** Contarle el zeny en la estimación y sacarla del Herrero y del Alquimista: «Revolución Rodante» para el Herrero (pide
    llevar carrito y rinde con el carrito cargado), «Terror Ácido» y «Bomba» para el Alquimista. Recomiendo que sí, ya: hoy el Alquimista
    pierde zeny.

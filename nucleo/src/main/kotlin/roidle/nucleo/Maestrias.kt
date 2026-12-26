@@ -276,6 +276,7 @@ object Maestrias {
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
             nivelInvestigacion = max(yo.nivelInvestigacion, nv(PERICIA_ARMAMENTO)),
             curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura,
+            spPocionPct = max(yo.spPocionPct, 10 * nv(RECUPERAR_SP) + 5 * nv(APRENDER_POCIONES)),
             tripleAtaque = triple ?: yo.tripleAtaque, probTriple = pTriple,
         )
     }

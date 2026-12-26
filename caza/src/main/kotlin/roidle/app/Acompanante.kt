@@ -208,20 +208,20 @@ class Acompanante(val ranura: Int) {
         return r
     }
 
-    private fun simular(m: String, l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego, vi: roidle.nucleo.Viajes?): roidle.nucleo.Rendimiento? {
+    private fun simular(m: String, l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego, vi: roidle.nucleo.Viajes?, spExtraHora: Double = 0.0): roidle.nucleo.Rendimiento? {
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
         val poc = roidle.nucleo.Pociones.de(config?.let { roidle.nucleo.EditarConfig.pocionesDe(it,"pocoesHp").first }.orEmpty(),datos)
         val hab = habilidades(datos).filter { it.id in roidle.nucleo.LecturaCombate.ataques(config) }
-        return roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi)
+        return roidle.nucleo.MotorDeCaza.rendimiento(m, l, datos, Registro.catalogo, evitar, poc, Registro.calibracion, null, hab, spMax(), viajesPropios = vi, spExtraHora = spExtraHora)
     }
 
     /** [yo] cazando en [mapa], uno que no es el de ahora, con la munición que la app le pondría ahí (v1.357; como [Registro.enElMapa]). */
     fun enElMapa(yo: roidle.nucleo.Luchador, mapa: String, datos: roidle.nucleo.DatosDelJuego, ignorar: Set<Int> = emptySet()): roidle.nucleo.Luchador =
         roidle.nucleo.ArmaQueCae.conSuMunicion(yo, mochila, mochila, mapa, datos, ignorar, parametro("Zeny")).first
 
-    /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad); no se guarda. */
-    fun rendimientoCon(l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Rendimiento? =
-        simular(mapa.ifBlank { return null }, l, datos, Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) })
+    /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad) o con [spExtraHora] de sus pociones de SP (v1.380); no se guarda. */
+    fun rendimientoCon(l: roidle.nucleo.Luchador, datos: roidle.nucleo.DatosDelJuego, spExtraHora: Double = 0.0): roidle.nucleo.Rendimiento? =
+        simular(mapa.ifBlank { return null }, l, datos, Registro.viajesDe(parametros["Peso"], parametros["Peso máximo"], mochila) { sePuedeVender(it) }, spExtraHora)
     fun parametro(n: String): Long? = parametros[n]
 
     /** Las pociones de HP más altas que se le vieron (para saber si de verdad las gasta). */
@@ -265,10 +265,9 @@ class Acompanante(val ranura: Int) {
             return true
         }
         if (quedan < umbral && gasta && zeny >= 400 && !sinLugar()) return "le quedan $quedan pociones"
-        // Quien apoya gasta SP en curar y buffs: con menos de 10 pociones de SP (si alguna vez llevó o nunca tuvo).
-        val apoya = esApoyoPuro() || rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-        if (roidle.nucleo.CompraDePociones.faltaSp(config,apoya,parametro("SP"),spMax(),mochila) && zeny >= 400 && !sinLugar())
-            return "necesita reserva de SP"
+        // Quien apoya gasta SP en curar y buffs: con menos de 10 pociones de SP (si alguna vez llevó o nunca tuvo). Quien ataca, si el viaje se paga (v1.380).
+        if (Registro.necesitaSp(this) && zeny >= 400 && !sinLugar())
+            return "necesita pociones de SP"
         return null
     }
     @Volatile private var avisoSinLugar = 0L
@@ -283,6 +282,7 @@ class Acompanante(val ranura: Int) {
         val quedan = mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA && (it.itemId < 9_000_000 || it.itemId in suLista) }.sumOf { it.cantidad }
         val porHora = (try { rendimiento(Registro.datos)?.pocionesHora } catch (e: Exception) { null } ?: 0.0)
         if ((pocionesMax > quedan || porHora >= 1 || suLista.isNotEmpty()) && quedan < 2 * maxOf(8, (porHora / 3).toInt())) return true
+        if (Registro.leVienenBienDeSp(this)) return true
         val pm = parametros["Peso máximo"] ?: return false
         return pm > 0 && Registro.pesoVendible(mochila, { Registro.cuantoVender(it, misiones) }) { sePuedeVender(it) } * 100 / pm >= 5
     }

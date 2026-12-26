@@ -45,6 +45,11 @@ data class SkillDelBot(
     val campoDelSabio: String = "",
     /** Sigilo (`furtividade`): en el apoyo va «solo entre objetivos», no «mantener» (v1.303). */
     val sigilo: Boolean = false,
+    /**
+     * El SP que cuesta a su nivel de ahora (v1.380). No viene en el estado del bot: lo dice la lista de habilidades que manda el servidor al
+     * entrar al mapa ([Leer.spDeHabilidades]) y lo pone la sesión ([EstadoBot.conSp]). 0 = todavía no se sabe.
+     */
+    val sp: Int = 0,
 ) {
     /** ¿Sale con [arma]? (sin lista del servidor, sí). */
     fun saleCon(arma: String): Boolean = armas.isEmpty() || arma in armas
@@ -109,6 +114,10 @@ data class EstadoBot(
     /** Las pociones de velocidad que lleva y si le sirven (v1.345; null = no vino en este mensaje). */
     val buffs: List<BuffDelBot>? = null,
 ) {
+    /** Con lo que cuesta cada habilidad según el servidor ([costos]: id → SP; v1.380). */
+    fun conSp(costos: Map<Int, Int>): EstadoBot =
+        if (skills == null || costos.isEmpty()) this else copy(skills = skills.map { s -> costos[s.id]?.let { s.copy(sp = it) } ?: s })
+
     /** Una línea para la pantalla: «Atacando Lunático», «Buscando objetivo»… */
     fun frase(): String {
         if (ligado == false) return "Bot apagado"
@@ -286,6 +295,15 @@ object EditarConfig {
     /** Lo que tiene puesto: sin el campo vale «seguir». */
     fun modoNoGrupoDe(c: JSONObject): String = c.optString("modoNoGrupo").ifBlank { SEGUIR }
 
+    /**
+     * «Guardar SP para los buffs» (pestaña Ataque del bot, `guardarSp`; v1.380): por debajo de ese % de SP el bot no usa habilidades de ataque (pega
+     * normal) y el SP queda para los buffs y las curaciones, que siguen normalmente. De 5 a 95, de 5 en 5, como su barra. 0 = apagado.
+     */
+    fun guardarSpDe(c: JSONObject): Int = c.optJSONObject("guardarSp")?.takeIf { it.optBoolean("ligado") }?.optInt("porcento", 30)?.coerceIn(0, 95) ?: 0
+
+    fun guardarSp(c: JSONObject, porcentaje: Int): JSONObject = copiar(c).put("guardarSp", JSONObject().put("ligado", porcentaje > 0)
+        .put("porcento", if (porcentaje > 0) (Math.round(porcentaje / 5.0).toInt() * 5).coerceIn(5, 95) else 30))
+
     const val SEGUIR = "seguir"
     const val FARMAR = "farmar"
 
@@ -345,9 +363,12 @@ class RechazosConfig {
     private val apoyos = linkedSetOf<Int>()
     /** Apoyos cuyo destino «grupo» rechazó el servidor: van al propio personaje («eu»). */
     private val soloEu = linkedSetOf<Int>()
+    /** El servidor no aceptó «Guardar SP para los buffs» (v1.380): va sin eso. */
+    private var sinGuardarSp = false
     private var ultima: String? = null
     fun limpiar(c: JSONObject): JSONObject {
         val n = EditarConfig.copiar(c)
+        if (sinGuardarSp) n.remove("guardarSp")
         val sup = n.optJSONObject("suporte") ?: return n
         val a = sup.optJSONArray("lista") ?: return n
         sup.put("lista", JSONArray().apply { for (i in 0 until a.length()) {
@@ -372,6 +393,12 @@ class RechazosConfig {
             if (id > 0 && apoyos.add(id)) nuevos += id
         }
         return nuevos
+    }
+    /** Si lo que rechazó fue «Guardar SP para los buffs», no se manda más en esta sesión (v1.380). true = es la primera vez: vale reintentar sin eso. */
+    fun aprenderReserva(problemas: List<String>): Boolean {
+        if (sinGuardarSp || problemas.none { "guardarSp" in it || "Guardar SP" in it }) return false
+        sinGuardarSp = true
+        return true
     }
     fun rechazada(c: JSONObject) { ultima = c.toString() }
     fun bloqueada(c: JSONObject) = ultima == c.toString()

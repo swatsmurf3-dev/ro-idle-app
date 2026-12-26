@@ -531,6 +531,29 @@ object Leer {
         return m
     }
 
+    /** El SP que cuesta cada una a su nivel de ahora, según el servidor (los mismos bloques de ZC_SKILLINFO_LIST; v1.380). Sin las que dice 0. */
+    fun spDeHabilidades(p: Fragmento.Paquete): Map<Int, Int> {
+        val r = p.lector(variable = true)
+        val m = LinkedHashMap<Int, Int>()
+        while (r.restante >= 37) {
+            val id = r.u16()
+            r.saltar(4 + 2) // tipo, nivel
+            val sp = r.u16()
+            r.saltar(2 + 24 + 1) // alcance, nombre, si se puede subir
+            if (sp > 0) m[id] = sp
+        }
+        return m
+    }
+
+    /** Lo mismo de una sola que cambió (ZC_SKILLINFO_UPDATE y ZC_ADD_SKILL): la habilidad y su SP; null si no vino o es 0 (v1.380). */
+    fun habilidadSp(p: Fragmento.Paquete): Pair<Int, Int>? = try {
+        val r = p.lector(variable = false)
+        val id = r.u16()
+        if (p.id == Id.ZC_ADD_SKILL) r.saltar(4)
+        r.saltar(2)
+        r.u16().takeIf { it > 0 }?.let { id to it }
+    } catch (e: FaltanBytes) { null }
+
     /** ZC_SKILLINFO_UPDATE (0x010e) y ZC_ADD_SKILL (0x0111): una habilidad con su nivel nuevo. */
     fun habilidad(p: Fragmento.Paquete): Pair<Int, Int> {
         val r = p.lector(variable = false)

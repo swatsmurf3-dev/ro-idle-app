@@ -350,16 +350,27 @@ data class PapelParaElEquipo(val recibeGolpes: Boolean, val atacantes: Int) {
 }
 
 /**
- * La mejor habilidad contra cada monstruo del mapa (la lista «por monstruo» del bot): para cada uno,
- * cuánto tarda con golpe normal y con cada habilidad (elemento, lanzamiento, aciertos), y se reparte el
- * SP que regeneras a los monstruos donde más tiempo ahorra cada punto de SP. Los que caen en 1–2 golpes
- * o donde no conviene, con golpe normal.
+ * La mejor habilidad contra cada monstruo del mapa (la lista «por monstruo» del bot): para cada uno, cuánto tarda con golpe normal y con
+ * cada habilidad (elemento, lanzamiento, aciertos), y se reparte el SP que regeneras a los monstruos donde más tiempo ahorra cada punto de
+ * SP. Los que caen en 1–2 golpes o donde no conviene, con golpe normal.
+ *
+ * Desde la v1.380, a los que ese reparto no llega también les va la suya **mientras tenga SP** (Angel: «revisa porque la mayoría no está usando
+ * habilidades»). En el Bot, la lista vacía de un monstruo es «golpe normal siempre», aunque el SP esté lleno; con la habilidad puesta, el
+ * bot la usa si tiene SP y si no pega normal («Usar habilidades y golpe normal»). El reparto solo cuenta lo que el SP se recupera solo: no las pociones
+ * de SP que el bot bebe, así que un Espadachín con las del kit de bienvenida gastaba cuatro veces ese SP y aun así pegaba normal a dos de
+ * los tres monstruos de su mapa. Con el SP justo, lo gasta a veces donde ahorra un poco menos (si es bastante menos, a ese monstruo le
+ * sigue pegando normal). Siguen con el reparto los que curan ([ConfigDeRol.cuidaSuSp]: su SP es para curar) y las que gastan algo más que SP ([ReglasHabilidades.gastanAlgoMas]).
  */
 object HabilidadesPorMonstruo {
+    /** Usarla con más monstruos no puede dejar lo que se ahorra, sin pociones de SP, por debajo de esta parte de lo del reparto (v1.380). */
+    private const val LO_MENOS = 0.7
+
     data class Plan(
         val porMonstruo: Map<Int, HabilidadOfensiva?>, val ahorroPct: Double, val razon: String,
         /** Para la lista general del bot (monstruos que no están en el plan): las que más tiempo ahorran en el mapa, en orden. */
         val general: List<HabilidadOfensiva> = emptyList(),
+        /** El SP por hora que pide el plan contra todos los que caen, y el que recupera solo para atacar (v1.380). */
+        val spPide: Double = 0.0, val spRecupera: Double = 0.0,
     )
 
     /**
@@ -389,6 +400,8 @@ object HabilidadesPorMonstruo {
         perfil: PerfilDeCombate? = null,
         /** Las que el jugador apagó en el bot («Por habilidad»): el bot las salta, no se eligen. */
         apagadas: Set<Int> = emptySet(),
+        /** Contra todos mientras tenga SP (v1.380); false: solo contra los que paga el SP que recupera solo (quien cura: [ConfigDeRol.cuidaSuSp]). */
+        mientrasTengaSp: Boolean = true,
     ): Plan? {
         val t = datos.combate ?: return null
         val r = MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, corregir = false) ?: return null
@@ -400,11 +413,16 @@ object HabilidadesPorMonstruo {
         // Presupuesto de SP por hora: lo que regeneras (y la Recuperación de SP mientras pelea, como en el motor: v1.186), menos lo que
         // se guarda para apoyo.
         val segPeleaHora = r.peleas.sumOf { p -> p.segundos * abatesHora * (cuantos[p.monstruo.id] ?: 1) / total }
-        var presupuesto = (EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.multRegenSp * 3600 +
+        val recupera = (EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) * yo.multRegenSp * 3600 +
             EstrategiaDeHabilidades.regenSpHabilidad(yo.nivelRecuperarSp, spMax) * segPeleaHora) * (1 - spReservadoPct)
-        /** [h]: la que más ahorra por punto de SP; [rapida]: la que más rápido mata (si es otra). */
+        var presupuesto = recupera
+        /**
+         * [h]: la que más ahorra por punto de SP; [rapida]: la que más rápido mata (si es otra); [libre]: la que más ahorra por punto de SP de las que
+         * no gastan nada más ([ReglasHabilidades.gastanAlgoMas]; null = ninguna).
+         */
         data class Opcion(val mob: Int, val h: HabilidadOfensiva, val ahorroHora: Double, val spHora: Double,
-            val rapida: HabilidadOfensiva, val ahorroRapida: Double, val spRapida: Double)
+            val rapida: HabilidadOfensiva, val ahorroRapida: Double, val spRapida: Double,
+            val libre: HabilidadOfensiva?, val ahorroLibre: Double, val spLibre: Double)
         val opciones = ArrayList<Opcion>()
         val ahorroPorHabilidad = HashMap<Int, Double>()
         var segBasicoHora = 0.0
@@ -418,10 +436,13 @@ object HabilidadesPorMonstruo {
                 .filter { it.second < p.segundos * 0.97 }
             if (evals.isEmpty()) continue
             evals.forEach { (h, seg, _) -> ahorroPorHabilidad[h.id] = (ahorroPorHabilidad[h.id] ?: 0.0) + (p.segundos - seg) * porHora }
-            val mejor = evals.maxBy { (p.segundos - it.second) / max(1.0, it.third) }
+            fun porSp(e: Triple<HabilidadOfensiva, Double, Double>) = (p.segundos - e.second) / max(1.0, e.third)
+            val mejor = evals.maxBy { porSp(it) }
             val rapida = evals.minBy { it.second }
+            val libre = evals.filter { it.first.id !in ReglasHabilidades.gastanAlgoMas }.maxByOrNull { porSp(it) }
             opciones += Opcion(p.monstruo.id, mejor.first, (p.segundos - mejor.second) * porHora, mejor.third * porHora,
-                rapida.first, (p.segundos - rapida.second) * porHora, rapida.third * porHora)
+                rapida.first, (p.segundos - rapida.second) * porHora, rapida.third * porHora,
+                libre?.first, libre?.let { (p.segundos - it.second) * porHora } ?: 0.0, (libre?.third ?: 0.0) * porHora)
         }
         val elegido = HashMap<Int, HabilidadOfensiva?>()
         r.peleas.forEach { elegido[it.monstruo.id] = null }
@@ -446,6 +467,20 @@ object HabilidadesPorMonstruo {
             ahorro += o.ahorroRapida - o.ahorroHora
             presupuesto -= extra
         }
+        // Los que el reparto no alcanzó (v1.380): la suya también, mientras tenga SP. Con el SP justo, cada uso tiene la misma chance de salir: lo
+        // que se ahorra es lo de todos por la parte que paga el SP que recupera (lo de menos: con pociones de SP, más). Uno que, sin pociones,
+        // le quitaría el SP a algo mucho mejor (Mammonita cuesta 5) sigue con golpe normal ([LO_MENOS]).
+        val mobsDados = dadas.map { it.mob }.toSet()
+        var pide = dadas.sumOf { o -> if (elegido[o.mob]?.id == o.h.id) o.spHora else o.spRapida }
+        var deTodos = dadas.sumOf { o -> if (elegido[o.mob]?.id == o.h.id) o.ahorroHora else o.ahorroRapida }
+        val delReparto = ahorro
+        var resto = 0
+        if (mientrasTengaSp) for (o in opciones.filter { it.mob !in mobsDados && it.libre != null }.sortedByDescending { it.ahorroLibre / max(1.0, it.spLibre) }) {
+            val con = (deTodos + o.ahorroLibre) * min(1.0, recupera.coerceAtLeast(0.0) / max(1.0, pide + o.spLibre))
+            if (con < delReparto * LO_MENOS) continue
+            elegido[o.mob] = o.libre
+            deTodos += o.ahorroLibre; pide += o.spLibre; ahorro = con; resto++
+        }
         // La lista general (monstruos que no están en el plan): primero la más usada del plan, luego las que más ahorran.
         val usadas = elegido.values.filterNotNull().groupingBy { it.id }.eachCount()
         val orden = usables.filter { (ahorroPorHabilidad[it.id] ?: 0.0) > 0 }
@@ -468,8 +503,8 @@ object HabilidadesPorMonstruo {
                 else -> "golpe normal: no queda presupuesto de SP para atacar"
             }
         else elegido.entries.sortedBy { nombre(it.key) }.joinToString(" · ") { (id, h) -> "${nombre(id)}: ${h?.let { "${it.nombre} Nv ${it.nivel}" } ?: "golpe normal"}" } +
-            " (reducción estimada del tiempo de combate ${"%.0f".format(pct)}%)"
-        return Plan(elegido, pct, razon, general)
+            " (" + (if (resto > 0) "mientras tenga SP; " else "") + "reducción estimada del tiempo de combate ${"%.0f".format(pct)}%)"
+        return Plan(elegido, pct, razon, general, pide, recupera.coerceAtLeast(0.0))
     }
 
     /** Por qué el bot no puede usar [h] (para el Registro). */
@@ -748,6 +783,40 @@ object ConfigDeRol {
     /** ¿Su papel gasta SP en curar y buffs? */
     fun apoya(rol: Rol) = rol == Rol.APOYO || rol == Rol.APOYO_ATAQUE
 
+    /** ¿[o] cura, quita estados, levanta caídos o pasa SP? Primeros Auxilios y Desintoxicación, a uno mismo, no cuentan: casi no gastan. */
+    private fun esParaCurar(o: JSONObject): Boolean = o.optString("gatilho") in setOf("hp", "status", "morto", "sp") &&
+        !(o.optString("destino") == "eu" && o.optInt("skillId") in ReglasHabilidades.apoyoPropioBarato)
+
+    /**
+     * ¿El SP de quien tiene el papel [rol] y la lista de apoyo [apoyos] es para curar? (v1.380): quien apoya y quien lleva una cura. A ellos las
+     * habilidades de ataque les siguen yendo solo contra los monstruos que paga el SP que recuperan ([HabilidadesPorMonstruo.elegir]); a los
+     * demás, contra todos mientras tengan SP, con «Guardar SP para los buffs» si mantienen alguno ([guardarSp]).
+     */
+    fun cuidaSuSp(rol: Rol, apoyos: List<JSONObject>): Boolean = apoya(rol) || apoyos.any { esParaCurar(it) }
+
+    /**
+     * «Guardar SP para los buffs» de [c] para que lo que mantiene no se quede sin SP (v1.380): con la habilidad de ataque contra todos, el SP
+     * nunca llegaría a lo que cuesta un buff caro (Mejorar Concentración al nivel 10 cuesta 70, y Disparo Doble, 12: gastaría cada 12). El
+     * bot del juego deja de atacar con habilidades por debajo de ese %, y así junta para el buff; es lo que hace su propio perfil del Cazador
+     * («Disparo Doble solo con el SP por encima del 60 %… y guarda el SP para Mejorar Concentración»).
+     *
+     * El % es el que cubre el buff más caro de los que mantiene ([costo]: el SP de cada habilidad; 0 = no se sabe, y vale el 30 % de fábrica), solo
+     * si cuesta más que el ataque más barato (si no, con lo que junta para atacar ya le alcanza) y no pide más del 90 % de su SP. Si ya estaba
+     * encendida con más, se queda con más. Devuelve el % que quedó (0 = apagada).
+     */
+    fun guardarSp(c: JSONObject, costo: (Int) -> Int, spMax: Int): Int {
+        val ya = EditarConfig.guardarSpDe(c)
+        val ataques = LecturaCombate.ataques(c)
+        if (spMax <= 0 || ataques.isEmpty() || EditarConfig.modo(c) == "apenas-basico") return ya
+        val lista = c.optJSONObject("suporte")?.optJSONArray("lista")
+        val buffs = (0 until (lista?.length() ?: 0)).mapNotNull { lista!!.optJSONObject(it) }.filter { it.optString("gatilho") == "manter" && it.optBoolean("ativa", true) }.map { costo(it.optInt("skillId")) }
+        val ataque = ataques.map(costo).filter { it > 0 }.minOrNull() ?: 0
+        val pct = buffs.filter { it == 0 || (it > ataque && it <= spMax * 0.9) }.maxOfOrNull { if (it == 0) 30 else Math.ceil(100.0 * it / spMax / 5 - 1e-9).toInt() * 5 } ?: 0
+        if (pct <= ya) return ya
+        c.put("guardarSp", EditarConfig.guardarSp(c, pct).getJSONObject("guardarSp"))
+        return pct
+    }
+
     /**
      * Pociones de SP del bot de quien apoya: las de su mochila en la lista (antes quedaba vacía y no las tomaba aunque las
      * llevara), al 30 % de SP como mínimo. Null si ya está así, no apoya o no lleva.
@@ -763,7 +832,8 @@ object ConfigDeRol {
         val enMochila = mochila.filter { it in Pociones.SP }.distinct()
         val items = Pociones.ordenar((act + enMochila).distinct(), spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio).take(6)
         if (items.isEmpty()) return null
-        val u = maxOf(umbral, if (apoya(rol)) 40 else 30)
+        // Con «Guardar SP para los buffs», desde ese % (v1.380): por debajo no ataca con habilidades, y con menos no las tomaría nunca para seguir.
+        val u = maxOf(umbral, if (apoya(rol)) 40 else 30, EditarConfig.guardarSpDe(c))
         if (items == act && u == umbral) return null
         return EditarConfig.pociones(c, "pocoesSp", items, u)
     }
@@ -779,9 +849,11 @@ object ConfigDeRol {
         val pct = 100.0 * sp / max
         // Solo lo que sostiene a otros (o cura): un buff propio de quien pega (Concentrar del arquero) no vale frenar sus
         // ataques; con la pausa, el arquero de 67 de SP pasaba minutos sin Ráfaga de Flechas por guardar para Concentrar.
+        // Tampoco Primeros Auxilios, ni los buffs al grupo si el propio bot ya les guarda SP ([guardarSp]; v1.380).
         val lista = c.optJSONObject("suporte")?.optJSONArray("lista")
+        val delBot = EditarConfig.guardarSpDe(c) > 0
         val guardaPara = (0 until (lista?.length() ?: 0)).any { i -> lista!!.optJSONObject(i)?.let { o ->
-            o.optString("destino") != "eu" || o.optString("gatilho") in setOf("hp", "status", "morto") } == true } || c.optBoolean("curaComoAtaque")
+            esParaCurar(o) || (o.optString("destino") != "eu" && !delBot) } == true } || c.optBoolean("curaComoAtaque")
         val ataqueActivo = EditarConfig.modo(c) != "apenas-basico" || c.optBoolean("curaComoAtaque")
         if (!ataqueActivo) {
             // Una pausa de la reserva la levanta [aplicar] al reescribir el modo con el plan; sin plan (mapa fuera de los datos,
@@ -1049,7 +1121,7 @@ object ConfigDeRol {
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
         fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
-            "en el grupo" to EditarConfig.modoNoGrupoDe(c),
+            "guardar SP para los buffs" to EditarConfig.guardarSpDe(c), "en el grupo" to EditarConfig.modoNoGrupoDe(c),
             "pistolero" to c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
         return parte(c)
     }

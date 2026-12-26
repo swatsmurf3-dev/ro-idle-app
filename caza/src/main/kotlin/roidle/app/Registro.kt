@@ -248,11 +248,11 @@ object Registro {
         return r
     }
 
-    /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad); no se guarda. */
-    fun rendimientoCon(yo: roidle.nucleo.Luchador): roidle.nucleo.Rendimiento? {
+    /** Lo que rendiría en su mapa con estos números (v1.341: para probar una poción de velocidad) o con [spExtraHora] de sus pociones de SP (v1.380); no se guarda. */
+    fun rendimientoCon(yo: roidle.nucleo.Luchador, spExtraHora: Double = 0.0): roidle.nucleo.Rendimiento? {
         val mapa = mapaActual.ifBlank { return null }
         val evitar = config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
-        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax())
+        return roidle.nucleo.MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, pocion(), calibracion, null, habilidadesConfiguradas(), spMax(), spExtraHora = spExtraHora)
     }
 
     @Volatile private var cacheRend: Pair<List<Any?>, roidle.nucleo.Rendimiento?>? = null
@@ -614,6 +614,89 @@ object Registro {
         val tienda = tiendaDelMandado() ?: return false
         return (compraDeVelocidad(nombre, tienda, zeny, mochilaDe)?.second ?: 0) >= 2 * roidle.nucleo.PocionesDeVelocidad.POR_HORA
     }
+
+    /** La cuenta de SP de cada uno en su mapa (v1.380; por nombre en minúsculas; [roidle.nucleo.PocionesDeSp]). La pone [Caza]; quien apoya no tiene. */
+    val cuentasDeSp = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.PocionesDeSp.Cuenta>()
+    fun cuentaDeSp(nombre: String): roidle.nucleo.PocionesDeSp.Cuenta? = cuentasDeSp[nombre.trim().lowercase()]
+    /** Los que usan una habilidad que el motor no sabe simular: sin cuenta, su reserva de siempre. Quien no está ni aquí ni en [cuentasDeSp], todavía no se calculó. */
+    val sinCuentaDeSp: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Cuándo salió cada uno a comprar pociones de SP por última vez (v1.380): se compran las del tiempo que pasó. */
+    private val salioPorSp = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun desdeLasDeSp(nombre: String, ahora: Long = System.currentTimeMillis()): Long? = salioPorSp[nombre.trim().lowercase()]?.let { (ahora - it).coerceAtLeast(0L) }
+    fun anotarComproSp(nombre: String, ahora: Long = System.currentTimeMillis()) { nombre.trim().lowercase().takeIf { it.isNotEmpty() }?.let { salioPorSp[it] = ahora } }
+
+    /** Lo que hace falta de un personaje para sus pociones de SP: el acompañante [a] o, si es null, la principal. */
+    private class DeSp(val a: Acompanante?) {
+        val nombre: String = a?.nombre ?: nombrePersonaje
+        val apoya: Boolean = if (a != null) a.esApoyoPuro() || a.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+            else Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
+        val suConfig = if (a != null) a.config else config
+        val sp = if (a != null) a.parametro("SP") else parametro("SP")
+        val spMax = a?.spMax() ?: spMax()
+        val suMochila = a?.mochila ?: mochila
+        val peso = if (a != null) a.parametro("Peso") else parametro("Peso")
+        val pesoMax = if (a != null) a.parametro("Peso máximo") else parametro("Peso máximo")
+        private fun cuanto(o: roidle.nucleo.EnMochila) = cuantoVender(o, if (a != null) a.misiones else misiones)
+        private fun vende(o: roidle.nucleo.EnMochila) = a?.sePuedeVender(o) ?: sePuedeVender(o)
+        /** Su zeny y lo que vende en el mismo viaje. */
+        val dinero: Long by lazy { ((if (a != null) a.parametro("Zeny") else parametro("Zeny")) ?: 0L) + valorVendible(suMochila, { cuanto(it) }) { vende(it) } }
+        /** El peso que le queda para pociones al salir de la tienda, ya vendido lo que vende; null = no se sabe. */
+        val libre: Long? by lazy {
+            if (peso == null || pesoMax == null || pesoMax <= 0) null
+            else libreParaPociones(peso, pesoMax, 505) + pesoVendible(suMochila, { cuanto(it) }) { vende(it) }
+        }
+    }
+
+    /**
+     * Las pociones de SP que se lleva en su viaje a [tienda] el acompañante [a] (null = la principal). Quien apoya, las de siempre: lo mayor entre lo que
+     * pide su [estrategia] de ataque y su reserva para curar. Quien ataca (v1.380), las que dice la cuenta de su mapa ([roidle.nucleo.PocionesDeSp]);
+     * sin cuenta (usa una habilidad que el motor no sabe simular), una reserva si le faltan. [hp]: las de HP del mismo viaje, que llevan su lugar.
+     */
+    fun compraDeSp(a: Acompanante?, tienda: roidle.nucleo.Tienda, estrategia: roidle.nucleo.Estrategia?, hp: roidle.nucleo.CompraDePociones.Compra?,
+                   ahora: Long = System.currentTimeMillis()): roidle.nucleo.CompraDePociones.Compra? {
+        val x = DeSp(a)
+        val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
+        if (x.apoya) return listOfNotNull(roidle.nucleo.CompraDePociones.sp(tienda, estrategia, nombre, x.spMax),
+            roidle.nucleo.CompraDePociones.spApoyo(tienda, x.spMax, nombre)).maxByOrNull { it.cantidad }
+        val c = cuentaDeSp(x.nombre)
+            ?: return if (roidle.nucleo.CompraDePociones.faltaSp(x.suConfig, false, x.sp, x.spMax, x.suMochila)) roidle.nucleo.CompraDePociones.spReserva(tienda, x.spMax, nombre) else null
+        val e = c.compra ?: return null
+        val n = cuantasDeSp(x, e, tienda, hp, ahora)
+        if (n <= 0) return null
+        // Lo que se pide a la tienda es cuántas tener: las que ya lleva de esa y las nuevas.
+        val tiene = x.suMochila.filter { it.itemId == e.id }.sumOf { it.cantidad }
+        return roidle.nucleo.CompraDePociones.Compra(e.id, tiene + n, "${e.nombre}: para usar ${c.habilidad} con más monstruos " +
+            "(sin ellas, su SP le alcanza para el ${(c.alcanza * 100).toInt()} %); le convienen ${e.texto}")
+    }
+
+    private fun cuantasDeSp(x: DeSp, e: roidle.nucleo.PocionesDeSp.Eleccion, tienda: roidle.nucleo.Tienda, hp: roidle.nucleo.CompraDePociones.Compra?, ahora: Long): Int =
+        roidle.nucleo.PocionesDeSp.cuantasComprar(e, tienda.items[e.id], x.dinero, x.suMochila, datos.objeto(e.id)?.peso ?: 0, x.pesoMax,
+            roidle.nucleo.PocionesDeSp.pesoLibre(x.libre, hp, hp?.let { datos.objeto(it.id)?.peso } ?: 0), desdeLasDeSp(x.nombre, ahora))
+
+    /**
+     * ¿Le hacen falta pociones de SP al acompañante [a] (null = la principal) como para ir a la tienda por ellas (y antes que comprar equipo o refinar)?
+     * Quien apoya, con menos de 10 encima, como siempre. Quien ataca, solo si el viaje se paga ([roidle.nucleo.PocionesDeSp.valeElViaje], v1.380): antes iba
+     * cada 10 min con el SP al 30 % o menos, que gastando su habilidad con todos es lo normal.
+     */
+    fun necesitaSp(a: Acompanante?, ahora: Long = System.currentTimeMillis()): Boolean {
+        val x = DeSp(a)
+        if (x.suMochila.isEmpty()) return false
+        val desde = desdeLasDeSp(x.nombre, ahora)
+        val c = if (x.apoya) null else cuentaDeSp(x.nombre)
+        // Recién conectado, con la cuenta sin hacer, no se va por si acaso.
+        if (c == null) return (x.apoya || x.nombre.trim().lowercase() in sinCuentaDeSp) &&
+            roidle.nucleo.CompraDePociones.faltaSp(x.suConfig, x.apoya, x.sp, x.spMax, x.suMochila) &&
+            (x.apoya || desde == null || desde >= roidle.nucleo.PocionesDeSp.PAUSA_DEL_VIAJE_MS)
+        val tienda = tiendaDelMandado() ?: return false
+        return roidle.nucleo.PocionesDeSp.valeElViaje(c, x.sp, x.spMax, x.suMochila, desde) { c.compra?.let { cuantasDeSp(x, it, tienda, null, ahora) } ?: 0 }
+    }
+
+    /** ¿Le viene bien aprovechar el viaje de otro para las suyas (v1.380)? Le quedan pocas, se le pagan solas y hace rato que no compra. */
+    fun leVienenBienDeSp(a: Acompanante): Boolean {
+        val e = cuentaDeSp(a.nombre)?.compra ?: return false
+        return roidle.nucleo.PocionesDeSp.lleva(a.mochila, e.id) < roidle.nucleo.PocionesDeSp.POCAS && (desdeLasDeSp(a.nombre) ?: Long.MAX_VALUE) >= roidle.nucleo.PocionesDeSp.PAUSA_DEL_VIAJE_MS
+    }
+
     /** Los tuyos que el líder quiere en el grupo y no están, cada uno con por qué (lo pone la sesión del líder; v1.210). */
     @Volatile var faltanEnGrupo: List<String> = emptyList()
     /** Por qué el líder todavía no tiene grupo: con qué nombre lo pide y qué contestó el juego (lo pone la sesión del líder; v1.285). Vacío = tiene. */
@@ -1185,17 +1268,8 @@ object Registro {
         val hpPorHora = (r?.pocionesHora ?: 0.0) * curaActual
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
-        // Quien apoya (cura y buffs) gasta SP aunque no use habilidades de ataque.
-        val apoya = Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-        // De SP, lo mayor entre lo que pide su estrategia de ataque y la reserva (la de apoyo, o la de reanudar habilidades si le
-        // faltan): si la estrategia pedía 4 y la reserva manda a la tienda con menos de 10, iba cada 10 min sin comprar nada.
-        val spMinimo = if (apoya) roidle.nucleo.CompraDePociones.spApoyo(tienda, spMax(), nombre)
-            else if (roidle.nucleo.CompraDePociones.faltaSp(config,false,parametro("SP"),spMax(),mochila))
-                roidle.nucleo.CompraDePociones.spReserva(tienda,spMax(),nombre) else null
-        return listOfNotNull(
-            roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, yo?.curaPocionPct ?: 0, nombre),
-            listOfNotNull(roidle.nucleo.CompraDePociones.sp(tienda, r?.estrategia, nombre, spMax()), spMinimo).maxByOrNull { it.cantidad },
-        )
+        val hp = roidle.nucleo.CompraDePociones.hp(tienda, yo?.hpMax ?: (parametro("HP máximo")?.toInt() ?: 100), yo?.atributos?.vit ?: 1, hpPorHora, danoPorSeg, yo?.curaPocionPct ?: 0, nombre)
+        return listOfNotNull(hp, compraDeSp(null, tienda, r?.estrategia, hp))
     }
 
     /** La tienda de munición para [armaTipo]: la de la plaza de Prontera (al aire libre) si la vende ([roidle.nucleo.Municion.tienda]). */
@@ -1212,11 +1286,12 @@ object Registro {
     /** [volverA]: el mapa (con su canal, «mapa@c2») al que vuelve a cazar; null = el mapa actual. */
     fun planDeTienda(extra: Triple<roidle.nucleo.Tienda, Int, Int>? = null, gastoExtra: Long = 0, volverA: String? = null): roidle.nucleo.MandadoDeTienda? {
         val tienda = extra?.first ?: tiendaDelMandado() ?: return null
-        // Si el viaje es por SP (y de HP le quedan), primero las de SP: con poco lugar, las de HP se lo llevaban todo.
-        val apoya = Autopiloto.roles[nombrePersonaje]?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true
-        val spPrimero = pocionesQuedan().second >= 8 && roidle.nucleo.CompraDePociones.faltaSp(config, apoya, parametro("SP"), spMax(), mochila)
+        // Si el viaje es por SP (y de HP le quedan), primero las de SP: con poco lugar, las de HP se lo llevaban todo. Quien ataca, siempre (v1.380):
+        // las suyas ya van con su parte del zeny y del peso, y lo demás queda para las de HP.
+        val spPrimero = !DeSp(null).apoya || (pocionesQuedan().second >= 8 && necesitaSp(null))
         val compras = comprasDePociones(tienda).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
         compras.forEach { anotar("Tienda: compraré hasta ${it.cantidad} — ${it.razon}.") }
+        if (compras.any { it.id in roidle.nucleo.Pociones.SP }) anotarComproSp(nombrePersonaje)
         // El bot solo toma lo que tiene en su config: se agrega lo que se compra.
         var c = config
         compras.forEach { cp ->
@@ -1307,18 +1382,13 @@ object Registro {
         val nombre = { id: Int -> datos.objeto(id)?.nombre ?: "Objeto $id" }
         // El mismo daño por segundo en el plan y al elegir en la tienda (con 0 en la tienda compraba una más chica).
         val danoPorSeg = r?.peleas?.maxOfOrNull { it.danoRecibido / maxOf(0.1, it.segundos) } ?: 0.0
-        // De SP, lo mayor entre su estrategia y la reserva (ver [comprasDePociones]).
-        val spMinimo = if (acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()) roidle.nucleo.CompraDePociones.spApoyo(t, acomp.spMax(), nombre)
-            else if (roidle.nucleo.CompraDePociones.faltaSp(cfgA,false,acomp.parametro("SP"),acomp.spMax(),acomp.mochila))
-                roidle.nucleo.CompraDePociones.spReserva(t,acomp.spMax(),nombre) else null
-        // Si el viaje es por SP (y de HP le quedan), primero las de SP (con poco lugar, las de HP se lo llevaban todo).
-        val apoyaA = acomp.rol?.rol?.let { roidle.nucleo.ConfigDeRol.apoya(it) } == true || acomp.esApoyoPuro()
+        val hp = roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre)
+        val sp = compraDeSp(acomp, t, r?.estrategia, hp)
+        // Si el viaje es por SP (y de HP le quedan), primero las de SP (con poco lugar, las de HP se lo llevaban todo). Quien ataca, siempre (v1.380).
         val hpQuedan = acomp.mochila.filter { it.itemId in roidle.nucleo.Pociones.CURA }.sumOf { it.cantidad }
-        val spPrimero = hpQuedan >= 8 && roidle.nucleo.CompraDePociones.faltaSp(cfgA, apoyaA, acomp.parametro("SP"), acomp.spMax(), acomp.mochila)
-        val compras = listOfNotNull(
-            roidle.nucleo.CompraDePociones.hp(t, yo.hpMax, yo.atributos.vit, (r?.pocionesHora ?: 0.0) * cura, danoPorSeg, yo.curaPocionPct, nombre),
-            listOfNotNull(roidle.nucleo.CompraDePociones.sp(t, r?.estrategia, nombre, acomp.spMax()), spMinimo).maxByOrNull { it.cantidad },
-        ).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
+        val spPrimero = !DeSp(acomp).apoya || (hpQuedan >= 8 && necesitaSp(acomp))
+        val compras = listOfNotNull(hp, sp).sortedBy { if (spPrimero && it.id in roidle.nucleo.Pociones.SP) 0 else 1 }
+        if (sp != null) { anotar("[${acomp.quien()}] Tienda: comprará hasta ${sp.cantidad} — ${sp.razon}."); anotarComproSp(acomp.nombre) }
         var c = cfgA
         compras.forEach { cp ->
             val cual = if (cp.id in roidle.nucleo.Pociones.SP) "pocoesSp" else "pocoesHp"
@@ -1721,6 +1791,7 @@ object Registro {
         Caza.estadoGuardadosConfig().forEach { (n, t) -> appendLine("Config · $n: $t") }
         Caza.estadoMunicion().forEach { (n, t) -> appendLine("Munición · $n: $t") }
         Caza.estadoVelocidad().forEach { (n, t) -> appendLine("Velocidad · $n: $t") }
+        Caza.estadoSp().forEach { (n, t) -> appendLine("SP · $n: $t") }
         Caza.estadoDelBono().forEach { (n, t) -> appendLine("Bono de botín · $n: $t") }
         Caza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
         // Lo que se decidió con los agresivos ignorados (v1.271): a quién mata además el bot y de quién cuidarse.

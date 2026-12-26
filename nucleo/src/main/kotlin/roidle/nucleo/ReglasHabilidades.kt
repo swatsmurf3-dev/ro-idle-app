@@ -40,6 +40,21 @@ object ReglasHabilidades {
     /** Ataques del pistolero que gastan una moneda: sin «Cara o Cruz» encendido (nivel 4 o más) el bot no los puede usar. */
     val gastanMoneda = setOf(501, 502, 503, 507, 508)
 
+    /**
+     * Los ataques que en cada uso gastan algo más que SP (v1.380): zeny (Mammonita, 200 z al nivel 10; Embestida de Carreta Veloz, 100), el 20 % de
+     * su HP (Gran Cruz) o un objeto (Pilar de Fuego, Trampa Congelante, Estallido Venenoso, Bomba, Terror Ácido, lo que arroja y las piedras del
+     * Ninja y el Cuchillo Venenoso). Los que solo gastan SP van contra todos mientras tenga; estos, contra los que paga el SP que recupera solo,
+     * como siempre ([HabilidadesPorMonstruo.elegir]).
+     */
+    val gastanAlgoMas = setOf(42, 485, 254, 80, 121, 141, 229, 230, 523, 524, 535, 536, 539, 541, 542, 1004)
+
+    /**
+     * Apoyos para uno mismo que casi no gastan SP (v1.380): Primeros Auxilios (3) y Desintoxicación (10). No hace falta frenar los ataques por ellos
+     * ([ConfigDeRol.reservarSp]): con Primeros Auxilios, que lo trae cualquiera desde Principiante, el bot quedaba a golpes normales con el SP bajo
+     * el 20 % y hasta recuperar el 45 %.
+     */
+    val apoyoPropioBarato = setOf(142, 53)
+
     /** Lo que el servidor dice que solo sirve contra cierta clase de monstruo (`soContra`). */
     fun sirveContra(soloContra: String, m: MonstruoInfo): Boolean = when (soloContra) {
         "morto-vivo" -> m.elemento == 9
