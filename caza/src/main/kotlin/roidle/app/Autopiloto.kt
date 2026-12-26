@@ -397,6 +397,23 @@ object Autopiloto {
             .filter { Registro.esMapaDeCaza(it) == true && roidle.nucleo.AccesoDelGrupo.entran(it, minOf(acceso, niveles.min()), d, cat) })
     }
 
+    /** Lo último que se miró de [sirveParaLaExp]: el mapa con el grupo, cuándo y si sirve. */
+    @Volatile private var expAlSeguir: Triple<String, Long, Boolean>? = null
+
+    /**
+     * Con el grupo que lleva el otro teléfono (v1.385), si [mapa] (el que eligió) sirve para gastar los objetos de EXP de las de aquí: da al menos el 85 %
+     * de la EXP del mejor de su nivel. Es una cuenta larga: se hace al cambiar el mapa o el grupo, y cada media hora.
+     */
+    private fun sirveParaLaExp(mapa: String, grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>, acceso: Int, evitar: Set<Int>, ahora: Long): Boolean {
+        val clave = "$mapa|" + grupo.map { "${it.nombre}:${it.yo.nivel}" }.sorted().joinToString(",")
+        expAlSeguir?.takeIf { it.first == clave && ahora - it.second < 30 * 60_000L }?.let { return it.third }
+        val aqui = if (Registro.esMapaDeCaza(mapa) != true) null else roidle.nucleo.PlanDeFarmeo.expDelMejorMapa(listOf(mapa), grupo, Registro.datos, Registro.catalogo,
+            Preferencias.expRepartidaCache, Registro.calibracion, evitar)
+        val sirve = aqui != null && aqui >= 0.85 * (expDelMejorMapa(grupo, acceso, evitar) ?: aqui)
+        expAlSeguir = Triple(clave, ahora, sirve)
+        return sirve
+    }
+
     /** En grupo: el del juego con más de uno, o tus acompañantes cazando contigo (lo mismo que cuentan ellos). */
     private fun enGrupoConMas() = Registro.grupo?.let { it.enGrupo && it.miembros.size > 1 } == true
 
@@ -1452,7 +1469,9 @@ object Autopiloto {
         expPorZenyElegido = if (porExp) null else if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP
         // Donde se usan los objetos de EXP (v1.264): el mapa que eligió la EXP (no uno que solo se está probando). La sesión los usa al cazar ahí.
         porQueExp = quiereExp
-        mapaMasExp = dm?.takeIf { porExp && !it.explorar }?.mapa
+        mapaMasExp = if (ConOtroTelefono.leToca == roidle.nucleo.QueLeToca.SEGUIR)
+            mapa.takeIf { m -> porExp && m.isNotBlank() && miembrosGrupo != null && sirveParaLaExp(m, miembrosGrupo, acceso, evitar, ahoraRuta) }
+            else dm?.takeIf { porExp && !it.explorar }?.mapa
         val notaExp = (quiereExp?.let { " · por la EXP ($it)" } ?: (if (miembrosGrupo != null) expPorZenyGrupo else expPorZenyP)?.let { " · " + roidle.nucleo.PlanALargoPlazo.textoCorto(it) } ?: "") +
             // Con «Farmear por mi cuenta» (v1.375): quiénes cazan su zona en ese mapa.
             (dm?.let { separadosEn[it.mapa] }?.let { z -> " · cada uno en su zona: ${z.farmean.joinToString(", ")}" } ?: "")

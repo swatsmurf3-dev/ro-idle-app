@@ -433,8 +433,11 @@ object Registro {
             .any { (n, m) -> n.isNotBlank() && !n.equals(nombre, ignoreCase = true) && m == mapa }
     }
 
-    /** El grupo del autopiloto caza por un objetivo (el pase, las cartas, «Farmear el equipo» o una misión): el bot busca solo algunos monstruos. */
-    fun cazaPorObjetivo(): Boolean = paseObjetivo != null || piloto.activo
+    /**
+     * El grupo del autopiloto caza por un objetivo (el pase, las cartas, «Farmear el equipo» o una misión): el bot busca solo algunos monstruos. Mientras el
+     * grupo lo lleva el otro teléfono (v1.385), no: lo que tiene el piloto espera el turno de este.
+     */
+    fun cazaPorObjetivo(): Boolean = paseObjetivo != null || piloto.activo && !ConOtroTelefono.sigue
 
     /**
      * Lo mismo para [a] (v1.355): quien va con el grupo, el del grupo; quien juega por su cuenta o en otro de tus grupos, lo suyo o lo de quien

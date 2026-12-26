@@ -606,10 +606,10 @@ class PilotoDeMisiones {
     /**
      * Lo que toca ahora: lo primero de la cola que tiene algo que hacer (lo que solo espera más de [ESPERA_MAX] deja pasar al siguiente y
      * vuelve al final). Desde la v1.276, en dos partes: primero lo que no es relleno y, si eso solo espera (o no hay), lo de [relleno],
-     * salvo que ceda ([cedeA]).
+     * salvo que ceda ([cedeA]). [mapaDeOtro] (v1.385): el mapa lo elige el otro teléfono; que ahí no avance lo de relleno no dice nada.
      */
     fun decidir(lista: ListaDeMisiones, catalogo: Catalogo?, mapaActual: String?, historia: Historia? = null, escena: Escena? = null,
-                ahora: Long = System.currentTimeMillis()): PasoPiloto {
+                ahora: Long = System.currentTimeMillis(), mapaDeOtro: Boolean = false): PasoPiloto {
         if (pausado) return PasoPiloto.Esperar("En pausa.")
         val firme = decidirEntre(false, lista, catalogo, mapaActual, historia, escena, ahora)
         firmeEspera = firme?.second != false
@@ -619,7 +619,7 @@ class PilotoDeMisiones {
         if (cede == null) {
             rel = decidirEntre(true, lista, catalogo, mapaActual, historia, escena, ahora)
             // Sin avanzar nada en su mapa en [RELLENO_SIN_AVANCE_MS]: ese mapa se deja y sigue con lo demás de relleno.
-            if (rel != null && !rel.second && sinAvance(rel.first, lista, catalogo, mapaActual, ahora))
+            if (rel != null && !rel.second && sinAvance(rel.first, lista, catalogo, mapaActual.takeIf { !mapaDeOtro }, ahora))
                 rel = decidirEntre(true, lista, catalogo, mapaActual, historia, escena, ahora)
             rellenoEspera = rel?.second != false
             if (rel != null && !rel.second) { enRelleno = true; return rel.first }
