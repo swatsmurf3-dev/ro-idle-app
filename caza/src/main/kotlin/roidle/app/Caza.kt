@@ -896,6 +896,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Solo nombres de personaje: «1», «2»… son ranuras (el personaje que se elige por número), no nombres. Cada uno una vez.
         val mios = roidle.nucleo.ConfigDeGrupo.unirNombres(reales, listOf(liderExterno), g.otrosNombres, escritos, aManoNombres)
         val lider = liderExterno.ifBlank { g.lider.ifBlank { nombrePrincipal } }
+        // El personaje con que entró cada cuenta la última vez (v1.379): con su lugar en blanco o con un número, al arrancar no se sabía su nombre y
+        // el líder lo tomaba por ajeno. No se invita por estar aquí ([roidle.nucleo.ConfigDeGrupo.vistos]).
+        val vistos = Credenciales.lugaresGuardados(this).map { Credenciales.quienEs(this, Credenciales.cuenta(this, it)) }.filter { !it.porUsuario }.map { it.nombre.trim() }.toSet()
         fun nombres(l: Collection<Companero>) = l.map { it.a.nombre.trim() }.filter { it.isNotBlank() }.toSet()
         // Los grupos que lleva una de tus acompañantes (v1.292), por líder: ella y las que la siguen.
         val otrosGrupos = companeros.filter { it.a.lideraGrupo }.associateWith { l -> listOf(l) + seguidoras(l) }
@@ -914,7 +917,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val enOtros = otrosGrupos.values.flatMap { nombres(it) }.toSet() + enGruposAMano
         // El nombre del grupo que elegiste (v1.282): con él lo crea el líder y lo reconocen los demás.
         sesion?.configDeGrupo = roidle.nucleo.ConfigDeGrupo(g.activo, g.lider, mios, g.expRepartida, g.botinComun, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres, aparte = aparte,
-            nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
+            nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, vistos = vistos)
         // Los acompañantes solo actúan cuando ya se sabe quién es el líder. El que juega por su cuenta (v1.269), con su propia config: no sigue
         // ni invita, y sale del grupo si está con otro de tus personajes ([roidle.nucleo.ConfigDeGrupo.independiente]).
         companeros.forEach { c ->
@@ -931,7 +934,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     val fuera = mios.filter { m -> estos.none { it.equals(m, ignoreCase = true) } } + nombres(suyos.filter { it.atrasado })
                     roidle.nucleo.ConfigDeGrupo(suNombre.isNotBlank(), suNombre, mios, gr.expRepartida, gr.botinComun, diferenciaEntrada = g.diferenciaEntrada,
                         aMano = aManoNombres - suNombre, aparte = fuera.filter { !it.equals(suNombre, true) }.toSet(), nombre = gr.nombre,
-                        porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos))
+                        porSuCuenta = porSuCuenta, enOtroGrupo = delPrimero + (enOtros - estos), vistos = vistos)
                 }
                 // La que lleva su grupo la juegas a mano (v1.306): la siguen como a la principal en el navegador ([ConfigDeGrupo.liderExterno]: su
                 // coordinador las lleva a su mapa y canal, y no salen del grupo), con el nombre y las reglas de ese grupo. Antes jugaban solas y
@@ -948,7 +951,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     aparte = aparte, independiente = true, nombre = g.nombre, porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
                 else -> roidle.nucleo.ConfigDeGrupo((g.activo || ranurasExternas != null) && lider.isNotBlank(), lider, mios, g.expRepartida, g.botinComun,
                     liderExterno = ranurasExternas != null, diferenciaEntrada = g.diferenciaEntrada, aMano = aManoNombres - lider, aparte = aparte, nombre = g.nombre,
-                    porSuCuenta = porSuCuenta, enOtroGrupo = enOtros)
+                    porSuCuenta = porSuCuenta, enOtroGrupo = enOtros, vistos = vistos)
             }
         }
         // Sin saber aún quién es la principal (no se conectó en la app: a mano, el líder en el navegador), no es «del grupo de otro» (v1.278):

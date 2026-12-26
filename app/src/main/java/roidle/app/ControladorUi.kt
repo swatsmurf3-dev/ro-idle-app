@@ -975,16 +975,18 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * Cómo está en el juego el grupo que lleva la cuenta del lugar [lider] (v1.285 para el de antes; v1.292 cada uno): su estado y, en palabras,
-     * por qué todavía no está armado (con qué nombre lo pide y qué contestó el juego) o quién falta y por qué. Sin los que faltan porque lo
-     * elegiste (a mano, sola). Nada si la app no está conectada.
+     * por qué todavía no está armado (con qué nombre lo pide y qué contestó el juego), quién está y no es tuyo (v1.379) y quién falta y por qué. Sin
+     * los que faltan porque lo elegiste (a mano, sola). Nada si la app no está conectada.
      */
     private fun estadoDelGrupo(lider: Int): Pair<roidle.nucleo.EstadoDeGrupo?, String?> {
         if (!Registro.activo || liderDelNavegador() != null) return null to null
         val (e, sinArmar, faltan) = if (lider == 0) Triple(Registro.grupo, Registro.grupoSinArmar, Registro.faltanEnGrupo)
             else Acompanantes.de(lider - 1)?.takeIf { it.lideraGrupo }?.let { a -> Triple(a.grupo, a.porQueNoHaySuGrupo, a.faltanEnSuGrupo) } ?: return null to null
-        sinArmar.trim().takeIf { it.isNotBlank() }?.let { return e to it.replaceFirstChar { c -> c.uppercase() }.trimEnd('.') + "." }
+        val que = sinArmar.trim().takeIf { it.isNotBlank() }?.let { it.replaceFirstChar { c -> c.uppercase() }.trimEnd('.') + "." }
         val quienes = faltan.filterNot { roidle.nucleo.CoordinadorDeGrupo.faltaPorEleccion(it) }.takeIf { it.isNotEmpty() && e?.enGrupo == true }
-        return e to quienes?.let { "Falta " + it.joinToString("; ") + "." }
+            ?.let { "Falta " + it.joinToString("; ") + "." }
+        // Las dos cosas si pasan las dos (v1.379: con alguien en el grupo que no es tuyo no se decía quién falta).
+        return e to listOfNotNull(que, quienes).takeIf { it.isNotEmpty() }?.joinToString(" ")
     }
 
     /** Después de cambiar tus grupos: el servicio se acomoda (o reconecta, si cambió la cuenta que lleva el autopiloto) y la pantalla se repinta. */

@@ -1515,14 +1515,16 @@ class Sesion(
     /**
      * Para el diagnóstico y Cuentas y grupos (v1.285): si este personaje es el líder elegido y todavía no tiene grupo, por qué (con qué nombre lo
      * pide y qué contestó el juego, [CoordinadorDeGrupo.sinGrupo]); con grupo, si no se llama como lo pediste, qué pasa con el nombre (v1.301,
-     * [CoordinadorDeGrupo.nombrePendiente]); vacío si está todo bien; null si no es el líder.
+     * [CoordinadorDeGrupo.nombrePendiente]) y quiénes no son tuyos o si está en «Público» (v1.379, [CoordinadorDeGrupo.ajenos]); vacío si está
+     * todo bien; null si no es el líder.
      */
     fun porQueNoHayGrupo(): String? {
         if (!configDeGrupo.activo) return null
         val c = configEfectiva()
         if (!c.soyLider(miNombre)) return null
         grupo.config = c
-        return grupo.sinGrupo(ahora, miNombre, estadoGrupo) ?: grupo.nombrePendiente(ahora, miNombre, estadoGrupo).orEmpty()
+        return listOfNotNull(grupo.sinGrupo(ahora, miNombre, estadoGrupo) ?: grupo.nombrePendiente(ahora, miNombre, estadoGrupo),
+            grupo.ajenos(miNombre, estadoGrupo)).joinToString("; ")
     }
 
     /**
@@ -1746,16 +1748,23 @@ class Sesion(
             is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); CoordinadorDeGrupo.anotarInvitacion(a.nombre, System.currentTimeMillis()); enviar(GrupoPaquetes.invitar(a.nombre)) }
             is CoordinadorDeGrupo.Accion.ReglaDiferencia -> { linea("Grupo: solicito diferencia de entrada de ${a.niveles} niveles; pendiente de confirmación del juego."); enviar(GrupoPaquetes.reglaDiferencia(a.niveles)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.ReglaExp -> { linea("Grupo: EXP " + (if (a.repartir) "en partes iguales." else "para quien mata.")); enviar(GrupoPaquetes.reglaExp(a.repartir)) }
-            is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); así vuelve la EXP repartida."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
+            is CoordinadorDeGrupo.Accion.Expulsar -> { linea("Grupo: saco a ${a.nombre} del grupo (${a.porque}); ${a.paraQue}."); enviar(GrupoPaquetes.expulsar(a.cuenta, a.nombre)); enviar(GrupoPaquetes.pedirEstado()) }
             is CoordinadorDeGrupo.Accion.AvisoNivel -> linea("Grupo: ${a.texto}")
             is CoordinadorDeGrupo.Accion.SalirDelGrupo -> {
                 linea("Grupo: salgo del grupo (${a.porque})" + (if (a.alDelLider) " para entrar al de tu líder." else "."))
                 enviar(GrupoPaquetes.salir()); enviar(GrupoPaquetes.pedirEstado())
             }
             is CoordinadorDeGrupo.Accion.PonerContrasena -> {
-                linea("Grupo: le pongo contraseña al grupo para que tus personajes entren directo (sin depender de la invitación).")
+                linea(if (a.porPublico) "Grupo: está en «Público» y así entra cualquiera por el Buscador de Grupos: lo paso a «Privado», con contraseña. Tus personajes entran igual."
+                    else "Grupo: le pongo contraseña al grupo para que tus personajes entren directo (sin depender de la invitación).")
                 grupo.contrasenaPuesta(a.senha)
                 enviar(GrupoPaquetes.contrasena(a.senha)); enviar(GrupoPaquetes.listarGrupos())
+                if (a.porPublico) enviar(GrupoPaquetes.pedirEstado())
+            }
+            // El juego lo sigue mostrando en «Público» (v1.379): fuera del Buscador de Grupos, solo entra quien invita el líder.
+            CoordinadorDeGrupo.Accion.CerrarGrupo -> {
+                linea("Grupo: el juego lo sigue mostrando en «Público»; lo paso a «Cerrado»: solo entra quien invita su líder.")
+                enviar(GrupoPaquetes.cerrar()); enviar(GrupoPaquetes.pedirEstado())
             }
             CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
             is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
@@ -2825,6 +2834,9 @@ class Sesion(
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")
                 if (e.diferenciaEntrada != null && e.diferenciaEntrada != antes?.diferenciaEntrada) linea("Grupo: el juego confirma diferencia de entrada de ${e.diferenciaEntrada} niveles.")
+                // Quién puede entrar solo (v1.379): lo cambia el líder; lo dice su sesión.
+                if (e.enGrupo && e.soyLider && e.visibilidad.isNotEmpty() && e.visibilidad != antes?.visibilidad)
+                    linea("Grupo: el juego confirma que está en «${VisibilidadDelGrupo.texto(e.visibilidad)}»: ${VisibilidadDelGrupo.quienEntra(e.visibilidad)}.")
                 if (e.enGrupo) avisoEntradaGrupo = ""
                 alEvento(Evento.Grupo(e, avisoEntradaGrupo))
             }
@@ -2913,7 +2925,9 @@ class Sesion(
                         linea(avisoEntradaGrupo)
                         estadoGrupo?.takeUnless { it.enGrupo }?.let { alEvento(Evento.Grupo(it, avisoEntradaGrupo)) }
                     }
-                linea("Grupo (juego): " + (texto ?: t.take(160)))
+                // Quién puede entrar al grupo (v1.379): si lo aceptó, lo dice el estado que se pide aquí abajo; si no, por qué.
+                val aceptoLaVisibilidad = o?.optString("acao").let { it == "privacidade" || it == "fechar-anuncio" } && o?.optBoolean("ok", true) == true && texto == null
+                if (!aceptoLaVisibilidad) linea("Grupo (juego): " + (texto ?: t.take(160)))
                 enviar(GrupoPaquetes.pedirEstado())
             }
             GrupoPaquetes.ZC_RAGIDLE_CHAMADA -> {

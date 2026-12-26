@@ -16019,3 +16019,35 @@ menos EXP, sino que puede subir o bajar según el grupo, con las dos cuentas deb
   en la tienda y cuando todavía faltan los números de alguien.
 - Al día, por la regla nueva: `ComoCazaElGrupoV375Test` (núcleo y caza: donde no aguantan también se separan, y quien muere tres veces sigue en su zona mientras el autopiloto toma el mapa por
   peligroso), `RecogidaDirigidaV371Test`, `PlanDeFarmeoTest` y `CazaPorSuCuentaV274Test` (núcleo), `RecogidaYZonasV371Test` (caza) y `AppRealTest` (app).
+
+## El grupo de tus cuentas no queda en «Público» (v1.379, 26-dic-2026)
+
+Angel (26-dic), con su informe de la versión 1.322: «Revisa este y busca porque entraron 2 ajenos al grupo».
+
+### Qué pasaba
+
+- El juego deja elegir quién entra solo a un grupo (Grupo › Ajustes, «Visibilidad en el Buscador de Grupos»): **«Público»**, cualquiera; **«Privado»**, quien tenga la contraseña;
+  **«Cerrado»**, solo quien invita su líder.
+- La app crea el grupo en «Privado». Pero uno creado a mano en el juego nace en «Público» (viene marcado), y también el que la app crea en su segundo intento, con el paquete clásico, que no
+  lleva contraseña. **La app no leía cómo estaba**: solo le ponía contraseña si faltaba uno de los tuyos. Con los cuatro adentro, se quedaba abierto.
+- En su informe, la app no invitó a ninguno de los dos y no miró cómo estaba el grupo. Que estuviera en «Público» se deduce (es la única forma de entrar sin invitación ni contraseña): el
+  informe no lo decía. Desde esta versión lo dice.
+- Dos de más se reparten la EXP en partes iguales y entran en los turnos de la «Bolsa común».
+
+### Ahora
+
+- **Un grupo en «Público» pasa a «Privado» enseguida**, con contraseña (`CoordinadorDeGrupo.cerrarElPublico`). Tus cuentas entran igual: la app se la da. Si el juego lo sigue mostrando en
+  «Público», insiste a los 30 s, al minuto… hasta cada 10 min, y a la tercera lo pone en «Cerrado». El que ya está «Privado» o «Cerrado» no se toca, y yendo a la Torre sin Fin o adentro espera
+  (el grupo no puede cambiar).
+- **Sale quien entró solo** mientras estuvo en «Público» y no es ninguno de tus personajes: ni de los que conecta la app, ni de los que juegas a mano, ni de otro de tus grupos, ni de una cuenta
+  guardada que todavía no se conectó (`ConfigDeGrupo.vistos`, con el personaje que guardó la v1.377). El juego no deja volver solo a quien sacó el líder.
+- **A quien invites tú con el grupo ya cerrado no se le toca.** Si invitaste a alguien con el grupo en «Público», la app no puede saberlo y también sale: invítalo otra vez.
+- Lo dice el registro («está en «Público» y así entra cualquiera por el Buscador de Grupos: lo paso a «Privado», con contraseña»; «saco a Bruma del grupo (no es tuyo: entró por el Buscador
+  de Grupos…)»; «el juego confirma que está en «Privado»»), el informe (la línea del grupo lleva cómo está y quién puede entrar, y si hay alguien que no es tuyo, quién) y Cuentas y grupos (el
+  estado de cada grupo, y al editarlo, cómo va en el Buscador de Grupos).
+
+### Pruebas
+
+`GrupoPublicoV379Test` (núcleo, 6): lo que manda el juego; se cierra aunque no falte ninguno de los tuyos, y a la tercera, «Cerrado»; el que ya está cerrado no se toca; salen los que entraron
+solos y se queda quien invitas después; ninguno de tus personajes cuenta como ajeno; y la sesión del líder con el servidor de mentira: lo que manda y lo que dice. En la caza (2): la cuenta
+tuya que todavía no se conectó (con su lugar en blanco o con un número) se sabe tuya sin invitarla por eso, y lo que dice el informe.

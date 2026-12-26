@@ -556,6 +556,9 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
                 Separador()
                 FilaInterruptor("Botín en bolsa común", botin) { botin = it }
             }
+            // Quién puede entrar solo (v1.379; Angel: «busca porque entraron 2 ajenos al grupo»).
+            Texto("En el Buscador de Grupos del juego va en «Privado», con contraseña: entran tus cuentas y a quien invite su líder. Si queda en «Público», " +
+                "la app lo cierra y saca a quien haya entrado solo.", letra(12f, 500, c.tinta3, alto = 1.4f))
         }
         BotonPrincipal(if (nuevo) "Crear grupo" else "Guardar", Modifier.fillMaxWidth().semantics { contentDescription = if (nuevo) "Crear el grupo" else "Guardar el grupo" },
             alto = 50f, tam = 15f) { guardar() }

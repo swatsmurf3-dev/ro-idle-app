@@ -55,6 +55,8 @@ object GrupoPaquetes {
     fun irAlLider(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "teleportar"))
     /** Ponerle contraseña al grupo (privado), como el candado de la ventana de grupos del juego. */
     fun contrasena(senha: String): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "privacidade").put("privado", true).put("senha", senha))
+    /** «Cerrado» (v1.379): el grupo sale del Buscador de Grupos y solo entra quien invita su líder por el nombre. */
+    fun cerrar(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "fechar-anuncio"))
     /** Pedir la lista de grupos (trae «meu.grupoId»). */
     fun listarGrupos(): ByteArray = json(CZ_RAGIDLE_LFG_ACAO, JSONObject().put("acao", "listar"))
     /** Entrar a un grupo con su número y su contraseña, como «Entrar» en la ventana de grupos (sin contraseña si es público). */
@@ -349,6 +351,31 @@ object RespuestaAlCrear {
     fun porElNombre(motivo: String): Boolean = !porEstarEnGrupo(motivo) && POR_EL_NOMBRE.containsMatchIn(motivo)
 }
 
+/**
+ * «Visibilidad en el Buscador de Grupos» (Grupo › Ajustes del juego, `grupo.visibilidade`; v1.379). El juego lo explica así: «Público: cualquiera
+ * entra por el Buscador de Grupos», «Privado», quien tenga la contraseña, y «Cerrado: el grupo sale del Buscador de Grupos, y solo entra quien
+ * invites por nombre. Cambiar no deshace el grupo. Solo el líder puede cambiarlo».
+ */
+object VisibilidadDelGrupo {
+    const val PUBLICO = "publico"
+    const val PRIVADO = "privado"
+    const val CERRADO = "fechado"
+
+    /** Lo que mandó el juego, si es una de las tres; si no, vacío (no lo dijo). */
+    fun leer(t: String): String = t.trim().lowercase().takeIf { it == PUBLICO || it == PRIVADO || it == CERRADO }.orEmpty()
+
+    /** Como lo dice el juego en español; vacío si no lo dijo. */
+    fun texto(visibilidad: String): String = when (visibilidad) { PUBLICO -> "Público"; PRIVADO -> "Privado"; CERRADO -> "Cerrado"; else -> "" }
+
+    /** Quién puede entrar solo con cada una. */
+    fun quienEntra(visibilidad: String): String = when (visibilidad) {
+        PUBLICO -> "entra cualquiera por el Buscador de Grupos"
+        PRIVADO -> "entra quien tenga la contraseña o quien invite su líder"
+        CERRADO -> "solo entra quien invite su líder"
+        else -> ""
+    }
+}
+
 /** El lugar de un personaje es mapa + canal: el juego escribe el canal en el mapa («@c2») o en un campo aparte. */
 object Lugar {
     fun base(mapa: String) = mapa.removeSuffix(".gat").substringBefore('@').lowercase()
@@ -370,6 +397,8 @@ data class EstadoDeGrupo(
     val aceptaInvitaciones: Boolean? = null,
     /** Cómo se llama el grupo (`grupo.nome`, el título de la ventana Grupo del juego; v1.282). Vacío = el juego no lo dijo. */
     val nombre: String = "",
+    /** Quién puede entrar solo al grupo ([VisibilidadDelGrupo], `grupo.visibilidade`; v1.379). Vacío = el juego no lo dijo. */
+    val visibilidad: String = "",
 ) {
     val lider: MiembroDeGrupo? get() = miembros.firstOrNull { it.lider }
     /** Diferencia de nivel entre el más alto y el más bajo (0 si el juego no dio niveles). */
@@ -404,7 +433,8 @@ data class EstadoDeGrupo(
                 chama, o.optString("recado").takeIf { it != "null" } ?: "", probs,
                 rateio?.takeIf { it.has("elegiveis") }?.optInt("elegiveis"), tabla, diferencia,
                 eu?.takeIf { it.has("aceitaConvites") && !it.isNull("aceitaConvites") }?.optBoolean("aceitaConvites"),
-                g?.takeIf { it.has("nome") && !it.isNull("nome") }?.optString("nome")?.trim().orEmpty())
+                g?.takeIf { it.has("nome") && !it.isNull("nome") }?.optString("nome")?.trim().orEmpty(),
+                VisibilidadDelGrupo.leer(g?.optString("visibilidade").orEmpty()))
         } catch (e: Exception) { null }
     }
 }
@@ -485,7 +515,15 @@ data class ConfigDeGrupo(
      * faltan, y la invitación o la llamada de un grupo de ellos no se acepta (cada uno va con su líder).
      */
     val enOtroGrupo: Set<String> = emptySet(),
+    /**
+     * El personaje con que entró cada cuenta guardada la última vez (v1.379): es tuyo aunque su lugar esté en blanco o con un número y todavía no se
+     * haya conectado. No se invita por estar aquí: solo sirve para no tomarlo por ajeno ([CoordinadorDeGrupo.ajenos]).
+     */
+    val vistos: Set<String> = emptySet(),
 ) {
+    /** ¿Es uno de tus personajes, juegue como juegue? (v1.379: con el grupo, a mano, en otro de tus grupos o de una cuenta sin conectar.) */
+    fun esConocido(nombre: String) = nombre.isNotBlank() && (esMio(nombre) || esAMano(nombre) || estaEnOtroGrupo(nombre) || esAparte(nombre) ||
+        nombre.trim().equals(lider.trim(), ignoreCase = true) || vistos.any { it.trim().equals(nombre.trim(), ignoreCase = true) })
     fun esMio(nombre: String) = nombre.isNotBlank() && misPersonajes.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun estaEnOtroGrupo(nombre: String) = nombre.isNotBlank() && enOtroGrupo.any { it.equals(nombre.trim(), ignoreCase = true) }
     fun juegaPorSuCuenta(nombre: String) = nombre.isNotBlank() && porSuCuenta.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -551,15 +589,21 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         /** El teletransporte al líder falla: viajar a su mapa y canal directamente. */
         data class ViajarAlLider(val lugar: String) : Accion()
         data class Aviso(val texto: String) : Accion()
-        data class Expulsar(val cuenta: Long, val nombre: String, val porque: String) : Accion()
+        /** Sacar a quien no es tuyo; [paraQue], lo que se gana (para el registro). */
+        data class Expulsar(val cuenta: Long, val nombre: String, val porque: String, val paraQue: String = "así vuelve la EXP repartida") : Accion()
         data class AvisoNivel(val texto: String) : Accion()
         /**
          * Estoy en un grupo donde no está tu líder (p. ej. el de un líder anterior): salir para entrar al suyo. [alDelLider] = false: no es
          * para entrar al de tu líder (caza aparte por el nivel, crea el suyo o juega por su cuenta; v1.269).
          */
         data class SalirDelGrupo(val porque: String, val alDelLider: Boolean = true) : Accion()
-        /** El líder le pone contraseña a su grupo para que los tuyos entren directo (sin depender de la invitación). */
-        data class PonerContrasena(val senha: String) : Accion()
+        /**
+         * El líder le pone contraseña a su grupo para que los tuyos entren directo (sin depender de la invitación). [porPublico] (v1.379): porque
+         * está en «Público» y así entra cualquiera.
+         */
+        data class PonerContrasena(val senha: String, val porPublico: Boolean = false) : Accion()
+        /** «Cerrado» (v1.379): el juego no lo dejó en «Privado» y sigue en «Público». */
+        object CerrarGrupo : Accion()
         object PedirListaDeGrupos : Accion()
         /** Entrar directo al grupo de tu líder (su número y su contraseña, que dejó en la app). */
         data class EntrarAlGrupo(val grupoId: Long, val senha: String, val lider: String) : Accion()
@@ -682,6 +726,63 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
     fun entradaLograda() { entradasFallidas = 0; reintentarEntradaDesde = 0L }
     private var faltanDesde = 0L
     private var diferenciaSolicitada: Int? = null
+
+    /** Una contraseña nueva para el grupo (v1.379: con el azar criptográfico, como la de crearlo). */
+    private fun contrasenaNueva() = (100000..999999).random(AzarSeguro.random).toString()
+
+    /**
+     * El grupo en «Público» (v1.379): cuántas veces seguidas se pidió cerrarlo y cuándo, si el último estado lo mostraba así, y los que no son
+     * tuyos y estaban adentro mientras lo estuvo (entraron solos por el Buscador de Grupos), por cuenta.
+     */
+    private var vecesCerrado = 0
+    private var ultimoCierre = Long.MIN_VALUE / 2
+    private var estabaPublico = false
+    private val entraronSolos = HashSet<Long>()
+
+    /** ¿No es ninguno de tus personajes? (El líder del grupo no cuenta: si no es tuyo, se sale de su grupo.) */
+    private fun noEsTuyo(m: MiembroDeGrupo) = !m.yo && !m.lider && m.nombre.isNotBlank() && !config.esConocido(m.nombre)
+
+    /**
+     * El grupo de tus cuentas no queda en «Público» (v1.379; Angel: «busca porque entraron 2 ajenos al grupo»). La app lo crea «Privado», con
+     * contraseña, pero uno creado a mano en el juego («Público» viene marcado) o con el paquete clásico queda en «Público», y ahí entra
+     * cualquiera de tu nivel por el Buscador de Grupos, sin invitación. Antes no se miraba: solo se le ponía contraseña si faltaba uno de los tuyos.
+     *
+     * Con contraseña (los tuyos entran con ella); si el juego lo sigue mostrando «Público», a la tercera, «Cerrado». La primera vez enseguida
+     * y las siguientes a los 30 s, 1 min… hasta 10 min. El que ya está «Privado» o «Cerrado» no se toca. Y anota quiénes no son tuyos y entraron
+     * mientras tanto (también los del primer estado ya cerrado: entraron justo antes): salen ([tic]). A quien invites tú con el grupo cerrado, no.
+     */
+    private fun cerrarElPublico(ahora: Long, estado: EstadoDeGrupo): Accion? {
+        val dice = estado.visibilidad
+        val publico = dice == VisibilidadDelGrupo.PUBLICO
+        if (publico || (estabaPublico && dice.isNotEmpty())) estado.miembros.filter { noEsTuyo(it) && it.cuenta > 0 }.forEach { entraronSolos += it.cuenta }
+        entraronSolos.retainAll(estado.miembros.map { it.cuenta }.toSet())
+        if (dice.isEmpty()) return null
+        estabaPublico = publico
+        if (!publico) { vecesCerrado = 0; return null }
+        val espera = if (vecesCerrado == 0) 0L else minOf(30_000L shl (vecesCerrado - 1).coerceAtMost(5), 600_000L)
+        if (ahora - ultimoCierre < espera) return null
+        vecesCerrado++; ultimoCierre = ahora; ultimaContrasena = ahora
+        return if (vecesCerrado % 3 == 0) Accion.CerrarGrupo else Accion.PonerContrasena(senhaPropia ?: contrasenaNueva(), porPublico = true)
+    }
+
+    /**
+     * Para el diagnóstico y Cuentas y grupos (v1.379): quiénes del grupo que lleva este personaje no son tuyos y qué pasa con ellos, y si está en
+     * «Público». Null si está todo bien, si no es el líder o si no tiene grupo.
+     */
+    fun ajenos(miNombre: String, estado: EstadoDeGrupo?): String? {
+        val c = config
+        if (!c.activo || miNombre.isBlank() || !c.soyLider(miNombre) || estado?.enGrupo != true || !estado.soyLider) return null
+        val suyos = estado.miembros.filter { noEsTuyo(it) }
+        val publico = estado.visibilidad == VisibilidadDelGrupo.PUBLICO
+        if (suyos.isEmpty()) return if (publico) "está en «Público» y así entra cualquiera por el Buscador de Grupos: lo paso a «Privado», con contraseña" else null
+        val quienes = suyos.map { it.nombre }.let { l -> if (l.size == 1) l[0] else l.dropLast(1).joinToString(", ") + " y " + l.last() }
+        val salen = suyos.all { it.cuenta in entraronSolos }
+        return "hay ${suyos.size} que no ${if (suyos.size == 1) "es tuyo" else "son tuyos"} ($quienes)" + when {
+            salen -> ": ${if (suyos.size == 1) "entró" else "entraron"} por el Buscador de Grupos con el grupo en «Público»; ${if (suyos.size == 1) "lo saco" else "los saco"}" +
+                if (publico) " y paso el grupo a «Privado», con contraseña" else ""
+            else -> VisibilidadDelGrupo.texto(estado.visibilidad).takeIf { it.isNotEmpty() }?.let { "; el grupo está en «$it»: ${VisibilidadDelGrupo.quienEntra(estado.visibilidad)}" }.orEmpty()
+        }
+    }
 
     /** El grupo de tu líder en el navegador según la última lista de grupos del juego, y cuándo se vio. */
     var grupoDelLider: GrupoDeLaLista? = null
@@ -1030,6 +1131,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
             }
             // Se llama distinto del nombre que elegiste (v1.282): rehacerlo con ese nombre.
             rehacerPorElNombre(ahora, estado, ocupado || trabado, miNombre)?.let { out += it; return out }
+            // En «Público» entra cualquiera (v1.379): se le pone contraseña. Yendo a la Torre sin Fin o adentro, no (el grupo no puede cambiar).
+            if (estado.soyLider && !trabado) cerrarElPublico(ahora, estado)?.let { out += it }
             // Una solicitud por cambio: no insistir si el servidor rechaza o no confirma el rango.
             val rango = c.diferenciaEntrada
             if (estado.soyLider && rango != diferenciaSolicitada) {
@@ -1050,8 +1153,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 // y antes el líder lo sacaba del grupo ahí mismo si no figuraba entre los tuyos.
                 estado.miembros.filter { !it.yo && !it.lider && !c.esMio(it.nombre) && !c.esAMano(it.nombre) && it.cuenta > 0 }.forEach { m ->
                     val fueraDeRango = m.nivel > 0 && niveles.isNotEmpty() && (niveles.any { kotlin.math.abs(it - m.nivel) > DIFERENCIA_MAX })
-                    val porque = when { !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
-                    if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) { ultimaExpulsion[m.cuenta] = ahora; out += Accion.Expulsar(m.cuenta, m.nombre, porque) }
+                    // El que entró solo con el grupo en «Público» (v1.379): sale, aunque esté conectado y en rango.
+                    val entroSolo = m.cuenta in entraronSolos
+                    val porque = when { entroSolo -> "no es tuyo: entró por el Buscador de Grupos con el grupo en «Público»"
+                        !m.online -> "ya no está en la app y sigue en el grupo desconectado"; fueraDeRango && c.expRepartida -> "está a más de $DIFERENCIA_MAX niveles"; else -> null }
+                    if (porque != null && ahora - (ultimaExpulsion[m.cuenta] ?: 0L) >= 30_000) {
+                        ultimaExpulsion[m.cuenta] = ahora
+                        out += if (entroSolo) Accion.Expulsar(m.cuenta, m.nombre, porque, "así la EXP y el botín quedan entre los tuyos") else Accion.Expulsar(m.cuenta, m.nombre, porque)
+                    }
                 }
                 // Entre los tuyos (al que no es tuyo ya se le saca arriba; el que caza aparte ya está saliendo).
                 val mios = estado.miembros.filter { (it.yo || c.esMio(it.nombre)) && it.nivel > 0 && !c.esAparte(it.nombre) }
@@ -1088,7 +1197,7 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 if (!publicada && ahora - faltanDesde >= 20_000) {
                     if (senhaPropia == null && ahora - ultimaContrasena >= 300_000) {
                         ultimaContrasena = ahora
-                        out += Accion.PonerContrasena((100000..999999).random().toString())
+                        out += Accion.PonerContrasena(contrasenaNueva())
                     } else if (senhaPropia != null && ahora - ultimaLista >= 30_000) {
                         ultimaLista = ahora; out += Accion.PedirListaDeGrupos
                     }

@@ -943,6 +943,9 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     contra 572 k y 1.136 juntos ahí mismo.
 
   Detalle en `ESPECIFICACION.md`, sección v1.378.
+- ✓ v1.379 · **El grupo de tus cuentas no queda en «Público»** (Angel, 26-dic, con su informe: «busca porque entraron 2 ajenos al grupo»): la app no miraba quién puede entrar solo por el
+  Buscador de Grupos. Ahora lo pasa a «Privado», con contraseña (y si el juego insiste, a «Cerrado»), y saca a quien entró solo; a quien invites tú con el grupo cerrado, no. El informe y
+  Cuentas y grupos dicen cómo está. Detalle en `ESPECIFICACION.md`, sección v1.379.
 
 ---
 

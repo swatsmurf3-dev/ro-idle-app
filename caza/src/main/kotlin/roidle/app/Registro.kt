@@ -1748,7 +1748,9 @@ object Registro {
         if (motivoDeParada.isNotEmpty()) appendLine("Detenida: $motivoDeParada")
         grupo?.takeIf { it.enGrupo }?.let { g ->
             val n = g.elegibles
-            appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" })
+            appendLine("Grupo: ${g.miembros.size} miembros · elegibles ${n ?: "?"} · bono ${n?.let { g.bonoPorElegibles[it] }?.let { "+$it%" } ?: "no informado"} · EXP " + when (g.exp) { 0 -> "para quien mata"; 1 -> "repartida"; else -> "no informada" } +
+                // Quién puede entrar solo (v1.379): en «Público», cualquiera.
+                roidle.nucleo.VisibilidadDelGrupo.texto(g.visibilidad).let { if (it.isEmpty()) "" else " · «$it»: ${roidle.nucleo.VisibilidadDelGrupo.quienEntra(g.visibilidad)}" })
         }
         // Lo que le toca a cada uno cazando juntos (v1.266): lo que muestra la pantalla hasta que hay 10 min de lo ganado de verdad.
         Autopiloto.grupoAqui?.let { gr ->
