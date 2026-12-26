@@ -1918,8 +1918,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Preferencias.guardarPorSuCuenta(act, si)
         Caza.aplicarComoCazanYa()
         refrescarYa()
-        return if (si) "Farmear por mi cuenta, en todo lo que caza el grupo: en el mismo mapa, el que aguanta solo caza su zona. Matan más y caen más " +
-            "objetos, pero dan menos EXP. Quien lleva el grupo no se separa y el que solo apoya va con él; donde nadie aguanta solo, van juntos."
+        return if (si) "Farmear por mi cuenta, en todo lo que caza el grupo: en el mismo mapa, cada uno caza su zona, siempre. Matan más y caen más " +
+            "objetos; la EXP puede subir o bajar. Quien lleva el grupo no se separa y el que solo apoya va con él."
             else "En grupo: van todos juntos, con quien lleva el grupo, en todo lo que cazan."
     }
 

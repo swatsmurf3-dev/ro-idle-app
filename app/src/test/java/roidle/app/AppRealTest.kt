@@ -936,7 +936,7 @@ class AppRealTest {
             }
             // Tocar la que ya está puesta no hace nada; la otra se guarda y se ve.
             assertEquals("El grupo ya caza en grupo.", ctl.comoCazaElGrupo(0))
-            ctl.comoCazaElGrupo(1)!!.let { assertTrue(it, it.startsWith("Farmear por mi cuenta, en todo lo que caza el grupo: ") && "dan menos EXP" in it) }
+            ctl.comoCazaElGrupo(1)!!.let { assertTrue(it, it.startsWith("Farmear por mi cuenta, en todo lo que caza el grupo: ") && "cada uno caza su zona, siempre" in it) }
             assertTrue(Preferencias.porSuCuenta(act) && Preferencias.porSuCuentaCache)
             assertTrue(ctl.vista.botApp.comoCaza!!.porSuCuenta)
             assertEquals("El grupo ya caza con «Farmear por mi cuenta».", ctl.comoCazaElGrupo(1))

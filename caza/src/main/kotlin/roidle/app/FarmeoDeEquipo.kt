@@ -128,23 +128,6 @@ object FarmeoDeEquipo {
      */
     @Volatile var comoCazan = ""
 
-    /**
-     * Los que murieron dos veces en una hora cazando su zona de un mapa (v1.375), hasta cuándo ahí van con el grupo: «nombre|mapa». Lo que
-     * aguanta cada uno solo lo dice el motor; si el juego dice otra cosa, vale el juego.
-     */
-    private val sinZona = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    /** Lo que dura eso, como los demás mapas que la app deja por las muertes. */
-    const val SIN_ZONA_MS = 6 * 60 * 60_000L
-
-    /** [nombre] murió dos veces cazando su zona de [mapa]: ahí va con el grupo [SIN_ZONA_MS]. */
-    fun dejarSuZona(nombre: String, mapa: String, ahora: Long = System.currentTimeMillis()) { sinZona[clave(nombre) + "|" + mapa] = ahora + SIN_ZONA_MS }
-
-    /** Los que ahora no cazan su zona en [mapa] ([dejarSuZona]), en minúsculas. */
-    fun sinZonaEn(mapa: String, ahora: Long = System.currentTimeMillis()): Set<String> {
-        sinZona.values.removeAll { it <= ahora }
-        return sinZona.keys.filter { it.endsWith("|$mapa") }.map { it.substringBeforeLast('|') }.toSet()
-    }
-
     /** La última vez que se vio a cada uno cazando su zona ([seValoraSolo]). */
     private val enSuZonaVisto = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Hasta cuánto después de dejar su zona se lo sigue valorando como a quien caza solo. */
@@ -164,8 +147,8 @@ object FarmeoDeEquipo {
         return Preferencias.porSuCuentaCache && ahora - visto < PAPEL_SOLO_MS
     }
 
-    /** Sin lo aprendido de quién caza su zona y de las muertes ahí (al empezar a cazar; las pruebas). */
-    fun olvidarZonas() { sinZona.clear(); enSuZonaVisto.clear() }
+    /** Sin lo que se vio de quién caza su zona (al empezar a cazar; las pruebas). */
+    fun olvidarZonas() = enSuZonaVisto.clear()
 
     /** Caza su zona por la misión del pase o del piloto de misiones (v1.371): sin una salida a buscar piezas, que va primero. */
     fun cazaSoloPorElPase(nombre: String): Boolean = paseEnElMapa && salida == null &&

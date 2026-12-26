@@ -140,7 +140,7 @@ object Preferencias {
     /**
      * Cómo caza el grupo (v1.375; Angel, 26-dic: «un interruptor para todo que pueda elegir entre grupo o farmear por su cuenta», «me refiero
      * a cuando automáticamente van cambiando de mapa que el bot calcula»): en grupo (todos con quien lo lleva, «Seguir o líder») o «Farmear por
-     * mi cuenta» (en el mapa del grupo, el que aguanta solo ahí caza su zona con «Farmar por conta própria»). Vale para todo lo que caza el
+     * mi cuenta» (en el mapa del grupo, cada uno caza su zona con «Farmar por conta própria», siempre: v1.378). Vale para todo lo que caza el
      * grupo: la caza de siempre por la EXP y el zeny en el mapa que elige el autopiloto, las piezas de «Farmear el equipo», las cartas, el
      * Pase de Batalla y las misiones.
      *

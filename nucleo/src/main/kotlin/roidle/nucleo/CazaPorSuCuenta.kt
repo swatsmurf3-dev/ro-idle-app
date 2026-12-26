@@ -167,7 +167,7 @@ object CazaPorSuCuenta {
             var obj = PilotoDelPase.elegir(pases, actual?.takeIf { it.tipo == Tipo.PASE }?.mob, fuera, datos)
             while (obj != null) {
                 val id = obj.mobId
-                val m = PilotoDelPase.mapaPara(id, nivel, datos, catalogo, proteger, sim)
+                val m = PilotoDelPase.mapaPara(id, nivel, datos, catalogo, proteger, simular = sim)
                 val motivo = if (m == null) dondeLoCace else {
                     val v = valor?.invoke(m.mapa, m.ignorar.toSet())
                     if (v != null && valorMejor != null && valorMejor > 0 && v < valorMejor * PASE_MINIMO)
@@ -200,7 +200,7 @@ object CazaPorSuCuenta {
             else {
                 // La que cae le toca a una: de lo que mata el grupo, cuenta la parte de las que la necesitan (sola, todo).
                 val evaluadas = PilotoDeCartas.candidatos(conFalta, nivel, datos, catalogo, descartados, deArma).mapNotNull { o ->
-                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, sim)?.let { m -> Triple(o, m, PilotoDeCartas.vale(o, m.abatesHora, cartas.size)) }
+                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, simular = sim)?.let { m -> Triple(o, m, PilotoDeCartas.vale(o, m.abatesHora, cartas.size)) }
                 }
                 val mejor = evaluadas.maxByOrNull { it.third }
                 if (mejor != null) {

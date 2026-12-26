@@ -577,14 +577,14 @@ class RecogidaYZonasV371Test {
         caza.pilotoCaza(paso, "Cazar 30 Coco")
         assertNull(FarmeoDeEquipo.zonasDelPase)
         assertFalse(FarmeoDeEquipo.cazaSolo("Escudo"))
-        // Con «Farmear por mi cuenta» (v1.375): Escudo aguanta solo ahí y entre los dos matan más Coco que juntos.
+        // Con «Farmear por mi cuenta» (v1.375): Escudo caza su zona y entre los dos matan más Coco que juntos.
         Preferencias.guardarPorSuCuenta(caza, true)
         Registro.mapaActual = "prontera"
         caza.pilotoCaza(paso, "Cazar 30 Coco")
         val z = FarmeoDeEquipo.zonasDelPase!!
         assertEquals(listOf(FarmeoDeEquipo.MISION, "contrato-coco", MAPA, COCO, paso.ignorar), listOf(z.de, z.mision, z.mapa, z.mob, z.ignorar))
         assertEquals(setOf("Escudo"), z.zonas.farmean)
-        assertTrue("${z.zonas}", z.zonas.abatesHora >= z.zonas.juntos * PilotoDelPase.MEJORA_EN_ZONAS)
+        assertTrue("${z.zonas}", z.zonas.abatesHora >= z.zonas.juntos * 1.1)
         assertTrue(registro(), Regex("Misión «Cazar 30 Coco»: cada uno en su zona — Escudo caza su zona de .+ con «Farmear por mi cuenta» \\(≈ \\d+ Coco por hora entre todos; " +
             "juntos, ≈ \\d+\\): lo que se mata en el mismo mapa cuenta para las misiones de todos\\.").containsMatchIn(registro()))
         // Hasta que el líder llega al mapa de la misión, todos lo siguen.

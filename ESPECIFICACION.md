@@ -15866,6 +15866,8 @@ opción del Bot le pasa a uno lo que le toca a otro.
 
 ### «Farmear por mi cuenta» en la caza de siempre
 
+(Desde la v1.378 cada uno caza su zona siempre: lo de quién aguanta, lo de matar menos que juntos y lo de volver con el grupo tras dos muertes ya no están. Ver su sección.)
+
 - **El mapa.** El autopiloto elige entre los mapas donde alguien aguanta sin el grupo, por lo que rinden así: la EXP como la reparte el juego (`CazaEnGrupo.expEnZonas`), el zeny y los
   monstruos de cada uno en su zona, sin pasar de los que vuelven en ese mapa. Si en ningún mapa de su nivel aguanta nadie solo, elige como siempre. Lo dice: «… · cada uno en su zona:
   SandSliner». `Autopiloto.formasDeCazar` guarda las dos cuentas (cada 30 min, o al cambiar algo).
@@ -15954,3 +15956,66 @@ Angel (26-dic): «que al guardar los grupos o cuentas etc aparezcan mejor por qu
 un perfil, lo copiado) y en la caza (lo anotan la que lleva el autopiloto y las demás, queda al cerrar la app, se borra al quitar la cuenta y su usuario no va al registro; los nombres de
 las clases son los de los datos del juego); `CuentasEnPantallaV377Test` en la app (la pantalla de conectar, Cuentas y grupos, los perfiles, lo que se copia y se pega, los diálogos y
 mientras una cuenta entra). Al día: `PerfilesTest`, `ListaDeCuentasV261Test` y `AppRealTest`.
+
+## «Farmear por mi cuenta»: cada uno en su zona, siempre (v1.378, 26-dic-2026)
+
+Angel (26-dic): «Quita lo de si no aguantan sigan al líder». Y, con su informe de la versión 1.321: «actualmente es este grupo» (dos Espadachines, un Arquero y un Mago, de nivel 33 a 38;
+ninguno apoya).
+
+### Qué pasaba
+
+Con «Farmear por mi cuenta» elegido, la app igual decidía quién se separaba: quien no aguantaba solo según el cálculo iba con quien lleva el grupo. Gastar más de 400 pociones por hora ya
+era no aguantar. En su informe, en el Desierto Sograt (03), se separaban un Espadachín y el Arquero, y el Mago seguía al líder. Y quien moría dos veces en una hora en su zona volvía con el
+líder por 6 h.
+
+### Ahora
+
+- **Cada uno caza su zona, siempre**, en todo lo que caza el grupo: la EXP y el zeny, las piezas, las cartas, el Pase de Batalla y las misiones (`PilotoDelPase.repartir`). Ni el cálculo ni
+  las muertes mandan a nadie de vuelta con quien lleva el grupo.
+- **Siguen juntos por su papel**, como en el juego (`PilotoDelPase.papeles`): quien lleva el grupo no se separa (los demás cazan en su mapa y su canal), quien solo apoya va con él y, si lo
+  lleva el Sacerdote, uno que pega se queda con él. También va con él aquel cuyo Bot no ofrece «Farmear por mi cuenta». Si por eso no puede separarse nadie, van juntos y lo dice.
+- **Buscando piezas**, igual: la salida ya no pasa a «En grupo» porque alguien no aguante. Con «Quien recoge, gana», quien no busca nada en ese mapa también caza su zona (todo el mapa, con
+  lo que ignora siempre); antes iba con el líder.
+- Quien lleva el grupo sale más de 3 min (su plaza, la tienda): todos lo siguen hasta que vuelve, como antes.
+
+### El mapa se elige por cómo le va a cada uno solo
+
+Si se eligiera por lo que rinden sumados, irían a los mapas que más dan, donde solos no aguanta ninguno. Lo de cada uno cuenta según su riesgo ahí (`Zonas.cuenta`, como al medir los conjuntos):
+
+| en su zona | cuenta |
+|---|---|
+| seguro o con pociones | entero |
+| arriesgado (más de 400 pociones por hora, o una pelea justa) | la mitad |
+| lo pueden matar | nada, y ese mapa solo si no hay otro |
+
+- Vale para el mapa del autopiloto, para la salida a buscar piezas y, en el pase y las cartas, para elegir entre los mapas de ese monstruo (`mapaPara` con `enZonas`). En una misión, el mapa
+  es el de la misión.
+- Es solo para elegir: lo que se muestra es la cuenta entera. Y dice a quién le cuesta: «Según el cálculo, Vesper toma ahí ≈ 747 pociones por hora», en el registro y en «Cómo caza el grupo».
+
+### Si mueren
+
+Las muertes de quien caza su zona cuentan como las del grupo, y lo que cambia es el mapa o el monstruo: el autopiloto deja ese mapa, el pase o la carta dejan ese monstruo (a la segunda en una
+hora) y la búsqueda de piezas deja el mapa por 6 h. En una misión del piloto no hay a dónde cambiar: ahí solo cuentan las muertes de quien lleva el grupo, como siempre. Si en una misión
+alguien muere mucho, la salida es elegir «En grupo».
+
+### Con su grupo de ahora
+
+Entre todos, por hora, según el motor del juego (con Poción Roja):
+
+| | en grupo | cada uno en su zona | a quién le cuesta |
+|---|---|---|---|
+| Desierto Sograt (03), donde estaban | 351 k de EXP · 1.079 monstruos | 368 k · 1.983 | al Mago (≈ 750 pociones por hora) |
+| **Bosque de Payon (Spores)**, el que elige ahora | 572 k · 1.136 | **716 k · 2.488** | a nadie |
+| Campo de Lighthalzen (02), el que elegiría sin contar el riesgo | 727 k · 973 | 759 k · 1.779 | a los cuatro (de 690 a 1.720 pociones por hora) |
+
+Con los de nivel 85 a 95 de su otro informe (se separan dos) sigue siendo al revés en la EXP: por su cuenta, menos EXP y muchos más monstruos. Por eso Ajustes ya no dice que separados dan
+menos EXP, sino que puede subir o bajar según el grupo, con las dos cuentas debajo.
+
+### Pruebas
+
+- `SiempreEnSuZonaV378Test` (núcleo, 8, con un grupo como el de ahora): los tres se separan en el Desierto Sograt y en todos los mapas de su nivel; el mapa elegido; donde pueden matar a
+  alguien, solo si no hay otro; el mapa del monstruo del pase; quién puede separarse por su papel; buscando una pieza, con las dos reglas del botín.
+- `SiempreEnSuZonaV378Test` (caza, 5): lo que hace la app con ese grupo en la caza de siempre, el mapa del autopiloto, el pase, las cartas y las misiones (también en un mapa sin datos), con uno
+  en la tienda y cuando todavía faltan los números de alguien.
+- Al día, por la regla nueva: `ComoCazaElGrupoV375Test` (núcleo y caza: donde no aguantan también se separan, y quien muere tres veces sigue en su zona mientras el autopiloto toma el mapa por
+  peligroso), `RecogidaDirigidaV371Test`, `PlanDeFarmeoTest` y `CazaPorSuCuentaV274Test` (núcleo), `RecogidaYZonasV371Test` (caza) y `AppRealTest` (app).

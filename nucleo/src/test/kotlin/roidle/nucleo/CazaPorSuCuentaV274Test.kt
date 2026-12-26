@@ -100,7 +100,7 @@ class CazaPorSuCuentaV274Test {
 
         // Lo que rinde cada carta, como lo mira la elección.
         val evaluadas = PilotoDeCartas.candidatos(mapOf("Acolito" to todasLasCartas), 30, d, null, emptySet()).mapNotNull { c ->
-            PilotoDelPase.mapaPara(c.mobId, 30, d, null, null, ::simular30)?.let { m -> Triple(c, m, PilotoDeCartas.rinde(c, m.abatesHora, 1)) }
+            PilotoDelPase.mapaPara(c.mobId, 30, d, null, simular = ::simular30)?.let { m -> Triple(c, m, PilotoDeCartas.rinde(c, m.abatesHora, 1)) }
         }
         val mejor = evaluadas.maxOf { it.third }
         assertEquals(mejor, o.rinde, 1e-9)

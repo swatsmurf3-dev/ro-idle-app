@@ -141,8 +141,13 @@ class RecogidaDirigidaV371Test {
 
     @Test fun `cada uno en su zona con la bolsa comun - todos cazan lo de la pieza y cae para quien recoge`() {
         val l = integrantes()
-        // Sin la bolsa común (como hasta la v1.369) Escudo no busca nada: nadie farmea su zona y no hay salida así.
-        assertNull(PlanDeFarmeo.enSuZona("mjolnir_01", l, listas(l), grupo(l), d, null, true, 1.0))
+        // Sin la bolsa común («Quien recoge, gana») Escudo no busca nada: caza su zona igual (v1.378; antes, con el líder), todo el mapa, y lo que cae
+        // para Lanza es lo que mata él.
+        val sinBolsa = assertNotNull(PlanDeFarmeo.enSuZona("mjolnir_01", l, listas(l), grupo(l), d, null, true, 1.0))
+        assertEquals(setOf("Escudo"), sinBolsa.farmean)
+        assertTrue(sinBolsa.objetivosDe.isEmpty() && sinBolsa.ignorarDe.isEmpty() && PlanDeFarmeo.ignorarDe("Escudo", sinBolsa) == null)
+        assertEquals(EditarConfig.FARMAR, PlanDeFarmeo.modoDe("Escudo", sinBolsa, true))
+        assertEquals(listOf("Lanza"), sinBolsa.aportes.map { it.pieza.quien })
         val s = assertNotNull(PlanDeFarmeo.enSuZona("mjolnir_01", l, listas(l), grupo(l), d, null, true, 1.0, enBolsaComun = true))
         println(s.texto(d))
         assertTrue(s.enBolsaComun)
@@ -159,6 +164,7 @@ class RecogidaDirigidaV371Test {
         assertEquals(listOf("Lanza"), s.aportes.map { it.pieza.quien })
         val enGrupo = juntos(l, comun = true)
         assertTrue(s.piezasHora > enGrupo.piezasHora * 1.2, "${s.piezasHora} contra ${enGrupo.piezasHora}")
+        assertTrue(s.piezasHora > sinBolsa.piezasHora, "${s.piezasHora} contra ${sinBolsa.piezasHora}")
         assertTrue(s.abatesHora > enGrupo.abatesHora)
         val t = s.texto(d)
         assertTrue("cada uno en su zona: Escudo (solo Coco)" in t && "recoge solo Lanza" in t, t)
@@ -173,9 +179,9 @@ class RecogidaDirigidaV371Test {
         fun elegir(modo: PlanDeFarmeo.Modo, comun: Boolean) = PlanDeFarmeo.evaluar(l, grupo(l), modo, comun, 70, d, null, true).salida
         val zona = assertNotNull(elegir(PlanDeFarmeo.Modo.SOLO, comun = true))
         assertTrue(zona.enBolsaComun && zona.modo == PlanDeFarmeo.Modo.SOLO && zona.recogen == setOf("Lanza"), zona.texto(d))
-        // Sin la bolsa común nadie puede farmear lo suyo en su zona (solo busca el líder): van en grupo, y es de quien más daño hace.
+        // Sin la bolsa común, igual: cada uno en su zona, aunque solo busque el líder (v1.378; antes, en grupo). Recogen todos.
         val sinBolsa = assertNotNull(elegir(PlanDeFarmeo.Modo.SOLO, comun = false))
-        assertTrue(!sinBolsa.enBolsaComun && sinBolsa.modo == PlanDeFarmeo.Modo.GRUPO && sinBolsa.recogen.isEmpty(), sinBolsa.texto(d))
+        assertTrue(!sinBolsa.enBolsaComun && sinBolsa.modo == PlanDeFarmeo.Modo.SOLO && sinBolsa.farmean == setOf("Escudo") && sinBolsa.recogen.isEmpty(), sinBolsa.texto(d))
         // «En grupo» sigue en grupo, con la recogida dirigida.
         val grupo = assertNotNull(elegir(PlanDeFarmeo.Modo.GRUPO, comun = true))
         assertTrue(grupo.modo == PlanDeFarmeo.Modo.GRUPO && grupo.recogen == setOf("Lanza"))
@@ -256,7 +262,7 @@ class RecogidaDirigidaV371Test {
             CazaEnGrupo.rendimiento(mapa, g, d, null, true, 1.0, ignorar)?.let { it.abatesHora to it.riesgo } })
     }
 
-    @Test fun `el pase con cada uno en su zona - el que aguanta solo caza su zona y entre todos matan mas`() {
+    @Test fun `el pase con cada uno en su zona - entre todos matan mas`() {
         val l = integrantes()
         val m = delPase(l)
         assertEquals("mjolnir_01", m.mapa)
@@ -265,7 +271,7 @@ class RecogidaDirigidaV371Test {
         // El líder no se separa; Escudo caza su zona, con el mismo filtro del grupo.
         assertEquals(setOf("Escudo"), z.farmean)
         assertEquals(m.abatesHora, z.juntos)
-        assertTrue(z.abatesHora >= z.juntos * PilotoDelPase.MEJORA_EN_ZONAS, "$z")
+        assertTrue(z.abatesHora >= z.juntos * 1.1, "$z")
         assertTrue(z.riesgo.orden <= Riesgo.POCIONES.orden)
         // Lo que matan: él solo en su zona más el líder solo, los dos solo al Coco.
         val ignora = m.ignorar.toSet()
@@ -274,7 +280,7 @@ class RecogidaDirigidaV371Test {
         assertEquals(suma, z.abatesHora, suma * 0.02)
     }
 
-    @Test fun `el pase sigue en grupo si nadie puede o no rinde`() {
+    @Test fun `el pase va en grupo solo si nadie puede separarse`() {
         val l = integrantes()
         val m = delPase(l)
         // Sin «Farmar por conta própria» en su bot.
@@ -283,11 +289,11 @@ class RecogidaDirigidaV371Test {
         // El que solo apoya no se separa (ni el líder): con el líder y un apoyo, nadie.
         val conApoyo = l.map { if (it.lider) it else it.copy(apoyo = true) }
         assertNull(PilotoDelPase.enZonas(COCO, m, conApoyo, grupo(conApoyo), d, null, true))
-        // Si separados matarían menos que juntos, juntos (v1.162: separarlos sin que rinda solo lo hacía más lento).
-        assertNull(PilotoDelPase.enZonas(COCO, m.copy(abatesHora = m.abatesHora * 10), l, grupo(l), d, null, true))
         // Uno solo no es un grupo.
         assertNull(PilotoDelPase.enZonas(COCO, m, l.take(1), grupo(l.take(1)), d, null, true))
-        // Donde solo no aguanta (un mapa de mucho más nivel), no se separa.
+        // Aunque la cuenta diga que separados matan menos, cada uno en su zona: es lo elegido (v1.378; antes, juntos).
+        assertEquals(setOf("Escudo"), PilotoDelPase.enZonas(COCO, m.copy(abatesHora = m.abatesHora * 10), l, grupo(l), d, null, true)?.farmean)
+        // Donde solo no aguanta (un mapa de mucho más nivel), también, y se dice (v1.378; antes, con el líder).
         val duro = d.mapas.keys.firstOrNull { mapa ->
             val mob = d.mapas[mapa]!!.spawn.firstOrNull()?.first ?: return@firstOrNull false
             l.drop(1).all { c -> MotorDeCaza.rendimiento(mapa, c.yo, d, null, emptySet(), pocion, 1.0, null, c.habilidades, c.spMax)?.riesgo?.let { it.orden > Riesgo.POCIONES.orden } == true } &&
@@ -296,8 +302,10 @@ class RecogidaDirigidaV371Test {
         if (duro != null) {
             val mob = d.mapas[duro]!!.spawn.first().first
             val todos = d.mapas[duro]!!.spawn.map { it.first }.toSet() - mob
-            // Con todo el mapa por cazar (nada ignorado), el que no aguanta solo no farmea.
-            assertNull(PilotoDelPase.enZonas(mob, PilotoDelPase.Mapa(duro, 1.0, emptyList(), Riesgo.POCIONES), l, grupo(l), d, null, true), "$duro ${todos.size}")
+            // Con todo el mapa por cazar (nada ignorado).
+            val z = assertNotNull(PilotoDelPase.enZonas(mob, PilotoDelPase.Mapa(duro, 1.0, emptyList(), Riesgo.POCIONES), l, grupo(l), d, null, true), "$duro ${todos.size}")
+            assertEquals(setOf("Escudo"), z.farmean)
+            assertTrue(z.justos.any { it.quien == "Escudo" } && z.riesgo.orden > Riesgo.POCIONES.orden, "$duro: $z")
         }
     }
 
@@ -348,7 +356,7 @@ class RecogidaDirigidaV371Test {
         assertTrue(todo.abatesHora >= juntos.abatesHora)
         val z = assertNotNull(PilotoDelPase.enZonas(null, todo, l, grupo(l), d, null, true))
         assertEquals(setOf("Escudo"), z.farmean)
-        assertTrue(z.abatesHora >= todo.abatesHora * PilotoDelPase.MEJORA_EN_ZONAS, "$z")
+        assertTrue(z.abatesHora >= todo.abatesHora * 1.1, "$z")
         // Un mapa que el motor no conoce: sin cuenta, van juntos.
         assertNull(PilotoDelPase.juntos(COCO, "no_existe", emptyList(), grupo(l), d, null, true))
     }

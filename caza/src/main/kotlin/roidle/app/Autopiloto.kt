@@ -729,19 +729,18 @@ object Autopiloto {
     fun cambioComoCazan() { ultimoCambioDeMapa = 0L; cambioAMano = false; explorandoDesde = 0L; formasEn = 0L }
 
     /**
-     * Los mapas de [juntos] (lo que rinde el grupo junto en cada uno) donde alguien aguanta cazando su zona (v1.375, «Farmear por mi cuenta»;
-     * [roidle.nucleo.PilotoDelPase.repartir], la misma cuenta con que después se separan ahí: [Caza]), con lo que rinde el grupo así.
+     * Los mapas de [juntos] (lo que rinde el grupo junto en cada uno) con cada uno cazando su zona (v1.375, «Farmear por mi cuenta»;
+     * [roidle.nucleo.PilotoDelPase.repartir], la misma cuenta con que después se separan ahí: [Caza]) y lo que rinde el grupo así. Desde la v1.378,
+     * sin los mapas donde a alguien lo pueden matar en su zona, si hay otros. Vacío si nadie puede separarse.
      */
     private fun enSuZona(juntos: List<roidle.nucleo.CazaEnGrupo.Resultado>, grupo: List<roidle.nucleo.CazaEnGrupo.Miembro>,
                          integrantes: List<roidle.nucleo.PlanDeFarmeo.Integrante>, evitar: Set<Int>, cal: Double): Map<String, roidle.nucleo.PilotoDelPase.Zonas> {
-        val ahora = System.currentTimeMillis()
         val ignorar = evitar.sorted()
-        val ahi = FarmeoDeEquipo.zonasDelPase?.takeIf { it.de == FarmeoDeEquipo.CAZA }?.mapa
-        val r = LinkedHashMap<String, roidle.nucleo.PilotoDelPase.Zonas>()
-        for (g in juntos) roidle.nucleo.PilotoDelPase.repartir(null, roidle.nucleo.PilotoDelPase.Mapa(g.mapa, g.abatesHora, ignorar, g.riesgo), integrantes, grupo,
-            Registro.datos, Registro.catalogo, Preferencias.expRepartidaCache, cal, yaSeparados = g.mapa == ahi, sinZona = FarmeoDeEquipo.sinZonaEn(g.mapa, ahora))
-            .zonas?.let { r[g.mapa] = it }
-        return r
+        val r = juntos.mapNotNull { g ->
+            roidle.nucleo.PilotoDelPase.repartir(null, roidle.nucleo.PilotoDelPase.Mapa(g.mapa, g.abatesHora, ignorar, g.riesgo), integrantes, grupo,
+                Registro.datos, Registro.catalogo, Preferencias.expRepartidaCache, cal).zonas?.let { g.mapa to it }
+        }
+        return roidle.nucleo.PilotoDelPase.sinMuertes(r).toMap()
     }
 
     /**
@@ -1352,11 +1351,12 @@ object Autopiloto {
             val juntos = deGrupo.mapNotNull { m -> roidle.nucleo.CazaEnGrupo.rendimiento(m, miembrosGrupo, d, cat, Preferencias.expRepartidaCache, cal, evitar) }
                 .filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
             // «Farmear por mi cuenta» (v1.375; Angel, 26-dic: «me refiero a cuando automáticamente van cambiando de mapa que el bot calcula»): el mapa
-            // se elige entre los que alguien aguanta sin el grupo, con lo que rinden ahí cada uno en su zona. En los que más dan juntos casi nunca
-            // aguanta nadie solo: elegidos como siempre, iban a esos y el interruptor no hacía nada. Sin ninguno así, como siempre.
+            // se elige por lo que rinden ahí cada uno en su zona, no por lo que rinden juntos. Desde la v1.378 cazan su zona todos, siempre («Quita lo
+            // de si no aguantan sigan al líder»), así que lo de cada uno cuenta según su riesgo ahí ([roidle.nucleo.PilotoDelPase.Zonas.cuenta]): sin eso
+            // iban a los mapas que más dan juntos, donde solos gastan más de 1.000 pociones por hora. Sin nadie que pueda separarse, como siempre.
             val porSuCuenta = Preferencias.porSuCuentaCache && !Registro.grupoMiembro
             val zonas = if (porSuCuenta || ahoraRuta - formasEn >= COMPARAR_CADA_MS) enSuZona(juntos, miembrosGrupo, integrantesDe(miembrosGrupo, yo, comps), evitar, cal) else null
-            fun valorEnZonas(m: String, z: roidle.nucleo.PilotoDelPase.Zonas) = valorDe(m, z.zenyHora, z.expHora.values.sum(), z.abatesHora)
+            fun valorEnZonas(m: String, z: roidle.nucleo.PilotoDelPase.Zonas) = z.cuenta.let { c -> valorDe(m, c.zenyHora, c.expHora, c.abatesHora) }
             if (zonas != null) {
                 formasDeCazar = juntos.maxByOrNull { valor(it) }?.let { g ->
                     roidle.nucleo.ComoCazaElGrupo.Comparacion(roidle.nucleo.ComoCazaElGrupo.Forma(g.mapa, g.expHora.values.sum(), g.abatesHora),

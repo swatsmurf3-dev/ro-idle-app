@@ -889,7 +889,7 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - con «Bolsa común» el turno del botín salta al que tiene la recogida apagada: buscando una pieza recogen solo los que la buscan (y el que tiene menos de 200.000 z), y lo que mata
     cualquiera del grupo les toca a ellos; a los demás se les apaga mientras dura y se les devuelve al terminar. La app comprueba en vivo que de verdad no les llegue nada; si les
     llega, vuelve al reparto de antes;
-  - «Cada uno en su zona» con Bolsa común ya no cambia la regla: cazan su zona todos los que aguantan solos, solo a los monstruos de las piezas;
+  - «Cada uno en su zona» con Bolsa común ya no cambia la regla: cazan su zona todos los que aguantan solos (desde la v1.378, todos), solo a los monstruos de las piezas;
   - con «Quien recoge, gana», la pieza es de quien más daño le hace al monstruo (por la parte del daño de cada uno);
   - lo que pide juntar una misión del grupo o el curso del Eden de uno lo recogen solo los que lo juntan;
   - el Pase de Batalla y las misiones del piloto, con «Cada uno en su zona» como opción (apagada por omisión): las bajas cuentan para todos los que están en el mismo mapa.
@@ -923,8 +923,8 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
     cambiado;
   - Ajustes › Autopiloto › «Cómo caza el grupo»: «En grupo» o «Farmear por mi cuenta», una vez para todo: la EXP y el zeny en el mapa que calcula el autopiloto, las piezas, las cartas, el
     Pase de Batalla y las misiones. Reemplaza las tres opciones de antes; quien tenía alguna en «Cada uno en su zona» sigue así;
-  - con «Farmear por mi cuenta», el autopiloto elige entre los mapas donde alguien aguanta sin el grupo; quien muere dos veces en una hora en su zona vuelve con el grupo 6 h en ese mapa;
-    su equipo y sus conjuntos se valoran como los de quien caza solo;
+  - con «Farmear por mi cuenta», el autopiloto elige entre los mapas donde alguien aguanta sin el grupo; quien muere dos veces en una hora en su zona vuelve con el grupo 6 h en ese mapa
+    (las dos cosas, hasta la v1.377: desde la v1.378 cada uno caza su zona siempre); su equipo y sus conjuntos se valoran como los de quien caza solo;
   - debajo del selector, lo que rinde el grupo de cada forma (con el de Angel: por su cuenta, un 34 % menos de EXP y un 52 % más de monstruos).
   - Para decidir (Angel): que la app ponga «Quien recoge, gana» mientras dura una búsqueda si las derrotas que mide el juego dicen que a quien busca le tocaría claramente más.
 
@@ -934,6 +934,15 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.377 · **Las cuentas, los grupos y los perfiles, por personaje** (Angel, 26-dic: «aparezcan mejor por qué personaje es su nivel y clase»): cada cuenta guardada se ve con el icono de
   su clase, su personaje, su clase y su nivel, también sin conectar: al conectar, en Cuentas y grupos, en los perfiles, en lo que se copia y se pega y mientras entra. Se sabe desde la
   primera vez que cada una entra con esta versión. Detalle en `ESPECIFICACION.md`, sección v1.377.
+- ✓ v1.378 · **«Farmear por mi cuenta»: cada uno en su zona, siempre** (Angel, 26-dic: «Quita lo de si no aguantan sigan al líder»; «actualmente es este grupo», con su informe de la 1.321):
+  - ni el cálculo ni las muertes mandan a nadie con quien lleva el grupo, en nada de lo que cazan; siguen juntos solo por su papel (quien lleva el grupo y quien solo apoya);
+  - a cambio, el mapa se elige por cómo le va a cada uno solo (arriesgado cuenta la mitad; donde lo pueden matar, solo si no hay otro) y se dice a quién le cuesta. También el del monstruo
+    del pase o de una carta;
+  - si mueren seguido, cambia el mapa o el monstruo; en una misión no se puede (el mapa es el de la misión);
+  - con su grupo de ahora (nivel 33 a 38) se separan los tres que seguían al líder, y el mapa elegido pasa a uno donde aguantan todos: 716 k de EXP y 2.488 monstruos por hora entre todos,
+    contra 572 k y 1.136 juntos ahí mismo.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.378.
 
 ---
 

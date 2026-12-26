@@ -255,6 +255,8 @@ Nada de esto separa al grupo, cambia la regla del botín ni reparte los monstruo
 >   - El líder no se separa. El Sacerdote, o el que solo apoya, sigue al líder; si el Sacerdote es el líder, se queda con él el
 >     tanque.
 >   - Donde nadie aguanta solo, la salida es en grupo.
+>   - *Desde la v1.378* farmean su zona todos menos quien lleva el grupo y quien solo apoya, aguanten o no: la salida es en grupo solo si nadie puede separarse. El mapa se elige contando lo
+>     de cada uno según su riesgo ahí.
 > - La lista de cada uno (punto 1) sale de la guía de su build: las piezas de su fase que caen de monstruos, las que la guía marca
 >   «cae». No es la cuenta del Asesor.
 > - Los puntos 4, 5 y 6 quedan como se proponen.

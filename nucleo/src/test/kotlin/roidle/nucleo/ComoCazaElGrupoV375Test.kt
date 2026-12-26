@@ -53,8 +53,7 @@ class ComoCazaElGrupoV375Test {
     private fun juntos(mapa: String) = CazaEnGrupo.rendimiento(mapa, grupo, d, null, true)!!
     private fun enMapa(r: CazaEnGrupo.Resultado) = PilotoDelPase.Mapa(r.mapa, r.abatesHora, emptyList(), r.riesgo)
     private fun repartir(mapa: String, quienes: List<PlanDeFarmeo.Integrante> = integrantes, miembros: List<CazaEnGrupo.Miembro> = grupo,
-                         juntos: PilotoDelPase.Mapa = enMapa(juntos(mapa)), ya: Boolean = false, sinZona: Set<String> = emptySet()) =
-        PilotoDelPase.repartir(null, juntos, quienes, miembros, d, null, true, yaSeparados = ya, sinZona = sinZona)
+                         juntos: PilotoDelPase.Mapa = enMapa(juntos(mapa))) = PilotoDelPase.repartir(null, juntos, quienes, miembros, d, null, true)
 
     // ── La recogida, normal ──
 
@@ -87,7 +86,7 @@ class ComoCazaElGrupoV375Test {
 
     // ── Cada uno en su zona, también por la EXP y el zeny ──
 
-    @Test fun `por la EXP y el zeny, los que aguantan solos cazan su zona`() {
+    @Test fun `por la EXP y el zeny, cada uno caza su zona`() {
         val g = juntos(EN_LA_TORRE)
         val r = repartir(EN_LA_TORRE)
         val z = assertNotNull(r.zonas, r.porQueJuntos)
@@ -134,10 +133,15 @@ class ComoCazaElGrupoV375Test {
         val g = mapas.mapNotNull { CazaEnGrupo.rendimiento(it, grupo, d, null, true) }.filter { it.riesgo.orden <= Riesgo.POCIONES.orden }
         val z = g.mapNotNull { r -> repartir(r.mapa, juntos = enMapa(r)).zonas?.let { r.mapa to it } }.toMap()
         val mejorJuntos = g.maxBy { it.expHora.values.sum() }
-        val (mapa, mejor) = z.entries.maxBy { it.value.expHora.values.sum() }
+        val mapa = PilotoDelPase.mejorEnZonas(z.toList()) { it.second.cuenta.expHora }!!
+        val mejor = z.getValue(mapa)
         println("Juntos: ${mejorJuntos.mapa} ${mejorJuntos.expHora.values.sum()} de EXP y ${mejorJuntos.abatesHora} · separados: $mapa ${mejor.expHora.values.sum()} y ${mejor.abatesHora}")
-        // En los mapas que más dan juntos nadie aguanta solo: con «Farmear por mi cuenta» el mapa se elige entre los que sí.
-        assertNull(z[mejorJuntos.mapa])
+        // En todos cazan su zona los dos que pueden (v1.378), también donde solos no aguantan. En los que más dan juntos no aguantan: el mapa se elige
+        // contando lo de cada uno según su riesgo, y sale otro.
+        assertEquals(g.size, z.size)
+        assertTrue(z.values.all { it.farmean == setOf("SandSliner", "GrinSluner") })
+        assertTrue(z.getValue(mejorJuntos.mapa).let { it.riesgo.orden > Riesgo.POCIONES.orden && it.justos.isNotEmpty() })
+        assertTrue(mejor.riesgo != Riesgo.MORTAL && mapa != mejorJuntos.mapa, "$mapa: $mejor")
         assertTrue(mejor.abatesHora > mejorJuntos.abatesHora * 2, "matan más del doble")
         assertTrue(mejor.expHora.values.sum() < mejorJuntos.expHora.values.sum() * 0.7, "y dan bastante menos EXP")
         // En ninguno mueren más de los que vuelven (cada uno se mide como si el mapa fuera suyo): los comunes, cada 50 s; los lentos, con su tiempo.
@@ -146,7 +150,6 @@ class ComoCazaElGrupoV375Test {
             val hay = info.spawn.sumOf { (id, n) -> if (d.monstruos[id]?.jefe == true) 0 else n }
             val cada = if (info.reaparicionSeg > 0) info.reaparicionSeg else 50
             assertTrue(x.abatesHora <= hay * 3600.0 / cada + 1e-6, "$m: ${x.abatesHora} de $hay monstruos cada $cada s")
-            assertTrue(x.abatesHora >= x.juntos, "$m: con lo elegido, solo si no matan menos que juntos")
         }
     }
 
@@ -156,30 +159,21 @@ class ComoCazaElGrupoV375Test {
         assertEquals("no hay nadie más cazando con quien lleva el grupo", porQue(repartir(EN_LA_TORRE, integrantes.take(1), grupo.take(1), g)))
         assertEquals("los demás apoyan a quien lleva el grupo", porQue(repartir(EN_LA_TORRE, integrantes.filter { it.lider || it.apoyo }, grupo.filter { it.nombre in setOf("Draus", "MordeSlime") }, g)))
         assertEquals("el Bot de SandSliner, GrinSluner no ofrece «Farmear por mi cuenta»", porQue(repartir(EN_LA_TORRE, integrantes.map { it.copy(farmarPorConta = false) }, juntos = g)))
-        val lago = CazaEnGrupo.rendimiento("abyss_03", grupo, d, null, true)!!
-        assertEquals("SandSliner, GrinSluner no aguantan ahí sin el grupo", porQue(repartir("abyss_03", juntos = enMapa(lago))))
-        val menos = porQue(repartir(EN_LA_TORRE, juntos = g.copy(abatesHora = g.abatesHora * 10)))
-        assertTrue(menos.startsWith("separados matarían menos (≈ ") && menos.endsWith(" por hora; juntos, ≈ ${(g.abatesHora * 10).toInt()})"), menos)
-        // Draus y MordeSlime también tienen que aguantar sin los otros: con Draus casi sin HP, no.
+    }
+
+    @Test fun `lo que diga el calculo no los junta (v1_378)`() {
+        // Hasta la v1.377 iban todos juntos donde solos no aguantaban, si separados mataban menos o si no aguantaban los que se quedan con el líder.
+        // Angel, 26-dic: «Quita lo de si no aguantan sigan al líder».
+        val g = enMapa(juntos(EN_LA_TORRE))
+        val dos = setOf("SandSliner", "GrinSluner")
+        fun zonas(r: PilotoDelPase.Reparto) = assertNotNull(r.zonas, r.porQueJuntos).also { assertEquals(dos, it.farmean); assertEquals("", r.porQueJuntos) }
+        val lago = zonas(repartir("abyss_03"))
+        assertTrue(lago.riesgo.orden > Riesgo.POCIONES.orden)
+        assertEquals(dos, lago.justos.map { it.quien }.toSet(), "y dice a quién le cuesta: ${lago.justos.map { it.texto() }}")
+        val torre = zonas(repartir(EN_LA_TORRE, juntos = g.copy(abatesHora = g.abatesHora * 10)))
+        assertTrue(torre.abatesHora < torre.juntos && torre.justos.isEmpty())
         val flojo = grupo.map { if (it.nombre == "Draus") it.copy(yo = it.yo.copy(hpMax = 300)) else it }
-        assertEquals("los que se quedan con quien lleva el grupo no aguantan sin SandSliner, GrinSluner", porQue(repartir(EN_LA_TORRE, miembros = flojo, juntos = g)))
-    }
-
-    @Test fun `ya separados siguen asi aunque la cuenta baje un poco`() {
-        val z = repartir(EN_LA_TORRE).zonas!!
-        // Juntos, un 5 % más que separados: no se separan, pero si ya cazan así no se juntan y se separan a cada rato.
-        val justo = enMapa(juntos(EN_LA_TORRE)).copy(abatesHora = z.abatesHora * 1.05)
-        assertNull(repartir(EN_LA_TORRE, juntos = justo).zonas)
-        assertEquals(z.farmean, repartir(EN_LA_TORRE, juntos = justo, ya = true).zonas?.farmean)
-        // Un 20 % más: juntos.
-        assertNull(repartir(EN_LA_TORRE, juntos = justo.copy(abatesHora = z.abatesHora * 1.2), ya = true).zonas)
-    }
-
-    @Test fun `quien murio dos veces cazando su zona va con el grupo en ese mapa`() {
-        assertEquals(setOf("GrinSluner"), repartir(EN_LA_TORRE, sinZona = setOf("sandsliner")).zonas?.farmean)
-        val nadie = repartir(EN_LA_TORRE, sinZona = setOf("sandsliner", "grinsluner"))
-        assertNull(nadie.zonas)
-        assertEquals("SandSliner, GrinSluner no aguantan ahí sin el grupo", nadie.porQueJuntos)
+        assertEquals(listOf("Draus"), zonas(repartir(EN_LA_TORRE, miembros = flojo, juntos = g)).justos.map { it.quien })
     }
 
     // ── Lo medido, y lo que se muestra ──
@@ -203,7 +197,7 @@ class ComoCazaElGrupoV375Test {
         fun nombre(m: String) = d.mapas[m]?.nombre ?: m
         assertEquals("En grupo: ≈ 8,29 M de EXP y 223 monstruos por hora entre todos (Volcán Thor (F1)). Por su cuenta: ≈ 4,02 M de EXP y 1.357 monstruos por hora " +
             "entre todos (${nombre("lhz_dun02")}).", ComoCazaElGrupo.texto(c, ::nombre))
-        assertTrue(ComoCazaElGrupo.texto(c.copy(separados = null), ::nombre).endsWith(" Por su cuenta: en los mapas de su nivel nadie aguanta sin el grupo; irían juntos igual."))
+        assertTrue(ComoCazaElGrupo.texto(c.copy(separados = null), ::nombre).endsWith(" Por su cuenta: nadie puede separarse de quien lleva el grupo; irían juntos igual."))
         assertEquals(listOf("En grupo", "Farmear por mi cuenta"), ComoCazaElGrupo.NOMBRES)
     }
 }

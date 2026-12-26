@@ -81,7 +81,7 @@ class ComoCazaElGrupoV375Test {
         // Lo que la app mandó a calcular aparte («aplicarComoCazan»), terminado: si no, corría ya con lo de la prueba siguiente.
         do (Autopiloto.leer("hilo") as java.util.concurrent.ExecutorService).submit {}.get() while (Autopiloto.calculando)
         Autopiloto.ultimoError = ""
-        PesosDeRunas.olvidar(); ConjuntosMedidos.olvidar()
+        PesosDeRunas.olvidar(); ConjuntosMedidos.olvidar(); Autopiloto.memoria.olvidarMuertes()
         FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; FarmeoDeEquipo.zonasDelPase = null; FarmeoDeEquipo.paseEnElMapa = false
         FarmeoDeEquipo.junta = null; FarmeoDeEquipo.comoCazan = ""; FarmeoDeEquipo.recogida = ""; FarmeoDeEquipo.texto = ""; FarmeoDeEquipo.olvidarZonas()
         listOf("SandSliner", "GrinSluner", "MordeSlime").forEach { FarmeoDeEquipo.restaurado(it) }
@@ -228,32 +228,34 @@ class ComoCazaElGrupoV375Test {
         Autopiloto.llamar("calcularYa")
         assertEquals("", Autopiloto.ultimoError)
         val juntos = Autopiloto.decisionMapa!!
-        // Los que más dan juntos: ahí nadie aguanta solo.
+        // Los que más dan juntos.
         val formas = Autopiloto.formasDeCazar!!
         println(roidle.nucleo.ComoCazaElGrupo.texto(formas) { d.mapas[it]?.nombre ?: it })
         assertTrue("${juntos.razon}", Autopiloto.acciones.filterIsInstance<Autopiloto.Accion.Mapa>().none { "cada uno en su zona" in it.texto })
         assertTrue(formas.juntos.enSuZona.isEmpty())
         val separados = formas.separados!!
         assertTrue(separados.toString(), separados.enSuZona.isNotEmpty() && separados.abatesHora > formas.juntos.abatesHora && separados.expHora < formas.juntos.expHora)
-        fun aguantaAlguien(mapa: String): Boolean {
+        fun enZonas(mapa: String): PilotoDelPase.Zonas {
             val (grupo, integrantes) = Autopiloto.grupoParaFarmear(Registro.luchador()!!, presentes = false)!!
-            val r = PilotoDelPase.juntos(null, mapa, emptyList(), grupo, d, null, true, Registro.calibracion) ?: return false
-            return PilotoDelPase.repartir(null, r, integrantes, grupo, d, null, true, Registro.calibracion).zonas != null
+            val r = PilotoDelPase.juntos(null, mapa, emptyList(), grupo, d, null, true, Registro.calibracion)!!
+            return PilotoDelPase.repartir(null, r, integrantes, grupo, d, null, true, Registro.calibracion).zonas!!
         }
-        assertFalse(juntos.opciones.map { it.mapa }.toString(), juntos.opciones.all { aguantaAlguien(it.mapa) })
-        // Con «Farmear por mi cuenta»: solo mapas donde alguien aguanta sin el grupo, por lo que rinden así.
+        // En el que eligen juntos, solos les va mal a todos (también a Draus, sin los otros).
+        assertEquals(setOf("SandSliner", "GrinSluner", "Draus"), enZonas(juntos.opciones.first().mapa).justos.map { it.quien }.toSet())
+        // Con «Farmear por mi cuenta»: por lo que rinden así, cada uno contado según lo que aguanta ahí (v1.378); a ninguno lo pueden matar.
         Preferencias.porSuCuentaCache = true; Autopiloto.cambioComoCazan()
         Autopiloto.llamar("calcularYa")
         assertEquals("", Autopiloto.ultimoError)
         val porSuCuenta = Autopiloto.decisionMapa!!
         assertTrue(porSuCuenta.opciones.isNotEmpty())
-        for (o in porSuCuenta.opciones) assertTrue(o.mapa, aguantaAlguien(o.mapa))
+        for (o in porSuCuenta.opciones) assertTrue(o.mapa, enZonas(o.mapa).let { it.riesgo != Riesgo.MORTAL && it.farmean == setOf("SandSliner", "GrinSluner") })
+        assertTrue(enZonas(porSuCuenta.opciones.first().mapa).let { it.cuenta.expHora > enZonas(juntos.opciones.first().mapa).cuenta.expHora })
         assertEquals(separados.mapa, Autopiloto.formasDeCazar!!.separados!!.mapa)
         val dice = Autopiloto.acciones.filterIsInstance<Autopiloto.Accion.Mapa>().singleOrNull()?.texto ?: Autopiloto.estadoMapa!!
         println(dice)
         assertTrue(dice, " · cada uno en su zona: " in dice)
         // Quienes van a cazar su zona ahí se valoran ya como quien caza solo; Draus y MordeSlime, con su papel en el grupo.
-        assertTrue(FarmeoDeEquipo.seValoraSolo("SandSliner") || FarmeoDeEquipo.seValoraSolo("GrinSluner"))
+        assertTrue(FarmeoDeEquipo.seValoraSolo("SandSliner") && FarmeoDeEquipo.seValoraSolo("GrinSluner"))
         assertFalse(FarmeoDeEquipo.seValoraSolo("Draus")); assertFalse(FarmeoDeEquipo.seValoraSolo("MordeSlime"))
         // El informe dice las dos cuentas.
         assertTrue(Registro.todo(), "Grupo · cómo caza: «Farmear por mi cuenta»" in Registro.todo())
@@ -261,7 +263,7 @@ class ComoCazaElGrupoV375Test {
         assertTrue(Registro.todo(), "Recogida: recogen todos. Medido en el juego" in Registro.todo())
     }
 
-    @Test fun `si nadie aguanta solo en ningun mapa, el autopiloto elige como siempre`() {
+    @Test fun `si nadie puede separarse, el autopiloto elige como siempre`() {
         elGrupo().forEach { it.farmarPorConta = false }
         Autopiloto.llamar("calcularYa")
         val siempre = Autopiloto.decisionMapa!!.opciones.map { it.mapa }
@@ -306,22 +308,30 @@ class ComoCazaElGrupoV375Test {
         assertTrue(registro(), "Grupo: en grupo — todos cazan juntos, con quien lleva el grupo («Seguir al líder»)." in registro())
     }
 
-    @Test fun `en un mapa donde nadie aguanta solo van juntos, y al cambiar de mapa se mira de nuevo`() {
+    @Test fun `donde solos no aguantan tambien cazan su zona, y lo dice (v1_378)`() {
         val (caza, _) = cazandoLosCuatro()
         caza.zonas()
         assertEquals(TORRE, FarmeoDeEquipo.zonasDelPase!!.mapa)
-        // Draus cambia de mapa: ahí nadie aguanta solo.
+        assertFalse(registro(), "Según el cálculo" in registro())
+        // Draus cambia de mapa: ahí solos no aguantan. Hasta la v1.377 iban juntos; Angel, 26-dic: «Quita lo de si no aguantan sigan al líder».
         Registro.mapaActual = PELIGROSO; Acompanantes.lista.forEach { it.mapa = PELIGROSO }
         caza.zonas()
-        assertNull(FarmeoDeEquipo.zonasDelPase); assertFalse(FarmeoDeEquipo.cazaSolo("GrinSluner"))
+        val z = FarmeoDeEquipo.zonasDelPase!!
+        assertEquals(PELIGROSO to setOf("SandSliner", "GrinSluner"), z.mapa to z.zonas.farmean)
+        for (quien in z.zonas.farmean) assertEquals(EditarConfig.FARMAR, FarmeoDeEquipo.modoDe(quien, true))
         val lago = d.mapas[PELIGROSO]!!.nombre
-        assertTrue(registro(), "Caza: en $lago van juntos: SandSliner, GrinSluner no aguantan ahí sin el grupo." in registro())
-        assertEquals("en $lago van juntos: SandSliner, GrinSluner no aguantan ahí sin el grupo", FarmeoDeEquipo.comoCazan)
-        // Y de vuelta a uno donde sí.
+        println(FarmeoDeEquipo.comoCazan)
+        assertFalse(registro(), "van juntos" in registro())
+        // A quién le cuesta (también a Draus, sin los otros), con el porqué: en el registro y en lo que se ve en Ajustes.
+        assertEquals(setOf("SandSliner", "GrinSluner", "Draus"), z.zonas.justos.map { it.quien }.toSet())
+        assertTrue(registro(), Regex("Caza: cada uno en su zona — SandSliner, GrinSluner cazan su zona de ${Regex.escape(lago)} con «Farmear por mi cuenta» .+ Según el cálculo, " +
+            Regex.escape(z.zonas.justos.joinToString("; ") { it.texto() }) + "\\.").containsMatchIn(registro()))
+        assertTrue(FarmeoDeEquipo.comoCazan, z.zonas.justos.all { " · " + it.texto() in FarmeoDeEquipo.comoCazan })
+        // Y de vuelta: se mira de nuevo.
         Registro.mapaActual = TORRE; Acompanantes.lista.forEach { it.mapa = TORRE }
         caza.zonas()
         assertTrue(FarmeoDeEquipo.cazaSolo("GrinSluner"))
-        assertEquals(2, Regex("Caza: cada uno en su zona").findAll(registro()).count())
+        assertEquals(3, Regex("Caza: cada uno en su zona").findAll(registro()).count())
     }
 
     @Test fun `mientras el grupo caza otra cosa, las zonas son las de esa cosa`() {
@@ -336,7 +346,7 @@ class ComoCazaElGrupoV375Test {
         caza.zonas()
         assertTrue(FarmeoDeEquipo.cazaSolo("GrinSluner"))
         // Una carta del Álbum, también cada uno en su zona (v1.375): solo a su monstruo.
-        val mob = 1189 // Arquero orco: con él, GrinSluner aguanta solo ahí.
+        val mob = 1189 // Arquero orco.
         val yo = Registro.luchador()!!
         val (grupo, _) = Autopiloto.grupoParaFarmear(yo)!!
         val m = PilotoDelPase.juntos(mob, TORRE, d.mapas[TORRE]!!.spawn.map { it.first }.filter { it != mob }, grupo, d, null, true, Registro.calibracion)!!
@@ -377,23 +387,22 @@ class ComoCazaElGrupoV375Test {
         caza.llamar("marcarZonasDelPase"); assertTrue(FarmeoDeEquipo.cazaSolo("GrinSluner"))
     }
 
-    @Test fun `quien muere dos veces en una hora cazando su zona vuelve con el grupo en ese mapa`() {
+    @Test fun `quien muere cazando su zona sigue en su zona - lo que cambia es el mapa (v1_378)`() {
         val (caza, comps) = cazandoLosCuatro()
         caza.zonas()
         val grin = comps[1]
-        caza.llamar("alMorirAcompanante", grin, TORRE)
-        assertTrue("una muerte no es nada", FarmeoDeEquipo.cazaSolo("GrinSluner")); assertFalse(registro(), "Murió 2 veces" in registro())
-        caza.llamar("alMorirAcompanante", grin, TORRE)
-        assertTrue(registro(), "[GrinSluner] Murió 2 veces en una hora cazando su zona de ${d.mapas[TORRE]!!.nombre}: ahí vuelve a cazar con el grupo 6 h." in registro())
-        assertEquals(setOf("grinsluner"), FarmeoDeEquipo.sinZonaEn(TORRE))
-        // En la vuelta siguiente: SandSliner sigue en su zona y GrinSluner, con Draus.
-        caza.zonas()
-        assertEquals(setOf("SandSliner"), FarmeoDeEquipo.zonasDelPase!!.zonas.farmean)
-        assertEquals(EditarConfig.SEGUIR, FarmeoDeEquipo.modoDe("GrinSluner", true)); assertEquals(EditarConfig.FARMAR, FarmeoDeEquipo.modoDe("SandSliner", true))
-        // Ya con el grupo, sus muertes son las de siempre (no las de su zona). Y a las 6 horas se prueba de nuevo.
-        assertFalse(caza.llamar("muerteEnSuZona", grin, TORRE) as Boolean)
-        assertTrue(FarmeoDeEquipo.sinZonaEn("otro_mapa").isEmpty())
-        assertTrue(FarmeoDeEquipo.sinZonaEn(TORRE, System.currentTimeMillis() + FarmeoDeEquipo.SIN_ZONA_MS + 1).isEmpty())
+        // Hasta la v1.377, a la segunda muerte en una hora volvía con Draus por 6 h en ese mapa.
+        assertFalse(Autopiloto.memoria.peligroso(TORRE, 0.0))
+        repeat(3) {
+            (grin.leer("a") as Acompanante).aplicar(Evento.Muerte(TORRE))
+            caza.llamar("alMorirAcompanante", grin, TORRE)
+            caza.poner("cazaZonasEn", 0L); caza.zonas()
+            assertEquals(setOf("SandSliner", "GrinSluner"), FarmeoDeEquipo.zonasDelPase!!.zonas.farmean)
+            assertEquals(EditarConfig.FARMAR, FarmeoDeEquipo.modoDe("GrinSluner", true))
+        }
+        assertFalse(registro(), "vuelve a cazar con el grupo" in registro() || "vuelven a cazar juntos" in registro())
+        // Sus muertes cuentan como las del grupo: el autopiloto toma ese mapa por peligroso y elige otro.
+        assertTrue(Autopiloto.memoria.peligroso(TORRE, 0.0))
     }
 
     // ── Lo medido y el equipo ──

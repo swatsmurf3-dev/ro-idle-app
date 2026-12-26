@@ -360,10 +360,13 @@ object CazaEnGrupo {
      * mapa y el canal del abate, y los que cazan su zona están en los del líder. Lo que matan todos va a un fondo (lo del grupo del líder sin su
      * bono, con el de los que ayudan en el abate) que se divide entre todos, con el bono de todos. Antes al que farmea le quedaba la suya entera,
      * sin dividir ni bono, y lo del líder se dividía solo entre los suyos: con 4, la vista previa quedaba de 11 a 24 % abajo.
+     *
+     * [rq] null (v1.378): los del líder no matan nada ahí (o no se puede calcular); lo de los que cazan su zona se reparte igual, si [repartida].
      */
-    fun expEnZonas(propia: Map<String, Double>, rq: Resultado, quedan: List<String>): Map<String, Double> {
-        if (!rq.repartida) return propia + rq.expHora
-        val fondo = propia.values.sum() + rq.expHora.values.sum() / (1 + bonoDe(quedan.size) / 100.0)
+    fun expEnZonas(propia: Map<String, Double>, rq: Resultado?, quedan: List<String>, repartida: Boolean = rq?.repartida == true): Map<String, Double> {
+        val delLider = rq?.expHora.orEmpty()
+        if (!repartida) return propia + delLider
+        val fondo = propia.values.sum() + delLider.values.sum() / (1 + bonoDe(quedan.size) / 100.0)
         val todos = propia.keys.toList() + quedan
         val parte = fondo / todos.size * (1 + bonoDe(todos.size) / 100.0)
         return todos.associateWith { parte }

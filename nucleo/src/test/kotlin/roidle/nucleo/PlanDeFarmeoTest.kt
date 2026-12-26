@@ -82,7 +82,7 @@ class PlanDeFarmeoTest {
     }
 
     @Test
-    fun `solo farmea el que aguanta, el lider nunca y el Sacerdote va con el lider`() {
+    fun `el lider no se separa y el Sacerdote va con el lider`() {
         val l = integrantes()
         val s = assertNotNull(PlanDeFarmeo.enSuZona("mjolnir_01", l, l.associate { it.nombre to PlanDeFarmeo.piezas(it, d) }, grupo(l), d, null, true, 1.0))
         println("Cada uno en su zona: " + s.texto(d) + " · ${"%.2f".format(s.piezasHora)} por hora · ${s.riesgo}")
@@ -96,7 +96,7 @@ class PlanDeFarmeoTest {
         // Sin «Farmar» en su bot (el servidor no lo ofrece), nadie se separa.
         val sinFarmar = l.map { it.copy(farmarPorConta = false) }
         assertNull(PlanDeFarmeo.enSuZona("mjolnir_01", sinFarmar, sinFarmar.associate { it.nombre to PlanDeFarmeo.piezas(it, d) }, grupo(sinFarmar), d, null, true, 1.0))
-        // Y con «solo» elegido, donde nadie puede farmear solo la salida es en grupo.
+        // Y con «solo» elegido, si nadie puede separarse la salida es en grupo.
         val e = assertNotNull(PlanDeFarmeo.elegir(sinFarmar, grupo(sinFarmar), PlanDeFarmeo.Modo.SOLO, true, 70, d, null, true))
         assertEquals(PlanDeFarmeo.Modo.GRUPO, e.modo)
     }
