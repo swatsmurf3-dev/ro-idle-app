@@ -450,7 +450,7 @@ class Sesion(
     @Volatile var cartasDeArma: CartasDeArma.Eleccion? = null
     /** ¿La carta del arma la elige el motor? (v1.342: con «Lo que rinda más»). Si no, las que nombra la build. */
     @Volatile var armaConMotor: () -> Boolean = { false }
-    /** ¿Le van a cambiar el arma? (v1.382: el plan del Director.) Entretanto no se encaja la de la build en la que lleva: encajada no sale. */
+    /** ¿Le van a cambiar el arma? (v1.382: el plan del Director.) Entretanto no se encaja la de la build en la que lleva: encajada no sale sola. */
     @Volatile var armaPorCambiar: () -> Boolean = { false }
 
     /**
@@ -541,7 +541,7 @@ class Sesion(
             avisarCartasQueEsperan(bolsa, datos, clase, deArma) { cambios }
             return
         }
-        linea("Cartas: encajo ${plan.texto} (${if (conMotor != null) "el arma ya no cambia" else "la build la pide y la guía se queda con esa pieza"}; encajada no sale).")
+        linea("Cartas: encajo ${plan.texto} (${if (conMotor != null) "el arma ya no cambia" else "la build la pide y la guía se queda con esa pieza"}; encajada no sale sola).")
         encajeActivo = MandadoDeCarta(plan).also { it.tic(manos) }
     }
 

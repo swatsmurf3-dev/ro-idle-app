@@ -16162,7 +16162,7 @@ Angel (26-dic): «modifiques la opción de registrar cartas, si la carta que lle
   del arma que ya no cambia la sigue eligiendo el motor.
 - **Una pieza de paso con su carta se cambia como cualquier otra** (`Encaje.fija`), contando lo que vale la carta que lleva. La pieza que se quita queda en la mochila con su carta y no se vende.
   Las que no se cambian: la que lleva una carta que ninguna build pide ahí (la encajaste tú) y la definitiva con la suya.
-- **Cuándo la carta espera en la mochila**, porque encajada no sale:
+- **Cuándo la carta espera en la mochila**, porque encajada no sale sola (la saca el NPC «Quitar Cartas» de Prontera: 100.000 z por intento, y falla la mitad de las veces; la app no lo usa):
   - todavía no lleva una pieza de su build con un encaje libre (las del Edén no tienen encajes);
   - la fase de la pieza termina en 3 niveles o menos;
   - una fase cercana (a 10 niveles, o que empieza antes del 46) la pide para otra pieza que se queda más tiempo, y solo tiene una copia;

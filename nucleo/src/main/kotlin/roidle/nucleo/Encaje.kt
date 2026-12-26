@@ -22,7 +22,7 @@ object Encaje {
 
     /**
      * A cuántos niveles de la fase siguiente (v1.382) una carta suelta que también pide esa fase se guarda para la pieza que llevará, en vez de
-     * ir en la de paso: encajada no sale.
+     * ir en la de paso: encajada no sale sola.
      */
     const val GUARDAR_NIVELES = 10
     /** Una fase que empieza a este nivel o antes llega en un par de horas (del 12 al 46, de 1 a 3 h de caza): para ella se guarda siempre. */
@@ -273,7 +273,7 @@ object Encaje {
         if (reciben.values.any { c in it }) return if (cambia(r)) "la guarda: la guía va a cambiar lo que lleva ahí" else null
         puestas.firstNotNullOfOrNull { p -> aqui.seGuardaPara(p.itemId, c)?.takeIf { huecos(p.itemId, datos) > p.cartasPuestas.size } }?.let { f ->
             val para = piezasDe(f, r).filter { huecos(it, datos) > 0 }
-            return "la guarda para ${para.take(2).joinToString(" o ") { nombre(it) }}, de su build desde el nivel ${f.desde} (una carta encajada no sale)"
+            return "la guarda para ${para.take(2).joinToString(" o ") { nombre(it) }}, de su build desde el nivel ${f.desde} (una carta encajada no sale sola)"
         }
         val desde = piden.first().desde
         val cuando = if (desde > actual.desde) "su build la pide desde el nivel $desde" else null

@@ -143,7 +143,7 @@ class CartasDeLaBuildV382Test {
         assertNull(espera("bardo-defensivo", 50, "Bard", PECO, m))
         assertNull(encaje("bardo-defensivo", 62, "Bard", m))
         val porque = assertNotNull(espera("bardo-defensivo", 62, "Bard", PECO, m))
-        assertTrue(porque.startsWith("la guarda para Bendición de Odín [1]") && porque.endsWith("de su build desde el nivel 70 (una carta encajada no sale)"), porque)
+        assertTrue(porque.startsWith("la guarda para Bendición de Odín [1]") && porque.endsWith("de su build desde el nivel 70 (una carta encajada no sale sola)"), porque)
         // Con otra copia, una va ya; y si ya tiene la Bendición, espera desde antes.
         assertEquals("Carta Peco Peco en Mallas [1]", encaje("bardo-defensivo", 62, "Bard", m + suelta(PECO)))
         assertNull(encaje("bardo-defensivo", 50, "Bard", m + suelta(BENDICION_1)))

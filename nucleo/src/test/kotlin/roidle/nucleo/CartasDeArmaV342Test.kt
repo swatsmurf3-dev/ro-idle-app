@@ -167,7 +167,7 @@ class CartasDeArmaV342Test {
         llega(ServidorFalso.fijo(Id.ZC_REQ_TAKEOFF_EQUIP_ACK2, Escritor(5).u16(2).u16(0x22).u8(0).bytes()))
         pasar(3_000)
         assertEquals(listOf(9), encajadas())
-        assertTrue(lineas().any { "Alabarda [1] +4 (+11 % de EXP por hora en sus mapas) (el arma ya no cambia; encajada no sale)." in it }, lineas().toString())
+        assertTrue(lineas().any { "Alabarda [1] +4 (+11 % de EXP por hora en sus mapas) (el arma ya no cambia; encajada no sale sola)." in it }, lineas().toString())
         // Con el arma quitada para encajarla, la carta tampoco va al álbum.
         assertTrue(TRABAJADOR !in registradas(), registradas().toString())
     }

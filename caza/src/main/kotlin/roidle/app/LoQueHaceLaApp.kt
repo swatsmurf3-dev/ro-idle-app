@@ -121,7 +121,8 @@ object LoQueHaceLaApp {
         "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
         "reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con " +
         "pasos seguros le gana, la refina y se la pone. Encaja las cartas que pide la build en las piezas de la build que lleva, también en las " +
-        "de paso: al cambiarlas por otra mejor quedan en la mochila con su carta, porque encajada no sale. La carta que todavía no tiene dónde ir " +
+        "de paso: al cambiarlas por otra mejor quedan en la mochila con su carta, porque encajada no sale sola (la saca el NPC Quitar Cartas de " +
+        "Prontera: 100.000 z por intento, y falla la mitad de las veces; la app no lo usa). La carta que todavía no tiene dónde ir " +
         "espera en la mochila. La del arma que ya no va a cambiar la elige el motor (salvo con «Solo la build»): la común que más EXP por hora le " +
         "da en sus mapas; una que da mucho menos que la mejor no la encaja. Refina con el NPC Refinado " +
         "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
