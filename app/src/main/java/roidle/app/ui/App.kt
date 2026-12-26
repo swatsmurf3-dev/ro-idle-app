@@ -141,6 +141,8 @@ class EstadoNav {
     var grupoAbierto by mutableStateOf<Int?>(null)
     /** La cuenta (su lugar) que viene marcada en el grupo nuevo, cuando se crea desde su hoja («Grupo nuevo» en «¿Dónde juega?»). */
     var nuevoCon by mutableStateOf<Int?>(null)
+    /** «Unirme con un código» abierto (v1.385): entrar al grupo del otro teléfono. */
+    var uniendome by mutableStateOf(false)
     /** Las cuentas de lo copiado, para elegir cuál va a los campos de la pantalla de inicio (v1.261; vacía = no se elige). */
     var copiadas by mutableStateOf<List<CredencialVista>>(emptyList())
     var avanzado by mutableStateOf<Avanzado?>(null)
@@ -175,8 +177,9 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val v = control.vista
     val c = ro
     if (!v.activa && v.personajes.isEmpty()) {
-        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null) {
+        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null || nav.uniendome) {
             when {
+                nav.uniendome -> nav.uniendome = false
                 nav.cuentaAbierta != null -> nav.cuentaAbierta = null
                 nav.grupoAbierto != null -> nav.grupoAbierto = null
                 nav.avanzado != null -> nav.avanzado = null
@@ -196,8 +199,9 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val scroll = nav.scroll
     LaunchedEffect(nav.pestana) { scroll.scrollTo(0) }
     BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.cuentaAbierta != null ||
-        nav.grupoAbierto != null || nav.pestana != Pestana.GRUPO) {
+        nav.grupoAbierto != null || nav.uniendome || nav.pestana != Pestana.GRUPO) {
         when {
+            nav.uniendome -> nav.uniendome = false
             nav.cuentaAbierta != null -> nav.cuentaAbierta = null
             nav.grupoAbierto != null -> nav.grupoAbierto = null
             nav.avanzado != null -> nav.avanzado = null

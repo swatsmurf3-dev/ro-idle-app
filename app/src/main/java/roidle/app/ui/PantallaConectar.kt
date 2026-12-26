@@ -206,6 +206,7 @@ private fun TarjetaDeTusCuentas(t: TusGruposVista, control: ControlUi, nav: Esta
             val suyas = t.deGrupo(g.numero)
             FilaDeTusCuentas(if (g.armado) "users" else "user", g.titulo, suyas, nota = when {
                 suyas.isEmpty() -> "Sin cuentas todavía"
+                g.dosTelefonos != null -> if (g.dosTelefonos.lleva) "En dos teléfonos: lo lleva este" else "En dos teléfonos: lo lleva el otro"
                 g.armado -> null
                 else -> "Juega sola hasta que le agregues otra"
             }, descripcion = "Editar ${g.titulo}") { nav.nuevoCon = null; nav.grupoAbierto = g.numero }

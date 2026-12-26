@@ -61,6 +61,13 @@ interface ControlUi {
      * reglas, todo de una vez.
      */
     fun guardarGrupo(numero: Int?, g: GrupoEditado): String? = null
+    /**
+     * «Unirme con un código» (v1.385): las cuentas de los lugares [cuentas] entran al grupo del otro teléfono, el de [codigo] («Los Pibes#482913»), y siguen a
+     * su líder.
+     */
+    fun unirseConCodigo(codigo: String, cuentas: Set<Int>): String? = null
+    /** El código de un grupo que haya en lo copiado (v1.385); null si no hay ninguno. */
+    fun codigoCopiado(): String? = null
     /** Quita el grupo [numero] (v1.301): sus cuentas juegan solas. */
     fun quitarGrupo(numero: Int): String? = null
     /** «Solo apoyo» de la cuenta del lugar [lugar] (la que sigue al líder): usa habilidades de apoyo y se queda atrás. */

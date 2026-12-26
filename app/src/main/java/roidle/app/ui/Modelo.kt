@@ -1,6 +1,7 @@
 package roidle.app.ui
 
 import androidx.compose.runtime.Immutable
+import roidle.nucleo.TusGrupos.OtroTelefono
 
 /*
  * Lo que la interfaz muestra, ya armado (v1.201). Las pantallas solo leen esto y avisan con [ControlUi]: no tocan Registro,
@@ -303,14 +304,37 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val expHora: String? = null,
     /** El lugar de su líder (v1.301; null sin cuentas): el que viene elegido en su hoja. */
     val lugarLider: Int? = null,
+    /** Va repartido en dos teléfonos (v1.385); null si todas sus cuentas van en este. */
+    val dosTelefonos: DosTelefonosVista? = null,
 ) {
     /** Cómo se llama en el juego (v1.301): el nombre que elegiste o, vacío, el de su líder (como «Criar grupo» del juego). */
     val nombreEnElJuego: String get() = nombre.ifBlank { lider }
 }
 
 /**
+ * Un grupo repartido en dos teléfonos, visto desde este (v1.385; Angel: «conectar un grupo en 2 teléfonos diferente […] para poder usar 2 cuentas en uno y
+ * otras 2 en otro en un solo grupo»): [lleva], lo lleva este y muestra su [codigo]; si no, se unió con el del otro. [alla], las cuentas del otro teléfono que ya
+ * están en el grupo, quien lo lleva primero; [juntos], los dos pilotos van sincronizados por el wifi; [notas], cómo va, en palabras.
+ */
+@Immutable data class DosTelefonosVista(
+    val lleva: Boolean,
+    val codigo: String,
+    val contrasena: String,
+    val alla: List<QuienVista> = emptyList(),
+    val juntos: Boolean = false,
+    val notas: List<NotaDelGrupo> = emptyList(),
+) {
+    /** Sin el código a la vista: lleva la contraseña del grupo. */
+    override fun toString(): String = "DosTelefonosVista(lleva=$lleva, juntos=$juntos, alla=${alla.map { it.nombre }}, notas=$notas)"
+}
+
+/** Algo que decir de cómo va un grupo; [problema]: hay algo que arreglar (en ámbar). */
+@Immutable data class NotaDelGrupo(val texto: String, val problema: Boolean = false)
+
+/**
  * Lo que dejaste en la hoja de un grupo (v1.301, «Crear grupo» o «Editar»): su [nombre] (vacío = «Grupo N» en la app y el de su líder en el
- * juego), sus [cuentas] (por lugar; las que salen juegan solas), su [lider] (un lugar de [cuentas]; null = la primera) y sus reglas.
+ * juego), sus [cuentas] (por lugar; las que salen juegan solas), su [lider] (un lugar de [cuentas]; null = la primera) y sus reglas. En dos teléfonos
+ * (v1.385), quién lo lleva ([otroTelefono]) y su [contrasena] en el juego; las cuentas que salen no se conectan aquí.
  */
 @Immutable data class GrupoEditado(
     val nombre: String,
@@ -318,7 +342,12 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val lider: Int?,
     val expRepartida: Boolean = true,
     val botinComun: Boolean = true,
-)
+    val otroTelefono: OtroTelefono = OtroTelefono.NO,
+    val contrasena: String = "",
+) {
+    /** Sin la contraseña a la vista. */
+    override fun toString(): String = "GrupoEditado(«$nombre», cuentas=$cuentas, lider=$lider, exp=$expRepartida, botin=$botinComun, otroTelefono=$otroTelefono)"
+}
 
 /**
  * El pase de batalla de un personaje. [objetivos] (v1.250): sus misiones de cazar con el monstruo y cuánto lleva (las que faltan
