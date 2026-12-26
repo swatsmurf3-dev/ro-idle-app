@@ -12,7 +12,8 @@ import kotlin.math.max
  * - Magnificat: duplica la recuperación de SP.
  * - Del Herrero al grupo: Adrenalina Pura (−20 % de retraso con hacha o maza; −30 % el Herrero, ya está en
  *   [Maestrias]), Manejo Perfecto (sin castigo de tamaño) y Fuerza Violenta (+5 % de daño).
- * - Propios: Concentración (+(2+nv) % de AGI y DEX) y Guardia automática (bloquea golpes, el escudo).
+ * - Propios: Concentración (+(2+nv) % de AGI y DEX), Guardia automática (bloquea golpes, el escudo) y Amplificación Mística (el Gran
+ *   Hechicero: +2 % de MATQ por nivel a todas sus magias; v1.373).
  *
  * Lo que el servidor ya muestra en tus números (ATK, HIT, ASPD, DEF de VIT…) incluye los buffs que tienes
  * puestos en ese momento: un buff activo que nadie te va a mantener se quita del cálculo, y uno que ya está
@@ -32,13 +33,16 @@ object Buffs {
     const val MAGNIFICAT = 74
     const val GLORIA = 75
     const val GUARDIA = 249
+    const val AMPLIFICACION_MISTICA = 366
 
     /** Icono de estado del juego (EFST) de cada habilidad. */
     val EFST = mapOf(ANGELUS to 9, BENDICION to 10, AUMENTAR_AGI to 12, IMPOSITIO to 15, KYRIE to 19, MAGNIFICAT to 20, GLORIA to 21,
-        Maestrias.ADRENALINA to 23, Maestrias.MANEJO_PERFECTO to 24, Maestrias.FUERZA_VIOLENTA to 25, CONCENTRACION to 3, GUARDIA to 58)
-    private val NIVEL_MAX = mapOf(BENDICION to 10, AUMENTAR_AGI to 10, ANGELUS to 10, IMPOSITIO to 5, GLORIA to 5, CONCENTRACION to 10)
+        Maestrias.ADRENALINA to 23, Maestrias.MANEJO_PERFECTO to 24, Maestrias.FUERZA_VIOLENTA to 25, CONCENTRACION to 3, GUARDIA to 58,
+        AMPLIFICACION_MISTICA to 113)
+    private val NIVEL_MAX = mapOf(BENDICION to 10, AUMENTAR_AGI to 10, ANGELUS to 10, IMPOSITIO to 5, GLORIA to 5, CONCENTRACION to 10,
+        AMPLIFICACION_MISTICA to 10)
     /** Los que cambian números que el servidor muestra (y por eso se quitan o no se repiten si ya están puestos). */
-    private val SE_VEN = setOf(BENDICION, AUMENTAR_AGI, ANGELUS, IMPOSITIO, GLORIA, CONCENTRACION)
+    private val SE_VEN = setOf(BENDICION, AUMENTAR_AGI, ANGELUS, IMPOSITIO, GLORIA, CONCENTRACION, AMPLIFICACION_MISTICA)
     private val BLOQUEO = doubleArrayOf(0.0, 0.05, 0.10, 0.14, 0.18, 0.21, 0.24, 0.26, 0.28, 0.29, 0.30)
     private val CON_HACHA_O_MAZA = setOf("1hAxe", "2hAxe", "Mace", "2hMace")
 
@@ -224,6 +228,8 @@ object Buffs {
         CONCENTRACION -> atributos(yo, agi = signo * yo.atributos.agi * (2 + nv) / 100, dex = signo * yo.atributos.dex * (2 + nv) / 100)
         ANGELUS -> yo.copy(defVit = if (signo > 0) (yo.defVit * (1 + 0.05 * nv)).toInt() else (yo.defVit / (1 + 0.05 * nv)).toInt())
         IMPOSITIO -> yo.copy(atkArma = max(0, yo.atkArma + signo * 5 * nv))
+        AMPLIFICACION_MISTICA -> (1 + 0.02 * nv).let { k -> if (signo > 0) k else 1 / k }
+            .let { yo.copy(matkMin = Math.round(yo.matkMin * it).toInt(), matkMax = Math.round(yo.matkMax * it).toInt()) }
         else -> yo
     }
 

@@ -16,6 +16,7 @@ object Maestrias {
     const val MAESTRIA_ESPADA = 2        // +4 ATK por nivel con espada de una mano o daga
     const val MAESTRIA_DOS_MANOS = 3     // +4 por nivel con espada de dos manos
     const val RECUPERAR_HP = 4           // cada 10 s: 5·nv + 0,2 %·nv del HP máximo
+    const val DRENAJE_DE_ALMAS = 364      // Gran Hechicero: SP al matar con magia de un solo objetivo (v1.373)
     const val RECUPERAR_SP = 9           // cada 10 s quieto: 6·nv + 0,4 %·nv del SP máximo
     const val ATAQUE_DOBLE = 48          // golpe doble con daga: 5 % por nivel (7 % Pícaro y Acosador)
     const val MAESTRIA_LANZA = 55        // +4 por nivel con lanza; +5 montado en el Peco Peco (v1.240)
@@ -52,7 +53,7 @@ object Maestrias {
      */
     val NOMBRES: Map<Int, String> = mapOf(
         MAESTRIA_ESPADA to "Maestría de Espada", MAESTRIA_DOS_MANOS to "Maestría de Mandoble", RECUPERAR_HP to "Aumentar Recuperación de HP",
-        RECUPERAR_SP to "Aumentar Recuperación de SP", ATAQUE_DOBLE to "Doble Ataque", MAESTRIA_LANZA to "Maestría de Lanza",
+        DRENAJE_DE_ALMAS to "Drenaje de Almas", RECUPERAR_SP to "Aumentar Recuperación de SP", ATAQUE_DOBLE to "Doble Ataque", MAESTRIA_LANZA to "Maestría de Lanza",
         RAPIDEZ_DOS_MANOS to "Mandoble Acelerado", MAESTRIA_MAZA to "Maestría de Maza", PUNO_FIRME to "Vinculación de Empuñadura",
         PERICIA_ARMAMENTO to "Investigación de Armamento", ADRENALINA to "Ráfaga de Adrenalina", MANEJO_PERFECTO to "Perfección de Arma",
         FUERZA_VIOLENTA to "Propulsión Máxima", MAESTRIA_KATAR to "Maestría de Katar", GRITO_DE_GUERRA to "Rugido de Batalla",
@@ -226,6 +227,7 @@ object Maestrias {
         if (doble > 0) notas += (if (arma == "Revolver") "${nombre(ACCION_EN_CADENA)} (estimada)" else nombre(ATAQUE_DOBLE)) + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)
         if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "${nombre(ATAQUE_DOBLE)} con katar: la otra mano +${Math.round(katar * 100)}%"
+        if (nv(DRENAJE_DE_ALMAS) > 0) notas += "${nombre(DRENAJE_DE_ALMAS)} Nv ${nv(DRENAJE_DE_ALMAS)} (SP al matar de a uno con magia)"
         if (nv(RECUPERAR_SP) > 0) notas += "${nombre(RECUPERAR_SP)} Nv ${nv(RECUPERAR_SP)} (quieto)"
         val cura = if (nv(RECUPERAR_HP) > 0) nv(RECUPERAR_HP) * (5 + yo.hpMax * 0.002) / 10.0 else 0.0
         if (cura > 0) notas += "${nombre(RECUPERAR_HP)} +%.1f HP/s".format(cura)
@@ -270,6 +272,7 @@ object Maestrias {
             sinCastigoDeTamano = yo.sinCastigoDeTamano || perfecto, dobleGolpe = max(yo.dobleGolpe, doble),
             curaExtraSeg = yo.curaExtraSeg + cura, notasHabilidades = yo.notasHabilidades + notas,
             katarExtra = max(yo.katarExtra, katar), nivelRecuperarSp = max(yo.nivelRecuperarSp, nv(RECUPERAR_SP)),
+            nivelDrenaje = max(yo.nivelDrenaje, nv(DRENAJE_DE_ALMAS)),
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
             nivelInvestigacion = max(yo.nivelInvestigacion, nv(PERICIA_ARMAMENTO)),
             curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura,

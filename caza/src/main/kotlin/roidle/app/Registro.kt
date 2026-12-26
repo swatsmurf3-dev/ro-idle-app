@@ -794,7 +794,8 @@ object Registro {
      */
     fun motivoParaGuardar(o: roidle.nucleo.EnMochila, conPrecio: Boolean = true): String? = motivoParaGuardar(o, config, misiones, albumPrincipal, clasesParaVenta(), mochila,
         Autopiloto.build, conPrecio = conPrecio, cocinero = cocinero(parametro("Nivel base"), atributos),
-        guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")), paraEl = paraEl(nombrePersonaje))
+        guardadas = guardadasPorMapa(nombrePersonaje, mochila, parametro("Peso máximo")), paraEl = paraEl(nombrePersonaje),
+        renacido = clase in roidle.nucleo.Trascendidas.CLASES)
 
     /** Quien cocina, para la chance de la Culinária (v1.211); null sin sus atributos. */
     fun cocinero(nivelBase: Long?, a: roidle.nucleo.Atributos?): roidle.nucleo.Culinaria.Cocinero? =
@@ -993,6 +994,7 @@ object Registro {
      * - el refino: con «Refino», el Oridecon, el Elunium y sus minerales; con la progresión, lo que gasta el plan de la forja;
      * - lo que usa su bot: las pociones y consumibles de su config, la munición de su arma y de las armas de su build, lo que gastan las
      *   habilidades de su build y de su config ([GASTAN]) y la comida del homúnculo (la línea del Alquimista);
+     * - lo que es solo para clases trascendidas y le rendirá más que lo que lleva (v1.373; [roidle.nucleo.Sobrante.paraRenacer]);
      * - las cartas que le faltan a su álbum (el bot las registra) y lo que piden sus misiones aceptadas, hasta entregarlo;
      * - lo puesto, lo refinado o con cartas, lo de la cuenta y lo que el NPC no compra;
      * - y lo que se marque en «Reglas de venta» (por omisión, solo el refino).
@@ -1013,7 +1015,9 @@ object Registro {
                       /** Lo que guarda para sus mapas (v1.236; [guardadasPorMapa]): no se vende. */
                       guardadas: Set<Int> = emptySet(),
                       /** Las pociones de velocidad que toma (v1.341) y las cartas para su arma (v1.342; [Registro.paraEl]). */
-                      paraEl: Set<Int> = emptySet()): String? {
+                      paraEl: Set<Int> = emptySet(),
+                      /** Ya renació (v1.373): solo cambia cómo se dice lo que guarda para su clase trascendida. */
+                      renacido: Boolean = false): String? {
         val id = o.itemId
         val r = reglas
         // Las monedas de la Praça de Zeny solo sirven para vendérselas al NPC (y son del servidor: 9.003.000 y siguientes).
@@ -1026,6 +1030,11 @@ object Registro {
         // Lo que se pone en alguno de sus mapas (v1.236), mientras quepa en el peso.
         if (id in guardadas) return "se lo pone en alguno de sus mapas"
         val obj = datos.objeto(id) ?: return "no lo conozco"
+        // Lo que es solo para clases trascendidas y le rendirá más que lo que lleva (v1.373): para cuando renazca y llegue a su nivel.
+        if (obj.equipo?.soloTrascendidas == true && mochilaDe != null)
+            roidle.nucleo.Sobrante.paraRenacer(o, mochilaDe, datos, build, clases)?.let {
+                return if (renacido) "para cuando llegue al nivel ${obj.equipo?.nivelMinimo}" else "para cuando sea ${datos.clases[it]?.nombreEs ?: it}"
+            }
         if (conPrecio && obj.ventaNpc <= 0) return "la tienda no lo compra"
         // Con runa Legendaria o 4 runas, el NPC no la compra (juego 1.2.7; v1.363): contarla como vendible mandaba a la tienda por nada. La que
         // no usa va al almacén ([paraElArmazem]).

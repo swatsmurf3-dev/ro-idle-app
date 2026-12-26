@@ -322,6 +322,8 @@ data class Luchador(
     val probTriple: Double = 0.0,
     /** Nivel de Aumentar Recuperación de SP: +6 SP y +0,4 % del SP máximo por nivel cada 10 s quieto (v1.186). */
     val nivelRecuperarSp: Int = 0,
+    /** Nivel de Drenaje de Almas (Gran Hechicero, v1.373): el SP que devuelve lo que mata con magia de un solo objetivo ([EstrategiaDeHabilidades.spDeDrenaje]). */
+    val nivelDrenaje: Int = 0,
     /**
      * Lo que suman las piezas puestas y sus cartas según el motor del juego (v1.188): el % contra raza, tamaño, elemento y clase del
      * monstruo, el de la magia contra raza, el de cada habilidad, el daño crítico y a distancia, las reducciones y la EXP extra.

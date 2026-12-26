@@ -739,6 +739,7 @@
     "Poca vida para una caza de área: al 85 en el Núcleo de Juperos el Dimik (Agua) pide dos Iras de Thor y con tres encima el margen es 0,6 (caes antes de tumbarlos). Si muere ahí, que la app cambie de mapa; la VIT 53 del final y la Carta Raydric lo suben a 1,1–1,3.",
     "Del 46 al ~49 (job 1–3 de Hechicero) caza con las Lanzas: la Ventisca pide Trueno de Júpiter 3 antes.",
     "Sin SP no hace nada: la Ventisca cuesta 78 y la sostiene la Recuperación de SP 10 (851 SP/min de vuelta al 70, +66 % frente a la 5), no las pociones.",
+    "Haz la misión de Protección Arcana del Mago (no cuesta puntos de habilidad): baja lo que te quita cada golpe mientras tengas SP, y la app la mantiene puesta sola si la aprendiste. La app no hace esa misión por ti.",
     "Las cartas caen al 0,005 % y la Apertura de la Sabiduría al 0,3 %: son objetivos, la build rinde con lo de la plaza.",
     "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
    ],
@@ -1547,6 +1548,7 @@
     "El Trueno cuesta 47 SP y las Lanzas 30: el primer minuto el Trueno mata más (al 99, 13,75 contra 7,5 abates), pero en una hora manda el SP y la app pasa a las Lanzas. Es normal ver más Lanzas que Truenos.",
     "Del 46 al ~55 (job 1–10 de Hechicero) el Trueno sube de 1 a 10; hasta el 3–4 caza con las Lanzas.",
     "Ventisca y Meteoros solo valen con 2–3 monstruos juntos; en este estilo son de reserva.",
+    "Haz la misión de Protección Arcana del Mago (no cuesta puntos de habilidad): baja lo que te quita cada golpe mientras tengas SP, y la app la mantiene puesta sola si la aprendiste. La app no hace esa misión por ti.",
     "Las cartas caen al 0,005 % y la Apertura de la Sabiduría al 0,3 %: son objetivos, la build rinde con lo de la plaza.",
     "Guía calculada con el motor de combate del juego; no reinicia puntos ni habilidades."
    ],

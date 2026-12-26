@@ -123,6 +123,7 @@ object LoQueHaceLaApp {
         "farmea solo lo suyo: lo de fuera que ya tenga va solo en un lugar vacío, y lo del Edén mientras ahí no lleve nada de la build (el arma del " +
         "Edén, si rinde más). Una pieza que quitó para ponerle otra no vuelve en 24 horas, y un arma se cambia por lo que rinde en los mapas de su " +
         "nivel, no solo en el de ahora. " +
+        "Lo que es solo para clases trascendidas y le rendirá más que lo que lleva lo guarda en la mochila para cuando renazca (de cada lugar, la mejor). " +
         "Reserva por cuenta: la mayor entre la reserva configurada (Límites ›) y el 25 % del saldo. Va con cualquier modo. Apagado, no " +
         "compra, no refina, no encaja ni se pone nada solo."
 
@@ -130,7 +131,7 @@ object LoQueHaceLaApp {
         "gratis a la Kafra de Prontera, abre «Usar el almacén» (el de la cuenta, nunca el de la familia) y guarda de una vez: el refino " +
         "que sobra (en la mochila quedan 10 de cada material que usa la forja y 10 de su mineral bruto; lo que la forja no usa va " +
         "entero) y lo que guardas sin usarlo (lo de «Reglas de venta» y lo que el NPC no compra). Nunca guarda lo que se vende, lo " +
-        "puesto, lo de su build, lo que usa su bot, la munición, las cartas que le faltan al álbum ni lo que piden sus misiones. Si a la " +
+        "puesto, lo de su build, lo que se pondrá al renacer, lo que usa su bot, la munición, las cartas que le faltan al álbum ni lo que piden sus misiones. Si a la " +
         "forja le falta material y en el almacén hay, lo trae (hasta 10; el bruto solo si no hay puro). Como mucho cada 30 min y vuelve " +
         "a su mapa. Apagado, no va."
 

@@ -70,6 +70,76 @@ object Sobrante {
         return cuentas.all { v -> v(o) <= (if (e.donde == 136) acc.minOf { v(it) } else ocupan.sumOf { v(it) }) + 0.01 }
     }
 
+    /** Las ranuras de siempre (sin los visuales, de 1024 en adelante). */
+    private const val DE_SIEMPRE = 0x3FF
+
+    /**
+     * ¿[o] (en la mochila, sin poner) es solo para clases trascendidas y le rendirá más que lo que lleva? (v1.373, Angel, por la Malla
+     * Mejorada de un Cazador que será Francotirador: «haz que guarde las piezas para cuando renazca».) El nombre de la clase que se la
+     * pondrá («Sniper»), o null si no la guarda por esto. Desde la v1.346 la app ya sabía que no puede ponérsela todavía, pero con su build
+     * elegida la vendía, porque la build no la pide.
+     *
+     * - Le sirve a la última clase de su build ([clases] termina en ella) cuando renazca; las que no renacen no guardan nada.
+     * - Tiene que rendir más que lo puesto en su ranura (o no llevar nada ahí), con lo que vale cada bono para él o con la cuenta de siempre:
+     *   vender no tiene vuelta. Mientras no esté medido lo que vale cada bono para él ([PesosDeRunas]: recién abierta la app), se guarda, salvo
+     *   que lo puesto ya sea de trascendidas y mejor. El arma, solo si es del tipo de las de su build, por lo que pega ([golpe]).
+     * - De cada ranura, solo la mejor que tenga (dos accesorios): las demás se venden.
+     *
+     * Ya renacido también: empieza en el nivel 1 y la Malla Mejorada pide el 75. Hasta entonces la sigue guardando; cuando se la pone (o
+     * lleva algo mejor), las demás vuelven a las reglas de siempre.
+     */
+    fun paraRenacer(o: EnMochila, mochila: List<EnMochila>, datos: DatosDelJuego, build: Build?, clases: Collection<String>): String? {
+        if (o.equipado || o.cantidad <= 0 || build == null || build.equipoCompleto.isEmpty()) return null
+        val e = datos.objeto(o.itemId)?.equipo ?: return null
+        val final = clases.lastOrNull() ?: return null
+        if (!sirveAlRenacer(e, final)) return null
+        val clase = Trascendidas.de(final) ?: return null
+        val (magia, distancia) = deLaBuild(build, datos).third
+        val puestos = mochila.filter { it.equipado }
+        val ocupan = puestos.filter { it.puesto.toInt() and e.donde != 0 }
+        val caben = if (e.donde == 136) 2 else 1
+        val rivales = mochila.filter { x -> !x.equipado && x.cantidad > 0 && x.indice != o.indice && datos.objeto(x.itemId)?.equipo?.let { it.donde == e.donde && sirveAlRenacer(it, final) } == true }
+        val cuentas: List<(EnMochila) -> Double>
+        var sinMedir = false
+        if (e.donde and 2 != 0) {
+            val tipos = build.equipoCompleto.flatMap { f -> f.piezas.filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas } }
+                .mapNotNull { datos.objeto(it)?.equipo?.armaTipo }.toSet()
+            if (e.armaTipo !in tipos) return null
+            cuentas = listOf { x -> golpe(x, datos, magia, distancia) }
+        } else {
+            val perfil = PerfilDeRunas(magia, distancia, PesosDeRunas.de(build.id))
+            val fija = { x: EnMochila -> EquipoDeBuild.valor(datos.objeto(x.itemId), x.refino) + Runas.valor(x.runas, magia, distancia) }
+            sinMedir = perfil.pesos == null && ocupan.none { x -> datos.objeto(x.itemId)?.equipo?.soloTrascendidas == true }
+            cuentas = if (perfil.pesos == null) listOf(fija) else listOf({ x -> EquipoDeBuild.valorDe(x, datos, perfil) }, fija)
+        }
+        val guarda = cuentas.any { v ->
+            val suyo = v(o)
+            // Lo que tiene que pasar: lo puesto en esa ranura (de los accesorios, el que menos rinde; con una libre, nada).
+            val puesto = when {
+                e.donde and 2 != 0 -> ocupan.filter { it.puesto.toInt() and 2 != 0 }.maxOfOrNull(v) ?: 0.0
+                caben == 2 -> if (ocupan.size < 2) 0.0 else ocupan.minOf(v)
+                else -> ocupan.sumOf(v)
+            }
+            (sinMedir || suyo > puesto + 0.01) && rivales.count { x -> v(x) > suyo + 1e-9 || (Math.abs(v(x) - suyo) <= 1e-9 && x.indice < o.indice) } < caben
+        }
+        return clase.takeIf { guarda }
+    }
+
+    private fun sirveAlRenacer(e: DatosDelJuego.Equipo, clase: String): Boolean =
+        e.soloTrascendidas && e.donde != 0 && e.donde and DE_SIEMPRE.inv() == 0 && DirectorDeEquipo.algunaVez(e, clase)
+
+    /**
+     * Lo que pega un arma, para comparar dos del mismo estilo sin salir a cazar ([paraRenacer]): con magia, su % de MATQ y su INT (un punto
+     * sube el MATQ cerca de un 1,5 % con 100 de INT); si no, su ATQ con el refino y sus bonos. Con sus runas y sus ranuras.
+     */
+    private fun golpe(o: EnMochila, datos: DatosDelJuego, magia: Boolean, distancia: Boolean): Double {
+        val x = datos.objeto(o.itemId) ?: return 0.0
+        val e = x.equipo ?: return 0.0
+        val b = x.bonusDe(o.refino, null)
+        return Runas.valor(o.runas, magia, distancia) + e.huecos * 0.5 + if (magia) (b["matk%"] ?: 0) + (b["int"] ?: 0) * 1.5
+            else e.atk + o.refino * Luchador.refinoArma(e.nivel).toDouble() + EquipoDeBuild.valorDeBonos(b)
+    }
+
     /**
      * Una copia de una pieza de la build que ya lleva puesta (v1.200): sobra si rinde igual o menos que la puesta y sus runas no son
      * mejores (con runas iguales o peores, cualquier refino que se le diera se le puede dar a la puesta, que ya va adelante). Antes se

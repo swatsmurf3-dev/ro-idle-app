@@ -15654,3 +15654,87 @@ asistente cuál es la «recogida desactivada» que sí salta el turno.
 ### Para decidir (Angel)
 
 - **Los 20.000 z**: es para que nadie se quede sin pociones ni munición en una salida larga. Si prefieres que ceda siempre, es una línea.
+
+## El Gran Hechicero y las piezas para cuando renazca (v1.373, 26-dic-2026)
+
+Angel (26-dic), después de preguntar qué builds tienen ya su parte trascendida y si a GrinSluner le conviene la suya: «Sí, haz que guarde las piezas para cuando renazca y empieza con los
+renacimientos de los hechiceros solamente, revisa que sus builds estén optimizadas ya».
+
+### Las piezas para cuando renazca
+
+Desde la v1.346 la app sabe que la Malla Mejorada es solo para clases trascendidas y no se la pone a GrinSluner (Cazador), pero, como su build no la pide, la vendía.
+
+- **Ahora la guarda en la mochila** (`Sobrante.paraRenacer`, en `Registro.motivoParaGuardar`): lo que es solo para clases trascendidas, le sirve a la clase en que se convertirá (la última
+  de su build) y le rendirá más que lo que lleva en ese lugar. Ni se vende ni va al almacén. El motivo lo dice: «para cuando sea Francotirador».
+- **Qué cuenta como «más».** Lo que vale cada bono para él medido con el motor, o la cuenta de siempre: basta con una, porque vender no tiene vuelta. Recién abierta la app, mientras no
+  esté medido, la guarda. El arma, solo si es del tipo de las de su build: con magia, por su MATQ; si no, por su ATQ.
+- **De cada lugar, una** (dos accesorios): la mejor. Las demás se venden, y también esa cuando lleva puesta otra igual o mejor.
+- **Ya renacido, igual**: empieza en el nivel 1 y la Malla Mejorada pide el 75. «Para cuando llegue al nivel 75».
+- Las clases que no renacen (Pistolero, Ninja, Taekwon) no guardan nada, y sin build elegida tampoco: no se sabe qué será.
+
+### Gran Hechicero (las dos builds de Hechicero)
+
+`bruxo-aoe` y `bruxo-jupitel` siguen al renacer con su parte trascendida: 52 puntos de atributo más (a INT y, con el INT a 99, a DES) y 117 de habilidad. Llevan el equipo y las cartas de la
+base.
+
+| nivel | Ventisca: área | uno a uno | Trueno: área | uno a uno |
+|---|---|---|---|---|
+| 55 | 514 contra 468 | 409 contra 305 | 527 contra 466 | 437 contra 310 |
+| 70 | 511 contra 431 | 346 contra 235 | 516 contra 431 | 370 contra 247 |
+| 85 | 495 contra 407 | 317 contra 196 | 495 contra 409 | 326 contra 199 |
+| 99 | 460 contra 393 | 231 contra 123 | 488 contra 412 | 269 contra 127 |
+
+Monstruos por hora, contra el Hechicero de la misma build al mismo nivel; motor del juego, hasta diez mapas por nivel, sin contar muertes ni Poción Azul. Sirve para comparar, no para
+saber cuántos matará.
+
+- **Amplificación Mística 10** (+20 % de MATQ, 4 minutos) va en las dos en cuanto tienen la habilidad con que cazan. La app la mantiene puesta como apoyo propio (`CatalogoDeApoyo`) y la
+  cuenta al estimar una sola vez, también cuando el número del servidor ya la trae (`Buffs`).
+- **Drenaje de Almas** devuelve SP al matar con magia de un solo objetivo (el nivel del monstruo × 2,45 a nivel 10). La app lo cuenta (`EstrategiaDeHabilidades.spDeDrenaje`). Va a 10 en la
+  del Trueno, al final: hasta el 85 no cambia nada y al 99 son 269 monstruos por hora de uno en uno contra 230 sin él. En la de Ventisca va a 2.
+- **Vulcano Napalm no va**: suma menos de un 1 %.
+- Las arma `herramientas/builds-trascendidas/hechicero.mjs`; el informe, en `salida/hechicero.md`.
+
+### ¿Están optimizadas las de antes de renacer? Sí
+
+Se quedan como estaban, atributos, habilidades, equipo y cartas. Se probó pasar puntos de INT y DES a VIT (por cada punto de INT, 0,6 de VIT y 0,5 de DES en la de Ventisca; medio y medio en la
+del Trueno) y volver a medir el equipo. Horas de caza del 10 al 99 con la medida de la app, que cuenta las muertes y en qué mapas puede quedarse:
+
+| con quién | Ventisca, como está | con más VIT | Trueno, como está | con más VIT |
+|---|---|---|---|---|
+| solo | 2.307 * | 1.896 | 2.721 * | 1.677 * |
+| Sacerdote de apoyo | 2.880 | 1.863 | 3.036 * | 2.198 |
+| Caballero de lanza | 796 | 852 | 789 | 802 |
+| Cazador | 883 | 976 | 852 | 878 |
+| Sacerdote de crítico | 433 | 900 | 407 | 434 |
+| Monje | 455 | 545 | 427 | 446 |
+| Caballero y Sacerdote | 689 | 716 | 678 | 693 |
+| Cazador y Sacerdote | 803 | 886 | 724 | 750 |
+| Caballero y Cazador | 718 | 742 | 721 | 723 |
+| Caballero, Sacerdote y Cazador | 587 | 603 | 579 | 588 |
+| Cazador, Sacerdote y Bardo | 390 | 447 | 378 | 383 |
+| Caballero, Sacerdote, Cazador y Bardo | 430 | 442 | 432 | 432 |
+
+\* y además un tramo de niveles sin ningún mapa seguro.
+
+Más VIT solo ayuda a quien va solo o con el Sacerdote de apoyo nada más; en las otras diez compañías pierde o empata, y solo tarda entre dos y seis veces más que en grupo. El reparto de siempre
+coincide con el de la comunidad (casi todo a INT y DES). El equipo medido otra vez con más VIT tampoco mejoraba al de ahora. Lo único que cambia en la guía es un cuidado: hacer la misión de Protección
+Arcana.
+
+### Lo que no se sabe todavía
+
+- **El número de estado de la Amplificación Mística (113)** es el de la tabla conocida del juego; el cliente no lo dice en texto. Si fuera otro, la app contaría dos veces ese 20 % mientras la
+  lleve puesta.
+- El equipo del Gran Hechicero es el del Hechicero: las piezas solo para trascendidas (la Varita de hueso de Lich, por ejemplo) no están en su plan, pero si caen las guarda y se las pone.
+
+### Pruebas
+
+- `ParaRenacerV373Test` (núcleo y caza): la Malla Mejorada de GrinSluner se guarda y dice para qué, no se guarda la segunda ni la que no supera lo puesto, ni la de otra clase, ni en quien no renace.
+- `GranHechiceroV373Test`: las dos partes trascendidas y sus atributos, los de la base como estaban, la Amplificación como apoyo propio y contada una vez, el SP del Drenaje.
+- `BuildsTrascendidasV239Test` cubre también el camino del Mago. Núcleo 1.920, caza 94 y app 171, sin fallas. Los tiers no cambian.
+
+### Para decidir (Angel)
+
+- **Protección Arcana**: es una habilidad de misión del Mago, no gasta puntos y la llevan casi 9 de cada 10 Grandes Hechiceros de la comunidad. Baja lo que quita cada golpe; aproximado (quitando un
+  18 % a cada golpe), el de Ventisca tardaría un 29 % menos solo y un 34 % menos con un Sacerdote, y un 8 % más con un tanque. La app la mantiene puesta si la aprendió, pero no hace esa misión sola.
+- **Un Hechicero que vaya a subir solo**: una variante con más VIT, si hace falta.
+- **Las otras 29 builds que pueden renacer** siguen sin su parte trascendida.

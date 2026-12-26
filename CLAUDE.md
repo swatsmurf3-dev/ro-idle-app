@@ -107,7 +107,7 @@ el Ninja con Kunai) y lo grande está en la estimación (el riesgo de quien pega
 que se estima de una forma y se manda de otra). Su punto 5.1 (segunda pasada) es lo que le sube el daño a una habilidad: «daño de
 la habilidad» sube solo esa y «daño a distancia» sube todo golpe dado de lejos, habilidades incluidas; una pieza con ese bono no es
 mejor sin medirla con sus ranuras («Guante de Combo», «Asalto del Halcón»); y la munición se mide una por mapa, con la regla de compra
-de la app (`Municion.kt`). Nada de eso está hecho: su punto 8 son las propuestas y las decisiones de Angel. Leerlo antes de tocar las
+de la app (`Municion.kt`). Solo está hecha la parte de Gran Hechicero (v1.373, `herramientas/builds-trascendidas/hechicero.mjs`): su punto 8 son las propuestas y las decisiones de Angel. Leerlo antes de tocar las
 builds, los tiers o cómo estima la caza.
 
 ## El plan vigente

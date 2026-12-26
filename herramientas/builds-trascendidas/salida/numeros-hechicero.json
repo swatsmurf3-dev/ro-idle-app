@@ -1,0 +1,1155 @@
+{
+ "55": {
+  "mapas": [
+   "alde_dun02",
+   "ayo_dun02",
+   "gef_dun02",
+   "gl_in01",
+   "gl_prison1",
+   "hu_fild04",
+   "lou_dun01",
+   "moc_pryd05",
+   "mosk_dun03",
+   "thor_v02"
+  ],
+  "bruxo-aoe": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     19,
+     64,
+     42,
+     1
+    ],
+    "jobNivel": 15,
+    "area": 468.2555099371026,
+    "uno": 305.05313454693703,
+    "hp": 1778,
+    "sp": 979,
+    "vuelve": 753,
+    "uso": {
+     "MG_COLDBOLT": 0.09316239316239316,
+     "WZ_STORMGUST": 0.6660968660968661,
+     "MG_FIREBOLT": 0.1931216931216931,
+     "WZ_JUPITEL": 0.047619047619047616
+    },
+    "citas": [
+     {
+      "m": 1282,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 25011,
+      "hp": 2048,
+      "conjuracion": 4.41
+     },
+     {
+      "m": 1882,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 10,
+      "dano": 3609,
+      "hp": 5955,
+      "conjuracion": 1.05
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     20,
+     70,
+     42,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 513.9519649863506,
+    "uno": 409.04699826304915,
+    "hp": 2165,
+    "sp": 1261,
+    "vuelve": 855,
+    "uso": {
+     "WZ_JUPITEL": 0.16485551485551486,
+     "MG_FIREBOLT": 0.19497354497354497,
+     "MG_COLDBOLT": 0.05555555555555556,
+     "WZ_STORMGUST": 0.5512820512820513,
+     "WZ_METEOR": 0.03333333333333333
+    },
+    "citas": [
+     {
+      "m": 1282,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 38620,
+      "hp": 2048,
+      "conjuracion": 4.33
+     },
+     {
+      "m": 1882,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 5,
+      "dano": 3332,
+      "hp": 5955,
+      "conjuracion": 1.03
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     20,
+     70,
+     42,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 507.0848367275909,
+    "uno": 391.4508436025334,
+    "hp": 2165,
+    "sp": 1261,
+    "vuelve": 855,
+    "uso": {
+     "WZ_JUPITEL": 0.13280423280423279,
+     "MG_FIREBOLT": 0.2283068783068783,
+     "MG_COLDBOLT": 0.07094017094017094,
+     "WZ_STORMGUST": 0.5679487179487179
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     20,
+     70,
+     42,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 513.9519649863506,
+    "uno": 409.04699826304915,
+    "hp": 2165,
+    "sp": 1261,
+    "vuelve": 855,
+    "uso": {
+     "WZ_JUPITEL": 0.16485551485551486,
+     "MG_FIREBOLT": 0.19497354497354497,
+     "MG_COLDBOLT": 0.05555555555555556,
+     "WZ_STORMGUST": 0.5512820512820513,
+     "WZ_METEOR": 0.03333333333333333
+    }
+   }
+  },
+  "bruxo-jupitel": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     14,
+     65,
+     43,
+     1
+    ],
+    "jobNivel": 15,
+    "area": 466.2329331728443,
+    "uno": 310.4102269140094,
+    "hp": 1720,
+    "sp": 984,
+    "vuelve": 753,
+    "uso": {
+     "WZ_STORMGUST": 0.8837962962962962,
+     "MG_FIREBOLT": 0.08287037037037037,
+     "WZ_JUPITEL": 0.03333333333333333
+    },
+    "citas": [
+     {
+      "m": 1282,
+      "cod": "WZ_STORMGUST",
+      "nv": 4,
+      "dano": 12746,
+      "hp": 2048,
+      "conjuracion": 2.62
+     },
+     {
+      "m": 1882,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 10,
+      "dano": 3640,
+      "hp": 5955,
+      "conjuracion": 1.04
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     14,
+     71,
+     44,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 526.9951393259789,
+    "uno": 437.0833602130668,
+    "hp": 2079,
+    "sp": 1267,
+    "vuelve": 862.8000000000001,
+    "uso": {
+     "WZ_JUPITEL": 0.20374440374440372,
+     "MG_FIREBOLT": 0.2283068783068783,
+     "WZ_STORMGUST": 0.5679487179487179
+    },
+    "citas": [
+     {
+      "m": 1282,
+      "cod": "WZ_STORMGUST",
+      "nv": 9,
+      "dano": 36930,
+      "hp": 2048,
+      "conjuracion": 3.96
+     },
+     {
+      "m": 1882,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 5,
+      "dano": 3521,
+      "hp": 5955,
+      "conjuracion": 1.01
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     14,
+     71,
+     44,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 519.792784689524,
+    "uno": 400.1954083008193,
+    "hp": 2079,
+    "sp": 1267,
+    "vuelve": 862.8000000000001,
+    "uso": {
+     "WZ_JUPITEL": 0.12226292226292226,
+     "MG_FIREBOLT": 0.2283068783068783,
+     "MG_COLDBOLT": 0.05555555555555556,
+     "WZ_STORMGUST": 0.593874643874644
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     14,
+     71,
+     44,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 526.9951393259789,
+    "uno": 437.0833602130668,
+    "hp": 2079,
+    "sp": 1267,
+    "vuelve": 862.8000000000001,
+    "uso": {
+     "WZ_JUPITEL": 0.20374440374440372,
+     "MG_FIREBOLT": 0.2283068783068783,
+     "WZ_STORMGUST": 0.5679487179487179
+    }
+   }
+  }
+ },
+ "70": {
+  "mapas": [
+   "abyss_01",
+   "beach_dun2",
+   "c_tower3",
+   "gefenia01",
+   "gl_dun02",
+   "gon_dun03",
+   "in_sphinx5",
+   "lou_dun02",
+   "moc_pryd06",
+   "ra_fild01"
+  ],
+  "bruxo-aoe": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     24,
+     80,
+     53,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 430.59619340379305,
+    "uno": 234.7448884814865,
+    "hp": 2573,
+    "sp": 1334,
+    "vuelve": 889.8,
+    "uso": {
+     "WZ_STORMGUST": 0.8757142857142857,
+     "WZ_JUPITEL": 0.03333333333333333,
+     "WZ_METEOR": 0.05761904761904762,
+     "MG_FIREBOLT": 0.03333333333333333
+    },
+    "citas": [
+     {
+      "m": 1652,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 41262,
+      "hp": 8960,
+      "conjuracion": 3.91
+     },
+     {
+      "m": 1652,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 9091,
+      "hp": 8960,
+      "conjuracion": 0.93
+     },
+     {
+      "m": 1652,
+      "cod": "WZ_JUPITEL",
+      "nv": 5,
+      "dano": 2858,
+      "hp": 8960,
+      "conjuracion": 1.67
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     25,
+     85,
+     53,
+     1
+    ],
+    "jobNivel": 47,
+    "area": 510.6375473106038,
+    "uno": 346.3203163382253,
+    "hp": 3204,
+    "sp": 1730,
+    "vuelve": 1030.8,
+    "uso": {
+     "WZ_JUPITEL": 0.2274080362195812,
+     "WZ_STORMGUST": 0.6368776780661332,
+     "WZ_VERMILION": 0.09238095238095237,
+     "MG_FIREBOLT": 0.043333333333333335
+    },
+    "citas": [
+     {
+      "m": 1652,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 62180,
+      "hp": 8960,
+      "conjuracion": 3.78
+     },
+     {
+      "m": 1652,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 14077,
+      "hp": 8960,
+      "conjuracion": 0.9
+     },
+     {
+      "m": 1652,
+      "cod": "WZ_JUPITEL",
+      "nv": 5,
+      "dano": 5632,
+      "hp": 8960,
+      "conjuracion": 1.62
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     25,
+     85,
+     53,
+     1
+    ],
+    "jobNivel": 47,
+    "area": 467.3022474449237,
+    "uno": 303.6517111637577,
+    "hp": 3204,
+    "sp": 1730,
+    "vuelve": 1030.8,
+    "uso": {
+     "WZ_JUPITEL": 0.1940747028862479,
+     "WZ_STORMGUST": 0.7344967256851807,
+     "WZ_VERMILION": 0.03809523809523809,
+     "MG_FIREBOLT": 0.03333333333333333
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     25,
+     85,
+     53,
+     1
+    ],
+    "jobNivel": 47,
+    "area": 510.6375473106038,
+    "uno": 346.3203163382253,
+    "hp": 3204,
+    "sp": 1730,
+    "vuelve": 1030.8,
+    "uso": {
+     "WZ_JUPITEL": 0.2274080362195812,
+     "WZ_STORMGUST": 0.6368776780661332,
+     "WZ_VERMILION": 0.09238095238095237,
+     "MG_FIREBOLT": 0.043333333333333335
+    }
+   }
+  },
+  "bruxo-jupitel": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     17,
+     82,
+     54,
+     1
+    ],
+    "jobNivel": 30,
+    "area": 431.4525918702704,
+    "uno": 247.09207505201007,
+    "hp": 2451,
+    "sp": 1347,
+    "vuelve": 889.8,
+    "uso": {
+     "WZ_STORMGUST": 0.8757142857142857,
+     "MG_LIGHTNINGBOLT": 0.03333333333333333,
+     "WZ_METEOR": 0.05761904761904762,
+     "MG_FIREBOLT": 0.03333333333333333
+    },
+    "citas": [
+     {
+      "m": 1652,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 41501,
+      "hp": 8960,
+      "conjuracion": 3.86
+     },
+     {
+      "m": 1652,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 9147,
+      "hp": 8960,
+      "conjuracion": 0.92
+     },
+     {
+      "m": 1652,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 4930,
+      "hp": 8960,
+      "conjuracion": 2.58
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     18,
+     87,
+     54,
+     1
+    ],
+    "jobNivel": 47,
+    "area": 516.334519629212,
+    "uno": 370.0997644942226,
+    "hp": 3051,
+    "sp": 1746,
+    "vuelve": 1030.8,
+    "uso": {
+     "WZ_JUPITEL": 0.2274080362195812,
+     "WZ_STORMGUST": 0.7292586304470854,
+     "MG_FIREBOLT": 0.043333333333333335
+    },
+    "citas": [
+     {
+      "m": 1652,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 67447,
+      "hp": 8960,
+      "conjuracion": 3.74
+     },
+     {
+      "m": 1652,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 15349,
+      "hp": 8960,
+      "conjuracion": 0.89
+     },
+     {
+      "m": 1652,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 10529,
+      "hp": 8960,
+      "conjuracion": 2.49
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     18,
+     87,
+     54,
+     1
+    ],
+    "jobNivel": 47,
+    "area": 502.64993966545507,
+    "uno": 330.6722024130157,
+    "hp": 3051,
+    "sp": 1746,
+    "vuelve": 1030.8,
+    "uso": {
+     "WZ_STORMGUST": 0.8358064516129031,
+     "WZ_JUPITEL": 0.13086021505376344,
+     "MG_FIREBOLT": 0.03333333333333333
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     18,
+     87,
+     54,
+     1
+    ],
+    "jobNivel": 47,
+    "area": 516.334519629212,
+    "uno": 370.0997644942226,
+    "hp": 3051,
+    "sp": 1746,
+    "vuelve": 1030.8,
+    "uso": {
+     "WZ_JUPITEL": 0.2274080362195812,
+     "WZ_STORMGUST": 0.7292586304470854,
+     "MG_FIREBOLT": 0.043333333333333335
+    }
+   }
+  }
+ },
+ "85": {
+  "mapas": [
+   "abbey01",
+   "abyss_03",
+   "beach_dun",
+   "gefenia02",
+   "juperos_02",
+   "mag_dun02_p",
+   "nyd_dun01",
+   "ra_san05",
+   "tha_t05",
+   "tur_dun04"
+  ],
+  "bruxo-aoe": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     29,
+     96,
+     65,
+     1
+    ],
+    "jobNivel": 45,
+    "area": 407.25939506685614,
+    "uno": 195.88957584160326,
+    "hp": 3613,
+    "sp": 1749,
+    "vuelve": 1038,
+    "uso": {
+     "WZ_VERMILION": 0.08932235877776525,
+     "WZ_STORMGUST": 0.7095787401233337,
+     "WZ_METEOR": 0.072378663003663,
+     "MG_FIREBOLT": 0.0644345238095238,
+     "WZ_JUPITEL": 0.029910714285714284,
+     "MG_COLDBOLT": 0.034375
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 31475,
+      "hp": 10000,
+      "conjuracion": 3.32
+     },
+     {
+      "m": 1679,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 11699,
+      "hp": 9840,
+      "conjuracion": 2.21
+     },
+     {
+      "m": 1679,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 10,
+      "dano": 12406,
+      "hp": 9840,
+      "conjuracion": 0.79
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     30,
+     99,
+     67,
+     1
+    ],
+    "jobNivel": 62,
+    "area": 495.43140093765544,
+    "uno": 316.6162283161774,
+    "hp": 4540,
+    "sp": 2246,
+    "vuelve": 1240.8,
+    "uso": {
+     "WZ_VERMILION": 0.06075093020633668,
+     "WZ_STORMGUST": 0.7095787401233337,
+     "WZ_METEOR": 0.02967032967032967,
+     "MG_FIREBOLT": 0.10714285714285715,
+     "WZ_JUPITEL": 0.09285714285714286
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 50576,
+      "hp": 10000,
+      "conjuracion": 3.15
+     },
+     {
+      "m": 1679,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 21971,
+      "hp": 9840,
+      "conjuracion": 2.1
+     },
+     {
+      "m": 1679,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 5,
+      "dano": 9154,
+      "hp": 9840,
+      "conjuracion": 0.75
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     30,
+     99,
+     67,
+     1
+    ],
+    "jobNivel": 62,
+    "area": 452.1207885792967,
+    "uno": 275.624085012783,
+    "hp": 4540,
+    "sp": 2246,
+    "vuelve": 1240.8,
+    "uso": {
+     "WZ_VERMILION": 0.06075093020633668,
+     "WZ_STORMGUST": 0.752287073456667,
+     "WZ_METEOR": 0.02967032967032967,
+     "MG_FIREBOLT": 0.0644345238095238,
+     "WZ_JUPITEL": 0.05848214285714286,
+     "MG_COLDBOLT": 0.034375
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     30,
+     99,
+     67,
+     1
+    ],
+    "jobNivel": 62,
+    "area": 495.43140093765544,
+    "uno": 316.6162283161774,
+    "hp": 4540,
+    "sp": 2246,
+    "vuelve": 1240.8,
+    "uso": {
+     "WZ_VERMILION": 0.06075093020633668,
+     "WZ_STORMGUST": 0.7095787401233337,
+     "WZ_METEOR": 0.02967032967032967,
+     "MG_FIREBOLT": 0.10714285714285715,
+     "WZ_JUPITEL": 0.09285714285714286
+    }
+   }
+  },
+  "bruxo-jupitel": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     21,
+     98,
+     66,
+     1
+    ],
+    "jobNivel": 45,
+    "area": 408.6339556982627,
+    "uno": 199.04071076062314,
+    "hp": 3415,
+    "sp": 1764,
+    "vuelve": 1057.8,
+    "uso": {
+     "WZ_VERMILION": 0.08932235877776525,
+     "WZ_STORMGUST": 0.7095787401233337,
+     "WZ_METEOR": 0.072378663003663,
+     "MG_FIREBOLT": 0.0644345238095238,
+     "WZ_JUPITEL": 0.029910714285714284,
+     "MG_COLDBOLT": 0.034375
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 34426,
+      "hp": 10000,
+      "conjuracion": 3.28
+     },
+     {
+      "m": 1679,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 11751,
+      "hp": 9840,
+      "conjuracion": 2.18
+     },
+     {
+      "m": 1679,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 10,
+      "dano": 12462,
+      "hp": 9840,
+      "conjuracion": 0.78
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     22,
+     99,
+     71,
+     1
+    ],
+    "jobNivel": 62,
+    "area": 495.4314256211849,
+    "uno": 325.9692189217411,
+    "hp": 4293,
+    "sp": 2650,
+    "vuelve": 1378.8,
+    "uso": {
+     "WZ_JUPITEL": 0.17707746081858156,
+     "WZ_STORMGUST": 0.6861093523682316,
+     "WZ_METEOR": 0.02967032967032967,
+     "MG_FIREBOLT": 0.10714285714285715
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 50576,
+      "hp": 10000,
+      "conjuracion": 2.98
+     },
+     {
+      "m": 1679,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 21970,
+      "hp": 9840,
+      "conjuracion": 1.99
+     },
+     {
+      "m": 1679,
+      "cod": "MG_LIGHTNINGBOLT",
+      "nv": 5,
+      "dano": 9154,
+      "hp": 9840,
+      "conjuracion": 0.71
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     22,
+     99,
+     71,
+     1
+    ],
+    "jobNivel": 62,
+    "area": 452.3098048085431,
+    "uno": 284.23322661477647,
+    "hp": 4293,
+    "sp": 2650,
+    "vuelve": 1378.8,
+    "uso": {
+     "WZ_JUPITEL": 0.14270246081858157,
+     "WZ_STORMGUST": 0.7288176857015649,
+     "WZ_METEOR": 0.02967032967032967,
+     "MG_FIREBOLT": 0.0644345238095238,
+     "MG_COLDBOLT": 0.034375
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     22,
+     99,
+     71,
+     1
+    ],
+    "jobNivel": 62,
+    "area": 495.4314256211849,
+    "uno": 324.9862153699073,
+    "hp": 4293,
+    "sp": 2246,
+    "vuelve": 1240.8,
+    "uso": {
+     "WZ_JUPITEL": 0.17707746081858156,
+     "WZ_STORMGUST": 0.6861093523682316,
+     "WZ_METEOR": 0.02967032967032967,
+     "MG_FIREBOLT": 0.10714285714285715
+    }
+   }
+  }
+ },
+ "99": {
+  "mapas": [
+   "abbey03",
+   "lhz_dun03",
+   "schg_dun01",
+   "thor_v03"
+  ],
+  "bruxo-aoe": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     53,
+     99,
+     80,
+     1
+    ],
+    "jobNivel": 50,
+    "area": 393.43712013740367,
+    "uno": 122.94589014915377,
+    "hp": 5411,
+    "sp": 1941,
+    "vuelve": 1108.8,
+    "uso": {
+     "WZ_STORMGUST": 0.8995098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_VERMILION": 0.03431372549019608
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 36045,
+      "hp": 10000,
+      "conjuracion": 2.69
+     },
+     {
+      "m": 1979,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 5877,
+      "hp": 17479,
+      "conjuracion": 0.64
+     },
+     {
+      "m": 1979,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 5541,
+      "hp": 17479,
+      "conjuracion": 1.79
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     53,
+     99,
+     85,
+     1
+    ],
+    "jobNivel": 70,
+    "area": 460.0330605890415,
+    "uno": 231.46287449993284,
+    "hp": 6826,
+    "sp": 2580,
+    "vuelve": 1347,
+    "uso": {
+     "WZ_STORMGUST": 0.7745098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_VERMILION": 0.03431372549019608,
+     "WZ_JUPITEL": 0.125
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 48449,
+      "hp": 10000,
+      "conjuracion": 2.35
+     },
+     {
+      "m": 1979,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 8588,
+      "hp": 17479,
+      "conjuracion": 0.56
+     },
+     {
+      "m": 1979,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 10305,
+      "hp": 17479,
+      "conjuracion": 1.57
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     53,
+     99,
+     85,
+     1
+    ],
+    "jobNivel": 70,
+    "area": 415.631185117148,
+    "uno": 185.1042970440892,
+    "hp": 6826,
+    "sp": 2580,
+    "vuelve": 1347,
+    "uso": {
+     "WZ_STORMGUST": 0.8995098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_VERMILION": 0.03431372549019608
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     53,
+     99,
+     85,
+     1
+    ],
+    "jobNivel": 70,
+    "area": 460.0330605890415,
+    "uno": 220.79139426456692,
+    "hp": 6826,
+    "sp": 2481,
+    "vuelve": 1315.8,
+    "uso": {
+     "WZ_STORMGUST": 0.7745098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_VERMILION": 0.03431372549019608,
+     "WZ_JUPITEL": 0.125
+    }
+   }
+  },
+  "bruxo-jupitel": {
+   "base": {
+    "atr": [
+     1,
+     1,
+     29,
+     99,
+     93,
+     1
+    ],
+    "jobNivel": 50,
+    "area": 411.9570823489825,
+    "uno": 126.51148702722895,
+    "hp": 4630,
+    "sp": 1941,
+    "vuelve": 1108.8,
+    "uso": {
+     "WZ_STORMGUST": 0.8995098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_VERMILION": 0.03431372549019608
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 34571,
+      "hp": 10000,
+      "conjuracion": 2.14
+     },
+     {
+      "m": 1979,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 5877,
+      "hp": 17479,
+      "conjuracion": 0.51
+     },
+     {
+      "m": 1979,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 5541,
+      "hp": 17479,
+      "conjuracion": 1.43
+     }
+    ]
+   },
+   "trans": {
+    "atr": [
+     1,
+     1,
+     31,
+     99,
+     97,
+     1
+    ],
+    "jobNivel": 70,
+    "area": 488.35528715622104,
+    "uno": 269.3751814539135,
+    "hp": 5931,
+    "sp": 2977,
+    "vuelve": 1473,
+    "uso": {
+     "WZ_JUPITEL": 0.2426470588235294,
+     "WZ_STORMGUST": 0.6911764705882353,
+     "WZ_METEOR": 0.0661764705882353
+    },
+    "citas": [
+     {
+      "m": 1668,
+      "cod": "WZ_STORMGUST",
+      "nv": 10,
+      "dano": 48449,
+      "hp": 10000,
+      "conjuracion": 1.85
+     },
+     {
+      "m": 1979,
+      "cod": "MG_COLDBOLT",
+      "nv": 10,
+      "dano": 8588,
+      "hp": 17479,
+      "conjuracion": 0.44
+     },
+     {
+      "m": 1979,
+      "cod": "WZ_JUPITEL",
+      "nv": 10,
+      "dano": 10306,
+      "hp": 17479,
+      "conjuracion": 1.23
+     }
+    ]
+   },
+   "sinAmplificar": {
+    "atr": [
+     1,
+     1,
+     31,
+     99,
+     97,
+     1
+    ],
+    "jobNivel": 70,
+    "area": 438.8055510976892,
+    "uno": 217.20616163947886,
+    "hp": 5931,
+    "sp": 2977,
+    "vuelve": 1473,
+    "uso": {
+     "WZ_STORMGUST": 0.8995098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_JUPITEL": 0.03431372549019608
+    }
+   },
+   "sinDrenaje": {
+    "atr": [
+     1,
+     1,
+     31,
+     99,
+     97,
+     1
+    ],
+    "jobNivel": 70,
+    "area": 486.3912894318567,
+    "uno": 230.27505764113297,
+    "hp": 5931,
+    "sp": 2481,
+    "vuelve": 1315.8,
+    "uso": {
+     "WZ_STORMGUST": 0.7745098039215687,
+     "WZ_METEOR": 0.0661764705882353,
+     "WZ_JUPITEL": 0.15931372549019607
+    }
+   }
+  }
+ }
+}

@@ -312,7 +312,7 @@ class NombresDelJuego(
             "Maestría de Caballería" to "fs", "Maestría de Espada" to "fs", "Maestría de Hacha" to "fs", "Maestría de Katar" to "fs",
             "Maestría de Lanza" to "fs", "Maestría de Mano Derecha" to "fs", "Maestría de Mano Izquierda" to "fs",
             "Maestría de Mandoble" to "fs", "Maestría de Maza" to "fs", "Maestría de Ninja" to "fs", "Maestría en Ave de Presa" to "fs",
-            "Maestría en Esquivar" to "fs", "Magníficat" to "ms", "Mandoble Acelerado" to "ms", "Manzanas de Idun" to "fp",
+            "Maestría en Esquivar" to "fs", "Magníficat" to "ms", "Mago T." to "ms", "Mandoble Acelerado" to "ms", "Manzanas de Idun" to "fp",
             "Medicar" to "v", "Meditación" to "fs", "Mejorar Concentración" to "v", "Metralleta en Frenesí" to "fs",
             "Misión de Taekwon" to "fs", "Mina Explosiva" to "fs", "Mina Terrestre" to "fs", "Mina de Pistolero" to "fs",
             "Montar Peco Peco" to "v", "Nomeolvides" to "ms", "Ocultarse" to "v", "Ojo de Buitre" to "ms", "Ojo de Búho" to "ms",

@@ -315,7 +315,8 @@ class Acompanante(val ranura: Int) {
     /** Por qué guarda [o] (null = lo vende): lo que dice su mochila (v1.265). [conPrecio] en false (v1.369): sin mirar si la tienda lo compra. */
     fun motivoParaGuardar(o: roidle.nucleo.EnMochila, conPrecio: Boolean = true): String? = Registro.motivoParaGuardar(o, config, misiones, album,
         Registro.clasesParaVenta(claseId, build), mochila, build, conPrecio = conPrecio, cocinero = Registro.cocinero(nivel, atributos),
-        guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")), paraEl = Registro.paraEl(nombre))
+        guardadas = Registro.guardadasPorMapa(nombre, mochila, parametro("Peso máximo")), paraEl = Registro.paraEl(nombre),
+        renacido = claseId in roidle.nucleo.Trascendidas.CLASES)
 
     /** Cuántos de este objeto suyo van al armazém de la Kafra (v1.207); [usa]: los materiales que usa su forja. */
     fun paraElArmazem(o: roidle.nucleo.EnMochila, usa: Set<Int>, mochilaDe: List<roidle.nucleo.EnMochila> = mochila): Int =

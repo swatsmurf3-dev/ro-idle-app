@@ -368,6 +368,15 @@ object EstrategiaDeHabilidades {
      */
     fun regenSpHabilidad(nivel: Int, spMax: Int): Double = if (nivel <= 0) 0.0 else nivel * (6 + spMax * 0.004) / 10.0
 
+    /**
+     * El SP que devuelve Drenaje de Almas al matar a [m] con [h] (v1.373; motor y wiki del juego): el nivel del monstruo × (95 + 15 por
+     * nivel) %, solo con magia de un solo objetivo (las de suelo y las de área no cuentan). Al 10, con un monstruo de nivel 80, 196 SP:
+     * lo que cuestan seis Lanzas al 10. El SP máximo de más (+2 % por nivel) ya viene en el que manda el servidor.
+     */
+    fun spDeDrenaje(yo: Luchador, h: HabilidadOfensiva, m: MonstruoInfo): Double =
+        if (yo.nivelDrenaje <= 0 || !h.magica || DanoEnArea.deArea(yo, h) || Oleadas.por(h, m) > 1) 0.0
+        else m.nivel * (95 + 15 * yo.nivelDrenaje) / 100.0
+
     /** Segundos que tarda una pelea si cada golpe es [h] (mientras alcance el SP), y el SP que gasta. */
     fun pelea(yo: Luchador, p: Pelea, h: HabilidadOfensiva, t: TablasDeCombate): Pair<Double, Double> = peleaCon(yo, p, h, t).let { it.segundos to it.sp }
 
@@ -397,7 +406,8 @@ object EstrategiaDeHabilidades {
         val oleadas = Oleadas.por(h, m)
         val faltan = if (oleadas > 1) ceil((m.hp - (usos - 1) * porCiclo).coerceAtLeast(1.0) / (porUso / oleadas)).coerceIn(1.0, ceil(oleadas)) else 1.0
         val ultimo = min(ritmo.ciclo, max(ritmo.lanzamiento + (faltan - 1) * Oleadas.cada(h), yo.intervaloSeg))
-        return ConHabilidad((usos - 1) * ritmo.ciclo + ultimo, usos * sp, usos, (usos - 1) * ritmo.basicos)
+        // Lo que devuelve Drenaje de Almas al caer se descuenta de lo que cuesta la pelea (v1.373): nunca menos de nada.
+        return ConHabilidad((usos - 1) * ritmo.ciclo + ultimo, max(0.0, usos * sp - spDeDrenaje(yo, h, m)), usos, (usos - 1) * ritmo.basicos)
     }
 
     /** El daño promedio de un uso de [h] contra el monstruo de [p], ya con la probabilidad de acertar y el balance de tu clase. */

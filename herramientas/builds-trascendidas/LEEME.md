@@ -8,6 +8,9 @@ Hoy: `cavaleiro-lanca` (Lord Caballero), `templario-crux` (Paladín), `sacerdote
 (Francotirador), desde la v1.241 `bardo-suporte` (Ministril, el Bardo de grupo) y desde la v1.245 `odalisca-suporte` (Gitana, la
 Bailarina de grupo), desde la v1.254 la pareja de Percepción Mental: `bardo-njord` (Ministril) y `odalisca-njord` (Gitana), y desde la v1.262 la de Tambor Ensordecedor: `bardo-tambor` (Ministril) y `odalisca-tambor` (Gitana). El informe con los números está en `salida/trascendidas.md`.
 
+Desde la v1.373, las dos de Hechicero: `bruxo-aoe` y `bruxo-jupitel` (Gran Hechicero). Van aparte, en `hechicero.mjs`, porque se miden por mapas
+enteros y con las habilidades de suelo pegando a varios; salen a `salida/hechicero.json` y `.md`, con los números en `salida/numeros-hechicero.json`.
+
 ## Cómo llega a la app
 
 `python3 herramientas/builds-trascendidas.py herramientas/builds-trascendidas/salida` escribe `juego.json › buildsTrascendidas`.
@@ -31,6 +34,10 @@ cd /tmp/trans/trans
 node variantes.mjs lorde        # (y paladino, atirador, menestrel, gitana; uno por vez, tarda) números del motor → salida/numeros.json
 node disenar.mjs                # textos y builds → salida/trascendidas.json y .md
 node validar.mjs salida/trascendidas.json   # 0 errores para entregar
+
+node hechicero.mjs medir                    # las de Hechicero: los cuatro niveles a la vez (unos 10 segundos)
+node hechicero.mjs escribir                 # textos y builds → salida/hechicero.json y .md
+node validar.mjs salida/hechicero.json
 ```
 
 - `arnes.mjs`: puntos con los 52 de más, la medida «hora» del motor (monstruo pegando, Poción Blanca al 50 % del HP) y el SP de los
@@ -42,6 +49,9 @@ node validar.mjs salida/trascendidas.json   # 0 errores para entregar
   Lanza Dínamo, el Lord Caballero a pie (v1.279), Crux Magnum, Escudo Reflectante 4, Visión Total 4, Caminante del Viento, DEX o
   AGI primero en el Ministril y la Gitana, la LUK de la Gitana para Beso de Diosa…).
   `verificar.mjs` los imprime para revisar.
+- `hechicero.mjs`: las fases (salen de las de la base, en `builds-calculadas/salida/hechicero.json`), el orden de habilidades, la medida por mapas y los textos de las dos de
+  Hechicero. La Amplificación Mística dura 240 s en el juego (la tabla del motor dice 30): se cuenta aparte lo que cuesta mantenerla. La
+  Protección Arcana es de misión: va en los cuidados, no en las habilidades.
 - `nivel-de-clase.mjs`: el nivel de clase por nivel base con la ruta de caza del juego, normal y trascendido.
 - `validar.mjs`: lo que el juego no permite o la app no puede seguir (árbol y requisitos del camino trascendido, los 39 puntos de
   la 1ª clase T antes de la 2ª, 117 en total, fases que caben y nunca bajan, Berserk prohibida, el equipo de la base usable por la

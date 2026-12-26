@@ -20,16 +20,17 @@ class BuildsTrascendidasV239Test {
     private fun puntos(n: Int) = datos.puntosPorNivel.take(n + 1).sum()
     private fun gastado(a: Atributos) = a.lista().sumOf { v -> (1 until v).sumOf { SeguirBuild.costo(it) } }
     /** Las habilidades de la 1ª clase de cada camino (Espadachín, Arquero, Acólito): las que el servidor lista en la 1ª clase T. */
-    private val PRIMERA = mapOf("Swordman" to 2..8, "Archer" to 43..47, "Acolyte" to 22..35)
+    private val PRIMERA = mapOf("Swordman" to 2..8, "Archer" to 43..47, "Acolyte" to 22..35, "Mage" to 9..21)
 
     @Test fun `las cuatro builds de hoy traen su parte trascendida, con el camino y el equipo de la base`() {
         // Desde la v1.241 también el Bardo de grupo (BuildsTrascendidasV241Test), desde la v1.245 la Bailarina (BuildsTrascendidasV245Test) y
         // desde la v1.254 la pareja de Percepción Mental (PercepcionMentalV254Test) y desde la v1.262 la de Tambor Ensordecedor
-        // (TamborEnsordecedorV262Test).
+        // (TamborEnsordecedorV262Test). Desde la v1.373, las dos de Hechicero (GranHechiceroV373Test).
         assertTrue(conTrans.map { it.id }.containsAll(setOf("cavaleiro-lanca", "templario-crux", "sacerdote-suporte", "cacador-dex")))
         val nombres = mapOf("cavaleiro-lanca" to "Lord Caballero", "templario-crux" to "Paladín", "sacerdote-suporte" to "Sumo Sacerdote", "cacador-dex" to "Francotirador",
             "bardo-suporte" to "Ministril", "odalisca-suporte" to "Gitana", "bardo-njord" to "Ministril", "odalisca-njord" to "Gitana",
-            "bardo-tambor" to "Ministril", "odalisca-tambor" to "Gitana")
+            "bardo-tambor" to "Ministril", "odalisca-tambor" to "Gitana",
+            "bruxo-aoe" to "Gran Hechicero", "bruxo-jupitel" to "Gran Hechicero")
         for (b in conTrans) {
             val t = b.trascendida!!
             assertTrue(t.nombre.startsWith(nombres.getValue(b.id)), t.nombre)
