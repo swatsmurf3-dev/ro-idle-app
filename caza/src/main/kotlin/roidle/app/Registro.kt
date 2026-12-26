@@ -269,11 +269,21 @@ object Registro {
     // como las ve quien juega en español (juego.json › clases › n, del catálogo del juego): «Principiante», «Comerciante».
     fun claseNombre(id: Int): String? = datos.clases.values.firstOrNull { it.job == id }?.nombreEs ?: CLASES_ES[id] ?: roidle.nucleo.SeguirBuild.CLASES[id]
 
+    /**
+     * El de [claseNombre] sin leer los datos del juego (v1.377): la pantalla de conectar dice la clase de tus cuentas guardadas antes de que haga falta
+     * cargarlos (tardan). Una que no esté en la tabla, de los datos.
+     */
+    fun claseNombreSinDatos(id: Int): String? = CLASES_ES[id] ?: claseNombre(id)
+
+    /** Los mismos de `juego.json` › clases › n (`CuentasPorPersonajeV377Test` avisa si el juego cambia uno). */
     private val CLASES_ES = mapOf(
         0 to "Principiante", 1 to "Espadachín", 2 to "Mago", 3 to "Arquero", 4 to "Acólito", 5 to "Comerciante", 6 to "Ladrón",
         7 to "Caballero", 8 to "Sacerdote", 9 to "Hechicero", 10 to "Herrero", 11 to "Cazador", 12 to "Asesino",
         14 to "Cruzado", 15 to "Monje", 16 to "Sabio", 17 to "Pícaro", 18 to "Alquimista", 19 to "Bardo", 20 to "Bailarina",
         23 to "Superprincipiante", 24 to "Pistolero", 25 to "Ninja", 4046 to "Taekwon", 4047 to "Maestro de Taekwon", 4049 to "Vinculador de Almas",
+        4001 to "Principiante T.", 4002 to "Espadachín T.", 4003 to "Mago T.", 4004 to "Arquero T.", 4005 to "Acólito T.", 4006 to "Comerciante T.", 4007 to "Ladrón T.",
+        4008 to "Lord Caballero", 4009 to "Sumo Sacerdote", 4010 to "Gran Hechicero", 4011 to "Maestro Herrero", 4012 to "Francotirador", 4013 to "Asesino Cruzado",
+        4015 to "Paladín", 4016 to "Campeón", 4017 to "Erudito", 4018 to "Perseguidor", 4019 to "Bioquímico", 4020 to "Ministril", 4021 to "Gitana",
     )
     private var medidaMapa: String? = null
     private var medidaAbates = 0
@@ -1561,6 +1571,8 @@ object Registro {
             is Evento.MisionRechazada -> Unit
             // Solo la sesión de «Crear personaje» (v1.256), que no pasa por aquí.
             is Evento.Creacion, is Evento.Creando -> Unit
+            // Los de la cuenta (v1.377): los guarda la caza con ella (`Caza.anotarQuienEs`).
+            is Evento.Personajes -> Unit
             is Evento.Misiones -> {
                 if (e.nuevas) misionesNuevasCrudo = e.texto
                 else roidle.nucleo.LectorDeMisiones.leer(e.texto)?.let { misiones = tr.misiones(it); misionesCrudo = e.texto }

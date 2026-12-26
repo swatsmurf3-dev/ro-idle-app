@@ -82,14 +82,15 @@ class PerfilesTest {
     }
 
     @Test
-    fun `el resumen dice quién va y nunca la contraseña`() {
-        val r = perfil().resumen()
-        // v1.292: sin «principal»; las cuentas por su lugar y cómo juegan.
-        assertEquals("Ana (usuario ana123), Beto y Cuenta 3 · 1 grupo de 3", r)
+    fun `el perfil dice quién va y nunca la contraseña`() {
+        // v1.292: sin «principal», y cómo juegan. v1.377: cada una en su renglón, por su personaje; sin saberlo, por su usuario (antes, «Cuenta 3»).
+        val r = perfil().renglones()
+        assertEquals("•  Ana · lleva el grupo\n•  Beto\n•  cami", r)
+        assertEquals("1 grupo de 3", perfil().reparte())
         assertFalse("secreta1" in r || "clave2" in r || "clave3" in r)
-        assertEquals("Sin cuentas", perfil(principal = vacia, acs = emptyList(), apoyo = emptyList()).resumen())
-        assertEquals("Beto (usuario beto) · Una cuenta, sola", perfil(principal = vacia, acs = listOf(beto), apoyo = emptyList(), g = null)
-            .copy(reparto = TusGrupos.Reparto(List(6) { TusGrupos.SOLA })).resumen())
+        perfil(principal = vacia, acs = emptyList(), apoyo = emptyList()).let { assertEquals("Sin cuentas", it.reparte()); assertEquals("", it.renglones()) }
+        perfil(principal = vacia, acs = listOf(beto), apoyo = emptyList(), g = null).copy(reparto = TusGrupos.Reparto(List(6) { TusGrupos.SOLA }))
+            .let { assertEquals("Una cuenta, sola", it.reparte()); assertEquals("•  Beto", it.renglones()) }
     }
 
     @Test
@@ -99,7 +100,8 @@ class PerfilesTest {
         val p = perfil().copy(reparto = r)
         assertEquals(listOf(p), Perfiles.leer(Perfiles.aTexto(listOf(p))))
         // Ana quedó sola en el grupo 1 (no se arma con una): juega sola.
-        assertEquals("Ana (usuario ana123), Beto y Cuenta 3 · 1 grupo de 2 · 1 sola", p.resumen())
+        assertEquals("1 grupo de 2 · 1 sola", p.reparte())
+        assertEquals("Grupo 1\n•  Ana\nLos Pibes\n•  cami · lleva el grupo\n•  Beto", p.renglones())
         // Otro reparto ya no es el mismo equipo; un lugar libre no cuenta.
         assertFalse(Perfiles.igual(p, p.copy(reparto = r.conLugar(1, TusGrupos.SOLA))))
         assertTrue(Perfiles.igual(p, p.copy(reparto = r.conLugar(4, 1))))

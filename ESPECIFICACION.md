@@ -15927,3 +15927,30 @@ demasiado spam».
 
 **Pruebas**: `MunicionFueraDeHallazgosV376Test` en el núcleo (las 48 municiones del juego, una por una; el equipo, las cartas y los materiales siguen; las guardadas de antes se sacan) y en
 la caza (el Bardo que recoge 40 flechas de su build, tres veces: ni fila, ni línea, ni aviso).
+
+## Tus cuentas por su personaje, su clase y su nivel (v1.377, 26-dic-2026)
+
+Angel (26-dic): «que al guardar los grupos o cuentas etc aparezcan mejor por qué personaje es su nivel y clase, se me hace más sencillo».
+
+- **Antes**: con la app sin conectar, una cuenta guardada se veía por lo escrito en «Personaje» (a veces nada, o el número de su espacio), por su usuario o como «Cuenta 3», sin
+  clase ni nivel. Un perfil decía «Arkan (usuario arkan_pay), Bruma y Cuenta 3 · 1 grupo de 3».
+- **Ahora, en todos los sitios donde se guarda, se ve o se elige una cuenta**, va una por renglón con el icono de su clase, su personaje, su clase y su nivel («Arkan · Caballero ·
+  Nv 78») y la corona en la que lleva el grupo:
+  - la pantalla de conectar, por grupos;
+  - Cuentas y grupos: cada cuenta, «¿Dónde juega?» (con quiénes iría en cada grupo) y «Sus cuentas» al crear o editar un grupo;
+  - los perfiles: su tarjeta, «Guardar y editar perfiles» y los avisos al guardar, cargar o borrar uno (quiénes entran y a quiénes reemplazan);
+  - «Guardar tus cuentas»: las que se van a copiar (hasta 8, y cuántas más). En lo copiado, la lista empieza cada una por su personaje («1. Arkan · Caballero · Nv 78») y la tabla
+    trae las columnas «Clase» y «Nivel»;
+  - las creadas con la app, «Pegar» (para elegir cuál), «Líder en navegador», «Cambiar datos» y «Quitar de la app»;
+  - Inicio y el grupo mientras una cuenta todavía está entrando (antes, «Cuenta 2»).
+- **De dónde sale**: al entrar, el juego manda los personajes de la cuenta. La app guarda el nombre, la clase y el nivel de cada uno y después sigue la clase y el nivel del que juega
+  (`PersonajesVistos`, `Caza.anotarQuienEs`, `Credenciales.quienEs`). Va cifrado en el teléfono con las cuentas: lleva el usuario, nunca la contraseña. Al quitar la cuenta de la app se
+  borra, salvo que siga en un perfil o entre las creadas.
+- **Cada cuenta tiene que entrar una vez con esta versión.** Hasta entonces se ve como antes: el nombre escrito o su usuario. Con la app conectada, la que no está lo dice («Sacerdote ·
+  Nv 74 · sin conectar»).
+- «Builds que van juntas» ya no pide conectarlas «para saber su clase», que está ahí arriba: dice que hacen falta 2 conectadas.
+
+**Pruebas**: `CuentasPorPersonajeV377Test` en el núcleo (lo que manda el juego por páginas, el personaje que pide cada cuenta, subir de nivel, cambiar de clase, renacer, las secciones de
+un perfil, lo copiado) y en la caza (lo anotan la que lleva el autopiloto y las demás, queda al cerrar la app, se borra al quitar la cuenta y su usuario no va al registro; los nombres de
+las clases son los de los datos del juego); `CuentasEnPantallaV377Test` en la app (la pantalla de conectar, Cuentas y grupos, los perfiles, lo que se copia y se pega, los diálogos y
+mientras una cuenta entra). Al día: `PerfilesTest`, `ListaDeCuentasV261Test` y `AppRealTest`.

@@ -12,7 +12,7 @@ class ListaDeCuentasV261Test {
     private val creada = ZonedDateTime.of(2026, 12, 16, 15, 0, 0, 0, utc).toInstant().toEpochMilli()
     private val hoy = ZonedDateTime.of(2026, 12, 17, 9, 30, 0, 0, utc).toInstant().toEpochMilli()
 
-    private val principal = ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain", "Cuenta 1 · Grupo 1")
+    private val principal = ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb", "Wynlavain", "Cuenta 1 · Grupo 1", clase = "Caballero", nivel = 58)
     private val acompanante = ListaDeCuentas.Fila("lucia_mor2231", "0042", "", "Cuenta 2 · Grupo 1")
     private val creadaSinPersonaje = ListaDeCuentas.Fila("ana_rui7781", "Zq3Lm8Pw2Kx", ListaDeCuentas.SIN_CREAR, "Falta su personaje",
         "tu.correo@gmail.com", "Ana Ruiz", "+1 (212) 555-0142", creada)
@@ -23,7 +23,8 @@ class ListaDeCuentasV261Test {
         assertEquals("""
             RO Idle · 3 cuentas · copiadas el 17 dic 2026
 
-            1. Cuenta 1 · Grupo 1
+            1. Wynlavain · Caballero · Nv 58
+            Cuenta 1 · Grupo 1
             Usuario: tomas_san4513
             Contraseña: K7mPq2xRt9Lb
             Personaje: Wynlavain
@@ -42,22 +43,28 @@ class ListaDeCuentasV261Test {
             Teléfono: +1 (212) 555-0142
             Creada con la app: 16 dic 2026
         """.trimIndent(), ListaDeCuentas.lista(todas, hoy, utc))
-        assertTrue(ListaDeCuentas.lista(listOf(principal), zona = utc).startsWith("RO Idle · 1 cuenta\n\n1. Cuenta 1 · Grupo 1\n"))
+        assertTrue(ListaDeCuentas.lista(listOf(principal), zona = utc).startsWith("RO Idle · 1 cuenta\n\n1. Wynlavain · Caballero · Nv 58\nCuenta 1 · Grupo 1\n"))
+        // Sin saber todavía su clase y su nivel (v1.377), su personaje a secas; sin nada, dónde la usa la app.
+        fun primera(f: ListaDeCuentas.Fila) = ListaDeCuentas.lista(listOf(f), zona = utc).split('\n').drop(2).takeWhile { !it.startsWith("Usuario") }
+        assertEquals(listOf("1. Wynlavain", "Cuenta 1 · Grupo 1"), primera(principal.copy(clase = "", nivel = 0)))
+        assertEquals(listOf("1. Cuenta 1 · Grupo 1"), primera(principal.copy(personaje = "2", clase = "", nivel = 0)))
+        assertEquals(listOf("1."), primera(ListaDeCuentas.Fila("tomas_san4513", "K7mPq2xRt9Lb")))
     }
 
     @Test
     fun `la tabla, para una hoja de cálculo`() {
         val filas = ListaDeCuentas.tabla(todas, utc).split('\n')
-        assertEquals("Usuario\tContraseña\tPersonaje\tUso\tCorreo\tNombre\tTeléfono\tCreada", filas[0])
-        assertEquals("tomas_san4513\tK7mPq2xRt9Lb\tWynlavain\tCuenta 1 · Grupo 1\t\t\t\t", filas[1])
+        assertEquals("Usuario\tContraseña\tPersonaje\tClase\tNivel\tUso\tCorreo\tNombre\tTeléfono\tCreada", filas[0])
+        // El nivel, sin apóstrofo: la hoja lo toma como número y se puede ordenar por él.
+        assertEquals("tomas_san4513\tK7mPq2xRt9Lb\tWynlavain\tCaballero\t58\tCuenta 1 · Grupo 1\t\t\t\t", filas[1])
         // Solo cifras: con apóstrofo, para que la hoja no le quite los ceros.
-        assertEquals("lucia_mor2231\t'0042\t\tCuenta 2 · Grupo 1\t\t\t\t", filas[2])
+        assertEquals("lucia_mor2231\t'0042\t\t\t\tCuenta 2 · Grupo 1\t\t\t\t", filas[2])
         // El teléfono empieza con +: con apóstrofo, para que la hoja no lo tome como fórmula. El día, como fecha.
-        assertEquals("ana_rui7781\tZq3Lm8Pw2Kx\t(todavía sin crear)\tFalta su personaje\ttu.correo@gmail.com\tAna Ruiz\t'+1 (212) 555-0142\t2026-12-16",
+        assertEquals("ana_rui7781\tZq3Lm8Pw2Kx\t(todavía sin crear)\t\t\tFalta su personaje\ttu.correo@gmail.com\tAna Ruiz\t'+1 (212) 555-0142\t2026-12-16",
             filas[3])
         assertEquals(4, filas.size)
-        // Todas las filas con las 8 columnas.
-        assertTrue(filas.all { it.count { ch -> ch == '\t' } == 7 })
+        // Todas las filas con las 10 columnas.
+        assertTrue(filas.all { it.count { ch -> ch == '\t' } == 9 })
     }
 
     @Test

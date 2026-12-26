@@ -198,14 +198,17 @@ fun CuentasCreadas(control: ControlUi, nav: EstadoNav, alUsar: (CuentaCreadaVist
             lista.forEachIndexed { i, x ->
                 if (i > 0) Separador()
                 val esta = nav.cuentaCreadaAbierta == x.id
+                // Su clase y su nivel de la última vez que entró (v1.377).
+                val q = remember(x) { if (x.personaje.isBlank()) null else control.quienEs(x.usuario, x.personaje) }
                 Row(Modifier.fillMaxWidth().presionable(0.98f) { nav.cuentaCreadaAbierta = if (esta) 0L else x.id }.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(36.dp).background(c.acento.al(0.13f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icono(if (x.personaje.isBlank()) "user-plus" else "user", c.acento, 17f)
+                        Icono(q?.icono ?: "user-plus", c.acento, 17f)
                     }
+                    // Por su personaje, con su clase y su nivel (v1.377); sin él todavía, por su usuario.
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Texto(x.usuario, letra(15f, 600, c.tinta), lineas = 1)
-                        Texto(listOfNotNull(x.personaje.ifBlank { null }, x.donde, x.cuando).joinToString(" · "),
+                        Texto(q?.nombre ?: x.usuario, letra(15f, 600, c.tinta), lineas = 1)
+                        Texto(listOfNotNull(q?.detalle?.ifBlank { null }, x.usuario.takeIf { q != null }, x.donde, x.cuando).joinToString(" · "),
                             letra(12.5f, 500, when { x.personaje.isNotBlank() -> c.tinta3; x.creando -> c.acento; else -> c.ambar }), lineas = 2)
                     }
                     Icono(if (esta) "chevron-up" else "chevron-down", c.tinta3, 18f)

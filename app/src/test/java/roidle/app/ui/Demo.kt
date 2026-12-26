@@ -24,9 +24,9 @@ object Demo {
 
     /** Las que la app ya creó (la más nueva primero). */
     fun cuentasCreadas(): List<CuentaCreadaVista> = listOf(
-        CuentaCreadaVista(3L, "lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn", "Lucía García", "+1 (305) 555-0162", CORREO, "16 dic 2026", "Acompañante 2"),
+        CuentaCreadaVista(3L, "lucia_gar4120", "Hq7mT2wkRz9b", "Selwyn", "Lucía García", "+1 (305) 555-0162", CORREO, "16 dic 2026", "Sin usar"),
         CuentaCreadaVista(2L, "diego_sil883", "Pn4xKf8Vt2Ms", "", "Diego Silva", "+1 (415) 555-0108", CORREO, "15 dic 2026", "Falta su personaje"),
-        CuentaCreadaVista(1L, "mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion", "Mateo Rocha", "+1 (212) 555-0147", CORREO, "12 dic 2026", "Tu principal"),
+        CuentaCreadaVista(1L, "mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion", "Mateo Rocha", "+1 (212) 555-0147", CORREO, "12 dic 2026", "En la app · Grupo 1"),
     )
 
     private const val ELUNIUM = 985
@@ -326,7 +326,11 @@ object Demo {
                     roidle.nucleo.ComoCazaElGrupo.Forma("pay_fild02", 1_610_000.0, 1_240.0, setOf("Bruma", "Vesper")))) { if (it == "abyss_01") "Lago del Abismo (F1)" else "Bosque de Payon" },
                 roidle.app.LoQueHaceLaApp.EXPLICA_COMO_CAZA)),
             ps.mapIndexed { k, p -> CuentaVista(p.clave, p.nombre, "Cuenta ${k + 1} · " + p.claseNombre, p.icono, true) },
-            listOf(PerfilVista("gremio", "Gremio de Payon", "4 personajes", true), PerfilVista("solo", "Solo Arkan", "1 personaje", false)),
+            // v1.377: cada cuenta por su personaje, con su clase y su nivel.
+            listOf(PerfilVista("gremio", "Gremio de Payon", "1 grupo de 3 · 1 sola", true, listOf(
+                QuienVista("Arkan", "Espadachín · Nv 58", "sword", lider = true, titulo = "Los de Payon"), QuienVista("Bruma", "Espadachín · Nv 55", "sword"),
+                QuienVista("Lumen", "Sacerdote · Nv 71", "cross"), QuienVista("Vesper", "Pistolero · Nv 61", "crosshair", titulo = "Sola"))),
+                PerfilVista("solo", "Solo Arkan", "1 sola", false, listOf(QuienVista("Arkan", "Espadachín · Nv 58", "sword")))),
             version = "1.204",
             ahora = ahoraDeArkan,
             actualizacion = ActualizacionVista("Tienes la última (v1.204) · revisado a las 21:02.", sola = true, conLlave = true),
@@ -358,7 +362,8 @@ object Demo {
      */
     fun tusGrupos(dosGrupos: Boolean = false): TusGruposVista {
         fun cuenta(l: Int, clave: String, nombre: String, detalle: String, icono: String, grupo: Int, lider: Boolean, queHace: String, apoyo: Boolean = false) =
-            CuentaEnGruposVista(l, clave, nombre, detalle, icono, grupo, lider, queHace, conectada = true, soloApoyo = apoyo, puedeApoyar = !lider && grupo > 0)
+            CuentaEnGruposVista(l, clave, nombre, detalle, icono, grupo, lider, queHace, conectada = true, soloApoyo = apoyo, puedeApoyar = !lider && grupo > 0,
+                clase = detalle)
         val cuentas = if (!dosGrupos) listOf(
             cuenta(0, "p", "Arkan", "Espadachín · Nv 58", "sword", 1, true, "Lidera Los de Payon · elige el mapa"),
             cuenta(1, "a0", "Bruma", "Espadachín · Nv 55", "sword", 1, false, "Los de Payon · sigue a Arkan"),
@@ -590,7 +595,12 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
         portapapeles = if (tabla) roidle.nucleo.ListaDeCuentas.tabla(filas) else roidle.nucleo.ListaDeCuentas.lista(filas)
         return "Copiadas tus ${filas.size} cuentas en ${if (tabla) "tabla" else "lista"}."
     }
-    override fun resumenDeCuentas() = "6 cuentas: tu principal, 3 acompañantes y 2 sin usar"
+    override fun resumenDeCuentas() = "6 cuentas: 4 en la app y 2 sin usar"
+    /** Lo que el juego mostró de las creadas la última vez que entraron (v1.377); de «diego_sil883» todavía nada. */
+    private val vistos = mapOf("lucia_gar4120" to QuienVista("Selwyn", "Acólito · Nv 34", "cross"), "mateo_roc2291" to QuienVista("Kaelion", "Caballero · Nv 78", "sword"))
+    override fun quienEs(usuario: String, personaje: String): QuienVista = vistos[usuario] ?: super.quienEs(usuario, personaje)
+    override fun cuentasParaCopiar(): List<QuienVista> = vista.grupos!!.cuentas.map { it.renglon.copy(lider = false) } +
+        listOf(QuienVista("Selwyn", "Acólito · Nv 34 · sin usar", "cross"), QuienVista("diego_sil883", "falta su personaje"))
     override fun cuentasCopiadas() = leerCuentas(portapapeles)
     override fun leerCuentas(texto: String) = roidle.nucleo.ListaDeCuentas.leer(texto).map { CredencialVista(it.usuario, it.contrasena, it.personaje) }
     /** Las cuentas de ejemplo: el usuario de la pantalla de inicio para la principal y uno inventado para cada acompañante. */

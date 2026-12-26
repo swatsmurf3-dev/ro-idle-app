@@ -506,6 +506,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             error("Falta el usuario o la contraseña.")
         }
         Registro.anotar("Conectando a ${config.url(config.direccion, config.puerto)} (packetver ${config.packetver}).")
+        cuentaPrincipal = cuenta
         s.iniciar(cuenta, config, System.currentTimeMillis())
         // Con el piloto de misiones o el pase decidiendo el mapa, ellos eligen (si no, se peleaban: el autopiloto lo sacaba
         // del mapa al revivir y el piloto o el pase lo volvían a mandar ahí).
@@ -1007,6 +1008,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val r = RedOkHttp(hilo = h, alAbrir = { yo?.sesion?.alAbrir(it) }, alRecibir = { id, d -> yo?.sesion?.alRecibir(id, d) }, alCerrar = { id, c, m -> yo?.sesion?.alCerrar(id, c, m) })
         val s2 = Sesion(r, roidle.nucleo.TablaDeTamanos.delRecurso(), refrescarConfig = { configReciente(r) }) { e ->
             a.aplicar(e)
+            anotarQuienEs(cuenta, a.nombre, e)
             val c = yo
             when (e) {
                 is Evento.Ficha -> { c?.let { if (Preferencias.pausado(this, e.personaje.nombre)) it.sesion.pausadoPorTi = true }
@@ -6576,8 +6578,28 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         return true
     }
 
+    /** Con qué cuenta entró la principal (v1.377: la guardada en su lugar puede cambiar mientras sigue conectada). */
+    @Volatile private var cuentaPrincipal: roidle.nucleo.Cuenta? = null
+
+    /**
+     * Lo que el juego dice de los personajes de [cuenta] (v1.377; juega [nombre]), guardado con ella: así se la ve por su personaje, su clase y su nivel
+     * también sin conectar, en Cuentas y grupos, en los perfiles y en la lista para copiar ([Credenciales.quienEs]).
+     */
+    private fun anotarQuienEs(cuenta: roidle.nucleo.Cuenta?, nombre: String, e: Evento) {
+        val u = cuenta?.usuario?.ifBlank { null } ?: return
+        try {
+            when (e) {
+                is Evento.Personajes -> Credenciales.anotarPersonajes(this) { it.conLista(u, e.lista, e.entera) }
+                is Evento.Ficha -> Credenciales.anotarPersonajes(this) { it.conFicha(u, e.personaje) }
+                is Evento.Parametro -> if (e.nombre == "Nivel base") Credenciales.anotarPersonajes(this) { it.conNivel(u, nombre, e.valor.toInt()) }
+                else -> Unit
+            }
+        } catch (x: Exception) { Registro.anotar("Cuentas: no pude guardar quién es ${nombre.ifBlank { "una cuenta" }} (${x.javaClass.simpleName}).") }
+    }
+
     private fun alEvento(e: Evento) {
         Registro.aplicar(e)
+        anotarQuienEs(cuentaPrincipal, Registro.nombrePersonaje, e)
         if (e is Evento.Ficha) { nombrePrincipal = e.personaje.nombre; sesion?.let { if (Preferencias.pausado(this, e.personaje.nombre)) it.pausadoPorTi = true }
             // Las muertes aprendidas por mapa son de quien caza (v1.200): con otro principal (otro perfil), se olvidan.
             if (e.personaje.nombre.trim().toIntOrNull() == null && Preferencias.duenoDeLaMemoria(this, e.personaje.nombre.trim())) {

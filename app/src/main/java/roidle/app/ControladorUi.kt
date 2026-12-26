@@ -88,6 +88,7 @@ import roidle.app.ui.InterruptorPropio
 import roidle.app.ui.PaseVista
 import roidle.app.ui.PlanVista
 import roidle.app.ui.PropuestaVista
+import roidle.app.ui.QuienVista
 import roidle.app.ui.PasoRefinoVista
 import roidle.app.ui.PerfilVista
 import roidle.app.ui.PocionElegible
@@ -241,6 +242,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val l = try { if (a != null) a.luchador(d) else Registro.luchador() } catch (e: Exception) { null }
         // Cada parte por separado (v1.202): si una falla, esa queda vacía y lo demás (la vida, el zeny, el peso) se sigue viendo.
         val de = " de ${x.quien}"
+        // Mientras entra (el juego todavía no mandó su ficha), su personaje, su clase y su nivel de la última vez (v1.377): antes, «Cuenta 2» a secas.
+        val antes = if (x.nombre.isNotBlank() && x.claseId != null && x.nivel != null) null else parte("quién es$de", null) {
+            Credenciales.quienEs(act, Credenciales.cuenta(act, x.lugar)).takeIf { !it.porUsuario && (x.nombre.isBlank() || it.nombre.equals(x.nombre.trim(), ignoreCase = true)) }
+        }
+        val quien = x.nombre.ifBlank { antes?.nombre ?: x.quien }
         val sinMunicion = parte("la munición$de", null) { sinMunicion(x, l) }
         // Sin munición, la compra sola (v1.270): solo si no puede (sin zeny, sin tienda que venda una que sirva) te pide algo.
         val municionBloqueada = if (sinMunicion != null) Caza.municionBloqueada(x.ranura) else null
@@ -253,10 +259,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // Una vez por personaje (v1.266): lo ganado de verdad o, mientras tanto, lo calculado (en grupo, su parte).
         val expH = parte("la EXP por hora$de", null) { x.expHora() }
         return VistaPersonaje(
-            clave = x.clave, ranura = x.ranura, nombre = x.quien,
-            claseNombre = parte("la clase$de", "") { x.claseNombre ?: "" }, icono = iconoDeClase(x.claseId),
-            nivelBase = x.nivel?.toInt(), nivelClase = x.nivelClase?.toInt(),
-            estado = est, frase = frase, aviso = parte("el aviso$de", null) { avisoDe(x, aMano, sinMunicion, municionBloqueada) },
+            clave = x.clave, ranura = x.ranura, nombre = quien,
+            claseNombre = parte("la clase$de", "") { x.claseNombre ?: antes?.claseNombre ?: "" }, icono = iconoDeClase(x.claseId ?: antes?.clase),
+            nivelBase = x.nivel?.toInt() ?: antes?.nivel, nivelClase = x.nivelClase?.toInt(),
+            estado = est, frase = frase, aviso = parte("el aviso$de", null) { avisoDe(x, quien, aMano, sinMunicion, municionBloqueada) },
             hp = hp, hpMax = hpMax, sp = x.parametro("SP") ?: 0L, spMax = spMax,
             expHora = expH?.first?.takeIf { it > 0 && it.isFinite() }?.let { compacto(it) } ?: "—",
             subeEn = parte("cuándo sube$de", "—") { x.faltaNivel(true)?.second?.let { horasCortas(it) } ?: "—" },
@@ -398,21 +404,21 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * solo si no puede comprarla ([municionBloqueada]: por qué); las pociones, solo sin ninguna (con pocas va sola a reponer, en ese mismo
      * punto). Antes «Se quedó sin balas» y «Le quedan pocas pociones» pedían tu atención aunque ya fueran a la tienda.
      */
-    private fun avisoDe(x: Personaje, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): AvisoPj? {
+    private fun avisoDe(x: Personaje, quien: String, aMano: Boolean, sinMunicion: String?, municionBloqueada: String?): AvisoPj? {
         if (aMano) return AvisoPj("Lo juegas a mano. La app no lo toca hasta que vuelvas.", "Volver al automático", AccionAviso.VOLVER_AL_AUTOMATICO)
-        if (x.paso == Paso.DETENIDO) return x.motivo.ifBlank { null }?.let { AvisoPj("${x.quien} se detuvo: $it.", "Ver actividad", AccionAviso.VER_REGISTRO) }
+        if (x.paso == Paso.DETENIDO) return x.motivo.ifBlank { null }?.let { AvisoPj("$quien se detuvo: $it.", "Ver actividad", AccionAviso.VER_REGISTRO) }
         if (x.paso != Paso.CAZANDO) return null
         if (sinMunicion != null && municionBloqueada != null)
-            return AvisoPj("${x.quien} se quedó sin $sinMunicion: $municionBloqueada.", "Probar de nuevo", AccionAviso.COMPRAR_MUNICION)
+            return AvisoPj("$quien se quedó sin $sinMunicion: $municionBloqueada.", "Probar de nuevo", AccionAviso.COMPRAR_MUNICION)
         val t = x.avisos(act.almacenes).firstOrNull { !it.texto.startsWith("Pocas pociones") }?.texto ?: return null
         return when {
             t.startsWith("Bot apagado") ->
-                AvisoPj(if (t.endsWith("por ti")) "Apagaste el bot de ${x.quien}." else "El bot de ${x.quien} está apagado.", "Encender", AccionAviso.ENCENDER_BOT)
+                AvisoPj(if (t.endsWith("por ti")) "Apagaste el bot de $quien." else "El bot de $quien está apagado.", "Encender", AccionAviso.ENCENDER_BOT)
             t.startsWith("Sin build") || t.contains("su build") || t.startsWith("Puntos sin repartir") ->
-                AvisoPj("${x.quien} no tiene build: elige una para que reparta sus puntos.", "Elegir build", AccionAviso.ELEGIR_BUILD)
-            t.startsWith("Sin pociones") -> AvisoPj("${x.quien} se quedó sin pociones de HP.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
-            t.startsWith("Peso") -> AvisoPj("${x.quien} carga mucho peso (${t.substringAfter("Peso ").substringBefore(":")}): casi no recoge.", "Ir a vender", AccionAviso.IR_A_LA_TIENDA)
-            t.startsWith("Le falta: ") -> AvisoPj("A ${x.quien} le falta ${t.removePrefix("Le falta: ")}.")
+                AvisoPj("$quien no tiene build: elige una para que reparta sus puntos.", "Elegir build", AccionAviso.ELEGIR_BUILD)
+            t.startsWith("Sin pociones") -> AvisoPj("$quien se quedó sin pociones de HP.", "Ir a la tienda", AccionAviso.IR_A_LA_TIENDA)
+            t.startsWith("Peso") -> AvisoPj("$quien carga mucho peso (${t.substringAfter("Peso ").substringBefore(":")}): casi no recoge.", "Ir a vender", AccionAviso.IR_A_LA_TIENDA)
+            t.startsWith("Le falta: ") -> AvisoPj("A $quien le falta ${t.removePrefix("Le falta: ")}.")
             else -> AvisoPj(t)
         }
     }
@@ -858,16 +864,20 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * El nombre de la cuenta del lugar [lugar]: su personaje (el que dio el juego o el guardado; no una ranura) o, sin él, su usuario. El del
-     * juego solo si es el mismo que el guardado: al cambiar las cuentas de lugar, el del lugar 0 tarda unos segundos en ser el nuevo.
+     * El nombre de la cuenta del lugar [lugar]: su personaje (el que dio el juego, ahora o la última vez que entró ([Credenciales.quienEs], v1.377), o
+     * el guardado; no una ranura) o, sin él, su usuario. El de ahora solo si es el mismo que se sabe: al cambiar las cuentas de lugar, el del lugar 0
+     * tarda unos segundos en ser el nuevo.
      */
     private fun nombreDelLugar(lugar: Int): String {
-        val c = Credenciales.cuenta(act, lugar)
-        val guardado = c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null }
+        val q = Credenciales.quienEs(act, Credenciales.cuenta(act, lugar))
         val enJuego = (if (lugar == 0) Registro.nombrePersonaje.takeIf { Registro.activo && Caza.ranurasIndividuales == null }
-            else Acompanantes.de(lugar - 1)?.nombre)?.trim()?.ifBlank { null }?.takeIf { guardado == null || it.equals(guardado, ignoreCase = true) }
-        return enJuego ?: guardado ?: c.usuario.trim().ifBlank { "Cuenta ${lugar + 1}" }
+            else Acompanantes.de(lugar - 1)?.nombre)?.trim()?.ifBlank { null }?.takeIf { q.porUsuario || it.equals(q.nombre, ignoreCase = true) }
+        return enJuego ?: q.nombre.ifBlank { "Cuenta ${lugar + 1}" }
     }
+
+    /** [q] en un renglón (v1.377): su personaje, su clase, su nivel y el icono de su clase; [mas], algo más que decir de ella. */
+    private fun renglonDe(q: roidle.nucleo.QuienEs, lider: Boolean = false, titulo: String = "", mas: String = "") =
+        QuienVista(q.nombre, listOf(q.detalle, mas).filter { it.isNotBlank() }.joinToString(" · "), iconoDeClase(q.clase), lider, titulo)
 
     /** El líder que juegas en el navegador, si conectaste así (null = no). */
     private fun liderDelNavegador(): String? =
@@ -920,22 +930,27 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val v = enPantalla[l]
             val p = roidle.nucleo.TusGrupos.papel(r, l, cuentas)
             val grupo = r.lugar(l)
+            val cuenta = Credenciales.cuenta(act, l)
+            // Su clase y su nivel: los de ahora o, sin conectar, los de la última vez que entró (v1.377; antes, solo «Guardada» o «Sin conectar»).
+            val q = Credenciales.quienEs(act, cuenta)
+            val clase = listOfNotNull(v?.claseNombre?.takeIf { it.isNotBlank() }, v?.nivelBase?.let { "Nv $it" }).joinToString(" · ").ifBlank { q.detalle }
+            val sinConectar = Registro.activo && v == null && grupo != roidle.nucleo.TusGrupos.APAGADA
             CuentaEnGruposVista(
                 lugar = l, clave = v?.clave, nombre = v?.nombre?.takeIf { it.isNotBlank() && !it.startsWith("Cuenta ") } ?: nombreDelLugar(l),
-                detalle = listOfNotNull(v?.claseNombre?.takeIf { it.isNotBlank() }, v?.nivelBase?.let { "Nv $it" }).joinToString(" · ").ifBlank {
-                    when {
-                        grupo == roidle.nucleo.TusGrupos.APAGADA -> "Apagada"
-                        Registro.activo -> "Sin conectar"
-                        else -> "Guardada"
-                    }
+                detalle = when {
+                    clase.isNotBlank() -> clase + if (sinConectar) " · sin conectar" else ""
+                    grupo == roidle.nucleo.TusGrupos.APAGADA -> "Apagada"
+                    Registro.activo -> "Sin conectar"
+                    else -> "Guardada"
                 },
-                icono = v?.icono ?: "user", grupo = grupo, lider = p is roidle.nucleo.TusGrupos.Papel.Lider,
+                icono = v?.icono?.takeIf { it != "user" } ?: iconoDeClase(q.clase), grupo = grupo, lider = p is roidle.nucleo.TusGrupos.Papel.Lider,
                 queHace = roidle.nucleo.TusGrupos.queHace(r, l, cuentas, ::nombreDelLugar),
                 conectada = v?.conectado == true,
                 soloApoyo = Credenciales.soloApoyoDelLugar(act, l),
                 puedeApoyar = p is roidle.nucleo.TusGrupos.Papel.Sigue,
                 aMano = if (l == 0) m.principal.isNotBlank() else (l - 1) in m.acompanantes,
-                id = Credenciales.cuenta(act, l).let { c -> c.usuario.trim().lowercase() + "|" + c.personaje.trim().lowercase() },
+                id = cuenta.usuario.trim().lowercase() + "|" + cuenta.personaje.trim().lowercase(),
+                clase = clase,
             )
         }
         // Los grupos que creaste o que tienen cuentas (v1.301: también los que todavía no tienen ninguna).
@@ -2116,33 +2131,32 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     // ── Cuentas y perfiles ───────────────────────────────────────────────────────────────────────
 
-    /** Tus cuentas guardadas (v1.292: todas iguales, en el orden de tus grupos), con dónde juega cada una y su clase. */
+    /** Tus cuentas guardadas (v1.292: todas iguales, en el orden de tus grupos), con dónde juega cada una, su clase y su nivel (v1.377). */
     private fun cuentas(): List<CuentaVista> {
         val (r, cuentas) = repartoAhora()
         return ordenDeLugares().filter { it in cuentas }.map { l ->
             val a = if (l == 0) null else Acompanantes.de(l - 1)
-            val claseId = if (l == 0) Registro.clase.takeIf { Registro.activo && Caza.ranurasIndividuales == null } else a?.claseId
-            val clase = claseId?.let { Registro.claseNombre(it) }
+            val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
             val conectada = if (l == 0) Registro.activo && Caza.ranurasIndividuales == null && Registro.paso == Paso.CAZANDO else a?.paso == Paso.CAZANDO
-            CuentaVista(if (l == 0) "p" else "a${l - 1}", nombreDelLugar(l), roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(l)) + (clase?.let { " · $it" } ?: ""),
-                iconoDeClase(claseId), conectada)
+            CuentaVista(if (l == 0) "p" else "a${l - 1}", nombreDelLugar(l),
+                listOf(roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(l)), q.detalle).filter { it.isNotBlank() }.joinToString(" · "), iconoDeClase(q.clase), conectada)
         }
     }
 
     private fun perfiles(): List<PerfilVista> {
         val actual = try { Credenciales.equipoActual(act) } catch (e: Exception) { return emptyList() }
         return Credenciales.perfiles(act).map { pf ->
-            val n = pf.lugares.size
-            PerfilVista(pf.nombre, pf.nombre, (if (n == 1) "1 cuenta" else "$n cuentas") + " · " + roidle.nucleo.TusGrupos.resumen(pf.repartoOAntes(), pf.lugares),
-                roidle.nucleo.Perfiles.igual(pf, actual))
+            val suyas = pf.cuentas
+            PerfilVista(pf.nombre, pf.nombre, pf.reparte(), roidle.nucleo.Perfiles.igual(pf, actual), pf.conTitulo().flatMap { sec ->
+                sec.lugares.mapIndexed { i, l -> renglonDe(Credenciales.quienEs(act, suyas[l]), lider = l == sec.lider, titulo = if (i == 0) sec.titulo else "") }
+            })
         }
     }
 
     private fun aManoVista(m: Preferencias.AMano): List<AManoVista> {
         if (m.nadie) return emptyList()
         return listOfNotNull(m.principal.ifBlank { null }?.let { AManoVista(it, null) }) + m.acompanantes.sorted().map { r ->
-            AManoVista(Acompanantes.de(r)?.nombre?.ifBlank { null } ?: Credenciales.leerAcompanante(act, r).personaje.trim()
-                .takeUnless { it.isEmpty() || it.toIntOrNull() != null } ?: "Cuenta ${r + 1}", r)
+            AManoVista(Acompanantes.de(r)?.nombre?.ifBlank { null } ?: nombreDelLugar(r + 1), r)
         }
     }
 
@@ -2849,8 +2863,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val enLaApp = personajes().associateBy { it.lugar }
         val conClase = lugares.mapNotNull { l -> enLaApp[l]?.takeIf { it.claseId != null && it.nombre.isNotBlank() } }
         val faltan = lugares.filter { l -> conClase.none { it.lugar == l } }.map { nombreDelLugar(it) }
-        if (conClase.size < 2) return VistaBuildsJuntas(faltan = faltan,
-            vacio = "Conecta las cuentas del grupo: para saber qué builds les van juntas necesito la clase de cada una.")
+        // v1.377: ya no dice que le falta saber su clase (se ve ahí arriba, la de la última vez que entró), sino que estén conectadas.
+        if (conClase.size < 2) return VistaBuildsJuntas(vacio = "Conecta 2 cuentas del grupo o más para ver qué builds les van juntas.")
         val d = Registro.datos
         val fijas = conClase.map { it.build != null && it.buildPorTi(act.almacenes) }
         val miembros = conClase.mapIndexed { i, x ->
@@ -3086,6 +3100,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun resumenDeCuentas(): String = CuentasEnTexto.resumen(CuentasEnTexto.todas(act, flujo.filasParaCopiar()))
+
+    override fun cuentasParaCopiar(): List<QuienVista> = CuentasEnTexto.todas(act, flujo.filasParaCopiar()).map { f ->
+        val sinCrear = f.personaje == ListaDeCuentas.SIN_CREAR
+        renglonDe(Credenciales.quienEs(act, Cuenta(f.usuario, "", if (sinCrear) "" else f.personaje)),
+            mas = if (CuentasEnTexto.enLaApp(f)) "" else f.uso.replaceFirstChar { it.lowercase() })
+    }
+
+    override fun quienEs(usuario: String, personaje: String): QuienVista = renglonDe(Credenciales.quienEs(act, Cuenta(usuario, "", personaje)))
 
     override fun cuentasCopiadas(): List<CredencialVista> = leerCuentas(CuentasEnTexto.copiado(act))
 

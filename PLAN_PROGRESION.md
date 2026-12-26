@@ -931,6 +931,9 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   Detalle en `ESPECIFICACION.md`, sección v1.375.
 - ✓ v1.376 · **La munición fuera de Actividad › Hallazgos** (Angel, 26-dic: «muchas flechas se recogieron y me hace demasiado spam»): ninguna munición es un hallazgo, ni la de su build
   (por eso salían como «le sirve»); las que ya estaban en la lista se sacan solas. Detalle en `ESPECIFICACION.md`, sección v1.376.
+- ✓ v1.377 · **Las cuentas, los grupos y los perfiles, por personaje** (Angel, 26-dic: «aparezcan mejor por qué personaje es su nivel y clase»): cada cuenta guardada se ve con el icono de
+  su clase, su personaje, su clase y su nivel, también sin conectar: al conectar, en Cuentas y grupos, en los perfiles, en lo que se copia y se pega y mientras entra. Se sabe desde la
+  primera vez que cada una entra con esta versión. Detalle en `ESPECIFICACION.md`, sección v1.377.
 
 ---
 

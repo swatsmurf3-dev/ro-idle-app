@@ -289,8 +289,8 @@ class MainActivity : ComponentActivity() {
         val lugares = Credenciales.lugaresGuardados(this)
         if (lugares.isEmpty()) { aviso("Primero agrega una cuenta en Ajustes › Cuentas y grupos."); return }
         val r = Preferencias.reparto(this)
-        fun nombre(l: Int) = Credenciales.cuenta(this, l).let { c -> c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: c.usuario.trim() }
-        val etiquetas = lugares.map { l -> nombre(l) + " · " + roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(l)) }.toTypedArray()
+        // Cada una por su personaje, con su clase y su nivel (v1.377).
+        val etiquetas = lugares.map { l -> quienEs(l).renglon + " · " + roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(l)) }.toTypedArray()
         val marcadas = BooleanArray(lugares.size) { lugares.size == 1 }
         val selector = android.app.AlertDialog.Builder(this).setTitle("Cuentas que conecta la app")
             .setMultiChoiceItems(etiquetas, marcadas) { _, i, si -> marcadas[i] = si }
@@ -307,15 +307,17 @@ class MainActivity : ComponentActivity() {
                 seleccion = seleccion.map { if (it == 0) libre else it }
             }
             // La que no elegiste, la primera: seguro la juegas tú.
-            val sugerido = Credenciales.lugaresGuardados(this).firstOrNull { it !in seleccion }?.let { l -> Credenciales.cuenta(this, l).personaje.trim() }
-                ?.takeUnless { it.toIntOrNull() != null }.orEmpty()
+            val sugerido = Credenciales.lugaresGuardados(this).firstOrNull { it !in seleccion }?.let { l -> quienEs(l) }?.takeIf { !it.porUsuario }?.nombre.orEmpty()
             elegirLiderExterno(seleccion.map { it - 1 }, sugerido)
         }
     }
 
+    /** Quién es la cuenta del lugar [lugar]: su personaje, su clase y su nivel de la última vez que entró (v1.377). */
+    private fun quienEs(lugar: Int): roidle.nucleo.QuienEs = Credenciales.quienEs(this, Credenciales.cuenta(this, lugar))
+
     private fun elegirLiderExterno(ranuras: List<Int>, sugerido: String) {
         val campo = k.campo("Nombre del personaje en el navegador", InputType.TYPE_CLASS_TEXT, sugerido)
-        val elegidas = ranuras.map { Credenciales.leerAcompanante(this, it).personaje.trim() }
+        val elegidas = ranuras.map { quienEs(it + 1) }.filter { !it.porUsuario }.map { it.nombre }
         val dialogo = android.app.AlertDialog.Builder(this).setTitle("Líder del grupo")
             .setMessage("Abre en el navegador el personaje que vas a jugar y crea tu grupo. Si es público, tus cuentas entran solas; si es privado o cerrado, invítalas y aceptan (aunque el grupo se llame como sea).")
             .setView(campo).setNegativeButton("Cancelar", null).setPositiveButton("Conectar", null).show()
@@ -1056,9 +1058,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Los perfiles de equipo (v1.186): guardar el equipo de ahora con un nombre (tus cuentas con su contraseña, su personaje y «solo
-     * apoyo», y tus grupos) y cargar otro sin volver a escribir sus cuentas.
+     * apoyo», y tus grupos) y cargar otro sin volver a escribir sus cuentas. Cada cuenta, en su renglón: su personaje, su clase y su nivel (v1.377).
      */
     private fun armarPerfiles(col: LinearLayout) {
+        val quien = { c: Cuenta -> Credenciales.quienEs(this, c) }
         val actual = Credenciales.equipoActual(this)
         val perfiles = Credenciales.perfiles(this)
         val guardadoComo = perfiles.firstOrNull { roidle.nucleo.Perfiles.igual(it, actual) }?.nombre
@@ -1067,11 +1070,12 @@ class MainActivity : ComponentActivity() {
             "cada una, quién lo lleva, sus reglas y los otros personajes tuyos), cifrados en el teléfono como las cuentas. Al cargar otro perfil, " +
             "ese equipo toma el lugar del de ahora.", Hud.TENUE, 12f))
         k.poner(p, k.rotulo("EQUIPO DE AHORA"))
-        k.poner(p, k.texto(actual.resumen() + when {
+        if (actual.lugares.isNotEmpty()) k.poner(p, k.texto(actual.renglones(quien), Hud.TINTA, 13f))
+        k.poner(p, k.texto(actual.reparte() + when {
             guardadoComo != null -> " · guardado como «$guardadoComo»"
             actual.lugares.isEmpty() -> ""
             else -> " · sin guardar en un perfil"
-        }, Hud.TINTA, 13f))
+        }, Hud.TENUE, 12.5f))
         val nombre = k.campo("Nombre del perfil", InputType.TYPE_CLASS_TEXT, guardadoComo ?: Credenciales.perfilActivo(this))
         k.poner(p, nombre, alto = k.dp(50))
         k.poner(p, k.boton("Guardar el equipo de ahora") {
@@ -1084,7 +1088,7 @@ class MainActivity : ComponentActivity() {
                 repintar()
             }
             if (existe != null && !roidle.nucleo.Perfiles.igual(existe, actual)) android.app.AlertDialog.Builder(this).setTitle("Reemplazar «${existe.nombre}»")
-                .setMessage("Ya hay un perfil con ese nombre: ${existe.resumen()}.\n\nSe reemplaza por el equipo de ahora: ${actual.resumen()}.")
+                .setMessage("Ya hay un perfil con ese nombre (${existe.reparte()}):\n${existe.renglones(quien)}\n\nSe reemplaza por el equipo de ahora (${actual.reparte()}):\n${actual.renglones(quien)}")
                 .setNegativeButton("Cancelar", null).setPositiveButton("Reemplazar") { _, _ -> guardarYa() }.show()
             else guardarYa()
         })
@@ -1095,12 +1099,13 @@ class MainActivity : ComponentActivity() {
             k.poner(f, k.texto(perfil.nombre, Hud.TINTA, 15f, Hud.titulo()), 0, peso = 1f)
             if (roidle.nucleo.Perfiles.igual(perfil, actual)) k.poner(f, k.rotulo("● EN USO", Hud.CIAN), ViewGroup.LayoutParams.WRAP_CONTENT)
             k.poner(pp, f)
-            k.poner(pp, k.texto(perfil.resumen(), Hud.TENUE, 12.5f))
+            k.poner(pp, k.texto(perfil.renglones(quien), Hud.TINTA, 13f))
+            k.poner(pp, k.texto(perfil.reparte(), Hud.TENUE, 12.5f))
             val b = k.fila(8)
             k.poner(b, k.botonLinea("Cargar", alto = 44) { cargarPerfil(perfil, actual, perfiles) }, 0, peso = 1f)
             k.poner(b, k.botonLinea("Borrar", Hud.LINEA, Hud.ROJO, 44) {
                 android.app.AlertDialog.Builder(this).setTitle("Borrar «${perfil.nombre}»")
-                    .setMessage("Se borra el perfil (${perfil.resumen()}). Las cuentas que estés usando ahora no cambian.")
+                    .setMessage("Se borra el perfil (${perfil.reparte()}):\n${perfil.renglones(quien)}\n\nLas cuentas que estés usando ahora no cambian.")
                     .setNegativeButton("Cancelar", null)
                     .setPositiveButton("Borrar") { _, _ -> Credenciales.borrarPerfil(this, perfil.nombre); toast("Perfil «${perfil.nombre}» borrado."); repintar() }.show()
             }, 0, peso = 1f)
@@ -1113,10 +1118,11 @@ class MainActivity : ComponentActivity() {
     internal fun cargarPerfil(perfil: roidle.nucleo.Perfiles.Perfil, actual: roidle.nucleo.Perfiles.Perfil, guardados: List<roidle.nucleo.Perfiles.Perfil>) {
         if (roidle.nucleo.Perfiles.igual(perfil, actual)) { toast("«${perfil.nombre}» ya es el equipo de ahora."); return }
         val conectada = Registro.activo
+        val quien = { c: Cuenta -> Credenciales.quienEs(this, c) }
         val sinGuardar = actual.lugares.isNotEmpty() && guardados.none { roidle.nucleo.Perfiles.igual(it, actual) }
         android.app.AlertDialog.Builder(this).setTitle("Cargar «${perfil.nombre}»")
-            .setMessage("${perfil.resumen()}.\n\nSus cuentas y sus grupos toman el lugar de los de ahora." +
-                (if (sinGuardar) "\n\nOjo: el equipo de ahora no está guardado en ningún perfil (${actual.resumen()}). Guárdalo antes si lo vas a querer." else "") +
+            .setMessage("${perfil.reparte()}:\n${perfil.renglones(quien)}\n\nSus cuentas y sus grupos toman el lugar de los de ahora." +
+                (if (sinGuardar) "\n\nOjo: el equipo de ahora no está guardado en ningún perfil. Guárdalo antes si lo vas a querer:\n${actual.renglones(quien)}" else "") +
                 (if (conectada) "\n\nLa app está conectada: se desconecta para cambiar de equipo. Después toca «Conectar»." else ""))
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Cargar") { _, _ ->
@@ -1441,7 +1447,7 @@ class MainActivity : ComponentActivity() {
         k.poner(col, k.texto(if (lugar == null) "Va en ${roidle.nucleo.TusGrupos.nombre(r, TusCuentas.grupoParaNueva(r, guardadas))} con tus otras cuentas; " +
             "en Ajustes › Cuentas y grupos la cambias de grupo, la dejas sola o la apagas."
             else "Si cambias el usuario o el personaje, lo de antes de esta cuenta (solo apoyo, su mapa fijado) se olvida.", Hud.TENUE, 12f))
-        val quien = antes?.let { x -> x.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: x.usuario.trim() }
+        val quien = antes?.let { x -> Credenciales.quienEs(this, x).nombre }
         val dialogo = android.app.AlertDialog.Builder(this).setTitle(if (lugar == null) "Agregar cuenta" else "Cambiar $quien")
             .setView(col).apply { if (lugar == null) setNeutralButton("Pegar", null) }.setNegativeButton("Cancelar", null)
             .setPositiveButton(if (lugar == null) "Agregar" else "Guardar", null).show()
@@ -1462,8 +1468,10 @@ class MainActivity : ComponentActivity() {
             val x = copiadas[siguiente]
             u.setText(x.usuario); c.setText(x.contrasena); pj.setText(x.personaje)
             u.error = null; c.error = null
-            pegada.text = if (copiadas.size == 1) "Pegada de lo copiado: ${x.usuario}."
-                else "Pegada la ${siguiente + 1} de ${copiadas.size} de lo copiado: ${x.usuario}. Toca «Pegar» otra vez para la siguiente."
+            // Por su personaje, si se sabe (v1.377): «Arkan (Caballero Nv 58)»; el usuario ya queda escrito arriba.
+            val cual = Credenciales.quienEs(this, Cuenta(x.usuario, "", x.personaje)).enFrase
+            pegada.text = if (copiadas.size == 1) "Pegada de lo copiado: $cual."
+                else "Pegada la ${siguiente + 1} de ${copiadas.size} de lo copiado: $cual. Toca «Pegar» otra vez para la siguiente."
             siguiente++
         }
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -1477,7 +1485,7 @@ class MainActivity : ComponentActivity() {
                 else -> {
                     dialogo.dismiss()
                     val cuenta = Cuenta(usuario, contrasena, pj.text.toString().trim())
-                    val nombre = cuenta.personaje.takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: usuario
+                    val nombre = Credenciales.quienEs(this, cuenta).nombre
                     if (lugar != null) {
                         Credenciales.guardarCuenta(this, lugar, cuenta)
                         ServicioCaza.reacomodar(this)
@@ -1486,7 +1494,7 @@ class MainActivity : ComponentActivity() {
                         val l = TusCuentas.guardarOAgregar(this, cuenta)?.first
                         if (l == null) { aviso("Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."); return@setOnClickListener }
                         ServicioCaza.reacomodar(this)
-                        val con = TusCuentas.conQuienes(this, l) { x -> Credenciales.cuenta(this, x).let { cu -> cu.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: cu.usuario.trim() } }
+                        val con = TusCuentas.conQuienes(this, l) { x -> quienEs(x).nombre }
                         aviso("Agregué a $nombre $con: " + if (Registro.activo) "se está conectando." else "se conecta al tocar «Conectar».")
                     }
                     repintar()

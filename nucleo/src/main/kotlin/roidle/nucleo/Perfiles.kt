@@ -24,6 +24,12 @@ object Perfiles {
                      val diferenciaEntrada: Int?, val independientes: Boolean = false, val nombre: String = "")
 
     /**
+     * Las cuentas de un equipo que van juntas (v1.377): [titulo], el nombre de su grupo («Solas» o «No se conectan» las que no van en uno), y
+     * [lugares], los suyos, con la que lo lleva primero. [lider]: el lugar de esa; null si no es un grupo armado.
+     */
+    data class Seccion(val titulo: String, val lugares: List<Int>, val lider: Int? = null)
+
+    /**
      * Un equipo guardado. [principal] es la cuenta del lugar 1 y [acompanantes] las de los lugares 2 a 6 (los nombres son los de antes de la
      * v1.292: desde entonces las cuentas son iguales). [soloApoyo] y [porSuCuenta] (v1.269: con el grupo, el que juega por su cuenta) van por
      * esos lugares 2 a 6 (el índice 0 es el lugar 2); una cuenta vacía es un lugar libre. [reparto] (v1.292): dónde juega cada cuenta y cada
@@ -47,17 +53,35 @@ object Perfiles {
                 g?.botinComun ?: true)
         }
 
-        /** «Ana (usuario ana123), Beto y Cuenta 3 · 1 grupo de 3». Nunca lleva la contraseña. */
-        fun resumen(): String {
-            val l = lugares
-            if (l.isEmpty()) return "Sin cuentas"
-            val c = cuentas
-            fun quien(i: Int) = c[i].personaje.trim().ifBlank { "Cuenta ${i + 1}" }
-            val nombres = l.mapIndexed { k, i -> quien(i) + if (k == 0) " (usuario ${c[i].usuario})" else "" }
-            val lista = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
-            return "$lista · ${TusGrupos.resumen(repartoOAntes(), l)}"
+        /** Sus cuentas por dónde juegan (v1.377), en el orden de Cuentas y grupos: cada grupo con la que lo lleva primero, las solas y las apagadas. */
+        fun secciones(): List<Seccion> {
+            val r = repartoOAntes(); val l = lugares
+            val grupos = (1..TusGrupos.GRUPOS).mapNotNull { n ->
+                val lider = r.lider(n, l) ?: return@mapNotNull null
+                Seccion(TusGrupos.nombre(r, n), listOf(lider) + r.miembros(n, l).filter { it != lider }, lider.takeIf { r.armado(n, l) })
+            }
+            fun sueltas(donde: Int, una: String, varias: String) =
+                l.filter { r.lugar(it) == donde }.takeIf { it.isNotEmpty() }?.let { Seccion(if (it.size == 1) una else varias, it) }
+            return grupos + listOfNotNull(sueltas(TusGrupos.SOLA, "Sola", "Solas"), sueltas(TusGrupos.APAGADA, "No se conecta", "No se conectan"))
+        }
+
+        /** Las secciones para mostrarlas: si hay una sola y no es un grupo con su nombre, sin título («1 grupo de 4» ya lo dice: [reparte]). */
+        fun conTitulo(): List<Seccion> = secciones().let { l -> if (l.size == 1 && l[0].titulo in SIN_NOMBRE) listOf(l[0].copy(titulo = "")) else l }
+
+        /** Cuántas van juntas, solas o apagadas: «1 grupo de 3 · 1 sola». */
+        fun reparte(): String = if (lugares.isEmpty()) "Sin cuentas" else TusGrupos.resumen(repartoOAntes(), lugares)
+
+        /** Cada cuenta en su renglón, por su grupo (v1.377): «Ana · Caballero · Nv 58 · lleva el grupo». Nunca lleva la contraseña. */
+        fun renglones(quien: (Cuenta) -> QuienEs = SIN_VER): String = conTitulo().joinToString("\n") { s ->
+            (if (s.titulo.isEmpty()) "" else s.titulo + "\n") + s.lugares.joinToString("\n") { l -> "•  " + quien(cuentas[l]).renglon + if (l == s.lider) " · lleva el grupo" else "" }
         }
     }
+
+    /** Los títulos que no dicen nada si van solos. */
+    private val SIN_NOMBRE = (1..TusGrupos.GRUPOS).map { "Grupo $it" }.toSet() + setOf("Sola", "Solas", "No se conecta", "No se conectan")
+
+    /** Sin nada visto en el juego: el nombre escrito en la cuenta o su usuario. */
+    private val SIN_VER: (Cuenta) -> QuienEs = { c -> QuienEs.de(c, PersonajesVistos()) { null } }
 
     /** El nombre limpio (sin espacios de más, hasta [MAX_NOMBRE] letras); null si queda vacío. */
     fun nombreValido(n: String): String? = n.trim().replace(Regex("\\s+"), " ").take(MAX_NOMBRE).trim().ifBlank { null }

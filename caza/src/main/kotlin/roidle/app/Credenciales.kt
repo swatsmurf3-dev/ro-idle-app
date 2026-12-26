@@ -41,6 +41,7 @@ object Credenciales {
             .putString("personaje", cuenta.personaje)
             .apply()
         cambiaron()
+        if (cambio) olvidarLosQueNoEstan(almacenes)
     }
 
     /** Prefijo de cada cuenta acompañante: la primera conserva el de antes («a_»). */
@@ -113,6 +114,37 @@ object Credenciales {
         val x = prefijo(lugar)
         prefs(almacenes).edit().apply { for (k in listOf("usuario", "contrasena", "personaje", "mapaFijado", "soloApoyo", "porSuCuenta")) remove(x + k) }.apply()
         cambiaron()
+        olvidarLosQueNoEstan(almacenes)
+    }
+
+    // ── Quién es cada cuenta (v1.377) ───────────────────────────────────────────────────────────────────
+    // Los personajes de cada cuenta como los mostró el juego la última vez que entró ([roidle.nucleo.PersonajesVistos]): con ellos una cuenta guardada se
+    // ve por su personaje, su clase y su nivel también sin conectar. Van en el mismo archivo cifrado (llevan los usuarios).
+
+    /** Lo último leído (la pantalla lo pide cada segundo). Sin cifrar se lee cada vez, como [lugaresLeidos]. */
+    @Volatile private var vistosLeidos: roidle.nucleo.PersonajesVistos? = null
+
+    fun personajesVistos(almacenes: Almacenes): roidle.nucleo.PersonajesVistos =
+        vistosLeidos ?: roidle.nucleo.PersonajesVistos.leer(prefs(almacenes).getString("personajes_vistos", null)).also { if (almacenes.cifrado) vistosLeidos = it }
+
+    /** Guarda lo que cambia [cambio] (si cambia algo): lo anota la caza al entrar cada cuenta, al subir de nivel y al cambiar de clase. */
+    fun anotarPersonajes(almacenes: Almacenes, cambio: (roidle.nucleo.PersonajesVistos) -> roidle.nucleo.PersonajesVistos) { synchronized(this) {
+        val antes = personajesVistos(almacenes)
+        val ahora = cambio(antes)
+        if (ahora == antes) return
+        prefs(almacenes).edit().putString("personajes_vistos", ahora.aTexto()).apply()
+        if (almacenes.cifrado) vistosLeidos = ahora
+    } }
+
+    /** Quién es [cuenta]: su personaje, su clase y su nivel la última vez que entró; si todavía no entró, su nombre escrito o su usuario. */
+    fun quienEs(almacenes: Almacenes, cuenta: Cuenta): roidle.nucleo.QuienEs = roidle.nucleo.QuienEs.de(cuenta, personajesVistos(almacenes)) { Registro.claseNombreSinDatos(it) }
+
+    /** Los de una cuenta que ya no está en la app, ni en un perfil, ni entre las creadas con ella, se olvidan: al quitarla no queda ni su usuario. */
+    private fun olvidarLosQueNoEstan(almacenes: Almacenes) {
+        if (personajesVistos(almacenes).vacio) return
+        val usuarios = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { cuenta(almacenes, it).usuario } +
+            perfiles(almacenes).flatMap { pf -> pf.cuentas.map { it.usuario } } + cuentasNuevas(almacenes).map { it.usuario }
+        anotarPersonajes(almacenes) { it.solo(usuarios) }
     }
 
     /** Una cuenta acompañante del grupo (ranura 0…4), con las mismas reglas que la principal. */
@@ -127,6 +159,7 @@ object Credenciales {
         val cambio = cuenta.usuario != p.getString(x + "usuario", "") || cuenta.personaje != p.getString(x + "personaje", "")
         p.edit().apply { if (cambio) { remove(x + "soloApoyo"); remove(x + "porSuCuenta"); remove(x + "mapaFijado") } }.putString(x + "usuario", cuenta.usuario).putString(x + "contrasena", cuenta.contrasena).putString(x + "personaje", cuenta.personaje).apply()
         cambiaron()
+        if (cambio) olvidarLosQueNoEstan(almacenes)
     }
 
     fun soloApoyo(almacenes: Almacenes, ranura: Int) = prefs(almacenes).getBoolean(pre(ranura) + "soloApoyo", false)
@@ -227,6 +260,7 @@ object Credenciales {
         val lista = roidle.nucleo.Perfiles.conGuardado(perfiles(almacenes), perfil) ?: return null
         prefs(almacenes).edit().putString("perfiles", roidle.nucleo.Perfiles.aTexto(lista)).putString("perfil_activo", n).apply()
         perfilesLeidos = lista; activoLeido = n
+        olvidarLosQueNoEstan(almacenes) // el que reemplaza podía tener otras cuentas
         return perfil
     }
 
@@ -253,6 +287,7 @@ object Credenciales {
         perfil.grupo?.let { g -> Preferencias.guardarGrupo(almacenes, Preferencias.Grupo(g.activo, g.lider, g.otros, g.expRepartida, g.botinComun, g.diferenciaEntrada, g.independientes, g.nombre)) }
         // Dónde juega cada una y los grupos (v1.292; el de un perfil de antes sale de su grupo).
         Preferencias.guardarReparto(almacenes, perfil.repartoOAntes())
+        olvidarLosQueNoEstan(almacenes)
     }
 
     /** Borra el perfil [nombre]. */
@@ -263,5 +298,6 @@ object Credenciales {
         p.edit().putString("perfiles", roidle.nucleo.Perfiles.aTexto(lista)).apply { if (eraActivo) remove("perfil_activo") }.apply()
         perfilesLeidos = lista
         if (eraActivo) activoLeido = ""
+        olvidarLosQueNoEstan(almacenes)
     }
 }

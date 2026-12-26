@@ -247,7 +247,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 
 /**
  * Una cuenta en Cuentas y grupos: [lugar], el suyo (0 a 5; con él se cambia); [clave], la de su ficha si está conectada («p», «a0»…; null si
- * no); [detalle], su clase y nivel o «sin conectar»; [grupo], 1 a 3, [TusGruposVista.SOLA] o [TusGruposVista.APAGADA]; [lider], lleva su grupo;
+ * no); [detalle], su clase y nivel (sin conectar, los de la última vez que entró; v1.377) o, si todavía no se saben, «Sin conectar»; [grupo],
+ * 1 a 3, [TusGruposVista.SOLA] o [TusGruposVista.APAGADA]; [lider], lleva su grupo;
  * [queHace], en palabras («Lidera Grupo 1 · elige el mapa», «Grupo 1 · sigue a Arkan», «Juega sola»…); [soloApoyo], su interruptor (solo
  * se ve en las que siguen al líder: [puedeApoyar]).
  */
@@ -267,7 +268,20 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val aMano: Boolean = false,
     /** Quién es (v1.301: su usuario y su personaje), para que su hoja la siga aunque cambie de lugar; vacío = por su lugar. */
     val id: String = "",
-)
+    /** Su clase y su nivel (v1.377): «Caballero · Nv 58», conectada o no; vacío si todavía no se saben. */
+    val clase: String = "",
+) {
+    /** En un renglón, para las listas de quiénes van juntas. */
+    val renglon: QuienVista get() = QuienVista(nombre, clase, icono, lider)
+}
+
+/**
+ * Una cuenta por su personaje, en un renglón (v1.377; Angel: «que al guardar los grupos o cuentas etc aparezcan mejor por qué personaje es su nivel
+ * y clase»): [nombre], el de su personaje (o su usuario mientras no se sabe); [detalle], su clase y su nivel de la última vez que entró («Caballero ·
+ * Nv 58»; vacío si todavía no entró); [icono], el de su clase; [lider], lleva su grupo; [titulo], el del grupo que empieza en ella (en un perfil con
+ * más de uno).
+ */
+@Immutable data class QuienVista(val nombre: String, val detalle: String = "", val icono: String = "user", val lider: Boolean = false, val titulo: String = "")
 
 /**
  * Un grupo en Cuentas y grupos y en Inicio: [numero] (1 a 3); [nombre], el que elegiste (vacío = el del líder) y [titulo], cómo se muestra
@@ -750,7 +764,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 // ── Cuentas ────────────────────────────────────────────────────────────────────────────────────
 
 @Immutable data class CuentaVista(val clave: String, val nombre: String, val rol: String, val icono: String, val conectada: Boolean)
-@Immutable data class PerfilVista(val id: String, val nombre: String, val detalle: String, val enUso: Boolean)
+/** Un perfil de equipo: [detalle], cómo juegan («1 grupo de 4»), y [cuentas], cada una por su personaje (v1.377), con la que lleva cada grupo primero. */
+@Immutable data class PerfilVista(val id: String, val nombre: String, val detalle: String, val enUso: Boolean, val cuentas: List<QuienVista> = emptyList())
 
 /** Quién juegas a mano (con su «Volver al automático»). */
 @Immutable data class AManoVista(val nombre: String, val ranura: Int?)
@@ -793,7 +808,7 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 /**
  * «Builds que van juntas» de un grupo (v1.295, [roidle.nucleo.BuildsQueVanJuntas]): la build que le conviene a cada cuenta del grupo para
  * que se complementen en todos los mapas de su nivel. [filas], una por cuenta; [resumen], cómo rinden así (y con las de ahora); [cambian],
- * cuántas cuentas tendrían que cambiar de build; [faltan], las cuentas que no cuentan porque no se sabe su clase (sin conectar);
+ * cuántas cuentas tendrían que cambiar de build; [faltan], las cuentas que no cuentan porque no están conectadas;
  * [calculando] mientras se calcula; [vacio], por qué no hay sugerencia. v1.296: las que elegiste tú quedan fijas; [tier], cómo queda el
  * grupo frente a lo mejor para sus clases; [sinFijar], lo que daría cambiar también las que elegiste (null si nada).
  */
@@ -887,8 +902,8 @@ enum class EstadoCuentaNueva { BORRADOR, SIN_PERSONAJE, CREANDO_PERSONAJE, LISTA
 
 /**
  * Una cuenta que la app creó en el juego, con todos sus datos (Inicio › Cuentas creadas con la app). [personaje] vacío: todavía sin
- * personaje ([creando]: la app lo está creando ahora). [donde]: cómo la usa la app ahora («Tu principal», «Acompañante 2», «Sin
- * usar»). [cuando]: el día que se creó.
+ * personaje ([creando]: la app lo está creando ahora). [donde]: cómo la usa la app ahora («En la app · Grupo 1», «Sin usar»). [cuando]: el
+ * día que se creó. Su clase y su nivel los da [ControlUi.quienEs] (v1.377).
  */
 @Immutable data class CuentaCreadaVista(
     val id: Long,

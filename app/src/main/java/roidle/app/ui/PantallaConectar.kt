@@ -115,7 +115,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                 // Pegar una cuenta copiada (v1.261): con una, va a los campos; con varias, se elige cuál.
                 fun poner(x: CredencialVista) {
                     usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje; nav.copiadas = emptyList()
-                    nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «${if (t == null) "Conectar" else "Agregar y conectar"}».")
+                    nav.aviso.mostrar("Listo: ${control.quienEs(x.usuario, x.personaje).nombre} está arriba. Toca «${if (t == null) "Conectar" else "Agregar y conectar"}».")
                 }
                 fun repartir(l: List<CredencialVista>) { if (l.size == 1) poner(l[0]) else nav.copiadas = l }
                 Campo("Usuario del juego", usuario, teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -138,7 +138,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
                 Campo("Contraseña", contrasena, secreto = !ver, ojo = ver, alOjo = { ver = !ver },
                     teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next)) { contrasena = it }
                 Campo("Personaje: nombre o ranura (vacío = el primero)", personaje) { personaje = it }
-                if (nav.copiadas.isNotEmpty()) ElegirCopiada(nav.copiadas, alElegir = { poner(it) }, alCerrar = { nav.copiadas = emptyList() })
+                if (nav.copiadas.isNotEmpty()) ElegirCopiada(nav.copiadas, control, alElegir = { poner(it) }, alCerrar = { nav.copiadas = emptyList() })
                 if (t != null) Texto("Va en tu primer grupo; después la cambias en Cuentas y grupos.", letra(12.5f, 500, c.tinta3, alto = 1.35f))
                 BotonPrincipal(if (t == null) "Conectar" else "Agregar y conectar", Modifier.fillMaxWidth().padding(top = 2.dp)) {
                     nav.aviso.mostrar(control.conectar(usuario.trim(), contrasena, personaje.trim()))
@@ -181,7 +181,7 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
 
             CuentasCreadas(control, nav) { x ->
                 usuario = x.usuario; contrasena = x.contrasena; personaje = x.personaje; agregar = true
-                nav.aviso.mostrar("Listo: ${x.usuario} está arriba. Toca «${if (t == null) "Conectar" else "Agregar y conectar"}».")
+                nav.aviso.mostrar("Listo: ${control.quienEs(x.usuario, x.personaje).nombre} está arriba. Toca «${if (t == null) "Conectar" else "Agregar y conectar"}».")
             }
 
             Texto("La app sigue conectada con la pantalla apagada; el bot del juego caza en el servidor mientras esté conectada.",
@@ -191,7 +191,8 @@ fun PantallaConectar(control: ControlUi, nav: EstadoNav) {
 }
 
 /**
- * Tus cuentas guardadas (v1.292): cada grupo con las suyas (su líder primero), las que juegan solas y las apagadas; «Conectar» (todas las que no
+ * Tus cuentas guardadas (v1.292): cada grupo con las suyas (su líder primero; v1.377: cada una con su clase y su nivel), las que juegan solas y
+ * las apagadas; «Conectar» (todas las que no
  * apagaste), «Cuentas y grupos» (donde se cambia todo eso) y el líder en el navegador. v1.301: cada grupo se toca para editarlo (su hoja: nombre,
  * cuentas, quién lo lleva y reglas) y las solas o apagadas abren Cuentas y grupos.
  */
@@ -203,15 +204,15 @@ private fun TarjetaDeTusCuentas(t: TusGruposVista, control: ControlUi, nav: Esta
         Texto("Tus cuentas", letra(15f, 600, c.tinta), lineas = 1)
         t.grupos.forEach { g ->
             val suyas = t.deGrupo(g.numero)
-            FilaDeTusCuentas(if (g.armado) "users" else "user", g.titulo, when {
+            FilaDeTusCuentas(if (g.armado) "users" else "user", g.titulo, suyas, nota = when {
                 suyas.isEmpty() -> "Sin cuentas todavía"
-                g.armado -> suyas.joinToString(", ") { it.nombre + if (it.lider) " (líder)" else "" }
-                else -> suyas.joinToString(", ") { it.nombre } + " · sola hasta que le agregues otra"
+                g.armado -> null
+                else -> "Juega sola hasta que le agregues otra"
             }, descripcion = "Editar ${g.titulo}") { nav.nuevoCon = null; nav.grupoAbierto = g.numero }
         }
-        if (t.solas.isNotEmpty()) FilaDeTusCuentas("user", if (t.solas.size == 1) "Sola" else "Solas", t.solas.joinToString(", ") { it.nombre }) { nav.cuentas = true }
-        if (t.apagadas.isNotEmpty()) FilaDeTusCuentas("power", if (t.apagadas.size == 1) "Apagada" else "Apagadas",
-            t.apagadas.joinToString(", ") { it.nombre } + " · no se conecta" + (if (t.apagadas.size == 1) "" else "n"), apagada = true) { nav.cuentas = true }
+        if (t.solas.isNotEmpty()) FilaDeTusCuentas("user", if (t.solas.size == 1) "Sola" else "Solas", t.solas) { nav.cuentas = true }
+        if (t.apagadas.isNotEmpty()) FilaDeTusCuentas("power", if (t.apagadas.size == 1) "Apagada" else "Apagadas", t.apagadas,
+            nota = if (t.apagadas.size == 1) "No se conecta" else "No se conectan", apagada = true) { nav.cuentas = true }
         BotonPrincipal(if (conectan <= 1) "Conectar" else "Conectar las $conectan", Modifier.fillMaxWidth().padding(top = 2.dp)) {
             nav.aviso.mostrar(control.conectar("", "", ""))
         }
@@ -225,17 +226,22 @@ private fun TarjetaDeTusCuentas(t: TusGruposVista, control: ControlUi, nav: Esta
     }
 }
 
-/** Una línea de Tus cuentas: el icono, el grupo (o «Solas») y sus cuentas; se toca (v1.301) para editar el grupo o abrir Cuentas y grupos. */
+/**
+ * Una parte de Tus cuentas: el icono, el grupo (o «Solas»), sus cuentas (una por renglón: su personaje, su clase y su nivel; v1.377) y [nota]; se
+ * toca (v1.301) para editar el grupo o abrir Cuentas y grupos.
+ */
 @Composable
-private fun FilaDeTusCuentas(icono: String, titulo: String, cuentas: String, apagada: Boolean = false, descripcion: String? = null, alTocar: () -> Unit) {
+private fun FilaDeTusCuentas(icono: String, titulo: String, cuentas: List<CuentaEnGruposVista>, nota: String? = null, apagada: Boolean = false,
+                             descripcion: String? = null, alTocar: () -> Unit) {
     val c = ro
     Row(Modifier.fillMaxWidth().clip(redondo(10f)).filaTocable(alTocar = alTocar).padding(vertical = 6.dp)
         .then(if (descripcion != null) Modifier.semantics { contentDescription = descripcion } else Modifier),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icono(icono, if (apagada) c.apagado else c.acento, 16f, Modifier.padding(top = 2.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Texto(titulo, letra(13.5f, 600, if (apagada) c.tinta2 else c.tinta), lineas = 1)
-            Texto(cuentas, letra(13f, 500, if (apagada) c.tinta3 else c.tinta2, alto = 1.35f))
+            if (cuentas.isNotEmpty()) RenglonesDeCuentas(cuentas.map { it.renglon }, apagadas = apagada)
+            if (nota != null) Texto(nota, letra(12.5f, 500, c.tinta3, alto = 1.35f))
         }
         Icono("chevron-right", c.tinta3, 16f, Modifier.padding(top = 2.dp))
     }

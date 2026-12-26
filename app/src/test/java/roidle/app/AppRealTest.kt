@@ -1776,8 +1776,9 @@ class AppRealTest {
             val lista = copiado()
             assertTrue(lista, lista.startsWith("RO Idle · 5 cuentas · copiadas el "))
             val bloques = lista.split("\n\n").drop(1)
-            assertEquals(listOf("1. Cuenta 1 · Grupo 1", "2. Cuenta 2 · Grupo 1", "3. Cuenta 4 · Grupo 1", "4. Falta su personaje", "5. En el perfil «Noche»"),
-                bloques.map { it.lines().first() })
+            // Desde la v1.377, primero su personaje (si se sabe) y debajo dónde la usa la app.
+            assertEquals(listOf("1. Cuenta 1 · Grupo 1", "2. ${creada.personaje}\nCuenta 2 · Grupo 1", "3. Cuenta 4 · Grupo 1", "4. Falta su personaje",
+                "5. Selene\nEn el perfil «Noche»"), bloques.map { it.substringBefore("\nUsuario: ") })
             assertTrue(bloques[0], "Usuario: tomas_san4513\nContraseña: K7mPq2xRt9Lb\nPersonaje: (el primero de la cuenta)" in bloques[0])
             assertTrue(bloques[1], ("Usuario: ${creada.usuario}\nContraseña: ${creada.contrasena}\nPersonaje: ${creada.personaje}\nCorreo: $correo\n" +
                 "Nombre: ${creada.nombre}\nTeléfono: ${creada.telefono}\nCreada con la app: ") in bloques[1])
@@ -1792,7 +1793,7 @@ class AppRealTest {
             val tabla = copiado().split('\n')
             assertEquals(roidle.nucleo.ListaDeCuentas.COLUMNAS.joinToString("\t"), tabla[0])
             assertEquals(6, tabla.size)
-            assertEquals("lucia_mor2231\t'0042\t'2\tCuenta 4 · Grupo 1\t\t\t\t", tabla[3])
+            assertEquals("lucia_mor2231\t'0042\t'2\t\t\tCuenta 4 · Grupo 1\t\t\t\t", tabla[3])
 
             // Lo copiado, de vuelta: la lista y la tabla dan las mismas cuentas.
             CuentasEnTexto.copiar(act, lista, sensible = true)

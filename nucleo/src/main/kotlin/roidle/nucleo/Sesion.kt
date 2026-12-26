@@ -31,6 +31,11 @@ sealed class Evento {
     data class Linea(val texto: String) : Evento()
     data class CambioDePaso(val paso: Paso) : Evento()
     data class Ficha(val personaje: Personaje, val mapa: String) : Evento()
+    /**
+     * Los personajes de la cuenta, como los manda el juego al entrar (v1.377), para mostrarla por su personaje también sin conectar
+     * ([PersonajesVistos]). [entera]: ya llegaron todos (el juego los manda por páginas).
+     */
+    data class Personajes(val lista: List<roidle.nucleo.Personaje>, val entera: Boolean) : Evento()
     data class Parametro(val nombre: String, val valor: Long) : Evento()
     data class Abate(val mobId: Long, val total: Int, val compartido: Boolean = false) : Evento()
     /** Un JSON del juego tal como llegó: config del bot, catálogo, reporte offline… */
@@ -3198,6 +3203,7 @@ class Sesion(
         personajes = personajes + nuevos
         if (listaDesde == 0L) listaDesde = ahora
         linea("Personajes: " + personajes.joinToString(" · ") { "${it.nombre} (ranura ${it.ranura}, nivel ${it.nivelBase})" })
+        alEvento(Evento.Personajes(personajes, listaEnteraLlegada()))
         if (estadoPin == 0 || estadoPin == 7) elegirPersonaje()
     }
 
@@ -3205,11 +3211,7 @@ class Sesion(
         if (cuenta?.crear != null) return revisarCreacion()
         if (seleccionEnviada) return
         val pedido = cuenta?.personaje?.trim().orEmpty()
-        val p = when {
-            pedido.isEmpty() -> personajes.minByOrNull { it.ranura }
-            pedido.toIntOrNull() != null -> personajes.firstOrNull { it.ranura == pedido.toInt() }
-            else -> personajes.firstOrNull { it.nombre.equals(pedido, ignoreCase = true) }
-        }
+        val p = PersonajesVistos.elPedido(personajes, pedido, { it.ranura }, { it.nombre })
         // Puede estar en una página que todavía no llega (el estado del PIN llega antes que las páginas): se espera a que lleguen
         // todas las pedidas o a 3 s sin ninguna nueva (lo revisa el tic). Antes se detenía para siempre con la primera página.
         if (p == null && paginasLlegadas < paginasEsperadas && ahora - ultimaPaginaEn < 3_000) return

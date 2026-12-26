@@ -40,8 +40,8 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   catálogo en `nucleo/src/main/resources/roidle/nucleo/catalogo-es.json`: con él el teléfono traduce lo que manda el servidor
   (`CatalogoOficial`). Después, las pruebas que fijan números del balance (y las de los drops: `GuaridaV238Test`,
   `MaterialesMejoraTest`, las listas de farmeo; si cambia quién se pone una pieza, `QuienSePoneQueV346Test`; y si cambian los nombres,
-  las que los citan: `NombresOficialesV240Test`, `NombresDelJuegoV242Test`, las listas de farmeo; si cambia el catálogo, los casos de
-  `CatalogoOficialV242Test`:
+  las que los citan: `NombresOficialesV240Test`, `NombresDelJuegoV242Test`, las listas de farmeo; si cambia el de una clase, también la tabla
+  `Registro.CLASES_ES`: `CuentasPorPersonajeV377Test`, en la caza; si cambia el catálogo, los casos de `CatalogoOficialV242Test`:
   `python3 -I herramientas/casos-del-catalogo.py`). Si cambian los drops citados en las guías calculadas, corregir el % en
   `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
   `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.

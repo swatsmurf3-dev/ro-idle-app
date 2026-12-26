@@ -216,8 +216,9 @@ class FlujoDeCuentaNueva(
      * lista) y los datos del registro.
      */
     fun filasParaCopiar(): List<ListaDeCuentas.Fila> = CuentasNuevas.creadas(lista).reversed().map { c ->
-        ListaDeCuentas.Fila(c.usuario, c.contrasena, if (c.conPersonaje) c.personaje else ListaDeCuentas.SIN_CREAR, dondeEsta(c),
-            c.correo, c.nombre, c.telefono, c.creada)
+        val f = if (c.conPersonaje) CuentasEnTexto.fila(contexto, Cuenta(c.usuario, c.contrasena, c.personaje), dondeEsta(c))
+            else ListaDeCuentas.Fila(c.usuario, c.contrasena, ListaDeCuentas.SIN_CREAR, dondeEsta(c))
+        f.copy(correo = c.correo, nombre = c.nombre, telefono = c.telefono, creada = c.creada)
     }
 
     // ── El personaje y dónde queda ───────────────────────────────────────────────────────────────────
@@ -240,7 +241,7 @@ class FlujoDeCuentaNueva(
     private fun alCrear(id: Long, v: CreacionVista) {
         when (v.estado) {
             EstadoCreacion.CREANDO -> paso = v.paso.ifBlank { paso }
-            EstadoCreacion.LISTO -> { cortar = null; vigente = null; creandoId = 0L; paso = ""; ponerEnUso(id, v.nombre); seguirConLaPendiente() }
+            EstadoCreacion.LISTO -> { cortar = null; vigente = null; creandoId = 0L; paso = ""; ponerEnUso(id, v.nombre, v.ranura); seguirConLaPendiente() }
             EstadoCreacion.FALLO -> {
                 cortar = null; vigente = null; creandoId = 0L; paso = ""
                 avisos[id] = "El personaje no se creó: ${v.motivo}"
@@ -252,10 +253,12 @@ class FlujoDeCuentaNueva(
         pintar()
     }
 
-    /** Ya con su personaje: a la app como las demás, en el primer lugar libre ([TusCuentas.guardarOAgregar]); la primera entra a cazar. */
-    private fun ponerEnUso(id: Long, nombre: String) {
+    /** Ya con su personaje (en el espacio [ranura]): a la app como las demás, en el primer lugar libre ([TusCuentas.guardarOAgregar]); la primera entra a cazar. */
+    private fun ponerEnUso(id: Long, nombre: String, ranura: Int) {
         val c0 = lista.firstOrNull { it.generada == id } ?: return
         val personaje = nombre.ifBlank { CrearPersonaje.normalizar(c0.personaje) }
+        // Recién creado: Principiante, nivel 1 (v1.377). Lo demás lo dice el juego cuando entre.
+        Credenciales.anotarPersonajes(contexto) { it.conCreado(c0.usuario, personaje, ranura) }
         val cuenta = Cuenta(c0.usuario, c0.contrasena, personaje)
         val primera = Credenciales.lugaresGuardados(contexto).isEmpty()
         val lugar = TusCuentas.guardarOAgregar(contexto, cuenta)?.first
@@ -278,10 +281,7 @@ class FlujoDeCuentaNueva(
     }
 
     /** El nombre de la cuenta del lugar [lugar] para los avisos: su personaje o, sin él, su usuario. */
-    private fun nombreDe(lugar: Int): String {
-        val c = Credenciales.cuenta(contexto, lugar)
-        return c.personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: c.usuario.trim().ifBlank { "Cuenta ${lugar + 1}" }
-    }
+    private fun nombreDe(lugar: Int): String = Credenciales.quienEs(contexto, Credenciales.cuenta(contexto, lugar)).nombre.ifBlank { "Cuenta ${lugar + 1}" }
 
     /** Dónde va a quedar al terminar, para decirlo antes de crearla. */
     private fun destinoPrevisto(): String {

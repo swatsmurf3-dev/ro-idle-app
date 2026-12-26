@@ -29,6 +29,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import roidle.nucleo.NombreDelGrupo
 
@@ -158,7 +162,7 @@ private fun BuildsQueVanJuntas(numero: Int, v: VistaBuildsJuntas, control: Contr
         }
         if (v.resumen.isNotBlank()) Texto(v.resumen, letra(12.5f, 500, c.tinta2, alto = 1.4f))
         v.sinFijar?.let { Texto("$it Elige otra en su ficha si quieres: «Elegir build» las ordena por cómo van con su grupo.", letra(12.5f, 500, c.ambar, alto = 1.4f)) }
-        if (v.faltan.isNotEmpty()) Texto("Sin contar a ${v.faltan.joinToString(", ")}: conéctala para saber su clase.",
+        if (v.faltan.isNotEmpty()) Texto("Sin contar a ${v.faltan.joinToString(", ")}: ${if (v.faltan.size == 1) "no está conectada" else "no están conectadas"}.",
             letra(12f, 500, c.ambar, alto = 1.35f))
         if (v.cambian > 0 && !v.calculando) BotonSuave(if (v.cambian == 1) "Usar esta build" else "Usar estas builds", Modifier.fillMaxWidth()) {
             nav.aviso.mostrar(control.usarBuildsQueVanJuntas(numero))
@@ -203,6 +207,34 @@ private fun TarjetaDeSueltas(titulo: String, explicacion: String, icono: String,
     }
 }
 
+/**
+ * Una cuenta en un renglón (v1.377): el icono de su clase, su personaje y, más suave, su clase y su nivel; la corona, si lleva su grupo. Lo usan la
+ * pantalla de conectar, los perfiles, «Guardar tus cuentas» y «¿Dónde juega?». Un nombre largo pasa a la segunda línea: no se corta.
+ */
+@Composable
+fun RenglonDeCuenta(x: QuienVista, apagada: Boolean = false) {
+    val c = ro
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icono(x.icono, when { apagada -> c.apagado; x.lider -> c.oro; else -> c.acento }, 14f, Modifier.padding(top = 2.dp))
+        Texto(buildAnnotatedString {
+            withStyle(SpanStyle(color = if (apagada) c.tinta2 else c.tinta, fontWeight = FontWeight.SemiBold)) { append(x.nombre) }
+            if (x.detalle.isNotBlank()) append(" · " + x.detalle)
+        }, letra(13f, 500, c.tinta3, alto = 1.35f), Modifier.weight(1f), lineas = 2)
+        if (x.lider) Icono("crown", c.oro, 13f, Modifier.padding(top = 3.dp), descripcion = "Lleva el grupo")
+    }
+}
+
+/** Varias, una debajo de otra; donde empieza un grupo que tiene título, su título. */
+@Composable
+fun RenglonesDeCuentas(cuentas: List<QuienVista>, modifier: Modifier = Modifier, apagadas: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        cuentas.forEachIndexed { i, x ->
+            if (x.titulo.isNotBlank()) Texto(x.titulo, letra(12f, 600, ro.tinta2), Modifier.padding(top = if (i > 0) 3.dp else 0.dp), lineas = 1)
+            RenglonDeCuenta(x, apagadas)
+        }
+    }
+}
+
 /** La clave con que se abre la hoja de [cu]: la de quién es (la sigue aunque cambie de lugar) o, sin ella, su lugar. */
 private fun claveDe(cu: CuentaEnGruposVista) = if (cu.id.isNotEmpty()) "u:${cu.id}" else "l${cu.lugar}"
 
@@ -217,7 +249,7 @@ private fun colorDeCuenta(cu: CuentaEnGruposVista) = ro.let { c ->
     }
 }
 
-/** Una cuenta: el icono de su clase, su nombre, su clase y nivel (o «Sin conectar»), la corona si lleva su grupo y si está conectada. Abre su hoja. */
+/** Una cuenta: el icono de su clase, su nombre, su clase y nivel (o «Sin conectar» si todavía no se saben), la corona si lleva su grupo y si está conectada. Abre su hoja. */
 @Composable
 private fun FilaDeCuenta(cu: CuentaEnGruposVista, nav: EstadoNav) {
     val c = ro
@@ -331,7 +363,8 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
                     if (i > 0) Separador()
                     val otras = t.deGrupo(g.numero).filter { it.lugar != cu.lugar }
                     OpcionDeLugar(g.titulo, if (otras.isEmpty()) (if (cu.grupo == g.numero) "Solo ella por ahora" else "Sin cuentas todavía")
-                        else "Con " + otras.joinToString(", ") { it.nombre + if (it.lider) " (líder)" else "" }, cu.grupo == g.numero) {
+                        else "Con " + otras.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (it.clase.isBlank()) "" else " " + it.clase) },
+                        cu.grupo == g.numero, cuentas = otras.map { it.renglon }) {
                         nav.aviso.mostrar(control.grupoDeCuenta(cu.lugar, g.numero))
                     }
                 }
@@ -395,9 +428,9 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
     }
 }
 
-/** Una opción de «¿Dónde juega?»: el círculo (lleno en la elegida), su nombre y quiénes van ahí o qué hace. */
+/** Una opción de «¿Dónde juega?»: el círculo (lleno en la elegida), su nombre y quiénes van ahí ([cuentas], una por renglón; v1.377) o qué hace. */
 @Composable
-private fun OpcionDeLugar(titulo: String, detalle: String, elegida: Boolean, icono: String? = null, alTocar: () -> Unit) {
+private fun OpcionDeLugar(titulo: String, detalle: String, elegida: Boolean, icono: String? = null, cuentas: List<QuienVista> = emptyList(), alTocar: () -> Unit) {
     val c = ro
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).filaTocable(if (elegida) c.acento.al(0.07f) else androidx.compose.ui.graphics.Color.Transparent, alTocar)
         .padding(horizontal = 14.dp, vertical = 9.dp).semantics(mergeDescendants = true) {
@@ -408,9 +441,9 @@ private fun OpcionDeLugar(titulo: String, detalle: String, elegida: Boolean, ico
         else Box(Modifier.size(20.dp).marco(if (elegida) c.acento else c.bordeFuerte, CircleShape, 2.dp), contentAlignment = Alignment.Center) {
             if (elegida) Box(Modifier.size(10.dp).background(c.acento, CircleShape))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (cuentas.isEmpty()) 2.dp else 5.dp)) {
             Texto(titulo, letra(15f, 600, if (icono != null) c.enlace else c.tinta), lineas = 1)
-            Texto(detalle, letra(12.5f, 500, c.tinta3, alto = 1.3f), lineas = 2)
+            if (cuentas.isEmpty()) Texto(detalle, letra(12.5f, 500, c.tinta3, alto = 1.3f), lineas = 2) else RenglonesDeCuentas(cuentas)
         }
     }
 }
@@ -566,7 +599,7 @@ private fun dondeEsta(cu: CuentaEnGruposVista, t: TusGruposVista, este: Int?): S
     }
 }
 
-/** Una cuenta en la hoja de un grupo: su casilla, su nombre y dónde está ahora. */
+/** Una cuenta en la hoja de un grupo: su casilla, el icono de su clase, su nombre, su clase y nivel y dónde está ahora. */
 @Composable
 private fun CasillaDeCuenta(cu: CuentaEnGruposVista, marcada: Boolean, donde: String, alCambiar: (Boolean) -> Unit) {
     val c = ro
@@ -579,6 +612,7 @@ private fun CasillaDeCuenta(cu: CuentaEnGruposVista, marcada: Boolean, donde: St
             .marco(if (marcada) c.acento else c.bordeFuerte, redondo(6f), 2.dp), contentAlignment = Alignment.Center) {
             if (marcada) Icono("check", c.fondo, 14f, trazo = 3f)
         }
+        Icono(cu.icono, colorDeCuenta(cu), 17f)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Texto(cu.nombre, letra(15f, 600, c.tinta), lineas = 1)
             Texto(listOf(cu.detalle, donde).filter { it.isNotBlank() }.joinToString(" · "), letra(12.5f, 500, c.tinta3, alto = 1.3f), lineas = 2)

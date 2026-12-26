@@ -162,6 +162,10 @@ interface ControlUi {
     fun copiarCuentas(tabla: Boolean): String? = null
     /** Cuántas cuentas conoce la app y cuáles («6 cuentas: 3 en la app y 3 sin usar»); "" = ninguna. */
     fun resumenDeCuentas(): String = ""
+    /** Las que copia [copiarCuentas], cada una por su personaje (v1.377); las que no están en la app dicen dónde están. */
+    fun cuentasParaCopiar(): List<QuienVista> = emptyList()
+    /** Quién es la cuenta [usuario] con [personaje] (su nombre, el número de su espacio o vacío = el primero), con su clase y su nivel si ya entró (v1.377). */
+    fun quienEs(usuario: String, personaje: String): QuienVista = QuienVista(personaje.trim().takeIf { it.isNotEmpty() && it.toIntOrNull() == null } ?: usuario)
     /** Las cuentas que hay en lo copiado (en el portapapeles), para ponerlas en los campos; vacía si no hay ninguna. */
     fun cuentasCopiadas(): List<CredencialVista> = emptyList()
     /** Las cuentas que hay en [texto] (lo que pegaste en un campo). */

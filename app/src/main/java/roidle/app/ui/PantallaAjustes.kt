@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,7 +56,7 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         }
 
         Espacio()
-        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
+        GuardarCuentas(v, control, nav)
 
         if (v.perfiles.isNotEmpty()) {
             Espacio()

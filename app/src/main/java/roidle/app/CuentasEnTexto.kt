@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
+import roidle.nucleo.Cuenta
 import roidle.nucleo.ListaDeCuentas
 import roidle.nucleo.TusGrupos
 
@@ -18,22 +19,26 @@ object CuentasEnTexto {
     /**
      * Todas, una por usuario y en este orden: las de la app (por su lugar, v1.292: «Cuenta 2 · Grupo 1»), [creadas] (las de «Cuentas
      * creadas con la app», de la más vieja a la más nueva) y las de los perfiles guardados. De una creada que está en uso, la fila de arriba
-     * toma su correo, su nombre, su teléfono y el día.
+     * toma su correo, su nombre, su teléfono y el día. Cada una con su personaje, su clase y su nivel de la última vez que entró (v1.377).
      */
     fun todas(contexto: Context, creadas: List<ListaDeCuentas.Fila>): List<ListaDeCuentas.Fila> {
         val filas = ArrayList<ListaDeCuentas.Fila>()
         val r = Preferencias.reparto(contexto)
         Credenciales.lugaresGuardados(contexto).forEach { l ->
-            val c = Credenciales.cuenta(contexto, l)
-            filas += ListaDeCuentas.Fila(c.usuario, c.contrasena, nombre(l, c.personaje.trim()), uso(r, l))
+            val f = fila(contexto, Credenciales.cuenta(contexto, l), uso(r, l))
+            filas += f.copy(personaje = nombre(l, f.personaje))
         }
         filas += creadas
         Credenciales.perfiles(contexto).forEach { pf ->
-            pf.cuentas.forEach { c ->
-                filas += ListaDeCuentas.Fila(c.usuario, c.contrasena, c.personaje.trim(), "En el perfil «${pf.nombre}»")
-            }
+            pf.cuentas.forEach { c -> filas += fila(contexto, c, "En el perfil «${pf.nombre}»") }
         }
         return ListaDeCuentas.juntar(filas)
+    }
+
+    /** [c] con lo que se sabe de su personaje ([Credenciales.quienEs]); si el juego todavía no lo mostró, lo escrito en «Personaje» (un nombre, un espacio o nada). */
+    fun fila(contexto: Context, c: Cuenta, uso: String): ListaDeCuentas.Fila {
+        val q = Credenciales.quienEs(contexto, c)
+        return ListaDeCuentas.Fila(c.usuario, c.contrasena, if (q.porUsuario) c.personaje.trim() else q.nombre, uso, clase = q.claseNombre, nivel = q.nivel ?: 0)
     }
 
     /**
@@ -56,10 +61,13 @@ object CuentasEnTexto {
 
     private const val CUENTA = "Cuenta "
 
+    /** ¿Es una de las que la app conecta? (Las otras son creadas con la app sin usar o de un perfil.) */
+    fun enLaApp(f: ListaDeCuentas.Fila): Boolean = f.uso.startsWith(CUENTA)
+
     /** «5 cuentas: 3 en la app y 2 sin usar», «2 cuentas en la app» ("" si no hay ninguna). */
     fun resumen(filas: List<ListaDeCuentas.Fila>): String {
         if (filas.isEmpty()) return ""
-        val enLaApp = filas.count { it.uso.startsWith(CUENTA) }
+        val enLaApp = filas.count(::enLaApp)
         val otras = filas.size - enLaApp
         val cuantas = if (filas.size == 1) "1 cuenta" else "${filas.size} cuentas"
         return when {

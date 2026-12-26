@@ -28,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -62,7 +64,7 @@ fun PantallaCuentas(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         }
         CuentasYGrupos(v, control, nav)
         CuentasAMano(v, control, nav)
-        GuardarCuentas(control, nav, remember(v.cuentas, control.cuentasCreadas.size) { control.resumenDeCuentas() })
+        GuardarCuentas(v, control, nav)
         PerfilesDeEquipo(v, control, nav)
         Cupon(control, nav)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,7 +95,7 @@ fun CuentasAMano(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     }
 }
 
-/** Los perfiles de equipo (cada uno, sus cuentas): el que está en uso y «Cargar» en los otros. */
+/** Los perfiles de equipo, cada uno con sus cuentas por su personaje, su clase y su nivel (v1.377): el que está en uso y «Cargar» en los otros. */
 @Composable
 fun PerfilesDeEquipo(v: VistaApp, control: ControlUi, nav: EstadoNav, rotulo: Boolean = true) {
     if (v.perfiles.isEmpty()) return
@@ -103,14 +105,16 @@ fun PerfilesDeEquipo(v: VistaApp, control: ControlUi, nav: EstadoNav, rotulo: Bo
         TarjetaLista {
             v.perfiles.forEachIndexed { i, pf ->
                 if (i > 0) Separador()
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Texto(pf.nombre, letra(15f, 600, c.tinta), lineas = 1)
-                        Texto(pf.detalle, letra(12.5f, 500, c.tinta3), lineas = 2)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Texto(pf.nombre, letra(15f, 600, c.tinta), lineas = 1)
+                            Texto(pf.detalle, letra(12.5f, 500, c.tinta3), lineas = 2)
+                        }
+                        if (pf.enUso) PildoraTexto("En uso", c.verde)
+                        else BotonSecundario("Cargar", Modifier.semantics { contentDescription = "Cargar ${pf.nombre}" }, alto = 40f) { nav.aviso.mostrar(control.cargarPerfil(pf.id)) }
                     }
-                    if (pf.enUso) PildoraTexto("En uso", c.verde)
-                    else BotonSecundario("Cargar", alto = 40f) { nav.aviso.mostrar(control.cargarPerfil(pf.id)) }
+                    if (pf.cuentas.isNotEmpty()) RenglonesDeCuentas(pf.cuentas, Modifier.padding(bottom = 4.dp))
                 }
             }
         }

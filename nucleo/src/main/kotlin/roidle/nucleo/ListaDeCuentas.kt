@@ -16,7 +16,8 @@ object ListaDeCuentas {
 
     /**
      * Una cuenta para copiar. [uso]: dónde la usa la app («Cuenta 1 · Grupo 1», «Cuenta 3 · sola», «Sin usar»…). [creada]: cuándo la creó la app
-     * (0 = no la creó la app); con ella van [correo], [nombre] y [telefono], los datos del registro.
+     * (0 = no la creó la app); con ella van [correo], [nombre] y [telefono], los datos del registro. [clase] y [nivel] (v1.377): los de su
+     * personaje la última vez que entró ("" y 0 si todavía no se sabe).
      */
     data class Fila(
         val usuario: String,
@@ -27,6 +28,8 @@ object ListaDeCuentas {
         val nombre: String = "",
         val telefono: String = "",
         val creada: Long = 0L,
+        val clase: String = "",
+        val nivel: Int = 0,
     )
 
     /** Una cuenta leída de lo pegado: lo que hace falta para entrar ([personaje] vacío = el primero de la cuenta). */
@@ -38,16 +41,18 @@ object ListaDeCuentas {
     const val SIN_CREAR = "(todavía sin crear)"
 
     /** Los títulos de la tabla, en su orden. */
-    val COLUMNAS = listOf("Usuario", "Contraseña", "Personaje", "Uso", "Correo", "Nombre", "Teléfono", "Creada")
+    val COLUMNAS = listOf("Usuario", "Contraseña", "Personaje", "Clase", "Nivel", "Uso", "Correo", "Nombre", "Teléfono", "Creada")
 
     private val MESES = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
     // ── Copiar ──────────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * Para las notas. Arriba, cuántas y [hoy] (el día en que se copió, en [zona]); después, un bloque por cuenta:
+     * Para las notas. Arriba, cuántas y [hoy] (el día en que se copió, en [zona]); después, un bloque por cuenta, que empieza por su personaje
+     * (v1.377) y dónde la usa la app:
      * ```
-     * 1. Cuenta 1 · Grupo 1
+     * 1. Wynlavain · Caballero · Nv 58
+     * Cuenta 1 · Grupo 1
      * Usuario: ana_lopez1234
      * Contraseña: K7mPq2xRt9Lb
      * Personaje: Wynlavain
@@ -59,7 +64,8 @@ object ListaDeCuentas {
         if (hoy > 0L) append(" · copiadas el ").append(dia(hoy, zona))
         cuentas.forEachIndexed { i, f ->
             append("\n\n").append(i + 1).append('.')
-            if (f.uso.isNotBlank()) append(' ').append(linea(f.uso))
+            val quien = listOfNotNull(f.personaje.takeUnless { soloRanura(it) }, f.clase.ifBlank { null }, f.nivel.takeIf { it > 0 }?.let { "Nv $it" }).joinToString(" · ")
+            append(listOf(quien, f.uso).filter { it.isNotBlank() }.joinToString("\n") { linea(it) }.let { if (it.isEmpty()) "" else " $it" })
             append("\nUsuario: ").append(linea(f.usuario))
             append("\nContraseña: ").append(linea(f.contrasena))
             append("\nPersonaje: ").append(linea(f.personaje).ifBlank { EL_PRIMERO })
@@ -79,7 +85,10 @@ object ListaDeCuentas {
         append(COLUMNAS.joinToString("\t"))
         cuentas.forEach { f ->
             append('\n')
-            append(listOf(f.usuario, f.contrasena, f.personaje, f.uso, f.correo, f.nombre, f.telefono).joinToString("\t") { celda(it) })
+            append(listOf(f.usuario, f.contrasena, f.personaje, f.clase).joinToString("\t") { celda(it) })
+            // El nivel, como número (para ordenar por él).
+            append('\t').append(if (f.nivel > 0) f.nivel.toString() else "").append('\t')
+            append(listOf(f.uso, f.correo, f.nombre, f.telefono).joinToString("\t") { celda(it) })
             append('\t').append(if (f.creada > 0L) Instant.ofEpochMilli(f.creada).atZone(zona).toLocalDate().toString() else "")
         }
     }
@@ -96,13 +105,19 @@ object ListaDeCuentas {
             if (u.isEmpty() || f.contrasena.isEmpty()) continue
             val clave = u.lowercase()
             val antes = porUsuario[clave]
-            porUsuario[clave] = if (antes == null) f.copy(usuario = u) else antes.copy(
-                personaje = antes.personaje.takeUnless { soloRanura(it) } ?: f.personaje.takeUnless { soloRanura(it) }
-                    ?: antes.personaje.takeUnless { sinNombre(it) } ?: antes.personaje.ifBlank { f.personaje },
+            if (antes == null) { porUsuario[clave] = f.copy(usuario = u); continue }
+            val personaje = antes.personaje.takeUnless { soloRanura(it) } ?: f.personaje.takeUnless { soloRanura(it) }
+                ?: antes.personaje.takeUnless { sinNombre(it) } ?: antes.personaje.ifBlank { f.personaje }
+            // Su clase y su nivel, solo de una fila de ese mismo personaje (la cuenta puede llevar a otro en un perfil).
+            val suyas = listOf(antes, f).filter { it.personaje.equals(personaje, ignoreCase = true) }
+            porUsuario[clave] = antes.copy(
+                personaje = personaje,
                 correo = antes.correo.ifBlank { f.correo },
                 nombre = antes.nombre.ifBlank { f.nombre },
                 telefono = antes.telefono.ifBlank { f.telefono },
                 creada = if (antes.creada > 0L) antes.creada else f.creada,
+                clase = suyas.firstOrNull { it.clase.isNotBlank() }?.clase.orEmpty(),
+                nivel = suyas.firstOrNull { it.nivel > 0 }?.nivel ?: 0,
             )
         }
         return porUsuario.values.toList()
