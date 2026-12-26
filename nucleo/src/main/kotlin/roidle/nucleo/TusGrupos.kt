@@ -16,6 +16,8 @@ import org.json.JSONObject
  * las misiones del grupo por turnos): la [conductora]. Es el líder del primer grupo armado y, sin grupos, la primera cuenta que se conecta. No es
  * «la principal»: la elige la app con lo que decides tú y cambia sola cuando cambias el líder o los grupos. Los demás grupos los lleva su líder
  * (elige el mapa del grupo con lo que rinde cada uno, [CazaEnGrupo]) y las cuentas solas, cada una lo suyo ([MapaPropio]).
+ *
+ * Desde la v1.385 un grupo puede ir repartido en dos teléfonos ([OtroTelefono]): cada uno conecta sus cuentas y en el juego van todas en el mismo.
  */
 object TusGrupos {
     /** Cuántas cuentas se guardan: la app conecta hasta 6 a la vez. */
@@ -28,14 +30,39 @@ object TusGrupos {
     const val SOLA = -1
 
     /**
+     * Un grupo en dos teléfonos (v1.385; Angel: «poder conectar un grupo en 2 teléfonos diferente, añadiendo el nombre del grupo y su contraseña
+     * etc, para poder usar 2 cuentas en uno y otras 2 en otro en un solo grupo, y mi cel no sufra tanto»). En los dos se pone el mismo nombre y la
+     * misma contraseña, que son los del grupo en el juego, y en cada uno, quién lo lleva.
+     */
+    enum class OtroTelefono(val clave: String) {
+        /** Todas sus cuentas van en este teléfono (lo de siempre). */
+        NO(""),
+        /** Lo lleva este: su líder es una de las cuentas de aquí, y las del otro teléfono entran con el nombre y la contraseña. */
+        LLEVA("lleva"),
+        /** Lo lleva el otro: las cuentas de aquí entran a su grupo con el nombre y la contraseña, y siguen a su líder. */
+        SE_UNE("une");
+
+        companion object { fun de(clave: String?): OtroTelefono = entries.firstOrNull { it.clave == clave?.trim().orEmpty() } ?: NO }
+    }
+
+    /**
      * Un grupo: [numero] del 1 al [GRUPOS]; [nombre], el que ven los demás jugadores en la lista de grupos del juego (vacío = el de su líder,
      * como la ventana «Criar grupo»; [NombreDelGrupo]); [lider], el lugar de la cuenta que lo lleva (−1 o una que no está en el grupo = la
      * primera de sus cuentas); [expRepartida] y [botinComun], las reglas que el líder le pide al juego. [creado] (v1.301): lo creaste o tuvo
      * cuentas; sigue en Cuentas y grupos aunque se quede sin ninguna, hasta que lo quites ([Reparto.sinGrupo]). Antes un grupo solo existía
-     * mientras tenía cuentas: no se podía crear ni ponerle nombre antes de mover una ahí.
+     * mientras tenía cuentas: no se podía crear ni ponerle nombre antes de mover una ahí. [otroTelefono] y [contrasena] (v1.385): si va repartido
+     * en dos teléfonos, quién lo lleva y la contraseña del grupo en el juego ([ContrasenaDelGrupo]).
      */
     data class Grupo(val numero: Int, val nombre: String = "", val lider: Int = -1, val expRepartida: Boolean = true, val botinComun: Boolean = true,
-                     val creado: Boolean = false)
+                     val creado: Boolean = false, val otroTelefono: OtroTelefono = OtroTelefono.NO, val contrasena: String = "") {
+        /** Si va repartido en dos teléfonos (v1.385): lo elegiste y tiene nombre y contraseña (sin ellos, el otro no lo encuentra). */
+        val enDosTelefonos: Boolean get() = otroTelefono != OtroTelefono.NO && nombre.isNotBlank() && contrasena.isNotBlank()
+        /** Si lo lleva el otro teléfono (v1.385): las cuentas de aquí siguen a su líder. */
+        val loLlevaElOtro: Boolean get() = enDosTelefonos && otroTelefono == OtroTelefono.SE_UNE
+
+        /** Sin la contraseña a la vista (el registro y los avisos nunca la muestran). */
+        override fun toString(): String = "Grupo($numero, «$nombre», lider=$lider, exp=$expRepartida, botin=$botinComun, creado=$creado, otroTelefono=$otroTelefono)"
+    }
 
     /**
      * Dónde juega cada cuenta: [lugares] por lugar de cuenta (del 0 al 5): [APAGADA], [SOLA] o el número de su grupo. [grupos], uno por número.
@@ -57,8 +84,8 @@ object TusGrupos {
             return grupo(n).lider.takeIf { it in m } ?: m.firstOrNull()
         }
 
-        /** Si el grupo [n] se arma en el juego: con 2 cuentas o más. */
-        fun armado(n: Int, cuentas: Collection<Int>): Boolean = miembros(n, cuentas).size >= 2
+        /** Si el grupo [n] se arma en el juego: con 2 cuentas o más; repartido en dos teléfonos (v1.385), con 1 aquí alcanza. */
+        fun armado(n: Int, cuentas: Collection<Int>): Boolean = miembros(n, cuentas).size >= (if (grupo(n).enDosTelefonos) 1 else 2)
 
         /** Los grupos que se arman, en orden. */
         fun armados(cuentas: Collection<Int>): List<Int> = (1..GRUPOS).filter { armado(it, cuentas) }
@@ -94,10 +121,11 @@ object TusGrupos {
         /**
          * El grupo [n] como quedó en su hoja (v1.301, Cuentas y grupos › Crear grupo o Editar): su [nombre], sus cuentas ([miembros], de las
          * guardadas [cuentas]; las que estaban y ya no, juegan solas; las que vienen de otro grupo salen de él), su [lider] (si no es una de
-         * ellas, la primera) y sus reglas. Todo de una vez: la app se acomoda (o reconecta) una sola vez.
+         * ellas, la primera) y sus reglas. Todo de una vez: la app se acomoda (o reconecta) una sola vez. Si va en dos teléfonos
+         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba.
          */
         fun conEdicion(n: Int, nombre: String, miembros: Collection<Int>, lider: Int?, expRepartida: Boolean, botinComun: Boolean,
-                       cuentas: Collection<Int>): Reparto {
+                       cuentas: Collection<Int>, otroTelefono: OtroTelefono = grupo(n).otroTelefono, contrasena: String = grupo(n).contrasena): Reparto {
             if (n !in 1..GRUPOS) return this
             val guardadas = cuentas.filter { it in 0 until CUENTAS }.toSet()
             val dentro = miembros.filter { it in guardadas }.toSet()
@@ -108,7 +136,8 @@ object TusGrupos {
                 if (esta && c !in dentro) r = r.conLugar(c, SOLA)
                 if (!esta && c in dentro) r = r.conLugar(c, n)
             }
-            val g = Grupo(n, NombreDelGrupo.limpio(nombre), lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true)
+            val g = Grupo(n, NombreDelGrupo.limpio(nombre), lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true,
+                otroTelefono = otroTelefono, contrasena = ContrasenaDelGrupo.limpia(contrasena))
             return r.copy(lugares = r.completos(), grupos = r.todos().map { if (it.numero == n) g else it })
         }
 
@@ -140,7 +169,8 @@ object TusGrupos {
         /** Con el grupo [g] (su nombre y sus reglas) en lugar del de su número. */
         fun conGrupo(g: Grupo): Reparto {
             if (g.numero !in 1..GRUPOS) return this
-            return copy(lugares = completos(), grupos = todos().map { if (it.numero == g.numero) g.copy(nombre = NombreDelGrupo.limpio(g.nombre)) else it })
+            val limpio = g.copy(nombre = NombreDelGrupo.limpio(g.nombre), contrasena = ContrasenaDelGrupo.limpia(g.contrasena))
+            return copy(lugares = completos(), grupos = todos().map { if (it.numero == g.numero) limpio else it })
         }
 
         /** Los [CUENTAS] lugares (lo que falta, [SOLA]). */
@@ -156,7 +186,10 @@ object TusGrupos {
         object Apagada : Papel()
         /** Juega sola (también la que quedó sola en su grupo). */
         object Sola : Papel()
-        /** Lleva el grupo [grupo]: lo crea en el juego, invita a los suyos, elige el mapa y lleva sus misiones. */
+        /**
+         * Lleva el grupo [grupo]: lo crea en el juego, invita a los suyos, elige el mapa y lleva sus misiones. En uno que lleva el otro teléfono
+         * (v1.385, [Grupo.loLlevaElOtro]) va delante de las de aquí: sigue al líder del otro y lleva el grupo solo mientras ese falta.
+         */
         data class Lider(val grupo: Int) : Papel()
         /** Va en el grupo [grupo] y sigue a su líder (la cuenta [lider]). */
         data class Sigue(val grupo: Int, val lider: Int) : Papel()
@@ -178,11 +211,12 @@ object TusGrupos {
 
     /**
      * La cuenta que la app lleva por dentro con el autopiloto completo: el líder del primer grupo armado; sin grupos, la primera que se conecta.
-     * Null si no se conecta ninguna.
+     * Null si no se conecta ninguna. Un grupo que lleva otro teléfono (v1.385) va después de los que se llevan aquí: ahí el mapa no lo elige esta.
      */
     fun conductora(r: Reparto, cuentas: Collection<Int>): Int? {
-        for (n in 1..GRUPOS) if (r.armado(n, cuentas)) return r.lider(n, cuentas)
-        return r.conectan(cuentas).firstOrNull()
+        val armados = r.armados(cuentas)
+        val n = armados.firstOrNull { !r.grupo(it).loLlevaElOtro } ?: armados.firstOrNull() ?: return r.conectan(cuentas).firstOrNull()
+        return r.lider(n, cuentas)
     }
 
     /** El grupo de la conductora (null: juega sola). */
@@ -237,11 +271,14 @@ object TusGrupos {
 
     /**
      * Lo que hace cada cuenta, en palabras, para su fila en Ajustes › Cuentas y grupos: «Lidera Grupo 1 · elige el mapa», «Grupo 1 · sigue a
-     * Arkan», «Juega sola», «En Grupo 2, sola: agrega otra cuenta para armarlo», «No se conecta». [nombres]: el personaje de cada lugar.
+     * Arkan», «Juega sola», «En Grupo 2, sola: agrega otra cuenta para armarlo», «No se conecta». [nombres]: el personaje de cada lugar. En un
+     * grupo que lleva el otro teléfono (v1.385), «Los Pibes · sigue al otro teléfono».
      */
     fun queHace(r: Reparto, cuenta: Int, cuentas: Collection<Int>, nombres: (Int) -> String): String {
         val n = r.lugar(cuenta)
-        return when (val p = papel(r, cuenta, cuentas)) {
+        val p = papel(r, cuenta, cuentas)
+        if ((p is Papel.Lider || p is Papel.Sigue) && r.grupo(n).loLlevaElOtro) return "${nombre(r, n)} · sigue al otro teléfono"
+        return when (p) {
             Papel.Apagada -> "No se conecta"
             is Papel.Lider -> "Lidera ${nombre(r, p.grupo)} · elige el mapa"
             is Papel.Sigue -> "${nombre(r, p.grupo)} · sigue a ${nombres(p.lider)}"
@@ -249,7 +286,7 @@ object TusGrupos {
         }
     }
 
-    /** «2 grupos · 1 sola», «1 grupo de 4», «Cada una sola», «Ninguna se conecta». */
+    /** «2 grupos · 1 sola», «1 grupo de 4», «1 grupo en 2 teléfonos» (v1.385), «Cada una sola», «Ninguna se conecta». */
     fun resumen(r: Reparto, cuentas: Collection<Int>): String {
         val armados = r.armados(cuentas)
         val solas = cuentas.count { papel(r, it, cuentas) == Papel.Sola }
@@ -260,7 +297,9 @@ object TusGrupos {
             else -> (if (solas == 1) "1 sola" else "Cada una sola") + (if (apagadas > 0) " · $apagadas apagada" + (if (apagadas == 1) "" else "s") else "")
         }
         val partes = ArrayList<String>()
-        partes += if (armados.size == 1) "1 grupo de ${r.miembros(armados[0], cuentas).size}" else "${armados.size} grupos"
+        partes += if (armados.size > 1) "${armados.size} grupos"
+            else if (r.grupo(armados[0]).enDosTelefonos) "1 grupo en 2 teléfonos (${r.miembros(armados[0], cuentas).size} aquí)"
+            else "1 grupo de ${r.miembros(armados[0], cuentas).size}"
         if (solas > 0) partes += "$solas sola" + if (solas == 1) "" else "s"
         if (apagadas > 0) partes += "$apagadas apagada" + if (apagadas == 1) "" else "s"
         return partes.joinToString(" · ")
@@ -273,7 +312,11 @@ object TusGrupos {
         .put("grupos", JSONArray().apply {
             r.todos().forEach { g ->
                 put(JSONObject().put("n", g.numero).put("nombre", g.nombre).put("lider", g.lider).put("exp", g.expRepartida).put("botin", g.botinComun)
-                    .put("creado", g.creado))
+                    .put("creado", g.creado).apply {
+                        // En dos teléfonos (v1.385), solo si se eligió.
+                        if (g.otroTelefono != OtroTelefono.NO) put("otro", g.otroTelefono.clave)
+                        if (g.contrasena.isNotEmpty()) put("contrasena", g.contrasena)
+                    })
             }
         })
 
@@ -288,7 +331,7 @@ object TusGrupos {
         val grupos = (1..GRUPOS).map { n ->
             val g = (0 until ga.length()).mapNotNull { ga.optJSONObject(it) }.firstOrNull { it.optInt("n") == n }
             if (g == null) Grupo(n) else Grupo(n, NombreDelGrupo.limpio(g.optString("nombre")), g.optInt("lider", -1), g.optBoolean("exp", true), g.optBoolean("botin", true),
-                g.optBoolean("creado", false))
+                g.optBoolean("creado", false), OtroTelefono.de(g.optString("otro")), ContrasenaDelGrupo.limpia(g.optString("contrasena")))
         }
         return Reparto(lugares, grupos).let { it.copy(lugares = it.completos()) }
     }

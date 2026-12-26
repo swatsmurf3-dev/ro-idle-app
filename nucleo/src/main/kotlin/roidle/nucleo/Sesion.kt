@@ -1538,7 +1538,7 @@ class Sesion(
     private fun recordarPosicion(id: Long, xy: Pair<Int, Int>) {
         if (id == login?.aid) { posicion = xy; posicionPaseEn = ahora; return }
         if (puestoDeApoyo == null || id <= 0) return
-        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == id && it.nombre.equals(configDeGrupo.lider, true) && it.online && !it.yo } ?: return
+        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == id && it.nombre.equals(liderAhora, true) && it.online && !it.yo } ?: return
         if (jefe.lugar != mapaConCanal) return
         if (idLiderVisible != id || xy != celdaLider) liderQuietoDesde = ahora
         idLiderVisible = id
@@ -1549,7 +1549,7 @@ class Sesion(
     private fun guardarDistancia() {
         val puesto = puestoDeApoyo ?: return
         if (enMandado || muerto || viajando || ahora < proximoAjuste || ahora - liderQuietoDesde < 2000 || ahora - liderVistoEn > 30_000) return
-        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == idLiderVisible && it.nombre.equals(configDeGrupo.lider, true) } ?: return
+        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == idLiderVisible && it.nombre.equals(liderAhora, true) } ?: return
         if (!jefe.online || !jefe.vivo || jefe.lugar != mapaConCanal) return
         val centro = celdaLider ?: return
         val yo = posicion ?: return
@@ -1662,8 +1662,44 @@ class Sesion(
     private fun configEfectiva(): ConfigDeGrupo {
         val c = configDeGrupo
         val yo = miNombre
-        return c.copy(lider = c.lider.ifBlank { yo }, misPersonajes = ConfigDeGrupo.unirNombres(listOf(yo), c.misPersonajes),
-            botinComun = c.botinComun && !botinParaQuienLoRecoge)
+        val delante = c.lider.ifBlank { yo }
+        val botin = c.botinComun && !botinParaQuienLoRecoge
+        if (!c.compartido) return c.copy(lider = delante, misPersonajes = ConfigDeGrupo.unirNombres(listOf(yo), c.misPersonajes), botinComun = botin)
+        // En dos teléfonos (v1.385): mientras lo lleva el otro, se sigue a su líder; y los de allá que están en el grupo son tuyos también.
+        return c.copy(lider = grupo.enOtro.sigueA(c, estadoGrupo, ahora) ?: delante, cabeza = c.cabeza.ifBlank { delante }, botinComun = botin,
+            misPersonajes = ConfigDeGrupo.unirNombres(listOf(yo), c.misPersonajes, grupo.enOtro.deAlla(c, estadoGrupo).map { it.nombre }),
+            deAqui = ConfigDeGrupo.unirNombres(listOf(yo), c.deAqui))
+    }
+
+    /** A quién sigue ahora ([ConfigDeGrupo.lider]; en dos teléfonos, v1.385, puede ser el líder del otro). */
+    private val liderAhora: String get() = (if (configDeGrupo.compartido) grupo.enOtro.sigueA(configDeGrupo, estadoGrupo, ahora) else null) ?: configDeGrupo.lider
+
+    // ── El grupo en dos teléfonos (v1.385, [EntreTelefonos]) ─────────────────────────────────────
+    /**
+     * Quién lleva el grupo en el otro teléfono y, por eso, elige el mapa: su nombre; vacío mientras este todavía lo busca (nadie de aquí lo elige aún).
+     * Null si lo lleva este teléfono o si el grupo no va en dos.
+     */
+    fun liderDelOtroTelefono(): String? {
+        val c = configDeGrupo
+        if (!c.compartido) return null
+        return grupo.enOtro.sigueA(c, estadoGrupo, ahora) ?: "".takeIf { grupo.enOtro.loBusca(c, estadoGrupo, ahora) }
+    }
+
+    /** El grupo de los dos teléfonos no la deja entrar por su nivel: caza por su cuenta hasta que la deje. */
+    fun fueraDelGrupoPorNivel(): Boolean = grupo.enOtro.fueraPorNivel(configDeGrupo, estadoGrupo, ahora)
+
+    /** Los del grupo que van en el otro teléfono. */
+    fun losDelOtroTelefono(): List<MiembroDeGrupo> = if (configDeGrupo.compartido) grupo.enOtro.deAlla(configDeGrupo, estadoGrupo) else emptyList()
+
+    /** Cómo va, en palabras, para Cuentas y grupos y el diagnóstico; null si el grupo no va en dos teléfonos. */
+    fun notaDelOtroTelefono(): EntreTelefonos.Nota? = if (configDeGrupo.compartido && miNombre.isNotBlank()) grupo.enOtro.nota(configEfectiva(), miNombre, estadoGrupo, ahora) else null
+
+    /** Entró con el nombre y la contraseña: el juego la lleva hasta el líder; al llegar a su mapa, a cazar. */
+    private fun alEntrarAlDeLosDos() {
+        val m = Lugar.base(grupo.enOtro.mapaAlEntrar)
+        if (m.isBlank() || m == mapaSinExtension() || noSeguirAlLider || enMandado || viajando || muerteMapa != null || esMapaDeCaza?.invoke(m) != true) return
+        cazarAlLlegar = m; configAlLlegar = null
+        CoordinadorDeGrupo.anotarListo(miNombre, -1)
     }
 
     /** Muerto o volviendo de morir (el grupo no lo sigue mientras tanto). */
@@ -1844,17 +1880,19 @@ class Sesion(
             if (torreActiva?.terminado == false && a != CoordinadorDeGrupo.Accion.PedirEstado) continue
             if (pruebaCanalPase && (a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider || a == CoordinadorDeGrupo.Accion.Llamar)) continue
             // El líder está en su praça (solo suya): no se le sigue; se sigue cazando aquí hasta que salga.
-            if ((a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider) && CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider)) continue
+            if ((a is CoordinadorDeGrupo.Accion.IrAlLider || a is CoordinadorDeGrupo.Accion.ViajarAlLider) && CoordinadorDeGrupo.estaEnPraca(liderAhora)) continue
+            val enDos = grupo.config.compartido
             when (a) {
             CoordinadorDeGrupo.Accion.PedirEstado -> enviar(GrupoPaquetes.pedirEstado())
             is CoordinadorDeGrupo.Accion.Crear -> {
                 // Como la ventana de grupo del juego (privado con contraseña); con cada nombre, el segundo pedido con el paquete clásico. Lo que
                 // conteste el juego llega en ZC_RAGIDLE_LFG_RESULTADO o en ZC_ACK_MAKE_GROUP ([alCrearElGrupo]; v1.285).
                 if (a.comoElJuego) {
-                    val senha = (100000..999999).random(AzarSeguro.random).toString() // v1.267: con el azar criptográfico
-                    linea("Grupo: creo el grupo privado «${a.nombre}» (como la ventana del juego).")
+                    // v1.267: con el azar criptográfico; en dos teléfonos (v1.385), la que elegiste: con ella entra el otro.
+                    val senha = if (enDos) grupo.config.contrasena else (100000..999999).random(AzarSeguro.random).toString()
+                    linea("Grupo: creo el grupo privado «${a.nombre}» " + if (enDos) "con la contraseña que elegiste; el otro teléfono entra con ella." else "(como la ventana del juego).")
                     grupo.creadoConContrasena(senha)
-                    enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
+                    enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, if (enDos) grupo.config.rangoEntreDos else grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
                 } else { linea("Grupo: el juego no creó el grupo «${a.nombre}»; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
             }
             is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en Bolsa común." else "con «Quien recoge, gana» (de quien más daño le hace al monstruo).")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
@@ -1870,6 +1908,7 @@ class Sesion(
             }
             is CoordinadorDeGrupo.Accion.PonerContrasena -> {
                 linea(if (a.porPublico) "Grupo: está en «Público» y así entra cualquiera por el Buscador de Grupos: lo paso a «Privado», con contraseña. Tus personajes entran igual."
+                    else if (enDos) "Grupo: le pongo la contraseña que elegiste: con ella entran las cuentas del otro teléfono."
                     else "Grupo: le pongo contraseña al grupo para que tus personajes entren directo (sin depender de la invitación).")
                 grupo.contrasenaPuesta(a.senha)
                 enviar(GrupoPaquetes.contrasena(a.senha)); enviar(GrupoPaquetes.listarGrupos())
@@ -1881,8 +1920,14 @@ class Sesion(
                 enviar(GrupoPaquetes.cerrar()); enviar(GrupoPaquetes.pedirEstado())
             }
             CoordinadorDeGrupo.Accion.PedirListaDeGrupos -> enviar(GrupoPaquetes.listarGrupos())
+            is CoordinadorDeGrupo.Accion.BuscarElGrupo -> enviar(GrupoPaquetes.listarGrupos(a.filtros))
+            is CoordinadorDeGrupo.Accion.PedirCorona -> {
+                linea("Grupo: ${a.de}, que lleva el grupo en el otro teléfono, lleva 15 minutos fuera del juego: pido la corona hasta que vuelva.")
+                enviar(GrupoPaquetes.pedirCorona()); enviar(GrupoPaquetes.pedirEstado())
+            }
             is CoordinadorDeGrupo.Accion.EntrarAlGrupo -> {
-                linea("Grupo: entro directo al grupo de ${a.lider} (" + (if (a.senha.isEmpty()) "es público" else "con su contraseña") + ").")
+                linea(if (enDos) "Grupo: entro al grupo «${grupo.config.nombre}» con su contraseña."
+                    else "Grupo: entro directo al grupo de ${a.lider} (" + (if (a.senha.isEmpty()) "es público" else "con su contraseña") + ").")
                 CoordinadorDeGrupo.anotarEntradaDirecta(miNombre, System.currentTimeMillis())
                 enviar(GrupoPaquetes.entrar(a.grupoId, a.senha)); enviar(GrupoPaquetes.pedirEstado())
             }
@@ -1896,13 +1941,13 @@ class Sesion(
                     (if (a.aceptar) "acepto la de su grupo." else "la contesto para soltarla."))
                 enviar(GrupoPaquetes.aceptar(a.grid, a.aceptar)); enviar(GrupoPaquetes.pedirEstado())
             }
-            is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} (es el líder elegido)."); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
+            is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} " + (if (!enDos) "(es el líder elegido)." else if (grupo.config.esDeAqui(a.nombre)) "(va delante en este teléfono)." else "(el grupo lo lleva el otro teléfono).")); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
             is CoordinadorDeGrupo.Accion.ViajarAlLider -> if (configDeGrupo.liderExterno) {
                 linea("Grupo: sigo a ${configDeGrupo.lider} hasta ${a.lugar}.")
                 viajarYCazar(a.lugar, null)
             } else if (esMapaDeCaza?.invoke(a.lugar) == false) Unit else {
-                linea("Grupo: el teletransporte al líder no funciona; viajo a ${a.lugar} directamente.")
+                linea(if (enDos) "Grupo: viajo a ${a.lugar} con los de este teléfono." else "Grupo: el teletransporte al líder no funciona; viajo a ${a.lugar} directamente.")
                 viajarYCazar(a.lugar, null)
             }
             is CoordinadorDeGrupo.Accion.Aviso -> linea("Grupo: ${a.texto}")
@@ -2929,6 +2974,7 @@ class Sesion(
             }
             GrupoPaquetes.ZC_RAGIDLE_GRUPO -> EstadoDeGrupo.leer(Leer.json(p))?.let { e ->
                 val antes = estadoGrupo; estadoGrupo = e
+                if (configDeGrupo.compartido) grupo.enOtro.alVer(configDeGrupo, e, ahora)
                 // Lo que el juego dice de las reglas y de lo que se pidió.
                 if (e.recado.isNotBlank() && e.recado != antes?.recado) linea("Grupo (juego): ${e.recado}")
                 // Lo que mande el servidor manda, sin perder el resto de la tabla (puede mandar solo algunas filas).
@@ -3008,6 +3054,11 @@ class Sesion(
                     grupo.config = configEfectiva()
                     grupo.alSaberMiGrupo(id, miNombre, estadoGrupo?.soyLider == true, ahora)
                 }
+                // En dos teléfonos (v1.385): si está el grupo que se llama como elegiste, para entrar con la contraseña.
+                if (configDeGrupo.compartido) ListaDeGrupos.leer(t).let { l ->
+                    grupo.config = configEfectiva()
+                    grupo.enOtro.alVerLista(grupo.config, l, id, l.grupos.firstOrNull { it.grupoId == id }?.nombre?.ifBlank { null } ?: estadoGrupo?.nombre.orEmpty(), ahora)
+                }
                 // Con tu líder en el navegador: dónde está su grupo (para entrar o reconocer su invitación).
                 if (configDeGrupo.liderExterno) {
                     grupo.config = configEfectiva()
@@ -3037,7 +3088,8 @@ class Sesion(
                     grupo.falloIrAlLider(ahora); cazarAlLlegar = null
                 }
                 // La entrada directa al grupo de tu líder: si no se pudo, la siguiente espera más (como hace el juego, «ok» false es que no).
-                if (o?.optString("acao") == "entrar") { if (o.optBoolean("ok", true)) grupo.entradaLograda() else grupo.entradaFallida(ahora) }
+                if (configDeGrupo.compartido) RespuestaAlEntrar.leer(t)?.let { r -> grupo.config = configEfectiva(); grupo.alEntrar(r, ahora); if (r.ok) alEntrarAlDeLosDos() }
+                else if (o?.optString("acao") == "entrar") { if (o.optBoolean("ok", true)) grupo.entradaLograda() else grupo.entradaFallida(ahora) }
                 Regex("""n[ií]vel\s+(\d+)\s+passa do teto do grupo:\s*aceita n[ií]vel\s+(\d+)\s+a\s+(\d+)""", RegexOption.IGNORE_CASE)
                     .find(texto.orEmpty())?.let { limite ->
                         val (nivel, minimo, maximo) = limite.destructured
@@ -3068,7 +3120,7 @@ class Sesion(
                         // Ir con él cambiaba el destino del viaje y tiraba la config que lleva (ver [viajeConConfig]).
                         viajeConConfig -> "voy a $cazarAlLlegar a guardar mi config; después voy con él"
                         turnoDePraca != null -> "tengo turno en la fila de mi plaza (dura 1 min)"
-                        CoordinadorDeGrupo.estaEnPraca(configDeGrupo.lider) -> "el líder está en su plaza (solo suya)"
+                        CoordinadorDeGrupo.estaEnPraca(liderAhora) -> "el líder está en su plaza (solo suya)"
                         muerteMapa != null -> "estoy volviendo de morir"
                         !configDeGrupo.liderExterno && destino.isNotBlank() && esMapaDeCaza?.invoke(destino) == false -> "$destino es ciudad (ahí no hay bot)"
                         else -> null

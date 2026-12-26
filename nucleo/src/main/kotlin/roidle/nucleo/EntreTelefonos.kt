@@ -1,0 +1,511 @@
+package roidle.nucleo
+
+import org.json.JSONObject
+import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * La contraseña del grupo en el juego (v1.385): la misma en los dos teléfonos ([TusGrupos.OtroTelefono]), como «Contraseña del grupo» en el
+ * Buscador de Grupos.
+ */
+object ContrasenaDelGrupo {
+    /** Lo que deja escribir el juego («maxlength=16»). */
+    const val MAX = 16
+
+    /** Sin espacios a los lados ni saltos de línea, y cortada como la corta el juego. */
+    fun limpia(t: String): String = t.filter { !it.isISOControl() }.trim().take(MAX).trim()
+
+    /** Una nueva, de 6 cifras (fácil de pasar al otro teléfono), con el azar criptográfico. */
+    fun nueva(): String = (100000..999999).random(AzarSeguro.random).toString()
+}
+
+/** Por qué el juego no deja entrar a un grupo por el Buscador de Grupos (v1.385). */
+enum class NoEntro {
+    /** La contraseña no es esa. */
+    CONTRASENA,
+    /** Se probaron muchas contraseñas equivocadas: el juego frena unos minutos, con cualquier grupo. */
+    DEMASIADAS,
+    /** Su nivel está fuera del que acepta el grupo. */
+    NIVEL,
+    LLENO,
+    /** El líder está fuera del juego: nadie entra hasta que vuelva. */
+    SIN_LIDER,
+    /** El líder sacó a este personaje: solo vuelve si lo invita. */
+    EXPULSADA,
+    /** El juego dice que ya está en un grupo. */
+    YA_EN_GRUPO,
+    NO_EXISTE,
+    /** El grupo está en la Torre sin Fin: no entra ni sale nadie. */
+    TORRE,
+    OTRO;
+
+    /** Es de este personaje: los demás del teléfono sí pueden entrar. */
+    val soloSuyo: Boolean get() = this == NIVEL || this == EXPULSADA
+}
+
+/** Lo que contestó el juego a «Entrar» del Buscador de Grupos (v1.385). [nivelMin] a [nivelMax]: los que acepta el grupo, si lo dijo. */
+data class RespuestaAlEntrar(val ok: Boolean, val porque: NoEntro? = null, val motivo: String = "", val nivelMin: Int? = null, val nivelMax: Int? = null) {
+    companion object {
+        private val ACEPTA = Regex("aceita\\s+nivel\\s+(\\d+)\\s+a\\s+(\\d+)")
+
+        /** ZC_RAGIDLE_LFG_RESULTADO (4072): lo que contestó a `entrar`, o null si es la respuesta a otra cosa. */
+        fun leer(json: String): RespuestaAlEntrar? = try {
+            val o = JSONObject(json)
+            if (o.optString("acao") != "entrar") null
+            else if (o.optBoolean("ok", true)) RespuestaAlEntrar(true)
+            else {
+                val motivo = listOf("texto", "motivo").map { o.optString(it).trim() }.firstOrNull { it.isNotEmpty() && it != "null" }.orEmpty()
+                val acepta = ACEPTA.find(plano(motivo))?.destructured?.let { (a, b) -> a.toIntOrNull() to b.toIntOrNull() }
+                RespuestaAlEntrar(false, de(motivo), motivo, acepta?.first, acepta?.second)
+            }
+        } catch (e: Exception) { null }
+
+        private fun plano(t: String) = Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+        /** El porqué, del texto del juego (llega en portugués, con acentos o sin ellos). */
+        fun de(motivo: String): NoEntro {
+            val m = plano(motivo)
+            return when {
+                "muitas senhas" in m -> NoEntro.DEMASIADAS
+                "senha" in m -> NoEntro.CONTRASENA
+                "torre sem fim" in m -> NoEntro.TORRE
+                "te removeu" in m -> NoEntro.EXPULSADA
+                "nao existe" in m -> NoEntro.NO_EXISTE
+                "cheio" in m || "encher" in m || "lotado" in m -> NoEntro.LLENO
+                "outro personagem" in m -> NoEntro.OTRO // «outro personagem da sua conta já está nesse grupo»
+                "nivel" in m || "niveis" in m || "faixa" in m -> NoEntro.NIVEL
+                Regex("lider.{0,24}(offline|desconect|nao esta|fora do jogo)").containsMatchIn(m) -> NoEntro.SIN_LIDER
+                Regex("ja (esta|faz parte|participa)[^.]{0,24}grupo").containsMatchIn(m) -> NoEntro.YA_EN_GRUPO
+                else -> NoEntro.OTRO
+            }
+        }
+
+        /** El porqué de la lista de grupos (`recusa`), sin haberlo intentado. */
+        fun deLaLista(recusa: String): NoEntro = when (recusa.trim().lowercase()) {
+            "fora-da-faixa" -> NoEntro.NIVEL
+            "cheio" -> NoEntro.LLENO
+            "lider-offline" -> NoEntro.SIN_LIDER
+            "ja-tem-grupo" -> NoEntro.YA_EN_GRUPO
+            "sumiu" -> NoEntro.NO_EXISTE
+            else -> NoEntro.OTRO
+        }
+    }
+}
+
+/**
+ * Un grupo en dos teléfonos ([TusGrupos.OtroTelefono]; v1.385, Angel: «poder conectar un grupo en 2 teléfonos diferente, añadiendo el nombre del grupo
+ * y su contraseña etc, para poder usar 2 cuentas en uno y otras 2 en otro en un solo grupo»). Los teléfonos no se hablan entre ellos: los junta el
+ * juego. Cada cuenta de aquí busca el grupo en el Buscador de Grupos por su nombre y entra con la contraseña; adentro, el juego dice quiénes están,
+ * quién tiene la corona y dónde caza, y con eso cada teléfono sabe qué le toca ([CoordinadorDeGrupo]):
+ *
+ * - Elige el mapa el teléfono de quien tiene la corona; las del otro la siguen a su mapa y a su canal ([sigueA]).
+ * - La corona va con el que elegiste que lo lleve: si queda en el otro, la devuelve ([aQuienPasarla]).
+ * - Si quien la tiene se desconecta, las del otro teléfono siguen donde están ([ESPERA_AL_LIDER]); si no vuelve, su teléfono elige el mapa y, a los 15
+ *   minutos, cuando el juego lo deja, pide la corona ([tocaPedirla]).
+ * - El grupo lo crea el que lo lleva; el otro, solo si no aparece en [ESPERA_PARA_CREAR], para que las suyas no queden sin grupo. Si por eso hay dos,
+ *   se pasan al del otro ([mudarse]).
+ *
+ * Guarda lo de un personaje. Quién hace qué lo decide [CoordinadorDeGrupo.tic].
+ */
+class EntreTelefonos {
+    /** Qué hacer para llegar al grupo. */
+    sealed class Paso {
+        object Nada : Paso()
+        /** Pedir la lista del Buscador de Grupos, con estos [filtros] del juego. */
+        data class Listar(val filtros: List<String>) : Paso()
+        data class Entrar(val grupoId: Long, val lider: String) : Paso()
+        object Crear : Paso()
+    }
+
+    /** Cómo va, en palabras, para Cuentas y grupos y el diagnóstico; [problema]: algo que solo tú puedes arreglar. */
+    data class Nota(val texto: String, val problema: Boolean = false)
+
+    private class Visto(val grupo: GrupoDeLaLista, val en: Long)
+    private class Rechazo(val porque: NoEntro, val hasta: Long, val veces: Int, val nivelMin: Int? = null, val nivelMax: Int? = null)
+    private class Candidato(val grupoId: Long, val nombre: String, val lider: String, val grupo: GrupoDeLaLista?)
+
+    /** Con qué nombre, contraseña y quién lo lleva se está ([alVer]): si cambian, se empieza de nuevo. */
+    private var puesto = ""
+    private var primeraVez = 0L
+
+    // ── Buscarlo ──
+    /** Desde cuándo está sin grupo (0 = tiene uno, o todavía no se sabe). */
+    private var sinGrupoDesde = 0L
+    private var ultimaLista = VIEJO
+    private var esperaLista = false
+    /** Listas que contestó el juego desde que está sin grupo, y en qué vuelta de [FILTROS] va. */
+    private var contestadas = 0
+    private var vuelta = 0
+    /** Cuándo se terminó de revisar la lista (con sus vueltas, si el juego dejó grupos fuera). */
+    private var listaCompletaEn = VIEJO
+    private val vistos = LinkedHashMap<Long, Visto>()
+    private val rechazos = HashMap<Long, Rechazo>()
+    private var demasiadasHasta = 0L
+    private var ultimaEntrada = VIEJO
+    private var entrandoA = 0L
+    private var entrandoNombre = ""
+    private var entradasSinRespuesta = 0
+    /** El grupo del otro teléfono al que se pasa ([mudarse]): va delante de los demás. */
+    private var destino = 0L
+    private var miGrupo = 0L
+    private var solosDesde = 0L
+
+    // ── Quién lo lleva ──
+    /** La última del otro teléfono que tuvo la corona, y cuándo se la vio conectada. */
+    var liderDeAlla = ""
+        private set
+    private var vistaConectada = VIEJO
+    /** Desde cuándo la corona la tiene una del otro teléfono que está conectada (0 = no). */
+    private var laTienenAllaDesde = 0L
+    private var laTenia = false
+    private var coronaConOtrosDesde = 0L
+    private var ultimoPase = VIEJO
+    private var ultimoPedidoDeCorona = VIEJO
+    /** Veces seguidas que la corona volvió enseguida de pasarla: el otro teléfono también espera que la lleve este. */
+    private var devueltas = 0
+    /** Este personaje creó el grupo en esta sesión: pone sus reglas aunque lo lleve el otro teléfono. */
+    var creadoAqui = false
+        private set
+
+    /**
+     * Lo que dice el juego del grupo ahora ([estado]), con lo que está puesto en la app ([c]). Si cambió el nombre, la contraseña o quién lo lleva,
+     * empieza de nuevo: lo que el juego rechazó era con lo de antes.
+     */
+    fun alVer(c: ConfigDeGrupo, estado: EstadoDeGrupo?, ahora: Long) {
+        val k = clave(c) + "\n" + c.otroTelefono
+        if (k != puesto) { puesto = k; deNuevo(ahora) }
+        if (primeraVez == 0L) primeraVez = ahora
+        if (estado == null) return
+        if (!estado.enGrupo) {
+            if (sinGrupoDesde == 0L) { sinGrupoDesde = ahora; contestadas = 0; vuelta = 0; ultimaLista = VIEJO; esperaLista = false }
+            miGrupo = 0L; solosDesde = 0L; laTenia = false; coronaConOtrosDesde = 0L; laTienenAllaDesde = 0L; creadoAqui = creadoAqui && ultimaCreacion > ahora - 60_000
+            return
+        }
+        if (sinGrupoDesde != 0L) {
+            // Recién entró: si fue por la lista, ese es su número.
+            sinGrupoDesde = 0L; destino = 0L; entradasSinRespuesta = 0
+            if (entrandoA != 0L && ahora - ultimaEntrada < 60_000 && variante(estado.nombre, entrandoNombre) == 0) saberMiGrupo(c, entrandoA, estado.nombre, ahora)
+            entrandoA = 0L
+        }
+        val jefe = estado.lider
+        if (jefe != null && !jefe.yo && !c.esDeAqui(jefe.nombre)) {
+            if (jefe.online) {
+                vistaConectada = ahora
+                if (laTienenAllaDesde == 0L) laTienenAllaDesde = ahora
+                if (ahora - laTienenAllaDesde > 10 * 60_000L) devueltas = 0
+            } else {
+                laTienenAllaDesde = 0L
+                // La vio por primera vez ya desconectada: la espera empieza ahora.
+                if (!jefe.nombre.equals(liderDeAlla, true)) vistaConectada = ahora
+            }
+            liderDeAlla = jefe.nombre
+        } else {
+            // Volvió enseguida de pasarla, sin que la pidiera este teléfono: el otro también espera que la lleve este.
+            if (estado.soyLider && !laTenia && laTienenAllaDesde != 0L && ahora - ultimoPase < 10 * 60_000L && ahora - ultimoPedidoDeCorona > 2 * 60_000L) devueltas++
+            laTienenAllaDesde = 0L
+        }
+        laTenia = estado.soyLider
+        if (!estado.soyLider) coronaConOtrosDesde = 0L
+    }
+
+    private fun deNuevo(ahora: Long) {
+        sinGrupoDesde = 0L; ultimaLista = VIEJO; esperaLista = false; contestadas = 0; vuelta = 0; listaCompletaEn = VIEJO
+        vistos.clear(); rechazos.clear(); demasiadasHasta = 0L; ultimaEntrada = VIEJO; entrandoA = 0L; entradasSinRespuesta = 0; destino = 0L; miGrupo = 0L
+        solosDesde = 0L; devueltas = 0; primeraVez = ahora; creadoAqui = false
+    }
+
+    // ── Entrar ───────────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Sin grupo: qué hacer ahora. Entra al primero que se llame así y lo deje entrar; si no hay ninguno, pide la lista (enseguida, cada 30 s y, desde
+     * los 10 minutos, cada minuto; si el juego dejó grupos fuera de la lista, otra vez con filtros) y, cuando toca ([tocaCrear]), lo crea.
+     */
+    fun buscar(c: ConfigDeGrupo, miNombre: String, ahora: Long, ocupado: Boolean): Paso {
+        if (sinGrupoDesde == 0L) sinGrupoDesde = ahora
+        val x = candidatos(c, ahora).firstOrNull { impide(it, ahora) == null }
+        if (x != null) {
+            if (ocupado || ahora - ultimaEntrada < 20_000) return Paso.Nada
+            // Tres pedidos sin que el juego conteste nada: ese no, por un rato.
+            if (x.grupoId == entrandoA && entradasSinRespuesta >= 3) { rechazar(x.grupoId, NoEntro.OTRO, ahora); entradasSinRespuesta = 0; return Paso.Nada }
+            if (x.grupoId != entrandoA) entradasSinRespuesta = 0
+            ultimaEntrada = ahora; entrandoA = x.grupoId; entrandoNombre = x.nombre; entradasSinRespuesta++
+            return Paso.Entrar(x.grupoId, x.lider)
+        }
+        tocaListar(ahora, if (ahora - sinGrupoDesde < 10 * 60_000L) 30_000L else 60_000L)?.let { return it }
+        return if (tocaCrear(c, miNombre, ahora)) Paso.Crear else Paso.Nada
+    }
+
+    /** Llegó la lista del Buscador de Grupos; [meu], el número del grupo en que está este personaje (0 = ninguno) y [nombre], cómo se llama. */
+    fun alVerLista(c: ConfigDeGrupo, lista: ListaDeGrupos, meu: Long, nombre: String, ahora: Long) {
+        esperaLista = false; contestadas++
+        vistos.values.removeAll { ahora - it.en > VALE_LA_LISTA }
+        // Solo los que piden contraseña: uno público con ese nombre no es el de los dos teléfonos.
+        val suyos = lista.grupos.filter { it.privado && !it.cerrado && variante(it.nombre, c.nombre) != null }
+        suyos.forEach { vistos[it.grupoId] = Visto(it, ahora) }
+        if (meu > 0) saberMiGrupo(c, meu, nombre, ahora)
+        if (suyos.none { it.grupoId != meu } && lista.omitidos > 0 && vuelta < FILTROS.lastIndex) vuelta++ else { vuelta = 0; listaCompletaEn = ahora }
+    }
+
+    /** Lo que contestó el juego a [Paso.Entrar]. */
+    fun alEntrar(c: ConfigDeGrupo, r: RespuestaAlEntrar, ahora: Long) {
+        entradasSinRespuesta = 0
+        if (r.ok) { rechazos.remove(entrandoA); return }
+        val porque = r.porque ?: NoEntro.OTRO
+        if (porque == NoEntro.DEMASIADAS) demasiadasHasta = ahora + 10 * 60_000L
+        if (porque == NoEntro.NO_EXISTE) {
+            vistos.remove(entrandoA)
+            conocidos.entries.removeAll { it.key == clave(c) && it.value.grupoId == entrandoA }
+        }
+        if (entrandoA != 0L) rechazar(entrandoA, porque, ahora, r.nivelMin, r.nivelMax)
+        if (entrandoA == destino) destino = 0L
+        // Con otro candidato a la vista, el siguiente intento no espera.
+        ultimaEntrada = minOf(ultimaEntrada, ahora - 15_000)
+    }
+
+    /** El mapa del grupo al que acaba de entrar, según la lista: el juego lleva hasta su líder. Vacío si no se sabe. */
+    val mapaAlEntrar: String get() = vistos[entrandoA]?.grupo?.mapa.orEmpty()
+
+    /** El juego no dejó crear el grupo por el nombre: antes de probar con otro, se mira la lista otra vez (puede que lo acabe de crear el otro teléfono). */
+    fun volverABuscar() { listaCompletaEn = VIEJO; ultimaLista = VIEJO; esperaLista = false; vuelta = 0; contestadas = maxOf(1, contestadas) }
+
+    private var ultimaCreacion = VIEJO
+    /** Este personaje pidió crear el grupo. */
+    fun creandolo(ahora: Long) { creadoAqui = true; ultimaCreacion = ahora }
+
+    private fun rechazar(grupoId: Long, porque: NoEntro, ahora: Long, min: Int? = null, max: Int? = null) {
+        val veces = (rechazos[grupoId]?.takeIf { it.porque == porque }?.veces ?: 0) + 1
+        val espera = when (porque) {
+            NoEntro.CONTRASENA, NoEntro.DEMASIADAS, NoEntro.EXPULSADA -> 10 * 60_000L
+            NoEntro.NIVEL -> 5 * 60_000L
+            NoEntro.LLENO, NoEntro.TORRE -> 2 * 60_000L
+            NoEntro.SIN_LIDER -> 60_000L
+            NoEntro.YA_EN_GRUPO, NoEntro.NO_EXISTE -> 30_000L
+            NoEntro.OTRO -> minOf(60_000L shl (veces - 1).coerceAtMost(5), 30 * 60_000L)
+        }
+        rechazos[grupoId] = Rechazo(porque, ahora + espera, veces, min, max)
+    }
+
+    private fun candidatos(c: ConfigDeGrupo, ahora: Long): List<Candidato> {
+        val deLaLista = vistos.values.filter { ahora - it.en <= VALE_LA_LISTA }.map { Candidato(it.grupo.grupoId, it.grupo.nombre, it.grupo.lider, it.grupo) }
+        val delTelefono = conocidos[clave(c)]?.takeIf { k -> ahora - k.cuando < 6 * 3_600_000L && deLaLista.none { it.grupoId == k.grupoId } }
+            ?.let { Candidato(it.grupoId, it.nombre, "", null) }
+        return (deLaLista + listOfNotNull(delTelefono)).sortedBy { if (it.grupoId == destino) -1 else variante(it.nombre, c.nombre) ?: 9 }
+    }
+
+    /** Por qué no puede entrar a [x] ahora; null = se prueba. */
+    private fun impide(x: Candidato, ahora: Long): NoEntro? {
+        rechazos[x.grupoId]?.takeIf { ahora < it.hasta }?.let { return it.porque }
+        if (ahora < demasiadasHasta) return NoEntro.DEMASIADAS
+        val g = x.grupo ?: return null
+        return when {
+            g.expulsado -> NoEntro.EXPULSADA
+            !g.liderConectado -> NoEntro.SIN_LIDER
+            g.lugares == 0 -> NoEntro.LLENO
+            g.puede == false -> RespuestaAlEntrar.deLaLista(g.recusa)
+            else -> null
+        }
+    }
+
+    /** Por qué no entra al grupo que se llama así (el primero); null si no aparece ninguno o si puede. */
+    fun motivo(c: ConfigDeGrupo, ahora: Long): NoEntro? = candidatos(c, ahora).let { l -> if (l.any { impide(it, ahora) == null }) null else l.firstOrNull()?.let { impide(it, ahora) } }
+
+    /** No entra por su nivel: caza por su cuenta mientras tanto, como el que quedó atrás. */
+    fun fueraPorNivel(c: ConfigDeGrupo, estado: EstadoDeGrupo?, ahora: Long): Boolean = c.compartido && estado?.enGrupo == false && motivo(c, ahora) == NoEntro.NIVEL
+
+    private fun tocaListar(ahora: Long, cada: Long): Paso.Listar? {
+        val hace = ahora - ultimaLista
+        if (esperaLista && hace < 10_000) return null
+        // La vuelta que sigue, enseguida: es la misma búsqueda.
+        val espera = if (vuelta > 0) 3_000L else cada
+        if (hace < espera) return null
+        ultimaLista = ahora; esperaLista = true
+        return Paso.Listar(FILTROS[vuelta])
+    }
+
+    /**
+     * ¿Lo crea este personaje? Solo el que va delante de los de aquí, y con la lista revisada entera (o si el juego no la contesta). El teléfono que lo
+     * lleva, enseguida; el otro, a los [ESPERA_PARA_CREAR], si tiene otra cuenta con quien compartirlo y no es solo este el que no entra.
+     */
+    private fun tocaCrear(c: ConfigDeGrupo, miNombre: String, ahora: Long): Boolean {
+        if (!c.esCabeza(miNombre)) return false
+        val lleva = ahora - sinGrupoDesde
+        if (listaCompletaEn < sinGrupoDesde && !(contestadas == 0 && lleva >= 20_000)) return false
+        val porque = motivo(c, ahora)
+        // Está, con su líder reconectándose o en la Torre: el que lo lleva espera un poco antes de armar otro.
+        if (!c.loLlevaElOtro) return lleva >= 2 * 60_000L || porque != NoEntro.SIN_LIDER && porque != NoEntro.TORRE
+        return c.deAqui.size >= 2 && lleva >= ESPERA_PARA_CREAR && porque?.soloSuyo != true
+    }
+
+    /** Se supo el número del grupo en que está este personaje: los demás de este teléfono entran con él sin esperar a que salga en su lista. */
+    private fun saberMiGrupo(c: ConfigDeGrupo, id: Long, nombre: String, ahora: Long) {
+        miGrupo = id
+        if (variante(nombre, c.nombre) != null) conocidos[clave(c)] = Conocido(id, nombre, ahora)
+    }
+
+    /**
+     * En el grupo sin nadie conectado del otro teléfono: si hay otro con el mismo nombre donde sí está (los dos crearon el suyo), el que hay que buscar
+     * para pasarse; si no, pide la lista cada tanto. Al del otro se pasan las del teléfono que se une; las del que lo lleva, solo si a los 8 minutos
+     * siguen solas y el otro es el del nombre sin número (para no cruzarse). Los demás de aquí van adonde ya fue el primero.
+     */
+    fun mudarse(c: ConfigDeGrupo, estado: EstadoDeGrupo, miNombre: String, ahora: Long): Paso {
+        if (deAlla(c, estado).any { it.online }) { solosDesde = 0L; return Paso.Nada }
+        if (solosDesde == 0L) solosDesde = ahora
+        val solos = ahora - solosDesde
+        val delPrimero = conocidos[clave(c)]?.takeIf { miGrupo > 0 && it.grupoId != miGrupo && it.cuando > solosDesde && libre(it.grupoId, ahora) }
+        if (delPrimero != null && !c.esCabeza(miNombre)) return pasarA(delPrimero.grupoId, "", ahora)
+        val busca = c.esCabeza(miNombre) || estado.miembros.none { !it.yo && it.online && c.esCabeza(it.nombre) }
+        if (!busca || solos < 60_000) return if (miGrupo == 0L && busca) tocaListar(ahora, 60_000) ?: Paso.Nada else Paso.Nada
+        val mia = variante(estado.nombre, c.nombre) ?: 9
+        val x = vistos.values.filter { ahora - it.en <= VALE_LA_LISTA }.map { it.grupo }
+            .filter { it.grupoId != miGrupo && !it.esDe(miNombre) && !c.esDeAqui(it.lider) && it.liderConectado && it.puede == true && libre(it.grupoId, ahora) }
+            .minByOrNull { variante(it.nombre, c.nombre) ?: 9 }
+        if (x != null && (c.loLlevaElOtro || solos >= 8 * 60_000L && (variante(x.nombre, c.nombre) ?: 9) < mia)) return pasarA(x.grupoId, x.lider, ahora)
+        return tocaListar(ahora, if (c.loLlevaElOtro) 2 * 60_000L else 5 * 60_000L) ?: Paso.Nada
+    }
+
+    private fun libre(grupoId: Long, ahora: Long) = ahora >= demasiadasHasta && (rechazos[grupoId]?.hasta ?: 0L) <= ahora
+
+    private fun pasarA(grupoId: Long, lider: String, ahora: Long): Paso {
+        // Al que deja no vuelve por un rato, aunque se llame como el elegido.
+        if (miGrupo > 0) rechazos[miGrupo] = Rechazo(NoEntro.OTRO, ahora + 10 * 60_000L, 1)
+        destino = grupoId; ultimaEntrada = VIEJO
+        return Paso.Entrar(grupoId, lider)
+    }
+
+    // ── Quién lo lleva ───────────────────────────────────────────────────────────────────────────
+
+    /** Los del grupo que no son de este teléfono. */
+    fun deAlla(c: ConfigDeGrupo, estado: EstadoDeGrupo?): List<MiembroDeGrupo> =
+        estado?.takeIf { it.enGrupo }?.miembros?.filter { !it.yo && it.nombre.isNotBlank() && !c.esDeAqui(it.nombre) }.orEmpty()
+
+    /**
+     * A quién del otro teléfono sigue este personaje (el mapa lo elige aquel); null si lo lleva este. Es quien tiene la corona, conectada o fuera del
+     * juego hace menos de [ESPERA_AL_LIDER] (reconectándose: aquí se quedan donde están). Con la corona aquí y el otro teléfono conectado, si lo lleva
+     * aquel, a quien se le devuelve ([aQuienPasarla]).
+     */
+    fun sigueA(c: ConfigDeGrupo, estado: EstadoDeGrupo?, ahora: Long): String? {
+        if (!c.compartido || estado?.enGrupo != true) return null
+        val alla = deAlla(c, estado)
+        val jefe = estado.lider
+        if (jefe != null && !jefe.yo && !c.esDeAqui(jefe.nombre)) return jefe.nombre.takeIf { jefe.online || ahora - vistaConectada < ESPERA_AL_LIDER }
+        if (!c.loLlevaElOtro || devueltas > 0) return null
+        return (alla.firstOrNull { it.online && it.nombre.equals(liderDeAlla, true) } ?: alla.firstOrNull { it.online })?.nombre
+    }
+
+    /**
+     * El teléfono que se une todavía busca el grupo del otro (hasta [ESPERA_PARA_CREAR]): su autopiloto espera, para no viajar por nada. Con un no del
+     * juego que no se arregla esperando (la contraseña, el nivel…), no.
+     */
+    fun loBusca(c: ConfigDeGrupo, estado: EstadoDeGrupo?, ahora: Long): Boolean {
+        if (!c.loLlevaElOtro || estado?.enGrupo == true) return false
+        val desde = when { sinGrupoDesde != 0L -> sinGrupoDesde; primeraVez != 0L -> primeraVez; else -> return true }
+        return ahora - desde < ESPERA_PARA_CREAR && motivo(c, ahora).let { it == null || it == NoEntro.SIN_LIDER || it == NoEntro.TORRE || it == NoEntro.NO_EXISTE }
+    }
+
+    /**
+     * La corona quedó aquí y lo lleva el otro teléfono: a quién pasársela ahora. A la última de allá que la tuvo, si está; si no, al minuto, a la primera
+     * conectada. Si vuelve enseguida (el otro teléfono también espera que lo lleve este), a los 5 minutos y después cada media hora.
+     */
+    fun aQuienPasarla(c: ConfigDeGrupo, estado: EstadoDeGrupo, ahora: Long): MiembroDeGrupo? {
+        if (!c.loLlevaElOtro || !estado.soyLider) return null
+        val alla = deAlla(c, estado).filter { it.online && it.cuenta > 0 }
+        if (alla.isEmpty()) { coronaConOtrosDesde = 0L; return null }
+        if (coronaConOtrosDesde == 0L) coronaConOtrosDesde = ahora
+        if (ahora - ultimoPase < when (devueltas) { 0 -> 30_000L; 1 -> 5 * 60_000L; else -> 30 * 60_000L }) return null
+        val a = alla.firstOrNull { it.nombre.equals(liderDeAlla, true) } ?: alla.first().takeIf { ahora - coronaConOtrosDesde >= 60_000 } ?: return null
+        ultimoPase = ahora
+        return a
+    }
+
+    /** Quien tiene la corona está fuera del juego y el juego ya deja pedirla (a los 15 minutos): una vez por minuto. */
+    fun tocaPedirla(estado: EstadoDeGrupo, ahora: Long): Boolean {
+        val jefe = estado.lider ?: return false
+        if (jefe.yo || jefe.online || estado.corona?.sePuede != true || ahora - ultimoPedidoDeCorona < 60_000) return false
+        ultimoPedidoDeCorona = ahora
+        return true
+    }
+
+    // ── En palabras ──────────────────────────────────────────────────────────────────────────────
+
+    /** Cómo va el grupo de los dos teléfonos, visto por [miNombre], el que va delante de los de aquí. */
+    fun nota(c: ConfigDeGrupo, miNombre: String, estado: EstadoDeGrupo?, ahora: Long): Nota? {
+        if (!c.compartido) return null
+        val nombre = "«${c.nombre}»"
+        if (estado?.enGrupo != true) return sinEntrar(c, miNombre, nombre, ahora)
+        val alla = deAlla(c, estado)
+        val estan = alla.filter { it.online }
+        val jefe = estado.lider
+        if (jefe != null && !jefe.yo && !c.esDeAqui(jefe.nombre)) return when {
+            !jefe.online && sigueA(c, estado, ahora) != null -> Nota("${jefe.nombre}, que lleva el grupo en el otro teléfono, está fuera del juego: aquí siguen cazando donde están.")
+            !jefe.online -> Nota("${jefe.nombre}, que lleva el grupo en el otro teléfono, está fuera del juego: aquí cazan por su cuenta hasta que vuelva.")
+            !c.loLlevaElOtro && laTienenAllaDesde != 0L && ahora - laTienenAllaDesde > 3 * 60_000L ->
+                Nota("Los dos teléfonos están puestos para llevar el grupo y ahora lo lleva ${jefe.nombre}, del otro. En uno de los dos elige «El otro teléfono».", true)
+            else -> Nota("Con ${lista(estan)}, del otro teléfono: lo lleva ${jefe.nombre}.")
+        }
+        val quien = c.cabeza.ifBlank { miNombre }
+        return when {
+            estan.isNotEmpty() && c.loLlevaElOtro && devueltas > 0 ->
+                Nota("Los dos teléfonos esperan que el grupo lo lleve el otro. En uno de los dos elige quién lo lleva.", true)
+            estan.isNotEmpty() && c.loLlevaElOtro -> Nota("Con ${lista(estan)}, del otro teléfono: le paso la corona para que lo lleve.")
+            estan.isNotEmpty() -> Nota("Con ${lista(estan)}, del otro teléfono.")
+            alla.isNotEmpty() -> Nota("${lista(alla)}, del otro teléfono, ${if (alla.size == 1) "está" else "están"} fuera del juego." +
+                if (c.loLlevaElOtro) " Aquí lo lleva $quien mientras tanto." else "")
+            c.loLlevaElOtro -> Nota("El otro teléfono todavía no está en el grupo: aquí lo lleva $quien mientras tanto.")
+            else -> Nota("Falta el otro teléfono: en él, une sus cuentas al grupo $nombre con la misma contraseña.")
+        }
+    }
+
+    private fun sinEntrar(c: ConfigDeGrupo, miNombre: String, nombre: String, ahora: Long): Nota {
+        val x = candidatos(c, ahora).firstOrNull()
+        val r = x?.let { rechazos[it.grupoId] }?.takeIf { ahora < it.hasta }
+        val min = r?.nivelMin ?: x?.grupo?.nivelMin; val max = r?.nivelMax ?: x?.grupo?.nivelMax
+        return when (motivo(c, ahora)) {
+            NoEntro.CONTRASENA -> Nota("El juego dice que esa no es la contraseña del grupo $nombre: tiene que ser la misma en los dos teléfonos.", true)
+            NoEntro.DEMASIADAS -> Nota("El juego frena por unos minutos las contraseñas equivocadas: revisa que la del grupo $nombre sea la misma en los dos teléfonos.", true)
+            NoEntro.NIVEL -> Nota((if (min != null && max != null) "El grupo $nombre acepta del nivel $min al $max" else "El grupo $nombre no acepta su nivel") + ": $miNombre no entra.", true)
+            NoEntro.LLENO -> Nota("El grupo $nombre está lleno.", true)
+            NoEntro.SIN_LIDER -> Nota("Quien lleva el grupo $nombre está fuera del juego: entro cuando vuelva.")
+            NoEntro.EXPULSADA -> Nota("El líder del grupo $nombre sacó a $miNombre: solo vuelve con una invitación suya.", true)
+            NoEntro.TORRE -> Nota("El grupo $nombre está en la Torre sin Fin: entro cuando termine.")
+            NoEntro.YA_EN_GRUPO -> Nota("El juego dice que $miNombre ya está en un grupo: tiene que salir de ese para entrar a $nombre.")
+            NoEntro.NO_EXISTE, NoEntro.OTRO -> Nota("El juego no dejó entrar al grupo $nombre: lo vuelvo a probar enseguida.")
+            null -> if (c.loLlevaElOtro && sinGrupoDesde != 0L && ahora - sinGrupoDesde >= 60_000 && listaCompletaEn >= sinGrupoDesde && x == null)
+                Nota("No aparece el grupo $nombre: conecta el otro teléfono y revisa que el nombre sea igual en los dos. Lo sigo buscando.", true)
+                else Nota("Busco el grupo $nombre.")
+        }
+    }
+
+    private fun lista(l: List<MiembroDeGrupo>): String = l.map { it.nombre }.let { n -> if (n.size < 2) n.joinToString() else n.dropLast(1).joinToString(", ") + " y " + n.last() }
+
+    /** El número del grupo de los dos teléfonos en el juego, según la última de las cuentas de este que lo supo. */
+    internal data class Conocido(val grupoId: Long, val nombre: String, val cuando: Long)
+
+    companion object {
+        /** Quien lleva el grupo se desconectó: lo que se la espera, cazando donde está, antes de que este teléfono elija su mapa. */
+        const val ESPERA_AL_LIDER = 3 * 60_000L
+        /** El teléfono que se une no encuentra el grupo: a los cuánto lo crea él para las suyas. */
+        const val ESPERA_PARA_CREAR = 3 * 60_000L
+        private const val VALE_LA_LISTA = 90_000L
+        private const val VIEJO = Long.MIN_VALUE / 2
+
+        /**
+         * Los filtros de cada vuelta de la lista. El juego los aplica antes de cortarla («+N grupos fuera de la lista»): si el grupo no salió y quedaron
+         * otros fuera, con los llenos y los de otro nivel escondidos entran más.
+         */
+        internal val FILTROS = listOf(emptyList(), listOf("ocultarCheios", "ocultarForaDaFaixa"), listOf("ocultarCheios", "ocultarForaDaFaixa", "ocultarMapasBloqueados"))
+
+        /** Lo que supo cada grupo de este teléfono, por su nombre y su contraseña (todas las cuentas de un teléfono viven en la misma app). */
+        internal var conocidos = ConcurrentHashMap<String, Conocido>()
+
+        private fun clave(c: ConfigDeGrupo) = NombreDelGrupo.limpio(c.nombre).lowercase() + "\n" + c.contrasena
+
+        /** Los nombres que puede tener en el juego el grupo que elegiste llamar [elegido]: ese o, si ya había otro que se llama así, con « 2» o « 3». */
+        fun nombres(elegido: String): List<String> = NombreDelGrupo.limpio(elegido).let { if (it.isEmpty()) emptyList() else listOf(it) + NombreDelGrupo.conNumero(it) }
+
+        /** Cuál de [nombres] es [tiene] (0, el elegido); null si ninguno. */
+        fun variante(tiene: String, elegido: String): Int? {
+            val t = NombreDelGrupo.limpio(tiene)
+            return if (t.isEmpty()) null else nombres(elegido).indexOfFirst { it.equals(t, ignoreCase = true) }.takeIf { it >= 0 }
+        }
+    }
+}
