@@ -1873,7 +1873,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun soloApoyaConElGrupo(c: Companero, l: Companero?): Boolean? {
         if (apoyaConElGrupo(c)) return true
         if (c.atrasado) return false
-        val liderEnSuPlaza = if (l != null) l.sesion.regresoDeLaVisita != null else principalEnPracaAhora()
+        val liderEnSuPlaza = if (l != null) l.sesion.regresoDeLaVisita != null else liderEnSuPlazaAhora()
         val pruebaSola = c.pilotoClase != null && c.pruebaDeClase.let { it != null && it != "mestre" } && c.pruebaEnGrupo == null
         return if (c.a.rol == null || liderEnSuPlaza || pruebaSola) null else false
     }
@@ -3718,7 +3718,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // En un grupo que lleva otra de tus acompañantes (v1.292), lo mismo con ella: con su líder en su plaza o desconectada.
         val suyo = suLider(c)
         val apoyoLibre = if (suyo != null) suyo.sesion.regresoDeLaVisita != null || suyo.a.paso != Paso.CAZANDO || c.atrasado || c.mapaCerrado != null
-            else principalEnPracaAhora() || sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
+            else liderEnSuPlazaAhora() || !ConOtroTelefono.sigue && sesion?.paso != Paso.CAZANDO || ranurasExternas != null || !Preferencias.grupo(this).activo ||
                 c.atrasado || c.mapaCerrado != null || indep
         // El apoyo, aunque su papel de ahora sea el de quien caza sola (v1.290: así entraba a su plaza con sus atributos de apoyo, sin el espacio
         // de pelea): con la principal en su plaza, aparte o por su cuenta.
@@ -3737,6 +3737,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * 3 min del tiempo de hoy en cada intento), y la visita a medias guardada se borra.
      */
     private fun principalEnPracaAhora(): Boolean = sesion?.regresoDeLaVisita != null
+    /** Quien lleva el grupo de la cuenta del lugar 0 está en su plaza: ella o, con el grupo en el otro teléfono (v1.385), quien lo lleva allá. */
+    private fun liderEnSuPlazaAhora(): Boolean =
+        if (ConOtroTelefono.sigue) roidle.nucleo.CoordinadorDeGrupo.esSoloSuyo(ConOtroTelefono.mapaDelLider) else principalEnPracaAhora()
 
     /** Si [o] está en su praça (o en la Sala de MVP, v1.335), en la fila o con el turno. */
     private fun enSuPraca(o: Companero): Boolean = enSuPraca(o.sesion)

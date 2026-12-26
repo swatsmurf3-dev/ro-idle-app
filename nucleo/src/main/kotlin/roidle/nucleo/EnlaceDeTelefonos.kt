@@ -333,7 +333,7 @@ object RedDelEquipo : RedLocal {
     private class Red(val mia: Inet4Address, val todos: InetAddress, val prefijo: Int)
 
     /** Las de la red móvil y los túneles no son la casa: ahí no se busca a nadie. */
-    private val AJENAS = listOf("rmnet", "ccmni", "pdp", "ppp", "tun", "tap", "ipsec", "clat", "v4-", "dummy", "docker", "veth", "br-")
+    private val AJENAS = listOf("rmnet", "ccmni", "seth", "wwan", "epdg", "pdp", "ppp", "tun", "tap", "ipsec", "clat", "v4-", "dummy", "docker", "veth", "br-")
 
     private fun redes(): List<Red> = try {
         NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()

@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
         val nombreActual = queCaza.substringAfter('«', "").substringBefore('»', "").ifBlank { null }
         when {
             x.ranura == null && deRanura != null && queCaza.isNotBlank() ->
-                lineas += Triple("EL GRUPO CAZA ${que.mayusculas} DE ${(Acompanantes.de(deRanura)?.quien() ?: "otra de tus cuentas").uppercase()}", queCaza, Hud.CIAN)
+                lineas += Triple("EL GRUPO CAZA ${que.mayusculas} DE ${(Acompanantes.quienEs(deRanura) ?: "otra de tus cuentas").uppercase()}", queCaza, Hud.CIAN)
             x.ranura != null && deRanura == x.ranura && queCaza.isNotBlank() ->
                 lineas += Triple("EL GRUPO CAZA ${que.suyo.uppercase()} AHORA", queCaza, Hud.CIAN)
             x.ranura != null && x.eden().first.isNotEmpty() && actual != null ->

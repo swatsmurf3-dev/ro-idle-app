@@ -15,6 +15,8 @@ class AppRoIdle : Application() {
     override fun onCreate() {
         super.onCreate()
         plataformaAndroid()
+        // El wifi por donde se encuentran los dos teléfonos de un grupo (v1.385).
+        Plataforma.redLocal = RedDelWifi(this)
     }
 }
 

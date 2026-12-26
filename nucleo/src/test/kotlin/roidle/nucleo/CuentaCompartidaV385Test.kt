@@ -13,7 +13,7 @@ class CuentaCompartidaV385Test {
     private val numeros = CuentaCompartida.Numeros(lugar = 1, clase = 4011, nivel = 92, hpMax = 8123, atributos = Atributos(1, 90, 30, 9, 99, 20),
         parametros = mapOf("Nivel de clase" to 55L, "SP máximo" to 640L, "STR extra" to 12L, "Zeny" to 1_234_567_890_123L), estados = mapOf(622 to 1, 13 to 2),
         conElGrupo = true, soloApoyo = true, build = "arquero-1", farmarPorConta = true, medidos = mapOf(46 to 0.87, 0 to 1.12),
-        pesoLibre = 12_345L, botin = BonosDeBotin(1.35, 1.5, "Goma de Mascar +100 %", true), expGanada = 123_456_789.5)
+        pesoLibre = 12_345L, botin = BonosDeBotin(1.35, 1.5, "Goma de Mascar +100 %", true), expGanada = 123_456_789.5, enSuPlaza = true, expHora = 9_876_543.0)
     private val flechas = SkillDelBot(46, "AC_DOUBLE", "Doble Strafe", 10, true, suporte = "manter", alGrupo = true, soloGrupo = true, armas = listOf("Bow", "Knife"),
         soloContra = "morto-vivo", opcional = "x", comboPide = listOf("A", "B"), pideEstado = "sigilo", cancion = true, eligeDestinatario = true, armaNoSirve = true,
         opcionDeCosto = "o", campoDelSabio = "agua", sigilo = true, sp = 12)

@@ -13,7 +13,9 @@ import roidle.nucleo.Evento
 import roidle.nucleo.GrupoDeLaLista
 import roidle.nucleo.ListaDeGrupos
 import roidle.nucleo.LoSuyo
+import roidle.nucleo.MandadoDePraca
 import roidle.nucleo.PlanDeFarmeo
+import roidle.nucleo.Praca
 import roidle.nucleo.QueLeToca
 import roidle.nucleo.Rol
 import roidle.nucleo.TusGrupos.OtroTelefono
@@ -308,6 +310,24 @@ class DosTelefonosEnLaCazaV385Test : DosTelefonos() {
         // La segunda en una hora cazando lo mismo: se deja, como si fuera una de aquí.
         t.ve(grupo("Draus")); t.ve(grupo("Draus", muertos = setOf("GrinSluner")))
         assertTrue(registro(), "Pase: el grupo murió (la última, GrinSluner) 2 veces en ${d.mapas[TORRE]!!.nombre}" in registro())
+    }
+
+    // ── La plaza ──
+
+    @Test fun `el apoyo queda libre cuando esta en su plaza quien lleva el grupo, no quien va delante aqui`() {
+        val t = Telefono(OtroTelefono.SE_UNE)
+        val plaza = Praca("exp", "Praça de EXP", null, 30, 60, false, 30 * 60_000L, 0, null)
+        fun libre() = t.caza.llamar("liderEnSuPlazaAhora")
+        fun enSuPlaza(x: Telefono, si: Boolean) = x.s.poner("pracaActiva", if (si) MandadoDePraca(plaza, "$TORRE@c1") else null)
+        t.ve(grupo("GrinSluner")); assertEquals(false, libre())
+        // Draus entró a la suya: el grupo sigue cazando con GrinSluner y a sus apoyos los necesita.
+        assertEquals(false, t.caza.llamar("principalEnPracaAhora")); enSuPlaza(t, true)
+        assertEquals(true, t.caza.llamar("principalEnPracaAhora")); assertEquals(false, libre())
+        enSuPlaza(t, false)
+        t.ve(grupo("GrinSluner", dondeEsta = mapOf("GrinSluner" to "praca_exp01"))); assertEquals(true, libre())
+        // Con el grupo aquí, es la de Draus.
+        val otro = Telefono(OtroTelefono.LLEVA); otro.ve(grupo("Draus", dondeEsta = mapOf("GrinSluner" to "praca_exp01"))); assertEquals(false, otro.caza.llamar("liderEnSuPlazaAhora"))
+        enSuPlaza(otro, true); assertEquals(true, otro.caza.llamar("liderEnSuPlazaAhora"))
     }
 
     // ── El nivel ──
