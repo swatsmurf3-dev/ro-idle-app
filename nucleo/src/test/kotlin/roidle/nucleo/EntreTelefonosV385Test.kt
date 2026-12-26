@@ -131,6 +131,90 @@ class EntreTelefonosV385Test {
         juego.pasar(60_000); assertEquals("pay_fild10@c1", b.primera.lugar)
     }
 
+    private fun enlazar() { a.enlazadoCon = b; b.enlazadoCon = a }
+    private fun cortar() { a.enlazadoCon = null; b.enlazadoCon = null }
+
+    @Test fun `sincronizados no hay turnos, el que lo lleva va a lo de los dos telefonos`() {
+        var hecho = 0L
+        b.leFalta = { if (hecho < 90 * 60_000L) LoSuyo.ALGO to "gef_fild05" else LoSuyo.NADA to "" }
+        enlazar(); a.encender(); b.encender()
+        assertNotNull(juego.hasta(3 * 60_000) { juntos() && enElMismoLugar() }, a.lineas() + "\n" + b.lineas())
+        juego.pasar(60_000)
+        assertEquals(setOf("gef_fild05@c1"), (a.gente + b.gente).map { it.lugar }.toSet(), "van a lo que le falta a una del otro teléfono")
+        assertEquals(QueLeToca.TODO, a.leToca); assertEquals(QueLeToca.SEGUIR, b.leToca)
+        assertTrue("sincronizados" in a.nota!!.texto && "sincronizados" in b.nota!!.texto && "Escudo elige el mapa" in b.nota!!.texto, a.nota!!.texto + " / " + b.nota!!.texto)
+        juego.pasar(4 * 3_600_000L) { if (a.primera.mapa == "gef_fild05" && enElMismoLugar()) hecho += 1000 }
+        assertTrue(hecho >= 90 * 60_000L, "$hecho")
+        // Al terminarlo, el mapa de siempre; la corona no se movió nunca.
+        assertEquals(setOf("pay_fild10@c1"), (a.gente + b.gente).map { it.lugar }.toSet())
+        assertEquals(emptyList(), juego.coronas); assertEquals("Escudo", lider)
+    }
+
+    @Test fun `si se enlazan en el turno del otro, la corona vuelve enseguida`() {
+        b.leFalta = { LoSuyo.ALGO to "gef_fild05" }
+        a.encender(); b.encender(); juego.pasar(3 * 60_000)
+        assertNotNull(juego.hasta(15 * 60_000) { lider == "Arco" && b.primera.mapa == "gef_fild05" }, juego.coronas.toString())
+        enlazar(); juego.pasar(1_000)
+        assertEquals(QueLeToca.DEVOLVER, b.leToca); assertFalse(b.leToca!!.lleva)
+        assertTrue("le devuelvo la corona a Escudo" in b.nota!!.texto, b.nota!!.texto)
+        val tardo = juego.hasta(2 * 60_000) { lider == "Escudo" }
+        assertNotNull(tardo, juego.coronas.toString()); assertTrue(tardo <= 40_000, "tardó $tardo ms")
+        val coronas = juego.coronas.size
+        juego.pasar(3 * 3_600_000L)
+        assertEquals(coronas, juego.coronas.size, juego.coronas.toString())
+        assertEquals("gef_fild05", b.primera.mapa)
+    }
+
+    @Test fun `si se corta el enlace siguen por turnos, sin apuro`() {
+        b.leFalta = { LoSuyo.ALGO to "gef_fild05" }
+        enlazar(); a.encender(); b.encender(); juego.pasar(3 * 3_600_000L)
+        assertEquals(emptyList(), juego.coronas)
+        cortar()
+        // No enseguida (el wifi puede volver), pero le toca a los 5 minutos: a las del otro les falta algo.
+        juego.pasar(4 * 60_000); assertEquals("Escudo", lider)
+        assertNotNull(juego.hasta(3 * 60_000) { lider == "Arco" }, juego.coronas.toString())
+        juego.pasar(60_000); assertEquals("gef_fild05", a.primera.mapa)
+        assertFalse("sincronizados" in a.nota!!.texto, a.nota!!.texto)
+        // Vuelve el wifi.
+        enlazar(); assertNotNull(juego.hasta(60_000) { lider == "Escudo" }, juego.coronas.toString())
+    }
+
+    @Test fun `sincronizados, si se desconecta quien lo lleva el otro sigue y se lo devuelve cuando vuelve`() {
+        enlazar(); a.encender(); b.encender(); juego.pasar(3 * 60_000); assertTrue(juntos())
+        // Se cae solo la cuenta que lleva el grupo; su teléfono sigue enlazado.
+        a.primera.conectada = false; a.primera.fueraDesde = juego.reloj
+        juego.pasar(60_000); assertEquals(QueLeToca.SEGUIR, b.leToca)
+        juego.pasar(3 * 60_000); assertEquals(QueLeToca.TODO, b.leToca, "nadie decide allá: elige el mapa")
+        juego.pasar(13 * 60_000); assertEquals("Arco", lider); assertEquals(QueLeToca.TODO, b.leToca, "la corona no se le pasa a quien no lleva el grupo")
+        assertEquals(emptyList(), juego.coronas)
+        a.reiniciar()
+        assertNotNull(juego.hasta(2 * 60_000) { lider == "Escudo" }, juego.coronas.toString() + b.lineas())
+        assertEquals(listOf("Arco→Escudo"), juego.coronas)
+    }
+
+    @Test fun `sin enlace, si solo falta la que lleva el grupo la corona no va a otra que no decide`() {
+        a.encender(); b.encender(); juego.pasar(3 * 60_000); assertTrue(juntos())
+        a.primera.conectada = false; a.primera.fueraDesde = juego.reloj
+        juego.pasar(17 * 60_000); assertEquals("Arco", lider); assertEquals(QueLeToca.TODO, b.leToca)
+        // La juegas en otra parte tres horas: lo lleva este, y con Vara (que no elige mapas) se prueba como mucho una vez por hora.
+        var sinNadie = 0L
+        b.mapaNormal = "gef_fild05"
+        juego.pasar(3 * 3_600_000L) { if (lider == "Vara") sinNadie += 1000 }
+        assertTrue(sinNadie <= 6 * 60_000L, "$sinNadie ms sin que nadie elija: ${juego.coronas}")
+        assertEquals("gef_fild05", b.primera.mapa)
+        a.reiniciar()
+        assertNotNull(juego.hasta(3 * 60_000) { lider == "Escudo" && enElMismoLugar() }, juego.coronas.toString())
+    }
+
+    @Test fun `sincronizados, si se cae el que se une el que lo lleva sigue igual`() {
+        enlazar(); a.encender(); b.encender(); juego.pasar(3 * 60_000)
+        b.apagar(); juego.pasar(20 * 60_000)
+        assertEquals("Escudo", lider); assertEquals(QueLeToca.TODO, a.leToca)
+        assertTrue("fuera del juego" in a.nota!!.texto, a.nota!!.texto)
+        b.reiniciar(); assertNotNull(juego.hasta(2 * 60_000) { juntos() && enElMismoLugar() })
+        assertEquals(emptyList(), juego.coronas)
+    }
+
     @Test fun `un corte corto no cambia nada`() {
         a.encender(); b.encender(); juego.pasar(3 * 60_000)
         val viajes = b.gente.sumOf { it.viajes }

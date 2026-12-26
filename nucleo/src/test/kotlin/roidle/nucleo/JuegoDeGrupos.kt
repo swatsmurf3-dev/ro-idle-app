@@ -37,6 +37,8 @@ class JuegoDeGrupos {
         var leFalta: () -> Pair<LoSuyo, String>? = { LoSuyo.NADA to "" }
         /** El mapa de siempre que calcula este teléfono. */
         var mapaNormal = "pay_fild10"
+        /** El otro teléfono, si van enlazados por el wifi ([EnlaceDeTelefonos]): los pilotos se sincronizan y el que lleva sabe qué les falta a las de allá. */
+        var enlazadoCon: Telefono? = null
         var encendido = false
         /** Con la app en marcha: lo que cada cuenta anota para las suyas queda en su teléfono. */
         fun <T> adentro(b: () -> T): T {
@@ -240,9 +242,10 @@ class JuegoDeGrupos {
     /** Lo que hace la caza de cada teléfono con lo que le toca: dice qué les falta a las suyas y elige el mapa. */
     private fun caza(t: Telefono) {
         val s = t.primera.sesion
+        t.adentro { t.gente.forEach { it.sesion.sincronizadaCon(t.enlazadoCon?.primera?.nombre) } }
         val toca = t.adentro { s.queLeToca() } ?: return
         if (!toca.lleva || !t.primera.conectada) return
-        val f = t.leFalta()
+        val f = t.leFalta().let { f -> if (f?.first == LoSuyo.ALGO) f else t.enlazadoCon?.leFalta?.invoke() ?: f }
         if (f != null) t.adentro { s.loSuyoEntreTelefonos(f.first, f.second) }
         val quiero = when { f?.first == LoSuyo.ALGO -> f.second; toca == QueLeToca.TODO && f != null -> t.mapaNormal; else -> return }
         if (Lugar.base(t.primera.mapa) != quiero && t.primera.viaje == null && !s.viajando) t.adentro { s.viajarYCazar("$quiero@c1") }

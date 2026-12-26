@@ -1497,8 +1497,10 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
                 if (ahora - ultimaCorona >= 30_000) { ultimaCorona = ahora; out += Accion.PasarCorona(delante.cuenta, delante.nombre) }
                 return
             }
-            // Le toca al otro teléfono (con un viaje o un mandado a medias, al terminarlo).
-            if (!ocupado) enOtro.aQuienPasarla(c, estado, ahora)?.let { ultimaCorona = ahora; out += Accion.PasarCorona(it.cuenta, it.nombre); return }
+            // Le toca al otro teléfono; o el que va delante aquí está fuera del juego y, sin él, aquí nadie elige el mapa (con un viaje o un mandado a medias, al
+            // terminarlo).
+            if (!ocupado) (if (cabeza || c.cabeza.isBlank()) enOtro.aQuienPasarla(c, estado, ahora) else enOtro.aQuienDevolverla(c, estado, ahora))
+                ?.let { ultimaCorona = ahora; out += Accion.PasarCorona(it.cuenta, it.nombre); return }
             llevarElDeLosDos(ahora, miNombre, base, aqui, estado, ocupado, out)
             return
         }

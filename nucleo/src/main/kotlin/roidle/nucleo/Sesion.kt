@@ -1689,8 +1689,11 @@ class Sesion(
         return grupo.enOtro.sigueA(c, estadoGrupo, ahora) ?: "".takeIf { grupo.enOtro.loBusca(c, estadoGrupo, ahora) }
     }
 
-    /** Qué le toca a este teléfono: seguir al otro, llevar el grupo a lo suyo o llevarlo del todo ([QueLeToca]); null si el grupo no va en dos. */
+    /** Qué le toca a este teléfono: seguir al otro, llevar el grupo (a lo suyo o del todo) o devolverlo ([QueLeToca]); null si el grupo no va en dos. */
     fun queLeToca(): QueLeToca? = grupo.enOtro.queLeToca(configDeGrupo, estadoGrupo, ahora)
+
+    /** Los pilotos de los dos teléfonos van sincronizados por el wifi: [quien] va delante en el otro. Null, por turnos ([EntreTelefonos.sincronizar]). */
+    fun sincronizadaCon(quien: String?) { if (configDeGrupo.compartido) grupo.enOtro.sincronizar(quien, ahora) }
 
     /** Lo que les falta a las cuentas de este teléfono de lo que va por turnos (la caza lo mira con la corona aquí); [hace], en qué anda. */
     fun loSuyoEntreTelefonos(que: LoSuyo, hace: String = "") { if (configDeGrupo.compartido) grupo.enOtro.alSaberLoSuyo(que, hace, ahora) }

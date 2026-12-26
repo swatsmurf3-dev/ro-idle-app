@@ -137,6 +137,8 @@ enum class QueLeToca {
     ESPERAR,
     /** El mapa lo elige el otro y los de aquí lo siguen. */
     SEGUIR,
+    /** Sincronizado con el que lo lleva ([EntreTelefonos.sincronizar]): la corona cayó aquí y se le devuelve enseguida, sin mover a nadie. */
+    DEVOLVER,
     /** Lleva el grupo solo a lo suyo (misiones, pase, equipo y cartas): el mapa de siempre lo calcula el otro. */
     LO_SUYO,
     /** Lleva el grupo: a lo suyo y, sin nada de eso, al mapa de siempre de todos. */
@@ -148,14 +150,16 @@ enum class QueLeToca {
 
 /**
  * Un grupo en dos teléfonos ([TusGrupos.OtroTelefono]; v1.385, Angel: «poder conectar un grupo en 2 teléfonos diferente, añadiendo el nombre del grupo
- * y su contraseña etc, para poder usar 2 cuentas en uno y otras 2 en otro en un solo grupo»). Los teléfonos no se hablan entre ellos: los junta el
- * juego. Cada cuenta de aquí busca el grupo en el Buscador de Grupos por su nombre y entra con la contraseña; adentro, el juego dice quiénes están,
+ * y su contraseña etc, para poder usar 2 cuentas en uno y otras 2 en otro en un solo grupo»). Los junta el
+ * juego: cada cuenta de aquí busca el grupo en el Buscador de Grupos por su nombre y entra con la contraseña; adentro, el juego dice quiénes están,
  * quién tiene la corona y dónde caza, y con eso cada teléfono sabe qué le toca ([CoordinadorDeGrupo]):
  *
  * - Elige el mapa el teléfono de quien tiene la corona; las del otro la siguen a su mapa y a su canal ([sigueA]).
- * - El mapa de siempre (el que más EXP da) lo calcula uno solo, el que elegiste que lo lleve. Lo que cada teléfono sabe solo de las suyas —sus
- *   misiones, el pase, su equipo y sus cartas— va por turnos (Angel: «los turnos serían en las misiones, el pase, farmeo de equipo y cartas»): el que
- *   lo lleva le pasa la corona al otro, que lleva a todos a lo suyo hasta [TURNO] y se la devuelve; sin nada de eso, se la devuelve enseguida y
+ * - En el mismo wifi los teléfonos se hablan ([EnlaceDeTelefonos]) y sus pilotos van sincronizados ([sincronizar]; Angel: «A sincronizar me refiero a que
+ *   el piloto se sincronicen»): lo lleva siempre el que elegiste, que decide con las cuentas de los dos ([CuentaCompartida]).
+ * - Si no se encuentran, el mapa de siempre (el que más EXP da) lo calcula uno solo, el que elegiste que lo lleve. Lo que cada teléfono sabe solo de las
+ *   suyas —sus misiones, el pase, su equipo y sus cartas— va por turnos (Angel: «los turnos serían en las misiones, el pase, farmeo de equipo y cartas»):
+ *   el que lo lleva le pasa la corona al otro, que lleva a todos a lo suyo hasta [TURNO] y se la devuelve; sin nada de eso, se la devuelve enseguida y
  *   nadie se mueve ([queLeToca], [aQuienPasarla]).
  * - Si quien la tiene se desconecta, las del otro teléfono siguen donde están ([ESPERA_AL_LIDER]); si no vuelve, su teléfono elige el mapa y, a los 15
  *   minutos, cuando el juego lo deja, pide la corona ([tocaPedirla]).
@@ -214,6 +218,14 @@ class EntreTelefonos {
     var liderDeAlla = ""
         private set
     private var vistaConectada = VIEJO
+    /**
+     * Quién decidía allá la última vez, y cuándo se la vio conectada. Si no está, a la media hora se prueba con otra de allá ([probada]) y, si la devuelve
+     * enseguida, sigue siendo ella; hasta cuándo no se vuelve a probar.
+     */
+    private var decidia = ""
+    private var delanteVistaEn = VIEJO
+    private var probada = false
+    private var sinDelanteHasta = 0L
     private var ultimoPase = VIEJO
     private var ultimoPedidoDeCorona = VIEJO
     /** Lo que les falta a las de aquí, cómo se dice («farmea la Carta X») y desde cuándo no les falta nada. */
@@ -231,6 +243,8 @@ class EntreTelefonos {
     private var pasadaSinNada = false
     /** Desde cuándo toca pasarla y no se pudo (0 = no toca). */
     private var porPasarlaDesde = 0L
+    /** La cuenta que va delante en el otro teléfono, si los pilotos van sincronizados ([sincronizar]); null, por turnos. */
+    private var sincronizadaCon: String? = null
     /** Este personaje creó el grupo en esta sesión: pone sus reglas aunque lo lleve el otro teléfono. */
     var creadoAqui = false
         private set
@@ -257,11 +271,13 @@ class EntreTelefonos {
             entrandoA = 0L
         }
         if (deAlla(c, estado).isNotEmpty()) noEsLaContrasena = false
+        if (deAlla(c, estado).any { it.online && it.nombre.trim().equals(delanteDeAlla, true) }) delanteVistaEn = ahora
         val jefe = estado.lider ?: return
         if (jefe.yo || c.esDeAqui(jefe.nombre)) empiezaElMio(ahora) else {
             // La vio por primera vez ya desconectada: la espera empieza ahora.
             if (jefe.online || !jefe.nombre.equals(liderDeAlla, true)) vistaConectada = ahora
             liderDeAlla = jefe.nombre
+            if (!probada || turnoDeAllaDesde != 0L && ahora - turnoDeAllaDesde >= ENSEGUIDA) { probada = false; if (jefe.online) decidia = jefe.nombre }
             if (turnoDeAllaDesde == 0L) { turnoDeAllaDesde = ahora; turnoDesde = 0L; porPasarlaDesde = 0L; olvidarLoSuyo() }
         }
     }
@@ -274,12 +290,43 @@ class EntreTelefonos {
         // La devolvió el otro (y no que se quedó aquí porque se desconectó): cuánto la tuvo dice si le faltaba algo.
         if (ahora - vistaConectada < 60_000) {
             duroElDeAlla = ahora - turnoDeAllaDesde; terminoElDeAlla = ahora
-            devueltas = if (pasadaSinNada && duroElDeAlla < ENSEGUIDA) devueltas + 1 else 0
+            if (!probada) devueltas = if (pasadaSinNada && duroElDeAlla < ENSEGUIDA) devueltas + 1 else 0
         }
-        turnoDeAllaDesde = 0L
+        turnoDeAllaDesde = 0L; probada = false
     }
 
     private fun olvidarLoSuyo() { loSuyo = LoSuyo.SIN_SABER; queHace = ""; sinNadaDesde = 0L }
+
+    /**
+     * Los pilotos de los dos teléfonos van sincronizados por el wifi con el de [quien], la que va delante en el otro (null = no: por turnos). Lo dice la caza
+     * cada segundo. Al empezar o al terminar no quedan turnos de antes: si se corta, el que lo lleva sigue unos minutos antes de pasarle el suyo al otro.
+     */
+    fun sincronizar(quien: String?, ahora: Long) {
+        val va = quien?.trim()?.ifEmpty { null }
+        if ((va == null) != (sincronizadaCon == null)) {
+            duroElDeAlla = -1L; terminoElDeAlla = 0L; devueltas = 0; pasadaSinNada = false; porPasarlaDesde = 0L
+            if (turnoDesde != 0L) { turnoDesde = ahora; olvidarLoSuyo() }
+        }
+        sincronizadaCon = va
+    }
+
+    /** Quién elige el mapa en el otro teléfono: la que dijo él por el wifi o la última de allá que lo hizo; vacío si no se sabe. */
+    private val delanteDeAlla: String get() = sincronizadaCon ?: decidia
+
+    /**
+     * La que elige el mapa en el otro teléfono está en el grupo pero fuera del juego (reconectándose, o la juegas en otra parte): con la corona en otra de allá
+     * no decidiría nadie, así que se queda en este. A la media hora se prueba con las otras (puede que allá ahora vaya delante otra), una vez por hora.
+     */
+    private fun nadieDecideAlla(c: ConfigDeGrupo, estado: EstadoDeGrupo?, ahora: Long): Boolean {
+        val d = deAlla(c, estado).firstOrNull { it.nombre.trim().equals(delanteDeAlla, true) } ?: return false
+        return !d.online && (sincronizadaCon != null || ahora - delanteVistaEn < 30 * 60_000L || ahora < sinDelanteHasta)
+    }
+
+    /** Sincronizados y con el otro teléfono dentro del grupo: para el que se une, con quien lo lleva allá conectada (si no, aquí nadie decidiría). */
+    private fun enSincronia(c: ConfigDeGrupo, estado: EstadoDeGrupo?): Boolean {
+        val con = sincronizadaCon ?: return false
+        return deAlla(c, estado).any { it.online && (!c.loLlevaElOtro || it.nombre.trim().equals(con, ignoreCase = true)) }
+    }
 
     /** Lo que les falta a las de aquí, visto por la caza con la corona en este teléfono; [hace], en qué anda («farmea su equipo en Payon»). */
     fun alSaberLoSuyo(que: LoSuyo, hace: String, ahora: Long) {
@@ -293,6 +340,7 @@ class EntreTelefonos {
         vistos.clear(); rechazos.clear(); demasiadasHasta = 0L; noEsLaContrasena = false; ultimaEntrada = VIEJO; entrandoA = 0L; entradasSinRespuesta = 0; destino = 0L; miGrupo = 0L
         solosDesde = 0L; primeraVez = ahora; creadoAqui = false
         turnoDesde = 0L; turnoDeAllaDesde = 0L; duroElDeAlla = -1L; terminoElDeAlla = 0L; devueltas = 0; pasadaSinNada = false; porPasarlaDesde = 0L
+        decidia = ""; delanteVistaEn = VIEJO; probada = false; sinDelanteHasta = 0L
         olvidarLoSuyo()
     }
 
@@ -500,6 +548,8 @@ class EntreTelefonos {
         val aqui = estado.lider?.let { it.yo || c.esDeAqui(it.nombre) } ?: true
         // Sin nadie del otro teléfono, o con su líder fuera del juego, todo se decide aquí.
         if (!aqui || deAlla(c, estado).none { it.online }) return QueLeToca.TODO
+        if (enSincronia(c, estado)) return if (c.loLlevaElOtro) QueLeToca.DEVOLVER else QueLeToca.TODO
+        if (nadieDecideAlla(c, estado, ahora)) return QueLeToca.TODO
         if (c.loLlevaElOtro && !esperanLosDos) return QueLeToca.LO_SUYO
         // Al otro se le acabó el turno con algo a medias: si aquí no falta nada, le vuelve a tocar sin pasar por el mapa de siempre.
         val aMedias = duroElDeAlla >= TURNO - MARGEN && loSuyo != LoSuyo.ALGO && turnoDesde != 0L && ahora - turnoDesde < SIN_SABERLO
@@ -517,12 +567,15 @@ class EntreTelefonos {
     }
 
     /**
-     * ¿Se le acabó el turno a este teléfono?
+     * ¿Se le acabó el turno a este teléfono? Sincronizados no hay turnos: el que se une devuelve la corona enseguida y el que lo lleva no la pasa. Tampoco se
+     * acaba si allá no está quien decide ([nadieDecideAlla]).
      * - Con algo suyo: a la hora ([TURNO]).
      * - Sin nada suyo: el que se une, enseguida. El que lo lleva sigue con el mapa de siempre hasta que le toque mirar lo suyo al otro ([leTocaAlOtro]).
      * - Sin saberse (el que va delante aquí no está): el que se une, a los 5 minutos; el que lo lleva, a los 10.
      */
-    private fun seAcabo(c: ConfigDeGrupo, ahora: Long): Boolean {
+    private fun seAcabo(c: ConfigDeGrupo, estado: EstadoDeGrupo, ahora: Long): Boolean {
+        if (enSincronia(c, estado)) return c.loLlevaElOtro
+        if (nadieDecideAlla(c, estado, ahora)) return false
         val lleva = ahora - turnoDesde
         val soloLoSuyo = c.loLlevaElOtro && !esperanLosDos
         return when (loSuyo) {
@@ -543,16 +596,29 @@ class EntreTelefonos {
     }
 
     /**
-     * La corona está en este personaje y al otro teléfono le toca: a quién pasársela ahora. A la última de allá que la tuvo, que va delante allí; si no
-     * está, al minuto, a la primera conectada (allí se la dan a la suya). A nadie que esté en su plaza o en la Torre sin Fin.
+     * La corona está en este personaje y al otro teléfono le toca: a quién pasársela ahora. A la que va delante allí (la que dijo su teléfono o la última que
+     * la tuvo); si no está, al minuto, a la primera conectada (allí se la dan a la suya). A nadie que esté en su plaza o en la Torre sin Fin.
      */
     fun aQuienPasarla(c: ConfigDeGrupo, estado: EstadoDeGrupo, ahora: Long): MiembroDeGrupo? {
-        if (!estado.soyLider || turnoDesde == 0L || ahora - ultimoPase < 30_000 || !seAcabo(c, ahora)) { if (ahora - ultimoPase >= 30_000) porPasarlaDesde = 0L; return null }
+        if (!estado.soyLider || turnoDesde == 0L || ahora - ultimoPase < 30_000 || !seAcabo(c, estado, ahora)) { if (ahora - ultimoPase >= 30_000) porPasarlaDesde = 0L; return null }
         if (porPasarlaDesde == 0L) porPasarlaDesde = ahora
         val alla = deAlla(c, estado).filter { it.online && it.cuenta > 0 && !CoordinadorDeGrupo.esSoloSuyo(it.mapa) }
-        val a = alla.firstOrNull { it.nombre.equals(liderDeAlla, true) }
-            ?: alla.firstOrNull()?.takeIf { liderDeAlla.isBlank() || ahora - porPasarlaDesde >= 60_000 } ?: return null
+        val delante = delanteDeAlla
+        val a = alla.firstOrNull { it.nombre.trim().equals(delante, true) }
+            ?: alla.firstOrNull()?.takeIf { delante.isBlank() || ahora - porPasarlaDesde >= 60_000 }?.also { probada = delante.isNotBlank(); sinDelanteHasta = ahora + TURNO } ?: return null
         ultimoPase = ahora; pasadaSinNada = loSuyo == LoSuyo.NADA; porPasarlaDesde = 0L
+        return a
+    }
+
+    /**
+     * La corona está en este personaje, que no va delante aquí, y el que va delante está fuera del juego: aquí nadie decide. Al minuto, a quién del otro
+     * teléfono dársela (a la que decide allá; si no se sabe quién es, a la primera conectada).
+     */
+    fun aQuienDevolverla(c: ConfigDeGrupo, estado: EstadoDeGrupo, ahora: Long): MiembroDeGrupo? {
+        if (!estado.soyLider || turnoDesde == 0L || ahora - turnoDesde < 60_000 || ahora - ultimoPase < 30_000) return null
+        val alla = deAlla(c, estado).filter { it.online && it.cuenta > 0 && !CoordinadorDeGrupo.esSoloSuyo(it.mapa) }
+        val a = alla.firstOrNull { it.nombre.trim().equals(delanteDeAlla, true) } ?: alla.firstOrNull()?.takeIf { delanteDeAlla.isBlank() } ?: return null
+        ultimoPase = ahora; pasadaSinNada = false
         return a
     }
 
@@ -574,8 +640,11 @@ class EntreTelefonos {
         val alla = deAlla(c, estado)
         val estan = alla.filter { it.online }
         val jefe = estado.lider
+        val juntos = enSincronia(c, estado)
         if (jefe != null && !jefe.yo && !c.esDeAqui(jefe.nombre)) return when {
-            jefe.online -> Nota("Con ${lista(estan)}, del otro teléfono. " + if (c.loLlevaElOtro) "El mapa lo elige ${jefe.nombre}." else "Ahora es su turno: el mapa lo elige ${jefe.nombre}.")
+            jefe.online && juntos && c.loLlevaElOtro -> Nota("Con ${lista(estan)}, del otro teléfono. Los dos pilotos van sincronizados: ${jefe.nombre} elige el mapa para " +
+                "todos, también para lo que buscan las de aquí.")
+            jefe.online -> Nota("Con ${lista(estan)}, del otro teléfono. " + if (c.loLlevaElOtro || juntos) "El mapa lo elige ${jefe.nombre}." else "Ahora es su turno: el mapa lo elige ${jefe.nombre}.")
             sigueA(c, estado, ahora) != null -> Nota("${jefe.nombre}, que lleva el grupo en el otro teléfono, está fuera del juego: aquí siguen cazando donde están.")
             else -> Nota("${jefe.nombre}, que lleva el grupo en el otro teléfono, está fuera del juego: aquí cazan por su cuenta hasta que vuelva.")
         }
@@ -590,9 +659,12 @@ class EntreTelefonos {
             else -> Nota("Falta el otro teléfono: en él, en Cuentas y grupos, toca «Unirme con un código» y pon el del grupo $nombre.")
         }
         val con = "Con ${lista(estan)}, del otro teléfono. "
+        if (juntos) return Nota(con + if (c.loLlevaElOtro) "Los dos pilotos van sincronizados: le devuelvo la corona a $sincronizadaCon, que lleva el grupo."
+            else "Los dos pilotos van sincronizados: este elige el mapa para todos, también para lo que buscan las del otro.")
         val quedan = ((TURNO - (ahora - turnoDesde)) / 60_000).coerceAtLeast(1)
         return when {
-            c.loLlevaElOtro && esperanLosDos -> Nota(con + "En los dos elegiste que lo lleve el otro teléfono: en uno de los dos elige quién lo lleva.", true)
+            c.loLlevaElOtro && esperanLosDos -> Nota(con + "El otro teléfono le devuelve el grupo a este cada vez. Si en los dos elegiste que lo lleve el otro, cámbialo " +
+                "en uno.", true)
             loSuyo == LoSuyo.ALGO -> Nota(con + (if (c.loLlevaElOtro) "Es el turno de este" else "Ahora es el turno de este") + (if (queHace.isBlank()) "" else ": $queHace") +
                 (if (ahora - turnoDesde < TURNO) " (le quedan $quedan min)." else "."))
             c.loLlevaElOtro && loSuyo == LoSuyo.NADA -> Nota(con + "A las de aquí no les falta nada de misiones, pase, equipo ni cartas: le devuelvo el turno.")
