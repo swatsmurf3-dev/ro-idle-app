@@ -49,6 +49,11 @@ object FarmeoDeEquipo {
     @Volatile var recogidaEn = 0L
     /** Lo último que se midió entero (v1.372): lo que le llegó a cada uno y si el juego salta el turno de quien tiene la recogida apagada. */
     @Volatile var recogidaMedida = ""
+    /**
+     * Lo último que se midió con cada una de las otras formas de quitar la recogida (v1.373: con lo que sueltan los monstruos en los «Objetos
+     * ignorados»), por el nombre de la forma.
+     */
+    @Volatile var recogidaMedidaCon: Map<String, String> = emptyMap()
 
     /**
      * Lo que se lleva de una salida para su informe (v1.226): a qué mapa y desde cuándo, cómo estaba cada uno al salir

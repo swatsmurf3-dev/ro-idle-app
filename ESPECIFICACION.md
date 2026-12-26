@@ -15654,3 +15654,90 @@ asistente cuál es la «recogida desactivada» que sí salta el turno.
 ### Para decidir (Angel)
 
 - **Los 20.000 z**: es para que nadie se quede sin pociones ni munición en una salida larga. Si prefieres que ceda siempre, es una línea.
+
+## La recogida apagada no basta: se prueban las otras formas del Bot, y no se devuelve con el líder fuera (v1.373, 26-dic-2026)
+
+Angel (26-dic, con la v1.372 puesta y su informe): «A pesar de estar apagado recogen los ítems creo que no funcionó, solamente para probar trata de que también ignoren los ítems»,
+«En el mismo bot hay un filtro para que ignore los ítems cada uno», «Me doy cuenta que un soporte salió a refinar y al regresar al mapa no desactivó la recogida y le empezaron a
+llegar items». Y preguntó si tiene que ver que con «Farmear por mi cuenta» todos están en el canal del líder.
+
+### Lo que dice su informe
+
+El mismo grupo (Draus, Monje 85, lo lleva; SandSliner, Bardo 85; GrinSluner, Cazador 95, busca el Arco de Arquero orco; MordeSlime, Sacerdote 94, apoya), con «Bolsa común», en el
+Sótano de la Torre del Reloj (F2):
+
+- «Recogida · lo medido: GrinSluner (recoge): 42 en 3 min · Draus (apagada): 46 en 4 min · MordeSlime (apagada): 29 en 2 min · SandSliner (apagada): 18 en 2 min → el juego no salta
+  el turno de quien la tiene apagada (medido a las 23:33)». Y «[MordeSlime] Botín (5 min): cayeron al suelo 0 objetos a la vista y me llegaron 72». Entre los cuatro, unos 49 objetos
+  por minuto con 39 monstruos por minuto: lo del grupo se seguía repartiendo entre los cuatro. **Apagar «Recoger objetos del suelo» en el Bot no cambia a quién le llega lo de los
+  monstruos**: en eso el asistente del juego se equivocó (avisa que puede).
+- A las 23:36:17, «Detenida: A mano en el juego: la app la soltó»: Angel tomó a Draus a mano. Hasta las 23:40:52 («Vuelve al automático») la app dio la búsqueda por interrumpida
+  (pedía que quien lleva el grupo estuviera cazando con ella) y **les volvió a encender la recogida a todos**; a las 23:40:59 y 23:41:04 se la apagó de nuevo. Eso fue lo que vio al
+  volver el soporte del refino.
+
+### Cómo queda
+
+- **Tres formas de quitarle lo de los monstruos a quien no busca nada ahí** (`RecogidaDirigida.Forma`), de a una y en este orden:
+  1. con la recogida apagada (lo de la v1.372);
+  2. con la recogida apagada y lo que sueltan los monstruos del mapa en sus «Objetos ignorados» (lo que pidió Angel);
+  3. con la recogida encendida y eso mismo en sus «Objetos ignorados» (como lo describe el juego: «Recoger los objetos del suelo dentro del radio, menos los ignorados»).
+- **De cada una se mide qué pasa con lo suyo** (`RecogidaDirigida.Resultado`, guardado en `formas_de_recogida`; lo que dejó la v1.372, `turno_no_salta`, vale como «apagada: les
+  sigue llegando»):
+  - *les sigue llegando igual* (a un tercio o más del ritmo de quien recoge): esa forma no cambia nada, se prueba la que sigue;
+  - *no les llega y a quien recoge le llega más*: lo del grupo le pasa a quien recoge. **Queda así**, y las piezas vuelven a contarse solo entre los que recogen
+    (`PlanDeFarmeo.saltaElTurno = RecogidaDirigida.vaAQuienRecoge()`);
+  - *no les llega y a quien recoge le llega lo mismo*: lo suyo no le llega a nadie. **Se deshace** y se prueba la que sigue.
+- **Cómo se distingue «le pasa» de «se pierde»**: con un punto de partida (`RecogidaDirigida.Partida`), lo que le llegaba a quien recoge mientras a los demás les seguía llegando,
+  por cada 100 monstruos del grupo (por minuto si no hay cuenta de monstruos), y entre cuántos se repartía (`esperado`: 4 en el grupo de Angel). Las formas 2 y 3 solo se prueban con
+  ese punto de partida medido en esta sesión de la app (al menos 30 objetos para quien recoge y un reparto entre 2 o más). Con la forma nueva, si a los demás les llega menos de un
+  décimo: a quien recoge le subió a la mitad o más del camino a lo esperado (×2,5 con 4) → pasa; un quinto o menos (×1,6) → se pierde; entre medio se sigue midiendo y a los 9 min se
+  dice lo que más se le parece (corte en 0,35).
+- **La medida, por rondas enteras** (`RecogidaDirigida.Vigia`): se concluye solo con todos mirados hace menos de 45 s y medidos al menos 3 min (el que volvió de la tienda espera su
+  ventana; al que no se mira hace más de 2 min ya no se lo cuenta); cuando a uno le cambia la recogida, lo de todos se mide de nuevo (`Vigia.deNuevo`); y mientras alguno no está
+  como debe no se concluye (`Caza.vigilarLaRecogida`). Antes concluía con el primero que llegaba a la ventana.
+- **Los «Objetos ignorados»**: al acompañante se le pone lo que sueltan los monstruos del mapa (hasta 300, el tope del juego: `ConfigDeRol.losQueCaben`) y al terminar se le quita
+  (con «Bolsa común» la app ya le dejaba esa lista vacía). A quien lleva el grupo se le agrega a lo que él ya ignoraba, queda anotado qué le puso la app (`filtro_puesto:<nombre>`)
+  y al terminar se le quita eso y nada más, también tras reiniciar la app.
+- **La recogida no se devuelve porque el líder no esté** (`Caza.hayQuienRecoja`): la búsqueda sigue dirigida mientras alguno de los que recogen cace en ese mapa, lleve la app a
+  quien lleva el grupo o esté a mano en el juego, reconectándose o en su plaza. Sin nadie que recoja ahí más de 3 min (no una salida a la tienda o al refino), vuelven a recoger
+  todos: lo de los monstruos no se queda sin dueño.
+- **El registro y el informe**:
+  - «[MordeSlime] Equipo: pongo en sus «Objetos ignorados» lo que sueltan los monstruos de … (N objetos): prueba para que lo que mate le toque a quien recoge (GrinSluner). Al
+    terminar se los quito.»;
+  - «Equipo: comprobado: con la recogida apagada y lo que sueltan los monstruos en sus «Objetos ignorados», a Draus no le llega lo de los monstruos (0 en 3 min) y a GrinSluner, que
+    recoge, le llega más que antes (128 por cada 100 monstruos; antes, 36): lo del grupo le pasa a quien recoge. Queda así.», o «…le llega lo mismo que antes (…): lo que le tocaba a
+    Draus no le llega a nadie. Ahora pruebo con la recogida encendida y …», o «…sigue recibiendo lo de los monstruos (…): así tampoco cambia a quién le toca. Ya probé todas las
+    formas que tiene el Bot y con ninguna cambia a quién le llega: quedan con la recogida apagada.»;
+  - en el informe, «Recogida: recoge GrinSluner · apagada y con lo de los monstruos en sus «Objetos ignorados» a Draus, MordeSlime, SandSliner · midiendo lo que les llega — …»
+    (recién pedido, «cambiando la de …»; el «OJO, …» sale solo si a los 45 s no quedó: antes salía en el momento), «Recogida · lo medido <forma>: … → …» por cada forma medida, con lo
+    que llega por cada 100 monstruos, y «Recogida · probado: con la recogida apagada: les sigue llegando igual · … : lo suyo le llega a quien recoge (se usa) | lo suyo no le llega a
+    nadie (no se usa) | sin probar | no hizo falta»;
+  - la salida: «recoge solo GrinSluner (a los demás se les apaga la recogida; lo medido hasta ahora: el juego les sigue dando su turno de la Bolsa común, y se prueba además con lo que
+    sueltan los monstruos en sus «Objetos ignorados»)».
+
+### El canal (la pregunta de Angel)
+
+Con «Farmear por mi cuenta» cada uno caza su zona, pero en el mapa y el canal del líder: por eso los cuatro siguen en el turno de la Bolsa común (el asistente: el turno salta a quien
+está en otro mapa o canal). No explica que a los de la recogida apagada les siga llegando. Y mandar a uno a otro canal no le pasaría lo suyo a quien recoge: saldría del turno él y
+también lo que él mata.
+
+### Lo que no se sabe todavía
+
+Qué hace el juego con los «Objetos ignorados» cuando el botín va directo a la mochila (en su informe, «cayeron al suelo 0 objetos»): puede que el filtro, como el interruptor, sea
+solo para lo que está en el suelo. El próximo informe lo dice con números en «Recogida · probado». Si ninguna forma cambia nada, la única manera de que la pieza le caiga a quien la
+busca es la que ya usa la app: que mate él (cada uno en su zona) y contar las piezas entre todos.
+
+### Pruebas
+
+- `FormasDeQuitarLaRecogidaV373Test` (núcleo, 14): el orden de las formas y cuál se usa, lo guardado, lo que dice la salida, y la medida con los números del informe: les sigue
+  llegando (el punto de partida), pasa, se pierde, no cambia, entre medio, sin cuenta de monstruos, mientras se cambia de forma, la ronda entera.
+- `FormasDeQuitarLaRecogidaV373Test` (caza, 8): al acompañante se le pone el filtro cuando hay punto de partida y se le quita al terminar; la tercera forma; a quien lleva el grupo
+  se le agrega a lo suyo y se le quita solo eso; con quien lleva el grupo a mano en el juego la recogida sigue apagada mientras cace ahí quien recoge, y vuelve a los 3 min sin nadie;
+  de punta a punta: apagada → filtro → queda, y apagada → filtro (se pierde) → encendida con filtro (no cambia) → apagada; con poco caído se sigue midiendo; lo que guardó la v1.372.
+- `RecogidaYZonasV371Test` (caza, 18) y `RecogidaQueQuedaApagadaV372Test` (núcleo): al día (quien recoge caza ahí; miradas minuto a minuto; el «OJO» a los 45 s).
+- Núcleo 1.920, caza 98, app (pantallas) 171: sin fallas.
+
+### Para decidir (Angel)
+
+- **Si ninguna forma cambia a quién le llega**: la app deja la recogida apagada a los que no buscan nada (no cambia nada, pero es lo que pediste ver) y cuenta las piezas entre
+  todos. Se puede dejar de apagarla del todo, o preguntarle al asistente cuál es la «recogida desactivada» que sí salta el turno (¿la del menú del grupo?, ¿la de la cuenta?).
+- **Mientras se prueba una forma que pierde lo de los demás** (unos 5 min, una sola vez: queda guardado) al grupo le llega menos botín. Si no lo quieres, se quita la prueba.

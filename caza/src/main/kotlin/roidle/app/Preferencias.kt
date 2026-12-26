@@ -157,6 +157,22 @@ object Preferencias {
      */
     fun turnoNoSalta(c: Almacenes): Boolean = p(c).getBoolean("turno_no_salta", false)
     fun guardarTurnoNoSalta(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("turno_no_salta", si).apply() }
+    /**
+     * Lo que ya se midió de cada forma de quitarle la recogida a quien no le toca (v1.373, [roidle.nucleo.RecogidaDirigida.aTexto]). Lo que
+     * guardó la v1.372 («el juego no salta el turno de quien la tiene apagada») vale para la primera: no se mide de cero.
+     */
+    fun formasDeRecogida(c: Almacenes): String = p(c).getString("formas_de_recogida", null) ?: if (turnoNoSalta(c)) "APAGADA=NO_CAMBIA" else ""
+    fun guardarFormasDeRecogida(c: Almacenes, texto: String) { p(c).edit().putString("formas_de_recogida", texto).apply() }
+    /**
+     * Lo que la app le puso en sus «Objetos ignorados» a [personaje] (quien lleva el grupo) en una salida (v1.373): al terminar se le quita
+     * eso y nada más (lo que ignoraba él por su cuenta se queda).
+     */
+    fun filtroPuestoPorLaApp(c: Almacenes, personaje: String): Set<Int> = if (personaje.isBlank()) emptySet() else
+        p(c).getString("filtro_puesto:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.toSet() ?: emptySet()
+    fun guardarFiltroPuestoPorLaApp(c: Almacenes, personaje: String, ids: Set<Int>) {
+        if (personaje.isBlank()) return
+        p(c).edit().apply { if (ids.isEmpty()) remove("filtro_puesto:" + personaje.lowercase()) else putString("filtro_puesto:" + personaje.lowercase(), ids.sorted().joinToString(",")) }.apply()
+    }
     /** La app le apagó la recogida a [personaje] (quien lleva el grupo) en una salida (v1.371): al terminar se la vuelve a encender; si la apagaste tú, no. */
     fun recogidaApagadaPorLaApp(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && p(c).getBoolean("recogida_apagada:" + personaje.lowercase(), false)
     fun guardarRecogidaApagadaPorLaApp(c: Almacenes, personaje: String, si: Boolean) {

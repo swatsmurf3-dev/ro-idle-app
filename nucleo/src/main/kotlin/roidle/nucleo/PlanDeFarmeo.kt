@@ -189,7 +189,12 @@ object PlanDeFarmeo {
             if (recogen.isEmpty()) return ""
             val quienes = (if (recogen.size == 1) "recoge solo " else "recogen solo ") + recogen.joinToString(" y ")
             val porQue = when {
-                !saltaElTurno -> "a los demás se les apaga la recogida; lo medido hasta ahora: el juego les sigue dando su turno de la Bolsa común"
+                // Lo que falta probar o lo que ya se probó de las otras formas de quitarles la recogida (v1.373).
+                !saltaElTurno -> "a los demás se les apaga la recogida; lo medido hasta ahora: el juego les sigue dando su turno de la Bolsa común" + when {
+                    RecogidaDirigida.sabido.isEmpty() -> ""
+                    RecogidaDirigida.porProbar().isNotEmpty() -> ", y se prueba además con lo que sueltan los monstruos en sus «Objetos ignorados»"
+                    else -> ", y con lo que sueltan los monstruos en sus «Objetos ignorados» tampoco le pasa a quien recoge"
+                }
                 recogen.size == 1 -> "Bolsa común: lo que mata cualquiera del grupo va a quien recoge"
                 else -> "Bolsa común: lo que mata cualquiera del grupo va por turnos a quienes recogen"
             }

@@ -313,7 +313,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Autopiloto.alCambiarFijado = { Preferencias.guardarMapaFijadoPrincipal(app) }
         // La recogida dirigida (v1.372): si lo medido dice que el juego no salta el turno de quien la tiene apagada, las piezas se cuentan
         // entre todos. La recogida se apaga igual a quien no busca nada ahí (lo guardado por la v1.371, que la volvía a encender, no se lee).
-        roidle.nucleo.PlanDeFarmeo.saltaElTurno = !Preferencias.turnoNoSalta(app)
+        // Desde la v1.373, lo que ya se midió de cada forma de quitársela (apagada, con lo de los monstruos ignorado): se sigue desde ahí.
+        roidle.nucleo.RecogidaDirigida.sabido = roidle.nucleo.RecogidaDirigida.deTexto(Preferencias.formasDeRecogida(app))
+        roidle.nucleo.PlanDeFarmeo.saltaElTurno = roidle.nucleo.RecogidaDirigida.vaAQuienRecoge()
         fijadoMiradoDe = ""
         Registro.activo = true
         Registro.nuevaSesion()
@@ -2515,6 +2517,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * que mata cualquiera les toca a ellos: a los demás se les apaga mientras dura, y [vigiaDeLaRecogida] mide lo que le llega a cada uno. Lo
      * medido no la vuelve a encender (v1.372), y la config de su papel tampoco ([Autopiloto.calcularAcompanante] la deja como esté: hasta la
      * v1.371 la encendía en cada guardado y, a la tercera vez que esta la apagaba, quedaba encendida).
+     *
+     * Con la v1.372 se midió en el grupo de Angel que apagarla no cambia a quién le llega. Desde la v1.373 se prueban las otras formas que
+     * tiene el Bot ([roidle.nucleo.RecogidaDirigida.Forma]: con lo que sueltan los monstruos en sus «Objetos ignorados», apagada o encendida),
+     * y la búsqueda sigue aunque quien lleva el grupo no esté, mientras cace ahí alguno de los que recogen ([hayQuienRecoja]).
      */
     private fun recogidaAcompanante(c: Companero) {
         val a = c.a
@@ -2540,12 +2546,14 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Quién recoge (v1.371): en la búsqueda de piezas de su grupo (el de la cuenta del lugar 0, el que lleva otra de tus cuentas o el suyo
         // si lo lleva ella), con la regla de ese grupo.
         val enEquipo = roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO
-        val (deEquipo, enLaSalida, suComun) = when {
-            suya != null -> Triple(suya.objetivo?.takeIf { it.tipo == enEquipo && a.mapa == it.mapa.mapa }?.recogen, conSuGrupo, comun)
+        // Con los suyos (v1.373): en el mapa de la búsqueda con su grupo, esté o no quien lo lleva. Hasta la v1.372 hacía falta que quien lleva
+        // el grupo estuviera cazando: con él a mano en el juego, reconectándose o en su plaza se les volvía a encender la recogida a todos.
+        val (deEquipo, conLosSuyos, suComun) = when {
+            suya != null -> Triple(suya.objetivo?.takeIf { it.tipo == enEquipo && a.mapa == it.mapa.mapa }?.recogen, conSuLider(c), comun)
             a.lideraGrupo -> Triple(c.objetivo?.takeIf { it.tipo == enEquipo && a.mapa == it.mapa.mapa }?.recogen, true,
                 a.numeroDeGrupo?.let { Preferencias.reparto(this).grupo(it).botinComun } ?: true)
             a.independiente -> Triple(null, false, comun)
-            else -> Triple(FarmeoDeEquipo.salida?.takeIf { FarmeoDeEquipo.enElMapa && a.mapa == it.mapa && Preferencias.farmearEquipo(this) }?.recogen, conSuGrupo, comun)
+            else -> Triple(FarmeoDeEquipo.salida?.takeIf { FarmeoDeEquipo.enElMapa && a.mapa == it.mapa && Preferencias.farmearEquipo(this) }?.recogen, conElGrupo(c), comun)
         }
         // Lo mismo con lo que su grupo junta para una misión (v1.371; la búsqueda de piezas va primero): recogen solo los que lo juntan.
         val junta = (if (deEquipo != null) null else when {
@@ -2555,24 +2563,36 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             else -> juntaDeAhora()
         })?.takeIf { a.mapa == it.mapa }
         val recogen = deEquipo ?: junta?.recogen
-        val dirigida = enLaSalida && !recogen.isNullOrEmpty() && suComun
-        val enciende = roidle.nucleo.RecogidaDirigida.enciende(a.quien(), recogen, dirigida, suComun)
+        val por = if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO
+        val dirigida = conLosSuyos && !recogen.isNullOrEmpty() && suComun && hayQuienRecoja(recogen, a.mapa, ahora)
+        val leToca = roidle.nucleo.RecogidaDirigida.enciende(a.quien(), recogen, dirigida, suComun)
+        // Cómo se le quita lo de los monstruos a quien no le toca (v1.373): la forma que se usa o se prueba ahora. Null = recoge como siempre.
+        val forma = if (leToca) null else roidle.nucleo.RecogidaDirigida.forma(partidaDeLaRecogida?.first == a.mapa)
+        val enciende = forma?.apaga != true
+        val delMapa = roidle.nucleo.ConfigDeRol.botinDelMapa(a.mapa, Registro.datos)
         val ligada = roidle.nucleo.EditarConfig.recogerDe(cfg).first
-        vigilarLaRecogida(a.quien(), dirigida, !ligada, enciende, c.a.botin, a.mapa, ahora, if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO)
+        val conFiltro = delMapa.isNotEmpty() && roidle.nucleo.ConfigDeRol.ignoradosDe(cfg) == roidle.nucleo.ConfigDeRol.losQueCaben(delMapa)
+        vigilarLaRecogida(a.quien(), dirigida, !ligada, leToca, c.a.botin, a.mapa, ahora, por, conFiltro, forma, a.abatesSesion?.toLong())
         // Lo que se anota, solo si se manda (v1.372: antes se anotaba cada 15 s aunque ya se hubiera dejado de insistir).
         val notas = ArrayList<String>()
+        val quienes = recogen.orEmpty().joinToString(" y ")
         roidle.nucleo.ConfigDeRol.recogida(cfg, enciende)?.let {
             nueva = it
-            notas.add("[${a.quien()}] " + (if (enciende) "Vuelvo a encender su recogida."
+            notas.add("[${a.quien()}] " + (if (enciende && forma != null) "$por: vuelvo a encender su recogida: ahora pruebo con ella encendida y lo que sueltan los monstruos en sus «Objetos ignorados»."
+                else if (enciende) "Vuelvo a encender su recogida."
                 else if (junta != null) "Misión: apago su recogida mientras el grupo junta ${objetoDe(junta)} para «${junta.mision}»: con la Bolsa común, " +
-                    "lo que mate le toca a quien lo junta (${recogen.orEmpty().joinToString(" y ")})."
-                else "Equipo: apago su recogida mientras dura la búsqueda: con la Bolsa común, lo que mate le toca a quien recoge (${recogen.orEmpty().joinToString(" y ")})."))
+                    "lo que mate le toca a quien lo junta ($quienes)."
+                else "Equipo: apago su recogida mientras dura la búsqueda: con la Bolsa común, lo que mate le toca a quien recoge ($quienes)."))
         }
-        // Cazando su propia zona («Farmar por conta própria», v1.351), también lo suyo: quien lleva el grupo no está ahí.
-        val ids = roidle.nucleo.ConfigDeRol.botinQueDeja(cfg, comun, conSuGrupo && !(suya == null && a.independiente), a.mapa, Registro.datos)
+        // Lo que ignora al recoger. En la búsqueda con la Bolsa común (v1.373), si la forma de ahora lo pide, lo que sueltan los monstruos del
+        // mapa. Cazando su propia zona («Farmar por conta própria», v1.351), también lo suyo: quien lleva el grupo no está ahí.
+        val ids = if (forma?.ignora == true) delMapa
+            else roidle.nucleo.ConfigDeRol.botinQueDeja(cfg, comun, conSuGrupo && !(suya == null && a.independiente), a.mapa, Registro.datos)
         roidle.nucleo.ConfigDeRol.ignorarAlRecoger(nueva ?: cfg, ids)?.let {
             nueva = it
-            notas.add("[${a.quien()}] " + (if (comun) "Con bolsa común: no ignora ningún objeto al recoger."
+            notas.add("[${a.quien()}] " + (if (forma?.ignora == true) "$por: pongo en sus «Objetos ignorados» lo que sueltan los monstruos de ${a.mapa} (${ids.size} objetos): " +
+                    "prueba para que lo que mate le toque a quien recoge ($quienes). Al terminar se los quito."
+                else if (comun) "Con bolsa común: no ignora ningún objeto al recoger."
                 else if (ids.isEmpty()) "Caza aparte de quien lleva el grupo: no ignora nada al recoger (nadie más lo recogería)."
                 else "Sin bolsa común: ignora al recoger lo que sueltan los monstruos de ${a.mapa} (${ids.size} objetos), para que lo recoja $recoge (prueba)."))
         }
@@ -2591,13 +2611,44 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         }
     }
 
+    /** Sin nadie que recoja en el mapa más que esto (v1.373), vuelven a recoger todos; menos (un mandado: la tienda, el refino), no se toca nada. */
+    private val SIN_QUIEN_RECOJA_MS = 3 * 60_000L
+    /** Por mapa, la última vez que uno de los que recogen cazaba ahí. */
+    private val seRecogeEn = HashMap<String, Long>()
+
+    /**
+     * Si alguno de [recogen] caza ahora en [mapa], o salió hace poco (v1.373). Mientras lo haya, a los demás no se les devuelve la recogida
+     * aunque quien lleva el grupo no esté (Angel, 26-dic: «un soporte salió a refinar y al regresar al mapa no desactivó la recogida y le
+     * empezaron a llegar items»: llevaba a Draus a mano en el juego, y con él fuera la app daba la búsqueda por interrumpida). Sin nadie que
+     * recoja, lo de los monstruos no se queda sin dueño: a los [SIN_QUIEN_RECOJA_MS] vuelven a recoger todos.
+     */
+    private fun hayQuienRecoja(recogen: Set<String>, mapa: String, ahora: Long): Boolean {
+        val aqui = companeros.any { o -> o.a.paso == Paso.CAZANDO && !o.sesion.muerto && o.a.mapa == mapa && roidle.nucleo.PlanDeFarmeo.recoge(o.a.quien(), recogen) } ||
+            (sesion?.let { it.paso == Paso.CAZANDO && !it.muerto } == true && Registro.mapaActual == mapa && roidle.nucleo.PlanDeFarmeo.recoge(Autopiloto.nombrePrincipal(), recogen))
+        if (aqui) seRecogeEn[mapa] = ahora
+        return aqui || ahora - (seRecogeEn[mapa] ?: 0L) < SIN_QUIEN_RECOJA_MS
+    }
+
     /** Mide lo que le llega a cada uno en una salida donde no recogen todos (v1.372; en la v1.371, solo a los de la recogida apagada). */
     private val vigiaDeLaRecogida = roidle.nucleo.RecogidaDirigida.Vigia()
-    /** Lo último que se concluyó de esas medidas y ya se anotó (v1.372): se anota otra vez solo si cambia. */
-    private var veredictoDeLaRecogida: roidle.nucleo.RecogidaDirigida.Veredicto? = null
-    /** Cómo está cada uno en la salida de ahora, para el informe (v1.372): si su recogida está apagada, si le toca recoger y cuándo se miró. */
-    private class EstadoDeRecogida(val quien: String, val apagada: Boolean, val recoge: Boolean, val en: Long)
+    /** Lo último que se concluyó de esas medidas y ya se anotó (v1.372; desde la v1.373, de qué forma): se anota otra vez solo si cambia. */
+    private var veredictoDeLaRecogida: Pair<roidle.nucleo.RecogidaDirigida.Forma, roidle.nucleo.RecogidaDirigida.Veredicto>? = null
+    /**
+     * El punto de partida (v1.373), con su mapa: lo que le llega a quien recoge mientras a los demás les sigue llegando. Con él se prueban
+     * las otras formas de quitarles la recogida y se ve si lo suyo le pasa a quien recoge o se pierde. Se mide en cada arranque de la app.
+     */
+    private var partidaDeLaRecogida: Pair<String, roidle.nucleo.RecogidaDirigida.Partida>? = null
+    /**
+     * Cómo está cada uno en la salida de ahora, para el informe (v1.372): si su recogida está apagada, si le toca recoger y cuándo se miró.
+     * Desde la v1.373, también si tiene lo de los monstruos ignorado, cómo debe quedar ([forma]; null = recoge) y desde cuándo no está así.
+     */
+    private class EstadoDeRecogida(val quien: String, val apagada: Boolean, val recoge: Boolean, val en: Long, val ignora: Boolean,
+                                   val forma: roidle.nucleo.RecogidaDirigida.Forma?, val malDesde: Long) {
+        val comoDebe: Boolean get() = malDesde == 0L
+    }
     private val estadoDeLaRecogida = java.util.concurrent.ConcurrentHashMap<String, EstadoDeRecogida>()
+    /** Lo que tarda en quedar un cambio de la recogida (se manda cada 15 s): más que esto sin quedar como debe, se avisa en el informe. */
+    private val CAMBIO_DE_RECOGIDA_MS = 45_000L
 
     /**
      * La medida en vivo de la recogida dirigida (v1.372): el asistente del juego avisa que puede equivocarse. [quien] está en una salida (o
@@ -2606,37 +2657,76 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * ([roidle.nucleo.RecogidaDirigida.Vigia.concluir]). Lo que se concluye va al registro, queda guardado y cambia entre cuántos se cuentan las
      * piezas ([roidle.nucleo.PlanDeFarmeo.saltaElTurno]); la recogida de nadie se vuelve a encender por esto (en la v1.371, con 10 objetos
      * recibidos todos volvían a recoger y no se probaba más: Angel, 26-dic, «no desactivan la opción de recoger ítems a quien no le corresponde»).
+     *
+     * Desde la v1.373 (Angel, 26-dic: «a pesar de estar apagado recogen los ítems… trata de que también ignoren los ítems»): [ignora] si
+     * tiene lo de los monstruos en sus «Objetos ignorados», [forma] cómo debe quedar (null = recoge) y los [monstruos] que lleva contados.
+     * Se concluye solo con todos como deben estar, y lo concluido decide la forma que sigue ([loConcluidoDeLaRecogida]).
      */
     private fun vigilarLaRecogida(quien: String, dirigida: Boolean, apagada: Boolean, recoge: Boolean, botin: roidle.nucleo.Botin, mapa: String, ahora: Long,
-                                  por: String = FarmeoDeEquipo.EQUIPO) {
+                                  por: String, ignora: Boolean, forma: roidle.nucleo.RecogidaDirigida.Forma?, monstruos: Long?) {
+        val k = quien.lowercase()
         if (!dirigida) {
             vigiaDeLaRecogida.dejar(quien)
-            if (estadoDeLaRecogida.remove(quien.lowercase()) != null) anotarLaRecogida(ahora)
+            if (estadoDeLaRecogida.remove(k) != null) anotarLaRecogida(ahora)
             return
         }
-        estadoDeLaRecogida[quien.lowercase()] = EstadoDeRecogida(quien, apagada, recoge, ahora)
-        vigiaDeLaRecogida.mirar(quien, mapa, apagada, botin.de(roidle.nucleo.ConfigDeRol.botinDelMapa(mapa, Registro.datos)), ahora)
-        val c = vigiaDeLaRecogida.concluir()
-        if (c != null) {
-            val salta = c.veredicto == roidle.nucleo.RecogidaDirigida.Veredicto.SALTA
-            FarmeoDeEquipo.recogidaMedida = roidle.nucleo.RecogidaDirigida.textoDe(vigiaDeLaRecogida.medidas()) + " → " +
-                (if (salta) "el juego salta el turno de quien la tiene apagada" else "el juego no salta el turno de quien la tiene apagada") +
-                " (medido a las ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ahora))})"
-            // Se mide de nuevo desde aquí: lo de después no se mezcla con lo ya concluido.
-            vigiaDeLaRecogida.olvidar()
-            if (c.veredicto != veredictoDeLaRecogida) {
-                veredictoDeLaRecogida = c.veredicto
-                Registro.anotar("$por: ${c.texto()}")
-            }
-            if (salta != roidle.nucleo.PlanDeFarmeo.saltaElTurno) {
-                roidle.nucleo.PlanDeFarmeo.saltaElTurno = salta
-                Preferencias.guardarTurnoNoSalta(this, !salta)
-                // Las piezas se cuentan de otra manera: la salida se elige otra vez.
-                farmeoEvaluadoEn = 0L
-                reelegirLoSuyo()
-            }
-        }
+        val comoDebe = roidle.nucleo.RecogidaDirigida.Forma.de(apagada, ignora) == forma
+        val previo = estadoDeLaRecogida[k]
+        // A uno le cambió la recogida: lo que les llega a todos se mide desde ahora, que no mezcle cómo estaban con cómo quedaron.
+        if (previo != null && (previo.apagada != apagada || previo.ignora != ignora)) vigiaDeLaRecogida.deNuevo(ahora)
+        estadoDeLaRecogida[k] = EstadoDeRecogida(quien, apagada, recoge, ahora, ignora, forma, if (comoDebe) 0L else previo?.malDesde?.takeIf { it > 0L } ?: ahora)
+        vigiaDeLaRecogida.mirar(quien, mapa, apagada, botin.de(roidle.nucleo.ConfigDeRol.botinDelMapa(mapa, Registro.datos)), ahora, ignora, monstruos)
+        // Mientras a alguno se le está cambiando la recogida, lo medido mezcla una forma con otra: no se concluye.
+        if (estadoDeLaRecogida.values.all { it.comoDebe })
+            vigiaDeLaRecogida.concluir(partidaDeLaRecogida?.takeIf { it.first == mapa }?.second)?.let { loConcluidoDeLaRecogida(it, mapa, ahora, por) }
         anotarLaRecogida(ahora)
+    }
+
+    /**
+     * Lo que sigue a una medida entera (v1.373). Queda guardado lo que da esa forma ([roidle.nucleo.RecogidaDirigida.sabido]); si a los que
+     * no recogen les sigue llegando, lo que le llega a quien recoge es el punto de partida para probar la forma siguiente; y si con una no
+     * les llega, se sabe por ese punto de partida si lo suyo le pasa a quien recoge (se queda) o no le llega a nadie (se deshace). Las
+     * piezas se cuentan solo entre los que recogen cuando una forma pasa ([roidle.nucleo.PlanDeFarmeo.saltaElTurno]).
+     */
+    private fun loConcluidoDeLaRecogida(c: roidle.nucleo.RecogidaDirigida.Conclusion, mapa: String, ahora: Long, por: String) {
+        val rd = roidle.nucleo.RecogidaDirigida
+        val antes = rd.forma(partidaDeLaRecogida?.first == mapa)
+        var faltaPartida = false
+        if (c.veredicto == roidle.nucleo.RecogidaDirigida.Veredicto.NO_SALTA && c.esperado >= rd.ESPERADO_MIN) {
+            if (c.recoge.objetos >= rd.UMBRAL_DE_PARTIDA) partidaDeLaRecogida = mapa to roidle.nucleo.RecogidaDirigida.Partida(c.recoge.porCien, c.recoge.ritmo, c.esperado)
+            // A quien recoge todavía le llegó poco para comparar después: se sigue midiendo sobre lo mismo.
+            else faltaPartida = partidaDeLaRecogida?.first != mapa && rd.porProbar().any { it != c.forma }
+        }
+        val sabido = rd.sabido + (c.forma to c.resultado)
+        if (sabido != rd.sabido) { rd.sabido = sabido; Preferencias.guardarFormasDeRecogida(this, rd.aTexto(sabido)) }
+        val sigue = rd.forma(partidaDeLaRecogida?.first == mapa)
+        val medido = rd.textoDe(vigiaDeLaRecogida.medidas()) + " → " + when (c.veredicto) {
+            roidle.nucleo.RecogidaDirigida.Veredicto.NO_SALTA -> if (c.forma == roidle.nucleo.RecogidaDirigida.Forma.APAGADA) "el juego no salta el turno de quien la tiene apagada" else "les sigue llegando igual"
+            roidle.nucleo.RecogidaDirigida.Veredicto.SALTA -> if (c.forma == roidle.nucleo.RecogidaDirigida.Forma.APAGADA) "el juego salta el turno de quien la tiene apagada" else "no les llega lo de los monstruos"
+            roidle.nucleo.RecogidaDirigida.Veredicto.PASA -> "no les llega lo de los monstruos y a quien recoge le llega más (${c.comparado()}): lo suyo le pasa a quien recoge"
+            roidle.nucleo.RecogidaDirigida.Veredicto.SE_PIERDE -> "no les llega lo de los monstruos, pero a quien recoge tampoco le llega más (${c.comparado()}): lo suyo no le llega a nadie"
+        } + " (medido a las ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ahora))})"
+        if (c.forma == roidle.nucleo.RecogidaDirigida.Forma.APAGADA) FarmeoDeEquipo.recogidaMedida = medido else FarmeoDeEquipo.recogidaMedidaCon = FarmeoDeEquipo.recogidaMedidaCon + (c.forma.nombre to medido)
+        // Se mide de nuevo desde aquí: lo de después no se mezcla con lo ya concluido.
+        if (!faltaPartida) vigiaDeLaRecogida.olvidar()
+        val dicho = c.forma to c.veredicto
+        if (dicho != veredictoDeLaRecogida || sigue != antes) {
+            veredictoDeLaRecogida = dicho
+            Registro.anotar("$por: ${c.texto()}" + when {
+                sigue == antes -> if (c.resultado == roidle.nucleo.RecogidaDirigida.Resultado.PASA && c.forma != roidle.nucleo.RecogidaDirigida.Forma.APAGADA) " Queda así." else ""
+                sigue == null -> " Vuelven a recoger todos."
+                sigue.ordinal > c.forma.ordinal -> " Ahora pruebo ${sigue.nombre}: en unos minutos se sabe si así lo suyo le llega a quien recoge."
+                c.resultado == roidle.nucleo.RecogidaDirigida.Resultado.SE_PIERDE -> " Lo deshago: quedan ${sigue.nombre}."
+                else -> " Ya probé todas las formas que tiene el Bot y con ninguna cambia a quién le llega: quedan ${sigue.nombre}."
+            })
+        }
+        val salta = rd.vaAQuienRecoge()
+        if (salta != roidle.nucleo.PlanDeFarmeo.saltaElTurno) {
+            roidle.nucleo.PlanDeFarmeo.saltaElTurno = salta
+            // Las piezas se cuentan de otra manera: la salida se elige otra vez.
+            farmeoEvaluadoEn = 0L
+            reelegirLoSuyo()
+        }
     }
 
     /** Para el informe (v1.372): quién recoge ahora, a quién se le apagó, a quién no se le pudo apagar y lo que le llega a cada uno. */
@@ -2645,19 +2735,27 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         estadoDeLaRecogida.values.removeIf { ahora - it.en > 120_000L }
         val estado = estadoDeLaRecogida.values.sortedBy { it.quien.lowercase() }
         FarmeoDeEquipo.recogidaEn = ahora
+        val rd = roidle.nucleo.RecogidaDirigida
         fun nombres(f: (EstadoDeRecogida) -> Boolean) = estado.filter(f).map { it.quien }.takeIf { it.isNotEmpty() }?.joinToString(", ")
-        val midiendo = roidle.nucleo.RecogidaDirigida.textoDe(vigiaDeLaRecogida.medidas())
+        // El que no está como debe: recién cambiado (el guardado tarda), no es un aviso todavía.
+        fun mal(e: EstadoDeRecogida) = !e.comoDebe && ahora - e.malDesde >= CAMBIO_DE_RECOGIDA_MS
+        val midiendo = rd.textoDe(vigiaDeLaRecogida.medidas())
         FarmeoDeEquipo.recogida = if (estado.isEmpty()) "" else listOfNotNull(
-            nombres { !it.apagada && it.recoge }?.let { "recoge${if (", " in it) "n" else ""} $it" },
-            nombres { it.apagada && !it.recoge }?.let { "apagada a $it" },
-            nombres { !it.apagada && !it.recoge }?.let { "OJO, sigue encendida y debía quedar apagada: $it" },
-            nombres { it.apagada && it.recoge }?.let { "OJO, sigue apagada y le toca recoger: $it" },
+            nombres { it.comoDebe && it.forma == null }?.let { "recoge${if (", " in it) "n" else ""} $it" },
+            nombres { it.comoDebe && it.forma == roidle.nucleo.RecogidaDirigida.Forma.APAGADA }?.let { "apagada a $it" },
+            nombres { it.comoDebe && it.forma == roidle.nucleo.RecogidaDirigida.Forma.APAGADA_Y_FILTRO }?.let { "apagada y con lo de los monstruos en sus «Objetos ignorados» a $it" },
+            nombres { it.comoDebe && it.forma == roidle.nucleo.RecogidaDirigida.Forma.FILTRO }?.let { "encendida y con lo de los monstruos en sus «Objetos ignorados» a $it" },
+            nombres { !it.comoDebe && !mal(it) }?.let { "cambiando la de $it" },
+            nombres { mal(it) && !it.apagada && it.forma?.apaga == true }?.let { "OJO, sigue encendida y debía quedar apagada: $it" },
+            nombres { mal(it) && it.apagada && it.forma?.apaga != true }?.let { "OJO, sigue apagada y ${if (estado.any { e -> mal(e) && e.apagada && e.forma == null }) "le toca recoger" else "debía quedar encendida"}: $it" },
+            nombres { mal(it) && it.apagada == (it.forma?.apaga == true) }?.let { "OJO, sus «Objetos ignorados» no quedaron como debían: $it" },
             midiendo.takeIf { it.isNotEmpty() }?.let { "midiendo lo que les llega — $it" },
         ).joinToString(" · ")
     }
 
     private var ultimaRecogidaPrincipal = 0L
-    private var recogidaPrincipalPedida: Boolean? = null
+    /** Lo último que se le pidió a su recogida (encendida o apagada, y sus «Objetos ignorados»): el tope de 3 intentos es por pedido. */
+    private var recogidaPrincipalPedida: String? = null
     /** Por qué la app le apagó la recogida a quien lleva el grupo: «Equipo» o «Misión» (para decirlo al devolvérsela). */
     private var recogidaPrincipalPor = FarmeoDeEquipo.EQUIPO
     private var vecesRecogidaPrincipal = 0
@@ -2780,6 +2878,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * mientras dura (lo que mata les toca a ellos) y al terminar se le vuelve a encender; si busca una pieza y la tenía apagada, se le
      * enciende (con la bolsa común no le tocaría nunca). Fuera de eso no se toca: si la apagaste tú, queda apagada. Cada 15 s, y lo mismo
      * hasta 3 veces seguidas.
+     *
+     * Desde la v1.373, de la forma que toque ([roidle.nucleo.RecogidaDirigida.forma]): apagada, apagada y con lo que sueltan los monstruos
+     * del mapa en sus «Objetos ignorados», o encendida con eso ignorado. Lo que la app le pone en los ignorados queda anotado
+     * ([Preferencias.filtroPuestoPorLaApp]) y al terminar le quita eso y nada más. Y solo mientras alguno de los que recogen cace ahí.
      */
     private fun recogidaPrincipal(s: Sesion) {
         val cfg = Registro.config ?: return
@@ -2793,37 +2895,72 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val junta = if (salida != null) null else juntaDeAhora()?.takeIf { Registro.mapaActual == it.mapa }
         val aqui = junta != null || (salida != null && FarmeoDeEquipo.enElMapa && Registro.mapaActual == salida.mapa)
         val recogen = if (salida != null) salida.recogen else junta?.recogen
-        val dirigida = aqui && recogen?.isNotEmpty() == true
-        val enciende = roidle.nucleo.RecogidaDirigida.enciende(nombre, recogen, dirigida, Preferencias.botinComunCache)
+        val por = if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO
+        val mapa = Registro.mapaActual
+        // Con la bolsa común y alguno de los que recogen cazando ahí (v1.373: sin nadie que recoja, lo suyo no se le quita a nadie).
+        val dirigida = aqui && !recogen.isNullOrEmpty() && Preferencias.botinComunCache && hayQuienRecoja(recogen, mapa, ahora)
+        val leToca = roidle.nucleo.RecogidaDirigida.enciende(nombre, recogen, dirigida, Preferencias.botinComunCache)
+        // Cómo se le quita lo de los monstruos (v1.373): la forma que se usa o se prueba ahora. Null = recoge como siempre.
+        val forma = if (leToca) null else roidle.nucleo.RecogidaDirigida.forma(partidaDeLaRecogida?.first == mapa)
         val ligada = roidle.nucleo.EditarConfig.recogerDe(cfg).first
-        vigilarLaRecogida(nombre, dirigida && Preferencias.botinComunCache, !ligada, enciende, Registro.botin, Registro.mapaActual, ahora,
-            if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO)
+        // Sus «Objetos ignorados»: los suyos se quedan como están; lo de los monstruos del mapa lo pone y lo quita la app, y queda anotado cuáles puso.
+        val delMapa = roidle.nucleo.ConfigDeRol.botinDelMapa(mapa, Registro.datos)
+        val ignorados = roidle.nucleo.ConfigDeRol.ignoradosDe(cfg)
+        val puestos = Preferencias.filtroPuestoPorLaApp(this, nombre)
+        val suyos = ignorados - puestos
+        // Lo que la app agrega a lo suyo (lo del mapa que él no ignoraba ya, hasta donde quepa).
+        val agrega = roidle.nucleo.ConfigDeRol.losQueCaben(delMapa, suyos)
+        val conFiltro = delMapa.isNotEmpty() && ignorados.containsAll(agrega) && (agrega.isNotEmpty() || suyos.containsAll(delMapa))
+        vigilarLaRecogida(nombre, dirigida, !ligada, leToca, Registro.botin, mapa, ahora, por, conFiltro, forma, Registro.abatesSesion?.toLong())
         val porLaApp = Preferencias.recogidaApagadaPorLaApp(this, nombre)
-        val quiere = when {
-            !enciende -> false
-            // La apagó la app en una salida: vuelve. O busca una pieza con la bolsa común y la tiene apagada: no le tocaría nunca.
-            porLaApp || (dirigida && Preferencias.botinComunCache) -> true
-            else -> return
+        // La recogida: apagada si la forma lo pide. Encendida si la apagó la app en una salida (vuelve) o si le toca tenerla así en esta: busca
+        // una pieza (con la bolsa común no le tocaría nunca) o se prueba con ella encendida. Fuera de eso no se toca: si la apagaste tú, queda.
+        val quiere: Boolean? = when {
+            forma?.apaga == true -> false
+            porLaApp || dirigida -> true
+            else -> null
         }
-        if (ligada == quiere) {
-            if (quiere && porLaApp) Preferencias.guardarRecogidaApagadaPorLaApp(this, nombre, false)
+        // Lo ignorado: con la forma que lo pide, lo de los monstruos del mapa además de lo suyo; si no, fuera lo que puso la app.
+        val ignorar: Set<Int>? = when {
+            forma?.ignora == true -> suyos + agrega
+            puestos.isNotEmpty() -> suyos
+            else -> null
+        }
+        var nueva: org.json.JSONObject? = null
+        if (quiere != null && quiere != ligada) nueva = roidle.nucleo.ConfigDeRol.recogida(cfg, quiere)
+        val cambiaLoIgnorado = ignorar != null && ignorar != ignorados
+        if (cambiaLoIgnorado) nueva = roidle.nucleo.ConfigDeRol.ignorarAlRecoger(nueva ?: cfg, ignorar!!) ?: nueva
+        if (nueva == null) {
+            // Ya está como se pidió: lo que la app tenía anotado de más se olvida.
+            if (quiere == true && porLaApp) Preferencias.guardarRecogidaApagadaPorLaApp(this, nombre, false)
+            if (forma?.ignora != true && puestos.isNotEmpty()) Preferencias.guardarFiltroPuestoPorLaApp(this, nombre, emptySet())
             vecesRecogidaPrincipal = 0; return
         }
-        if (recogidaPrincipalPedida != quiere) { recogidaPrincipalPedida = quiere; vecesRecogidaPrincipal = 0 }
+        val pedido = "$quiere|${ignorar?.sorted()}"
+        if (recogidaPrincipalPedida != pedido) { recogidaPrincipalPedida = pedido; vecesRecogidaPrincipal = 0 }
         if (vecesRecogidaPrincipal >= 3) return
         vecesRecogidaPrincipal++
-        val nueva = roidle.nucleo.ConfigDeRol.recogida(cfg, quiere) ?: return
-        if (!quiere) Preferencias.guardarRecogidaApagadaPorLaApp(this, nombre, true)
-        if (!quiere) recogidaPrincipalPor = if (junta != null) FarmeoDeEquipo.MISION else FarmeoDeEquipo.EQUIPO
-        Registro.anotar(when {
-            !quiere && junta != null -> "Misión: apago la recogida de $nombre mientras el grupo junta ${objetoDe(junta)} para «${junta.mision}»: con la Bolsa común, " +
-                "lo que mate le toca a quien lo junta (${recogen.orEmpty().joinToString(" y ")}). Al terminar se la vuelvo a encender."
-            !quiere -> "Equipo: apago la recogida de $nombre mientras dura la búsqueda: con la Bolsa común, lo que mate le toca a quien recoge (" +
-                "${recogen.orEmpty().joinToString(" y ")}). Al terminar se la vuelvo a encender."
-            porLaApp -> "$recogidaPrincipalPor: vuelvo a encender la recogida de $nombre."
-            junta != null -> "Misión: enciendo la recogida de $nombre: junta ${objetoDe(junta)} para «${junta.mision}» y, con la Bolsa común, a quien la tiene apagada no le toca nada."
-            else -> "Equipo: enciendo la recogida de $nombre: busca una pieza y, con la Bolsa común, a quien la tiene apagada no le toca nada."
-        })
+        val quienes = recogen.orEmpty().joinToString(" y ")
+        if (quiere != null && quiere != ligada) {
+            if (!quiere) { Preferencias.guardarRecogidaApagadaPorLaApp(this, nombre, true); recogidaPrincipalPor = por }
+            Registro.anotar(when {
+                !quiere && junta != null -> "Misión: apago la recogida de $nombre mientras el grupo junta ${objetoDe(junta)} para «${junta.mision}»: con la Bolsa común, " +
+                    "lo que mate le toca a quien lo junta ($quienes). Al terminar se la vuelvo a encender."
+                !quiere -> "Equipo: apago la recogida de $nombre mientras dura la búsqueda: con la Bolsa común, lo que mate le toca a quien recoge (" +
+                    "$quienes). Al terminar se la vuelvo a encender."
+                forma != null -> "$por: vuelvo a encender la recogida de $nombre: ahora pruebo con ella encendida y lo que sueltan los monstruos en sus «Objetos ignorados»."
+                porLaApp -> "$recogidaPrincipalPor: vuelvo a encender la recogida de $nombre."
+                junta != null -> "Misión: enciendo la recogida de $nombre: junta ${objetoDe(junta)} para «${junta.mision}» y, con la Bolsa común, a quien la tiene apagada no le toca nada."
+                else -> "Equipo: enciendo la recogida de $nombre: busca una pieza y, con la Bolsa común, a quien la tiene apagada no le toca nada."
+            })
+        }
+        if (cambiaLoIgnorado) {
+            if (forma?.ignora == true) {
+                Preferencias.guardarFiltroPuestoPorLaApp(this, nombre, ignorar!! - suyos)
+                Registro.anotar("$por: pongo en los «Objetos ignorados» de $nombre lo que sueltan los monstruos de $mapa (${(ignorar - suyos).size} objetos): " +
+                    "prueba para que lo que mate le toque a quien recoge ($quienes). Al terminar se los quito.")
+            } else Registro.anotar("$por: quito de los «Objetos ignorados» de $nombre lo que le puso la app (${puestos.size} objetos).")
+        }
         s.guardarConfig(nueva)
     }
 
