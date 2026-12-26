@@ -44,9 +44,10 @@ class CartasDeArmaV342Test {
         assertTrue(con.efectos != yo.efectos)
     }
 
-    @Test fun `al Caballero de lanza le conviene la del Esqueleto trabajador, y la build no encajaba ninguna hasta el 71`() {
+    @Test fun `al Caballero de lanza le conviene la del Esqueleto trabajador, y la build sola encaja la Hidra de su ultima fase`() {
         val bolsa = listOf(arma(), suelta(TRABAJADOR), suelta(HIDRA))
-        assertNull(Encaje.siguiente(lanza, 60, bolsa, d, "Knight"), "así era: 0 cartas que pidan todas sus fases")
+        // Sin el motor, la de su última fase, que es la que se queda (hasta la v1.382, ninguna: no la pedían todas sus fases).
+        assertEquals("Carta Hidra en Alabarda [1] +4", Encaje.siguiente(lanza, 60, bolsa, d, "Knight")?.texto)
         val e = assertNotNull(elegir(bolsa))
         assertEquals(1, e.libres)
         assertTrue(e.sirven.any { it.carta == TRABAJADOR && it.sube > 5 }, e.texto(d))
@@ -89,10 +90,9 @@ class CartasDeArmaV342Test {
         assertEquals(emptySet(), CartasDeArma.quiere(e, bolsa))
         // Con las dos, la mejor.
         assertEquals(mapOf(TRABAJADOR to 1), CartasDeArma.reservadas(e, bolsa + suelta(TRABAJADOR)))
-        // Las del arma que nombra la build no se guardan además.
+        // Las que nombra su build se guardan igual (v1.382): no se registran aunque el motor prefiera otra.
         val final = listOf(arma(), suelta(HIDRA), suelta(MINOROUS))
-        assertTrue(Encaje.reservadas(lanza, 75, final).keys.containsAll(listOf(HIDRA, MINOROUS)))
-        assertTrue(Encaje.reservadas(lanza, 75, final, sinArma = true).keys.none { it == HIDRA || it == MINOROUS })
+        assertTrue(Encaje.reservadas(lanza, 75, final, d).keys.containsAll(listOf(HIDRA, MINOROUS)))
     }
 
     @Test fun `al farmear, la del arma vale por cinco del album aunque ya este registrada`() {
@@ -177,9 +177,9 @@ class CartasDeArmaV342Test {
         entrar()
         sesion.cartasDeArma = CartasDeArma.Eleccion(ALABARDA, emptyList(), 1, emptyList(), emptySet())
         vivo(60_000)
-        // Su build no encaja ninguna en el arma a este nivel, pero guarda la Hidra que pide desde el 71.
-        assertEquals(emptyList(), encajadas())
-        assertTrue(4001 in registradas(), registradas().toString())
-        assertEquals(TRABAJADOR in Encaje.reservadas(lanza, 60, sesion.mochila.todo()), TRABAJADOR !in registradas())
+        // La de su build, la Hidra de su última fase (v1.382); de las suyas no registra ninguna.
+        assertEquals(listOf(2), quitadas().distinct(), "se quita la Alabarda para encajarla")
+        assertTrue(lineas().any { "encajo Carta Hidra en Alabarda [1] +4 (la build la pide" in it }, lineas().toString())
+        assertEquals(setOf(4001), registradas())
     }
 }

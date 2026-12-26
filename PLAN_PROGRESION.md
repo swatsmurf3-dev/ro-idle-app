@@ -953,6 +953,9 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Pendiente: contarlas también al elegir mapa, en los tiers y en el equipo medido (decisión 1 de `REVISION_DE_BUILDS.md`).
 
   Detalle en `ESPECIFICACION.md`, sección v1.380.
+- ✓ v1.382 · **La carta que es de su build va a su equipo, no al Álbum** (Angel, 26-dic: «si la carta que llega es de su build que no la registre, que la use en el equipamiento como debe ser»): de las
+  871 cartas que piden las fases de las 54 builds, 215 se registraban aunque la fase las pedía. Ahora ninguna que su build pida desde su nivel se registra; se encaja en la pieza que lleva, también en
+  una de paso (que se cambia después como cualquier otra, con su carta en la mochila), y si todavía no tiene dónde, espera y la app dice por qué. Detalle en `ESPECIFICACION.md`, sección v1.382.
 
 ---
 

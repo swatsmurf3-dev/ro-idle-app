@@ -1,7 +1,7 @@
 package roidle.nucleo
 
 /**
- * La carta del arma, elegida con el motor (v1.342). La app encajaba en el arma solo la carta que nombra la build, y solo si la piden esta fase
+ * La carta del arma, elegida con el motor (v1.342). La app encajaba en el arma solo la carta que nombra la build, y solo si la pedían esa fase
  * y todas las siguientes: el Caballero de lanza lleva la Alabarda [1] del 46 al 99, pero su build pide el Esqueleto Trabajador hasta el 70 y la
  * Hidra desde el 71, así que no encajaba ninguna de las dos y la ranura quedaba vacía. Y una carta ya registrada en el álbum no se volvía a
  * buscar para el arma.
@@ -11,7 +11,7 @@ package roidle.nucleo
  * ya no cambia ([Encaje.definitiva]) y que la guía no va a cambiar por otra. La que le falta entra en el farmeo de cartas y vale por
  * [PESO] del álbum ([PilotoDeCartas.vale]).
  *
- * Con «Solo la build» sigue lo de antes ([Encaje.siguiente]).
+ * En un arma de paso, y con «Solo la build» en cualquiera, va la que pide la build ([Encaje.siguiente], v1.382).
  */
 object CartasDeArma {
     /** Lo mínimo que tiene que subir (en %) para encajarla. */
@@ -108,11 +108,7 @@ object CartasDeArma {
         val arma = vigente(e, mochila) ?: return null
         if (libres(arma, datos) <= 0 || Encaje.definitiva(build, nivel, RanuraDeBuild.ARMA) != arma.itemId) return null
         val carta = enMano(e, mochila).firstOrNull()?.takeIf { !evitar(it.itemId, arma.indice) } ?: return null
-        val cambia = EquipoDeBuild.revisar(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible)?.lineas.orEmpty().any { l ->
-            (l.estado == EquipoDeBuild.Estado.EN_MOCHILA || l.estado == EquipoDeBuild.Estado.PREPARAR || (l.estado == EquipoDeBuild.Estado.COMPRAR && !l.vacia)) &&
-                (l.ponerEn.takeIf { it != 0 } ?: datos.objeto(l.objeto)?.equipo?.donde ?: 0) and 2 != 0
-        }
-        if (cambia) return null
+        if (Encaje.porCambiar(build, nivel, clase, mochila, datos, zeny, reserva, refinoPosible) and 2L != 0L) return null
         val sube = e.sirven.first { it.carta == carta.itemId }.sube
         val texto = "${datos.objeto(carta.itemId)?.nombre ?: "carta ${carta.itemId}"} en ${EquipoDeBuild.nombreConRanuras(datos.objeto(arma.itemId), arma.itemId)}" +
             (if (arma.refino > 0) " +${arma.refino}" else "") + " (+${Math.round(sube)} % de EXP por hora en sus mapas)"

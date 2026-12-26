@@ -120,9 +120,10 @@ object LoQueHaceLaApp {
     const val EXPLICA_EQUIPO = "Completa cada ranura según la fase de su build (cascos, armadura, escudo, capa, calzado y los dos " +
         "accesorios): se pone lo que ya tenga, compra en la plaza de Prontera lo que falte (varias piezas en un viaje, sin tocar la " +
         "reserva) y lo que cae de monstruos queda de objetivo. Compara con el equipo del Eden: si la pieza de la tienda refinada con " +
-        "pasos seguros le gana, la refina y se la pone. Encaja en su pieza las cartas que pide la build. La del " +
-        "arma la elige el motor (salvo con «Solo la build»): la común que más EXP por hora le da en sus mapas, cuando el arma ya no cambia y tiene " +
-        "un encaje libre; una que da mucho menos que la mejor no la encaja, porque encajada no sale. Refina con el NPC Refinado " +
+        "pasos seguros le gana, la refina y se la pone. Encaja las cartas que pide la build en las piezas de la build que lleva, también en las " +
+        "de paso: al cambiarlas por otra mejor quedan en la mochila con su carta, porque encajada no sale. La carta que todavía no tiene dónde ir " +
+        "espera en la mochila. La del arma que ya no va a cambiar la elige el motor (salvo con «Solo la build»): la común que más EXP por hora le " +
+        "da en sus mapas; una que da mucho menos que la mejor no la encaja. Refina con el NPC Refinado " +
         "de Prontera hasta +10 (o hasta el límite que elijas en el detalle de cada pieza) con materiales que ya tengas: arriba de +4 en " +
         "armadura o de +7/+6/+5/+4 en arma puede fallar y bajar un nivel, nunca se rompe. Purifica los minerales brutos con el NPC " +
         "Purificar Mineral. " +
@@ -173,7 +174,9 @@ object LoQueHaceLaApp {
 
     const val EXPLICA_ALBUM = "Cada cuenta registra en su álbum 1 copia de cada carta común que todavía no tenga (sale de la mochila y " +
         "no vuelve; el bono vale para todos los personajes de esa cuenta, para siempre) y reclama los premios de los hitos. Las que pide " +
-        "la build las guarda para encajarlas. Las de MVP y mini jefe nunca las gasta: te avisa y las registras tú."
+        "la build de ese personaje, a su nivel o más adelante, no se registran: son para su equipo. «Comprar y refinar equipo» las encaja en lo " +
+        "que lleva y, si todavía no tiene dónde, esperan en la mochila (la app dice por qué). De esas solo se registra la copia que sobra. Las de " +
+        "MVP y mini jefe nunca las gasta: te avisa y las registras tú."
 
     const val EXPLICA_CODEX = "Cada 20 min, cada personaje abre su Codex y gasta los puntos que ganó en los atributos que sirven a su " +
         "papel: el que pega con armas, Ataque físico y Velocidad de ataque; el de magia, Ataque mágico, Reducción de recarga y SP " +

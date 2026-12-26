@@ -486,6 +486,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         s.encajarCartas = { haceSolo("equipo", Registro.nombrePersonaje) }
         // La del arma la elige el motor (v1.342), salvo con «Solo la build».
         s.armaConMotor = { Autopiloto.fueraDeLaBuild }
+        // La de la build, en un arma de paso (v1.382), no mientras el Director le vaya a cambiar el arma.
+        s.armaPorCambiar = { Autopiloto.armaPorCambiar(Registro.nombrePersonaje) }
         // La Despensa del homúnculo (v1.221): lo que piden las misiones aceptadas se queda en la mochila (guardado ahí, no cuenta).
         s.paraMisiones = { id -> Registro.pedidoPorMisiones(id, Registro.misiones) }
         // La Torre sem Fim (v1.222): la subida gratis de cada día (v1.249; o de cada semana, si el juego la da así) con los 4. El día hecho
@@ -1125,6 +1127,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         s2.datosDelJuego = Registro.datos
         s2.encajarCartas = { haceSolo("equipo", a.nombre) }
         s2.armaConMotor = { Autopiloto.fueraDeLaBuild }
+        s2.armaPorCambiar = { Autopiloto.armaPorCambiar(a.nombre) }
         s2.paraMisiones = { id -> Registro.pedidoPorMisiones(id, a.misiones) }
         s2.torreAutomatica = Preferencias.usarTorre(this)
         a.album = s2.album
@@ -5886,7 +5889,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             val piezas = listOf(roidle.nucleo.DirectorDeEquipo.Compra(plan.objeto, plan.precio, plan.ponerEn, plan.ponerse)) + plan.lote
             if (plan.firma != roidle.nucleo.DirectorDeEquipo.firma(plan.personaje,nivel,clase,build,mapa,mo) ||
                 piezas.any { p -> p.objeto.equipo?.let { roidle.nucleo.DirectorDeEquipo.claseValida(it,clase,nivel) } != true } ||
-                (!plan.deLaBuild && !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild))) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
+                (!plan.deLaBuild && !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild,
+                    fija = { roidle.nucleo.Encaje.fija(build, nivel, it, d) }))) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
             // La clave lleva la ranura del accesorio: dos iguales (dos Cinturones) son dos piezas, no una ya intentada.
             fun claveDe(p: roidle.nucleo.DirectorDeEquipo.Compra) = "${plan.personaje}:${p.objeto.id}" + (if (p.ponerEn == 8 || p.ponerEn == 128) ":${p.ponerEn}" else "")
             val clave = claveDe(piezas.first())

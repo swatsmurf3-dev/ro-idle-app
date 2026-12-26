@@ -192,15 +192,18 @@ class ListaCompletaV224Test {
         // Un Rosario de la mochila no saca al Broche [1] de su lugar: va en el libre.
         val g = guia("assassino-katar", 20, "Thief", listOf(puesta(2607, 8), puesta(2335, 16), suelta(ROSARIO))).filter { it.ranura == RanuraDeBuild.ACCESORIO }
         assertEquals(ROSARIO, g.single { it.estado == EquipoDeBuild.Estado.EN_MOCHILA }.objeto); assertEquals(128, g.single { it.estado == EquipoDeBuild.Estado.EN_MOCHILA }.ponerEn)
-        // Los Guantes de la fase siguiente, en lugar del Broche [1] (DES +2 frente a SP +10). La Carta Tarou no lo cambia: la fase final
-        // deja el Broche [1] y la carta encajada no sale, así que no se encaja ([Encaje.cuantas] = 0) y no cuenta.
+        // Los Guantes de la fase siguiente, en lugar del Broche [1] (DES +2 frente a SP +10).
         val guantes = lista("assassino-katar", 20, "Thief", m)
         assertEquals("rinde más que Clip [1] (puesta)", guantes.single { it.itemId == 2604 }.razon)
         val conGuantes = listOf(puesta(2604, 8), puesta(ROSARIO, 128), puesta(2335, 16), suelta(2607))
-        for (extra in listOf(emptyList(), listOf(suelta(4028))))
-            assertTrue(guia("assassino-katar", 20, "Thief", conGuantes + extra).filter { it.ranura == RanuraDeBuild.ACCESORIO }.all { it.estado == EquipoDeBuild.Estado.PUESTO },
-                "con los Guantes puestos no vuelve al Broche [1] ni compra otro Rosario")
-        assertNull(encaje("assassino-katar", 20, "Thief", listOf(puesta(2607, 8), puesta(ROSARIO, 128), suelta(4028))))
+        assertTrue(guia("assassino-katar", 20, "Thief", conGuantes).filter { it.ranura == RanuraDeBuild.ACCESORIO }.all { it.estado == EquipoDeBuild.Estado.PUESTO },
+            "con los Guantes puestos no vuelve al Broche [1] ni compra otro Rosario")
+        // Con la Carta Tarou que pide su fase, sí (v1.382; antes no se encajaba, porque la fase final deja el Broche [1], y la registraba el álbum):
+        // vuelve al Broche [1] y la carta va en él.
+        val vuelve = guia("assassino-katar", 20, "Thief", conGuantes + suelta(4028)).single { it.estado != EquipoDeBuild.Estado.PUESTO && it.ranura == RanuraDeBuild.ACCESORIO }
+        assertEquals(EquipoDeBuild.Estado.EN_MOCHILA to 2607, vuelve.estado to vuelve.objeto)
+        assertTrue("con la Carta Tarou que tienes para encajarle rinde más" in vuelve.texto, vuelve.texto)
+        assertEquals("Carta Tarou en Clip [1]", encaje("assassino-katar", 20, "Thief", listOf(puesta(2607, 8), puesta(ROSARIO, 128), suelta(4028)))?.texto)
     }
 
     @Test fun `lo de la mochila que sirve a los dos accesorios va al lugar que mas gana`() {

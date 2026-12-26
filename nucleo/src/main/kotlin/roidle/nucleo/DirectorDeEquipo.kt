@@ -249,7 +249,12 @@ object DirectorDeEquipo {
      */
     fun reemplazoSeguro(o: DatosDelJuego.Objeto, mochila: List<EnMochila>, datos: DatosDelJuego, indiceNuevo: Int? = null, cambioDeBuild: Boolean = false,
                         /** Lo que vale cada runa para él (v1.223): con él, otra copia de la puesta se compara con [copiaMejor]. */
-                        perfil: PerfilDeRunas? = null): Boolean {
+                        perfil: PerfilDeRunas? = null,
+                        /**
+                         * Si una pieza puesta ya no se cambia por sus cartas. Quien conoce la build pasa [Encaje.fija] (v1.382): el arma de paso con
+                         * su carta se deja por una mejor. Sin eso, ninguna con cartas se cambia.
+                         */
+                        fija: (EnMochila) -> Boolean = { o -> o.cartas.any { it > 0 } }): Boolean {
         val e = o.equipo ?: return false
         // El equipo del Eden lo dan sus cursos: no se compra (solo se pone el de la mochila).
         if (indiceNuevo == null && esDelEden(o)) return false
@@ -262,7 +267,7 @@ object DirectorDeEquipo {
         if (indiceNuevo != null && nueva == null) return false
         // Una pieza refinada sí se puede reemplazar por otra mejor: la proyección ya descuenta el refino que se pierde y la
         // vieja se guarda (nunca se vende, por refinada). Antes no se reemplazaba nunca: un Branch +4 frenaba un Ciclón que
-        // rinde +22 % EXP/h. Con cartas, no (sus efectos no se modelan); y una copia igual solo si tiene más refino.
+        // rinde +22 % EXP/h. La que se queda por sus cartas, no ([fija]); y una copia igual solo si tiene más refino.
         // El arma del tipo que pide la build puede pasar de dos manos a una (arco → instrumento) o al revés: lo que sale (el
         // arma, o el escudo si la nueva es de dos manos) queda en la mochila. Antes se exigía la misma ranura exacta y el
         // bardo nunca dejaba el arco: sin instrumento no sale ninguna canción.
@@ -273,7 +278,7 @@ object DirectorDeEquipo {
         // figura con 4) y cualquiera de la tienda parecía mejor.
         fun eden(o: EnMochila) = indiceNuevo != null && datos.objeto(o.itemId).let { v -> esDelEden(v) && v?.equipo?.armaTipo == e.armaTipo }
         fun mejor(n: EnMochila, puesta: EnMochila) = if (perfil != null) copiaMejor(n, puesta, datos, perfil) else copiaMejorParaAlguien(n, puesta)
-        if (sale.any { (nueva != null && nueva.itemId == it.itemId && !mejor(nueva, it)) || it.cartas.any { c -> c > 0 } || datos.objeto(it.itemId)?.equipo == null ||
+        if (sale.any { (nueva != null && nueva.itemId == it.itemId && !mejor(nueva, it)) || fija(it) || datos.objeto(it.itemId)?.equipo == null ||
                     (datos.armaEsReferencia(it.itemId) && !cambioDeManos && !eden(it)) || (it.puesto.toInt() != e.donde && !(cambioDeManos && it.puesto and 34L != 0L)) }) return false
         if (e.donde == 32 && puestos.any { it.puesto and 34L == 34L }) return false
         if (!cambioDeManos && e.donde and 2 != 0 && puestos.any { it.puesto and 2L != 0L && it.puesto.toInt() != e.donde }) return false
@@ -363,11 +368,13 @@ object DirectorDeEquipo {
                       /** Las ya intentadas en las últimas 24 h ([claveDeIntento]): se pasa a la siguiente (v1.212). */
                       intentadas: Set<String> = emptySet(),
                       /** Con «Solo la build» (v1.356), las de su build y las del Edén. */
-                      permitida: (DatosDelJuego.Objeto) -> Boolean = { true }): Plan? {
+                      permitida: (DatosDelJuego.Objeto) -> Boolean = { true },
+                      /** Si la puesta ya no se cambia por sus cartas, como en [reemplazoSeguro]. Lo que suma una carta de paso no se compara. */
+                      fija: (EnMochila) -> Boolean = { o -> o.cartas.any { it > 0 } }): Plan? {
         val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L }
         val vieja = puesta?.let { datos.objeto(it.itemId) }
-        // Una puesta que la app no conoce o con cartas no se cambia (sus efectos no se pueden comparar).
-        if (puesta != null && (vieja?.equipo == null || puesta.cartas.any { it > 0 })) return null
+        // Una puesta que la app no conoce o que se queda por sus cartas no se cambia.
+        if (puesta != null && (vieja?.equipo == null || fija(puesta))) return null
         val tipoPuesta = vieja?.equipo?.armaTipo
         val conEscudo = mochila.any { it.equipado && it.puesto and 32L != 0L && it.puesto and 2L == 0L }
         val baseMatk = (yo.matkMin + yo.matkMax) / 2
@@ -388,7 +395,7 @@ object DirectorDeEquipo {
                 val otroTipo = e.armaTipo != tipoPuesta
                 e.grupo == "Weapon" && e.donde and 2 != 0 && permitida(o) && claseValida(e, clase, yo.nivel) &&
                     (!otroTipo || (tipoPuesta !in preferidas && e.armaTipo in preferidas)) &&
-                    (e.donde and 32 == 0 || !conEscudo) && reemplazoSeguro(o, mochila, datos, m.indice, otroTipo) &&
+                    (e.donde and 32 == 0 || !conEscudo) && reemplazoSeguro(o, mochila, datos, m.indice, otroTipo, fija = fija) &&
                     (vieja == null || run {
                         val atk = atk(m, o) - atk(puesta, vieja)
                         val mag = magia(m, o) - magia(puesta, vieja)
@@ -430,7 +437,7 @@ object DirectorDeEquipo {
             val e = o.equipo ?: continue
             if (e.armaTipo !in tipos || !claseValida(e, clase, yo.nivel)) continue
             val propia = mochila.filter { it.itemId == id && !it.equipado && it.cantidad > 0 }.maxByOrNull { it.refino }
-            if (!reemplazoSeguro(o, mochila, datos, propia?.indice, cambioDeBuild = true)) continue
+            if (!reemplazoSeguro(o, mochila, datos, propia?.indice, cambioDeBuild = true, fija = { Encaje.fija(r.build, yo.nivel, it, datos) })) continue
             val porque = "de la build ${r.build.nombre}, fase ${r.fase.nombre}: con ${yo.armaTipo} no salen sus canciones"
             if (propia != null) return Plan(nombre, firma, o, propia.indice, null, 0, 0.0, reserva, null,
                 "${o.nombre} · $porque · la tienes en la mochila", cambioDeBuild = true, deLaBuild = true)
@@ -445,7 +452,7 @@ object DirectorDeEquipo {
     /**
      * La principal del arma de la fase, de la mochila, para quien no se simula (el que apoya y el que pega con magia; v1.224): el Princípios
      * da Magia [2] que cayó farmeando, en lugar del Bastón del Superviviente o el Cetro [1] de la tienda, que la build pone detrás. Solo si lo
-     * puesto es otra arma de la lista de la fase y no tiene cartas: [armaSinPerder] no la elegía (es de otro tipo, y el Bastón trae HP +300
+     * puesto es otra arma de la lista de la fase y no se queda por sus cartas: [armaSinPerder] no la elegía (es de otro tipo, y el Bastón trae HP +300
      * que el libro no tiene). Un arma fuera de la lista (la del Eden) la sigue decidiendo [armaSinPerder]. [EquipoDeBuild.paraFarmear] la
      * pone en la lista de lo que se farmea con estas mismas condiciones.
      */
@@ -453,14 +460,15 @@ object DirectorDeEquipo {
                       datos: DatosDelJuego, reserva: Long, intentadas: Set<String> = emptySet()): Plan? {
         val pieza = r.fase.piezas.firstOrNull { it.ranura == RanuraDeBuild.ARMA } ?: return null
         val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L }
-        if (puesta != null && (puesta.cartas.any { it > 0 } || pieza.todas.indexOf(puesta.itemId) <= 0)) return null
+        fun fija(x: EnMochila) = Encaje.fija(r.build, nivel, x, datos)
+        if (puesta != null && (fija(puesta) || pieza.todas.indexOf(puesta.itemId) <= 0)) return null
         if (claveDeIntento(pieza.item, 0) in intentadas) return null
         val o = datos.objeto(pieza.item) ?: return null
         val e = o.equipo ?: return null
         if (e.nivelMinimo > nivel || !claseValida(e, clase, nivel)) return null
         val propia = mochila.filter { it.itemId == o.id && !it.equipado && it.cantidad > 0 && it.cartas.none { c -> c > 0 } }
             .maxWithOrNull(compareBy({ it.refino }, { Runas.valor(it.runas, true, false) })) ?: return null
-        if (!reemplazoSeguro(o, mochila, datos, propia.indice, cambioDeBuild = true)) return null
+        if (!reemplazoSeguro(o, mochila, datos, propia.indice, cambioDeBuild = true, fija = ::fija)) return null
         val antes = puesta?.let { datos.objeto(it.itemId)?.nombre }
         return Plan(nombre, firma, o, propia.indice, null, 0, 0.0, reserva, null,
             "${o.nombre} · la principal del arma de la build ${r.build.nombre}, fase ${r.fase.nombre} · la tienes en la mochila" +
@@ -684,10 +692,12 @@ object DirectorDeEquipo {
         val deSuBuild = if (soloLaBuild) armasDeSuBuild(build, yo.nivel, clase, mochila, datos) else null
         val sinArma = puestos.none { it.puesto and 2L != 0L }
         fun permitida(o: DatosDelJuego.Objeto) = deSuBuild == null || (o.equipo?.donde ?: 0) and 2 == 0 || o.id in deSuBuild || propia(o) != null && (sinArma || esDelEden(o))
+        // Lo puesto que ya no se cambia por sus cartas (v1.382; [Encaje.fija]): un arma de paso con su carta sí se deja por una mejor.
+        fun fija(o: EnMochila) = Encaje.fija(build, yo.nivel, o, datos)
         val opciones = (datos.objetos + referenciasPropias).filter { o ->
             val e = o.equipo ?: return@filter false
             e.grupo in setOf("Weapon","Armor") && (e.atk > 0 || e.def > 0) && claseValida(e,clase,yo.nivel) && (revision == null || e.donde and 2 != 0) && permitida(o) &&
-                reemplazoSeguro(o,mochila,datos,propia(o)?.indice,deLaBuild(e),perfilRunas.takeIf { pesos != null }) &&
+                reemplazoSeguro(o,mochila,datos,propia(o)?.indice,deLaBuild(e),perfilRunas.takeIf { pesos != null }, ::fija) &&
                 puestos.none { it.itemId == o.id && !copiaMejor(propia(o), it, datos, perfilRunas) } &&
                 (e.donde and 2 == 0 || (!apoyo && yo.armaTipo != "Unknown" &&
                     // Las de su mismo tipo siempre (salvo que el papel de la build fije otro); las del tipo de la build, también.
@@ -709,16 +719,18 @@ object DirectorDeEquipo {
             val ahora = loDeAhora.getOrPut(todas) { ArmaQueCae.enSusMapas(yo, mochila, mochila, datos, hab, spMax, pocion, evitar, zeny) }
             return ArmaQueCae.deMedia(ahora, ArmaQueCae.enSusMapas(l, Proyeccion.conEsaArma(mochila, o, refino), mochila, datos, hab, spMax, pocion, evitar, zeny))
         }
+        val armaPuestaEn = puestos.firstOrNull { it.puesto and 2L != 0L }
         fun enGeneral(p: Plan): Plan? {
             val (l, refino, todas) = conQueSeMide[p] ?: return p
             val m = media(l, p.objeto, refino, todas)
             return when {
                 m == null || m >= ArmaQueCae.ALGO_DE_MEDIA -> p
-                p.indice != null && p.mejora >= ArmaQueCae.MUCHO_AQUI -> p.copy(soloEn = mapa, razon = p.razon + " · solo en este mapa: en los demás de su nivel rinde menos")
+                // Con una carta en la que lleva, no: al salir del mapa no volvería a ella (de la mochila solo se eligen armas sin cartas).
+                p.indice != null && p.mejora >= ArmaQueCae.MUCHO_AQUI && armaPuestaEn?.cartasPuestas.isNullOrEmpty() ->
+                    p.copy(soloEn = mapa, razon = p.razon + " · solo en este mapa: en los demás de su nivel rinde menos")
                 else -> { sinMejora++; null }
             }
         }
-        val armaPuestaEn = puestos.firstOrNull { it.puesto and 2L != 0L }
         val armaPuesta = armaPuestaEn?.let { datos.objeto(it.itemId) }
         // Con las runas de esa copia (ATK mágico fijo y %, INT): v1.185.
         fun magiaDe(o: DatosDelJuego.Objeto?, m: EnMochila?): Double {
@@ -811,7 +823,7 @@ object DirectorDeEquipo {
         // pega después de la DEF y del tamaño, así que una puesta refinada puede «perder» en la suma de ATK y pegar más; sin esto,
         // una vuelta se ponía la del Eden y la siguiente la de antes, para siempre. Va detrás de lo que el cálculo dice que rinde más.
         armaSinPerder(nombre, firma, yo, clase, mochila, datos, if (apoyo || usaMagia) preferidas else emptySet(), reserva, magia = usaMagia || apoyo,
-            intentadas = intentadas, permitida = ::permitida)
+            intentadas = intentadas, permitida = ::permitida, fija = ::fija)
             ?.let { p -> when {
                 apoyo || usaMagia -> p
                 (expDeLaMochila[p.objeto.id] ?: -1.0) >= -0.01 -> p.copy(mejora = 0.1)

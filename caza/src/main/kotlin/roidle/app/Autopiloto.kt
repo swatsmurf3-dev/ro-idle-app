@@ -55,6 +55,15 @@ object Autopiloto {
     @Volatile var refinoPorIgual = false
     @Volatile var mejoraEquipoPct = 5
     @Volatile var planesEquipo: Map<String, roidle.nucleo.DirectorDeEquipo.Informe> = emptyMap()
+    /**
+     * ¿Le van a cambiar el arma a [nombre]? (v1.382) Lo que diga su plan; mientras se calcula (o recién conectado), sí: la carta que se encaja en
+     * un arma no sale ([roidle.nucleo.Sesion.armaPorCambiar]).
+     */
+    fun armaPorCambiar(nombre: String): Boolean {
+        val i = planesEquipo[nombre] ?: return true
+        fun esArma(o: roidle.nucleo.DatosDelJuego.Objeto) = (o.equipo?.donde ?: 0) and 2 != 0
+        return i.armaPorPreparar != null || i.plan?.let { p -> esArma(p.objeto) || p.lote.any { esArma(it.objeto) } } == true
+    }
     /** Por qué la progresión de equipo actuó o no en la última revisión (lo lee la pantalla). */
     @Volatile var estadoProgresion: String = ""
     /** Lo que hizo o lo que frena el refino y la purificación (su propio reloj, cada minuto; lo lee la pantalla). */

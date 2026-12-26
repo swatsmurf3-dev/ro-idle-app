@@ -16114,3 +16114,45 @@ La elección de mapa, los tiers de las builds y el equipo medido se siguen calcu
   toman las pociones; Primeros Auxilios; el SP que cuesta cada habilidad, leído de lo que manda el servidor; la sesión cuando el juego rechaza esa parte de la config; lo que da cada poción;
   la cuenta, cuántas se compran, cuándo vale el viaje y lo que dice el informe.
 - `HabilidadesConSpV380Test` (caza, 6): lo que se le escribe al Bot, la cuenta en su mapa, su viaje a la tienda, quien apoya, y que todo ataque que gasta algo de la mochila siga con el reparto.
+
+## La carta que es de su build va a su equipo, no al Álbum (v1.382, 26-dic-2026)
+
+Angel (26-dic): «modifiques la opción de registrar cartas, si la carta que llega es de su build que no la registre, que la use en el equipamiento como debe ser».
+
+### Qué pasaba
+
+- **La app solo guardaba para el equipo la carta de la pieza definitiva**: la que esta fase de la build y todas las siguientes llevan puesta, y con la misma carta en todas. Las demás cartas que
+  la build pide las trataba como cualquier otra: las registraba en el Álbum de Cartas, y registrada no vuelve. De las 871 cartas que piden las fases de las 54 builds, 215 se iban al Álbum
+  aunque la fase las estaba pidiendo, y solo 473 llegaban a encajarse.
+- Una pieza con cualquier carta no se cambiaba nunca por otra mejor. Por eso la app no encajaba nada en una pieza de paso: la habría dejado puesta para siempre.
+- Apagar «Comprar y refinar equipo» también soltaba esas cartas al Álbum.
+
+### Ahora
+
+- **Ninguna carta que la build del personaje pida, a su nivel o más adelante, se registra sola** (`Encaje.reservadas`), tenga ya la pieza o no, y también con «Comprar y refinar equipo» apagado. Solo
+  se registran la copia que sobra y las que ya ninguna fase de su build pide.
+- **Se encaja en la pieza de la build que lleva, también en una de paso** (`Encaje.EnRanura`), incluida el arma, salvo que el autopiloto le vaya a cambiar el arma (`Autopiloto.armaPorCambiar`). La
+  del arma que ya no cambia la sigue eligiendo el motor.
+- **Una pieza de paso con su carta se cambia como cualquier otra** (`Encaje.fija`), contando lo que vale la carta que lleva. La pieza que se quita queda en la mochila con su carta y no se vende.
+  Las que no se cambian: la que lleva una carta que ninguna build pide ahí (la encajaste tú) y la definitiva con la suya.
+- **Cuándo la carta espera en la mochila**, porque encajada no sale:
+  - todavía no lleva una pieza de su build con un encaje libre (las del Edén no tienen encajes);
+  - la fase de la pieza termina en 3 niveles o menos;
+  - una fase cercana (a 10 niveles, o que empieza antes del 46) la pide para otra pieza que se queda más tiempo, y solo tiene una copia;
+  - la guía le va a cambiar lo que lleva ahí.
+- **La app dice por qué espera**, una vez por carta, en el Registro («Cartas: Carta Matyr es de su build, no la registro en el Álbum de Cartas; espera a que lleve Sandalias [1]»), en la guía de su
+  build y en la línea «Cartas» del informe, que ahora enseña primero la que tiene suelta.
+- Las líneas del Álbum dicen los nombres en español (el servidor los manda en portugués).
+- Al comparar una pieza nueva con la que lleva, el motor resta también los atributos que daban las cartas de la que sale (antes las seguía contando).
+
+### Lo que no cambia
+
+El interruptor «Registrar cartas del álbum», las de MVP y mini jefe (nunca se gastan solas) y el farmeo de cartas del Álbum.
+
+### Pruebas
+
+- `CartasDeLaBuildV382Test` (núcleo, 13): ninguna carta de las 54 builds se registra a ningún nivel de sus fases, y la que sobra sí; dónde va en la pieza de paso, en la definitiva y en el arma; cuál
+  se guarda y qué dice; el camino entero de las 54 builds del nivel 12 al 99, sin quitar y poner la misma pieza ni gastar una carta a 3 niveles del cambio; el arma de paso con carta que el
+  Director cambia por otra mejor; y la sesión: qué le pide al Álbum y la línea de las que esperan.
+- `CartasDeLaBuildV382Test` (caza, 2): cuándo le va a cambiar el arma, según su plan de equipo, y lo que dice el informe.
+- `SoloLaBuildV356Test` (núcleo): el arma con su carta no deja el lugar a la que solo conviene en un mapa, y sí a la que rinde más en todos.

@@ -53,6 +53,10 @@ object Sobrante {
             // Cuántas pide a la vez alguna de sus fases (dos accesorios iguales): con menos copias que eso, la que falta es esta.
             val pide = if (e.donde == 136) build.equipoCompleto.maxOfOrNull { f -> f.piezas.count { it.ranura == RanuraDeBuild.ACCESORIO && o.itemId in it.todas } } ?: 1 else 1
             if (mochila.count { it.indice != o.indice && it.itemId == o.itemId && it.cantidad > 0 } < maxOf(1, pide)) return false
+            // La copia con encaje para una carta suelta de su build que no cabe en la puesta, que ya lleva otra (v1.382; la guía la cambia por esta).
+            val susCartas = build.equipoCompleto.flatMap { f -> f.cartas.filter { it.ranura.mascara and e.donde != 0 } }.map { it.item }.toSet()
+            if (e.huecos > 0 && puestos.any { it.itemId == o.itemId && it.cartasPuestas.size >= e.huecos } &&
+                mochila.any { !it.equipado && it.cantidad > 0 && it.itemId in susCartas }) return false
             return cuentas.all { v -> copiaQueSobra(o, e, puestos, v) { Runas.valor(it.runas, perfil) } }
         }
         fun sirveDespues(x: EnMochila) = datos.objeto(x.itemId)?.equipo?.let { eq -> clases.all { c -> DirectorDeEquipo.algunaVez(eq, c) } } ?: false

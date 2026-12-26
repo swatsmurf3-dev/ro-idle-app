@@ -98,15 +98,15 @@ object ArmaQueCae {
 
     /**
      * El arma de la build de este personaje que cae de monstruos comunes, que no tiene y que más le sube la EXP por hora; null si ninguna
-     * llega a [MEJORA_MINIMA]. Solo de su mismo tipo (la de otro tipo cambia las habilidades) y si la puesta no tiene cartas (esa no se
-     * cambia sola). La que se vende en Prontera no se busca: se compra.
+     * llega a [MEJORA_MINIMA]. Solo de su mismo tipo (la de otro tipo cambia las habilidades) y si la puesta no se queda por sus cartas
+     * ([Encaje.fija]: esa no se cambia sola). La que se vende en Prontera no se busca: se compra.
      */
     fun buscar(yo: Luchador, clase: String?, build: Build?, mochila: List<EnMochila>, datos: DatosDelJuego, habilidades: List<HabilidadOfensiva>? = null,
                spMax: Int = 0, pocion: Pocion? = null, evitar: Set<Int> = emptySet(), zeny: Long? = null): Mejor? {
         build ?: return null
         val fase = build.equipoEn(yo.nivel) ?: return null
         val puesta = mochila.firstOrNull { it.equipado && it.puesto and 2L != 0L } ?: return null
-        if (puesta.cartas.any { it > 0 }) return null
+        if (Encaje.fija(build, yo.nivel, puesta, datos)) return null
         val candidatas = build.equipoCompleto.filter { it.desde >= fase.desde }.flatMap { f -> f.piezas.filter { it.ranura == RanuraDeBuild.ARMA }.flatMap { it.todas } }
             .distinct().mapNotNull { datos.objeto(it) }.filter { o ->
                 val e = o.equipo

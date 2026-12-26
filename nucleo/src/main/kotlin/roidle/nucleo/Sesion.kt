@@ -430,11 +430,12 @@ class Sesion(
         torreActiva?.terminado == false || vagaActiva?.terminado == false || monedaActiva?.terminado == false
 
     // ── Cartas de la build (v1.185) ─────────────────────────────────────────────────────────────
-    /** Encajar solas las cartas de la build en su pieza definitiva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
+    /** Encajar solas las cartas de la build en la pieza que lleva (la app lo ata a la progresión de equipo, que se cambia en vivo). */
     @Volatile var encajarCartas: () -> Boolean = { true }
     /**
-     * Si ahora puede encajar sola, aparte de [encajarCartas], que también dice qué cartas guarda el álbum para la build. La app lo ataba
-     * al modo «Automático» (v1.200); desde la v1.204 no lo usa: encajar va solo con el interruptor del equipo, con cualquier modo.
+     * Si ahora puede encajar sola, aparte de [encajarCartas]. La app lo ataba al modo «Automático» (v1.200); desde la v1.204 no lo usa: encajar
+     * va solo con el interruptor del equipo, con cualquier modo. Ninguno de los dos decide qué cartas se registran en el álbum (v1.382): las de la
+     * build, nunca.
      */
     @Volatile var encajarSolo: () -> Boolean = { true }
     /** Los datos del juego (los encajes de cada pieza y los nombres); los pone la app. Sin ellos no se encaja. */
@@ -443,6 +444,8 @@ class Sesion(
     @Volatile var cartasDeArma: CartasDeArma.Eleccion? = null
     /** ¿La carta del arma la elige el motor? (v1.342: con «Lo que rinda más»). Si no, las que nombra la build. */
     @Volatile var armaConMotor: () -> Boolean = { false }
+    /** ¿Le van a cambiar el arma? (v1.382: el plan del Director.) Entretanto no se encaja la de la build en la que lleva: encajada no sale. */
+    @Volatile var armaPorCambiar: () -> Boolean = { false }
 
     /**
      * Lo elegido para el arma puesta y si todavía falta (recién conectado, o con esa arma guardada por ahora): entretanto no se encaja nada en ella ni
@@ -454,6 +457,43 @@ class Sesion(
         if (CartasDeArma.vigente(e, bolsa) != null) return e?.takeIf { it.sirven.isNotEmpty() } to false
         return null to CartasDeArma.tiene(build, nivelBase, bolsa, datos)
     }
+
+    /**
+     * Las cartas que son para su equipo, y cuántas: ninguna se registra en el álbum, que las gasta (v1.382; Angel: «si la carta que llega es de
+     * su build que no la registre, que la use en el equipamiento»). Las que pide su build desde su nivel ([Encaje.reservadas]), aunque todavía no
+     * tenga dónde ponerlas y con el interruptor del equipo apagado; y, con él, las que el motor elige para su arma ([CartasDeArma.reservadas]:
+     * todas las de arma, mientras no haya elegido).
+     */
+    private fun cartasParaSuEquipo(bolsa: List<EnMochila>): Map<Int, Int> {
+        val datos = datosDelJuego
+        val guarda = Encaje.reservadas(build, nivelBase, bolsa, datos).toMutableMap()
+        if (!encajarCartas()) return guarda
+        val (deArma, calculando) = elegidaParaElArma(bolsa, datos)
+        CartasDeArma.reservadas(deArma, bolsa).forEach { (id, n) -> guarda[id] = maxOf(guarda[id] ?: 0, n) }
+        if (calculando) datos?.cartasDeArma?.forEach { guarda[it] = Int.MAX_VALUE }
+        return guarda
+    }
+
+    /** Lo ya dicho de cada carta de su build que espera («carta:motivo»): una vez por conexión. */
+    private val cartasQueEsperan = HashSet<String>()
+
+    /**
+     * Dice por qué una carta de su build que tiene suelta todavía no va en una pieza ([Encaje.porQueEspera]; v1.382): no se registra en el
+     * álbum y, sin esto, parece olvidada. [cambios]: las ranuras que la guía va a cambiar; [deArma]: lo que el motor eligió para su arma.
+     */
+    private fun avisarCartasQueEsperan(bolsa: List<EnMochila>, datos: DatosDelJuego, clase: String?, deArma: CartasDeArma.Eleccion?, cambios: () -> Long) {
+        val b = build ?: return
+        val suyas = Encaje.reservadas(b, nivelBase, bolsa, datos).keys
+        val sueltas = bolsa.filter { !it.equipado && it.cantidad > 0 && it.itemId in suyas }.map { it.itemId }.distinct()
+        if (sueltas.isEmpty()) return
+        val vale = EquipoDeBuild.valorDeCartas(b, nivelBase, clase, datos)
+        for (c in sueltas) {
+            val porque = Encaje.porQueEspera(b, nivelBase, c, bolsa, datos, vale) { r -> cambios() and r.mascara.toLong() != 0L }
+                // La del arma la elige el motor (v1.342): la que nombra la build puede no ser la suya.
+                ?: deArma?.takeIf { c in datos.cartasDeArma && c !in it.cartas }?.let { "para su arma, el motor prefiere ${it.texto(datos)}" } ?: continue
+            if (cartasQueEsperan.add("$c:$porque")) linea("Cartas: ${nombreDeCarta(c)} es de su build, no la registro en el Álbum de Cartas; $porque.")
+        }
+    }
     private var encajeActivo: MandadoDeCarta? = null
     /** El último encaje terminado: su confirmación puede llegar tarde y también se toma. */
     private var encajeAnterior: MandadoDeCarta? = null
@@ -462,8 +502,8 @@ class Sesion(
     private val encajesFallidos = HashMap<String, Long>()
 
     /**
-     * Cada 15 s cazando, sin otro mandado: la carta que la fase de la build pide para una pieza definitiva puesta con encaje libre
-     * ([Encaje.siguiente]). Tras un fallo, esa carta en esa pieza espera 2 h.
+     * Cada 15 s cazando, sin otro mandado: la carta de la build que le toca a una pieza puesta con encaje libre ([Encaje.siguiente]). Tras un
+     * fallo, esa carta en esa pieza espera 2 h.
      */
     private fun revisarCartas() {
         if (ahora - cartasRevisadasEn < 15_000) return
@@ -488,8 +528,13 @@ class Sesion(
         val clase = DirectorDeEquipo.claseDe(claseActual)
         val reserva = DirectorDeEquipo.reservaReal(zeny, 0)
         val conMotor = CartasDeArma.siguiente(deArma, build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada, ::fallo)
-        val plan = conMotor ?: Encaje.siguiente(build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada) { carta, pieza ->
-            pieza == armaPuesta || fallo(carta, pieza) } ?: return
+        val plan = conMotor ?: Encaje.siguiente(build, nivelBase, bolsa, datos, clase, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada, armaPorCambiar()) { carta, pieza ->
+            pieza == armaPuesta || fallo(carta, pieza) }
+        if (plan == null) {
+            val cambios by lazy { build?.let { Encaje.porCambiar(it, nivelBase, clase, bolsa, datos, zeny, reserva, DirectorDeEquipo.forjaAutomaticaValidada) } ?: 0L }
+            avisarCartasQueEsperan(bolsa, datos, clase, deArma) { cambios }
+            return
+        }
         linea("Cartas: encajo ${plan.texto} (${if (conMotor != null) "el arma ya no cambia" else "la build la pide y la guía se queda con esa pieza"}; encajada no sale).")
         encajeActivo = MandadoDeCarta(plan).also { it.tic(manos) }
     }
@@ -979,6 +1024,10 @@ class Sesion(
         pedirAlAlbum("abrir")
     }
 
+    /** El nombre de la carta [id] como en el juego en español (v1.382: el catálogo del álbum llega en portugués). */
+    private fun nombreDeCarta(id: Int): String = datosDelJuego?.objeto(id)?.nombre
+        ?: album.catalogo[id]?.nombre?.let { CatalogoOficial.compartido?.traducir(it) ?: it } ?: "carta $id"
+
     private fun recibirAlbum(texto: String) {
         when (album.recibir(texto)) {
             "oi" -> {
@@ -991,7 +1040,7 @@ class Sesion(
                 val r = album.ultimo ?: return
                 albumPedido = null
                 if (r.ok || r.registradas.isNotEmpty()) albumEsperaHasta = 0
-                val nombres = r.registradas.map { id -> album.catalogo[id]?.nombre ?: "carta $id" }
+                val nombres = r.registradas.map(::nombreDeCarta)
                 when {
                     r.acao == "resgatar" -> if (r.ok) linea("Álbum de Cartas: premio del hito reclamado.") else {
                         // Rechazado (p. ej. ya reclamado o el estado viejo): no se vuelve a pedir cada 15 s.
@@ -1031,14 +1080,8 @@ class Sesion(
         }
         if (!albumAutomatico || enMandado || muerto || viajando || configuracionPendiente || ahora < albumEsperaHasta) return
         val mo = mochila.todo()
-        // Las que la build va a encajar no se registran (v1.185: registrar gasta la carta).
-        // Las del arma, las que elige el motor (v1.342).
-        val (deArma, calculando) = elegidaParaElArma(mo, datosDelJuego)
-        val reservadas = if (!encajarCartas()) emptyMap() else Encaje.reservadas(build, nivelBase, mo, sinArma = deArma != null).toMutableMap().also { r ->
-            CartasDeArma.reservadas(deArma, mo).forEach { (id, n) -> r[id] = (r[id] ?: 0) + n }
-            if (calculando) datosDelJuego?.cartasDeArma?.forEach { r[it] = Int.MAX_VALUE }
-        }
-        val cartas = album.paraRegistrar(mo, reservadas).take(AlbumDeCartas.POR_PEDIDO)
+        // Las de su equipo no se registran (v1.185: registrar gasta la carta).
+        val cartas = album.paraRegistrar(mo, cartasParaSuEquipo(mo)).take(AlbumDeCartas.POR_PEDIDO)
         if (cartas.isNotEmpty()) {
             albumPedidos++
             val id = "rv-${(ahora / 1000).toString(36)}-$albumPedidos"
@@ -1056,7 +1099,7 @@ class Sesion(
             return
         }
         album.rarasEnMochila(mo).filter { albumRarasAvisadas.add(it.id) }.takeIf { it.isNotEmpty() }?.let { raras ->
-            linea("Álbum de Cartas: tienes ${raras.joinToString(", ") { it.nombre + (if (it.rareza == "desconhecida") " (rareza sin dato)" else "") }} (MVP, mini jefe o sin rareza conocida). Esas no las registro sola: pueden ser raras y valiosas; si quieres, regístralas tú en el juego.")
+            linea("Álbum de Cartas: tienes ${raras.joinToString(", ") { nombreDeCarta(it.id) + (if (it.rareza == "desconhecida") " (rareza sin dato)" else "") }} (MVP, mini jefe o sin rareza conocida). Esas no las registro sola: pueden ser raras y valiosas; si quieres, regístralas tú en el juego.")
         }
         // Nada que hacer: se cierra el álbum como quien cierra la ventana.
         if (albumAbierto) { albumAbierto = false; pedirAlAlbum("fechar") }

@@ -8,9 +8,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * v1.185: la carta que pide la fase de la build se encaja sola en la pieza definitiva puesta (la misma en esta fase y en las
- * siguientes) con encaje libre: se quita la pieza, se encaja y se vuelve a poner. Las que la build va a encajar no se registran en el
- * álbum (registrar gasta la carta).
+ * v1.185: la carta que pide la fase de la build se encaja sola en la pieza puesta con encaje libre: se quita la pieza, se encaja y se vuelve
+ * a poner. Las de la build no se registran en el álbum (registrar gasta la carta). v1.382: también en una pieza de paso, y ninguna que la build
+ * pida desde su nivel se registra (antes, solo en la que llevan todas las fases, y se guardaban solo las de la última).
  */
 class EncajeTest {
     private val d = DatosDelJuego.delRecurso()
@@ -33,11 +33,12 @@ class EncajeTest {
         assertNull(Encaje.siguiente(b, 20, listOf(botas), d))
     }
 
-    @Test fun `no se encaja en una pieza que la build cambia después ni en una sin encaje`() {
-        // En la fase siguiente la build pide otras botas (las de tienda, 2405): estas son de paso.
+    @Test fun `se encaja en una de paso, y no en una sin encaje ni en una que no es de la build`() {
+        // En la fase siguiente la build pide otras botas (las de tienda, 2405), sin encaje: estas son de paso y es el único lugar para la carta
+        // (v1.382; antes se guardaba y no se encajaba nunca).
         val b = build(fase(1, 50, 2406, 4009), fase(51, 99, 2405, 4009))
-        assertNull(Encaje.siguiente(b, 20, listOf(botas, chonchon), d))
-        // Ya en la última fase, con las 2405 puestas (sin encaje): tampoco.
+        assertEquals("Carta Chonchon en Botas [1]", Encaje.siguiente(b, 20, listOf(botas, chonchon), d)?.texto)
+        // Ya en la última fase, con las 2405 puestas (sin encaje): no.
         assertNull(Encaje.siguiente(b, 60, listOf(EnMochila(1, 2405, 5, 1, 64L, 0), chonchon), d))
         // Una pieza que no es de la build (aunque tenga encaje) no recibe cartas.
         val otra = build(fase(1, 99, 2405, 4009))
@@ -49,9 +50,9 @@ class EncajeTest {
 
     @Test fun `las que la build va a encajar no se registran en el álbum`() {
         val b = build(fase(1, 50, 2406, 4009), fase(51, 99, 2406, 4009, 4015))
-        assertEquals(mapOf(4009 to 1, 4015 to 1), Encaje.reservadas(b, 20, listOf(botas, chonchon)))
+        assertEquals(mapOf(4009 to 1, 4015 to 1), Encaje.reservadas(b, 20, listOf(botas, chonchon), d))
         // Ya encajada en lo puesto: la que sobra se puede registrar.
-        assertEquals(mapOf(4015 to 1), Encaje.reservadas(b, 20, listOf(botas.copy(cartas = listOf(4009)), chonchon)))
+        assertEquals(mapOf(4015 to 1), Encaje.reservadas(b, 20, listOf(botas.copy(cartas = listOf(4009)), chonchon), d))
         val album = AlbumDeCartas()
         album.recibir("""{"v":1,"tipo":"oi","catalogo":"c7","registradas":[]}""")
         album.recibir("""{"v":1,"tipo":"catalogo","versao":"c7","de":1,"parte":1,"cartas":[
@@ -60,7 +61,7 @@ class EncajeTest {
         album.recibir("""{"v":1,"tipo":"estado","catalogo":"c7","total":2,"registradas":{},"bonus":[],"marcos":[]}""")
         val mochila = listOf(botas, chonchon, EnMochila(8, 4015, 6, 2, 0L, 0))
         // Chonchon (1, reservada 1): no; Condor (2, reservada 1): sí, la que sobra.
-        assertEquals(listOf(4015), album.paraRegistrar(mochila, Encaje.reservadas(b, 20, listOf(botas, chonchon))))
+        assertEquals(listOf(4015), album.paraRegistrar(mochila, Encaje.reservadas(b, 20, listOf(botas, chonchon), d)))
         assertEquals(listOf(4009, 4015), album.paraRegistrar(mochila))
     }
 
@@ -134,16 +135,19 @@ class EncajeTest {
         m.cartaEncajada(2, 4009); assertEquals(listOf(4009, 0, 0, 0), m.objeto(2)!!.cartas)
     }
 
-    @Test fun `si una fase siguiente cambia la carta de esa ranura, no se encaja y va al album`() {
+    @Test fun `si una fase siguiente cambia la carta de esa ranura, se encaja la de ahora y las dos se guardan`() {
         // La Sobrepeliz de la odalisca: Condor del 25 al 45, Raydric desde el 46. Aquí: Chonchon hasta el 50 y Condor desde el 51.
         val b = build(fase(1, 50, 2406, 4009), fase(51, 99, 2406, 4015))
-        assertNull(Encaje.siguiente(b, 20, listOf(botas, chonchon), d))
-        assertEquals(0, Encaje.cuantas(b, 20, RanuraDeBuild.CALZADO, 4009))
-        // Se guarda la de la configuración final; la Chonchon queda libre para el álbum.
-        assertEquals(mapOf(4015 to 1), Encaje.reservadas(b, 20, listOf(botas, chonchon)))
-        // Ya en la fase final, la Condor sí.
+        // v1.382: la que pide ahora se usa (antes iba al álbum y el encaje quedaba vacío hasta la otra).
+        assertEquals(4009, Encaje.siguiente(b, 20, listOf(botas, chonchon), d)?.carta)
+        assertEquals(mapOf(4009 to 1, 4015 to 1), Encaje.reservadas(b, 20, listOf(botas, chonchon), d))
+        // Con la de la fase final ya en la mochila, va esa (la pieza no cambia y encajada no sale).
         val condor = EnMochila(8, 4015, 6, 1, 0L, 0)
+        assertEquals(4015, Encaje.siguiente(b, 20, listOf(botas, chonchon, condor), d)?.carta)
+        // A 3 niveles de la fase final ya no se gasta la de ahora; en la final, la Condor sí y la Chonchon no se guarda más.
+        assertNull(Encaje.siguiente(b, 47, listOf(botas, chonchon), d))
         assertEquals(4015, Encaje.siguiente(b, 60, listOf(botas, condor), d)?.carta)
+        assertEquals(mapOf(4015 to 1), Encaje.reservadas(b, 60, listOf(botas, chonchon), d))
         // Una alternativa puesta no recibe cartas (solo la principal es definitiva).
         val conAlternativa = build(EquipoDeFase("F1", 1, 99, listOf(PiezaDeBuild(RanuraDeBuild.CALZADO, 2405, listOf(2406), "x")),
             listOf(CartaDeRanura(RanuraDeBuild.CALZADO, 4009, "x"))))

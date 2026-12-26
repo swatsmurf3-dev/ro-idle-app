@@ -999,7 +999,9 @@ object Registro {
             l += "Equipo" to (r.titulo().substringAfter(": ") + (falta?.let { " · ${it.texto}" } ?: "") +
                 (espera?.let { " Espera hasta ${SimpleDateFormat("d/M HH:mm", Locale.ROOT).format(Date(it))}: la app se la quitó hace poco para ponerle otra, y no cambia de una a otra todo el día." } ?: ""))
             val cartas = r.cartas.filterNot { "ya está puesta" in it }
-            l += "Cartas" to if (r.cartas.isEmpty()) "su build no pide cartas" else if (cartas.isEmpty()) "las de la fase, encajadas" else cartas.first()
+            // Primero la que tiene suelta: dónde va a ir o qué espera (v1.382).
+            l += "Cartas" to if (r.cartas.isEmpty()) "su build no pide cartas" else if (cartas.isEmpty()) "las de la fase, encajadas"
+                else cartas.firstOrNull { "la tienes" in it } ?: cartas.first()
             // Lo mejor de fuera de la build que rinde claramente más (v1.230), y si lo busca.
             if (r.fuera.isNotEmpty()) l += "Fuera de la build" to (r.fuera.joinToString(" · ") { roidle.nucleo.EquipoDeBuild.textoFuera(it, datos) } +
                 if (Autopiloto.fueraDeLaBuild) "" else " (no lo busca: «Solo la build» en Comprar y refinar equipo)")

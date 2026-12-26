@@ -99,6 +99,6 @@ class PocionesYCartasV342Test {
         assertEquals("equipo" to "Eva", l.first to l.second)
         assertTrue(l.third, l.third.startsWith("Para su Alabarda [1]"))
         assertEquals("cartas", Registro.automatismoDe("[Eva] Cartas: busca Carta Poring de Poring en prt_fild08.")?.first)
-        assertTrue("La del arma la elige el motor" in LoQueHaceLaApp.EXPLICA_EQUIPO)
+        assertTrue("La del arma que ya no va a cambiar la elige el motor" in LoQueHaceLaApp.EXPLICA_EQUIPO)
     }
 }

@@ -55,7 +55,7 @@ object DeLaMochila {
         if (mochila.none { it.indice == ind && it.itemId == p.objeto.id && !it.equipado }) return null
         val e = p.objeto.equipo ?: return null
         if (!DirectorDeEquipo.claseValida(e, clase, nivel)) return null
-        if (!p.deLaBuild && !DirectorDeEquipo.reemplazoSeguro(p.objeto, mochila, datos, ind, p.cambioDeBuild)) return null
+        if (!p.deLaBuild && !DirectorDeEquipo.reemplazoSeguro(p.objeto, mochila, datos, ind, p.cambioDeBuild, fija = { Encaje.fija(build, nivel, it, datos) })) return null
         return Ponerse(ind, p.ponerEn.takeIf { it != 0 } ?: e.donde, p.objeto.id, p.razon, p.soloEn.isNotBlank())
     }
 }

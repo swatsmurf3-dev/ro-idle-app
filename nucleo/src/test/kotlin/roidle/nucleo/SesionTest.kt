@@ -409,7 +409,8 @@ class SesionTest {
         pasar(5_000)
         assertEquals(1, pedidosAlAlbum().count { it.getString("acao") == "registrarVarias" })
         llega(ServidorFalso.json(Id.ZC_RAGIDLE_ALBUM, """{"v":1,"tipo":"resultado","acao":"registrarVarias","pedido":"${registro.getString("pedido")}","ok":true,"registradas":[4005],"recusas":[]}"""))
-        assertTrue("registré Carta Esqueleto Arqueiro" in lineas(), lineas())
+        // Con su nombre en español (v1.382): el servidor manda «Carta Esqueleto Arqueiro».
+        assertTrue("registré Carta Esqueleto Arquero" in lineas(), lineas())
         // La de MVP no se gasta sola: avisa una vez y cierra el álbum.
         pasar(16_000)
         assertEquals(1, pedidosAlAlbum().count { it.getString("acao") == "registrarVarias" })

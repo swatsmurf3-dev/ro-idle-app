@@ -145,6 +145,16 @@ class SoloLaBuildV356Test {
         assertEquals(ARCO_TIERRA, plan(sin, "nyd_dun01", solo = true)?.objeto?.id ?: ARCO_TIERRA)
     }
 
+    @Test fun `un arma con su carta no deja el lugar por un solo mapa`() {
+        // v1.382: al salir del mapa no volvería a ella, porque de la mochila solo se eligen armas sin cartas.
+        val sin = p(1718, 34); val con = sin.copy(cartas = listOf(4035))
+        assertEquals(ARCO_TIERRA to "nyd_dun01", plan(grin(sin, p(ARCO_TIERRA, 0)), "nyd_dun01")?.let { it.objeto.id to it.soloEn })
+        assertTrue(plan(grin(con, p(ARCO_TIERRA, 0)), "nyd_dun01")?.objeto?.id != ARCO_TIERRA)
+        // No es que esa carta la deje fija: por una que rinde más en todos sus mapas sí se cambia.
+        assertTrue(!Encaje.fija(cazador, 93, con, d))
+        assertEquals(1722 to "", plan(grin(con, p(ARCO_TIERRA, 0), p(1722, 0)), "nyd_dun01")?.let { it.objeto.id to it.soloEn })
+    }
+
     @Test fun `dos armas no se quitan el lugar una a la otra`() {
         fun rinde(id: Int): Map<String, Rendimiento> = grin(p(id, 34)).let { m -> ArmaQueCae.enSusMapas(cazadorCon(m), m, m, d, doble, 676, pocion, emptySet(), 330_000) }
         val eden = rinde(EDEN_ARCO)
