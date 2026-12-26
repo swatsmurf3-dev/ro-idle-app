@@ -251,17 +251,21 @@ object LoQueHaceLaApp {
         "como estaban y el modo de arriba elige el mapa otra vez. Los premios que el pase ya liberó los recoge sola mientras caza (como " +
         "«Recoger todos»), esté encendido o no."
 
-    const val EXPLICA_CARTAS = "Busca las cartas comunes del álbum que les faltan a tus personajes y elige la que más cartas útiles da " +
-        "por hora (la probabilidad con las tasas del servidor, cuántos de ese monstruo se matan por hora en el mapa más rápido y seguro, " +
-        "y cuántos la necesitan). Primero, la que le conviene al arma de cada uno, aunque el álbum ya la tenga: cuenta como cinco. Con el grupo, el grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la necesite " +
-        "(con «Farmear por mi cuenta» en «Cómo caza el grupo», cada uno en su zona: con más monstruos por hora caen más). " +
-        "Quien juega por su cuenta busca él solo las que le faltan a su cuenta, en el mapa de su nivel donde más le caen sin riesgo, y " +
-        "no cambia de carta salvo que otra le caiga al menos 1,5 veces más rápido. Las de jefes no las busca. Va aparte de las misiones: " +
-        "busca cartas cuando no hay misiones que cazar, ni las del pase ni las del piloto de misiones (tampoco la Jornada de Midgard); " +
-        "mientras tanto espera."
+    const val EXPLICA_CARTAS = "Busca cartas para tus personajes en este orden: primero, las de la build que le elegiste a cada uno y que ya " +
+        "puede llevar (tiene la pieza con ranura), y la que le conviene a su arma; después, las demás de su build, que se guardan hasta tener la " +
+        "pieza; y al final, las comunes que le faltan al Álbum de Cartas. Las de su build no se registran en el Álbum: van a su equipo. Si le " +
+        "cambias la build a uno, busca las de la nueva. La que no acabaría puesta no la busca: en Objetivos y progresión, «Cartas que busca» dice " +
+        "cuáles y por qué no las otras. " +
+        "De las que van juntas elige la que más sirve por hora: la probabilidad con las tasas del servidor, cuántos de ese monstruo se matan " +
+        "por hora en el mapa más rápido y seguro, y a cuántos les sirve; y no cambia de carta salvo que otra caiga al menos 1,5 veces más rápido. " +
+        "Una carta común cae 1 vez de cada 20.000 monstruos: cada una lleva muchas horas, y la de una build que tardaría más de 100 h espera con " +
+        "las del Álbum. Las de jefes no las busca. Con el grupo, el grupo va a ese mapa y el bot caza solo a ese monstruo hasta que nadie la necesite " +
+        "(con «Farmear por mi cuenta» en «Cómo caza el grupo», cada uno en su zona: con más monstruos por hora caen más). Quien juega por su " +
+        "cuenta busca él solo las suyas, en el mapa de su nivel donde más le caen sin riesgo. Va aparte de las misiones: busca cartas cuando no " +
+        "hay misiones que cazar, ni las del pase ni las del piloto de misiones (tampoco la Jornada de Midgard); mientras tanto espera."
 
     const val EXPLICA_FARMEO = "Cada 15 min mira qué piezas de la build le faltan a cada uno y caen de monstruos (las cartas no: " +
-        "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
+        "caen 1 de cada 20.000 y van aparte, en «Farmear cartas»; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
         "para todos donde lo que les cae por hora mejora más su equipo. Solo sale por una pieza que mejora de verdad lo que llevan, y si " +
         "lo que mejora devuelve en 150 h de caza la EXP que cuesta buscarla; esa la busca hasta que cae. Con «En grupo» en «Cómo caza el grupo» van " +
         "todos juntos y cazan solo a los monstruos que las sueltan, con curas y tanque. Con «Farmear por mi cuenta», en el mismo mapa que el " +

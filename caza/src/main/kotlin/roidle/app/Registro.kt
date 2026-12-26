@@ -175,9 +175,9 @@ object Registro {
     @Volatile var paseManualDiagnostico: String = ""
     /** Mientras no es null, el piloto del pase decide el mapa (el autopiloto no lo cambia). */
     @Volatile var paseObjetivo: Int? = null
-    /** El objetivo del piloto es una carta del Álbum (farmear cartas), no una misión del pase: cambia la etiqueta en pantalla. */
+    /** El objetivo del piloto es una carta (farmear cartas), no una misión del pase: cambia la etiqueta en pantalla. */
     @Volatile var objetivoDeCarta: Boolean = false
-    /** El monstruo de una misión del pase que caza el grupo (v1.355): null si caza por una carta del álbum o por «Farmear el equipo». */
+    /** El monstruo de una misión del pase que caza el grupo (v1.355): null si caza por una carta o por «Farmear el equipo». */
     fun objetivoDelPase(): Int? = paseObjetivo?.takeIf { !objetivoDeCarta && FarmeoDeEquipo.salida == null }
     /** La Historia del juego y la escena abierta, ya traducidas. */
     @Volatile var historia: roidle.nucleo.Historia? = null
@@ -565,6 +565,25 @@ object Registro {
     /** Las cartas que el motor eligió para el arma de cada uno (v1.342; por nombre, [roidle.nucleo.CartasDeArma]): no se venden. */
     val cartasDeArma = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.CartasDeArma.Eleccion>()
     fun cartasDeArmaDe(nombre: String): Set<Int> = cartasDeArma[nombre.trim().lowercase()]?.cartas.orEmpty()
+
+    /**
+     * Las cartas de la build que se le eligió a cada uno y acabarían puestas (v1.384; por nombre en minúsculas, [roidle.nucleo.CartasDeBuild]), con
+     * «Farmear cartas» encendido para él. Las pone [Caza].
+     */
+    val cartasDeBuild = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.CartasDeBuild.Eleccion>()
+    /** Las que [nombre] busca para su equipo con lo que tiene ahora, por carta: las de su build y la que el motor eligió para su arma. */
+    fun cartasParaSuEquipo(nombre: String, mochilaDe: List<roidle.nucleo.EnMochila>): Map<Int, roidle.nucleo.CartasDeBuild.Una> =
+        nombre.trim().lowercase().let { roidle.nucleo.CartasDeBuild.paraSuEquipo(cartasDeBuild[it], cartasDeArma[it], mochilaDe) }
+    /** Lo mismo en una línea, con las que no busca y por qué. Null si no se calculó (las cartas apagadas para él, sin build). */
+    fun textoDeSusCartas(nombre: String, mochilaDe: List<roidle.nucleo.EnMochila>): String? {
+        val e = cartasDeBuild[nombre.trim().lowercase()] ?: return null
+        return roidle.nucleo.CartasDeBuild.texto(cartasParaSuEquipo(nombre, mochilaDe).values, e.no, datos).ifBlank { "ya tiene todas las que pide su build" }
+    }
+    /**
+     * Las de una build que irían antes que la carta que se busca ahora y todavía no se pueden buscar, y por qué ([roidle.nucleo.PilotoDeCartas.porQueNo]),
+     * por quien elige: vacío, el grupo de la principal; si no, quien caza por su cuenta.
+     */
+    val cartasQueEsperan = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Las pociones de velocidad de cada personaje (v1.341; por nombre en minúsculas): las que le convienen en su mapa. Las pone [Caza]. */
     val velocidades = java.util.concurrent.ConcurrentHashMap<String, roidle.nucleo.PocionesDeVelocidad.Eleccion>()
@@ -1003,6 +1022,8 @@ object Registro {
             // Primero la que tiene suelta: dónde va a ir o qué espera (v1.382).
             l += "Cartas" to if (r.cartas.isEmpty()) "su build no pide cartas" else if (cartas.isEmpty()) "las de la fase, encajadas"
                 else cartas.firstOrNull { "la tienes" in it } ?: cartas.first()
+            // Las que busca al farmear cartas (v1.384), para qué pieza, y las que no y por qué.
+            textoDeSusCartas(nombre, x.mochila)?.let { l += "Cartas que busca" to it }
             // Lo mejor de fuera de la build que rinde claramente más (v1.230), y si lo busca.
             if (r.fuera.isNotEmpty()) l += "Fuera de la build" to (r.fuera.joinToString(" · ") { roidle.nucleo.EquipoDeBuild.textoFuera(it, datos) } +
                 if (Autopiloto.fueraDeLaBuild) "" else " (no lo busca: «Solo la build» en Comprar y refinar equipo)")
@@ -1565,6 +1586,8 @@ object Registro {
             ?: sin("Misiones solas:", "misiones")
             ?: sin("Pase:", "pase")
             ?: sin("Cartas: farmeo", "cartas")?.let { Triple(it.first, it.second, "Farmeo " + it.third) }
+            // Las de su build (v1.384): «[Ana] Cartas: de su build, ya puede llevar …», «Cartas: de su build, todavía no: …».
+            ?: sin("Cartas: de su build", "cartas")?.let { Triple(it.first, it.second, "De su build" + it.third) }
             // Quien juega por su cuenta (v1.274): «[Ana] Cartas: busca Carta Poring de Poring en …», «[Ana] Cartas: dejo Poring: ya tiene …».
             ?: sin("Cartas: busca", "cartas")?.let { Triple(it.first, it.second, "Busca " + it.third) }
             ?: sin("Cartas: dejo", "cartas")?.let { Triple(it.first, it.second, "Dejo " + it.third) }
@@ -1844,6 +1867,10 @@ object Registro {
         Autopiloto.formasDeCazar?.let { f -> appendLine("Grupo · cada forma en su mejor mapa · " + roidle.nucleo.ComoCazaElGrupo.texto(f) { datos.mapas[it]?.nombre ?: it }) }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         else if (FarmeoDeEquipo.texto.isNotBlank()) appendLine("Equipo: ${FarmeoDeEquipo.texto}")
+        // Las cartas que busca cada uno para su equipo (v1.384): para qué pieza, y las que no y por qué.
+        (listOf(nombrePersonaje to mochila) + Acompanantes.lista.map { it.nombre to it.mochila }).filter { it.first.isNotBlank() }.forEach { (n, m) ->
+            textoDeSusCartas(n, m)?.let { appendLine("Cartas para su equipo · $n: $it") } }
+        cartasQueEsperan.toSortedMap().forEach { (q, t) -> appendLine("Cartas" + (if (q.isEmpty()) " · $t" else " · $q: $t")) }
         // La recogida dirigida (v1.372): quién recoge ahora, a quién se le apagó y lo que se midió que le llega a cada uno.
         if (FarmeoDeEquipo.recogida.isNotBlank() && System.currentTimeMillis() - FarmeoDeEquipo.recogidaEn < 120_000L) appendLine("Recogida: ${FarmeoDeEquipo.recogida}")
         if (FarmeoDeEquipo.recogidaMedida.isNotBlank()) appendLine("Recogida · lo medido: ${FarmeoDeEquipo.recogidaMedida}")

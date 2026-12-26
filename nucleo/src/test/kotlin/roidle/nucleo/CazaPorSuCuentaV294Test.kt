@@ -93,12 +93,12 @@ class CazaPorSuCuentaV294Test {
         assertEquals(sola.carta, o.carta)
         assertEquals(sola.rinde, o.rinde, 1e-9)
         assertTrue(o.texto.startsWith("Cartas: busca "), o.texto)
-        assertTrue(o.texto.endsWith(" · la necesitan: Arkan, Bruma"), o.texto)
+        assertTrue(o.texto.endsWith(" · la necesitan para su Álbum: Arkan, Bruma"), o.texto)
         // A Bruma no le falta ninguna: de cada dos que caen, una le sirve a Arkan (rinde la mitad) y solo la necesita ella.
         val una = CazaPorSuCuenta.elegirEnGrupo(30, d, null, null, mapOf("Arkan" to todasLasCartas, "Bruma" to emptySet()), null, simular = ::simular30).objetivo!!
         assertEquals(sola.carta, una.carta)
         assertEquals(sola.rinde / 2, una.rinde, 1e-9)
-        assertTrue(una.texto.endsWith(" · la necesitan: Arkan"), una.texto)
+        assertTrue(una.texto.endsWith(" · la necesitan para su Álbum: Arkan"), una.texto)
         // Sin ninguna por buscar, o sin un mapa seguro para el grupo, lo dice de todas.
         assertEquals("Cartas: a ninguna de su grupo le falta una carta común.",
             CazaPorSuCuenta.elegirEnGrupo(30, d, null, null, mapOf("Arkan" to emptySet(), "Bruma" to emptySet()), null) { _, _ -> null }.motivo)

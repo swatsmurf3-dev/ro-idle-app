@@ -22,7 +22,7 @@ object LoQueHaceCadaUno {
         Parte("equipo", "Comprar y refinar equipo"),
         Parte("farmeo", "Farmear el equipo"),
         Parte("pase", "Misiones del Pase de Batalla"),
-        Parte("cartas", "Farmear cartas del álbum"),
+        Parte("cartas", "Farmear cartas: build y álbum"),
         Parte("misiones", "Hacer las misiones solas"),
         Parte("pracas", "Usar las plazas de EXP y Zeny"),
         Parte("monedas", "Usar las Monedas de MVP"),

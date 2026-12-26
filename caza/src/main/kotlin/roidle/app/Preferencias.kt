@@ -184,8 +184,8 @@ object Preferencias {
         p(c).edit().apply { if (si) putBoolean("recogida_apagada:" + personaje.lowercase(), true) else remove("recogida_apagada:" + personaje.lowercase()) }.apply()
     }
     /**
-     * Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase (por omisión, no). Desde la v1.277, aparte de las
-     * misiones: después del pase y de lo que caza el piloto de misiones.
+     * Farmear cartas con el piloto del pase (por omisión, no): desde la v1.384, primero las de la build de cada personaje, para su equipo, y después
+     * las comunes que le faltan al Álbum de alguno. Desde la v1.277, aparte de las misiones: después del pase y de lo que caza el piloto de misiones.
      */
     fun farmearCartas(c: Almacenes): Boolean = p(c).getBoolean("farmear_cartas", false)
     fun guardarFarmearCartas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("farmear_cartas", si).apply() }

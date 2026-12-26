@@ -1,15 +1,16 @@
 package roidle.nucleo
 
 /**
- * Lo que caza quien juega por su cuenta (v1.274): las piezas de su build, las cartas del Álbum que le faltan a su cuenta y las misiones de
- * matar de su Pase de Batalla. Hasta la v1.273 eso lo hacía solo la principal con los que iban con ella ([PilotoDelPase], [PilotoDeCartas],
+ * Lo que caza quien juega por su cuenta (v1.274): las piezas de su build, las cartas (primero las de su build, después las del Álbum de su cuenta) y
+ * las misiones de matar de su Pase de Batalla. Hasta la v1.273 eso lo hacía solo la principal con los que iban con ella ([PilotoDelPase], [PilotoDeCartas],
  * [PlanDeFarmeo]): un acompañante por su cuenta (o todos, con «Cada uno por su cuenta») nunca hacía su pase ni buscaba sus cartas ni sus
  * piezas, aunque los interruptores estuvieran encendidos (Angel, 18-dic: «hay muchas opciones para el grupo y ahora ya no solo es grupo si
  * no también individual, revisa todo»).
  *
  * Como la principal, pero él solo y con sus números:
- * - el orden: primero sus piezas (sin límite de tiempo desde la v1.352: mientras haya dónde buscarlas), después su pase y al final, aparte de las misiones, la carta que más cartas útiles
- *   le da por hora (v1.277; hasta la v1.276, la carta antes que el pase);
+ * - el orden: primero sus piezas (sin límite de tiempo desde la v1.352: mientras haya dónde buscarlas), después su pase y al final, aparte de las
+ *   misiones, su carta (v1.277; hasta la v1.276, antes que el pase): la de su build que ya puede llevar, las demás de su build y las del Álbum, y de
+ *   cada una de esas etapas la que más le cae por hora (v1.384, [PilotoDeCartas.elegir]);
  * - el mapa: el de su nivel donde él solo mata más de ese monstruo sin riesgo, sin los que se dejaron, con los agresivos que vence
  *   protegidos ([Ignorados.proteger]);
  * - la carta se cambia solo por otra que rinda [CAMBIO_CARTA] veces más (las cartas caen sin memoria: insistir no acerca la siguiente);
@@ -42,8 +43,11 @@ object CazaPorSuCuenta {
     /** Un monstruo que se deja [horas] h, con [motivo] (sin mapa seguro para él, no compensa, no avanza). */
     data class Descarte(val mob: Int, val motivo: String, val horas: Double)
 
-    /** Lo elegido ([objetivo]; null = nada que cazar ahora, con [motivo]) y lo que se dejó al elegir ([descartes]). */
-    data class Eleccion(val objetivo: Objetivo?, val motivo: String = "", val descartes: List<Descarte> = emptyList())
+    /**
+     * Lo elegido ([objetivo]; null = nada que cazar ahora, con [motivo]) y lo que se dejó al elegir ([descartes]). [saltadas]: las cartas para su
+     * equipo que irían antes que la elegida y todavía no se pueden buscar (v1.384).
+     */
+    data class Eleccion(val objetivo: Objetivo?, val motivo: String = "", val descartes: List<Descarte> = emptyList(), val saltadas: List<PilotoDeCartas.Saltada> = emptyList())
 
     /**
      * Para buscar sus piezas ([PlanDeFarmeo], como un grupo de uno): él como [integrante] (su build, su mochila) y como [miembro] (lo que rinde
@@ -73,8 +77,8 @@ object CazaPorSuCuenta {
 
     /**
      * Lo que caza ahora [quien] (nivel [nivel]) por su cuenta. [equipo]: «Farmear el equipo» encendido (null, apagado o sin sus datos);
-     * [cartas]: las comunes que le faltan a su cuenta con «Farmear cartas» encendido (null, apagado o sin el estado de su Álbum); [pase]: su
-     * pase con el piloto del pase encendido (null, apagado o sin su estado). [actual]: lo que caza ahora (se sigue con la misma carta, el
+     * [cartas]: las que le faltan con «Farmear cartas» encendido, a su equipo y al Álbum de su cuenta (null, apagado o sin saberlo todavía);
+     * [pase]: su pase con el piloto del pase encendido (null, apagado o sin su estado). [actual]: lo que caza ahora (se sigue con la misma carta, el
      * mismo monstruo del pase o el mismo mapa del equipo mientras convenga). [descartados]: los monstruos dejados; [mapasDescartados]: donde
      * murió dos veces en una hora o no llegó. [simular]: lo que mata por hora y el riesgo cazando en un mapa con lo que ignora, él solo;
      * [proteger]: lo que de verdad ignora (sin los agresivos que vence); [valor]: lo que vale una hora cazando en un mapa con lo que ignora y
@@ -87,8 +91,8 @@ object CazaPorSuCuenta {
         calibracion: Double = 1.0,
         proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
         valor: ((mapa: String, ignorar: Set<Int>) -> Double?)? = null, valorMejor: Double? = null,
-        /** Las que cada uno quiere para su arma (v1.342; [PilotoDeCartas.vale]). */
-        deArma: (String) -> Set<Int> = { emptySet() },
+        /** De [cartas], las que cada uno quiere para su equipo (v1.384; [CartasDeBuild.paraSuEquipo]). */
+        paraSuEquipo: (String) -> Map<Int, CartasDeBuild.Una> = { emptyMap() },
         /** Su EXP por hora en su mejor mapa (v1.357; [PlanDeFarmeo.expDelMejorMapa]): para saber si sus piezas valen lo que cuestan. */
         expMejor: Double? = null,
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
@@ -96,14 +100,15 @@ object CazaPorSuCuenta {
         // Él solo, como un grupo de uno: lo que cae es suyo.
         equipo?.let { EquipoDelGrupo(listOf(it.integrante), listOf(it.miembro), botinComun = false, sinMedir = it.sinMedir) },
         cartas?.let { mapOf(quien to it) }, pase?.let { mapOf(quien to it) }, expRepartida = false,
-        actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, deArma, expMejor, simular)
+        actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, paraSuEquipo, expMejor, simular)
 
     /**
      * Lo que caza el grupo que lleva una de tus cuentas aparte del grupo del autopiloto (v1.294; Angel: «Se supone que la app es para que todo
      * se automatice»): lo mismo que [elegir], pero de todas las de su grupo y con lo que rinde el grupo entero, como el grupo del autopiloto:
      * - las piezas de todas ([equipo]), donde el grupo junto más saca por hora, con la regla del botín de su grupo ([PlanDeFarmeo]);
      * - el pase ([pases]: quién → su pase): el monstruo que más de ellas necesitan ([PilotoDelPase.elegir]);
-     * - las cartas ([cartas]: quién → las que le faltan): la que más cartas útiles le da por hora al grupo ([PilotoDeCartas.rinde]).
+     * - las cartas ([cartas]: quién → las que le faltan; [paraSuEquipo]: las de su equipo): primero las de sus builds, y de cada etapa la que más
+     *   cartas útiles le da por hora al grupo ([PilotoDeCartas.elegir]).
      * [nivelMin]: el de la de menos nivel (el mapa tiene que abrirle a todas); [expRepartida]: la regla de EXP de su grupo; [simular],
      * [proteger], [valor], [valorMejor] y [expMejor]: con el grupo entero. Hasta la v1.292, lo de un grupo así esperaba mientras iba con su líder.
      */
@@ -114,10 +119,10 @@ object CazaPorSuCuenta {
         calibracion: Double = 1.0,
         proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)? = null,
         valor: ((mapa: String, ignorar: Set<Int>) -> Double?)? = null, valorMejor: Double? = null,
-        deArma: (String) -> Set<Int> = { emptySet() }, expMejor: Double? = null,
+        paraSuEquipo: (String) -> Map<Int, CartasDeBuild.Una> = { emptyMap() }, expMejor: Double? = null,
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion = elegirPara(true, nivelMin, datos, catalogo, equipo, cartas?.takeIf { it.isNotEmpty() }, pases?.takeIf { it.isNotEmpty() },
-        expRepartida, actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, deArma, expMejor, simular)
+        expRepartida, actual, descartados, mapasDescartados, calibracion, proteger, valor, valorMejor, paraSuEquipo, expMejor, simular)
 
     /** [elegir] (una cuenta sola) y [elegirEnGrupo] ([enGrupo]): lo mismo, con los textos de cada uno. */
     private fun elegirPara(
@@ -125,7 +130,7 @@ object CazaPorSuCuenta {
         equipo: EquipoDelGrupo?, cartas: Map<String, Set<Int>>?, pases: Map<String, EstadoDelPase?>?, expRepartida: Boolean,
         actual: Objetivo?, descartados: Set<Int>, mapasDescartados: Set<String>, calibracion: Double,
         proteger: ((mapa: String, ignorar: Set<Int>) -> Set<Int>)?,
-        valor: ((mapa: String, ignorar: Set<Int>) -> Double?)?, valorMejor: Double?, deArma: (String) -> Set<Int>, expMejor: Double?,
+        valor: ((mapa: String, ignorar: Set<Int>) -> Double?)?, valorMejor: Double?, paraSuEquipo: (String) -> Map<Int, CartasDeBuild.Una>, expMejor: Double?,
         simular: (mapa: String, ignorar: Set<Int>) -> Pair<Double, Riesgo>?,
     ): Eleccion {
         val motivos = ArrayList<String>()
@@ -193,23 +198,27 @@ object CazaPorSuCuenta {
             }
         }
 
-        // 3. La carta que más cartas útiles da por hora (la de ahora mientras le falte a alguien y otra no rinda 1,5 veces más): aparte, al final.
+        // 3. La carta, aparte, al final: primero las de sus builds (v1.384) y, de cada etapa, la que más cartas útiles da por hora (la de ahora
+        // mientras le falte a alguien y otra no rinda 1,5 veces más).
         if (cartas != null) {
             val conFalta = cartas.filterValues { it.isNotEmpty() }
             if (conFalta.isEmpty()) motivos += if (enGrupo) "Cartas: a ninguna de su grupo le falta una carta común." else "Cartas: ya no le falta ninguna carta común."
             else {
                 // La que cae le toca a una: de lo que mata el grupo, cuenta la parte de las que la necesitan (sola, todo).
-                val evaluadas = PilotoDeCartas.candidatos(conFalta, nivel, datos, catalogo, descartados, deArma).mapNotNull { o ->
-                    PilotoDelPase.mapaPara(o.mobId, nivel, datos, catalogo, proteger, simular = sim)?.let { m -> Triple(o, m, PilotoDeCartas.vale(o, m.abatesHora, cartas.size)) }
+                val e = PilotoDeCartas.elegir(cartas, paraSuEquipo, nivel, datos, catalogo, descartados, actual?.takeIf { it.tipo == Tipo.CARTAS }?.carta) {
+                    PilotoDelPase.mapaPara(it, nivel, datos, catalogo, proteger, simular = sim)
                 }
-                val mejor = evaluadas.maxByOrNull { it.third }
-                if (mejor != null) {
-                    val sigue = actual?.takeIf { it.tipo == Tipo.CARTAS }?.let { a -> evaluadas.firstOrNull { it.first.carta == a.carta } }
-                    val (o, m) = if (sigue != null && mejor.third < sigue.third * CAMBIO_CARTA) sigue else mejor
+                val elegida = e.elegida
+                if (elegida != null) {
+                    val o = elegida.objetivo; val m = elegida.mapa
                     val r = PilotoDeCartas.rinde(o, m.abatesHora, cartas.size)
+                    val uso = o.usos.values.firstOrNull()
+                    // Sola, para qué es; en grupo, para quiénes.
+                    val paraQue = if (enGrupo) "" else "; " + (if (uso == null) "es para su Álbum" else if (uso.etapa == CartasDeBuild.Etapa.YA) "es para ${CartasDeBuild.donde(uso, datos)}"
+                        else CartasDeBuild.donde(uso, datos))
                     val texto = "Cartas: busca ${datos.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${mob(o.mobId)} en ${mapa(m.mapa)}" +
-                        " (una cada ${PlanDeFarmeo.cada(r)}" + (if (o.paraArma > 0) "; es para ${if (enGrupo) "un arma" else "su arma"}" else "") + ")" + (if (enGrupo) " · la necesitan: ${o.quienes.joinToString(", ")}" else "")
-                    return Eleccion(Objetivo(Tipo.CARTAS, o.mobId, m, texto, carta = o.carta, rinde = r), "", descartes)
+                        " (una cada ${PlanDeFarmeo.cada(r)}$paraQue)" + (if (enGrupo) " · ${PilotoDeCartas.laNecesitan(o, datos)}" else "")
+                    return Eleccion(Objetivo(Tipo.CARTAS, o.mobId, m, texto, carta = o.carta, rinde = r), "", descartes, e.saltadas)
                 }
                 motivos += if (enGrupo) "Cartas: ninguna de las que les faltan tiene un mapa abierto para el nivel $nivel donde su grupo la cace sin riesgo."
                     else "Cartas: ninguna de las que le faltan tiene un mapa de su nivel donde la cace solo sin riesgo."

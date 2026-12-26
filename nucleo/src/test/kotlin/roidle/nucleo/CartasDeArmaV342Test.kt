@@ -96,16 +96,17 @@ class CartasDeArmaV342Test {
     }
 
     @Test fun `al farmear, la del arma vale por cinco del album aunque ya este registrada`() {
-        val c = PilotoDeCartas.candidatos(mapOf("Ana" to setOf(TRABAJADOR, 4004), "Eva" to setOf(4004)), 60, d, null, emptySet()) { if (it == "Ana") setOf(TRABAJADOR) else emptySet() }
+        val paraSuArma = mapOf(TRABAJADOR to CartasDeBuild.Una(TRABAJADOR, CartasDeBuild.Etapa.YA, ALABARDA, deArma = true))
+        val c = PilotoDeCartas.candidatos(mapOf("Ana" to setOf(TRABAJADOR, 4004), "Eva" to setOf(4004)), 60, d, null, emptySet()) { if (it == "Ana") paraSuArma else emptyMap() }
         val deArma = c.single { it.carta == TRABAJADOR }
         val delAlbum = c.single { it.carta == 4004 }
-        assertEquals(1 to 0, deArma.paraArma to delAlbum.paraArma)
+        assertEquals(setOf("Ana") to emptySet<String>(), deArma.usos.keys to delAlbum.usos.keys)
         assertEquals(PilotoDeCartas.rinde(deArma, 500.0, 2) * 5, PilotoDeCartas.vale(deArma, 500.0, 2), 1e-12)
         assertEquals(PilotoDeCartas.rinde(delAlbum, 500.0, 2), PilotoDeCartas.vale(delAlbum, 500.0, 2), 1e-12)
         // Con lo mismo por hora para todos los monstruos, busca la del arma, y dice cada cuánto cae de verdad.
         val simular = { _: String, _: Set<Int> -> 500.0 to Riesgo.SEGURO }
         val quiere = setOf(TRABAJADOR, 4004, 4001)
-        val o = assertNotNull(CazaPorSuCuenta.elegir("Ana", 60, d, null, null, quiere, null, deArma = { setOf(TRABAJADOR) }, simular = simular).objetivo)
+        val o = assertNotNull(CazaPorSuCuenta.elegir("Ana", 60, d, null, null, quiere, null, paraSuEquipo = { paraSuArma }, simular = simular).objetivo)
         assertEquals(TRABAJADOR, o.carta)
         assertTrue("es para su arma" in o.texto, o.texto)
         assertEquals(PilotoDeCartas.rinde(deArma, 500.0, 1), o.rinde, 1e-12)

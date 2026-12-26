@@ -1454,7 +1454,7 @@ object Autopiloto {
             dm.mapa == mapa -> "Mapa: te quedas aquí — ${dm.razon}$notaExp."
             enPiloto -> "Mapa: convendría $conviene, pero el piloto de misiones decide el mapa mientras está activo."
             FarmeoDeEquipo.salida != null -> "Mapa: convendría $conviene, pero «Farmear el equipo» está en una salida (${FarmeoDeEquipo.texto.substringBefore(" · ")})."
-            Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero " + (if (Registro.objetivoDeCarta) "el farmeo de cartas está cazando una carta del álbum." else "el pase de batalla está cazando una misión.")
+            Registro.paseObjetivo != null -> "Mapa: convendría $conviene, pero " + (if (Registro.objetivoDeCarta) "el farmeo de cartas está buscando una." else "el pase de batalla está cazando una misión.")
             Registro.grupoMiembro -> "Mapa: lo decide el líder de tu grupo."
             explorandoTodavia && !cerradoParaAlguien -> "Mapa: estoy midiendo este mapa (15 min) antes de decidir otra vez."
             else -> null

@@ -221,17 +221,21 @@ fun Luchador.conAlbum(album: AlbumDeCartas?): Luchador {
 }
 
 /**
- * Farmear cartas para el Álbum (v1.179, Angel: «añade una opción para que farmen automáticamente las cartas, así como las misiones de
- * pase, ya que ahorita hay evento y dropean más rápido»). Como el pase: un monstruo a la vez con todo el grupo, en el mapa donde más
- * rápido lo matan sin riesgo y cazando solo a ese. Las cartas son las comunes del Álbum que a alguno del grupo le faltan: ni registradas
- * en su cuenta ni en su mochila (las comunes se registran solas al caer). Las de MVP y mini jefe no: son de jefes (el bot no los caza) y
- * no se registran solas.
+ * Farmear cartas (v1.179, Angel: «añade una opción para que farmen automáticamente las cartas, así como las misiones de pase, ya que ahorita hay
+ * evento y dropean más rápido»). Como el pase: un monstruo a la vez con todo el grupo, en el mapa donde más rápido lo matan sin riesgo y cazando
+ * solo a ese. Desde la v1.384, primero las de la build de cada personaje, para su equipo ([CartasDeBuild]), y al final las comunes del Álbum que a
+ * alguno le faltan: ni registradas en su cuenta ni en su mochila (las comunes se registran solas al caer). Las de MVP y mini jefe no: son de jefes
+ * (el bot no los caza) y no se registran solas.
  */
 object PilotoDeCartas {
-    /** Una carta que farmear: el monstruo que más la suelta, su probabilidad (por 10 000) y quiénes del grupo la necesitan. */
-    data class Objetivo(val carta: Int, val mobId: Int, val chance: Int, val quienes: List<String>,
-                        /** Cuántos de [quienes] la quieren para su arma (v1.342; [CartasDeArma]). */
-                        val paraArma: Int = 0)
+    /**
+     * Una carta que farmear: el monstruo que más la suelta, su probabilidad (por 10 000), quiénes del grupo la necesitan y, de esos, los que la
+     * quieren para su equipo, con en qué pieza ([usos], v1.384); los demás, para el Álbum de su cuenta.
+     */
+    data class Objetivo(val carta: Int, val mobId: Int, val chance: Int, val quienes: List<String>, val usos: Map<String, CartasDeBuild.Una> = emptyMap()) {
+        /** Con cuál se elige: la primera entre las de quienes la necesitan. */
+        val etapa: CartasDeBuild.Etapa get() = usos.values.minOfOrNull { it.etapa } ?: CartasDeBuild.Etapa.ALBUM
+    }
 
     /** Las comunes del [catalogo] del álbum que a uno le faltan: ni en sus [registradas] ni en su [mochila]. */
     fun faltan(catalogo: Map<Int, AlbumDeCartas.Carta>, registradas: Set<Int>, mochila: List<EnMochila>): Set<Int> {
@@ -242,15 +246,15 @@ object PilotoDeCartas {
     /**
      * Las cartas que se pueden farmear ahora: por cada una que le falta a alguien de [porPersonaje] (quien → las que le faltan), el monstruo
      * que más la suelta, sin jefes ni [descartados], que viva en algún mapa que ya abre para [nivelMin]. Ordenadas por cuántos la necesitan
-     * por su probabilidad (casi todas caen al 0,01 %: lo que decide es cuántos de su monstruo se matan por hora, y eso lo simula quien
-     * la elige para cada una; este orden solo desempata). [deArma]: las que cada uno quiere para su arma (v1.342).
+     * por su probabilidad (casi todas caen al 0,01 %: lo que decide es cuántos de su monstruo se matan por hora, y eso lo simula [elegir] para
+     * cada una; este orden solo desempata). [usos]: las que cada uno quiere para su equipo (v1.384; [CartasDeBuild.paraSuEquipo]).
      */
     fun candidatos(porPersonaje: Map<String, Set<Int>>, nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?, descartados: Set<Int>,
-                   deArma: (String) -> Set<Int> = { emptySet() }): List<Objetivo> {
+                   usos: (String) -> Map<Int, CartasDeBuild.Una> = { emptyMap() }): List<Objetivo> {
         val quienesPorCarta = HashMap<Int, MutableList<String>>()
         porPersonaje.forEach { (q, cs) -> cs.forEach { quienesPorCarta.getOrPut(it) { ArrayList() } += q } }
         if (quienesPorCarta.isEmpty()) return emptyList()
-        val deCadaArma = porPersonaje.keys.associateWith(deArma)
+        val paraSuEquipo = porPersonaje.keys.associateWith(usos)
         val abiertos = HashMap<Int, Boolean>()
         fun vive(mob: Int): Boolean = abiertos.getOrPut(mob) {
             datos.mapas.any { (id, i) -> i.spawn.any { it.first == mob } && AccesoDelGrupo.entran(id, nivelMin, datos, catalogo) } ||
@@ -262,7 +266,7 @@ object PilotoDeCartas {
             for ((item, ch) in m.drops) {
                 val quienes = quienesPorCarta[item] ?: continue
                 if (ch <= 0 || (porCarta[item]?.chance ?: 0) >= ch || !vive(mid)) continue
-                porCarta[item] = quienes.distinct().let { q -> Objetivo(item, mid, ch, q, q.count { item in deCadaArma[it].orEmpty() }) }
+                porCarta[item] = quienes.distinct().let { l -> Objetivo(item, mid, ch, l, l.mapNotNull { q -> paraSuEquipo[q]?.get(item)?.let { q to it } }.toMap()) }
             }
         }
         return porCarta.values.sortedWith(compareByDescending<Objetivo> { it.quienes.size.toDouble() * it.chance }.thenBy { it.carta })
@@ -275,11 +279,79 @@ object PilotoDeCartas {
     fun rinde(o: Objetivo, abatesHora: Double, enGrupo: Int): Double = probabilidad(o.chance) / 10000.0 * abatesHora * o.quienes.size / enGrupo.coerceAtLeast(1)
 
     /**
-     * Lo que vale para elegirla (v1.342): como [rinde], con la que alguien quiere para su arma contada por [CartasDeArma.PESO] del álbum. Una
-     * del álbum suma un poco a la cuenta; la del arma, de un 5 a un 12 % de EXP por hora mientras lleve esa arma.
+     * Lo que vale para elegirla entre las de su etapa (v1.342; v1.384): como [rinde], contando a cada uno por lo que le sirve ([CartasDeBuild.Una.peso]):
+     * la que ya puede llevar, por [CartasDeArma.PESO] del Álbum; la que guardaría, por 2. Una del Álbum suma un poco a la cuenta; la del arma, de un
+     * 5 a un 12 % de EXP por hora mientras lleve esa arma.
      */
     fun vale(o: Objetivo, abatesHora: Double, enGrupo: Int): Double =
-        rinde(o, abatesHora, enGrupo) * (o.quienes.size + (CartasDeArma.PESO - 1) * o.paraArma) / o.quienes.size.coerceAtLeast(1)
+        rinde(o, abatesHora, enGrupo) * o.quienes.sumOf { q -> o.usos[q]?.peso ?: CartasDeBuild.Etapa.ALBUM.peso } / o.quienes.size.coerceAtLeast(1)
+
+    /** Las horas de caza que cuesta que caiga una, a cualquiera (cada monstruo tiene la misma probabilidad: es el promedio). */
+    fun horas(o: Objetivo, abatesHora: Double): Double = if (abatesHora > 0) 10000.0 / (probabilidad(o.chance) * abatesHora) else Double.POSITIVE_INFINITY
+
+    /**
+     * Una de la build que costaría más que esto no pasa delante de las demás (v1.384): con menos de unos 200 de su monstruo por hora casi no caería, y
+     * el grupo se quedaría ahí. Se compara con las del Álbum, por lo que vale.
+     */
+    const val HORAS_MAXIMAS = 100.0
+
+    /** La elegida, en qué mapa y lo que vale ([PilotoDeCartas.vale]). */
+    data class Elegida(val objetivo: Objetivo, val mapa: PilotoDelPase.Mapa, val vale: Double)
+
+    /** Una para el equipo de [quienes] que no se busca ahora aunque vaya antes que la elegida (o en su misma etapa), con el [porque]. */
+    data class Saltada(val carta: Int, val quienes: List<String>, val porque: String)
+
+    data class Eleccion(val elegida: Elegida?, val saltadas: List<Saltada> = emptyList())
+
+    /**
+     * Qué carta se busca (v1.384, Angel: «primero se enfocará en las de las builds de los personajes para usarlas en equipamiento y después las del
+     * álbum»). [porPersonaje]: todas las que le faltan a cada uno (las del Álbum y las de su equipo); [usos]: las de su equipo; [mapaPara]: el mapa
+     * seguro donde más se mata a un monstruo.
+     *
+     * Etapa por etapa ([CartasDeBuild.Etapa]): las que alguien ya puede llevar, las demás de su build y las del Álbum. De la primera con alguna que se
+     * pueda cazar, la que más [vale]; la de ahora ([actual]) sigue mientras esté en esa etapa y otra no valga [CazaPorSuCuenta.CAMBIO_CARTA] veces más
+     * (las cartas caen sin memoria: insistir con la misma no la acerca). Una de la build que tardaría más de [HORAS_MAXIMAS] va con las del Álbum.
+     */
+    fun elegir(porPersonaje: Map<String, Set<Int>>, usos: (String) -> Map<Int, CartasDeBuild.Una>, nivelMin: Int, datos: DatosDelJuego, catalogo: Catalogo?,
+               descartados: Set<Int>, actual: Int? = null, mapaPara: (mob: Int) -> PilotoDelPase.Mapa?): Eleccion {
+        val candidatas = candidatos(porPersonaje, nivelMin, datos, catalogo, descartados, usos)
+        val mapas = HashMap<Int, PilotoDelPase.Mapa?>()
+        fun mapa(mob: Int): PilotoDelPase.Mapa? { if (mob !in mapas) mapas[mob] = mapaPara(mob); return mapas[mob] }
+        val deEquipo = porPersonaje.keys.flatMap { q -> usos(q).values.map { q to it } }.groupBy { it.second.carta }
+        val conMonstruo = candidatas.map { it.carta }.toSet()
+        val saltadas = ArrayList<Saltada>()
+        val lentas = ArrayList<Elegida>()
+        for (etapa in CartasDeBuild.Etapa.values()) {
+            deEquipo.filter { (c, l) -> c !in conMonstruo && l.minOf { it.second.etapa } == etapa }.forEach { (c, l) ->
+                val dejado = datos.monstruos.any { (id, m) -> id in descartados && !m.jefe && m.drops.any { it.first == c && it.second > 0 } }
+                saltadas += Saltada(c, l.map { it.first }, if (dejado) "su monstruo se dejó por ahora" else "los mapas de su monstruo no abren todavía al nivel $nivelMin")
+            }
+            val van = ArrayList<Elegida>()
+            for (o in candidatas) if (o.etapa == etapa) {
+                val m = mapa(o.mobId)
+                if (m == null) { if (o.usos.isNotEmpty()) saltadas += Saltada(o.carta, o.usos.keys.toList(), "ningún mapa seguro para cazar a su monstruo"); continue }
+                val e = Elegida(o, m, vale(o, m.abatesHora, porPersonaje.size))
+                if (o.usos.isEmpty() || horas(o, m.abatesHora) <= HORAS_MAXIMAS) { van += e; continue }
+                lentas += e
+                saltadas += Saltada(o.carta, o.usos.keys.toList(), "caería una cada ${PlanDeFarmeo.cada(1 / horas(o, m.abatesHora))}")
+            }
+            if (etapa == CartasDeBuild.Etapa.ALBUM) van += lentas
+            val mejor = van.maxByOrNull { it.vale } ?: continue
+            val sigue = van.firstOrNull { it.objetivo.carta == actual }
+            return Eleccion(if (sigue != null && mejor.vale < sigue.vale * CazaPorSuCuenta.CAMBIO_CARTA) sigue else mejor, saltadas)
+        }
+        return Eleccion(null, saltadas)
+    }
+
+    /** Quiénes la necesitan y para qué: «la necesitan: Ana (su Calzado [1]), Eva (su Álbum)» o, si es solo del Álbum, «la necesitan para su Álbum: Ana, Eva». */
+    fun laNecesitan(o: Objetivo, datos: DatosDelJuego): String =
+        if (o.usos.isEmpty()) "la necesitan para su Álbum: ${o.quienes.joinToString(", ")}"
+        else "la necesitan: " + o.quienes.joinToString(", ") { q -> "$q (${o.usos[q]?.let { CartasDeBuild.donde(it, datos) } ?: "su Álbum"})" }
+
+    /** Las [saltadas] y por qué: «De su build, todavía no: Carta Raydric (Eva): ningún mapa seguro para cazar a su monstruo.» Vacío sin ninguna. */
+    fun porQueNo(saltadas: List<Saltada>, datos: DatosDelJuego, conNombres: Boolean = true): String =
+        if (saltadas.isEmpty()) "" else "De su build, todavía no: " + saltadas.joinToString("; ") { s ->
+            (datos.objeto(s.carta)?.nombre ?: "carta ${s.carta}") + (if (conNombres) " (${s.quienes.joinToString(", ")})" else "") + ": ${s.porque}" } + "."
 
     /**
      * La carta de monstro común cae al 0,005 % por abate (guía del juego: 1 de cada 20.000; v1.185). El servidor no la publica (en

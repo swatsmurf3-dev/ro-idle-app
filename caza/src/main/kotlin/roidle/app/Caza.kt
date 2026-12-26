@@ -567,6 +567,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // Las de SP de quien ataca (v1.380): cada 30 s se mira la cuenta de cada uno en su mapa (se guarda 10 min); se compran en el viaje a la tienda.
         h.scheduleWithFixedDelay({ try { revisarPocionesDeSp() } catch (e: Throwable) { Registro.anotar("Pociones de SP: ${e.message}") } }, 50, 30, TimeUnit.SECONDS)
         h.scheduleWithFixedDelay({ try { revisarCartasDeArma() } catch (e: Throwable) { Registro.anotar("Cartas de arma: ${e.message}") } }, 25, 20, TimeUnit.SECONDS)
+        // Las cartas de la build de cada uno (v1.384), con «Farmear cartas»: cada 10 s se mira si cambió algo (su build, su equipo, su nivel).
+        h.scheduleWithFixedDelay({ try { revisarCartasDeBuild() } catch (e: Throwable) { Registro.anotar("Cartas de la build: ${e.message}") } }, 5, 10, TimeUnit.SECONDS)
         // Las versiones nuevas de la app (v1.204): busca cada 3 h y, con «Actualizar sola», se instala en un momento tranquilo.
         h.scheduleWithFixedDelay({ try { lado.alReloj(momentoTranquilo()) } catch (e: Throwable) { Registro.anotar("Actualización: ${e.message}") } }, 120, 60, TimeUnit.SECONDS)
         // Farmear cartas: el piloto del pase se mueve con los avisos del pase y los cambios de mapa; con el pase apagado no llegarían.
@@ -2028,8 +2030,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     // ── Su equipo, sus cartas y su pase por su cuenta (v1.274) ──────────────────────────────────
 
     /**
-     * Lo suyo, para quien juega por su cuenta (v1.274, [roidle.nucleo.CazaPorSuCuenta]): con «Farmear el equipo», las piezas de su build; con «Farmear cartas», la carta común del Álbum que le falta a su cuenta y más le cae por hora; con el piloto del pase, las
-     * misiones de cazar de su pase. Lo mismo que la principal con su grupo, en el mismo orden, él solo y con sus números: antes solo lo hacían
+     * Lo suyo, para quien juega por su cuenta (v1.274, [roidle.nucleo.CazaPorSuCuenta]): con «Farmear el equipo», las piezas de su build; con «Farmear cartas», las cartas de la build que le elegiste
+     * y, después, las comunes que le faltan al Álbum de su cuenta (v1.384); con el piloto del pase, las misiones de cazar de su pase. Lo mismo que la principal con su grupo, en el mismo orden, él solo y con sus números: antes solo lo hacían
      * la principal y los que iban con ella. Cada segundo se mira si lo de ahora sigue (terminó lo del pase, le cayó la carta,
      * apagaste el interruptor, murió dos veces ahí); la elección corre aparte ([pedirObjetivo]) cada 15 min, al subir de nivel y al terminar
      * lo de antes. Lo caza como lo de su piloto de misiones: va al mapa con la config de quien caza solo, ignorando a los demás monstruos, y al
@@ -2080,20 +2082,30 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         c.objetivo?.let { o ->
             val sigue = when {
                 !enGrupo -> roidle.nucleo.CazaPorSuCuenta.sigue(o, a.pase,
-                    if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) cartasQueLeFaltan(a) else null)
+                    if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) susCartas(a).paraSeguirCon(o.carta) else null)
                 else -> roidle.nucleo.CazaPorSuCuenta.sigueEnGrupo(o, todas.filter { haceSolo("pase", it.a.nombre) }.map { it.a.pase },
-                    if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) todas.filter { haceSolo("cartas", it.a.nombre) }.map { cartasQueLeFaltan(it.a) } else emptyList())
+                    if (o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) todas.filter { haceSolo("cartas", it.a.nombre) }.map { susCartas(it.a).paraSeguirCon(o.carta) } else emptyList())
             }
             val motivo = when {
                 o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO && !conEquipo -> apagaste("farmeo", "Farmear el equipo")
-                o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS && !conCartas -> apagaste("cartas", "Farmear cartas del álbum")
+                o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS && !conCartas -> apagaste("cartas", roidle.nucleo.LoQueHaceCadaUno.texto("cartas"))
                 o.tipo == roidle.nucleo.CazaPorSuCuenta.Tipo.PASE && !conPase -> apagaste("pase", "Misiones del Pase de Batalla")
                 vetado(c, o.mapa.mapa) -> "murió 2 veces en una hora en ${nombreMapa(o.mapa.mapa)}"
                 !sigue -> when (o.tipo) {
                     roidle.nucleo.CazaPorSuCuenta.Tipo.PASE -> (if (enGrupo) "a ninguna de su grupo le falta ya" else "ya no le falta nada de") +
                         " ${d.monstruos[o.mob]?.nombre ?: "ese monstruo"} en su pase"
-                    roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> (if (enGrupo) "ya la tienen todas las que la buscaban:" else "ya tiene") +
-                        " ${o.carta?.let { d.objeto(it)?.nombre } ?: "esa carta"}"
+                    roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> {
+                        val carta = o.carta
+                        val nombreCarta = carta?.let { d.objeto(it)?.nombre } ?: "esa carta"
+                        // Le cayó (o ya la registró su Álbum) o, sin tenerla, dejó de buscarla (v1.384: con otra build u otro equipo ya no se la pondría).
+                        val laTienen = carta != null && todas.any { haceSolo("cartas", it.a.nombre) &&
+                            (roidle.nucleo.CartasDeBuild.cuantasTiene(carta, it.a.mochila) > 0 || it.a.album?.registradas?.contains(carta) == true) }
+                        when {
+                            laTienen -> (if (enGrupo) "ya la tienen todas las que la buscaban:" else "ya tiene") + " $nombreCarta"
+                            enGrupo -> "ya no la busca ninguna de su grupo: $nombreCarta (cambió la build o el equipo de quien la quería)"
+                            else -> "ya no busca $nombreCarta (cambió su build o su equipo)"
+                        }
+                    }
                     roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO -> "ya no busca piezas"
                 }
                 else -> null
@@ -2195,20 +2207,26 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     }
 
     /**
-     * Las cartas comunes del Álbum que le faltan a la cuenta de [a] (ni registradas ni en su mochila); null sin el estado de su Álbum (si no,
-     * parecería que le faltan todas). El catálogo es el mismo para todas las cuentas: el suyo o el de otra que ya lo tenga.
+     * Las cartas que busca uno con «Farmear cartas» (v1.384). [equipo]: las que le faltan para su equipo, con en qué pieza irían: las de la build que
+     * le elegiste y la que el motor eligió para su arma ([Registro.cartasParaSuEquipo]), aunque su Álbum ya las tenga. [album]: las comunes que le
+     * faltan al Álbum de su cuenta y se registrarían al caer; null sin el estado de su Álbum todavía (si no, parecería que le faltan todas).
      */
-    private fun cartasQueLeFaltan(a: Acompanante): Set<Int>? {
-        val album = a.album?.takeIf { it.disponible && it.conEstado } ?: return null
-        val catalogo = album.catalogo.takeIf { it.isNotEmpty() } ?: Registro.albumPrincipal?.catalogo?.takeIf { it.isNotEmpty() }
-            ?: companeros.firstNotNullOfOrNull { o -> o.a.album?.catalogo?.takeIf { it.isNotEmpty() } } ?: return null
-        // La que busca para su arma (v1.342), aunque el álbum ya la tenga.
-        return roidle.nucleo.PilotoDeCartas.faltan(catalogo, album.registradas, a.mochila) + quiereParaSuArma(a.nombre, a.mochila)
+    private class SusCartas(val equipo: Map<Int, roidle.nucleo.CartasDeBuild.Una>, val album: Set<Int>?) {
+        /** Las dos juntas; null si todavía no se sabe de ninguna. */
+        val todas: Set<Int>? = if (album == null && equipo.isEmpty()) null else album.orEmpty() + equipo.keys
+        /** Para saber si [carta] le sigue sirviendo: null si solo lo sabe su Álbum y su estado no llegó. */
+        fun paraSeguirCon(carta: Int?): Set<Int>? = todas?.takeIf { album != null || carta in equipo }
     }
 
-    /** Las cartas que [nombre] busca para su arma (v1.342, [roidle.nucleo.CartasDeArma.quiere]): mientras no tenga una para cada encaje libre. */
-    private fun quiereParaSuArma(nombre: String, mochila: List<roidle.nucleo.EnMochila>): Set<Int> =
-        roidle.nucleo.CartasDeArma.quiere(Registro.cartasDeArma[nombre.trim().lowercase()], mochila)
+    private fun susCartas(u: SuBuild, album: roidle.nucleo.AlbumDeCartas?): SusCartas {
+        val suyo = album?.takeIf { it.disponible && it.conEstado }
+        // El catálogo es el mismo para todas las cuentas: el suyo o el de otra que ya lo tenga.
+        val catalogo = if (suyo == null) null else (sequenceOf(suyo, Registro.albumPrincipal) + companeros.asSequence().map { it.a.album })
+            .firstNotNullOfOrNull { o -> o?.catalogo?.takeIf { it.isNotEmpty() } }
+        return SusCartas(Registro.cartasParaSuEquipo(u.nombre, u.mochila), if (suyo == null || catalogo == null) null else roidle.nucleo.CartasDeBuild.delAlbum(
+            roidle.nucleo.PilotoDeCartas.faltan(catalogo, suyo.registradas, u.mochila), u.build, u.nivel, u.mochila, Registro.datos))
+    }
+    private fun susCartas(a: Acompanante): SusCartas = susCartas(suBuild(a), a.album)
 
     /** [mob] se deja [horas] h para [c] (lo suyo no lo vuelve a elegir mientras tanto). */
     private fun dejarMonstruo(c: Companero, mob: Int, horas: Double) {
@@ -2280,8 +2298,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     { Registro.cuantoVender(it, a.misiones) }) { a.sePuedeVender(it) }),
             solo, sinMedir = Autopiloto.faltaMedir(listOf(a.build)))
             .let { it.copy(integrante = conSuBotin(listOf(it.integrante)).first()) }
-        val cartas = if (haceSolo("cartas", a.nombre)) cartasQueLeFaltan(a) else null
-        val paraSuArma = quiereParaSuArma(a.nombre, a.mochila)
+        // Sus cartas (v1.384), las de su build y las de su Álbum. Las de su build se calculan aparte: mientras no llegan (recién conectado), las cartas
+        // esperan; si no, saldría por una del Álbum y enseguida a otra. Al llegar se vuelve a elegir ([reelegirCartas]).
+        val suyas = if (haceSolo("cartas", a.nombre) && !faltaCalcular(suBuild(a), ahora)) susCartas(a) else null
+        val cartas = suyas?.todas
+        val paraSuEquipo = suyas?.equipo.orEmpty()
         val pase = if (haceSolo("pase", a.nombre)) a.pase else null
         if (equipo == null && cartas == null && pase == null) {
             // Encendido, pero todavía sin el estado de su Álbum o de su pase: se vuelve a mirar al minuto.
@@ -2298,7 +2319,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val h = hilo ?: return
         c.calculandoObjetivo = true
         val pedido = Runnable {
-            val r = try { elegirObjetivo(nombre, nivel, solo, evitar, equipo, cartas, pase, actual, dejados, vetados, mejores, paraSuArma) }
+            val r = try { elegirObjetivo(nombre, nivel, solo, evitar, equipo, cartas, pase, actual, dejados, vetados, mejores, paraSuEquipo) }
                 catch (e: Throwable) { ObjetivoElegido(roidle.nucleo.CazaPorSuCuenta.Eleccion(null, "No pude elegir qué cazar (${e.javaClass.simpleName}).")) }
             if (!alHilo(h) { c.calculandoObjetivo = false; if (c in companeros) aplicarObjetivo(c, r) }) c.calculandoObjetivo = false
         }
@@ -2313,7 +2334,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      */
     private fun elegirObjetivo(nombre: String, nivel: Int, yo: roidle.nucleo.CazaEnGrupo.Miembro, evitar: Set<Int>, equipo: roidle.nucleo.CazaPorSuCuenta.Equipo?,
                                cartas: Set<Int>?, pase: roidle.nucleo.EstadoDelPase?, actual: roidle.nucleo.CazaPorSuCuenta.Objetivo?, dejados: Set<Int>,
-                               vetados: Set<String>, mejores: List<String>, paraSuArma: Set<Int>): ObjetivoElegido {
+                               vetados: Set<String>, mejores: List<String>, paraSuEquipo: Map<Int, roidle.nucleo.CartasDeBuild.Una>): ObjetivoElegido {
         val d = Registro.datos; val cat = Registro.catalogo; val cal = Registro.calibracion
         val solo = listOf(yo)
         fun rend(m: String, ignorar: Set<Int>) = roidle.nucleo.MotorDeCaza.rendimiento(m, yo.en(m, d, ignorar).yo, d, cat, ignorar,
@@ -2332,7 +2353,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val juicios = ArrayList<Pair<String, roidle.nucleo.Ignorados.Juicio>>()
         val e = roidle.nucleo.CazaPorSuCuenta.elegir(yo.nombre, nivel, d, cat, equipo, cartas, pase, actual, dejados, vetados, cal,
             proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, solo, d).also { synchronized(juicios) { juicios += m to it } }.ignorar.toSet() },
-            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, deArma = { paraSuArma }, expMejor = expMejor) { m, ignorar ->
+            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, paraSuEquipo = { paraSuEquipo }, expMejor = expMejor) { m, ignorar ->
                 rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
         val o = e.objetivo
         val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
@@ -2343,8 +2364,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private class ParaLoDelGrupo(val nivelMin: Int, val miembros: List<roidle.nucleo.CazaEnGrupo.Miembro>, val equipo: roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo?,
                                  val cartas: Map<String, Set<Int>>, val pases: Map<String, roidle.nucleo.EstadoDelPase?>, val expRepartida: Boolean,
                                  val expPorZeny: Double?, val evitar: Set<Int>,
-                                 /** Las cartas que cada una busca para su arma (v1.342). */
-                                 val paraSuArma: Map<String, Set<Int>>)
+                                 /** De [cartas], las que cada una quiere para su equipo (v1.384). */
+                                 val paraSuEquipo: Map<String, Map<Int, roidle.nucleo.CartasDeBuild.Una>>)
 
     /**
      * Como [pedirObjetivo], para el grupo que lleva [c] (v1.294): [todas], ella primero y las que la siguen sin cazar aparte por el nivel. De
@@ -2368,7 +2389,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             else roidle.nucleo.CazaPorSuCuenta.EquipoDelGrupo(conSuBotin(integrantes), miembros, reglas?.botinComun ?: true, loEmpezado(integrantes, "[${a.quien()}] "),
                 sinMedir = Autopiloto.faltaMedir(buscan.map { it.a.build }))
         // Por su nombre en el grupo (el de las piezas y los papeles): «la necesitan: …», «Pase: … · Arkan 3/10».
-        val cartas = todas.filter { haceSolo("cartas", it.a.nombre) }.mapNotNull { o -> cartasQueLeFaltan(o.a)?.let { o.a.quien() to it } }.toMap()
+        // Las cartas, con las de la build de todas ya calculadas (v1.384; como en [pedirObjetivo]).
+        val conCartas = todas.filter { haceSolo("cartas", it.a.nombre) }
+        val suyas = if (conCartas.any { faltaCalcular(suBuild(it.a), ahora) }) emptyMap() else conCartas.associate { it.a.quien() to susCartas(it.a) }
+        val cartas = suyas.mapNotNull { (q, l) -> l.todas?.let { q to it } }.toMap()
         val pases = todas.filter { haceSolo("pase", it.a.nombre) }.mapNotNull { o -> o.a.pase?.let { o.a.quien() to it } }.toMap()
         if (equipo == null && cartas.isEmpty() && pases.isEmpty()) {
             // Encendido, pero todavía sin el estado de su Álbum o de su pase: se vuelve a mirar al minuto.
@@ -2385,7 +2409,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val evitar = (a.nombre.takeIf { it.isNotBlank() }?.let { Preferencias.evitarAntesDelPiloto(this, it) } ?: a.config?.let { EditarConfig.evitadosDe(it) }.orEmpty()).toSet()
         val g = ParaLoDelGrupo(todas.minOf { it.a.nivel?.toInt() ?: 0 }, miembros, equipo, cartas, pases, reglas?.expRepartida ?: true,
             todas.mapNotNull { Autopiloto.precioZenyDe(it.a.nombre) }.takeIf { it.isNotEmpty() }?.average(), evitar,
-            todas.associate { it.a.quien() to quiereParaSuArma(it.a.nombre, it.a.mochila) })
+            suyas.mapValues { it.value.equipo })
         val firma = c.firmaDeSuObjetivo
         val contados = roidle.nucleo.BonoDeDrop.contados(integrantes)
         val h = hilo ?: return
@@ -2421,7 +2445,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val juicios = ArrayList<Pair<String, roidle.nucleo.Ignorados.Juicio>>()
         val e = roidle.nucleo.CazaPorSuCuenta.elegirEnGrupo(g.nivelMin, d, cat, g.equipo, g.cartas, g.pases, g.expRepartida, actual, dejados, vetados, cal,
             proteger = { m, l -> roidle.nucleo.Ignorados.proteger(l, m, g.miembros, d).also { synchronized(juicios) { juicios += m to it } }.ignorar.toSet() },
-            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, deArma = { g.paraSuArma[it].orEmpty() }, expMejor = expMejor) { m, ignorar ->
+            valor = { m, i -> valor(m, i) }, valorMejor = valorMejor, paraSuEquipo = { g.paraSuEquipo[it].orEmpty() }, expMejor = expMejor) { m, ignorar ->
                 rend(m, ignorar)?.let { it.abatesHora to it.riesgo } }
         val o = e.objetivo
         val juicio = o?.let { x -> synchronized(juicios) { juicios.lastOrNull { (m, j) -> m == x.mapa.mapa && (j.ignorar.toSet() - x.mob) == x.mapa.ignorar.toSet() }?.second } }
@@ -2444,6 +2468,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             dejarMonstruo(c, x.mob, x.horas)
             if (nuevo) Registro.anotar("[${a.quien()}] Pase: dejo ${x.motivo} (${if (x.horas >= 2) "${x.horas.toInt()} h" else "1 h"}); sigo con otra cosa.")
         }
+        lasQueEsperan(a.quien(), r.e.saltadas, conNombres = conGrupo)
         val o = r.e.objetivo
         val antes = c.objetivo
         if (o == null) {
@@ -4804,6 +4829,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val s = principalEnLaApp()
         when (parte) {
             "pase", "cartas", "farmeo" -> {
+                if (parte == "cartas") revisarCartasDeBuild()
                 reelegirLoSuyo()
                 when (parte) {
                     "cartas" -> { cartaActual = null; cartaEvaluadaEn = 0L; cartaMotivo = "" }
@@ -4826,9 +4852,10 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     /** Encender o apagar el farmeo de cartas (desde la pantalla): se vuelve a elegir la carta y el piloto se mueve ya. */
     private fun aplicarCartas(s: Sesion?) {
         cartaActual = null; cartaEvaluadaEn = 0L; cartaMotivo = ""
+        revisarCartasDeBuild()
         reelegirLoSuyo()
-        if (Preferencias.farmearCartas(this)) Registro.anotar("Cartas: farmeo con el grupo las comunes del Álbum que le faltan a alguno, aparte de las " +
-            "misiones: cuando ni el pase ni el piloto de misiones tienen nada que cazar.")
+        if (Preferencias.farmearCartas(this)) Registro.anotar("Cartas: farmeo con el grupo, primero las de la build que le elegiste a cada personaje (para su " +
+            "equipo) y después las comunes que le faltan al Álbum de alguno, aparte de las misiones: cuando ni el pase ni el piloto de misiones tienen nada que cazar.")
         else { paseMob = null; paseMapa = null; paseMapaDe = null; if (!Preferencias.paseActivo(this) && s != null) terminarPase(s, null) }
         companeros.forEach { it.configurarPronto = true }
         s?.let { pasear(it) }
@@ -4889,8 +4916,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun pasear(s: Sesion) {
         // Cada uno con lo suyo (v1.281): si nadie del grupo lo hace (apagado en su ficha), el grupo no sale por eso.
         val conPase = Preferencias.paseActivo(this) && alguienDelGrupo("pase")
-        // Farmear las cartas del Álbum (v1.179): con este mismo piloto. Hasta la v1.276, antes que el pase (había evento y caían más rápido);
-        // desde la v1.277 van aparte de las misiones: después del pase y de lo que caza el piloto de misiones (también lo de relleno).
+        // Farmear cartas (v1.179): con este mismo piloto. Hasta la v1.276, antes que el pase (había evento y caían más rápido); desde la v1.277 van
+        // aparte de las misiones: después del pase y de lo que caza el piloto de misiones (también lo de relleno).
         val conCartas = Preferencias.farmearCartas(this) && alguienDelGrupo("cartas")
         // Farmear el equipo (v1.223): sus salidas, antes que el pase y las cartas.
         val conEquipo = Preferencias.farmearEquipo(this) && alguienDelGrupo("farmeo")
@@ -4942,7 +4969,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // contratos que se repiten). Hasta la v1.276 lo de relleno les cedía el mapa y, como casi siempre falta una carta, no avanzaba.
             if (Registro.piloto.activo) { cartasEsperanAlPiloto(s); return }
             cartasEsperando = false
-            // La común del Álbum que más cartas útiles da por hora al grupo, cazando solo a su monstruo.
+            // Las de la build de cada uno se calculan aparte, segundos después de entrar (v1.384): hasta entonces no se elige (si no, el grupo iba por una
+            // del Álbum y enseguida por otra). Lo que ya se caza, sigue.
+            if (esperaSusCartas(comps)) {
+                if (Registro.paseObjetivo == null && Registro.paseTexto != MIRANDO_CARTAS) { Registro.objetivoDeCarta = true; Registro.paseTexto = MIRANDO_CARTAS; Registro.avisarPantalla() }
+                return
+            }
+            // La carta que toca, cazando solo a su monstruo: primero las de sus builds, para su equipo; después, las comunes del Álbum.
             elegirCarta(comps, yo, nivelMin)?.let { (o, m) ->
                 val nombreCarta = d.objeto(o.carta)?.nombre ?: "carta ${o.carta}"
                 val nombreMob = d.monstruos[o.mobId]?.nombre ?: "monstruo ${o.mobId}"
@@ -4953,9 +4986,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 // Cada uno en su zona (v1.375, si elegiste «Farmear por mi cuenta»): más monstruos por hora, más cartas.
                 val zonas = zonasDelPase(o.mobId, m, comps, yo, comps.map { it.a.ranura }.sorted().joinToString(","), FarmeoDeEquipo.CARTAS)
                 cazarObjetivo(s, comps, o.mobId, m, "Cartas",
-                    "$nombreCarta de $nombreMob en $mapaNombreC · la necesitan: ${o.quienes.joinToString(", ")}" +
+                    "$nombreCarta de $nombreMob en $mapaNombreC · ${roidle.nucleo.PilotoDeCartas.laNecesitan(o, d)}" +
                         (zonas?.let { " · cada uno en su zona: ${it.farmean.joinToString(", ")}" } ?: ""),
-                    o.quienes.toSet(), "por su carta $nombreCarta; la necesitan: ${o.quienes.joinToString(", ")}")
+                    o.quienes.toSet(), "por su carta $nombreCarta; ${roidle.nucleo.PilotoDeCartas.laNecesitan(o, d)}")
                 marcarZonasDelPase()
                 return
             }
@@ -5648,40 +5681,53 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private var cartaRinde = 0.0
     private var cartaEvaluadaEn = 0L
     private var cartaMotivo = ""
+    /** Lo que buscaba cada uno para su equipo al elegir la de ahora (v1.384): si cambia, se elige otra vez ya. */
+    private var cartaFirma = ""
+    /** Desde cuándo se espera el cálculo de las cartas de la build de alguno del grupo ([esperaSusCartas]); 0 = de nadie. */
+    private var esperaCartasDesde = 0L
+
+    /** Si a alguno del grupo que farmea sus cartas todavía no se le calcularon las de su build (v1.384). Como mucho 2 min: después se sigue sin ellas. */
+    private fun esperaSusCartas(comps: List<Companero>): Boolean {
+        val ahora = System.currentTimeMillis()
+        val falta = (haceSolo("cartas", laPrincipal()) && faltaCalcular(suBuild(), ahora)) || comps.any { haceSolo("cartas", it.a.nombre) && faltaCalcular(suBuild(it.a), ahora) }
+        if (!falta) { esperaCartasDesde = 0L; return false }
+        if (esperaCartasDesde == 0L) esperaCartasDesde = ahora
+        return ahora - esperaCartasDesde < 2 * 60_000L
+    }
 
     /**
-     * La carta a farmear: de las comunes del Álbum que a alguno del grupo le faltan (ni registradas en su cuenta ni en su mochila), la que
-     * más cartas útiles da por hora (probabilidad × abates por hora del grupo en el mejor mapa seguro y abierto para todos × la parte del
-     * grupo que la necesita). Se sigue con la de ahora mientras alguien la necesite; cada 15 min se mira si otra rinde al menos 1,5 veces más.
-     * Las cartas caen sin memoria: insistir con la misma no la acerca, por eso solo se cambia por una mejor.
+     * La carta a farmear (v1.384, [roidle.nucleo.PilotoDeCartas.elegir]): primero las de la build que le elegiste a cada uno, para su equipo; después,
+     * las comunes que le faltan al Álbum de alguno (ni registradas en su cuenta ni en su mochila). De las de un mismo paso, la que más rinde por hora
+     * (probabilidad × abates por hora del grupo en el mejor mapa seguro y abierto para todos × a cuántos les sirve). Se sigue con la de ahora mientras
+     * alguien la necesite; cada 15 min, o en cuanto cambia lo que alguno busca para su equipo, se mira si otra rinde al menos 1,5 veces más.
      */
     private fun elegirCarta(comps: List<Companero>, yo: roidle.nucleo.Luchador, nivelMin: Int): Pair<roidle.nucleo.PilotoDeCartas.Objetivo, roidle.nucleo.PilotoDelPase.Mapa>? {
         val d = Registro.datos
-        val principal = Registro.albumPrincipal
-        val catalogoAlbum = (listOfNotNull(principal) + comps.mapNotNull { it.a.album }).firstOrNull { it.catalogo.isNotEmpty() }?.catalogo
-        if (catalogoAlbum == null) { cartaMotivo = "Esperando el catálogo del Álbum de Cartas."; return null }
-        val porPersonaje = LinkedHashMap<String, Set<Int>>()
-        // Solo con el estado de su cuenta ya leído: sin él, sus registradas vienen vacías y parecería que le faltan todas.
         // Solo los que farmean sus cartas (v1.281: se apaga para uno en su ficha); los demás cazan con el grupo igual.
         val principalCarta = haceSolo("cartas", laPrincipal())
         val compsCarta = comps.filter { haceSolo("cartas", it.a.nombre) }
         if (!principalCarta && compsCarta.isEmpty()) { cartaMotivo = "Nadie del grupo farmea sus cartas (apagado en su ficha)."; cartaActual = null; return null }
-        if (principalCarta) principal?.takeIf { it.disponible && it.conEstado }?.let { porPersonaje[nombrePrincipal.ifBlank { "Tu cuenta" }] = roidle.nucleo.PilotoDeCartas.faltan(catalogoAlbum, it.registradas, Registro.mochila) }
-        compsCarta.forEach { c -> c.a.album?.takeIf { it.disponible && it.conEstado }?.let { porPersonaje[c.a.quien()] = roidle.nucleo.PilotoDeCartas.faltan(catalogoAlbum, it.registradas, c.a.mochila) } }
-        if (porPersonaje.isEmpty()) { cartaMotivo = "Esperando el estado del Álbum de las cuentas."; return null }
-        // Las que cada uno busca para su arma (v1.342), aunque su álbum ya las tenga.
-        val paraSuArma = HashMap<String, Set<Int>>()
-        if (principalCarta) paraSuArma[nombrePrincipal.ifBlank { "Tu cuenta" }] = quiereParaSuArma(laPrincipal(), Registro.mochila)
-        compsCarta.forEach { c -> paraSuArma[c.a.quien()] = quiereParaSuArma(c.a.nombre, c.a.mochila) }
-        porPersonaje.entries.forEach { (q, l) -> porPersonaje[q] = l + paraSuArma[q].orEmpty() }
-        if (porPersonaje.values.all { it.isEmpty() }) { cartaMotivo = "Ya no le falta ninguna carta común a nadie del grupo."; cartaActual = null; return null }
+        val suyas = LinkedHashMap<String, SusCartas>()
+        if (principalCarta) suyas[nombrePrincipal.ifBlank { "Tu cuenta" }] = susCartas(suBuild(), Registro.albumPrincipal)
+        compsCarta.forEach { suyas[it.a.quien()] = susCartas(it.a) }
+        val porPersonaje = LinkedHashMap<String, Set<Int>>()
+        suyas.forEach { (q, l) -> l.todas?.let { porPersonaje[q] = it } }
+        if (porPersonaje.isEmpty()) {
+            cartaMotivo = if ((sequenceOf(Registro.albumPrincipal) + comps.asSequence().map { it.a.album }).all { it?.catalogo.isNullOrEmpty() }) "Esperando el catálogo del Álbum de Cartas."
+                else "Esperando el estado del Álbum de las cuentas."
+            return null
+        }
+        if (porPersonaje.values.all { it.isEmpty() }) { cartaMotivo = "A nadie del grupo le falta ya una carta para su equipo ni una común para su Álbum."; cartaActual = null; return null }
+        val usos: (String) -> Map<Int, roidle.nucleo.CartasDeBuild.Una> = { suyas[it]?.equipo.orEmpty() }
+        val firma = suyas.entries.joinToString("|") { (q, l) -> "$q:" + l.equipo.values.sortedBy { it.carta }.joinToString(",") { "${it.carta}/${it.peso}" } }
         val ahora = System.currentTimeMillis()
         cartaActual?.let { (o, m) ->
             val quienes = porPersonaje.filterValues { o.carta in it }.keys.toList()
-            if (quienes.isNotEmpty() && o.mobId !in paseDescartados && ahora - cartaEvaluadaEn < 15 * 60_000L) return o.copy(quienes = quienes) to m
+            if (quienes.isNotEmpty() && o.mobId !in paseDescartados && firma == cartaFirma && ahora - cartaEvaluadaEn < 15 * 60_000L)
+                return o.copy(quienes = quienes, usos = quienes.mapNotNull { q -> usos(q)[o.carta]?.let { q to it } }.toMap()) to m
         }
         val grupo = if (comps.isNotEmpty()) Autopiloto.miembrosDelGrupo(yo) else null
-        // Todas: las cartas comunes caen casi todas con la misma probabilidad (0,01 %), así que lo que decide es cuántos de su monstruo
+        // Todas las de un mismo paso: las cartas comunes caen casi todas con la misma probabilidad, así que lo que decide es cuántos de su monstruo
         // mata el grupo por hora, y eso solo lo dice la simulación (todas juntas tardan menos de 0,1 s en la PC; se hace cada 15 min).
         // Sin los agresivos que hacen daño y el grupo vence (v1.271): el bot también los mata; de lo que mata, al de la carta le toca su parte.
         val juicios = HashMap<String, roidle.nucleo.Ignorados.Juicio>()
@@ -5691,27 +5737,23 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 if (grupo != null) roidle.nucleo.CazaEnGrupo.rendimiento(mapa, grupo, d, Registro.catalogo, Preferencias.expRepartidaCache, Registro.calibracion, ignorar)?.let { it.abatesHora to it.riesgo }
                 else roidle.nucleo.MotorDeCaza.rendimiento(mapa, Registro.enElMapa(yo, mapa, ignorar), d, Registro.catalogo, ignorar, Registro.pocion(), Registro.calibracion, null, Registro.habilidades(), Registro.spMax())?.let { it.abatesHora to it.riesgo }
             }
-        val evaluadas = roidle.nucleo.PilotoDeCartas.candidatos(porPersonaje, nivelMin, d, Registro.catalogo, paseDescartados.keys, { paraSuArma[it].orEmpty() }).mapNotNull { o ->
-            mapaDe(o.mobId)?.let { m -> Triple(o, m, roidle.nucleo.PilotoDeCartas.vale(o, m.abatesHora, porPersonaje.size)) }
-        }
-        cartaEvaluadaEn = ahora
-        val mejor = evaluadas.maxByOrNull { it.third }
-        if (mejor == null) { cartaActual = null; cartaMotivo = "Ninguna de las cartas que faltan tiene un mapa seguro que abra para todo el grupo."; return null }
-        val actual = cartaActual?.let { (o, _) -> evaluadas.firstOrNull { it.first.carta == o.carta } }
+        val eleccion = roidle.nucleo.PilotoDeCartas.elegir(porPersonaje, usos, nivelMin, d, Registro.catalogo, paseDescartados.keys, cartaActual?.first?.carta) { mapaDe(it) }
+        cartaEvaluadaEn = ahora; cartaFirma = firma
+        lasQueEsperan("", eleccion.saltadas)
+        val o = eleccion.elegida?.objetivo
+        if (o == null) { cartaActual = null; cartaMotivo = "Ninguna de las cartas que faltan tiene un mapa seguro que abra para todo el grupo."; return null }
         // La carta se elige con lo que matan juntos (en todos los mapas de todos los monstruos); con «Farmear por mi cuenta» (v1.378), de los mapas de su
         // monstruo, el que mejor les va cada uno en su zona.
-        val elegida = (if (actual != null && mejor.third < actual.third * 1.5) actual else mejor).let { e ->
-            val enZonas = if (grupo != null) enSusZonas(e.first.mobId, yo) else null
-            (if (enZonas != null) mapaDe(e.first.mobId, enZonas) else null)?.let { Triple(e.first, it, e.third) } ?: e
-        }
-        if (cartaActual?.first?.carta != elegida.first.carta) {
-            val o = elegida.first
+        val enZonas = if (grupo != null) enSusZonas(o.mobId, yo) else null
+        val elegida = o to ((if (enZonas != null) mapaDe(o.mobId, enZonas) else null) ?: eleccion.elegida!!.mapa)
+        val rinde = roidle.nucleo.PilotoDeCartas.rinde(o, elegida.second.abatesHora, porPersonaje.size)
+        if (cartaActual?.first?.carta != o.carta) {
             Registro.anotar("Cartas: farmeo ${d.objeto(o.carta)?.nombre ?: "la carta ${o.carta}"} de ${d.monstruos[o.mobId]?.nombre ?: "monstruo ${o.mobId}"} " +
-                "(${"%.4f".format(roidle.nucleo.PilotoDeCartas.probabilidad(o.chance) / 100.0)} % por monstruo; ≈ ${"%.2f".format(roidle.nucleo.PilotoDeCartas.rinde(o, elegida.second.abatesHora, porPersonaje.size))} útiles por hora; la necesitan: ${o.quienes.joinToString(", ") { if (o.carta in paraSuArma[it].orEmpty()) "$it (para su arma)" else it }}).")
+                "(${"%.4f".format(roidle.nucleo.PilotoDeCartas.probabilidad(o.chance) / 100.0)} % por monstruo; ≈ una útil cada ${roidle.nucleo.PlanDeFarmeo.cada(rinde)}; ${roidle.nucleo.PilotoDeCartas.laNecesitan(o, d)}).")
         }
-        juicios["${elegida.first.mobId}|${elegida.second.mapa}"]?.let { Autopiloto.anotarIgnorados(null, elegida.second.mapa, it) }
-        cartaActual = elegida.first to elegida.second
-        cartaRinde = roidle.nucleo.PilotoDeCartas.rinde(elegida.first, elegida.second.abatesHora, porPersonaje.size)
+        juicios["${o.mobId}|${elegida.second.mapa}"]?.let { Autopiloto.anotarIgnorados(null, elegida.second.mapa, it) }
+        cartaActual = elegida
+        cartaRinde = rinde
         cartaMotivo = ""
         return cartaActual
     }
@@ -6383,11 +6425,142 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val antes = Registro.cartasDeArma[k]
         if (e == null) Registro.cartasDeArma.remove(k) else Registro.cartasDeArma[k] = e
         s.cartasDeArma = e
-        if (e == null || (antes?.arma == e.arma && antes.puestas == e.puestas && antes.cartas == e.cartas)) return
+        if (e != null && !(antes?.arma == e.arma && antes.puestas == e.puestas && antes.cartas == e.cartas)) {
+            val d = Registro.datos
+            val arma = roidle.nucleo.EquipoDeBuild.nombreConRanuras(d.objeto(e.arma), e.arma)
+            Registro.anotar("[$nombre] Cartas: para su $arma, " + if (e.sirven.isEmpty()) "ninguna carta común le suma en sus mapas; sigue la de la build."
+                else "las que más le suman a la EXP por hora en sus mapas son ${e.texto(d)}" + (if (e.buscar.isNotEmpty()) "; al farmear cartas, van con las primeras." else "."))
+        }
+        // Lo que busca para su arma cambió: la carta que se farmea se elige otra vez (v1.384).
+        if (antes?.buscar.orEmpty() != e?.buscar.orEmpty()) reelegirCartas(setOf(k))
+    }
+
+    // ── Las cartas de su build (v1.384) ─────────────────────────────────────────────────────────
+
+    /** Un personaje con la build que se le eligió, para saber qué cartas busca. [desde]: cuándo entró. */
+    private class SuBuild(val nombre: String, val build: roidle.nucleo.Build?, val nivel: Int, val clase: Int?, val mochila: List<roidle.nucleo.EnMochila>, val desde: Long) {
+        val clave = nombre.trim().lowercase()
+    }
+    /** La principal. */
+    private fun suBuild() = SuBuild(laPrincipal(), Autopiloto.build, Registro.parametro("Nivel base")?.toInt() ?: 0, Registro.clase, Registro.mochila, Registro.conectadoDesde)
+    private fun suBuild(a: Acompanante) = SuBuild(a.nombre, a.build, a.nivel?.toInt() ?: 0, a.claseId, a.mochila, a.conectadoDesde)
+
+    /** Con qué se calcularon las cartas de la build de cada uno (por nombre; lo primero, su build) y cuándo. */
+    private val cartasDeBuildCon = HashMap<String, Pair<List<Any?>, Long>>()
+    private var calculandoCartasDeBuild = false
+    /** Lo ya anotado de las cartas de cada uno: si la cuenta va y vuelve, no se repite. */
+    private val cartasDichas = HashSet<String>()
+
+    /** Lo que hay que calcular de uno, leído en el hilo de las sesiones. */
+    private class CuentaDeCartas(val de: SuBuild, val build: roidle.nucleo.Build, val con: List<Any?>, val armaConMotor: Boolean, val armaPorCambiar: Boolean, val en: Long)
+
+    /** Si a [u], que farmea sus cartas, le falta el cálculo de las de su build. Con la mochila sin llegar, solo en sus primeros 2 min. */
+    private fun faltaCalcular(u: SuBuild, ahora: Long): Boolean =
+        u.build != null && u.clave.isNotEmpty() && !Registro.cartasDeBuild.containsKey(u.clave) && (u.mochila.isNotEmpty() || ahora - u.desde < 2 * 60_000L)
+
+    /**
+     * Las cartas de la build que se le eligió a cada personaje y acabarían puestas (v1.384, [roidle.nucleo.CartasDeBuild]; Angel: «Para que busquen de
+     * acuerdo a la build [que] se selecciono a cada personaje»), con «Farmear cartas» encendido para él. Se miran cada 10 s y se calculan, fuera de
+     * este hilo, al cambiar su build, su nivel, su clase, lo que lleva o lo que guarda de su build, y cada 10 min (lo que vale cada bono se va
+     * midiendo). Sin su mochila todavía no: parecería que le faltan todas.
+     */
+    private fun revisarCartasDeBuild() {
+        val ahora = System.currentTimeMillis()
         val d = Registro.datos
-        val arma = roidle.nucleo.EquipoDeBuild.nombreConRanuras(d.objeto(e.arma), e.arma)
-        Registro.anotar("[$nombre] Cartas: para su $arma, " + if (e.sirven.isEmpty()) "ninguna carta común le suma en sus mapas; sigue la de la build."
-            else "las que más le suman a la EXP por hora en sus mapas son ${e.texto(d)}" + (if (e.buscar.isNotEmpty()) "; al farmear cartas las busca antes que las del álbum." else "."))
+        soltarLasQueEsperan()
+        val faltan = ArrayList<CuentaDeCartas>()
+        for (u in listOfNotNull(principalEnLaApp()?.let { suBuild() }) + companeros.map { suBuild(it.a) }) {
+            if (u.clave.isEmpty()) continue
+            val build = u.build
+            if (build == null || !haceSolo("cartas", u.nombre)) { Registro.cartasDeBuild.remove(u.clave); cartasDeBuildCon.remove(u.clave); continue }
+            if (u.nivel <= 0 || u.mochila.isEmpty()) continue
+            // La del arma que ya no cambia la elige el motor ([revisarCartasDeArma]); si dijo que ninguna le suma, la de la build.
+            val armaConMotor = Autopiloto.fueraDeLaBuild && haceSolo("equipo", u.nombre) && Registro.cartasDeArma[u.clave]?.sirven?.isEmpty() != true
+            // Con «Comprar y refinar equipo» apagado para él nadie le cambia el arma: la que lleva se queda.
+            val armaPorCambiar = haceSolo("equipo", u.nombre) && Autopiloto.armaPorCambiar(u.nombre)
+            val piezas = roidle.nucleo.EquipoDeBuild.deAhoraEnAdelante(build, u.nivel)
+            val cartas = build.equipoCompleto.flatMap { f -> f.cartas.map { it.item } }.toSet()
+            // Sin la munición: baja con cada tiro.
+            val lleva = u.mochila.filter { if (it.equipado) it.puesto != roidle.nucleo.RanuraDeBuild.MUNICION.mascara.toLong() else it.itemId in piezas || it.itemId in cartas }
+                .map { listOf(it.itemId, if (it.itemId in cartas) it.cantidad else 1, it.refino, it.cartasPuestas, if (it.equipado) it.puesto else 0L) }
+            val con = listOf<Any?>(build.id, u.nivel, u.clase, armaConMotor, armaPorCambiar, lleva)
+            val antes = cartasDeBuildCon[u.clave]
+            if (antes == null || antes.first != con || ahora - antes.second !in 0L until CARTAS_DE_BUILD_MS) faltan += CuentaDeCartas(u, build, con, armaConMotor, armaPorCambiar, ahora)
+        }
+        if (faltan.isEmpty() || calculandoCartasDeBuild) return
+        val h = hilo ?: return
+        calculandoCartasDeBuild = true
+        val pedido = Runnable {
+            val hechas = faltan.map { x ->
+                x to try {
+                    roidle.nucleo.CartasDeBuild.elegir(x.build, x.de.nivel, roidle.nucleo.DirectorDeEquipo.claseDe(x.de.clase), x.de.mochila, d, x.armaConMotor, x.armaPorCambiar, x.en)
+                } catch (e: Throwable) {
+                    Registro.anotar("[${x.de.nombre}] Cartas: no pude calcular las de su build (${e.javaClass.simpleName}); por ahora, las del Álbum.")
+                    roidle.nucleo.CartasDeBuild.Eleccion()
+                }
+            }
+            if (!alHilo(h) { calculandoCartasDeBuild = false; aplicarCartasDeBuild(hechas) }) calculandoCartasDeBuild = false
+        }
+        try { calculoPropio.execute(pedido) } catch (e: java.util.concurrent.RejectedExecutionException) { calculandoCartasDeBuild = false }
+    }
+
+    /**
+     * Lo calculado por [revisarCartasDeBuild], en el hilo de las sesiones. La que se caza ahora no se suelta porque la cuenta nueva la quite por poco
+     * ([roidle.nucleo.CartasDeBuild.Eleccion.sinSoltar]), salvo con otra build. Al registro, solo cuando cambia lo que busca; y se vuelve a elegir la carta.
+     */
+    private fun aplicarCartasDeBuild(hechas: List<Pair<CuentaDeCartas, roidle.nucleo.CartasDeBuild.Eleccion>>) {
+        val d = Registro.datos
+        val seCazan = setOfNotNull(cartaActual?.first?.carta) + companeros.mapNotNull { it.objetivo?.carta }
+        val cambiaron = HashSet<String>()
+        fun loQueBusca(e: roidle.nucleo.CartasDeBuild.Eleccion?) = e?.buscar?.mapValues { (_, u) -> Triple(u.etapa, u.pieza, u.desde) }
+        for ((x, e) in hechas) {
+            val k = x.de.clave
+            val antes = Registro.cartasDeBuild[k]?.takeIf { cartasDeBuildCon[k]?.first?.firstOrNull() == x.build.id }
+            val nueva = e.sinSoltar(antes, seCazan, roidle.nucleo.CartasDeBuild.lePide(x.build, x.de.nivel, x.de.mochila, d), x.de.mochila, x.en)
+            cartasDeBuildCon[k] = x.con to x.en
+            Registro.cartasDeBuild[k] = nueva
+            if (loQueBusca(antes) == loQueBusca(nueva)) continue
+            cambiaron += k
+            if (nueva.buscar.isEmpty()) continue
+            val texto = "[${x.de.nombre}] Cartas: de su build, ${roidle.nucleo.CartasDeBuild.texto(nueva.buscar.values, emptyMap(), d)}."
+            if (cartasDichas.add(texto)) Registro.anotar(texto)
+        }
+        reelegirCartas(cambiaron)
+    }
+
+    /**
+     * Cambió lo que buscan [cuales] (por nombre en minúsculas) para su equipo: se elige otra vez la carta, ya; el grupo, el grupo aparte de una de ellas o
+     * ella sola. Lo que caza antes que las cartas (el equipo, el pase) sigue.
+     */
+    private fun reelegirCartas(cuales: Set<String>) {
+        if (cuales.isEmpty()) return
+        fun es(c: Companero) = c.a.nombre.trim().lowercase() in cuales
+        companeros.filter { it.a.independiente && conQuienesLoSuyo(it).any { c -> es(c) } }.forEach { c ->
+            if ((c.objetivo?.tipo ?: roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) == roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS) c.objetivoEn = 0L
+        }
+        if (laPrincipal().trim().lowercase() in cuales || companeros.any { conElGrupo(it) && es(it) }) principalEnLaApp()?.let { pasear(it) }
+    }
+
+    /** Quien ya no farmea cartas (lo apagaste, o no elige él dónde cazar) no tiene ninguna esperando ([Registro.cartasQueEsperan]). */
+    private fun soltarLasQueEsperan() {
+        if (Registro.cartasQueEsperan.isEmpty()) return
+        val eligen = companeros.filter { it.a.independiente && conQuienesLoSuyo(it).any { c -> haceSolo("cartas", c.a.nombre) } }.map { it.a.quien() }.toMutableSet()
+        if (principalEnLaApp() != null && alguienDelGrupo("cartas")) eligen += ""
+        Registro.cartasQueEsperan.keys.retainAll(eligen)
+    }
+
+    /** Las cartas de la build de alguno que ya se dijo que no se pueden buscar todavía. */
+    private val cartasQueEsperanDichas = HashSet<String>()
+
+    /**
+     * Las de la build que irían antes que la elegida y todavía no se pueden buscar, y por qué: en el informe y, la primera vez de cada una, al registro.
+     * [quien]: quien elige por su cuenta (él solo o con su grupo); vacío, el grupo de la principal.
+     */
+    private fun lasQueEsperan(quien: String, saltadas: List<roidle.nucleo.PilotoDeCartas.Saltada>, conNombres: Boolean = true) {
+        val d = Registro.datos
+        if (saltadas.isEmpty()) Registro.cartasQueEsperan.remove(quien) else Registro.cartasQueEsperan[quien] = roidle.nucleo.PilotoDeCartas.porQueNo(saltadas, d, conNombres)
+        val nuevas = saltadas.filter { cartasQueEsperanDichas.add("$quien|${it.carta}") }
+        if (nuevas.isNotEmpty()) Registro.anotar((if (quien.isEmpty()) "" else "[$quien] ") + "Cartas: " + roidle.nucleo.PilotoDeCartas.porQueNo(nuevas, d, conNombres).replaceFirstChar { it.lowercase() })
     }
 
     /** Lo que se calculó de las pociones de velocidad de cada uno: con qué (mapa, nivel, arma), cuándo y qué salió. */
@@ -7810,7 +7983,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         // sus misiones. Al volver, su caza se pide de nuevo.
         val cede = c.objetivo?.takeIf { it.tipo.antesQueElRelleno }?.let { o -> when (o.tipo) {
             roidle.nucleo.CazaPorSuCuenta.Tipo.EQUIPO -> "su farmeo del equipo"
-            roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> "sus cartas del álbum"
+            roidle.nucleo.CazaPorSuCuenta.Tipo.CARTAS -> "sus cartas"
             roidle.nucleo.CazaPorSuCuenta.Tipo.PASE -> "su Pase de Batalla"
         } }
         if (p.cedeA != null && cede == null) c.cazaPiloto = ""
@@ -8750,7 +8923,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         /** Desde la pantalla (v1.375): cambió cómo caza el grupo, en grupo o «Farmear por mi cuenta». */
         fun aplicarComoCazanYa(): Boolean = enServicio { i -> i.aplicarComoCazan(i.principalEnLaApp()) }
 
-        /** Desde la pantalla: encender o apagar el farmeo de cartas del Álbum. */
+        /** Desde la pantalla: encender o apagar el farmeo de cartas (las de su build y las del Álbum). */
         fun aplicarCartasYa(): Boolean = enServicio { i -> i.aplicarCartas(i.principalEnLaApp()) }
 
         /** Desde la pantalla: encender, apagar o cambiar «Farmear el equipo» (v1.223). */
@@ -9200,3 +9373,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 private const val PASE_EXP_MINIMA = 0.4
 /** Lo que dice el piloto del pase mientras no llega el estado del pase (v1.277: las cartas lo esperan hasta 2 min, [Caza.pasear]). */
 private const val PIDIENDO_PASE = "Pidiendo las misiones del pase…"
+/** Lo que dice el farmeo de cartas mientras se calculan las de la build de cada uno (v1.384). */
+private const val MIRANDO_CARTAS = "Mirando qué cartas de su build le faltan a cada uno…"
+/** Cada cuánto se vuelven a calcular las cartas de la build de alguien aunque no haya cambiado nada (v1.384). */
+private const val CARTAS_DE_BUILD_MS = 10 * 60_000L

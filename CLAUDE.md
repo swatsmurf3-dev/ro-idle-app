@@ -59,6 +59,9 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   (con su grupo, en los mapas de su nivel), y la guía y la lista de farmeo deciden con esa medida y no con los pesos. Se guarda en memoria por build y personaje: las pruebas que
   revisan el equipo limpian con `ConjuntosMedidos.olvidar()` (o pasan `conjuntos = …`). Si cambian los objetos, los drops o el balance, mirar `ConjuntosMedidosV368Test` (con el equipo
   del informe de Angel: lo que mide el motor a cada uno).
+- Las cartas que busca cada personaje (v1.384, `CartasDeBuild`): «Farmear cartas» va primero por las de la build que se le eligió y después por las del Álbum. Qué cartas acabarían puestas lo dice la
+  guía del equipo (con el equipo medido, los drops y las ranuras): si cambian los objetos, los drops, las builds o el equipo medido, mirar `CartasDeBuildV384Test` (núcleo) y `CartasDeSuBuildV384Test`
+  (caza), que citan cartas y piezas.
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos

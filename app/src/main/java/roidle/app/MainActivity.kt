@@ -722,7 +722,7 @@ class MainActivity : ComponentActivity() {
         k.poner(cab, k.rotulo(if (activo) "● LAS HACE EL GRUPO" else "● APAGADO", if (activo) Hud.CIAN else Hud.APAGADO, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
         k.poner(p, cab)
         // Con «Farmear el equipo» encendido y sin salida ahora, por qué (v1.223).
-        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto((if (FarmeoDeEquipo.salida != null) "Ahora, el equipo: " else if (Registro.objetivoDeCarta) "Ahora, cartas del álbum: " else "") + Registro.paseTexto, Hud.CIAN, 13f))
+        if (Registro.paseTexto.isNotBlank()) k.poner(p, k.texto((if (FarmeoDeEquipo.salida != null) "Ahora, el equipo: " else if (Registro.objetivoDeCarta) "Ahora, una carta: " else "") + Registro.paseTexto, Hud.CIAN, 13f))
         else if (Preferencias.farmearEquipo(this) && FarmeoDeEquipo.texto.isNotBlank()) k.poner(p, k.texto("Farmear el equipo: " + FarmeoDeEquipo.texto, Hud.TENUE, 12.5f))
         for ((quien, e) in personajes) {
             e ?: continue

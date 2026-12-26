@@ -960,6 +960,9 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.383 · **A la forja con un mínimo de minerales, y todo en un solo viaje** (Angel, 26-dic: «que no vaya cuando tenga exactamente las cantidades para hacerlo 1 vez… Agrega una opción para yo
   poner cuántos minerales mínimo se ocupan para ir»): salía con 2 minerales, purificar y refinar eran dos viajes y cada visita era de una sola pieza. Ahora va al juntar 10 (o los que elijas, de 2 a
   100, en «Comprar y refinar equipo»), contando los del almacén, y en el mismo viaje pasa por la Kafra, purifica y refina todo lo que alcance. Detalle en `ESPECIFICACION.md`, sección v1.383.
+- ✓ v1.384 · **«Farmear cartas» busca primero las de la build de cada personaje** (Angel, 26-dic: «primero se enfocará en las de las builds de los personajes para usarlas en equipamiento y después
+  las del álbum»; «que busquen de acuerdo a la build [que] se selecciono a cada personaje»): la misma opción, con el orden 1) las que ya puede llevar, 2) las demás de su build, que se guardan hasta tener la
+  pieza, y 3) las del Álbum. Solo las que la guía acabaría poniéndole, y dice cuáles, para qué pieza y por qué no las otras. Detalle en `ESPECIFICACION.md`, sección v1.384.
 
 ---
 

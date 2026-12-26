@@ -306,7 +306,7 @@ object Demo {
             ultimo = "Hace 6 min · Arkan: El contrato «Cazar 30× Zangão» va al piloto de misiones."),
         ParteAutomatica("pase", "Misiones del Pase de Batalla", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
-        ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
+        ParteAutomatica("cartas", "Farmear cartas: build y álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
         // Fuera de «Todo automático» (v1.223); debajo, la salida de ahora y la última (v1.226).
         ParteAutomatica("farmeo", "Farmear el equipo", true, roidle.app.LoQueHaceLaApp.EXPLICA_FARMEO, enTodo = false,
             ultimo = "Hace 25 min · Arkan: Salgo a Monte Mjolnir 06 (≈ 2,2 piezas por hora).",

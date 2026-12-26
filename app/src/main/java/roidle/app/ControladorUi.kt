@@ -314,7 +314,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         "equipo" -> "no compra, no refina, no encaja ni se pone nada de su build"
         "farmeo" -> "sus piezas no se buscan al farmear el equipo (con el grupo sigue yendo)"
         "pase" -> "sus misiones del pase no cuentan al elegir qué cazar (con el grupo sigue yendo)"
-        "cartas" -> "sus cartas del álbum no cuentan al elegir qué farmear (con el grupo sigue yendo)"
+        "cartas" -> "sus cartas (las de su build y las de su álbum) no cuentan al elegir qué farmear (con el grupo sigue yendo)"
         "misiones" -> "su piloto ya no toma misiones por su cuenta: lo que tomó sale de su cola; lo que elegiste tú sigue"
         "pracas" -> "no hace fila en las plazas; si ya está adentro, termina su tiempo"
         "monedas" -> "guarda sus Monedas de MVP; si ya está en la Sala de MVP, termina la pelea"
@@ -1678,7 +1678,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("misiones", "Hacer las misiones solas", Preferencias.misionesSolas(act), LoQueHaceLaApp.EXPLICA_MISIONES),
         // v1.274: ya no solo en grupo (quien juega por su cuenta hace el suyo).
         ParteAutomatica("pase", "Misiones del Pase de Batalla", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
-        ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
+        // v1.384: primero las de la build que se le eligió a cada uno, para su equipo; después, las del Álbum.
+        ParteAutomatica("cartas", "Farmear cartas: build y álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
         // Sin límite de tiempo (v1.352: antes, un tope por día); «Todo automático» no lo enciende.
         ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
             enTodo = false, detalle = detalleFarmeo()),
@@ -2472,7 +2473,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
         if (Registro.paseObjetivo != null) return when {
             FarmeoDeEquipo.salida != null -> "Se quedan mientras buscan las piezas de «Farmear el equipo»."
-            Registro.objetivoDeCarta -> "Se quedan mientras cazan la carta del álbum."
+            Registro.objetivoDeCarta -> "Se quedan mientras buscan esa carta."
             else -> "Se quedan mientras cazan el monstruo del pase."
         }
         if (Autopiloto.mapaFijado == aqui) return "Se quedan aquí hasta que lo sueltes: el autopiloto no los mueve."

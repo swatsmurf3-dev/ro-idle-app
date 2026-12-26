@@ -16228,3 +16228,55 @@ en el detalle de una pieza, no mira el mínimo.
 - `EsperaDePurificacionTest` y `ProximasMejorasV234Test` (núcleo), con las reglas nuevas.
 - `MinimoDeMineralesV383Test` (caza, 8): los dos relojes, el de la forja y el del almacén; la opción guardada; lo que dice y lo que espera cada uno.
 - `AppRealTest.elMinimoDeMineralesSeEligeEnLaPantalla` (app): con − y +, escribiéndolo, lo que no vale y que quede guardado.
+
+## «Farmear cartas», primero las de la build de cada personaje (v1.384, 26-dic-2026)
+
+Angel (26-dic), sobre la opción de farmear cartas: «primero se enfocará en las de las builds de los personajes para usarlas en equipamiento y después las del álbum»; «que busquen de acuerdo a la
+build [que] se selecciono a cada personaje».
+
+### Qué pasaba
+
+- «Farmear cartas del álbum» elegía la que más rápido caía de las que le faltaban al Álbum de alguno. Solo contaba más (como cinco) la que el motor elige para su arma (v1.342): las
+  demás de la build, como cualquier otra.
+- La que el Álbum ya tenía registrada no se buscaba más, aunque la build la pidiera para su equipo.
+
+### Ahora
+
+La misma opción (sin otro interruptor), que ahora se llama **«Farmear cartas: build y álbum»**, con este orden:
+
+1. **Las de la build que le elegiste a cada uno y que ya puede llevar**: la pieza con ranura es suya, puesta o en la mochila. Aquí va también la que el motor elige para su arma.
+2. **Las demás de su build**: para una pieza que todavía no tiene o para más adelante. Al caer se guardan hasta entonces (v1.382).
+3. **Las comunes que le faltan al Álbum** de alguno, como antes.
+
+- **Dentro de cada paso, la que más sirve por hora** (`PilotoDeCartas.elegir`): su probabilidad, cuántos de ese monstruo se matan por hora en el mejor mapa seguro y a cuántos les sirve. La que se
+  caza sigue mientras otra de su mismo paso no caiga 1,5 veces más rápido.
+- **Solo busca las que acabarían puestas** (`CartasDeBuild`): le pregunta a la guía del equipo como si la carta ya hubiera caído. No busca la de un lugar donde le rinde más otra pieza sin ranura, la
+  de una etapa de su build que termina en 3 niveles o menos, la de un arma que no tiene o que le van a cambiar, ni la que solo sueltan los jefes.
+- **Una de la build que tardaría más de 100 h** no pasa delante: se compara con las del Álbum. Si los mapas de su monstruo no abren todavía o no son seguros, espera.
+- **De acuerdo a la build elegida**: se vuelve a mirar al cambiarle la build, al subir de nivel y al cambiar lo que lleva o lo que guarda, y cada 10 minutos. Con otra build, la carta que se buscaba
+  solo por la de antes se deja. Al entrar, el grupo espera unos segundos a saberlo (2 minutos como mucho) en vez de salir por una del Álbum y cambiar enseguida.
+- **Igual para todos**: el grupo del autopiloto, cada uno de tus otros grupos y quien caza por su cuenta. A quien se lo apagas en su ficha no se le cuentan las suyas.
+- **Qué se ve**:
+  - en «Ahora» y en el Registro, para quién y para qué pieza: «Carta Peco Peco de Peco Peco en Infierno de hormigas 02 · la necesitan: Escudo (la guarda para Cota de malla [1]), Arco (la guarda para
+    Abrigo [1])»;
+  - en Ajustes › Más ajustes › Objetivos y progresión, «Cartas que busca»: las que ya puede llevar, las que guardaría y las que no busca, con el motivo;
+  - en el informe, lo mismo de cada uno («Cartas para su equipo · …») y las que irían antes y todavía no se pueden («De su build, todavía no: …»).
+
+### Cuánto cuesta una carta
+
+Una carta común cae 1 vez de cada 20.000 monstruos. Matando de 500 a 900 por hora son de 22 a 40 h de caza por cada una, le cae a uno solo del grupo y no se puede pasar a otra cuenta. Mientras tanto el
+grupo gana mucha menos EXP: caza a un solo monstruo, que casi nunca es el mejor para subir. Por eso viene apagado, y por eso no se busca todo lo que nombra la build. Las piezas del Edén no tienen
+ranuras: a quien las lleva casi todas sus cartas le quedan guardadas.
+
+### Lo que no cambia
+
+Las cartas van después de las misiones (las del pase y las del piloto) y de «Farmear el equipo». «Registrar cartas del álbum» y las de MVP y mini jefe siguen igual. La app no le paga al NPC «Quitar
+Cartas».
+
+### Pruebas
+
+- `CartasDeBuildV384Test` (núcleo, 12): qué busca cada una de las 54 builds a cuatro niveles, con lo ideal sin cartas, con lo del Edén y sin nada: toda carta que busca entra en la pieza que dice y ninguna se
+  pierde sin motivo; el orden de los tres pasos, las 100 h, la que se caza y no se suelta por poco, el grupo y quien va solo, y los textos.
+- `CartasDeSuBuildV384Test` (caza, 10): el grupo espera la cuenta y va primero por las de sus builds; con todas, por las del Álbum; con otra build, las de la nueva; apagado para uno y para todos; la
+  munición no la repite; el arma que se queda y la que elige el motor; por su cuenta y llevando otro grupo; la ficha y el informe.
+- `CartasDeArmaV342Test` y `CazaPorSuCuentaV294Test` (núcleo), con el orden nuevo.
