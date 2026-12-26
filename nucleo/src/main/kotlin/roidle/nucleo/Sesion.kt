@@ -1685,6 +1685,12 @@ class Sesion(
         return grupo.enOtro.sigueA(c, estadoGrupo, ahora) ?: "".takeIf { grupo.enOtro.loBusca(c, estadoGrupo, ahora) }
     }
 
+    /** Qué le toca a este teléfono: seguir al otro, llevar el grupo a lo suyo o llevarlo del todo ([QueLeToca]); null si el grupo no va en dos. */
+    fun queLeToca(): QueLeToca? = grupo.enOtro.queLeToca(configDeGrupo, estadoGrupo, ahora)
+
+    /** Lo que les falta a las cuentas de este teléfono de lo que va por turnos (la caza lo mira con la corona aquí); [hace], en qué anda. */
+    fun loSuyoEntreTelefonos(que: LoSuyo, hace: String = "") { if (configDeGrupo.compartido) grupo.enOtro.alSaberLoSuyo(que, hace, ahora) }
+
     /** El grupo de los dos teléfonos no la deja entrar por su nivel: caza por su cuenta hasta que la deje. */
     fun fueraDelGrupoPorNivel(): Boolean = grupo.enOtro.fueraPorNivel(configDeGrupo, estadoGrupo, ahora)
 
@@ -1941,7 +1947,7 @@ class Sesion(
                     (if (a.aceptar) "acepto la de su grupo." else "la contesto para soltarla."))
                 enviar(GrupoPaquetes.aceptar(a.grid, a.aceptar)); enviar(GrupoPaquetes.pedirEstado())
             }
-            is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} " + (if (!enDos) "(es el líder elegido)." else if (grupo.config.esDeAqui(a.nombre)) "(va delante en este teléfono)." else "(el grupo lo lleva el otro teléfono).")); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
+            is CoordinadorDeGrupo.Accion.PasarCorona -> { linea("Grupo: le paso la corona a ${a.nombre} " + (if (!enDos) "(es el líder elegido)." else if (grupo.config.esDeAqui(a.nombre)) "(va delante en este teléfono)." else "(le toca al otro teléfono).")); enviar(GrupoPaquetes.pasarCorona(a.cuenta)); enviar(GrupoPaquetes.pedirEstado()) }
             CoordinadorDeGrupo.Accion.Llamar -> { linea("Grupo: llamo al grupo a ${mapaSinExtension()}."); enviar(GrupoPaquetes.llamar()) }
             is CoordinadorDeGrupo.Accion.ViajarAlLider -> if (configDeGrupo.liderExterno) {
                 linea("Grupo: sigo a ${configDeGrupo.lider} hasta ${a.lugar}.")

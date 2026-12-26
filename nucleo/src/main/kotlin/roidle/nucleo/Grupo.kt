@@ -740,6 +740,8 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         private val enPraca = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         fun anotarEnPraca(nombre: String, adentro: Boolean) { if (nombre.isNotBlank()) { if (adentro) enPraca += nombre.trim().lowercase() else enPraca -= nombre.trim().lowercase() } }
         fun estaEnPraca(nombre: String): Boolean = nombre.isNotBlank() && nombre.trim().lowercase() in enPraca
+        /** Un mapa donde solo está quien entró: su plaza («praca_exp01») o un piso de la Torre sin Fin. */
+        fun esSoloSuyo(mapa: String): Boolean = Lugar.base(mapa).startsWith("praca") || Torre.esMapaDeLaTorre(mapa)
 
         /** Quién está quieto en un mapa (listo para una invitación): nombre → desde cuándo; −1 = viajando o cambiando de servidor. */
         private val listos = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -1480,13 +1482,14 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         val sigo = enOtro.sigueA(c, estado, ahora)
         if (estado.soyLider) {
             if (trabado) return
-            enOtro.aQuienPasarla(c, estado, ahora)?.let { ultimaCorona = ahora; out += Accion.PasarCorona(it.cuenta, it.nombre); return }
-            // La corona cayó en otro de los de aquí: al que va delante, si está (y si no está por pasarse al otro teléfono).
-            val delante = if (cabeza || sigo != null) null else estado.miembros.firstOrNull { !it.yo && it.online && it.cuenta > 0 && c.esCabeza(it.nombre) }
+            // La corona cayó en otro de los de aquí: al que va delante, si está.
+            val delante = if (cabeza) null else estado.miembros.firstOrNull { !it.yo && it.online && it.cuenta > 0 && c.esCabeza(it.nombre) }
             if (delante != null) {
                 if (ahora - ultimaCorona >= 30_000) { ultimaCorona = ahora; out += Accion.PasarCorona(delante.cuenta, delante.nombre) }
                 return
             }
+            // Le toca al otro teléfono (con un viaje o un mandado a medias, al terminarlo).
+            if (!ocupado) enOtro.aQuienPasarla(c, estado, ahora)?.let { ultimaCorona = ahora; out += Accion.PasarCorona(it.cuenta, it.nombre); return }
             llevarElDeLosDos(ahora, miNombre, base, aqui, estado, ocupado, out)
             return
         }
@@ -1497,9 +1500,6 @@ class CoordinadorDeGrupo(var config: ConfigDeGrupo = ConfigDeGrupo()) {
         // En su plaza o en la Torre no se entra detrás: aquí se sigue cazando hasta que salga.
         if (!esSoloSuyo(l.mapa)) seguirA(l, aqui, ahora, ocupado, seguirAlLider, out)
     }
-
-    /** Un mapa donde solo está quien entró: su plaza («praca_exp01») o un piso de la Torre sin Fin. */
-    private fun esSoloSuyo(mapa: String) = Lugar.base(mapa).startsWith("praca") || Torre.esMapaDeLaTorre(mapa)
 
     /** Con la corona aquí: la contraseña elegida, las invitaciones a los de aquí que falten, las reglas y llamar al que quedó lejos. */
     private fun llevarElDeLosDos(ahora: Long, miNombre: String, base: String, aqui: String, estado: EstadoDeGrupo, ocupado: Boolean, out: MutableList<Accion>) {
