@@ -201,10 +201,77 @@ object PilotoDelPase {
     }
 
     /**
+     * El pase con cada uno en su zona (v1.371): quiénes cazan su zona con «Farmar por conta própria» ([farmean]), cuántos del monstruo de la
+     * misión matan por hora entre todos ([abatesHora]; juntos, [juntos]) y el riesgo del que más se arriesga.
+     */
+    data class Zonas(val farmean: Set<String>, val abatesHora: Double, val juntos: Double, val riesgo: Riesgo)
+
+    /** Cada uno en su zona solo si entre todos matan esto más que juntos: lo que mide el motor supone que su zona está tan llena como el mapa. */
+    const val MEJORA_EN_ZONAS = 1.2
+
+    /**
+     * Las misiones del pase con cada uno en su zona (v1.371; Angel, 25-dic: «también lo de las misiones del pase o temporada es buena
+     * información»). El asistente del juego: en el Pase de Batalla la baja en grupo vale para cada miembro, también con «Farmar por conta
+     * própria»; tienen que estar en el mismo mapa y canal (ese modo usa el canal del líder), vivos, despiertos y haber peleado hace poco,
+     * y no hace falta pegarle al mismo monstruo. Así que para la misión da igual quién mate: separados matan más, y cuenta para todos.
+     *
+     * En el mapa que ya eligió el grupo ([juntos], para cazar solo a [mob]), cazan su zona los que no son el líder ni apoyan (ni el que se
+     * queda con el Sacerdote líder), tienen «Farmar» en su bot y cazan ahí solos con el mismo filtro del grupo ([PilotoDelPase.Mapa.ignorar]:
+     * a [mob] y a los agresivos que el grupo no deja juntarse), sin más riesgo que «con pociones». Los demás siguen con el líder, y ese
+     * grupo también tiene que aguantar. Null si nadie puede, si los del líder no aguantan sin ellos o si entre todos no matan
+     * [MEJORA_EN_ZONAS] veces lo que juntos: entonces van juntos, como siempre (v1.162: separarlos sin que rinda solo lo hacía más lento).
+     */
+    fun enZonas(mob: Int?, juntos: Mapa, integrantes: List<PlanDeFarmeo.Integrante>, grupo: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego,
+                catalogo: Catalogo?, expRepartida: Boolean, calibracion: Double = 1.0): Zonas? {
+        if (integrantes.size < 2 || grupo.size < 2) return null
+        val mapa = juntos.mapa
+        val lider = integrantes.firstOrNull { it.lider } ?: integrantes.first()
+        val conElSacerdote = if (!lider.apoyo) null else integrantes.filter { it !== lider && !it.apoyo }
+            .let { l -> l.firstOrNull { it.tanque } ?: l.maxByOrNull { it.yo.hpMax } }
+        // El mismo filtro para todos: los del grupo y los que cazan su zona (la verificación del pase compara el de cada uno con ese).
+        val ignora = juntos.ignorar.toSet()
+        val parte = parteDe(mob, mapa, ignora, datos)
+        val farmean = LinkedHashSet<String>()
+        var abates = 0.0
+        var riesgo = Riesgo.SEGURO
+        for (c in integrantes) {
+            if (c === lider || c.apoyo || c === conElSacerdote || !c.farmarPorConta) continue
+            val solo = CazaEnGrupo.Miembro(c.nombre, c.yo, habilidades = c.habilidades, spMax = c.spMax, pocion = c.pocion, mochila = c.mochila, zeny = c.zeny)
+                .en(mapa, datos, ignora)
+            val pocion = c.pocion ?: Pociones.de(emptyList(), datos)
+            val r = MotorDeCaza.rendimiento(mapa, solo.yo, datos, catalogo, ignora, pocion, calibracion, null, c.habilidades, c.spMax) ?: continue
+            if (r.abatesHora * parte <= 0 || r.riesgo.orden > Riesgo.POCIONES.orden) continue
+            farmean += c.nombre; abates += r.abatesHora * parte
+            if (r.riesgo.orden > riesgo.orden) riesgo = r.riesgo
+        }
+        if (farmean.isEmpty()) return null
+        val quedan = grupo.filter { m -> farmean.none { it.equals(m.nombre, ignoreCase = true) } }
+        val rq = CazaEnGrupo.rendimiento(mapa, quedan, datos, catalogo, expRepartida, calibracion, ignora) ?: return null
+        if (rq.riesgo.orden > Riesgo.POCIONES.orden) return null
+        if (rq.riesgo.orden > riesgo.orden) riesgo = rq.riesgo
+        val total = abates + rq.abatesHora * parte
+        return if (total < juntos.abatesHora * MEJORA_EN_ZONAS) null else Zonas(farmean, total, juntos.abatesHora, riesgo)
+    }
+
+    /**
+     * El grupo junto cazando a [mob] en [mapa] con el filtro [ignorar] (v1.371), para compararlo con [enZonas]: lo que mata por hora de él
+     * ([mob] null: de todo lo que no ignora) y su riesgo. Es la cuenta del pase para un mapa ya elegido: el de una misión del piloto. Null
+     * si el motor no lo puede medir.
+     */
+    fun juntos(mob: Int?, mapa: String, ignorar: List<Int>, grupo: List<CazaEnGrupo.Miembro>, datos: DatosDelJuego, catalogo: Catalogo?,
+               expRepartida: Boolean, calibracion: Double = 1.0): Mapa? {
+        val r = CazaEnGrupo.rendimiento(mapa, grupo, datos, catalogo, expRepartida, calibracion, ignorar.toSet()) ?: return null
+        val abates = r.abatesHora * parteDe(mob, mapa, ignorar.toSet(), datos)
+        return if (abates <= 0) null else Mapa(mapa, abates, ignorar.sorted(), r.riesgo)
+    }
+
+    /**
      * La parte de [mob] en lo que se mata en [mapa] ignorando a [ignorar] (v1.271): por cuántos hay de cada uno, sin los MVP (como
      * [MotorDeCaza.rendimiento]). 1 si solo se lo mata a él.
      */
-    fun parteDe(mob: Int, mapa: String, ignorar: Set<Int>, datos: DatosDelJuego): Double {
+    fun parteDe(mob: Int?, mapa: String, ignorar: Set<Int>, datos: DatosDelJuego): Double {
+        // Sin un monstruo (lo que pide juntar una misión cae de varios): cuenta todo lo que no se ignora.
+        if (mob == null) return 1.0
         val atacados = datos.mapas[mapa]?.spawn.orEmpty().filter { (id, _) -> id !in ignorar && datos.monstruo(id, mapa)?.jefe != true }
         val total = atacados.sumOf { it.second }
         val suyo = atacados.filter { it.first == mob }.sumOf { it.second }

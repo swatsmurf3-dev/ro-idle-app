@@ -198,6 +198,11 @@ object CazaEnGrupo {
          * [MemoriaDeMapas.HORAS_SIN_MORIR] o más sin morir. Si el riesgo es «arriesgado», es solo por lo que gasta en pociones.
          */
         val aguanta: Boolean = true,
+        /**
+         * La parte del daño que le hace cada uno a cada monstruo (v1.371; nombre → monstruo → de 0 a 1; el que solo apoya, 0). Con «Quien
+         * recoge, gana» el juego le da lo que suelta al que más daño le hizo ([PlanDeFarmeo.juntos]).
+         */
+        val parteDelDano: Map<String, Map<Int, Double>> = emptyMap(),
     ) {
         /** «Arriesgado» solo por las pociones (v1.248): el tanque aguanta cada pelea, pero gasta más de 400 por hora. */
         val arriesgadoPorPociones: Boolean get() = riesgo == Riesgo.ARRIESGADO && aguanta
@@ -250,12 +255,15 @@ object CazaEnGrupo {
         val dpsTanque = DoubleArray(ids.size)
         val segTanque = DoubleArray(ids.size)
         val golpeTanque = DoubleArray(ids.size)
+        // La parte del daño de cada uno en cada monstruo (v1.371): de quién es lo que suelta con «Quien recoge, gana».
+        val parteDelDano = miembros.associate { it.nombre to HashMap<Int, Double>() }
         for (i in ids.indices) {
             val id = ids[i]; val w = pesos[i] / total
             val ps = porId.map { (m, mp) -> m to mp[id] }
             // Quien solo apoya no pega: no suma daño (sí recibe su parte de EXP si es repartida).
             val dps = ps.map { (m, p) -> if (!m.ataca || p == null || p.segundos <= 0) 0.0 else p.monstruo.hp / p.segundos }
             val suma = dps.sum().coerceAtLeast(0.0001)
+            ps.forEachIndexed { j, (m, _) -> parteDelDano.getValue(m.nombre)[id] = dps[j] / suma }
             // Lo que tarda el grupo en una pelea normal; con los Elite (1 de cada 100, triple de vida), un 2 % más en promedio.
             val seg = ps.firstNotNullOf { it.second }.monstruo.hp / suma
             // Daño en área (v1.188): lo que pega cada uno con su habilidad de área también les llega a los que están juntos; caen
@@ -343,7 +351,7 @@ object CazaEnGrupo {
         val guardadoAbate = if (lider.abatesHora > 0) lider.guardadoHora / lider.abatesHora else 0.0
         return Resultado(mapa, abates, expAbate.mapValues { it.value * abates }, zenyAbate * abates, riesgo, repartida, guardadoAbate * abates,
             ids.indices.associate { i -> ids[i] to abates * pesos[i] / total }, tanque.nombre, if (segPeleas > 0) brutoTanque / segPeleas else 0.0,
-            pocionesTanque, peor == null || peor.nivel == Aguante.Nivel.AGUANTA || sinMorir)
+            pocionesTanque, peor == null || peor.nivel == Aguante.Nivel.AGUANTA || sinMorir, parteDelDano)
     }
 
     /**

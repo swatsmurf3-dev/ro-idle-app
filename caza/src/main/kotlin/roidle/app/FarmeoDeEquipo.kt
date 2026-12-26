@@ -76,32 +76,80 @@ object FarmeoDeEquipo {
         }
     }
 
-    /** Los que la app pasó a «Farmar»: vuelven a «Seguir» aunque se apague el modo. */
-    private val porRestaurar: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Los que la app pasó a «Farmar» (y por qué: «Equipo», «Pase» o «Misión»): vuelven a «Seguir» aunque se apague el modo. */
+    private val porRestaurar = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun clave(nombre: String) = nombre.trim().lowercase()
 
-    /** Farmea su zona ahora: le pegan solo a él (para lo que valen sus runas de defensa). */
-    fun cazaSolo(nombre: String): Boolean = enElMapa && PlanDeFarmeo.modoDe(nombre, salida, true) == EditarConfig.FARMAR
+    const val PASE = "Pase"
+    const val MISION = "Misión"
+    const val EQUIPO = "Equipo"
 
     /**
-     * Lo que va en «No grupo» del bot de [nombre]: «farmar» si farmea en la salida y el líder ya llegó; «seguir» con el modo encendido
-     * ([activo]) o si la app lo había pasado a «Farmar». Null = no se toca (lo que hayas puesto tú en el juego se respeta).
+     * La misión del pase con cada uno en su zona (v1.371; [roidle.nucleo.PilotoDelPase.enZonas]): el monstruo, su mapa y quiénes cazan su zona. La pone
+     * el piloto del pase mientras caza esa misión; null = todos juntos. Lo mismo ([de] = [MISION]) con una misión que el piloto de misiones
+     * caza con el grupo: [mision] es la suya, [mob] su monstruo (null si pide juntar algo que cae de varios) e [ignorar], lo que ignora el
+     * bot del que caza su zona (lo mismo que el líder: todo el mapa menos lo de la misión).
+     */
+    class ZonasDelPase(val mob: Int?, val mapa: String, val zonas: roidle.nucleo.PilotoDelPase.Zonas, val de: String = PASE, val mision: String? = null,
+                       val ignorar: List<Int>? = null)
+    @Volatile var zonasDelPase: ZonasDelPase? = null
+    /**
+     * Lo que el grupo de quien lleva el autopiloto junta ahora para una misión (v1.371; [roidle.nucleo.RecogidaDirigida.Junta]): con la bolsa común
+     * lo recogen solo los que lo juntan. Lo pone su piloto de misiones mientras caza eso; null = nada.
+     */
+    @Volatile var junta: roidle.nucleo.RecogidaDirigida.Junta? = null
+    /** El líder ya está en el mapa de esa misión (hasta entonces, y si sale más de 3 min, todos lo siguen). */
+    @Volatile var paseEnElMapa = false
+
+    /** Caza su zona por la misión del pase o del piloto de misiones (v1.371): sin una salida a buscar piezas, que va primero. */
+    fun cazaSoloPorElPase(nombre: String): Boolean = paseEnElMapa && salida == null &&
+        zonasDelPase?.zonas?.farmean?.any { it.equals(nombre.trim(), ignoreCase = true) } == true
+
+    /** Farmea su zona ahora: le pegan solo a él (para lo que valen sus runas de defensa). */
+    fun cazaSolo(nombre: String): Boolean = (enElMapa && PlanDeFarmeo.modoDe(nombre, salida, true) == EditarConfig.FARMAR) || cazaSoloPorElPase(nombre)
+
+    /**
+     * Lo que va en «No grupo» del bot de [nombre]: «farmar» si farmea en la salida (o en la misión del pase, v1.371) y el líder ya llegó;
+     * «seguir» con el modo encendido ([activo]) o si la app lo había pasado a «Farmar». Null = no se toca (lo que hayas puesto tú en el juego
+     * se respeta).
      */
     fun modoDe(nombre: String, activo: Boolean): String? {
-        val m = PlanDeFarmeo.modoDe(nombre, salida, enElMapa)
-        if (m == EditarConfig.FARMAR) { porRestaurar += clave(nombre); return m }
-        return if (activo || clave(nombre) in porRestaurar) m else null
+        val porElPase = cazaSoloPorElPase(nombre)
+        val m = if (porElPase) EditarConfig.FARMAR else PlanDeFarmeo.modoDe(nombre, salida, enElMapa)
+        if (m == EditarConfig.FARMAR) { porRestaurar[clave(nombre)] = if (porElPase) zonasDelPase?.de ?: PASE else EQUIPO; return m }
+        return if (activo || porRestaurar.containsKey(clave(nombre))) m else null
     }
 
+    /** Por qué la app pasó a [nombre] a «Farmar» (para el registro): «Pase», «Misión» o «Equipo». */
+    fun porQueFarmea(nombre: String): String = porRestaurar[clave(nombre)] ?: EQUIPO
+
     /** Ya quedó en «Seguir»: deja de vigilarlo. */
-    fun restaurado(nombre: String) { porRestaurar -= clave(nombre) }
+    fun restaurado(nombre: String) { porRestaurar.remove(clave(nombre)) }
+
+    /**
+     * Si [nombre] deja la recogida encendida en la salida de ahora (v1.371; [roidle.nucleo.RecogidaDirigida.enciende]): con la bolsa común, solo los
+     * que buscan una pieza ahí. [conElGrupo]: caza con el grupo del líder, en el mapa de la salida.
+     */
+    fun recoge(nombre: String, conElGrupo: Boolean, botinComun: Boolean): Boolean =
+        roidle.nucleo.RecogidaDirigida.enciende(nombre, salida?.recogen, salida != null && enElMapa && conElGrupo, botinComun)
 
     /**
      * Lo que ignora el bot de [nombre] mientras farmea su zona (v1.228): todo el mapa menos los monstruos que sueltan sus piezas
-     * ([PlanDeFarmeo.ignorarDe]). Null si ahora no farmea (lo de siempre).
+     * ([PlanDeFarmeo.ignorarDe]). Cazando su zona por una misión (v1.371), lo que ignora el líder para esa misión; por el pase, null: su
+     * filtro es el del grupo (el del pase). Null si ahora no farmea (lo de siempre).
      */
-    fun filtroDe(nombre: String): List<Int>? = if (cazaSolo(nombre)) PlanDeFarmeo.ignorarDe(nombre, salida) else null
+    fun filtroDe(nombre: String): List<Int>? = when {
+        cazaSoloPorElPase(nombre) -> zonasDelPase?.takeIf { it.de == MISION }?.ignorar
+        cazaSolo(nombre) -> PlanDeFarmeo.ignorarDe(nombre, salida)
+        else -> null
+    }
+
+    /** Caza su zona por una misión del piloto (v1.371). */
+    fun cazaSoloPorLaMision(nombre: String): Boolean = zonasDelPase?.de == MISION && cazaSoloPorElPase(nombre)
+
+    /** El mapa donde cada uno caza su zona: el de la salida o, sin ella, el de la misión (del pase o del piloto). */
+    fun mapaDeLaZona(): String? = salida?.mapa ?: zonasDelPase?.mapa
 
     /**
      * Los avisos de una salida de cada uno en su zona (v1.228): la Asa de Mosca automática del líder (la principal) encendida y los que

@@ -80,7 +80,8 @@ class FarmeoSinSalidaV227Test {
         assertTrue(lg.texto.startsWith("Guante: cae en Interior de la pirámide (F3)"), lg.texto)
     }
 
-    @Test fun `sin salida dice lo mas que caeria cada pieza y donde`() {
+    @Test fun `sin salida dice lo mas que caeria cada pieza y donde`(): Unit = sinDirigirLaRecogida {
+        // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         // En grupo: los Guantes del líder en bolsa común (un tercio para él), cazando solo a las Momias.
         val l = integrantes("KnightSkuner")
         val e = PlanDeFarmeo.evaluar(l, grupo(l), PlanDeFarmeo.Modo.GRUPO, botinComun = true, nivelMin = 92, datos = d, catalogo = null, expRepartida = true)
@@ -141,7 +142,8 @@ class FarmeoSinSalidaV227Test {
         assertTrue(PlanDeFarmeo.porQueNo(e, l, d).startsWith("Nadie tiene piezas de la build por farmear"))
     }
 
-    @Test fun `con los bonos de botin se abre la salida que no llegaba`() {
+    @Test fun `con los bonos de botin se abre la salida que no llegaba`(): Unit = sinDirigirLaRecogida {
+        // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         // v1.352: una pieza que sin bonos cae menos de una vez cada 5 h y con el VIP, la Bendición y el Evento de Botín (×4,4), más.
         val bonos = BonosDeBotin(2.2, 2.0, "VIP +20 % y Bendición de la Fortuna +100 %")
         fun ver(l: List<PlanDeFarmeo.Integrante>) =

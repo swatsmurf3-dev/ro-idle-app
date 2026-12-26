@@ -973,6 +973,21 @@ class AppRealTest {
         ctl.parteAutomatica("equipo", true)
         assertTrue(Autopiloto.progresionEquipo)
         assertEquals(Autopiloto.Modo.APAGADO, Autopiloto.modo)
+        // v1.371: las misiones del pase, en grupo (por omisión, como desde la v1.162) o cada uno en su zona.
+        assertEquals(listOf(0), ctl.vista.botApp.partes.first { it.clave == "pase" }.opciones.map { it.elegida })
+        assertTrue(ctl.opcionAutomatica("pase", 0, 1)!!.contains("la baja de uno le cuenta a todos los del grupo que están en el mismo mapa y canal"))
+        assertTrue(Preferencias.paseEnZonas(act))
+        assertEquals(listOf(1), ctl.vista.botApp.partes.first { it.clave == "pase" }.opciones.map { it.elegida })
+        assertTrue(ctl.opcionAutomatica("pase", 0, 0)!!.startsWith("En grupo: "))
+        assertFalse(Preferencias.paseEnZonas(act))
+        assertNull(ctl.opcionAutomatica("pase", 1, 0))
+        // Y las misiones que caza el grupo (las del piloto y los cursos del Eden de cada uno): la opción se ve también con «Hacer las misiones solas» apagado.
+        ctl.vista.botApp.partes.first { it.clave == "misiones" }.let { assertEquals(listOf(0), it.opciones.map { o -> o.elegida }); assertTrue(it.opcionesApagado) }
+        assertTrue(ctl.opcionAutomatica("misiones", 0, 1)!!.contains("Lo que se mata en el mismo mapa cuenta para las misiones de todos"))
+        assertTrue(Preferencias.misionesEnZonas(act))
+        assertEquals(listOf(1), ctl.vista.botApp.partes.first { it.clave == "misiones" }.opciones.map { it.elegida })
+        assertTrue(ctl.opcionAutomatica("misiones", 0, 0)!!.startsWith("En grupo: "))
+        assertFalse(Preferencias.misionesEnZonas(act))
         // Apagar el pase con el farmeo de cartas encendido lo avisa (el grupo puede seguir cazando un solo monstruo).
         ctl.parteAutomatica("cartas", true)
         assertTrue(ctl.parteAutomatica("pase", false)!!.contains("cartas"))

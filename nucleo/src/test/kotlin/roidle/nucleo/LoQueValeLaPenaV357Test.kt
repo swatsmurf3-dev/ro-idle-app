@@ -142,7 +142,8 @@ class LoQueValeLaPenaV357Test {
         return PlanDeFarmeo.evaluar(integrantes, grupo, PlanDeFarmeo.Modo.GRUPO, true, 92, d, null, true, actual = actual, empezadas = empezadas, expMejor = expMejor) to integrantes
     }
 
-    @Test fun `la salida dice lo que cuesta, y desde la v1_360 se hace aunque no se pague a tiempo`() {
+    @Test fun `la salida dice lo que cuesta, y desde la v1_360 se hace aunque no se pague a tiempo`(): Unit = sinDirigirLaRecogida {
+        // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         fun enLaFabrica(e: PlanDeFarmeo.Evaluacion) = e.opciones.first { it.mapa == "kh_dun02" }
         // Solo lo busca GrinSluner (MordeSlime ya lleva el suyo): desde la v1.365 el Manto cuenta a +4 frente al del Edén, que no se refina, y
         // buscándolo los dos se paga en menos de 150 h por más que cueste.

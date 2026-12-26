@@ -114,7 +114,12 @@ class ElPapelDeCadaUnoV358Test {
         // con «Farmear el equipo» encendido la busca igual, y dice cada cuánto cae.
         val lenta = assertNotNull(elegir(botin = 1.0, comun = true).objetivo)
         assertEquals(listOf(DACTILERA), lenta.piezas.map { it.pieza.itemId })
-        assertTrue(lenta.rinde < 0.2 && lenta.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 1"), lenta.texto)
+        // Con la bolsa común recoge solo GrinSluner (v1.371) y le toca todo lo que mata el grupo: una cada 5.9 h (antes, 1 de cada 2: 11.8 h).
+        assertTrue(lenta.rinde < 0.2 && lenta.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 5.9 h)") &&
+            lenta.texto.endsWith(" · recoge solo GrinSluner (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)"), lenta.texto)
+        assertEquals(setOf("GrinSluner"), lenta.recogen)
+        val entreTodos = sinDirigirLaRecogida { assertNotNull(elegir(botin = 1.0, comun = true).objetivo) }
+        assertTrue(entreTodos.texto.startsWith("Equipo: busca Dactilera para GrinSluner (una cada 1"), entreTodos.texto)
         // Lo de antes: al Cazador no le faltaba nada, y el grupo no salía (lo de MordeSlime no lo aguantan los dos).
         medir(PapelParaElEquipo.SOLO, PapelParaElEquipo.SOLO)
         val antes = elegir(botin = 2.0, comun = false)

@@ -232,7 +232,8 @@ class MiniJefesV248Test {
         assertEquals("ahí murió alguien hace poco y es arriesgado", e.descartes["odin_tem03"])
     }
 
-    @Test fun `sin salida cada pieza dice por que`() {
+    @Test fun `sin salida cada pieza dice por que`(): Unit = sinDirigirLaRecogida {
+        // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         // Con alguien de nivel 88 el Santuario de Odín (3) no abre (abre en el 89); la Guarida III (Armadura de Goibne) sí, pero el
         // grupo no aguanta a los cuatro de Thanatos.
         val e = PlanDeFarmeo.evaluar(grupo.integrantes, grupo.miembros, PlanDeFarmeo.Modo.GRUPO, true, 88, d, null, true)

@@ -145,7 +145,12 @@ class CazaPorSuCuentaV294Test {
         val dos = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(cruzadoSinSandalias = true), null, null) { _, _ -> null }.objetivo!!
         assertEquals(setOf("Lumen", "Vesper"), dos.piezas.map { it.pieza.quien }.toSet())
         assertTrue(dos.texto.contains(" para Vesper (una cada "), dos.texto)
-        assertTrue(dos.rinde > o.rinde, "dos que las necesitan sacan más piezas útiles por hora")
+        // Con la bolsa común (v1.371) todo lo que cae le sirve a alguien: una sola recoge todo (el turno salta a la que tiene la recogida
+        // apagada) y dos, la mitad cada una. Antes a la que las buscaba sola le tocaba 1 de cada 2.
+        assertEquals(setOf("Lumen"), o.recogen)
+        assertTrue(dos.recogen.isEmpty())
+        assertEquals(o.rinde, dos.rinde, 1e-9)
+        assertEquals(o.rinde, sinDirigirLaRecogida { CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(), null, null) { _, _ -> null }.objetivo!!.rinde } * 2, 1e-9)
         // Cuando ya no les falta ninguna: el pase de todas (v1.352: sin tope por día).
         val completas = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(lumenConSandalias = true), null, mapOf("Lumen" to estado(mision("l1", 1002, 20, 0))), simular = simple)
         assertEquals(CazaPorSuCuenta.Tipo.PASE, completas.objetivo?.tipo, completas.motivo)

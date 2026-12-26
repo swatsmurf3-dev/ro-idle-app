@@ -697,8 +697,9 @@ object ConfigDeRol {
     }
 
     /**
-     * Recoger objetos sí o no (el radio se queda). Sin bolsa común en el grupo, el botín es de quien lo recoge: los
-     * acompañantes no recogen y tu principal sí, así todo termina en él. Null si ya está así.
+     * Recoger objetos sí o no (el radio se queda). Null si ya está así. Sin bolsa común en el grupo («Quien recoge, gana») el botín es de
+     * quien más daño le hizo al monstruo y le llega sin recogerlo: apagarla no lo pasa a otro. Con la bolsa común sí (v1.371,
+     * [RecogidaDirigida]): el turno del botín salta al que la tiene apagada.
      */
     fun recogida(c: JSONObject, recoge: Boolean): JSONObject? {
         val (ligada, radio) = EditarConfig.recogerDe(c)

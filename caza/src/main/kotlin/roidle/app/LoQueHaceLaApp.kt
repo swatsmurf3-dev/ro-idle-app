@@ -214,11 +214,21 @@ object LoQueHaceLaApp {
         "están en el estilo «Solo objetos», no toca la Historia ni el Prólogo (lo que pones tú con «Hacer la Historia» sí pasa a «Aventura " +
         "completa»). Mientras el piloto caza lo que no es de relleno, él elige el mapa: el farmeo del equipo, el pase y las cartas esperan " +
         "(también los de quien juega por su cuenta). Apagado, lo que tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la " +
-        "prueba de clase siguen."
+        "prueba de clase siguen. Con el grupo, lo que se mata en el mismo mapa cuenta para las misiones de todos (y para los cursos del Eden " +
+        "de cada uno). Cuando la misión pide juntar un objeto, con la «Bolsa común» lo recogen solo los que lo juntan (el dueño de la misión, " +
+        "los que tienen a medias una que pide lo mismo y el que tiene menos de 200.000 z): el turno del botín salta al que tiene la recogida " +
+        "apagada, así lo que mata cualquiera del grupo les toca a ellos; a los demás se les apaga mientras dura y al terminar se les vuelve a " +
+        "encender. «En grupo» (lo de siempre): van todos juntos. «Cada uno en su zona»: en el mapa de la misión, el que aguanta solo ahí caza " +
+        "su propia zona con «Farmear por mi cuenta», solo a lo de la misión, si entre todos matan al menos un 20 % más que juntos; el líder " +
+        "no se separa y el que solo apoya va con él. Lo que pide juntar un objeto, solo con la «Bolsa común»."
 
     const val EXPLICA_PASE = "Hace las misiones de matar monstruos del Pase de Batalla de tus personajes. Con el grupo, junta las de " +
         "todos los que van juntos y las hace una por una: primero el monstruo que más personajes necesitan; el grupo va al mapa donde " +
-        "más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. Quien juega " +
+        "más rápido lo matan sin riesgo y el bot caza solo a ese monstruo; cuando nadie lo necesita, sigue con el siguiente. «En grupo» " +
+        "(lo de siempre): van todos juntos. «Cada uno en su zona»: en el mapa de la misión, el que aguanta solo ahí caza su propia zona " +
+        "con «Farmear por mi cuenta», porque en el Pase de Batalla la baja de uno le cuenta a todos los del grupo que están en el mismo " +
+        "mapa y canal, vivos y peleando (no hace falta pegarle al mismo monstruo); solo se separan si entre todos matan al menos un 20 % " +
+        "más que juntos, el líder no se separa y el que solo apoya va con él. Quien juega " +
         "por su cuenta hace las suyas él solo, en el mapa de su nivel donde más rápido lo mata sin riesgo, si le conviene: si ahí gana " +
         "menos del 40 % de lo que le da su mejor mapa (la EXP y el zeny, a lo que valen en su plan), ese monstruo espera 1 h; sin un mapa " +
         "donde lo cace solo sin riesgo, o si en 20 min ahí no avanza, 6 h. Al terminar o al apagarlo, los monstruos ignorados vuelven a " +
@@ -237,10 +247,16 @@ object LoQueHaceLaApp {
         "caen 1 de cada 20.000; tampoco lo que solo sueltan los MVP, porque el bot no los ataca) y lleva al grupo al mapa abierto " +
         "para todos donde lo que les cae por hora mejora más su equipo. Solo sale por una pieza que mejora de verdad lo que llevan, y si " +
         "lo que mejora devuelve en 150 h de caza la EXP que cuesta buscarla; esa la busca hasta que cae. «En grupo»: van todos juntos y cazan solo a " +
-        "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla (en bolsa común la pieza le toca a cualquiera por " +
-        "turnos). «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí caza su propia zona con «Farmar por " +
-        "conta própria» (así es en el juego: no van a mapas distintos) y el botín pasa a «Quem pega, fica» mientras dura: lo que cae " +
-        "en su zona es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
+        "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla. Con la «Bolsa común» lo de cada baja va por turnos a " +
+        "uno del grupo y el turno salta al que tiene la recogida apagada: mientras dura la búsqueda recogen solo los que buscan una pieza " +
+        "ahí (y el que tiene menos de 200.000 z, para sus pociones), así lo que mata cualquiera del grupo les toca a ellos; a los demás " +
+        "se les apaga la recogida y al terminar se les vuelve a encender. Si a uno con la recogida apagada le siguen llegando objetos, " +
+        "el juego no salta su turno: todos vuelven a recoger y se reparte entre todos, como antes. Con «Quien recoge, gana» lo que " +
+        "suelta un monstruo es de quien más daño le hizo. «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí " +
+        "caza su propia zona con «Farmear por mi cuenta» (así es en el juego: no van a mapas distintos). Con la «Bolsa común» la " +
+        "regla se queda y cazan su zona todos los que aguantan solos, busquen algo o no, solo a los monstruos que sueltan las piezas: " +
+        "lo que matan también les toca a los que recogen. Solo si varios buscan piezas distintas y con cada uno a lo suyo cae claramente más, " +
+        "el botín pasa a «Quien recoge, gana» mientras dura y caza su zona solo quien busca: lo que cae ahí es suyo. El líder nunca se separa y el Sacerdote siempre acompaña a alguien: sigue al líder (si el Sacerdote es " +
         "el líder, se queda con él el tanque). Donde nadie aguanta solo, van en grupo. Las salidas cuestan EXP (en mapas fáciles se " +
         "sube mucho menos): por eso «Todo automático» no lo enciende (apagarlo, sí lo apaga). No tienen límite de tiempo: siguen mientras " +
         "a alguien le falte una pieza que caiga en un mapa que sirva (si la buscan varios y le cae a uno, siguen hasta que la tengan todos), y mientras tanto el pase y las cartas esperan. Quien juega por su cuenta busca sus piezas él solo: en el mapa de su nivel donde más le " +

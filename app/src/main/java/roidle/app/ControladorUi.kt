@@ -1652,9 +1652,15 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         ParteAutomatica("monedas", "Usar las Monedas de MVP", Preferencias.usarMonedas(act), LoQueHaceLaApp.EXPLICA_MONEDAS),
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", Preferencias.usarTorre(act), LoQueHaceLaApp.EXPLICA_TORRE),
         // v1.275: la Historia, el Prólogo, los contratos del tablero y las misiones de habilidad que el piloto puede hacer, sin elegirlas.
-        ParteAutomatica("misiones", "Hacer las misiones solas", Preferencias.misionesSolas(act), LoQueHaceLaApp.EXPLICA_MISIONES),
+        // v1.371: lo que el piloto caza con el grupo (lo suyo, lo de cada uno y sus cursos del Eden), en grupo o cada uno en su zona. Se elige
+        // también apagado: vale igual para las misiones que pones tú.
+        ParteAutomatica("misiones", "Hacer las misiones solas", Preferencias.misionesSolas(act), LoQueHaceLaApp.EXPLICA_MISIONES,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.misionesEnZonas(act)) 1 else 0, "Cómo las caza el grupo")),
+            opcionesApagado = true),
         // v1.274: ya no solo en grupo (quien juega por su cuenta hace el suyo).
-        ParteAutomatica("pase", "Misiones del Pase de Batalla", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE),
+        // v1.371: en grupo (lo de siempre, v1.162) o cada uno en su zona: la baja de uno le cuenta a todos los que están en el mismo mapa y canal.
+        ParteAutomatica("pase", "Misiones del Pase de Batalla", Preferencias.paseActivo(act), LoQueHaceLaApp.EXPLICA_PASE,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), if (Preferencias.paseEnZonas(act)) 1 else 0, "Cómo van"))),
         ParteAutomatica("cartas", "Farmear cartas del álbum", Preferencias.farmearCartas(act), LoQueHaceLaApp.EXPLICA_CARTAS),
         // v1.223: en grupo o cada uno en su zona (v1.227: antes «Cada uno solo», y se esperaba que fueran a mapas distintos), sin límite
         // de tiempo (v1.352: antes, un tope por día); «Todo automático» no lo enciende.
@@ -1850,7 +1856,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     /**
-     * Las opciones de «Farmear el equipo» (v1.223): en grupo o cada uno en su zona; y las de «Comprar y refinar equipo»
+     * Las opciones de «Farmear el equipo» (v1.223) y de «Misiones del Pase de Batalla» (v1.371): en grupo o cada uno en su zona; y las de «Comprar y refinar equipo»
      * (v1.230): solo la build, o también lo de fuera de la build que rinde claramente más. Se aplican ya.
      */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
@@ -1874,13 +1880,35 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                     "Edén, además, mientras ahí no lleve nada de la build (el arma del Edén, si rinde más). Lo que lleva puesto se queda hasta tener " +
                     "algo de la build que rinda igual o más."
         }
+        // Las misiones que caza el grupo (v1.371): en grupo o cada uno en su zona.
+        if (clave == "misiones" && fila == 0) {
+            Preferencias.guardarMisionesEnZonas(act, opcion == 1)
+            Caza.pilotear()
+            refrescarYa()
+            return if (opcion == 1) "Cada uno en su zona: en el mapa de la misión, el que aguanta solo ahí caza su propia zona con «Farmear por mi " +
+                "cuenta». Lo que se mata en el mismo mapa cuenta para las misiones de todos (y para sus cursos del Eden), así que separados matan " +
+                "más. Solo se separan si entre todos matan al menos un 20 % más que juntos; el líder no se separa y el que solo apoya va con él."
+                else "En grupo: van todos juntos a cazar lo de cada misión."
+        }
+        // El pase (v1.371): en grupo o cada uno en su zona.
+        if (clave == "pase" && fila == 0) {
+            Preferencias.guardarPaseEnZonas(act, opcion == 1)
+            Caza.aplicarPaseYa()
+            refrescarYa()
+            return if (opcion == 1) "Cada uno en su zona: en el mapa de la misión, el que aguanta solo ahí caza su propia zona con «Farmear por mi " +
+                "cuenta». En el Pase de Batalla la baja de uno le cuenta a todos los del grupo que están en el mismo mapa y canal, así que separados " +
+                "matan más. Solo se separan si entre todos matan al menos un 20 % más que juntos; el líder no se separa y el que solo apoya va con él."
+                else "En grupo: van todos juntos a cazar el monstruo de la misión."
+        }
         if (clave != "farmeo" || fila != 0) return null
         Preferencias.guardarFarmeoSolo(act, opcion == 1)
         Caza.aplicarEquipoYa()
         refrescarYa()
-        return if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmar por " +
-            "conta própria» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Donde nadie aguanta " +
-            "solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas."
+        return if (opcion == 1) "Cada uno en su zona: en el mapa del líder, el que aguanta solo ahí caza su propia zona (así es «Farmear por " +
+            "mi cuenta» en el juego: no van a mapas distintos); el líder no se separa y el Sacerdote va con él. Con la Bolsa común cazan " +
+            "su zona todos los que aguantan solos y recogen solo los que buscan una pieza: lo que mata cualquiera les toca a ellos. Donde nadie " +
+            "aguanta solo, van en grupo." else "En grupo: van todos juntos a donde caen las piezas. Con la Bolsa común recogen solo los que buscan " +
+            "una pieza ahí: lo que mata cualquiera del grupo les toca a ellos."
     }
 
     override fun modoAutopiloto(modo: Int): String? {

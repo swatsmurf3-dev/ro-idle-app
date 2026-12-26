@@ -78,7 +78,8 @@ monstruos). Lo que escribe la app (notas del combate y de los buffs, mensajes) v
 VIT, INT, DES, SUE): en las guías los corrige `NombresDelJuego.ATRIBUTOS`; lo que escribe la app usa `Atributos.NOMBRES_DEL_JUEGO`
 o `EquipoDeBuild.nombreDeBono` (`Atributos.NOMBRES`, STR…LUK, es solo la clave del parámetro «STR extra»). El ataque, ATQ, MATQ
 y MDEF (`NombresDelJuego.ATAQUE` en las guías; «ATK», «ATK arma» y «MATK mín/máx» son las claves de los parámetros). Los sistemas, como
-en el juego: Torre sin Fin, Plaza de EXP, almacén, Cocina, Asistencia, Maestro de la clase, Pase de Batalla, «Recoger todos»;
+en el juego: Torre sin Fin, Plaza de EXP, almacén, Cocina, Asistencia, Maestro de la clase, Pase de Batalla, «Recoger todos»; lo del
+grupo, igual (v1.371): «Bolsa común», «Quien recoge, gana», «Farmear por mi cuenta», «Seguir al líder»;
 «Derrotas» en el medidor y «monstruos» (no «abates») en lo demás; lo que se recoge del servidor pasa por el catálogo
 (`Recogidas.comoEnElJuego`). Las claves y lo que se compara con lo que manda el servidor siguen en portugués. Un nombre de
 habilidad o de clase que no sea el del juego va a `NombresDelJuego.HABILIDADES` o `CLASES` (y a `GENERO` el nuevo, si lleva
@@ -113,7 +114,8 @@ terminar un punto, marcarlo ahí con su versión.
   echo "sdk.dir=$SDK" > <repo>/local.properties   # local.properties no se sube (.gitignore)
   ```
   Después `gradle :app:testDebugUnitTest` y `gradle :app:assembleRelease`. Maven Central a veces contesta 429 (demasiados pedidos):
-  repetir. Igual, el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo, caza y app, sin publicar nada): mirarlo antes de
+  repetir, o si sigue, por el espejo de Google (v1.371; también lo que baja Robolectric al probar):
+  `gradle --init-script herramientas/espejo-de-maven.gradle :app:testDebugUnitTest`. Igual, el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo, caza y app, sin publicar nada): mirarlo antes de
   pasar a `main`, porque los teléfonos se actualizan solos desde Releases.
 
 ## Ver en vivo

@@ -27,11 +27,13 @@ object CazaPorSuCuenta {
     /**
      * Lo que caza: [mob] en [mapa] (con lo que ignora ahí) por [tipo]. [texto]: lo que dicen su ficha y el registro («Pase: caza Poring en
      * …»). [carta]: la que busca; [piezas]: cada cuánto le cae cada pieza; [rinde]: cartas o piezas por hora; [faltan]: lo que le faltaba del
-     * pase al elegirlo.
+     * pase al elegirlo. [recogen] (v1.371; [PlanDeFarmeo.Salida.recogen]): buscando piezas con la bolsa común de su grupo, quiénes dejan la
+     * recogida encendida (vacío = todas).
      */
     data class Objetivo(
         val tipo: Tipo, val mob: Int, val mapa: PilotoDelPase.Mapa, val texto: String,
         val carta: Int? = null, val piezas: List<PlanDeFarmeo.Aporte> = emptyList(), val rinde: Double = 0.0, val faltan: Int = 0,
+        val recogen: Set<String> = emptySet(),
     ) {
         /** El mismo objetivo (para no repetir el viaje ni el registro): el tipo, el monstruo y el mapa. */
         val clave: String get() = "${tipo.name}:$mob:${mapa.mapa}"
@@ -145,9 +147,9 @@ object CazaPorSuCuenta {
                 val piezas = s.aportes.sortedByDescending { it.porHora }
                 val texto = "Equipo: busca " + piezas.joinToString(", ") {
                     it.pieza.nombre + (if (enGrupo) " para ${it.pieza.quien}" else "") + " (una cada ${PlanDeFarmeo.cada(it.porHora)})"
-                } + " en ${mapa(s.mapa)}" + listOf(s.terminar(), s.pago()).filter { it.isNotEmpty() }.joinToString("") { " · $it" }
+                } + " en ${mapa(s.mapa)}" + listOf(s.recogida(), s.terminar(), s.pago()).filter { it.isNotEmpty() }.joinToString("") { " · $it" }
                 return Eleccion(Objetivo(Tipo.EQUIPO, s.objetivo, PilotoDelPase.Mapa(s.mapa, s.abatesHora, s.ignorar, s.riesgo), texto,
-                    piezas = piezas, rinde = s.piezasHora), "", descartes)
+                    piezas = piezas, rinde = s.piezasHora, recogen = s.recogen), "", descartes)
             }
             // Sin piezas por farmear, corto (el texto del grupo habla de «nadie» y de la plaza); con piezas, cuánto le caería y dónde.
             motivos += "Equipo: " + if (e.listas.values.all { it.isEmpty() }) {

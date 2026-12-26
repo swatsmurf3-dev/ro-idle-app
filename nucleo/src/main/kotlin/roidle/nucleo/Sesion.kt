@@ -1532,8 +1532,9 @@ class Sesion(
     }
 
     /**
-     * Mientras el grupo farmea el equipo cada uno en su zona (v1.223, [PlanDeFarmeo.Modo.SOLO]): el botín es de quien lo recoge («Quem
-     * pega, fica»), para que la pieza que cae en la zona de cada uno sea suya. Al terminar, la regla que tengas elegida.
+     * Mientras el grupo farmea el equipo cada uno en su zona sin la bolsa común (v1.223, [PlanDeFarmeo.Modo.SOLO]): el botín va con «Quien
+     * recoge, gana» («Quem pega, fica»: de quien más daño le hizo al monstruo), para que la pieza que cae en la zona de cada uno sea suya.
+     * Al terminar, la regla que tengas elegida. Con la bolsa común (v1.371, [PlanDeFarmeo.Salida.enBolsaComun]) la regla no se cambia.
      */
     @Volatile var botinParaQuienLoRecoge = false
 
@@ -1735,7 +1736,7 @@ class Sesion(
                     enviar(GrupoPaquetes.crearComoElJuego(a.nombre, senha, grupo.config.diferenciaEntrada ?: CoordinadorDeGrupo.DIFERENCIA_MAX))
                 } else { linea("Grupo: el juego no creó el grupo «${a.nombre}»; pruebo con el paquete clásico."); enviar(GrupoPaquetes.crear(a.nombre)) }
             }
-            is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en bolsa común." else "para quien lo recoge.")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
+            is CoordinadorDeGrupo.Accion.ReglaBotin -> { linea("Grupo: botín " + (if (a.comun) "en Bolsa común." else "con «Quien recoge, gana» (de quien más daño le hace al monstruo).")); enviar(GrupoPaquetes.reglaBotin(a.comun)) }
             CoordinadorDeGrupo.Accion.LlamarAlViajar -> { linea("Grupo: activo «llamar al grupo al viajar» del juego."); enviar(GrupoPaquetes.reglaLlamarAlViajar(true)) }
             is CoordinadorDeGrupo.Accion.Invitar -> { linea("Grupo: invito a ${a.nombre}."); CoordinadorDeGrupo.anotarInvitacion(a.nombre, System.currentTimeMillis()); enviar(GrupoPaquetes.invitar(a.nombre)) }
             is CoordinadorDeGrupo.Accion.ReglaDiferencia -> { linea("Grupo: solicito diferencia de entrada de ${a.niveles} niveles; pendiente de confirmación del juego."); enviar(GrupoPaquetes.reglaDiferencia(a.niveles)); enviar(GrupoPaquetes.pedirEstado()) }
@@ -2814,7 +2815,7 @@ class Sesion(
                 e.problemas.filter { it !in antes?.problemas.orEmpty() }.forEach { pr -> if ("online" in pr) Regex("\"([^\"]+)\"").find(pr)?.groupValues?.get(1)?.let { grupo.noEstaEnLinea(it, ahora) } }
                 if (e.enGrupo && (e.exp != antes?.exp || e.itens != antes?.itens || e.llamaAlViajar != antes?.llamaAlViajar))
                     linea("Grupo: el juego confirma — EXP " + (when (e.exp) { 1 -> "en partes iguales"; 0 -> "para quien mata"; else -> "sin dato" }) +
-                        " · botín " + (when (e.itens) { 1 -> "en bolsa común"; 0 -> "para quien lo recoge"; else -> "sin dato" }) +
+                        " · botín " + (when (e.itens) { 1 -> "en Bolsa común"; 0 -> "con «Quien recoge, gana»"; else -> "sin dato" }) +
                         (e.llamaAlViajar?.let { " · llamar al viajar " + if (it) "activado" else "apagado" } ?: "") + ".")
                 if (antes?.miembros?.map { it.nombre }?.toSet() != e.miembros.map { it.nombre }.toSet())
                     linea(if (e.enGrupo) "Grupo: " + e.miembros.joinToString(", ") { it.nombre + (if (it.lider) " (líder)" else "") + (if (!it.online) " (desconectado)" else "") } + "." else "Grupo: no estoy en un grupo.")

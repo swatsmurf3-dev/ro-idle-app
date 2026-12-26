@@ -1120,8 +1120,24 @@ Quien farmea sigue en el mismo mapa y en el canal del líder. Con las reglas de 
   - La config del bot la guarda en `consumiveis.asa`: `ligada`, `semAlvoPorSegundos`, `cercadoPor`, `hpAbaixoDe`, `aoVerMvp`. De
     fábrica viene apagada. La app no la lee ni la cambia.
 
+### Lo que contestó el asistente del juego (25-dic)
+
+Angel le preguntó al asistente del Discord del juego (canal «pergunte-a-ia»; avisa que puede equivocarse). Con eso la app cambió en la v1.371:
+
+- **El botín no depende de «Farmar por conta própria»**, sino de la regla Itens del grupo. Con **Bolsa comum** lo de cada baja va por turnos a un miembro, también cazando aparte, y
+  el turno salta al que está muerto, en otro mapa o canal, o con la recogida apagada. Con **Quem pega, fica** es de quien más daño le hizo al monstruo.
+- **El que farmea por su cuenta está en el canal del líder.**
+- **Pase de Batalla:** la baja cuenta para todos los del grupo en el mismo mapa y canal, vivos, despiertos y que pelearon hace poco; no hace falta pegarle al mismo monstruo.
+- **Misiones** (la wiki, «Jogar em grupo»): «o abate feito no mesmo mapa conta para as missões e a Jornada dos membros, em qualquer canal».
+
+Así que «para piezas, cartas y misiones de matar puede servir» pasa a ser lo que hace la app: recoge solo quien busca la pieza o junta el objeto, y cada uno en su zona para las
+piezas (con la Bolsa común, sin cambiar la regla) y, como opción, para el pase y las misiones.
+
 ### Lo que no se sabe
 
+- **Si la «recogida desactivada» del asistente es el interruptor del bot** (`coleta.ligada`). La app lo comprueba en vivo (v1.371).
+- Qué pasa con el objeto si al que le toca no le cabe por el peso, si las cartas van por turno, y de quién vale el bono de botín con la Bolsa común.
+- En el pase, cuánto es «peleó hace poco» y si cuenta el que solo da apoyo.
 - **Qué tan grande es «tu zona» y cuántos monstruos tiene.** Lo decide el servidor, y ni el cliente, ni la wiki, ni el motor lo dicen.
   Es el número que decide si conviene (ver la cuenta).
 - Si la opción del líder cuenta, o si el líder siempre caza normal.

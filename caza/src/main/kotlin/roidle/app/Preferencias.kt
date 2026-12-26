@@ -138,6 +138,28 @@ object Preferencias {
     fun paseActivo(c: Almacenes): Boolean = p(c).getBoolean("pase_activo", true)
     fun guardarPaseActivo(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_activo", si).apply() }
     /**
+     * Las misiones del pase con cada uno en su zona (v1.371, [roidle.nucleo.PilotoDelPase.enZonas]); por omisión no: en la v1.162 Angel pidió que el
+     * pase fuera siempre en grupo (los ensayos que los separaban solo lo hacían más lento).
+     */
+    fun paseEnZonas(c: Almacenes): Boolean = p(c).getBoolean("pase_en_zonas", false)
+    fun guardarPaseEnZonas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("pase_en_zonas", si).apply() }
+    /**
+     * Las misiones que caza el grupo (las del piloto: las de quien lo lleva, las de cada uno y sus cursos del Eden) con cada uno en su zona
+     * (v1.371; Angel, 26-dic: «Aplica la misma regla para misiones en grupo y para cuando uno tenga que hacer sus misiones del eden»). Por
+     * omisión no, como el pase: se elige en «Hacer las misiones solas».
+     */
+    fun misionesEnZonas(c: Almacenes): Boolean = p(c).getBoolean("misiones_en_zonas", false)
+    fun guardarMisionesEnZonas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("misiones_en_zonas", si).apply() }
+    /** La recogida dirigida se probó y el juego no saltó el turno de quien la tenía apagada (v1.371, [roidle.nucleo.RecogidaDirigida]): no se dirige más. */
+    fun recogidaNoDirige(c: Almacenes): Boolean = p(c).getBoolean("recogida_no_dirige", false)
+    fun guardarRecogidaNoDirige(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("recogida_no_dirige", si).apply() }
+    /** La app le apagó la recogida a [personaje] (quien lleva el grupo) en una salida (v1.371): al terminar se la vuelve a encender; si la apagaste tú, no. */
+    fun recogidaApagadaPorLaApp(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && p(c).getBoolean("recogida_apagada:" + personaje.lowercase(), false)
+    fun guardarRecogidaApagadaPorLaApp(c: Almacenes, personaje: String, si: Boolean) {
+        if (personaje.isBlank()) return
+        p(c).edit().apply { if (si) putBoolean("recogida_apagada:" + personaje.lowercase(), true) else remove("recogida_apagada:" + personaje.lowercase()) }.apply()
+    }
+    /**
      * Farmear las cartas comunes del Álbum que le faltan al grupo, con el piloto del pase (por omisión, no). Desde la v1.277, aparte de las
      * misiones: después del pase y de lo que caza el piloto de misiones.
      */

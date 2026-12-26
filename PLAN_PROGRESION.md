@@ -301,7 +301,8 @@ Con el próximo diagnóstico confirmar:
       cuentan para el bono.
 
       Detalle en `ESPECIFICACION.md`, sección v1.227.
-31. **«Farmar por conta própria», revisado el 14-dic** (sin versión: estudio). Está en `NOVEDADES_WIKI.md`, sección 14.
+31. **«Farmar por conta própria», revisado el 14-dic** (sin versión: estudio). Está en `NOVEDADES_WIKI.md`, sección 14. Desde la v1.371 (26-dic), con lo que contestó el asistente
+    del juego sobre el botín y las bajas: ahí, «Lo que contestó el asistente del juego».
     - *Lo que salió:*
       - para subir de nivel no conviene, porque con el grupo de Angel pierde de 5 a 44 % de EXP donde suben;
       - para piezas, cartas y misiones de matar puede servir, en mapas fáciles donde cada uno aguanta solo;
@@ -883,6 +884,18 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Para decidir (Angel): el aviso en el teléfono, qué cuenta como raro, las solas una por tarjeta, y qué pantalla sigue.
 
   Detalle en `ESPECIFICACION.md`, sección v1.369.
+- ✓ v1.371 · **El botín y las bajas del grupo, como los reparte el juego** (Angel, 25 y 26-dic, con lo que le contestó el asistente del juego: «Está información nos ayuda mucho para
+  mejorar los grupos»; «También lo de las misiones del pase»; «Aplica la misma regla para misiones en grupo y para cuando uno tenga que hacer sus misiones del eden»):
+  - con «Bolsa común» el turno del botín salta al que tiene la recogida apagada: buscando una pieza recogen solo los que la buscan (y el que tiene menos de 200.000 z), y lo que mata
+    cualquiera del grupo les toca a ellos; a los demás se les apaga mientras dura y se les devuelve al terminar. La app comprueba en vivo que de verdad no les llegue nada; si les
+    llega, vuelve al reparto de antes;
+  - «Cada uno en su zona» con Bolsa común ya no cambia la regla: cazan su zona todos los que aguantan solos, solo a los monstruos de las piezas;
+  - con «Quien recoge, gana», la pieza es de quien más daño le hace al monstruo (por la parte del daño de cada uno);
+  - lo que pide juntar una misión del grupo o el curso del Eden de uno lo recogen solo los que lo juntan;
+  - el Pase de Batalla y las misiones del piloto, con «Cada uno en su zona» como opción (apagada por omisión): las bajas cuentan para todos los que están en el mismo mapa.
+  - Para decidir (Angel): si las dos opciones vienen encendidas, los 200.000 z y el 20 %; y nada de esto se probó todavía en el juego.
+
+  Detalle en `ESPECIFICACION.md`, sección v1.371.
 
 ---
 

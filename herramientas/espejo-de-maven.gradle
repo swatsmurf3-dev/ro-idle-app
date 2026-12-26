@@ -1,0 +1,12 @@
+// Para compilar y probar la app desde una sesión cuando Maven Central contesta 429 (v1.371): lo mismo, por el espejo oficial que hospeda Google.
+//   gradle --init-script herramientas/espejo-de-maven.gradle :app:testDebugUnitTest
+// No lo usa el repositorio ni GitHub: solo quien lo pasa con --init-script.
+def espejo = "https://maven-central.storage-download.googleapis.com/maven2/"
+def cambiar = { repos -> repos.all { r ->
+    if (r instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository && r.url.toString().contains("repo.maven.apache.org")) r.url = uri(espejo)
+} }
+beforeSettings { s -> cambiar(s.pluginManagement.repositories) }
+settingsEvaluated { s -> cambiar(s.pluginManagement.repositories); cambiar(s.dependencyResolutionManagement.repositories) }
+allprojects { p -> cambiar(p.buildscript.repositories); cambiar(p.repositories) }
+// Robolectric baja su Android al correr las pruebas: por el mismo espejo.
+allprojects { p -> p.tasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2' } }

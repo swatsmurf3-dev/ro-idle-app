@@ -15,6 +15,9 @@ class Botin {
 
     @Synchronized fun vaciar() = cantidades.clear()
 
+    /** Cuántos lleva recogidos de [ids] (v1.371: para ver si a quien tiene la recogida apagada le sigue llegando lo de los monstruos). */
+    @Synchronized fun de(ids: Set<Int>): Long = cantidades.entries.sumOf { (id, n) -> if (id in ids) n else 0L }
+
     val vacio: Boolean @Synchronized get() = cantidades.isEmpty()
     val objetos: Long @Synchronized get() = cantidades.values.sum()
 

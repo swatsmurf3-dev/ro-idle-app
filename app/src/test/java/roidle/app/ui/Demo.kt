@@ -302,8 +302,10 @@ object Demo {
         ParteAutomatica("torre", "Subir la Torre sin Fin (gratis)", true, roidle.app.LoQueHaceLaApp.EXPLICA_TORRE,
             ultimo = "Hace 3 h · Arkan: Terminó la subida (piso 23); vuelvo a cazar."),
         ParteAutomatica("misiones", "Hacer las misiones solas", true, roidle.app.LoQueHaceLaApp.EXPLICA_MISIONES,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 0, "Cómo las caza el grupo")), opcionesApagado = true,
             ultimo = "Hace 6 min · Arkan: El contrato «Cazar 30× Zangão» va al piloto de misiones."),
         ParteAutomatica("pase", "Misiones del Pase de Batalla", true, roidle.app.LoQueHaceLaApp.EXPLICA_PASE,
+            opciones = listOf(OpcionesDeParte(listOf("En grupo", "Cada uno en su zona"), 0, "Cómo van")),
             ultimo = "Hace 5 min · Arkan: Cazar Wolf rinde 1,2 M por hora y en Bosque de Payon les sirve a Bruma y Vesper."),
         ParteAutomatica("cartas", "Farmear cartas del álbum", false, roidle.app.LoQueHaceLaApp.EXPLICA_CARTAS, ultimo = "Apagado"),
         // v1.223: encendido, con sus opciones (fuera de «Todo automático»); v1.226: debajo, la salida de ahora y la última.

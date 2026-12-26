@@ -15461,3 +15461,135 @@ parte. Mirando el registro, la otra parte dice cuántos útiles no viste.
 - **La ficha de cada personaje** sigue como estaba (v1.270): lo que hace el otro grupo se ve en Inicio y en lo que dice su ficha («Por el pase del grupo en…»). El resto de las
   pantallas (Mapas, Ajustes, la ficha) no cambió de orden: dime cuál sigue.
 - **Las cuentas que juegan solas** van una por tarjeta, todas con el título «Sola». Si prefieres que vayan juntas en una sola tarjeta, como antes, se cambia.
+
+## El botín y las bajas del grupo, como los reparte el juego (v1.371, 26-dic-2026)
+
+Angel (25-dic), con tres respuestas del asistente del juego (el canal «pergunte-a-ia» de su Discord): «Está información nos ayuda mucho para mejorar los grupos». Con un ejemplo: «si en
+un grupo de cuatro … todos farmear por su cuenta … y se está farmeando un equipamiento en específico de un personaje, si los demás personajes apagan la recogida y ese item iba a caer a
+uno de ellos, le caerá solamente al que tiene la recogida activada». Después: «También lo de las misiones del pase o temporada es buena información», y el 26-dic: «Aplica la misma
+regla para misiones en grupo y para cuando uno tenga que hacer sus misiones del eden».
+
+(Es la v1.371 porque el PR abierto de la revisión de errores ya usa la v1.370.)
+
+### Lo que dijo el asistente del juego
+
+- **El botín no depende de «Farmar por conta própria»**, sino de la regla **Itens** del grupo (la ventana del grupo, solo el líder).
+- **«Bolsa comum» (Bolsa común):** lo de cada baja va por turnos a uno del grupo, también si cazan aparte. El turno **salta** al que está muerto, en otro mapa o canal, o **con la
+  recogida apagada**. O sea: lo que mata uno le puede tocar a otro, y a quien tiene la recogida apagada no le toca nada.
+- **«Quem pega, fica» (Quien recoge, gana):** no reparte. Lo que suelta un monstruo es de **quien más daño le hizo**.
+- **Pase de Batalla:** la baja en grupo cuenta para **todos**, también con «Farmar por conta própria»: en el mismo mapa y canal (ese modo usa el canal del líder), vivos, despiertos y
+  habiendo peleado hace poco; no hace falta pegarle al mismo monstruo. El nivel se mira aparte: en la semanal cuentan los monstruos desde tu nivel −20 (hasta el nivel 21, todos) y las
+  diarias piden el monstruo sorteado.
+- **Misiones** (la wiki oficial, guía «Jogar em grupo»): «o abate feito no mesmo mapa conta para as missões e a Jornada dos membros, em qualquer canal».
+
+El asistente avisa que puede equivocarse («Respostas geradas por IA pode ter erros»): por eso lo de la recogida se comprueba en vivo (abajo).
+
+### Lo que la app suponía y cómo queda
+
+| | Antes | Ahora |
+|---|---|---|
+| Bolsa común, buscando una pieza | La pieza le tocaba a cualquiera por turnos: a quien la busca, 1 de cada N. | **Recogen solo los que la buscan** (y el que tiene menos de 200.000 z): a los demás se les apaga la recogida mientras dura, y lo que mata cualquiera del grupo les toca a ellos. |
+| «Cada uno en su zona» con Bolsa común | La regla pasaba a «Quien recoge, gana» y solo farmeaba su zona quien buscaba algo. | **La regla se queda.** Cazan su zona **todos** los que aguantan solos, busquen algo o no, solo a los monstruos de las piezas; lo que matan también les toca a los que recogen. |
+| «Quien recoge, gana» | La mitad para cada uno de los que pegan. | **Por la parte del daño** de cada uno a ese monstruo (la mide el motor). El que solo apoya no se queda con nada. |
+| Pase de Batalla | Siempre todos juntos (v1.162). | Igual por omisión. **Opción nueva**: «Cada uno en su zona». |
+| Misiones del piloto y cursos del Eden | Todos juntos, y lo que pide juntar la misión le tocaba a cualquiera por turnos. | **Lo que pide juntar lo recogen solo los que lo juntan.** **Opción nueva**: «Cada uno en su zona». |
+
+Con el motor (un Caballero que lleva el grupo y busca las Sandalias [1] del Coco, y un Cruzado, los dos de nivel 70, en Monte Mjolnir):
+
+- la pieza le caía una cada 29 min con el reparto de antes; recogiendo solo él, **una cada 14 min**; y con cada uno en su zona sin cambiar la regla, **una cada 10 min**;
+- los dos juntos matan 813 Coco por hora; cada uno en su zona, 1.184 (+46 %).
+
+### La recogida dirigida («Farmear el equipo»)
+
+- **Quiénes recogen** (`PlanDeFarmeo.quienesRecogen`, `Salida.recogen`): los que buscan una pieza en ese mapa. El que tiene **menos de 200.000 z** (`ZENY_PARA_CEDER`) sigue recogiendo
+  aunque no busque nada: con su parte paga sus pociones. Si así recogen todos, no se cambia nada.
+- **A los demás** se les apaga la recogida mientras están con el grupo en el mapa de la salida (`RecogidaDirigida.enciende`); en otro mapa (la tienda, su plaza) o al terminar, se les
+  vuelve a encender. A quien lleva el grupo también (`recogidaPrincipal`): queda guardado que fue la app, así al terminar se le devuelve aunque la app se haya reiniciado; si la apagaste
+  tú, queda apagada. Si quien busca una pieza la tenía apagada, se le enciende (con la Bolsa común no le tocaría nunca).
+- **Lo que dice la salida:** «… · recoge solo Lanza (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)».
+- **La comprobación en vivo** (`RecogidaDirigida.Vigia`): si a uno con la recogida apagada le llegan 10 o más objetos de los monstruos del mapa (pasado el primer minuto), el juego no
+  salta su turno. Entonces se deja de dirigir (`PlanDeFarmeo.recogidaDirige`, guardado), todos vuelven a recoger, las piezas se cuentan como antes y queda anotado: «Equipo: Escudo tiene
+  la recogida apagada y le siguieron llegando objetos de los monstruos (10 en 12 min)…». Se vuelve a probar al cambiar las opciones de «Farmear el equipo».
+- **En los grupos que lleva otra de tus cuentas**, igual (`CazaPorSuCuenta.Objetivo.recogen`), con la regla de ese grupo.
+- Sin Bolsa común no se toca la recogida de nadie: el objeto le llega directo a quien más daño hizo.
+
+### «Cada uno en su zona» con Bolsa común
+
+`PlanDeFarmeo.enSuZona(…, enBolsaComun = true)` y `Salida.enBolsaComun`. En el mapa del líder cazan su zona todos los que aguantan solos ahí (no el líder, ni el que solo apoya, ni el
+que se queda con el Sacerdote líder), cazando solo a los monstruos que sueltan las piezas de cualquiera; los que siguen con el líder cazan también solo a esos. La regla del grupo no
+se cambia. Al elegir (`evaluar`), con Bolsa común va esta forma; solo si varios buscan piezas distintas y con cada uno a lo suyo cae claramente más (`CAMBIO`), la regla pasa a
+«Quien recoge, gana» mientras dura, como antes.
+
+### Las misiones del Pase de Batalla, cada uno en su zona (opción)
+
+- **Ajustes › Lo que hace solo › Misiones del Pase de Batalla › Cómo van: «En grupo» / «Cada uno en su zona».** Por omisión «En grupo»: en la v1.162 Angel pidió que el pase fuera
+  siempre en grupo, porque los ensayos que los separaban solo lo hacían más lento. Aquellos ensayos los mandaban a otro mapa o canal; esto es en el mismo mapa y canal.
+- Con la opción (`PilotoDelPase.enZonas`): en el mapa de la misión, el que aguanta solo ahí (sin más riesgo que «con pociones»), tiene «Farmear por mi cuenta» en su bot y no es el
+  líder ni solo apoya, caza su zona con el mismo filtro del grupo. **Solo si entre todos matan al menos un 20 % más que juntos** (`MEJORA_EN_ZONAS`), y los que quedan con el líder
+  también tienen que aguantar. Hasta que el líder llega al mapa todos lo siguen, y si sale más de 3 minutos vuelven con él.
+- Con el piloto de misiones cazando, el pase espera y sus zonas se sueltan.
+
+### Las misiones que caza el grupo y los cursos del Eden de cada uno
+
+El piloto de quien lleva el grupo caza lo suyo, lo de cada acompañante (su Historia y sus misiones, v1.264) y sus cursos del Eden (v1.216). Mientras caza una de esas
+(`Caza.reglaDeLaMision`, cada vez que el piloto decide: unos 30 s):
+
+- **Lo que la misión pide juntar** (`RecogidaDirigida.paraJuntar`, `Junta`): con Bolsa común lo recogen solo **el dueño de la misión**, **los que tienen a medias una que pide el mismo
+  objeto** y el que tiene menos de 200.000 z. A los demás se les apaga la recogida en ese mapa y al terminar se les vuelve a encender. Queda anotado: «Misión «Curso 3 (de Escudo)»:
+  con la Bolsa común recoge solo Escudo mientras el grupo junta Jellopy: lo que mata cualquiera del grupo le toca a quien lo junta.» Y en lo que dice el piloto: «… · recoge solo Escudo».
+  La misma comprobación en vivo.
+- **En un grupo que lleva otra de tus cuentas**, lo mismo con su piloto (`Companero.junta`).
+- **Opción: Ajustes › Lo que hace solo › Hacer las misiones solas › Cómo las caza el grupo: «En grupo» / «Cada uno en su zona»** (se elige también con el interruptor apagado: vale
+  igual para las misiones que pones tú). Con la opción (`zonasDeLaMision`), en el mapa de la misión el que aguanta solo caza su zona, solo a lo de la misión (lo mismo que ignora el
+  líder), con la misma cuenta del pase (`PilotoDelPase.juntos` y `enZonas`). Lo que pide juntar un objeto, solo con Bolsa común: sin ella es de quien más daño hace, y lo que mate otro
+  en su zona no le llega a quien lo junta.
+- Una misión de matar no cambia la recogida de nadie.
+- La principal en el grupo de otro líder (él decide el mapa) queda como estaba.
+
+### Los nombres
+
+«Bolsa común», «Quien recoge, gana», «Farmear por mi cuenta» y «Seguir al líder», como los traduce el juego. Los textos de la app decían «Farmar por conta própria» y «Seguir o
+líder»: se cambiaron en lo que ve el jugador (el registro, las explicaciones y las opciones).
+
+### Lo que cambió en el código
+
+- Núcleo: `RecogidaDirigida` (nuevo: `enciende`, `Vigia`, `Aviso`, `Junta`, `juntan`, `paraJuntar`); `PlanDeFarmeo` (`Salida.recogen`, `Salida.enBolsaComun`, `Salida.recogida()`,
+  `quienesRecogen`, `recogenDe`, `recoge`, `recogidaDirige`, `ZENY_PARA_CEDER`, `evaluar`, `juntos` y `enSuZona`); `CazaEnGrupo.Resultado.parteDelDano`;
+  `CazaPorSuCuenta.Objetivo.recogen`; `Botin.de`; `PilotoDelPase` (`Zonas`, `enZonas`, `juntos`, `MEJORA_EN_ZONAS`; `parteDe` sin un monstruo).
+- Caza: `Caza` (`recogidaAcompanante`, `recogidaPrincipal`, `vigilarLaRecogida`, `zonasDelPase`, `marcarZonasDelPase`, `soltarZonasDelPase`, `reglaDeLaMision`, `juntaDeLaMision`,
+  `zonasDeLaMision`, `juntaDeAhora`, `juntaDe`); `FarmeoDeEquipo` (`zonasDelPase`, `paseEnElMapa`, `junta`, `cazaSoloPorElPase`, `cazaSoloPorLaMision`, `mapaDeLaZona`, `porQueFarmea`,
+  `recoge`); `Preferencias` (`pase_en_zonas`, `misiones_en_zonas`, `recogida_no_dirige`, `recogida_apagada:<personaje>`); `LoQueHaceLaApp` (las explicaciones).
+- App: las dos opciones en `ControladorUi` (`opcionAutomatica("pase" | "misiones", 0, …)`) y sus `Preferencias` con `Context`.
+- `herramientas/espejo-de-maven.gradle`: para compilar y probar la app desde una sesión cuando Maven Central contesta 429 (no lo usa GitHub).
+
+### Cómo se probó
+
+- `RecogidaDirigidaV371Test` (14, en el núcleo): recoge solo quien busca la pieza y le toca el doble; si la buscan todos, todos; el corto de zeny sigue recogiendo; «Quien recoge,
+  gana» por la parte del daño (y el que apoya, nada); cada uno en su zona con Bolsa común; lo que elige `evaluar`; quién deja la recogida encendida; el vigía; lo recogido de los
+  monstruos del mapa; el grupo que lleva otra cuenta; el pase en zonas y cuándo sigue en grupo; lo que pide juntar una misión; y la misión en zonas.
+- `RecogidaYZonasV371Test` (14, en la caza, con el servicio de verdad): al acompañante que no busca la pieza se le apaga y vuelve; a quien lleva el grupo, igual, y queda guardado; si
+  le siguen llegando objetos se deja de dirigir; las zonas del pase (con el líder en el mapa, y cuándo se sueltan); el curso del Eden de uno lo recoge solo él y al terminar vuelve;
+  la misión de quien lleva el grupo, la que juntan dos y cuándo no hay nada que dirigir; lo que junta el grupo solo vale mientras su piloto sigue en eso; el grupo que lleva otra
+  cuenta; y la misión con cada uno en su zona, con un Caballero y un Cruzado de verdad.
+- `AppRealTest`: las dos opciones nuevas en «Lo que hace solo».
+- Todo junto, en la sesión: el núcleo (1.899 pruebas), la caza (86) y la app (171), sin fallas.
+- Nueve pruebas del núcleo que fijaban el reparto de antes: dos con el número nuevo (`CazaPorSuCuentaV294Test`, `ElPapelDeCadaUnoV358Test`) y siete con el reparto de antes a
+  propósito (`sinDirigirLaRecogida`), porque lo que prueban es otra cosa.
+
+### Lo que no se probó en el juego
+
+Nada de esto corrió todavía contra el servidor: sale de lo que dijo el asistente, de la wiki y del motor.
+
+- **Que la «recogida desactivada» del asistente sea el interruptor del bot** («Coletar itens do chão», `coleta.ligada`). Es lo que apaga la app. Si no lo es, el vigía lo ve y vuelve
+  al reparto de antes.
+- **El tamaño de «tu zona».** El motor supone que está tan llena como el mapa; por eso solo se separan con al menos un 20 % de ventaja.
+- **Las bajas de las misiones con «Farmear por mi cuenta».** La wiki dice «en el mismo mapa, en cualquier canal»; el asistente solo habló del pase.
+- Qué pasa si al que recoge se le llena el peso, si las cartas van por turno, cuánto es «peleó hace poco» y si cuenta el que solo apoya, y de quién es el bono de botín con Bolsa común.
+
+### Para decidir (Angel)
+
+- **«Cada uno en su zona» en el pase y en las misiones viene apagado** (un toque en cada una). Lo de la recogida va solo. Si prefieres que vengan encendidas, es una línea.
+- **Los 200.000 z** para seguir recogiendo, y **el 20 %** para separarse: son números míos.
+- **Preguntas para el asistente**, si quieres afinar: ¿la recogida que salta el turno es el interruptor «Coletar itens do chão» del Bot, y los «Itens ignorados» también pasan el
+  objeto al siguiente? ¿Si al que le toca no le cabe por el peso, pasa al siguiente o se pierde? ¿Las cartas van por turno? En el pase, ¿cuánto es «peleó hace poco» y cuenta quien
+  solo da apoyo? ¿Qué tan grande es la zona de cada uno con «Farmear por mi cuenta»? ¿Con Bolsa común, el bono de botín que vale es el de quien mata o el de quien recibe?
