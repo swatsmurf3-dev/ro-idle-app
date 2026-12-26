@@ -719,7 +719,8 @@ object Registro {
      */
     private val GASTAN: Map<Int, Set<Int>> = buildMap {
         put(12, setOf(717)); put(16, setOf(716)); put(80, setOf(717)); put(68, setOf(523))          // Escudo Mágico, Maldición Pétrea, Pilar de Fuego, Aspersio
-        listOf(285, 286, 287, 288).forEach { put(it, setOf(715, 717)) }                             // Volcán, Diluvio, Vendaval, Protector de Tierra
+        // Volcán, Diluvio y Vendaval: solo la Amarilla (v1.381; la descripción lo dice bien desde la 1.2.8). Área de Protección, las dos.
+        listOf(285, 286, 287).forEach { put(it, setOf(715)) }; put(288, setOf(715, 717))
         put(289, setOf(715)); put(290, setOf(715))                                                   // Disipar, Abracadabra
         put(362, setOf(715, 716, 717, 523)); put(483, setOf(715, 717)); put(484, setOf(717))        // Basílica, Ganbantein, Gravitación
         put(140, setOf(716)); put(141, setOf(716)); put(220, setOf(716))                             // Polvo Venenoso, Explosión Tóxica, Grafiti

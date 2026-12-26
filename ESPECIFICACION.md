@@ -2639,7 +2639,7 @@ tabla oficial de la wiki) y `motor` (la versión de donde salió todo).
   solo.
 
 **El cálculo del equipo de 4** (análisis aparte, no cambia la app): 57 builds (las 52 de la app más Bardo y Odalisca con el
-Banquete de Njord, dos Espiritualistas —el oficial de daño y uno de apoyo— y el Maestro Taekwon), los 487.635 equipos de 4 (con repetición),
+Banquete de Njord, dos Espiritualistas —el oficial de daño y uno de apoyo— y el Maestro de Taekwon), los 487.635 equipos de 4 (con repetición),
 del 1 al 99 cada 5 niveles y otra vez trascendidos (los 4 renacen), con el equipo y las cartas de cada fase de la build, el refino por tramo
 (+4 hasta el 30, +6 hasta el 50, +7 hasta el 70, +8 hasta el 85 y +9 desde el 85; trascendidos, +8 hasta el 50 y +9 desde el 50), el nivel
 de clase simulado con la EXP de clase de los monstruos (la segunda clase llega hacia el 55), las etapas de EXP del servidor (300 % hasta el
@@ -16114,6 +16114,33 @@ La elección de mapa, los tiers de las builds y el equipo medido se siguen calcu
   toman las pociones; Primeros Auxilios; el SP que cuesta cada habilidad, leído de lo que manda el servidor; la sesión cuando el juego rechaza esa parte de la config; lo que da cada poción;
   la cuenta, cuántas se compran, cuándo vale el viaje y lo que dice el informe.
 - `HabilidadesConSpV380Test` (caza, 6): lo que se le escribe al Bot, la cuenta en su mapa, su viaje a la tienda, quien apoya, y que todo ataque que gasta algo de la mochila siga con el reparto.
+
+## La 1.2.8: los campos del Sabio gastan solo la Gema Amarilla (v1.381, 26-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 26-dic-2026 a las 13:30 UTC (cliente 2.0.0-20261226115505, wiki 9d7ae0d4ca,
+motor contenido 289 sin cambios, nota de parche 1.2.8).
+
+### Qué cambió en el juego (1.2.8)
+
+- **Bot**: opción nueva «Unión Solar, Lunar y Estelar» del Maestro de Taekwon, solo contra MVP y apagada de fábrica (`transclasses.uniao`). El Asura
+  también sale contra quien el ataque básico no hiere, y con poco SP el Bot sigue con el ataque básico.
+- **Sabio**: la descripción de Volcán, Diluvio y Vendaval decía Gema Azul, y siempre cobraron 1 Gema Amarilla.
+- **Navidad**: el Contrato extra (de pago) sigue soltando materiales después de los 120 del día.
+- La wiki trae dos piezas de la Torre sin Fin: Doble impacto (arco) y Bufanda de arquero, las dos del Francotirador. En el protocolo, nada cambió.
+
+### Qué cambia en la app
+
+- **Los campos del Sabio**: la app pedía las dos gemas para Volcán, Diluvio y Vendaval. Sin Gema Azul en la mochila se los quitaba al Bot, aunque
+  tuviera la Amarilla, y guardaba la Azul sin necesidad. Ahora pide solo la Amarilla; Área de Protección sigue pidiendo las dos.
+- Las dos piezas nuevas y la traducción. Los tiers de las builds no cambian.
+
+### Lo que queda para Angel
+
+- La Unión del Maestro de Taekwon no la enciende la app. Si la enciendes en el juego, se queda como la dejes.
+
+### Comprobado
+
+- `GemasDelSabioV381Test` (caza, 2). El núcleo (1.984 pruebas) y la caza (134), enteros. «Ver en vivo» con la página nueva: bien, con 0 conexiones de verdad.
 
 ## La carta que es de su build va a su equipo, no al Álbum (v1.382, 26-dic-2026)
 
