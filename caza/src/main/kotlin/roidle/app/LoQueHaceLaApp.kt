@@ -216,7 +216,7 @@ object LoQueHaceLaApp {
         "(también los de quien juega por su cuenta). Apagado, lo que tomó solo sale de su cola; lo que elegiste tú, los cursos del Eden y la " +
         "prueba de clase siguen. Con el grupo, lo que se mata en el mismo mapa cuenta para las misiones de todos (y para los cursos del Eden " +
         "de cada uno). Cuando la misión pide juntar un objeto, con la «Bolsa común» lo recogen solo los que lo juntan (el dueño de la misión, " +
-        "los que tienen a medias una que pide lo mismo y el que tiene menos de 200.000 z): el turno del botín salta al que tiene la recogida " +
+        "los que tienen a medias una que pide lo mismo y el que se quedó con menos de 20.000 z): el turno del botín salta al que tiene la recogida " +
         "apagada, así lo que mata cualquiera del grupo les toca a ellos; a los demás se les apaga mientras dura y al terminar se les vuelve a " +
         "encender. «En grupo» (lo de siempre): van todos juntos. «Cada uno en su zona»: en el mapa de la misión, el que aguanta solo ahí caza " +
         "su propia zona con «Farmear por mi cuenta», solo a lo de la misión, si entre todos matan al menos un 20 % más que juntos; el líder " +
@@ -249,9 +249,10 @@ object LoQueHaceLaApp {
         "lo que mejora devuelve en 150 h de caza la EXP que cuesta buscarla; esa la busca hasta que cae. «En grupo»: van todos juntos y cazan solo a " +
         "los monstruos que las sueltan, con curas y tanque; el botín, con tu regla. Con la «Bolsa común» lo de cada baja va por turnos a " +
         "uno del grupo y el turno salta al que tiene la recogida apagada: mientras dura la búsqueda recogen solo los que buscan una pieza " +
-        "ahí (y el que tiene menos de 200.000 z, para sus pociones), así lo que mata cualquiera del grupo les toca a ellos; a los demás " +
-        "se les apaga la recogida y al terminar se les vuelve a encender. Si a uno con la recogida apagada le siguen llegando objetos, " +
-        "el juego no salta su turno: todos vuelven a recoger y se reparte entre todos, como antes. Con «Quien recoge, gana» lo que " +
+        "ahí (y el que se quedó con menos de 20.000 z, para sus pociones), así lo que mata cualquiera del grupo les toca a ellos; a los demás " +
+        "se les apaga la recogida y al terminar se les vuelve a encender. La app mide lo que le llega a cada uno (lo dijo el asistente " +
+        "del juego, que puede equivocarse) y lo anota en el registro y en el informe («Recogida»); si a los de la recogida apagada les " +
+        "sigue llegando como a los demás, las piezas se cuentan repartidas entre todos, pero su recogida queda apagada igual. Con «Quien recoge, gana» lo que " +
         "suelta un monstruo es de quien más daño le hizo. «Cada uno en su zona»: en el mismo mapa que el líder, el que aguanta solo ahí " +
         "caza su propia zona con «Farmear por mi cuenta» (así es en el juego: no van a mapas distintos). Con la «Bolsa común» la " +
         "regla se queda y cazan su zona todos los que aguantan solos, busquen algo o no, solo a los monstruos que sueltan las piezas: " +

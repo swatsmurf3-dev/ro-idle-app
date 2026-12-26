@@ -1135,7 +1135,9 @@ piezas (con la Bolsa común, sin cambiar la regla) y, como opción, para el pase
 
 ### Lo que no se sabe
 
-- **Si la «recogida desactivada» del asistente es el interruptor del bot** (`coleta.ligada`). La app lo comprueba en vivo (v1.371).
+- **Si la «recogida desactivada» del asistente es el interruptor del bot** (`coleta.ligada`). La app lo mide en vivo: compara lo que le llega a quien la tiene apagada con lo
+  que le llega a quien recoge, y lo deja en el registro y en el informe («Recogida · lo medido», v1.372). La v1.371 dio una vez el aviso de que no (en el grupo de Angel, 26-dic),
+  pero con una medida que no comparaba con nadie: falta confirmarlo.
 - Qué pasa con el objeto si al que le toca no le cabe por el peso, si las cartas van por turno, y de quién vale el bono de botín con la Bolsa común.
 - En el pase, cuánto es «peleó hace poco» y si cuenta el que solo da apoyo.
 - **Qué tan grande es «tu zona» y cuántos monstruos tiene.** Lo decide el servidor, y ni el cliente, ni la wiki, ni el motor lo dicen.

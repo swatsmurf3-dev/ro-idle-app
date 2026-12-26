@@ -150,9 +150,13 @@ object Preferencias {
      */
     fun misionesEnZonas(c: Almacenes): Boolean = p(c).getBoolean("misiones_en_zonas", false)
     fun guardarMisionesEnZonas(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("misiones_en_zonas", si).apply() }
-    /** La recogida dirigida se probó y el juego no saltó el turno de quien la tenía apagada (v1.371, [roidle.nucleo.RecogidaDirigida]): no se dirige más. */
-    fun recogidaNoDirige(c: Almacenes): Boolean = p(c).getBoolean("recogida_no_dirige", false)
-    fun guardarRecogidaNoDirige(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("recogida_no_dirige", si).apply() }
+    /**
+     * Lo medido dice que el juego no salta el turno de la Bolsa común de quien tiene la recogida apagada (v1.372, [roidle.nucleo.RecogidaDirigida.Vigia]):
+     * las piezas se cuentan entre todos. La recogida se apaga igual. (Lo que guardó la v1.371, «recogida_no_dirige», ya no se lee: con eso
+     * todos volvían a recoger.)
+     */
+    fun turnoNoSalta(c: Almacenes): Boolean = p(c).getBoolean("turno_no_salta", false)
+    fun guardarTurnoNoSalta(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("turno_no_salta", si).apply() }
     /** La app le apagó la recogida a [personaje] (quien lleva el grupo) en una salida (v1.371): al terminar se la vuelve a encender; si la apagaste tú, no. */
     fun recogidaApagadaPorLaApp(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && p(c).getBoolean("recogida_apagada:" + personaje.lowercase(), false)
     fun guardarRecogidaApagadaPorLaApp(c: Almacenes, personaje: String, si: Boolean) {

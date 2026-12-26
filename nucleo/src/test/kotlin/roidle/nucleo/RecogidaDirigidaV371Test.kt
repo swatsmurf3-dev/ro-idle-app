@@ -8,11 +8,14 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Con el reparto de antes de la v1.371: la bolsa común entre todos, sin dirigir la recogida ([PlanDeFarmeo.recogidaDirige]). */
-internal fun <T> sinDirigirLaRecogida(f: () -> T): T {
-    val antes = PlanDeFarmeo.recogidaDirige
-    PlanDeFarmeo.recogidaDirige = false
-    try { return f() } finally { PlanDeFarmeo.recogidaDirige = antes }
+/**
+ * Con el reparto de antes de la v1.371: lo medido dice que el juego no salta el turno de quien tiene la recogida apagada
+ * ([PlanDeFarmeo.saltaElTurno]) y las piezas se cuentan entre todos. Desde la v1.372 la recogida se apaga igual a quien no busca nada ahí.
+ */
+internal fun <T> sinQueSalteElTurno(f: () -> T): T {
+    val antes = PlanDeFarmeo.saltaElTurno
+    PlanDeFarmeo.saltaElTurno = false
+    try { return f() } finally { PlanDeFarmeo.saltaElTurno = antes }
 }
 
 /**
@@ -23,7 +26,7 @@ internal fun <T> sinDirigirLaRecogida(f: () -> T): T {
  */
 class RecogidaDirigidaV371Test {
     private val d = DatosDelJuego.delRecurso()
-    @After fun dirige() { PlanDeFarmeo.recogidaDirige = true }
+    @After fun salta() { PlanDeFarmeo.saltaElTurno = true }
 
     // Nivel 70 (como en BotinEnElPlanV352Test): al Caballero le faltan las Sandalias con ranura de su build (caen de los Coco de Monte Mjolnir).
     private val SANDALIAS = 2402
@@ -62,14 +65,18 @@ class RecogidaDirigidaV371Test {
         assertEquals(setOf("Lanza"), s.recogen)
         assertFalse(s.enBolsaComun)
         // Antes le tocaba 1 de cada 2 (la bolsa común entre los dos): ahora, todas.
-        val antes = sinDirigirLaRecogida { juntos(l, comun = true) }
-        assertTrue(antes.recogen.isEmpty())
+        val antes = sinQueSalteElTurno { juntos(l, comun = true) }
+        assertEquals(setOf("Lanza"), antes.recogen, "la recogida se apaga igual (v1.372)")
         assertEquals(de(antes, "Lanza") * 2, de(s, "Lanza"), 1e-9)
         val t = s.texto(d)
         println(t)
         assertTrue(t.startsWith("Monte Mjolnir (01) · en grupo · Lanza: Sandalias [1] (una cada "), t)
         assertTrue(t.endsWith(" · recoge solo Lanza (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)"), t)
-        assertFalse("recoge" in antes.texto(d), antes.texto(d))
+        // Si lo medido dice que el juego no salta el turno, la salida no lo promete (v1.372).
+        sinQueSalteElTurno {
+            assertTrue(antes.texto(d).endsWith(" · recoge solo Lanza (a los demás se les apaga la recogida; lo medido hasta ahora: el juego les sigue dando su " +
+                "turno de la Bolsa común)"), antes.texto(d))
+        }
     }
 
     @Test fun `si la buscan todos recogen todos, y entre los dos cae lo mismo`() {
@@ -81,8 +88,9 @@ class RecogidaDirigidaV371Test {
         assertEquals(de(uno, "Lanza"), dos.piezasHora, 1e-9)
     }
 
-    @Test fun `el que anda corto de zeny sigue recogiendo`() {
-        // Con menos de 200.000 z no cede su parte (con ella paga sus pociones): recogen los dos y a Lanza le toca la mitad.
+    @Test fun `el que se quedo sin zeny sigue recogiendo`() {
+        // Con menos de 20.000 z no cede su parte (con ella paga sus pociones): recogen los dos y a Lanza le toca la mitad.
+        assertEquals(20_000L, PlanDeFarmeo.ZENY_PARA_CEDER)
         val corto = juntos(integrantes(zeny = PlanDeFarmeo.ZENY_PARA_CEDER - 1), comun = true)
         assertTrue(corto.recogen.isEmpty())
         assertEquals(de(juntos(integrantes(), comun = true), "Lanza") / 2, de(corto, "Lanza"), 1e-9)
@@ -159,8 +167,8 @@ class RecogidaDirigidaV371Test {
         val grupo = assertNotNull(elegir(PlanDeFarmeo.Modo.GRUPO, comun = true))
         assertTrue(grupo.modo == PlanDeFarmeo.Modo.GRUPO && grupo.recogen == setOf("Lanza"))
         // Si el juego no salta el turno de quien tiene la recogida apagada, el reparto de antes: entre todos.
-        val antes = sinDirigirLaRecogida { assertNotNull(elegir(PlanDeFarmeo.Modo.GRUPO, comun = true)) }
-        assertTrue(antes.recogen.isEmpty())
+        val antes = sinQueSalteElTurno { assertNotNull(elegir(PlanDeFarmeo.Modo.GRUPO, comun = true)) }
+        assertEquals(setOf("Lanza"), antes.recogen, "la recogida se apaga igual (v1.372)")
         assertEquals(antes.piezasHora * 2, grupo.piezasHora, 1e-9)
     }
 
@@ -174,35 +182,37 @@ class RecogidaDirigidaV371Test {
         assertTrue(RecogidaDirigida.enciende("Escudo", recogen, enLaSalida = true, botinComun = false))
         assertTrue(RecogidaDirigida.enciende("Escudo", emptySet(), enLaSalida = true, botinComun = true))
         assertTrue(RecogidaDirigida.enciende("Escudo", null, enLaSalida = true, botinComun = true))
-        // Y si se vio que el juego no salta el turno, todos.
-        sinDirigirLaRecogida { assertTrue(RecogidaDirigida.enciende("Escudo", recogen, enLaSalida = true, botinComun = true)) }
+        // Y si lo medido dice que el juego no salta el turno, igual (v1.372: en la v1.371 todos volvían a recoger).
+        sinQueSalteElTurno { assertFalse(RecogidaDirigida.enciende("Escudo", recogen, enLaSalida = true, botinComun = true)) }
     }
 
-    @Test fun `el vigia - si con la recogida apagada le siguen llegando objetos, lo avisa`() {
+    @Test fun `el vigia - mide lo que le llega a cada uno desde que su recogida quedo como esta`() {
         val v = RecogidaDirigida.Vigia()
         val min = 60_000L
-        // Recién apagada: lo que ya venía en camino no cuenta.
-        assertNull(v.mirar("Escudo", true, 100, 0))
-        assertNull(v.mirar("Escudo", true, 130, 30_000))
-        // Pasado el minuto se empieza a contar desde lo que lleva.
-        assertNull(v.mirar("Escudo", true, 140, 1 * min))
-        assertNull(v.mirar("Escudo", true, 140, 5 * min), "no le llega nada: el juego salta su turno")
-        assertNull(v.mirar("Escudo", true, 140 + RecogidaDirigida.UMBRAL - 1, 6 * min))
-        val a = assertNotNull(v.mirar("escudo", true, 140 + RecogidaDirigida.UMBRAL, 7 * min))
-        assertEquals(RecogidaDirigida.Aviso("escudo", RecogidaDirigida.UMBRAL, 7), a)
-        assertTrue(a.texto().startsWith("escudo tiene la recogida apagada y le siguieron llegando objetos de los monstruos (10 en 7 min): "), a.texto())
-        assertTrue(a.texto().endsWith("Todos vuelven a recoger y el botín se reparte entre todos, como antes."), a.texto())
-        // Encendida otra vez, se olvida; y si la cuenta de la sesión vuelve a empezar (otra conexión), mide desde ahí.
-        assertNull(v.mirar("Escudo", false, 500, 8 * min))
-        assertNull(v.mirar("Escudo", true, 500, 9 * min))
-        assertNull(v.mirar("Escudo", true, 500, 11 * min))
-        assertNull(v.mirar("Escudo", true, 3, 12 * min))
-        assertNull(v.mirar("Escudo", true, 3 + RecogidaDirigida.UMBRAL - 1, 13 * min))
-        assertNotNull(v.mirar("Escudo", true, 3 + RecogidaDirigida.UMBRAL, 14 * min))
-        // Cada uno con su cuenta.
-        assertNull(v.mirar("Filo", true, 9_000, 14 * min))
+        // Recién apagada: lo que ya venía en camino no cuenta. Pasado el minuto se empieza a contar desde lo que lleva.
+        v.mirar("Escudo", "mjolnir_01", true, 100, 0)
+        v.mirar("Escudo", "mjolnir_01", true, 130, 30_000)
+        assertTrue(v.medidas().isEmpty())
+        v.mirar("Escudo", "mjolnir_01", true, 140, 1 * min)
+        v.mirar("escudo ", "mjolnir_01", true, 143, 5 * min)
+        assertEquals(listOf(RecogidaDirigida.Medida("Escudo", true, 3, 4 * min)), v.medidas())
+        assertEquals("Escudo (apagada): 3 en 4 min", RecogidaDirigida.textoDe(v.medidas()))
+        // Encendida otra vez, o en otro mapa, se mide de nuevo; y si la cuenta de la sesión vuelve a empezar (otra conexión), desde ahí.
+        v.mirar("Escudo", "mjolnir_01", false, 500, 6 * min)
+        assertTrue(v.medidas().isEmpty())
+        v.mirar("Escudo", "mjolnir_01", false, 520, 7 * min); v.mirar("Escudo", "mjolnir_01", false, 560, 9 * min)
+        assertEquals(listOf(RecogidaDirigida.Medida("Escudo", false, 40, 2 * min)), v.medidas())
+        v.mirar("Escudo", "moc_fild01", false, 560, 10 * min)
+        assertTrue(v.medidas().isEmpty(), "en otro mapa lo que cae es otra cosa")
+        v.mirar("Escudo", "moc_fild01", false, 3, 11 * min); v.mirar("Escudo", "moc_fild01", false, 9, 12 * min)
+        assertEquals(listOf(RecogidaDirigida.Medida("Escudo", false, 6, 1 * min)), v.medidas())
+        v.mirar("Escudo", "moc_fild01", false, 2, 13 * min)
+        assertEquals(listOf(RecogidaDirigida.Medida("Escudo", false, 0, 0)), v.medidas())
+        // Cada uno con su cuenta; el que sale de la salida, fuera.
+        v.mirar("Filo", "moc_fild01", true, 9_000, 13 * min)
+        v.dejar("ESCUDO")
+        assertTrue(v.medidas().isEmpty())
         v.olvidar()
-        assertNull(v.mirar("Escudo", true, 9_000, 15 * min))
     }
 
     @Test fun `lo recogido de los monstruos del mapa`() {
@@ -301,14 +311,14 @@ class RecogidaDirigidaV371Test {
             mision("d", objetivo(SANDALIAS, 0, 1)), mision("e", objetivo(null, 0, 30, mob = COCO)))
         assertTrue(RecogidaDirigida.juntan(JELLOPY, mapOf("Filo" to yaEsta)).isEmpty())
         assertEquals(setOf("Escudo"), RecogidaDirigida.paraJuntar(JELLOPY, "Escudo", mapOf("Filo" to yaEsta), grupo))
-        // El que anda corto de zeny sigue recogiendo (con su parte paga sus pociones).
+        // El que se quedó sin zeny sigue recogiendo (con su parte paga sus pociones).
         assertEquals(setOf("Escudo", "Cura"), RecogidaDirigida.paraJuntar(JELLOPY, "Escudo", emptyMap(), grupo.map { if (it.first == "Cura") "Cura" to 1_000L else it }))
         // Lo que junta quien no caza con el grupo no cambia quién recoge aquí; sin dueño conocido y sin nadie más que lo junte, recogen todos.
         assertEquals(setOf("Escudo"), RecogidaDirigida.paraJuntar(JELLOPY, "Escudo", mapOf("OtraCuenta" to listOf(otra)), grupo))
         assertTrue(RecogidaDirigida.paraJuntar(JELLOPY, "", mapOf("OtraCuenta" to listOf(otra)), grupo).isEmpty())
-        // Si lo juntan todos, o si se vio que el juego no salta el turno: todos, como siempre.
+        // Si lo juntan todos: todos, como siempre. Y si lo medido dice que el juego no salta el turno, sigue recogiendo solo él (v1.372).
         assertTrue(RecogidaDirigida.paraJuntar(JELLOPY, "Lanza", grupo.associate { it.first to listOf(otra) }, grupo).isEmpty())
-        sinDirigirLaRecogida { assertTrue(RecogidaDirigida.paraJuntar(JELLOPY, "Escudo", mapOf("Escudo" to listOf(curso)), grupo).isEmpty()) }
+        sinQueSalteElTurno { assertEquals(setOf("Escudo"), RecogidaDirigida.paraJuntar(JELLOPY, "Escudo", mapOf("Escudo" to listOf(curso)), grupo)) }
     }
 
     @Test fun `la mision con cada uno en su zona - en su mapa, con lo que ignora el lider`() {

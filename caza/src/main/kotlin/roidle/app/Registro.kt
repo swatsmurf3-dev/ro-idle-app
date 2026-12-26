@@ -1721,6 +1721,9 @@ object Registro {
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")
         else if (FarmeoDeEquipo.texto.isNotBlank()) appendLine("Equipo: ${FarmeoDeEquipo.texto}")
+        // La recogida dirigida (v1.372): quién recoge ahora, a quién se le apagó y lo que se midió que le llega a cada uno.
+        if (FarmeoDeEquipo.recogida.isNotBlank() && System.currentTimeMillis() - FarmeoDeEquipo.recogidaEn < 120_000L) appendLine("Recogida: ${FarmeoDeEquipo.recogida}")
+        if (FarmeoDeEquipo.recogidaMedida.isNotBlank()) appendLine("Recogida · lo medido: ${FarmeoDeEquipo.recogidaMedida}")
         // Lo que dejó la última salida de «Farmear el equipo» (v1.226).
         if (FarmeoDeEquipo.ultimoInforme.isNotBlank()) appendLine("Equipo · última salida: ${FarmeoDeEquipo.ultimoInforme}")
         if (paseFormacionDiagnostico.isNotBlank()) appendLine("Pase 2+2: $paseFormacionDiagnostico")

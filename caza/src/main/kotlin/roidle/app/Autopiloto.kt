@@ -519,8 +519,10 @@ object Autopiloto {
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion, la.curaPocionPct)
             .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
-        // Su recogida va encendida: el juego le da el botín de lo que mata igual (apagada solo se pierde lo del suelo).
-        val c = (conPoc ?: c0).let { cc -> roidle.nucleo.ConfigDeRol.recogida(cc, true) ?: cc }
+        // Su recogida queda como está en su bot (v1.372): la lleva [Caza.recogidaAcompanante], que la enciende o, en una salida con la bolsa
+        // común donde recogen solo otros, la apaga. Hasta la v1.371 aquí se encendía siempre: cada guardado de su config deshacía lo apagado,
+        // y a la tercera vez seguida la app dejaba de insistir y quedaba encendida (Angel, 26-dic: a MordeSlime, 3 apagadas y 3 encendidas).
+        val c = conPoc ?: c0
         acomp.planTexto = plan?.razon ?: ""
         // Lo que quedó de verdad en su lista (en su orden, con a quién va cada buff y lo que está en pausa por SP).
         val idsApoyo = roidle.nucleo.ConfigDeRol.apoyos(pa, a.rol, true, hayTanque, grupoA, duo).map { it.optInt("skillId") }.toSet()

@@ -15593,3 +15593,64 @@ Nada de esto corrió todavía contra el servidor: sale de lo que dijo el asisten
 - **Preguntas para el asistente**, si quieres afinar: ¿la recogida que salta el turno es el interruptor «Coletar itens do chão» del Bot, y los «Itens ignorados» también pasan el
   objeto al siguiente? ¿Si al que le toca no le cabe por el peso, pasa al siguiente o se pierde? ¿Las cartas van por turno? En el pase, ¿cuánto es «peleó hace poco» y cuenta quien
   solo da apoyo? ¿Qué tan grande es la zona de cada uno con «Farmear por mi cuenta»? ¿Con Bolsa común, el bono de botín que vale es el de quien mata o el de quien recibe?
+
+## La recogida se apaga a quien no le corresponde, y queda apagada (v1.372, 26-dic-2026)
+
+Angel (26-dic, con la v1.371 puesta): «Hay un error, si está funcionando y si activan la opción de farmear por su cuenta, pero no desactivan la opción de recoger ítems a quien no le
+corresponde». Y pegó el informe de la app: Draus (Monje 85, lleva el grupo), SandSliner (Bardo 85), GrinSluner (Cazador 95) y MordeSlime (Sacerdote 94, solo apoya), con «Bolsa común»,
+en el Sótano de la Torre del Reloj (F2), cada uno en su zona, buscando el Arco de Arquero orco de GrinSluner.
+
+### Qué estaba mal (tres cosas, las tres de la v1.371)
+
+1. **El autopiloto volvía a encender la recogida.** La config que arma para cada acompañante (su papel, sus buffs, sus ataques) iba siempre con la recogida encendida. Cada vez que
+   la guardaba (al cambiar el grupo, el mapa, los buffs: MordeSlime, dos veces en 34 s) deshacía lo que acababa de apagar la búsqueda de piezas; esta la apagaba de nuevo a los 15 s, y
+   a la tercera vez seguida dejaba de insistir («lo mismo, 3 veces, y el servidor no lo deja así»). Quedaba encendida. En el informe: «Config · MordeSlime: … coleta (6)», tres apagadas
+   y tres encendidas.
+2. **La medida en vivo, al saltar, encendía la recogida de todos para siempre.** Miraba solo a los de la recogida apagada: con 10 objetos de los monstruos del mapa recibidos, sin
+   compararlo con nadie, decía que el juego no salta su turno; todos volvían a recoger y quedaba guardado (solo se volvía a probar al cambiar las opciones de «Farmear el equipo»). En el
+   informe la salida ya no decía «recoge solo…».
+3. **El que tenía menos de 200.000 z seguía recogiendo** aunque no buscara nada (SandSliner, 79.568 z).
+
+### Cómo queda
+
+- **La recogida se apaga a quien no busca nada ahí y queda apagada** mientras dura la salida (o mientras el grupo junta lo de una misión), con «Bolsa común». Nada la vuelve a encender
+  hasta que termina:
+  - la config que arma el autopiloto para el acompañante deja su recogida como esté (`Autopiloto.calcularAcompanante`); la lleva solo `Caza.recogidaAcompanante`;
+  - lo que se mide no enciende nada (`RecogidaDirigida.enciende` ya no mira lo medido);
+  - si algo la enciende después (tú en el juego, otro guardado), se apaga otra vez, las veces que haga falta: el tope de 3 intentos seguidos vale solo para lo que el servidor no
+    conserva (la cuenta vuelve a cero cuando quedó como se pidió). Y el registro anota «apago su recogida» solo cuando lo manda (antes, cada 15 s aunque ya no insistiera).
+- **Sigue recogiendo solo quien se quedó sin zeny: menos de 20.000 z** (`PlanDeFarmeo.ZENY_PARA_CEDER`; eran 200.000). La salida lo dice: «recogen solo GrinSluner y SandSliner (…;
+  SandSliner no busca nada aquí, pero tiene menos de 20.000 z)» (`Salida.sinZeny`).
+- **La medida compara** (`RecogidaDirigida.Vigia`): a cada uno, con la recogida apagada o encendida, lo que le llega de los monstruos de su mapa desde un minuto después de que su
+  recogida quedó como está (al cambiar de mapa o de recogida, de nuevo). Con 3 minutos medidos y al menos 10 objetos para el que más recibe de los que recogen:
+  - al de la recogida apagada le llega a un ritmo parecido (un tercio o más) → **el juego no salta su turno**;
+  - no le llega casi nada (menos de un décimo) → **sí lo salta**;
+  - entre medio no dice nada y sigue midiendo. Después de concluir, mide de nuevo desde ahí: lo concluido puede cambiar.
+- **Lo que se concluye** va al registro una vez por cambio («Equipo: comprobado: con la recogida apagada a MordeSlime le llegaron 0 objetos… El juego salta su turno de la Bolsa
+  común…», o «Equipo: MordeSlime tiene la recogida apagada y le siguieron llegando objetos (34 en 4 min; a GrinSluner, que recoge, 36 en 4 min)… Su recogida queda apagada igual… y las
+  piezas se cuentan repartidas entre todos, como antes»), queda guardado (`turno_no_salta`) y **solo cambia entre cuántos se cuentan las piezas** (`PlanDeFarmeo.saltaElTurno`,
+  `PlanDeFarmeo.turnos`): con eso se elige el mapa y se dice «una cada tantas horas». Lo que guardó la v1.371 (`recogida_no_dirige`) no se lee: los teléfonos vuelven a dirigir.
+- **El informe lo muestra**, debajo de «Equipo: …»:
+  - «Recogida: recoge GrinSluner · apagada a Draus, MordeSlime, SandSliner · midiendo lo que les llega — GrinSluner (recoge): 142 en 4 min · …»; si a alguien no se le pudo apagar,
+    «OJO, sigue encendida y debía quedar apagada: …»;
+  - «Recogida · lo medido: GrinSluner (recoge): 142 en 4 min · MordeSlime (apagada): 0 en 4 min → el juego salta el turno de quien la tiene apagada (medido a las 22:51)».
+
+### Lo que no se sabe todavía
+
+Si el aviso de la v1.371 fue cierto o no. Mientras el autopiloto encendía y la búsqueda apagaba, la medida empezaba de cero cada vez, así que para saltar tuvo que ver a uno con la
+recogida apagada un buen rato y recibiendo objetos: puede que el juego de verdad no salte el turno por el interruptor «Coletar itens do chão» del Bot (el asistente avisa que puede
+equivocarse). Con esta versión el próximo informe lo dice con números. Si resulta que no lo salta, apagar la recogida no cambia a quién le cae la pieza y habría que preguntarle al
+asistente cuál es la «recogida desactivada» que sí salta el turno.
+
+### Pruebas
+
+- `RecogidaQueQuedaApagadaV372Test` (núcleo, 7): el grupo del informe (recoge solo GrinSluner, también con lo medido en contra; con 79.568 z se cede), el que se quedó sin zeny y lo que
+  dice la salida, entre cuántos se cuentan las piezas, y la medida: salta, no salta, sin bastante medido, lo que llega de otra parte, al volver a un mapa.
+- `RecogidaDirigidaV371Test` (núcleo): al día (el reparto de antes ya no enciende la recogida de nadie).
+- `RecogidaYZonasV371Test` (caza, 18): mide a los dos, lo anota y lo guarda; con lo medido en contra se apaga igual y no se vuelve a encender (también a quien lleva el grupo), y se
+  insiste si algo la enciende; la config del autopiloto deja la recogida como está (falla con el código de antes); el informe; lo que guardó la v1.371 no se lee.
+- Núcleo 1.906, caza 90, app (pantallas) 171: sin fallas.
+
+### Para decidir (Angel)
+
+- **Los 20.000 z**: es para que nadie se quede sin pociones ni munición en una salida larga. Si prefieres que ceda siempre, es una línea.

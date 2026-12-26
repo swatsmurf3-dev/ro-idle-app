@@ -150,7 +150,7 @@ class CazaPorSuCuentaV294Test {
         assertEquals(setOf("Lumen"), o.recogen)
         assertTrue(dos.recogen.isEmpty())
         assertEquals(o.rinde, dos.rinde, 1e-9)
-        assertEquals(o.rinde, sinDirigirLaRecogida { CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(), null, null) { _, _ -> null }.objetivo!!.rinde } * 2, 1e-9)
+        assertEquals(o.rinde, sinQueSalteElTurno { CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(), null, null) { _, _ -> null }.objetivo!!.rinde } * 2, 1e-9)
         // Cuando ya no les falta ninguna: el pase de todas (v1.352: sin tope por día).
         val completas = CazaPorSuCuenta.elegirEnGrupo(70, d, null, equipo(lumenConSandalias = true), null, mapOf("Lumen" to estado(mision("l1", 1002, 20, 0))), simular = simple)
         assertEquals(CazaPorSuCuenta.Tipo.PASE, completas.objetivo?.tipo, completas.motivo)

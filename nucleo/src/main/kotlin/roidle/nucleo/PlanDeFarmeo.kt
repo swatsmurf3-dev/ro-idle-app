@@ -20,7 +20,8 @@ package roidle.nucleo
  * - «Bolsa común»: lo de cada baja va por turnos a uno del grupo, también cuando cada uno farmea su zona, y el turno salta al muerto, al que
  *   está en otro mapa o canal y al que tiene la recogida apagada. Por eso en una salida solo recogen los que buscan una pieza ahí
  *   ([quienesRecogen], [Salida.recogen]): lo que mate cualquiera del grupo les toca a ellos. Antes una pieza le tocaba a su dueño 1 vez de
- *   cada tantas como fueran en el grupo.
+ *   cada tantas como fueran en el grupo. A los demás se les apaga la recogida mientras dura, siempre (v1.372); lo que se mide en vivo
+ *   ([RecogidaDirigida.Vigia], [saltaElTurno]) solo cambia entre cuántos se cuentan las piezas.
  * - «Quien recoge, gana» («Quem pega, fica»): no reparte; lo que suelta un monstruo es de quien más daño le hizo. Cazando juntos, a cada
  *   uno por su parte del daño ([CazaEnGrupo.Resultado.parteDelDano]; antes, igual para todos los que pegan).
  *
@@ -150,6 +151,8 @@ object PlanDeFarmeo {
          * los que siguen con el líder cazan también solo a los monstruos de las piezas ([ignorar]).
          */
         val enBolsaComun: Boolean = false,
+        /** De los que recogen, los que no buscan nada ahí (v1.372, [PlanDeFarmeo.sinZeny]): siguen recogiendo por haberse quedado sin zeny. */
+        val sinZeny: Set<String> = emptySet(),
     ) {
         val piezasHora: Double get() = aportes.sumOf { it.porHora }
         /** La EXP base por hora de todo el grupo mientras dura (v1.226). */
@@ -178,10 +181,22 @@ object PlanDeFarmeo {
                 (if (contando.isNotEmpty()) " · contando $contando" else "") + listOf(terminar(), pago()).filter { it.isNotEmpty() }.joinToString("") { " · $it" }
         }
 
-        /** «recoge solo Lanza (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)» (v1.371), o vacío si recogen todos. */
-        fun recogida(): String = if (recogen.isEmpty()) "" else if (recogen.size == 1)
-            "recoge solo ${recogen.first()} (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)"
-            else "recogen solo ${recogen.joinToString(" y ")} (Bolsa común: lo que mata cualquiera del grupo va por turnos a quienes recogen)"
+        /**
+         * «recoge solo Lanza (Bolsa común: lo que mata cualquiera del grupo va a quien recoge)» (v1.371), o vacío si recogen todos. Con quien sigue
+         * recogiendo por haberse quedado sin zeny y, si lo medido dice que el juego no salta el turno ([saltaElTurno]), sin prometerlo (v1.372).
+         */
+        fun recogida(): String {
+            if (recogen.isEmpty()) return ""
+            val quienes = (if (recogen.size == 1) "recoge solo " else "recogen solo ") + recogen.joinToString(" y ")
+            val porQue = when {
+                !saltaElTurno -> "a los demás se les apaga la recogida; lo medido hasta ahora: el juego les sigue dando su turno de la Bolsa común"
+                recogen.size == 1 -> "Bolsa común: lo que mata cualquiera del grupo va a quien recoge"
+                else -> "Bolsa común: lo que mata cualquiera del grupo va por turnos a quienes recogen"
+            }
+            val cortos = sinZeny.filter { c -> recogen.any { it.equals(c, ignoreCase = true) } }
+            return "$quienes ($porQue" + (if (cortos.isEmpty()) "" else "; ${cortos.joinToString(" y ")} no busca${if (cortos.size > 1) "n" else ""} nada aquí, pero " +
+                "tiene${if (cortos.size > 1) "n" else ""} menos de ${miles(ZENY_PARA_CEDER.toDouble())} z") + ")"
+        }
 
         /** «sigue hasta que también le caiga Manto de Vali a Lanza» (v1.353), o vacío. */
         fun terminar(): String = if (terminando.isEmpty()) "" else "sigue hasta que también " + terminando.groupBy { it.nombre }.entries
@@ -222,32 +237,42 @@ object PlanDeFarmeo {
     const val HORAS_DE_USO = 150.0
 
     /**
-     * Con menos zeny que esto, uno sigue recogiendo aunque no busque nada ahí (v1.371): lo que vende es con lo que paga sus pociones, y la
-     * salida no tiene límite de tiempo. Al pasar de nuevo, vuelve a ceder (la salida se elige cada 15 min).
+     * Con menos zeny que esto, uno sigue recogiendo aunque no busque nada ahí: ya no puede pagar sus pociones ni su munición, y la salida no tiene
+     * límite de tiempo. Al pasar de nuevo, vuelve a ceder (la salida se elige cada 15 min). En la v1.371 eran 200.000 z y seguía recogiendo quien
+     * no le correspondía (Angel, 26-dic: uno con 79.568 z); desde la v1.372, solo quien de verdad se quedó sin nada, y la salida lo dice.
      */
-    const val ZENY_PARA_CEDER = 200_000L
+    const val ZENY_PARA_CEDER = 20_000L
 
     /**
-     * Si apagar la recogida dirige el botín (v1.371). Lo dijo el asistente del juego, que avisa que puede equivocarse: la caza lo comprueba en
-     * vivo, y si a quien la tiene apagada le siguen llegando los objetos de los monstruos, lo apaga, todos vuelven a recoger y las piezas se
-     * cuentan como antes (por turnos entre todos).
+     * Si el juego salta el turno de la «Bolsa común» de quien tiene la recogida apagada. Lo dijo el asistente del juego, que avisa que puede
+     * equivocarse: la caza lo mide en vivo ([RecogidaDirigida.Vigia]). Mientras lo medido diga que no, las piezas se cuentan repartidas entre
+     * todos, como antes. La recogida se apaga igual a quien no busca nada ahí (v1.372): en la v1.371, con la primera medida en contra todos
+     * volvían a recoger y no se volvía a probar.
      */
-    @Volatile var recogidaDirige = true
+    @Volatile var saltaElTurno = true
 
     /**
-     * Quiénes recogen en una salida con «Bolsa común» (v1.371): los que buscan ahí una pieza ([buscan]) y los que no pueden ceder lo suyo
-     * ([ZENY_PARA_CEDER]). Vacío si no hay nada que cambiar: recogen todos, o apagar la recogida no dirige el botín ([recogidaDirige]).
+     * Quiénes recogen en una salida con «Bolsa común» (v1.371): los que buscan ahí una pieza ([buscan]) y el que se quedó sin zeny
+     * ([ZENY_PARA_CEDER]). Vacío si no hay nada que cambiar: recogen todos.
      */
     fun quienesRecogen(integrantes: List<Integrante>, buscan: Collection<String>): Set<String> =
         recogenDe(integrantes.map { it.nombre to it.zeny }, buscan)
 
     /** Lo mismo, con el nombre y el zeny de cada uno del grupo (null = no se sabe): también para lo que pide juntar una misión (v1.371). */
     fun recogenDe(grupo: List<Pair<String, Long?>>, buscan: Collection<String>): Set<String> {
-        if (!recogidaDirige || buscan.isEmpty()) return emptySet()
-        val r = grupo.filter { (nombre, zeny) -> buscan.any { it.trim().equals(nombre.trim(), ignoreCase = true) } || (zeny != null && zeny < ZENY_PARA_CEDER) }
-            .map { it.first }.toSet()
+        if (buscan.isEmpty()) return emptySet()
+        val r = grupo.filter { (nombre, zeny) -> busca(nombre, buscan) || (zeny != null && zeny < ZENY_PARA_CEDER) }.map { it.first }.toSet()
         return if (r.size >= grupo.size) emptySet() else r
     }
+
+    /** De los que recogen ([recogenDe]), los que no buscan nada ahí: siguen recogiendo por haberse quedado sin zeny (v1.372, para decirlo). */
+    fun sinZeny(grupo: List<Pair<String, Long?>>, buscan: Collection<String>): Set<String> =
+        recogenDe(grupo, buscan).filter { !busca(it, buscan) }.toSet()
+
+    private fun busca(nombre: String, buscan: Collection<String>) = buscan.any { it.trim().equals(nombre.trim(), ignoreCase = true) }
+
+    /** Entre cuántos se reparte lo de cada baja con la «Bolsa común» (v1.372): los que recogen, si el juego salta el turno de los demás ([saltaElTurno]). */
+    fun turnos(integrantes: Int, recogen: Set<String>): Int = if (recogen.isEmpty() || !saltaElTurno) integrantes else recogen.size
 
     /** Si [nombre] deja la recogida encendida cuando recogen [recogen] (vacío o null: todos). */
     fun recoge(nombre: String, recogen: Set<String>?): Boolean = recogen.isNullOrEmpty() || recogen.any { it.equals(nombre.trim(), ignoreCase = true) }
@@ -590,9 +615,9 @@ object PlanDeFarmeo {
         // Lo que sube el botín es de quien mata (v1.352): lo suyo, con «Quien recoge, gana»; en bolsa común, el promedio de los que pegan.
         val suBotin = integrantes.associate { it.nombre.lowercase() to it.botin }
         val delGrupo = BonosDeBotin.promedio(integrantes.filter { it.nombre.lowercase() in atacan }.map { it.botin })
-        val recogen = if (!botinComun) emptySet() else
-            quienesRecogen(integrantes, todas.filter { p -> objetivos.any { chance(it, p.itemId, datos) > 0 } }.map { it.quien })
-        val turnos = if (recogen.isEmpty()) integrantes.size else recogen.size
+        val buscanAhi = if (!botinComun) emptyList() else todas.filter { p -> objetivos.any { chance(it, p.itemId, datos) > 0 } }.map { it.quien }
+        val recogen = quienesRecogen(integrantes, buscanAhi)
+        val turnos = turnos(integrantes.size, recogen)
         val aportes = todas.mapNotNull { p ->
             val porHora = if (botinComun) (if (recoge(p.quien, recogen)) porHora(p.itemId, r.abatesPorMonstruo, datos, mapa, delGrupo) / turnos else 0.0)
                 else porHora(p.itemId, susBajas(r, p.quien), datos, mapa, suBotin[p.quien.lowercase()] ?: BonosDeBotin())
@@ -600,7 +625,7 @@ object PlanDeFarmeo {
         }
         val objetivo = objetivos.maxByOrNull { mob -> todas.sumOf { (r.abatesPorMonstruo[mob] ?: 0.0) * chance(mob, it.itemId, datos, mapa) } } ?: objetivos.first()
         return Salida(mapa, Modo.GRUPO, ignorar, emptySet(), emptyMap(), aportes, r.abatesHora, r.riesgo, objetivo, r.expHora, gasto = gasto,
-            contando = contando(integrantes, atacan), recogen = recogen)
+            contando = contando(integrantes, atacan), recogen = recogen, sinZeny = sinZeny(integrantes.map { it.nombre to it.zeny }, buscanAhi))
     }
 
     /**
@@ -711,11 +736,13 @@ object PlanDeFarmeo {
         } else propia + rq.expHora
         val atacan = quedan.filter { it.ataca }.map { it.nombre.lowercase() }.toSet()
         var recogen = emptySet<String>()
+        var cortos = emptySet<String>()
         if (enBolsaComun) {
             // Con la bolsa común (v1.371): lo de cada baja, la de quien sea, va por turnos a los que recogen: los que buscan una pieza ahí.
             // Lo que matan los del líder cae con el promedio de sus bonos (v1.352).
             recogen = quienesRecogen(integrantes, buscadas.map { it.quien })
-            val turnos = if (recogen.isEmpty()) integrantes.size else recogen.size
+            cortos = sinZeny(integrantes.map { it.nombre to it.zeny }, buscadas.map { it.quien })
+            val turnos = turnos(integrantes.size, recogen)
             val delLider = BonosDeBotin.promedio(integrantes.filter { it.nombre.lowercase() in atacan }.map { it.botin })
             for (p in buscadas) {
                 val total = (caen[p] ?: 0.0) + porHora(p.itemId, rq.abatesPorMonstruo, datos, mapa, delLider)
@@ -735,7 +762,8 @@ object PlanDeFarmeo {
         val spawn = datos.mapas[mapa]?.spawn.orEmpty().toMap()
         val objetivo = enMapa.maxByOrNull { mob -> aportes.sumOf { (spawn[mob] ?: 1) * chance(mob, it.pieza.itemId, datos, mapa) } } ?: enMapa.first()
         return Salida(mapa, Modo.SOLO, ignoranQ.sorted(), farmean.map { it.nombre }.toSet(), acompanan, aportes, abates + rq.abatesHora, riesgo, objetivo,
-            exp, ignorarDe, objetivosDe, gasto?.copy(porPociones = !apenas), contando(integrantes, nombres + atacan), recogen = recogen, enBolsaComun = enBolsaComun)
+            exp, ignorarDe, objetivosDe, gasto?.copy(porPociones = !apenas), contando(integrantes, nombres + atacan), recogen = recogen, enBolsaComun = enBolsaComun,
+            sinZeny = cortos)
     }
 
     /**

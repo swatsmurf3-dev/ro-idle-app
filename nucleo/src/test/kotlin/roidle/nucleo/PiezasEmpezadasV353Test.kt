@@ -40,7 +40,7 @@ class PiezasEmpezadasV353Test {
     private fun evaluar(l: List<PlanDeFarmeo.Integrante>, actual: String? = null, empezadas: Set<PiezasEmpezadas.Una> = emptySet(), descartados: Set<String> = emptySet()) =
         PlanDeFarmeo.evaluar(l, miembros(l), PlanDeFarmeo.Modo.GRUPO, true, 70, d, null, true, actual = actual, empezadas = empezadas, descartados = descartados)
 
-    @Test fun `le cae a uno y sigue hasta que le caiga al otro`(): Unit = sinDirigirLaRecogida {
+    @Test fun `le cae a uno y sigue hasta que le caiga al otro`(): Unit = sinQueSalteElTurno {
         // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         val p = PiezasEmpezadas()
         val antes = losTres()
@@ -76,7 +76,7 @@ class PiezasEmpezadasV353Test {
         assertEquals("pay_dun03", evaluar(losDos, "pay_dun02", nada).salida?.mapa)
     }
 
-    @Test fun `la parte de uno solo alcanza para terminar`(): Unit = sinDirigirLaRecogida {
+    @Test fun `la parte de uno solo alcanza para terminar`(): Unit = sinQueSalteElTurno {
         // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         // La Bufanda, entre los dos, cae cada 3 h; para uno solo, cada 6 y media: hasta la v1.359, por debajo de una cada 5 h la salida terminaba
         // y solo lo empezado la sostenía. Desde la v1.360 del mapa donde ya se busca no se sale por eso.
@@ -90,7 +90,7 @@ class PiezasEmpezadasV353Test {
         assertNull(evaluar(l, "pay_dun03", setOf(PiezasEmpezadas.Una("lanza", BUFANDA)), descartados = setOf("pay_dun03")).salida)
     }
 
-    @Test fun `en el grupo que lleva otra de tus cuentas, igual`(): Unit = sinDirigirLaRecogida {
+    @Test fun `en el grupo que lleva otra de tus cuentas, igual`(): Unit = sinQueSalteElTurno {
         // Con el reparto de antes de la v1.371 (la bolsa común entre todos): con la recogida dirigida a quien busca le cae varias veces más.
         val l = losTres(lanza = listOf(CALZADO))
         fun elige(empezadas: Set<PiezasEmpezadas.Una>) = CazaPorSuCuenta.elegirEnGrupo(70, d, null,

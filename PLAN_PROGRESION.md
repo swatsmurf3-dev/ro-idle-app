@@ -896,6 +896,15 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
   - Para decidir (Angel): si las dos opciones vienen encendidas, los 200.000 z y el 20 %; y nada de esto se probó todavía en el juego.
 
   Detalle en `ESPECIFICACION.md`, sección v1.371.
+- ✓ v1.372 · **La recogida se apaga a quien no le corresponde, y queda apagada** (Angel, 26-dic, con la v1.371 puesta y su informe: «si activan la opción de farmear por su cuenta,
+  pero no desactivan la opción de recoger ítems a quien no le corresponde»):
+  - el autopiloto ya no vuelve a encender la recogida del acompañante cada vez que guarda su config (a la tercera, la búsqueda de piezas dejaba de apagarla);
+  - lo que se mide en vivo ya no enciende la recogida de nadie: compara al de la recogida apagada con el que recoge, lo anota en el registro y en el informe («Recogida»), y solo
+    cambia entre cuántos se cuentan las piezas;
+  - sigue recogiendo solo quien se quedó con menos de 20.000 z (eran 200.000), y la salida lo dice.
+  - Queda por saber, con el próximo informe: si el juego de verdad salta el turno de quien tiene apagado «Coletar itens do chão».
+
+  Detalle en `ESPECIFICACION.md`, sección v1.372.
 
 ---
 

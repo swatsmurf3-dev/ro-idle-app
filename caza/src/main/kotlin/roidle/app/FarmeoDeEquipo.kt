@@ -40,6 +40,15 @@ object FarmeoDeEquipo {
     @Volatile var ultimoInforme = ""
     /** La salida de ahora, para su informe (v1.226). */
     @Volatile var seguimiento: Seguimiento? = null
+    /**
+     * La recogida en la salida de ahora, para el informe (v1.372): quién recoge, a quién se le apagó, a quién no se le pudo apagar y lo que se
+     * está midiendo que le llega a cada uno. Vacío si recogen todos.
+     */
+    @Volatile var recogida = ""
+    /** Cuándo se miró por última vez ([recogida]): pasados 2 min sin mirarse (nadie caza) no se muestra. */
+    @Volatile var recogidaEn = 0L
+    /** Lo último que se midió entero (v1.372): lo que le llegó a cada uno y si el juego salta el turno de quien tiene la recogida apagada. */
+    @Volatile var recogidaMedida = ""
 
     /**
      * Lo que se lleva de una salida para su informe (v1.226): a qué mapa y desde cuándo, cómo estaba cada uno al salir
@@ -126,13 +135,6 @@ object FarmeoDeEquipo {
 
     /** Ya quedó en «Seguir»: deja de vigilarlo. */
     fun restaurado(nombre: String) { porRestaurar.remove(clave(nombre)) }
-
-    /**
-     * Si [nombre] deja la recogida encendida en la salida de ahora (v1.371; [roidle.nucleo.RecogidaDirigida.enciende]): con la bolsa común, solo los
-     * que buscan una pieza ahí. [conElGrupo]: caza con el grupo del líder, en el mapa de la salida.
-     */
-    fun recoge(nombre: String, conElGrupo: Boolean, botinComun: Boolean): Boolean =
-        roidle.nucleo.RecogidaDirigida.enciende(nombre, salida?.recogen, salida != null && enElMapa && conElGrupo, botinComun)
 
     /**
      * Lo que ignora el bot de [nombre] mientras farmea su zona (v1.228): todo el mapa menos los monstruos que sueltan sus piezas

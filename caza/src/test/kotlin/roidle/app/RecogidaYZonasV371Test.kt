@@ -67,7 +67,7 @@ class RecogidaYZonasV371Test {
     @Before @After fun deCero() {
         FarmeoDeEquipo.salida = null; FarmeoDeEquipo.enElMapa = false; FarmeoDeEquipo.zonasDelPase = null; FarmeoDeEquipo.paseEnElMapa = false
         listOf("Lanza", "Escudo").forEach { FarmeoDeEquipo.restaurado(it) }
-        PlanDeFarmeo.recogidaDirige = true; Preferencias.botinComunCache = true
+        PlanDeFarmeo.saltaElTurno = true; Preferencias.botinComunCache = true; FarmeoDeEquipo.recogida = ""; FarmeoDeEquipo.recogidaMedida = ""
         Registro.nombrePersonaje = ""; Registro.config = null; Registro.mapaActual = ""; Registro.paso = Paso.DETENIDO; Registro.paseObjetivo = null
         Registro.objetivoDeCarta = false; Registro.grupoMiembro = false; Registro.botin.vaciar()
         FarmeoDeEquipo.junta = null; Registro.piloto.cola.clear(); Registro.misiones = null; Registro.grupo = null
@@ -130,9 +130,8 @@ class RecogidaYZonasV371Test {
         enLaSalida("Escudo"); vuelta()
         enLaSalida(); vuelta()
         enLaSalida("Lanza"); Preferencias.botinComunCache = false; vuelta()
-        Preferencias.botinComunCache = true; PlanDeFarmeo.recogidaDirige = false; vuelta()
         // Con el líder todavía de camino al mapa de la salida, tampoco.
-        PlanDeFarmeo.recogidaDirige = true; FarmeoDeEquipo.enElMapa = false; vuelta()
+        Preferencias.botinComunCache = true; FarmeoDeEquipo.enElMapa = false; vuelta()
         // Y el que está en otro mapa.
         FarmeoDeEquipo.enElMapa = true; a.mapa = "moc_fild01"; vuelta()
         assertFalse(registro(), "apago su recogida" in registro())
@@ -176,36 +175,119 @@ class RecogidaYZonasV371Test {
         assertFalse(Preferencias.recogidaApagadaPorLaApp(caza, "Lanza"))
     }
 
-    // ── La comprobación en vivo ──
+    // ── La medida en vivo (v1.372: mide a los que recogen y a los de la recogida apagada; lo que concluye no vuelve a encender nada) ──
 
-    @Test fun `si con la recogida apagada le siguen llegando objetos, se deja de dirigir y queda guardado`() {
+    /** Uno de los monstruos del mapa de la salida le deja [n] objetos a quien lleva este botín. */
+    private fun roidle.nucleo.Botin.delMapa(n: Int) = agregar(SANDALIAS, n)
+
+    @Test fun `mide lo que le llega a cada uno, lo anota y la recogida queda apagada`() {
+        val caza = nueva()
+        val deLanza = roidle.nucleo.Botin(); val deEscudo = roidle.nucleo.Botin()
+        val min = 60_000L
+        fun mirar(t: Long, por: String = FarmeoDeEquipo.EQUIPO) {
+            caza.llamar("vigilarLaRecogida", "Lanza", true, false, true, deLanza, MAPA, t, por)
+            caza.llamar("vigilarLaRecogida", "Escudo", true, true, false, deEscudo, MAPA, t, por)
+        }
+        mirar(0); mirar(1 * min)
+        assertEquals("recoge Lanza · apagada a Escudo · midiendo lo que les llega — Lanza (recoge): 0 en 0 min · Escudo (apagada): 0 en 0 min", FarmeoDeEquipo.recogida)
+        // A Escudo, con la recogida apagada, le llega como a Lanza: el juego no salta su turno. Lo de otra parte (una poción comprada) no cuenta.
+        deLanza.delMapa(40); deEscudo.delMapa(38); deEscudo.agregar(999_999, 50)
+        mirar(5 * min)
+        assertFalse(PlanDeFarmeo.saltaElTurno)
+        assertTrue(Preferencias.turnoNoSalta(caza))
+        assertTrue(registro(), "Equipo: Escudo tiene la recogida apagada y le siguieron llegando objetos de los monstruos (38 en 4 min; a Lanza, que recoge, 40 en 4 min): " +
+            "el juego no salta su turno de la Bolsa común como dijo su asistente. Su recogida queda apagada igual (lo que le llega no depende de ella) y las piezas " +
+            "se cuentan repartidas entre todos, como antes." in registro())
+        assertTrue(FarmeoDeEquipo.recogidaMedida, FarmeoDeEquipo.recogidaMedida.startsWith("Lanza (recoge): 40 en 4 min · Escudo (apagada): 38 en 4 min → el juego no salta " +
+            "el turno de quien la tiene apagada (medido a las "))
+        assertEquals("recoge Lanza · apagada a Escudo", FarmeoDeEquipo.recogida)
+        // Se sigue midiendo: después a Escudo no le llega nada y a Lanza sí. El juego salta su turno, y queda dicho una vez.
+        mirar(6 * min); mirar(7 * min)
+        deLanza.delMapa(120)
+        mirar(11 * min)
+        assertTrue(PlanDeFarmeo.saltaElTurno)
+        assertFalse(Preferencias.turnoNoSalta(caza))
+        assertTrue(registro(), "Equipo: comprobado: con la recogida apagada a Escudo le llegaron 0 objetos de los monstruos en 4 min, y a Lanza, que recoge, 120 en 4 min. " +
+            "El juego salta su turno de la Bolsa común: lo del grupo va a quien recoge." in registro())
+        mirar(12 * min); mirar(13 * min); deLanza.delMapa(90); mirar(17 * min)
+        assertEquals(1, Regex("comprobado: con la recogida apagada").findAll(registro()).count())
+        // Lo mismo juntando lo de una misión: lo dice así.
+        mirar(18 * min, FarmeoDeEquipo.MISION); mirar(19 * min, FarmeoDeEquipo.MISION)
+        deLanza.delMapa(30); deEscudo.delMapa(30)
+        mirar(23 * min, FarmeoDeEquipo.MISION)
+        assertTrue(registro(), "Misión: Escudo tiene la recogida apagada y le siguieron llegando objetos de los monstruos (30 en 4 min; a Lanza, que recoge, 30 en 4 min)" in registro())
+    }
+
+    @Test fun `con lo medido en contra, la recogida se apaga igual y no se vuelve a encender`() {
+        // En la v1.371, con la medida en contra todos volvían a recoger y quedaba guardado: la app no le apagaba la recogida a nadie más.
+        PlanDeFarmeo.saltaElTurno = false
+        val caza = nueva()
+        val s = cazando()
+        caza.poner("sesion", s)
+        val a = Acompanante(1).apply { nombre = "Escudo"; mapa = MAPA; paso = Paso.CAZANDO; config = config(true) }
+        val c = companero(a)
+        Registro.nombrePersonaje = "Filo"; Registro.paso = Paso.CAZANDO; Registro.mapaActual = MAPA; Registro.config = config(true)
+        enLaSalida("Lanza")
+        fun vuelta() { c.poner("ultimaRecogida", 0L); caza.llamar("recogidaAcompanante", c); caza.poner("ultimaRecogidaPrincipal", 0L); caza.llamar("recogidaPrincipal", s) }
+        vuelta()
+        assertTrue(registro(), "[Escudo] Equipo: apago su recogida mientras dura la búsqueda: con la Bolsa común, lo que mate le toca a quien recoge (Lanza)." in registro())
+        assertTrue(registro(), "Equipo: apago la recogida de Filo mientras dura la búsqueda" in registro())
+        // Ya apagadas: quedan así, vuelta tras vuelta.
+        a.config = config(false); Registro.config = config(false)
+        repeat(5) { vuelta() }
+        assertFalse(registro(), "Vuelvo a encender su recogida" in registro() || "vuelvo a encender la recogida de" in registro())
+        assertEquals("apagada a Escudo, Filo", FarmeoDeEquipo.recogida)
+        // Si algo se la vuelve a encender (tú en el juego, otro guardado de su config), se le apaga otra vez, las veces que haga falta: el tope de
+        // 3 intentos es para lo que el servidor no conserva, no para lo que sí quedó y después cambió.
+        repeat(5) { a.config = config(true); vuelta(); a.config = config(false); vuelta() }
+        assertEquals(6, Regex("\\[Escudo] Equipo: apago su recogida").findAll(registro()).count())
+        // Lo que el servidor no deja como se pidió, hasta 3 veces seguidas.
+        a.config = config(true)
+        repeat(6) { vuelta() }
+        assertEquals(9, Regex("\\[Escudo] Equipo: apago su recogida").findAll(registro()).count())
+        a.config = config(false); vuelta()
+        // Y quien busca la pieza con la recogida apagada: se le enciende, como siempre.
+        enLaSalida("Filo")
+        vuelta()
+        assertTrue(registro(), "Equipo: vuelvo a encender la recogida de Filo." in registro())
+    }
+
+    @Test fun `la config que arma el autopiloto para el acompañante deja su recogida como esta`() {
+        // Hasta la v1.371 la encendía siempre: cada guardado de su config deshacía lo que apagaba la búsqueda de piezas y, a la tercera vez
+        // seguida, la app dejaba de insistir y la recogida quedaba encendida (Angel, 26-dic: «coleta (6)» en los guardados de MordeSlime).
+        val escudo = lanzaYEscudo()
+        fun recogida(ligada: Boolean): Boolean {
+            escudo.config = JSONObject("""{$POCIONES,"coleta":{"ligada":$ligada,"raio":20,"ignorar":[]}}""")
+            val r = Autopiloto.calcularAcompanante(escudo)
+            assertTrue(escudo.falta, r?.config != null)
+            return EditarConfig.recogerDe(r!!.config!!).first
+        }
+        assertFalse("apagada por la búsqueda de piezas, sigue apagada", recogida(false))
+        assertTrue(recogida(true))
+    }
+
+    @Test fun `lo que guardo la v1_371 no se lee`() {
+        val caza = nueva()
+        caza.guardado("preferencias").edit().putBoolean("recogida_no_dirige", true).apply()
+        assertFalse(Preferencias.turnoNoSalta(caza))
+        assertTrue(RecogidaDirigida.enciende("Lanza", setOf("Lanza"), enLaSalida = true, botinComun = true))
+        assertFalse(RecogidaDirigida.enciende("Escudo", setOf("Lanza"), enLaSalida = true, botinComun = true))
+    }
+
+    @Test fun `el informe dice a quien no se le pudo apagar, y al terminar la salida no dice nada`() {
         val caza = nueva()
         val botin = roidle.nucleo.Botin()
-        val min = 60_000L
-        fun mirar(t: Long, por: String = FarmeoDeEquipo.EQUIPO) = caza.llamar("vigilarLaRecogida", "Escudo", true, botin, MAPA, t, por) as Boolean
-        assertFalse(mirar(0)); assertFalse(mirar(1 * min))
-        // Nada de los monstruos del mapa: el juego salta su turno, como dijo su asistente. Lo de otra parte (una poción comprada) no cuenta.
-        botin.agregar(999_999, 50)
-        assertFalse(mirar(10 * min))
-        assertTrue(PlanDeFarmeo.recogidaDirige)
-        // Le llegan Sandalias y lo demás del Coco: no lo salta.
-        botin.agregar(SANDALIAS, RecogidaDirigida.UMBRAL.toInt())
-        assertTrue(mirar(12 * min))
-        assertFalse(PlanDeFarmeo.recogidaDirige)
-        assertTrue(Preferencias.recogidaNoDirige(caza))
-        assertTrue(registro(), "Equipo: Escudo tiene la recogida apagada y le siguieron llegando objetos de los monstruos (10 en 12 min): el juego no salta su turno " +
-            "de la Bolsa común como dijo su asistente. Todos vuelven a recoger y el botín se reparte entre todos, como antes." in registro())
-        // Ya no se dirige: ni se mira.
-        assertFalse(mirar(20 * min))
-        // Al cambiar las opciones de «Farmear el equipo» se vuelve a probar.
-        caza.llamar("aplicarEquipo", null)
-        assertTrue(PlanDeFarmeo.recogidaDirige)
-        assertFalse(Preferencias.recogidaNoDirige(caza))
-        // Lo mismo juntando lo de una misión: lo dice así.
-        assertFalse(mirar(30 * min, FarmeoDeEquipo.MISION)); assertFalse(mirar(31 * min, FarmeoDeEquipo.MISION))
-        botin.agregar(SANDALIAS, RecogidaDirigida.UMBRAL.toInt())
-        assertTrue(mirar(40 * min, FarmeoDeEquipo.MISION))
-        assertTrue(registro(), "Misión: Escudo tiene la recogida apagada y le siguieron llegando objetos de los monstruos (10 en 10 min)" in registro())
+        fun mirar(quien: String, dirigida: Boolean, apagada: Boolean, recoge: Boolean) =
+            caza.llamar("vigilarLaRecogida", quien, dirigida, apagada, recoge, botin, MAPA, System.currentTimeMillis(), FarmeoDeEquipo.EQUIPO)
+        mirar("Lanza", true, false, true); mirar("Escudo", true, true, false); mirar("Filo", true, false, false); mirar("Cura", true, true, true)
+        assertEquals("recoge Lanza · apagada a Escudo · OJO, sigue encendida y debía quedar apagada: Filo · OJO, sigue apagada y le toca recoger: Cura", FarmeoDeEquipo.recogida)
+        assertTrue(Registro.todo(), "Recogida: recoge Lanza · apagada a Escudo · OJO, sigue encendida" in Registro.todo())
+        // Fuera de la salida (terminó, otro mapa, recogen todos) cada uno sale de la cuenta.
+        mirar("Filo", false, false, true); mirar("Cura", false, false, true); mirar("Escudo", false, true, true)
+        assertEquals("recoge Lanza", FarmeoDeEquipo.recogida)
+        mirar("Lanza", false, false, true)
+        assertEquals("", FarmeoDeEquipo.recogida)
+        assertFalse(Registro.todo(), "Recogida:" in Registro.todo())
     }
 
     // ── El pase, cada uno en su zona ──
@@ -272,7 +354,10 @@ class RecogidaYZonasV371Test {
 
     @Test fun `lo que se guarda`() {
         val caza = nueva()
-        assertFalse(Preferencias.recogidaNoDirige(caza))
+        assertFalse(Preferencias.turnoNoSalta(caza))
+        Preferencias.guardarTurnoNoSalta(caza, true)
+        assertTrue(Preferencias.turnoNoSalta(caza))
+        Preferencias.guardarTurnoNoSalta(caza, false)
         assertFalse(Preferencias.recogidaApagadaPorLaApp(caza, ""))
         Preferencias.guardarRecogidaApagadaPorLaApp(caza, "Lanza", true)
         assertTrue(Preferencias.recogidaApagadaPorLaApp(caza, "LANZA"))
@@ -356,7 +441,7 @@ class RecogidaYZonasV371Test {
         assertEquals(setOf("Lanza", "Filo"), FarmeoDeEquipo.junta?.recogen)
         assertTrue(registro(), "Misión «Contrato»: con la Bolsa común recogen solo Lanza y Filo mientras el grupo junta ${d.objeto(JELLOPY)!!.nombre}: lo que mata cualquiera " +
             "del grupo les toca a ellos." in registro())
-        // El que anda corto de zeny sigue recogiendo: aquí ya recogen todos y no hay nada que cambiar.
+        // El que se quedó sin zeny (menos de 20.000 z) sigue recogiendo: aquí ya recogen todos y no hay nada que cambiar.
         escudo.aplicar(Evento.Parametro("Zeny", 1_000))
         caza.pilotoCaza(cazarJellopy("contrato-9"), "Contrato")
         assertEquals(emptySet<String>(), FarmeoDeEquipo.junta?.recogen)
