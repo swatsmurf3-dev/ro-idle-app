@@ -75,6 +75,9 @@ object TusGrupos {
         /** El grupo [n] (con lo de siempre si no se guardó). */
         fun grupo(n: Int): Grupo = grupos.firstOrNull { it.numero == n } ?: Grupo(n)
 
+        /** Otro grupo que ya elegiste llevar en dos teléfonos (v1.385), si no es [n]: se puede con uno a la vez. Null si ninguno. */
+        fun otroEnDosTelefonos(n: Int): Int? = grupos.firstOrNull { it.numero != n && it.otroTelefono != OtroTelefono.NO }?.numero
+
         /** Las cuentas del grupo [n] entre [cuentas] (las guardadas), en orden. */
         fun miembros(n: Int, cuentas: Collection<Int>): List<Int> = cuentas.distinct().sorted().filter { lugar(it) == n }
 
@@ -122,7 +125,7 @@ object TusGrupos {
          * El grupo [n] como quedó en su hoja (v1.301, Cuentas y grupos › Crear grupo o Editar): su [nombre], sus cuentas ([miembros], de las
          * guardadas [cuentas]; las que estaban y ya no, juegan solas; las que vienen de otro grupo salen de él), su [lider] (si no es una de
          * ellas, la primera) y sus reglas. Todo de una vez: la app se acomoda (o reconecta) una sola vez. Si va en dos teléfonos
-         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba.
+         * ([otroTelefono], [contrasena]; v1.385), como quedó en la hoja o, sin decirlo, como estaba; con otro grupo que ya va en dos, no.
          */
         fun conEdicion(n: Int, nombre: String, miembros: Collection<Int>, lider: Int?, expRepartida: Boolean, botinComun: Boolean,
                        cuentas: Collection<Int>, otroTelefono: OtroTelefono = grupo(n).otroTelefono, contrasena: String = grupo(n).contrasena): Reparto {
@@ -137,7 +140,7 @@ object TusGrupos {
                 if (!esta && c in dentro) r = r.conLugar(c, n)
             }
             val g = Grupo(n, NombreDelGrupo.limpio(nombre), lider?.takeIf { it in dentro } ?: -1, expRepartida, botinComun, creado = true,
-                otroTelefono = otroTelefono, contrasena = ContrasenaDelGrupo.limpia(contrasena))
+                otroTelefono = if (otroEnDosTelefonos(n) == null) otroTelefono else OtroTelefono.NO, contrasena = ContrasenaDelGrupo.limpia(contrasena))
             return r.copy(lugares = r.completos(), grupos = r.todos().map { if (it.numero == n) g else it })
         }
 
@@ -169,7 +172,8 @@ object TusGrupos {
         /** Con el grupo [g] (su nombre y sus reglas) en lugar del de su número. */
         fun conGrupo(g: Grupo): Reparto {
             if (g.numero !in 1..GRUPOS) return this
-            val limpio = g.copy(nombre = NombreDelGrupo.limpio(g.nombre), contrasena = ContrasenaDelGrupo.limpia(g.contrasena))
+            val limpio = g.copy(nombre = NombreDelGrupo.limpio(g.nombre), contrasena = ContrasenaDelGrupo.limpia(g.contrasena),
+                otroTelefono = if (otroEnDosTelefonos(g.numero) == null) g.otroTelefono else OtroTelefono.NO)
             return copy(lugares = completos(), grupos = todos().map { if (it.numero == g.numero) limpio else it })
         }
 
@@ -211,11 +215,11 @@ object TusGrupos {
 
     /**
      * La cuenta que la app lleva por dentro con el autopiloto completo: el líder del primer grupo armado; sin grupos, la primera que se conecta.
-     * Null si no se conecta ninguna. Un grupo que lleva otro teléfono (v1.385) va después de los que se llevan aquí: ahí el mapa no lo elige esta.
+     * Null si no se conecta ninguna. Con un grupo en dos teléfonos (v1.385), el suyo: los turnos con el otro los lleva el autopiloto completo.
      */
     fun conductora(r: Reparto, cuentas: Collection<Int>): Int? {
         val armados = r.armados(cuentas)
-        val n = armados.firstOrNull { !r.grupo(it).loLlevaElOtro } ?: armados.firstOrNull() ?: return r.conectan(cuentas).firstOrNull()
+        val n = armados.firstOrNull { r.grupo(it).enDosTelefonos } ?: armados.firstOrNull() ?: return r.conectan(cuentas).firstOrNull()
         return r.lider(n, cuentas)
     }
 
@@ -333,7 +337,9 @@ object TusGrupos {
             if (g == null) Grupo(n) else Grupo(n, NombreDelGrupo.limpio(g.optString("nombre")), g.optInt("lider", -1), g.optBoolean("exp", true), g.optBoolean("botin", true),
                 g.optBoolean("creado", false), OtroTelefono.de(g.optString("otro")), ContrasenaDelGrupo.limpia(g.optString("contrasena")))
         }
-        return Reparto(lugares, grupos).let { it.copy(lugares = it.completos()) }
+        // En dos teléfonos, uno solo (el primero).
+        val enDos = grupos.firstOrNull { it.otroTelefono != OtroTelefono.NO }?.numero
+        return Reparto(lugares, grupos.map { if (it.numero == enDos) it else it.copy(otroTelefono = OtroTelefono.NO) }).let { it.copy(lugares = it.completos()) }
     }
 
     fun leer(t: String?): Reparto? = if (t.isNullOrBlank()) null else try { deJson(JSONObject(t)) } catch (e: Exception) { null }

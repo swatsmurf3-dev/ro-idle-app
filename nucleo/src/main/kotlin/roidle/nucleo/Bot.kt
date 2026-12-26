@@ -337,6 +337,13 @@ object EditarConfig {
      */
     fun copiaLaCazaDelLider(c: JSONObject): Boolean = c.optBoolean("copiarCacaDoLider", false)
 
+    /**
+     * Con «Copiar la caza del líder» encendida o apagada (v1.385). La app la enciende en un solo caso: el grupo en dos teléfonos ([EntreTelefonos]),
+     * mientras lo lleva el otro. Lo que ese teléfono busca (una pieza, una carta, la misión de una de las suyas) está en la lista de su líder, y aquí no
+     * se sabe.
+     */
+    fun copiarLaCazaDelLider(c: JSONObject, si: Boolean): JSONObject = copiar(c).put("copiarCacaDoLider", si)
+
     fun cazar(c: JSONObject, si: Boolean): JSONObject = copiar(c).put("cacar", si)
 
     // Lecturas para la pantalla

@@ -165,6 +165,8 @@ class EntreTelefonos {
     private val vistos = LinkedHashMap<Long, Visto>()
     private val rechazos = HashMap<Long, Rechazo>()
     private var demasiadasHasta = 0L
+    /** El juego dijo que esa no es la contraseña del grupo que se llama así (hasta que aparezca alguien del otro teléfono o la cambies). */
+    private var noEsLaContrasena = false
     private var ultimaEntrada = VIEJO
     private var entrandoA = 0L
     private var entrandoNombre = ""
@@ -191,8 +193,6 @@ class EntreTelefonos {
     /** Cuánto duró el último turno del otro (−1 = todavía ninguno) y cuándo terminó. */
     private var duroElDeAlla = -1L
     private var terminoElDeAlla = 0L
-    /** Turnos seguidos en que al otro no le faltaba nada. */
-    private var vacios = 0
     /** Veces seguidas que se pasó sin nada pendiente y volvió enseguida: el otro teléfono también espera que lo lleve este. */
     private var devueltas = 0
     private var pasadaSinNada = false
@@ -223,6 +223,7 @@ class EntreTelefonos {
             if (entrandoA != 0L && ahora - ultimaEntrada < 60_000 && variante(estado.nombre, entrandoNombre) == 0) saberMiGrupo(c, entrandoA, estado.nombre, ahora)
             entrandoA = 0L
         }
+        if (deAlla(c, estado).isNotEmpty()) noEsLaContrasena = false
         val jefe = estado.lider ?: return
         if (jefe.yo || c.esDeAqui(jefe.nombre)) empiezaElMio(ahora) else {
             // La vio por primera vez ya desconectada: la espera empieza ahora.
@@ -240,7 +241,6 @@ class EntreTelefonos {
         // La devolvió el otro (y no que se quedó aquí porque se desconectó): cuánto la tuvo dice si le faltaba algo.
         if (ahora - vistaConectada < 60_000) {
             duroElDeAlla = ahora - turnoDeAllaDesde; terminoElDeAlla = ahora
-            vacios = if (duroElDeAlla < SIN_NADA) vacios + 1 else 0
             devueltas = if (pasadaSinNada && duroElDeAlla < ENSEGUIDA) devueltas + 1 else 0
         }
         turnoDeAllaDesde = 0L
@@ -257,9 +257,9 @@ class EntreTelefonos {
 
     private fun deNuevo(ahora: Long) {
         sinGrupoDesde = 0L; ultimaLista = VIEJO; esperaLista = false; contestadas = 0; vuelta = 0; listaCompletaEn = VIEJO
-        vistos.clear(); rechazos.clear(); demasiadasHasta = 0L; ultimaEntrada = VIEJO; entrandoA = 0L; entradasSinRespuesta = 0; destino = 0L; miGrupo = 0L
+        vistos.clear(); rechazos.clear(); demasiadasHasta = 0L; noEsLaContrasena = false; ultimaEntrada = VIEJO; entrandoA = 0L; entradasSinRespuesta = 0; destino = 0L; miGrupo = 0L
         solosDesde = 0L; primeraVez = ahora; creadoAqui = false
-        turnoDesde = 0L; turnoDeAllaDesde = 0L; duroElDeAlla = -1L; terminoElDeAlla = 0L; vacios = 0; devueltas = 0; pasadaSinNada = false; porPasarlaDesde = 0L
+        turnoDesde = 0L; turnoDeAllaDesde = 0L; duroElDeAlla = -1L; terminoElDeAlla = 0L; devueltas = 0; pasadaSinNada = false; porPasarlaDesde = 0L
         olvidarLoSuyo()
     }
 
@@ -301,6 +301,7 @@ class EntreTelefonos {
         if (r.ok) { rechazos.remove(entrandoA); return }
         val porque = r.porque ?: NoEntro.OTRO
         if (porque == NoEntro.DEMASIADAS) demasiadasHasta = ahora + 10 * 60_000L
+        if (porque == NoEntro.CONTRASENA) noEsLaContrasena = true
         if (porque == NoEntro.NO_EXISTE) {
             vistos.remove(entrandoA)
             conocidos.entries.removeAll { it.key == clave(c) && it.value.grupoId == entrandoA }
@@ -400,19 +401,35 @@ class EntreTelefonos {
         if (deAlla(c, estado).any { it.online }) { solosDesde = 0L; return Paso.Nada }
         if (solosDesde == 0L) solosDesde = ahora
         val solos = ahora - solosDesde
-        val delPrimero = conocidos[clave(c)]?.takeIf { miGrupo > 0 && it.grupoId != miGrupo && it.cuando > solosDesde && libre(it.grupoId, ahora) }
+        val delPrimero = conocidos[clave(c)]?.takeIf { miGrupo > 0 && it.grupoId != miGrupo && it.cuando > solosDesde && libre(c, it.grupoId, ahora) }
         if (delPrimero != null && !c.esCabeza(miNombre)) return pasarA(delPrimero.grupoId, "", ahora)
         val busca = c.esCabeza(miNombre) || estado.miembros.none { !it.yo && it.online && c.esCabeza(it.nombre) }
         if (!busca || solos < 60_000) return if (miGrupo == 0L && busca) tocaListar(ahora, 60_000) ?: Paso.Nada else Paso.Nada
         val mia = variante(estado.nombre, c.nombre) ?: 9
         val x = vistos.values.filter { ahora - it.en <= VALE_LA_LISTA }.map { it.grupo }
-            .filter { it.grupoId != miGrupo && !it.esDe(miNombre) && !c.esDeAqui(it.lider) && it.liderConectado && it.puede == true && libre(it.grupoId, ahora) }
+            .filter { it.grupoId != miGrupo && !it.esDe(miNombre) && !c.esDeAqui(it.lider) && it.liderConectado && meDejaria(it, estado) && libre(c, it.grupoId, ahora) }
             .minByOrNull { variante(it.nombre, c.nombre) ?: 9 }
         if (x != null && (c.loLlevaElOtro || solos >= 8 * 60_000L && (variante(x.nombre, c.nombre) ?: 9) < mia)) return pasarA(x.grupoId, x.lider, ahora)
         return tocaListar(ahora, if (c.loLlevaElOtro) 2 * 60_000L else 5 * 60_000L) ?: Paso.Nada
     }
 
-    private fun libre(grupoId: Long, ahora: Long) = ahora >= demasiadasHasta && (rechazos[grupoId]?.hasta ?: 0L) <= ahora
+    /** Si, fuera del suyo, entraría a [g]: con uno, el juego contesta de todos «ya tienes grupo» y del nivel hay que mirar el rango. */
+    private fun meDejaria(g: GrupoDeLaLista, estado: EstadoDeGrupo): Boolean {
+        if (g.puede == true) return true
+        val nivel = estado.miembros.firstOrNull { it.yo }?.nivel ?: 0
+        return RespuestaAlEntrar.deLaLista(g.recusa) == NoEntro.YA_EN_GRUPO && g.lugares != 0 && !g.expulsado &&
+            (nivel <= 0 || nivel >= (g.nivelMin ?: nivel) && nivel <= (g.nivelMax ?: nivel))
+    }
+
+    /**
+     * Si se deja el grupo de las suyas para probar con ese. El que ya dijo que la contraseña no es esa es de otra gente, o la cambiaste solo en el otro
+     * teléfono: el que lo lleva no lo vuelve a probar y el que se une, una vez por hora (cada prueba deja a las suyas sin grupo un momento).
+     */
+    private fun libre(c: ConfigDeGrupo, grupoId: Long, ahora: Long): Boolean {
+        if (ahora < demasiadasHasta) return false
+        val r = rechazos[grupoId] ?: return true
+        return if (r.porque == NoEntro.CONTRASENA) c.loLlevaElOtro && ahora >= r.hasta + 50 * 60_000L else ahora >= r.hasta
+    }
 
     private fun pasarA(grupoId: Long, lider: String, ahora: Long): Paso {
         // Al que deja no vuelve por un rato, aunque se llame como el elegido.
@@ -482,12 +499,12 @@ class EntreTelefonos {
 
     /**
      * Desde cuándo le toca al otro teléfono mirar lo suyo, visto por el que lo lleva: a los 5 minutos si todavía no tuvo un turno; ya, si el último se le
-     * acabó por tiempo (le quedaba algo); si no, a la hora de que terminó, y a las 2 y 4 horas si en los últimos no le faltaba nada.
+     * acabó por tiempo (le quedaba algo); si no, a la hora de que terminó (si sigue sin faltarle nada la devuelve enseguida, sin mover a nadie).
      */
     private fun leTocaAlOtro(): Long = when {
         duroElDeAlla < 0 -> turnoDesde + 5 * 60_000L
         duroElDeAlla >= TURNO - MARGEN -> turnoDesde
-        else -> terminoElDeAlla + (TURNO shl (vacios - 1).coerceIn(0, 2))
+        else -> terminoElDeAlla + TURNO
     }
 
     /**
@@ -528,6 +545,8 @@ class EntreTelefonos {
             else -> Nota("${jefe.nombre}, que lleva el grupo en el otro teléfono, está fuera del juego: aquí cazan por su cuenta hasta que vuelva.")
         }
         val quien = c.cabeza.ifBlank { miNombre }
+        if (alla.isEmpty() && noEsLaContrasena && c.loLlevaElOtro)
+            return Nota("El juego dice que esa no es la contraseña del grupo $nombre: tiene que ser la misma en los dos teléfonos. Mientras tanto, aquí lo lleva $quien.", true)
         if (estan.isEmpty()) return when {
             alla.isNotEmpty() -> Nota("${lista(alla)}, del otro teléfono, ${if (alla.size == 1) "está" else "están"} fuera del juego." +
                 if (c.loLlevaElOtro) " Aquí lo lleva $quien mientras tanto." else "")
@@ -578,9 +597,8 @@ class EntreTelefonos {
         const val ESPERA_PARA_CREAR = 3 * 60_000L
         /** Lo que dura el turno de un teléfono con algo suyo que hacer. */
         const val TURNO = 60 * 60_000L
-        /** Un turno que duró casi una hora se acabó por tiempo; uno de menos de [SIN_NADA], porque no le faltaba nada. */
+        /** Un turno que duró casi una hora se acabó por tiempo. */
         private const val MARGEN = 5 * 60_000L
-        private const val SIN_NADA = 8 * 60_000L
         /** Volvió antes de lo que el que lo lleva tardaría en pasarla otra vez (5 minutos): el otro también espera. */
         private const val ENSEGUIDA = 4 * 60_000L
         /** Lo que se espera a saber qué les falta a las de aquí. */
