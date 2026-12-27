@@ -37,7 +37,18 @@ class DatosDelJuego(
     val conjuntos: List<Conjunto> = emptyList(),
     /** Las cartas que encajan en un arma (v1.342; herramientas/wiki-oficial.py, «encaixaEm» de la wiki; [CartasDeArma]). */
     val cartasDeArma: Set<Int> = emptySet(),
+    /**
+     * Las builds oficiales del juego (v1.385; [BuildsOficiales.builds]), aparte de [builds], las que hizo la app: se eligen y se siguen igual, pero no están
+     * medidas (sin tier, y la app no las elige sola).
+     */
+    val oficiales: List<Build> = emptyList(),
 ) {
+    /** La build de id [id], de la app o de las oficiales (v1.385); null si no está. */
+    fun build(id: String?): Build? = if (id == null) null else builds.firstOrNull { it.id == id } ?: oficiales.firstOrNull { it.id == id }
+
+    /** Todas las que se pueden elegir: las de la app y las oficiales (v1.385). */
+    val todasLasBuilds: List<Build> get() = builds + oficiales
+
     /** Las piezas y cartas que son parte de algún conjunto (para no buscar conjuntos donde no hay). */
     val piezasDeConjuntos: Set<Int> by lazy { conjuntos.flatMap { it.piezas }.toSet() }
 
@@ -282,6 +293,11 @@ class DatosDelJuego(
             val clases = ClaseDelJuego.leerTodas(j.optJSONArray("clases"))
             val nombres = NombresDelJuego(nombresHab, clases.values.associate { it.job to it.nombreEs }) { mons[it]?.nombre }
             val todas = nombres.corregir(BuildsTrascendidas.aplicar(completas, j.optJSONArray("buildsTrascendidas")).map { it.conNombresOficiales(nombresHab) })
+            // Y las oficiales enteras (v1.385), con el nombre de cada habilidad en el juego en español. Sus textos ya vienen con los nombres del juego
+            // (herramientas/oficiales-es.json, a mano): BuildsOficialesV385Test lo comprueba, y no se corrigen cada vez que abre la app.
+            val oficialesEnteras = BuildsOficiales.builds(j.optJSONArray("buildsOficiales"), nombresHab).map { b ->
+                DirectorDeEquipo.sinLoAjeno(b, objetoDe).let { x -> x.trascendida?.let { t -> x.copy(trascendida = DirectorDeEquipo.sinLoAjeno(t, objetoDe)) } ?: x }
+            }
             return DatosDelJuego(mapas, objs, todas, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),
                 j.optJSONArray("materialesMejora")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
@@ -293,7 +309,8 @@ class DatosDelJuego(
                 j.optJSONArray("expBaseTrans")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 Culinaria.leer(j.optJSONArray("culinaria")),
                 Conjuntos.leer(j.optJSONArray("conjuntos")),
-                j.optJSONArray("cartasDeArma")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet())
+                j.optJSONArray("cartasDeArma")?.let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } ?: emptySet(),
+                oficialesEnteras)
         }
     }
 }

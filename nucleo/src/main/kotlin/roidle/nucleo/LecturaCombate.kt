@@ -50,8 +50,12 @@ object LecturaCombate {
         b.id == "justiceiro-granadas" -> setOf("Grenade")
         b.id.startsWith("bardo-") && (apoyo || b.id != "bardo-aspd") -> setOf("Musical")
         b.id.startsWith("odalisca-") && (apoyo || b.id != "odalisca-battle") -> setOf("Whip")
-        else -> emptySet()
+        // Las oficiales del juego que son de un arma (v1.385); la de granadas empieza con la escopeta.
+        else -> ARMAS_DE_LAS_OFICIALES[b.id].orEmpty()
     }
+
+    private val ARMAS_DE_LAS_OFICIALES = mapOf("Gunslinger/revolver" to setOf("Revolver"), "Gunslinger/espingarda" to setOf("Shotgun"),
+        "Gunslinger/granadeiro" to setOf("Shotgun", "Grenade"), "Bard/instrumento" to setOf("Musical"), "Dancer/chicote" to setOf("Whip"))
 
     /**
      * Si los puntos que sobran en la última clase pueden ir a [id] (v1.385; Angel, de la build de rifle: «creo esa no debería usar desesperado»): en una

@@ -1,13 +1,15 @@
 package roidle.nucleo
 
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * El equipo completo de las builds oficiales del juego (builds.json de su wiki, por herramientas/equipo-de-builds.py): por
- * fase (Inicio, Medio y Final, con sus niveles) qué va en cada ranura, con alternativas, y qué carta en cada una. Las
- * builds de la app solo traían algunas piezas sueltas por fase (las del Pistolero, solo arma y balas): cada una se asocia
- * a la oficial de su clase y estilo y toma de ahí el resto. Si la build de la app usa otro tipo de arma (rifle en vez de
- * revólver, lanza en vez de espada), el arma sale de sus propias fases de equipo.
+ * Las builds oficiales del juego (builds.json de su wiki, por herramientas/equipo-de-builds.py). Dos usos:
+ * - Las de la app toman de ellas el equipo que no traen ([completar]). Por fase (Inicio, Medio y Final, con sus niveles) qué va en cada ranura, con
+ *   alternativas, y qué carta en cada una. Las builds de la app solo traían algunas piezas sueltas por fase (las del Pistolero, solo arma y balas):
+ *   cada una se asocia a la oficial de su clase y estilo y toma de ahí el resto. Si la build de la app usa otro tipo de arma (rifle en vez de
+ *   revólver, lanza en vez de espada), el arma sale de sus propias fases de equipo.
+ * - Enteras, para seguirlas ([builds], v1.385).
  */
 object BuildsOficiales {
     data class Oficial(val id: String, val clase: String, val nombre: String, val fases: List<EquipoDeFase>)
@@ -15,7 +17,13 @@ object BuildsOficiales {
     fun leer(a: JSONArray?): List<Oficial> {
         a ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
-            val fases = o.optJSONArray("fases")?.let { fs ->
+            Oficial(o.optString("id"), o.optString("classe"), o.optString("nome"), equipoDe(o))
+        }
+    }
+
+    /** El equipo por fase de una entrada de `buildsOficiales`. */
+    private fun equipoDe(o: JSONObject): List<EquipoDeFase> =
+            o.optJSONArray("fases")?.let { fs ->
                 (0 until fs.length()).mapNotNull { fs.optJSONObject(it) }.map { f ->
                     val piezas = f.optJSONArray("equipo")?.let { e ->
                         (0 until e.length()).mapNotNull { e.optJSONArray(it) }.mapNotNull { p ->
@@ -32,8 +40,96 @@ object BuildsOficiales {
                     EquipoDeFase(f.optString("nome"), f.optInt("de", 1), f.optInt("ate", 99), piezas, cartas)
                 }
             } ?: emptyList()
-            Oficial(o.optString("id"), o.optString("classe"), o.optString("nome"), fases)
+
+    /**
+     * Las builds oficiales enteras, para seguirlas como las de la app (v1.385; Angel: «actualices las builds oficiales ya que hay unas trascendidas también
+     * oficiales etc, no ocupas medirlas, son las oficiales»): los atributos de cada nivel, las habilidades en el orden en que la app las aprende y el
+     * equipo de cada fase, como los da la wiki. [habilidades]: el nombre de cada una en el juego en español (juego.json › nombresHabilidades).
+     *
+     * Las que empiezan en el renacimiento («Sniper/arco», «Assassin_Cross/duas-adagas») necesitan otra hasta el primer 99: su parte de antes es la oficial
+     * de su clase del mismo estilo («Hunter/arco») o, si no hay, la que el juego recomienda («Assassin/katar-critico»). Y la del mismo estilo sigue con
+     * ella al renacer. Las demás valen también después, sin cambiar nada: la wiki dice en la página de cada trascendida sin builds propias que usa las de
+     * su clase de antes («Paladín usa las builds de Cruzado: el mismo árbol de habilidades y las mismas armas, con más puntos»), y así las sigue la app
+     * (Angel: «después de la transición hay una más para el caballero que es paladín»).
+     */
+    fun builds(a: JSONArray?, habilidades: Map<Int, String> = emptyMap()): List<Build> {
+        a ?: return emptyList()
+        val todas = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { try { entera(it, habilidades) } catch (e: Exception) { null } }
+        fun trascendida(b: Build) = b.camino.any { Trascendidas.es(it) }
+        fun clase(b: Build) = Trascendidas.base(b.guiaOficial!!.clase)
+        fun estilo(b: Build) = b.id.substringAfter('/')
+        val normales = todas.filterNot(::trascendida)
+        /** La parte que sigue [base] al renacer: lo de [t], con el camino de siempre (el renacimiento lo suma [Trascendidas.camino]). */
+        fun parte(t: Build, base: Build) = t.copy(id = base.id, camino = base.camino, trascendida = null)
+        return todas.mapNotNull { b ->
+            if (!trascendida(b)) todas.firstOrNull { trascendida(it) && clase(it) == clase(b) && estilo(it) == estilo(b) }?.let { b.copy(trascendida = parte(it, b)) } ?: b
+            else {
+                val deSuClase = normales.filter { clase(it) == clase(b) }
+                val antes = deSuClase.firstOrNull { estilo(it) == estilo(b) } ?: deSuClase.firstOrNull { it.guiaOficial!!.recomendada } ?: deSuClase.firstOrNull()
+                antes?.copy(id = b.id, nombre = b.nombre, resumen = "Empieza al renacer: hasta entonces sigue la oficial «${antes.nombre}». ${b.resumen}")
+                    ?.let { it.copy(trascendida = parte(b, it)) }
+            }
         }
+    }
+
+    /** Los puntos de habilidad de cada clase al cambiar en el nivel 40, como hace la app, y en la última con su nivel al máximo. */
+    private const val PUNTOS_DE_LA_PRIMERA = 39
+    private const val PUNTOS_DE_LA_SEGUNDA = 49
+    private const val PUNTOS_DE_LA_TRASCENDIDA = 69
+    private const val PUNTOS_DEL_SUPERPRINCIPIANTE = 98
+
+    /**
+     * De [SeguirBuild.ordenDeAprendizaje], cuántos pasos del final no caben enteros en sus puntos de habilidad (v1.385). La wiki da la primera clase con
+     * los 49 puntos del nivel de clase 50 y dice hasta dónde llega quien cambia en el 40, como hace la app: lo demás queda para el final, por si sobran
+     * (al renacer sobran). 0 en las de la app, que ya van con los puntos justos.
+     */
+    fun siSobran(b: Build): Int {
+        val guia = b.guiaOficial ?: return 0
+        val hay = when {
+            b.camino.size > 2 -> PUNTOS_DE_LA_PRIMERA + if (Trascendidas.es(guia.clase)) PUNTOS_DE_LA_TRASCENDIDA else PUNTOS_DE_LA_SEGUNDA
+            b.camino.last() == "Supernovice" -> PUNTOS_DEL_SUPERPRINCIPIANTE
+            else -> PUNTOS_DE_LA_TRASCENDIDA
+        }
+        val pasos = SeguirBuild.ordenDeAprendizaje(b)
+        val niveles = HashMap<Int, Int>()
+        var usados = 0
+        for ((i, paso) in pasos.withIndex()) {
+            val (h, nivel) = paso
+            // La básica del Principiante se sube con los puntos de Principiante, y las de misión no gastan.
+            if (h.id != BASICA && guia.mision(h.id) == null) usados += nivel - (niveles[h.id] ?: 0)
+            niveles[h.id] = nivel
+            if (usados > hay) return pasos.size - i
+        }
+        return 0
+    }
+
+    private const val BASICA = 1
+
+    /** Una entrada de `buildsOficiales` como build: `marcos`, los atributos al llegar a cada nivel; `orden`, cada paso de habilidad. */
+    private fun entera(o: JSONObject, habilidades: Map<Int, String>): Build {
+        fun <T> lista(x: JSONArray?, de: (JSONArray, Int) -> T): List<T> = x?.let { a -> (0 until a.length()).map { de(a, it) } } ?: emptyList()
+        fun textos(k: String) = lista(o.optJSONArray(k)) { a, i -> a.optString(i) }
+        val marcos = lista(o.getJSONArray("marcos")) { a, i -> a.getJSONArray(i) }
+        val fases = marcos.mapIndexed { i, m ->
+            Build.Fase(if (i == 0) 1 else marcos[i - 1].getInt(0) + 1, m.getInt(0),
+                Atributos(m.getInt(1), m.getInt(2), m.getInt(3), m.getInt(4), m.getInt(5), m.getInt(6)))
+        }
+        val codigos = HashMap<Int, String>()
+        val tramos = lista(o.optJSONArray("fases")) { a, i -> a.getJSONObject(i) }.map { f ->
+            GuiaOficial.FaseOficial(f.optString("nome"), f.optInt("de", 1), f.optInt("ate", 99), f.optString("clase"), f.optString("objetivo"),
+                lista(f.optJSONArray("habilidades")) { a, i -> a.getJSONArray(i) }.map { h ->
+                    codigos[h.getInt(0)] = h.optString(2)
+                    GuiaOficial.PasoOficial(h.getInt(0), h.getInt(1), h.optString(3), h.optJSONArray(4)?.let { it.getInt(0) to it.getInt(1) })
+                })
+        }
+        val orden = lista(o.getJSONArray("orden")) { a, i -> a.getJSONArray(i).let { it.getInt(0) to it.getInt(1) } }
+        val hasta = orden.groupBy({ it.first }, { it.second }).mapValues { (_, l) -> l.max() }
+        val equipo = equipoDe(o)
+        val guia = GuiaOficial(o.getString("id"), o.optString("nome"), o.optString("classe"), o.optBoolean("recomendada"), o.optString("dificultad"),
+            o.optString("costo"), textos("papel"), textos("aFavor"), textos("enContra"), o.optString("atributos"), tramos)
+        return Build(guia.id, guia.nombre, lista(o.getJSONArray("camino")) { a, i -> a.getString(i) }, o.optString("resumen"), fases,
+            orden.map { it.first }.distinct().map { id -> Build.HabilidadDeBuild(id, hasta.getValue(id), habilidades[id].orEmpty(), codigos[id].orEmpty()) },
+            Build.porFase(equipo), Build.cartasDe(equipo), guia.enContra, guia.aFavor, equipo, guia.id, etapas = orden, guiaOficial = guia)
     }
 
     /**

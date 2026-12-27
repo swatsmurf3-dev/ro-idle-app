@@ -178,11 +178,17 @@ object Encaje {
         return guarda
     }
 
-    private val pedidasDe = java.util.WeakHashMap<DatosDelJuego, Map<RanuraDeBuild, Set<Int>>>()
-    /** Las cartas que alguna build de la app pide para cada ranura: las que la app encaja. */
-    @Synchronized private fun pedidas(datos: DatosDelJuego): Map<RanuraDeBuild, Set<Int>> = pedidasDe.getOrPut(datos) {
-        datos.builds.flatMap { listOfNotNull(it, it.trascendida) }.flatMap { it.equipoCompleto }.flatMap { it.cartas }
-            .groupBy({ it.ranura }, { it.item }).mapValues { (_, l) -> l.toSet() }
+    private val pedidasDe = java.util.WeakHashMap<DatosDelJuego, HashMap<String, Map<RanuraDeBuild, Set<Int>>>>()
+    /**
+     * Las cartas que la app encaja en cada ranura: las que pide alguna build de la app o una oficial de la clase de [build] (v1.385: quien siguió una
+     * oficial y cambia a una de la app no se queda para siempre con la pieza por la carta que le encajó la app).
+     */
+    @Synchronized private fun pedidas(datos: DatosDelJuego, build: Build): Map<RanuraDeBuild, Set<Int>> {
+        val clase = build.camino.lastOrNull().orEmpty()
+        return pedidasDe.getOrPut(datos) { HashMap() }.getOrPut(clase) {
+            (datos.builds + datos.oficiales.filter { it.camino.lastOrNull() == clase }).flatMap { listOfNotNull(it, it.trascendida) }.flatMap { it.equipoCompleto }
+                .flatMap { it.cartas }.groupBy({ it.ranura }, { it.item }).mapValues { (_, l) -> l.toSet() }
+        }
     }
 
     /**
@@ -203,7 +209,7 @@ object Encaje {
         // La segunda arma va en el lugar del escudo: acepta las cartas de las armas.
         val esArma = r == RanuraDeBuild.ARMA || (datos.objeto(o.itemId)?.equipo?.donde ?: 0) and RanuraDeBuild.ARMA.mascara != 0
         val ranuras = if (esArma) suyas + RanuraDeBuild.ARMA else suyas
-        val conocidas = ranuras.flatMap { x -> pedidas(datos)[x].orEmpty() + build.equipoCompleto.flatMap { cartasDe(it, x) } }.toSet()
+        val conocidas = ranuras.flatMap { x -> pedidas(datos, build)[x].orEmpty() + build.equipoCompleto.flatMap { cartasDe(it, x) } }.toSet()
         if (cartas.any { it !in conocidas }) return true
         if (r == RanuraDeBuild.ARMA) return definitiva(build, nivel, r) == o.itemId
         return suyas.any { x -> o.itemId in definitivas(build, nivel, x) &&

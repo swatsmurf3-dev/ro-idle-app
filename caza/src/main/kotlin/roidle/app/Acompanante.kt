@@ -175,7 +175,7 @@ class Acompanante(val ranura: Int) {
         if (n.medidos != antes?.numeros?.medidos) medidor.contado(n.medidos)
         soloApoyo = n.soloApoyo; farmarPorConta = n.farmarPorConta; expGanada = n.expGanada
         // La que sigue de verdad: la parte trascendida, si ya renació y su build la trae.
-        val suya = n.build?.let { id -> datos.builds.firstOrNull { it.id == id } }?.paraClase(n.clase)
+        val suya = datos.build(n.build)?.paraClase(n.clase)
         if (build !== suya) build = suya
         skills = c.habilidades; mochila = c.mochila; pase = c.pase
         if (c.config !== antes?.config) config = if (c.config.isBlank()) null else runCatching { org.json.JSONObject(c.config) }.getOrNull()

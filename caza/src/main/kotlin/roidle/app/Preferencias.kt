@@ -64,7 +64,8 @@ object Preferencias {
         if (g == SIN_BUILD) return null to null
         val x = c.guardado(ARCHIVO)
         val claveAuto = "build_auto:" + personaje.trim().lowercase()
-        val guardada = g?.let { id -> d.builds.firstOrNull { it.id == id } }
+        // De las de la app o de las oficiales del juego (v1.385); sola, la app solo elige de las suyas, que están medidas.
+        val guardada = d.build(g)
         // La que seguía y se quitó (v1.263): ya pasó a la que la reemplaza ([buildGuardada]); se anota una vez.
         val claveQuitada = "build_quitada:" + personaje.trim().lowercase()
         val quitada = x.getString(claveQuitada, null)?.also { x.edit().remove(claveQuitada).apply() }
@@ -76,8 +77,13 @@ object Preferencias {
             "Build: «${roidle.nucleo.SeguirBuild.QUITADAS[vieja]?.nombre ?: vieja}» ya no está en la app; $personaje sigue «${guardada.nombre}», " +
                 "la que la reemplaza. Lo que ya aprendió no se reinicia."
         }
-        val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr)
-            ?: return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no conozco una build de su clase; no sigue ninguna." })
+        val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr) ?: run {
+            // El Maestro de Taekwon y el Vinculador de Almas no tienen una de la app: las oficiales no se eligen solas, pero se dice que están (v1.385).
+            val oficiales = d.oficiales.filter { clase != null && clase in it.camino }
+            val hay = if (oficiales.isEmpty()) "" else "En la Guía de builds (Ajustes) puedes elegirle una oficial del juego: ${oficiales.joinToString(" o ") { "«${it.nombre}»" }}."
+            return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no hice una de su clase; no sigue ninguna. $hay".trim() }
+                ?: hay.takeIf { it.isNotEmpty() }?.let { "Build: no hice una de la clase de $personaje ($clase). $it" })
+        }
         guardarBuild(c, personaje, b.id)
         x.edit().putBoolean(claveAuto, true).apply()
         return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres)."

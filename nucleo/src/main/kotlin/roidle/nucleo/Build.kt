@@ -37,7 +37,21 @@ data class Build(
      * build no la trae: un trascendido sigue la de su clase base, como antes.
      */
     val trascendida: Build? = null,
+    /**
+     * Lo que la wiki del juego dice de esta build, si es una de las oficiales (v1.385; [BuildsOficiales.builds]). Null en las de la app, que están
+     * medidas con el motor de combate ([TiersDeBuilds]); las oficiales no se miden: van como las da el juego.
+     */
+    val guiaOficial: GuiaOficial? = null,
 ) {
+    /** Si es una de las builds oficiales del juego (v1.385). */
+    val oficial: Boolean get() = guiaOficial != null
+
+    /**
+     * Si es una oficial que empieza en el renacimiento (v1.385: «Asesino Cruzado de Dos Dagas»): hasta entonces sigue otra oficial de su clase, la de
+     * [guiaOficial].
+     */
+    val empiezaAlRenacer: Boolean get() = guiaOficial != null && guiaOficial.id != id
+
     /**
      * La build que vale para la clase [job] del juego: la parte trascendida si el personaje ya renació (Aprendiz T, la 1ª clase T o
      * la 2ª trascendida) y la build la trae; si no, ella misma.
@@ -107,13 +121,20 @@ data class Build(
                 EquipoDeFase(f.optString("nombre"), f.optInt("desde", 1), f.optInt("hasta", 99), piezas, cartas)
             } }
             fun textos(k: String) = lista(k).let { a -> (0 until a.length()).map { a.optString(it) } }
-            // Lo de siempre (las piezas por fase, para lo que todavía las lee así): todas las de cada fase, el arma primero.
-            val guia = equipo.map { f -> FaseDeEquipo("${f.desde}–${f.hasta}: ${f.nombre.lowercase()}", f.piezas.sortedBy { if (it.ranura == RanuraDeBuild.ARMA) 0 else 1 }.flatMap { it.todas }.distinct(), "") }
-            val cartas = equipo.flatMap { f -> f.cartas.map { CartaDeBuild(it.item, it.ranura.nombre, it.porque) } }.distinctBy { it.id to it.ranura }
+            val guia = porFase(equipo)
+            val cartas = cartasDe(equipo)
             val camino = lista("camino").let { a -> (0 until a.length()).map { a.getString(it) } }
             return Build(o.getString("id"), o.optString("nombre"), camino, o.optString("resumen"), fases, hab, guia, cartas, textos("cuidados"), textos("porque"),
                 equipoCompleto = equipo, calculada = true, etapas = etapas, calculos = textos("calculos"))
         }
+
+        /** Lo de siempre (las piezas por fase, para lo que todavía las lee así): todas las de cada fase de [equipo], el arma primero. */
+        fun porFase(equipo: List<EquipoDeFase>): List<FaseDeEquipo> = equipo.map { f ->
+            FaseDeEquipo("${f.desde}–${f.hasta}: ${f.nombre.lowercase()}", f.piezas.sortedBy { if (it.ranura == RanuraDeBuild.ARMA) 0 else 1 }.flatMap { it.todas }.distinct(), "") }
+
+        /** Las cartas de [equipo], una vez cada una en su ranura. */
+        fun cartasDe(equipo: List<EquipoDeFase>): List<CartaDeBuild> =
+            equipo.flatMap { f -> f.cartas.map { CartaDeBuild(it.item, it.ranura.nombre, it.porque) } }.distinctBy { it.id to it.ranura }
 
         /**
          * La parte trascendida de [base] (formato de herramientas/builds-trascendidas.py: el de las calculadas sin equipo). Se queda
@@ -126,6 +147,30 @@ data class Build(
                 cuidados = t.cuidados, porque = t.porque, calculada = true, etapas = t.etapas, calculos = t.calculos, trascendida = null)
         }
     }
+}
+
+/**
+ * Lo que la wiki del juego dice de una de sus builds oficiales (v1.385; juego.json › buildsOficiales, de herramientas/equipo-de-builds.py, traducido):
+ * para mostrarla en la guía. Los atributos, las habilidades en el orden en que las aprende la app y el equipo van en la [Build], como en las demás.
+ * [id] y [nombre], los suyos en la wiki; [recomendada], la que el juego recomienda de su clase; [papel], para qué sirve; [atributos], el porqué de los
+ * atributos.
+ */
+data class GuiaOficial(val id: String, val nombre: String, val clase: String, val recomendada: Boolean, val dificultad: String, val costo: String,
+                       val papel: List<String>, val aFavor: List<String>, val enContra: List<String>, val atributos: String, val fases: List<FaseOficial>) {
+    /** Un tramo de la build (Inicio, Medio, Final): qué se busca y qué habilidades se suben, con su porqué. */
+    data class FaseOficial(val nombre: String, val desde: Int, val hasta: Int, val clase: String, val objetivo: String, val habilidades: List<PasoOficial>)
+
+    /** Una habilidad de la wiki y hasta qué nivel; [mision]: si se aprende con una misión, el nivel base y el de clase que pide. */
+    data class PasoOficial(val id: Int, val nivel: Int, val porque: String, val mision: Pair<Int, Int>?)
+
+    /** Por qué se sube [habilidad] hasta [nivel], según la wiki: lo que dice de ese paso o, si la app llega ahí por partes, del siguiente. */
+    fun porque(habilidad: Int, nivel: Int): String {
+        val pasos = fases.flatMap { it.habilidades }.filter { it.id == habilidad }
+        return (pasos.firstOrNull { it.nivel >= nivel } ?: pasos.lastOrNull())?.porque.orEmpty()
+    }
+
+    /** El nivel base y el de clase con que se aprende [habilidad] en su misión; null si se sube con puntos. */
+    fun mision(habilidad: Int): Pair<Int, Int>? = fases.firstNotNullOfOrNull { f -> f.habilidades.firstOrNull { it.id == habilidad }?.mision }
 }
 
 /**
@@ -230,18 +275,22 @@ object SeguirBuild {
     fun siguienteHabilidad(build: Build, niveles: Map<Int, Int>, saltar: Set<Int> = emptySet()): Build.HabilidadDeBuild? {
         // En pistola, desbloquear ataques útiles antes de maximizar todas las pasivas.
         // Son etapas, no puntos adicionales: el árbol y los rechazos del servidor siguen mandando.
-        // Las calculadas traen sus etapas (las viejas del mismo id eran para otra lista de habilidades).
-        val etapas = if (build.calculada) build.etapas else BuildsPistolero.etapas(build.id).ifEmpty { BuildsClases.etapas(build.id) }
         val porId = build.habilidades.associateBy { it.id }
-        val orden = etapas.mapNotNull { (id, meta) -> porId[id]?.let { it.copy(nivel = minOf(meta, it.nivel)) } } + build.habilidades
+        val orden = etapasDe(build).mapNotNull { (id, meta) -> porId[id]?.let { it.copy(nivel = minOf(meta, it.nivel)) } } + build.habilidades
         return orden.firstOrNull { h -> h.id !in saltar && niveles.containsKey(h.id) && (niveles[h.id] ?: 0) < h.nivel }
     }
+
+    /**
+     * Los niveles parciales que se suben antes de la lista de habilidades. Las calculadas y las oficiales (v1.385) traen los suyos (los viejos del mismo
+     * id eran para otra lista de habilidades).
+     */
+    private fun etapasDe(build: Build): List<Pair<Int, Int>> =
+        if (build.calculada || build.oficial) build.etapas else BuildsPistolero.etapas(build.id).ifEmpty { BuildsClases.etapas(build.id) }
 
     /** El orden en que la app aprende las habilidades de [build]: cada paso (habilidad, hasta qué nivel), sin repetir lo ya alcanzado. */
     fun ordenDeAprendizaje(build: Build): List<Pair<Build.HabilidadDeBuild, Int>> {
         val porId = build.habilidades.associateBy { it.id }
-        val etapas = if (build.calculada) build.etapas else BuildsPistolero.etapas(build.id).ifEmpty { BuildsClases.etapas(build.id) }
-        val pasos = etapas.mapNotNull { (id, nv) -> porId[id]?.let { it to minOf(nv, it.nivel) } } + build.habilidades.map { it to it.nivel }
+        val pasos = etapasDe(build).mapNotNull { (id, nv) -> porId[id]?.let { it to minOf(nv, it.nivel) } } + build.habilidades.map { it to it.nivel }
         val niveles = HashMap<Int, Int>()
         return pasos.filter { (h, nv) -> nv > (niveles[h.id] ?: 0) && run { niveles[h.id] = nv; true } }
     }

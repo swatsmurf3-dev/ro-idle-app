@@ -238,8 +238,8 @@ object CatalogoDeApoyo {
  */
 object DecisorDeRoles {
     private val CLASES_TANQUE = setOf("Swordman", "Knight", "Crusader")
-    /** Las builds de daño del Sacerdote: con ellas también ataca en grupo. */
-    val BUILDS_DE_DANO = setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico")
+    /** Las builds de daño del Sacerdote: con ellas también ataca en grupo. Las dos oficiales del juego también (v1.385). */
+    val BUILDS_DE_DANO = setOf("sacerdote-tu", "sacerdote-magnus", "sacerdote-batalha", "sacerdote-critico", "Priest/exorcista", "Priest/batalha")
 
     /**
      * Si en grupo solo apoya, como lo decide [asignar]: el Acólito o el Sacerdote (o sus transclases) sin una build de daño
