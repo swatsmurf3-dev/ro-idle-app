@@ -55,7 +55,7 @@ object Preferencias {
      * - Si no hay nada guardado (o la guardada es de otro camino: subió a una clase que no es la de esa build), la de su
      *   clase que más se parece a sus atributos, y se guarda para que siga la misma.
      * - Un Novicio no se elige solo: todas las builds empiezan en Novice y el camino depende de la clase que tome (solo
-     *   sigue la que tú le hayas elegido en BOT).
+     *   sigue la que tú le hayas elegido).
      * Null = no sigue build.
      */
     fun resolverBuild(c: Almacenes, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, String?> {
@@ -71,7 +71,7 @@ object Preferencias {
         val quitada = x.getString(claveQuitada, null)?.also { x.edit().remove(claveQuitada).apply() }
         if (clase == "Novice") {
             val tuya = guardada?.takeUnless { x.getBoolean(claveAuto, false) }
-            return tuya to (if (tuya == null) "Build: $personaje es Novicio; no le elijo build sola (depende de la clase que tome). Elígela en BOT si quieres." else null)
+            return tuya to (if (tuya == null) "Build: $personaje es Principiante; no le elijo build sola (depende de la clase que tome). Elígesela en Ajustes › Guía de builds." else null)
         }
         if (guardada != null && (clase == null || clase in guardada.camino)) return guardada to quitada?.let { vieja ->
             "Build: «${roidle.nucleo.SeguirBuild.QUITADAS[vieja]?.nombre ?: vieja}» ya no está en la app; $personaje sigue «${guardada.nombre}», " +
@@ -86,8 +86,8 @@ object Preferencias {
         }
         guardarBuild(c, personaje, b.id)
         x.edit().putBoolean(claveAuto, true).apply()
-        return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres)."
-            else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
+        return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en Ajustes › Guía de builds si quieres)."
+            else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en Ajustes › Guía de builds si quieres).")
     }
 
     fun calibracion(c: Almacenes): Double = c.guardado(ARCHIVO).getFloat("calibracion", 1f).toDouble()

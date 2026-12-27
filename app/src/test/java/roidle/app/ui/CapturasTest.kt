@@ -340,14 +340,31 @@ class CapturasTest {
             it.pestana = Pestana.AJUSTES
         }
     @Test fun buildsConSuGrupo() = capturar("17b-elegir-build-con-su-grupo", ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo()) },
-        despues = { it.elegirBuild = true }) {
+        despues = { it.elegirBuildDe = 0 }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
     @Test fun buildsConSuGrupoCalculando() = capturar("17c-elegir-build-con-su-grupo-calculando",
-        ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo(calculando = true)) }, despues = { it.elegirBuild = true }) {
+        ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo(calculando = true)) }, despues = { it.elegirBuildDe = 0 }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
-    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) {
+    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuildDe = 0 }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
+    // v1.385: la Guía de builds (Ajustes), con las builds de verdad: la de cada personaje arriba y, por separado, las hechas para él y las oficiales.
+    @Test @Config(qualifiers = "w396dp-h3400dp-xhdpi") fun guiaDeBuilds() = capturar("24-guia-de-builds") { it.avanzado = Avanzado.BUILDS }
+    @Test @Config(qualifiers = "w396dp-h3400dp-xhdpi") fun guiaOficiales() =
+        capturar("24b-guia-oficiales") { it.avanzado = Avanzado.BUILDS; it.guia.lista = EstadoGuia.OFICIALES }
+    @Test @Config(qualifiers = "w396dp-h2400dp-xhdpi") fun guiaCombos() =
+        capturar("24c-guia-combos") { it.avanzado = Avanzado.BUILDS; it.guia.orden = EstadoGuia.COMBOS }
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun guiaOficialQueEs() = capturar("24d-guia-oficial-que-es") { it.verBuild("Crusader/fe") }
+    @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun guiaOficialPuntos() = capturar("24e-guia-oficial-puntos") { it.verBuild("Sniper/arco"); it.guia.parte = 1 }
+    @Test @Config(qualifiers = "w396dp-h2600dp-xhdpi") fun guiaOficialEquipo() = capturar("24f-guia-oficial-equipo") {
+        it.verBuild("Assassin_Cross/duas-adagas"); it.guia.parte = 2; it.guia.fase = 46
+    }
+    @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun guiaHechaParaTi() = capturar("24g-guia-hecha-para-ti") { it.verBuild("justiceiro-rifle-crit") }
+    @Test @Config(qualifiers = "w396dp-h1600dp-xhdpi") fun elegirSinConectar() = capturar("24h-elegir-build-paladin", despues = { it.elegirBuildDe = 4 }) { it.avanzado = Avanzado.BUILDS }
+    @Test @Config(qualifiers = "w396dp-h900dp-xhdpi") fun elegirPrincipiante() = capturar("24i-elegir-build-principiante", despues = { it.elegirBuildDe = 5 }) {
+        it.avanzado = Avanzado.BUILDS
+    }
+    @Test fun guiaEnElTelefono() = capturar("24j-guia-en-el-telefono") { it.avanzado = Avanzado.BUILDS }
 }

@@ -30,9 +30,6 @@ import roidle.nucleo.Cuenta
 import roidle.nucleo.ListaDeCuentas
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Paso
-import roidle.nucleo.Recomendador
-import roidle.nucleo.Riesgo
-import kotlin.math.roundToInt
 
 /**
  * La app (v1.201, diseño «noche y oro»): las pantallas son de Compose ([roidle.app.ui.RoApp]) y las llena [ControladorUi] con lo que
@@ -47,14 +44,6 @@ class MainActivity : ComponentActivity() {
     /** Las pantallas nuevas con los datos reales (también arma y repinta los paneles de «Más ajustes»). */
     internal lateinit var controlador: ControladorUi
         private set
-
-    // Guía de builds
-    private var buildAbierta: String? = null
-    private var objetoAbierto: Int? = null
-    /** En la guía de una build con parte trascendida (v1.239): cuál se ve (null = la que sigue el personaje según su clase). */
-    private var verTrascendida: Boolean? = null
-    /** Por qué tier se ordena la guía (v1.298): 0 sola, 1 en pareja, 2 en grupo. */
-    private var tierDeLaGuia = 0
 
     // Misiones
     private var grupoMisiones = 0
@@ -137,7 +126,8 @@ class MainActivity : ComponentActivity() {
                 roidle.app.ui.Avanzado.AUTOPILOTO -> { armarComoVa(col); armarLoQueConviene(col); armarAjustesAutopiloto(col); armarPase(col) }
                 roidle.app.ui.Avanzado.MISIONES -> armarMisiones(col)
                 roidle.app.ui.Avanzado.PROGRESION -> armarProgresion(col)
-                roidle.app.ui.Avanzado.BUILDS -> armarGuiaBuilds(col)
+                // Tiene su pantalla (v1.385, [roidle.app.ui.GuiaDeBuilds]).
+                roidle.app.ui.Avanzado.BUILDS -> Unit
                 roidle.app.ui.Avanzado.VENTA -> armarVenta(col)
                 roidle.app.ui.Avanzado.PERFILES -> armarPerfiles(col)
                 roidle.app.ui.Avanzado.DIAGNOSTICO -> armarDiagnostico(col)
@@ -182,11 +172,9 @@ class MainActivity : ComponentActivity() {
         k.poner(col, p)
     }
 
-    private fun textoRiesgo(r: Riesgo) = when (r) { Riesgo.SEGURO -> "SEGURO"; Riesgo.POCIONES -> "CON POCIONES"; Riesgo.ARRIESGADO -> "ARRIESGADO"; Riesgo.MORTAL -> "TE PUEDE MATAR" }
     private fun miles(v: Double) = "%,.0f".format(v)
     private fun miles(v: Long) = "%,d".format(v)
     private fun nombreDe(id: Int) = Registro.datos.objeto(id)?.nombre ?: "Objeto $id"
-    private fun nombreMapa(id: String) = Registro.datos.mapas[id]?.nombre ?: id
 
     // ── Objetivos, progresión y combate observado ───────────────────────────────────────────────
 
@@ -397,311 +385,6 @@ class MainActivity : ComponentActivity() {
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Ver en vivo") { _, _ -> EnVivoActivity.abrir(this, nombre, ranura) }
             .show()
-    }
-
-    private fun armarGuiaBuilds(col: LinearLayout) {
-        val todas = Registro.datos.builds
-        val elegida = buildAbierta?.let { id -> todas.firstOrNull { it.id == id } }
-        val tabla = roidle.nucleo.TiersDeBuilds.tabla
-        if (elegida == null) {
-            val clase = Registro.clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-            val tuyas = roidle.nucleo.SeguirBuild.buildsPara(todas, clase)
-            val sigues = Preferencias.build(this, Registro.nombrePersonaje)
-            // Los tiers (v1.298; Angel: «Lleva los tiers a la pestaña de builds de la app»): los de la guía, por columna, de SSS a F. Y las
-            // mejores combinaciones (v1.300; Angel: «entrégame las mejores combinaciones»).
-            k.poner(col, k.segmentos(listOf("Sola", "En pareja", "En grupo", "Combos"), tierDeLaGuia) { tierDeLaGuia = it; repintar() })
-            k.poner(col, k.texto(when (tierDeLaGuia) {
-                0 -> "Cazando sola del 10 al 99, en la mitad de los mapas de su nivel donde mejor le va: las horas hasta el 99 frente a la más rápida."
-                1 -> "Con la pareja que mejor le va, frente a la mejor pareja de todas, en la mitad de los mapas de su nivel donde mejor les va."
-                2 -> "Cuánto más rápido suben los mejores grupos de 3, 4 y 5 al sumarla (sin otra de su clase). F: los hace más lentos."
-                else -> "Las mejores parejas y grupos de 3, 4 y 5 entre las builds que arma la app: las horas hasta el 99 cazando juntas, en la mitad de " +
-                    "los mapas de su nivel donde mejor les va."
-            }, Hud.TENUE, 12.5f))
-            if (tierDeLaGuia == 3) { armarCombinaciones(col, tabla, sigues); return }
-            k.poner(col, k.rotulo("≈: con otros supuestos (el riesgo, el refino) cambia más de un tier", Hud.APAGADO, 9.5f))
-            if (clase != null && tuyas.size < todas.size) k.poner(col, k.rotulo("En blanco, las de tu camino (${Registro.claseNombre() ?: clase}): ${tuyas.size} de ${todas.size}", Hud.APAGADO, 9.5f))
-            fun tierDe(b: roidle.nucleo.Build) = tabla?.get(b.id)?.let { when (tierDeLaGuia) { 0 -> it.sola; 1 -> it.pareja; else -> it.grupo } }
-            val porTier = todas.groupBy { tierDe(it)?.tier }
-            for (t in listOf("SSS", "SS", "S", "A", "B", "C", "D", "F", null)) {
-                val bs = porTier[t] ?: continue
-                val cab = k.fila(8)
-                if (t != null) k.poner(cab, k.insignia(t, Hud.colorDeTier(t), 13f), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(cab, k.rotulo(if (t != null) "${bs.size} build${if (bs.size == 1) "" else "s"}" else "Sin tier · la app no las arma a cada nivel (sin equipo completo)",
-                    Hud.TENUE, 10f), peso = 1f)
-                k.poner(col, cab)
-                bs.sortedWith(compareByDescending<roidle.nucleo.Build> { tierDe(it)?.puntos ?: -1 }.thenBy { if (it in tuyas) 0 else 1 }).forEach { b ->
-                    val p = k.panel(if (b.id == sigues) Hud.CIAN else Hud.LINEA, gap = 6)
-                    p.isClickable = true; p.setOnClickListener { buildAbierta = b.id; objetoAbierto = null; verTrascendida = null; repintar() }
-                    val f = k.fila()
-                    k.poner(f, k.texto(b.nombre, if (b in tuyas) Hud.TINTA else Hud.TENUE, 15f, Hud.titulo()), peso = 1f)
-                    if (b.id == sigues) k.poner(f, k.rotulo("LA SIGUES", Hud.CIAN, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-                    k.poner(p, f)
-                    tabla?.get(b.id)?.let { x -> k.poner(p, filaDeTiers(x, tierDeLaGuia)) }
-                    k.poner(p, k.rotulo(b.camino.joinToString(" › ") + (if (b.calculada) " · CALCULADA CON EL MOTOR DEL JUEGO" else "") + (if (b.equipoCompleto.isNotEmpty()) " · EQUIPO COMPLETO EN ${b.equipoCompleto.size} FASES · ${b.equipoCompleto.sumOf { it.cartas.size }} CARTAS"
-                        else " · ${b.equipo.sumOf { it.objetos.size }} PIEZAS · ${b.cartas.size} CARTAS") + (if (b.trascendida != null) " · CON SU PARTE TRASCENDIDA" else ""), Hud.TENUE, 9.5f))
-                    k.poner(col, p)
-                }
-            }
-            return
-        }
-        k.poner(col, k.botonLinea("‹ Todas las builds", Hud.LINEA2, Hud.TENUE, 40) { buildAbierta = null; objetoAbierto = null; verTrascendida = null; repintar() })
-        // Sus tiers, lo primero (v1.298): la descripción de la build es larga.
-        tabla?.get(elegida.id)?.let { k.poner(col, panelDeTiers(it)) }
-        // La parte trascendida (v1.239): de entrada, la que sigue el personaje según su clase; con el selector, la otra.
-        val trans = elegida.trascendida
-        val mostrarTrans = trans != null && (verTrascendida ?: (Registro.clase?.let { it in roidle.nucleo.Trascendidas.CLASES } == true))
-        val abierta = if (mostrarTrans) trans!! else elegida
-        if (trans != null) {
-            k.poner(col, k.segmentos(listOf("Antes de renacer", "Trascendida"), if (mostrarTrans) 1 else 0) { verTrascendida = it == 1; repintar() })
-            k.poner(col, k.rotulo("Después del renacimiento la app sigue sola la parte trascendida: el mismo equipo, 52 puntos de atributo más y las habilidades del camino trascendido.", Hud.APAGADO, 9.5f))
-        }
-        val cab = k.panel(Hud.CIAN, corte = true, pad = 14, gap = 8)
-        k.poner(cab, k.rotulo((if (mostrarTrans) roidle.nucleo.Trascendidas.camino(elegida).takeLast(3) else abierta.camino).joinToString(" › ")))
-        k.poner(cab, k.texto(abierta.nombre, Hud.TINTA, 19f, Hud.titulo()))
-        if (abierta.resumen.isNotBlank()) k.poner(cab, k.texto(abierta.resumen, Hud.TENUE, 13f))
-        abierta.porque.take(3).forEach { k.poner(cab, k.texto("· $it", Hud.TINTA, 12.5f)) }
-        k.poner(col, cab)
-        if (abierta.calculada || "Gunslinger" in abierta.camino || roidle.nucleo.BuildsClases.puntos(abierta.id) != null) {
-            val atributos = k.panel(gap = 6)
-            k.poner(atributos, k.rotulo("PROGRESIÓN DE ATRIBUTOS · OBJETIVOS POR NIVEL", Hud.AMBAR, 11f))
-            abierta.fases.forEach { f ->
-                k.poner(atributos, k.texto("Nv ${f.hasta} · " + roidle.nucleo.Atributos.NOMBRES_DEL_JUEGO.zip(f.objetivo.lista()).joinToString(" · ") { (n, v) -> "$n $v" }, Hud.TINTA, 12f))
-            }
-            k.poner(col, atributos)
-            val hab = k.panel(gap = 6)
-            val porId = abierta.habilidades.associateBy { it.id }
-            fun mostrarEtapas(titulo: String, etapas: List<Pair<Int, Int>>) {
-                k.poner(hab, k.rotulo(titulo, Hud.AMBAR, 11f))
-                etapas.filter { it.first != 1 }.forEachIndexed { i, (id, nv) ->
-                    k.poner(hab, k.texto("${i + 1}. ${porId[id]?.nombre ?: "#$id"} → Nv $nv", Hud.TINTA, 12f))
-                }
-            }
-            val presupuesto = roidle.nucleo.BuildsClases.puntos(abierta.id)
-            if (abierta.calculada) {
-                // El orden real en que la app las aprende (las etapas parciales primero), con los puntos que usa.
-                val orden = roidle.nucleo.SeguirBuild.ordenDeAprendizaje(abierta).filter { it.first.id != 1 }
-                val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
-                k.poner(hab, k.rotulo("ORDEN DE HABILIDADES · $puntos PUNTOS JOB", Hud.AMBAR, 11f))
-                orden.forEachIndexed { i, (h, nv) -> k.poner(hab, k.texto("${i + 1}. ${h.nombre} → Nv $nv", Hud.TINTA, 12f)) }
-            } else if (presupuesto == null) {
-                val puntos = abierta.habilidades.filter { it.id != 1 }.sumOf { it.nivel }
-                mostrarEtapas("ORDEN DE HABILIDADES · $puntos/69 PUNTOS JOB", roidle.nucleo.BuildsPistolero.etapas(abierta.id))
-            } else {
-                mostrarEtapas("PRIMERA CLASE · ${presupuesto.first}/49 PUNTOS JOB", roidle.nucleo.BuildsClases.etapasPrimera(abierta.id))
-                mostrarEtapas("SEGUNDA CLASE · ${presupuesto.second}/49 PUNTOS JOB", roidle.nucleo.BuildsClases.etapasSegunda(abierta.id))
-            }
-            k.poner(hab, k.texto("Son metas de entrenamiento; el servidor decide qué se puede aprender. Los puntos ya usados no se reinician.", Hud.TENUE, 11.5f))
-            k.poner(col, hab)
-        }
-        // El equipo completo por fase y ranura (de la build oficial del juego de su clase); sin él, las piezas sueltas de la guía.
-        abierta.equipoCompleto.forEach { fase ->
-            val p = k.panel(gap = 8)
-            k.poner(p, k.rotulo("EQUIPO COMPLETO · ${fase.nombre.uppercase()} · NV ${fase.desde}–${fase.hasta}", Hud.AMBAR, 11f))
-            fase.piezas.forEach { pieza ->
-                val o = Registro.datos.objeto(pieza.item)
-                val alternativas = pieza.alternativas.mapNotNull { id -> Registro.datos.objeto(id)?.let { roidle.nucleo.EquipoDeBuild.nombreConRanuras(it) } }.distinct()
-                val detalle = listOfNotNull(roidle.nucleo.EquipoDeBuild.bonosTexto(o).ifBlank { null }, pieza.porque.ifBlank { null },
-                    alternativas.takeIf { it.isNotEmpty() }?.let { "Si no: ${it.joinToString(", ")}." }).joinToString(" ")
-                filaObjetoDeBuild(p, pieza.item, pieza.ranura.nombre, detalle)
-            }
-            fase.cartas.forEach { c -> filaObjetoDeBuild(p, c.item, "Carta · ${c.ranura.nombre}", listOfNotNull(roidle.nucleo.EquipoDeBuild.bonosTexto(Registro.datos.objeto(c.item)).ifBlank { null }, c.porque.ifBlank { null }).joinToString(" ")) }
-            k.poner(col, p)
-        }
-        // El equipo es el de la build base también en su parte trascendida: lo dice la base.
-        if (abierta.equipoCompleto.isNotEmpty()) k.poner(col, k.rotulo((if (elegida.calculada) "EQUIPO ELEGIDO CON EL MOTOR DEL JUEGO PARA ESTA BUILD."
-            else "EQUIPO SEGÚN LA BUILD OFICIAL DEL JUEGO PARA SU CLASE (${abierta.buildOficial ?: ""}).") + " LA APP PONE LO DE LA MOCHILA Y COMPRA EN LA PLAZA DE PRONTERA; LO QUE CAE DE MONSTRUOS QUEDA DE OBJETIVO.", Hud.APAGADO, 9.5f))
-        if (abierta.equipoCompleto.isEmpty()) abierta.equipo.forEach { fase ->
-            val p = k.panel(gap = 8)
-            k.poner(p, k.rotulo("EQUIPO · ${fase.nombre}", Hud.AMBAR, 11f))
-            if (fase.porque.isNotBlank()) k.poner(p, k.texto(fase.porque, Hud.TENUE, 12.5f))
-            fase.objetos.forEach { id -> filaObjetoDeBuild(p, id, null, null) }
-            k.poner(col, p)
-        }
-        if (abierta.equipoCompleto.isEmpty() && abierta.cartas.isNotEmpty()) {
-            val p = k.panel(gap = 8)
-            k.poner(p, k.rotulo("CARTAS", Hud.AMBAR, 11f))
-            abierta.cartas.forEach { c -> filaObjetoDeBuild(p, c.id, c.ranura, c.porque) }
-            k.poner(col, p)
-        }
-        if (abierta.calculos.isNotEmpty()) {
-            // Lo que calculó el motor de combate del juego con esta build (daño, velocidad, abates por minuto).
-            val p = k.panel(gap = 6)
-            k.poner(p, k.rotulo("CÁLCULOS DEL MOTOR DEL JUEGO", Hud.AMBAR, 11f))
-            abierta.calculos.forEach { k.poner(p, k.texto("· $it", Hud.TINTA, 12f)) }
-            k.poner(col, p)
-        }
-        if (abierta.cuidados.isNotEmpty()) {
-            val p = k.panel(gap = 6)
-            k.poner(p, k.rotulo("CUIDADOS"))
-            abierta.cuidados.forEach { k.poner(p, k.texto("· $it", Hud.TINTA, 12.5f)) }
-            k.poner(col, p)
-        }
-        k.poner(col, k.rotulo("ELIGE EN «BOT» LA BUILD QUE REPARTE TUS PUNTOS. LAS GUÍAS NO REINICIAN ATRIBUTOS NI HABILIDADES.", Hud.APAGADO, 9.5f))
-    }
-
-    /**
-     * Los tres tiers de una build en una fila (v1.298): «SOLA S · PAREJA SS · GRUPO SSS»; los puntos, del que ordena la guía ([marcado]). Con
-     * «≈» los que cambian más de un tier con otros supuestos (v1.300).
-     */
-    private fun filaDeTiers(x: roidle.nucleo.TiersDeBuilds.DeBuild, marcado: Int): View {
-        val f = k.fila(6)
-        listOf("Sola" to x.sola, "Pareja" to x.pareja, "Grupo" to x.grupo).forEachIndexed { i, (que, t) ->
-            k.poner(f, k.rotulo(que, if (i == marcado) Hud.TINTA else Hud.APAGADO, 9.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(f, k.insignia(t.tier, Hud.colorDeTier(t.tier)), ViewGroup.LayoutParams.WRAP_CONTENT)
-            if (!x.firme(i)) k.poner(f, k.texto("≈", Hud.TENUE, 12f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        val marcadoTier = listOf(x.sola, x.pareja, x.grupo)[marcado]
-        k.poner(f, k.rotulo(if (marcadoTier.tier == "F") "" else "${marcadoTier.puntos} pts", Hud.APAGADO, 9.5f).apply { gravity = android.view.Gravity.END }, peso = 1f)
-        return f
-    }
-
-    /** El nombre de una build sin lo de entre paréntesis del final («Bardo — AGI/DES»); la propia, «esta». */
-    private fun nombreEnGrupo(id: String, propia: String): String = if (id == propia) "esta"
-        else Registro.datos.builds.firstOrNull { it.id == id }?.nombre?.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "")?.trim() ?: id
-
-    /**
-     * Las mejores combinaciones (v1.300; Angel: «entrégame las mejores combinaciones»): las mejores parejas y los mejores grupos de 3, 4 y 5,
-     * con su tier, sus horas hasta el 99 y si es firme (con otros supuestos no cambia más de un tier). Con borde, las que tienen la build que
-     * sigues ([sigues]).
-     */
-    private fun armarCombinaciones(col: LinearLayout, tabla: roidle.nucleo.TiersDeBuilds.Tabla?, sigues: String?) {
-        if (tabla == null || tabla.parejas.isEmpty()) { k.poner(col, k.texto("Las combinaciones no están calculadas.", Hud.TENUE, 12.5f)); return }
-        fun seccion(titulo: String, cs: List<roidle.nucleo.TiersDeBuilds.Combinacion>) {
-            k.poner(col, k.rotulo(titulo, Hud.AMBAR, 11f))
-            cs.forEach { c ->
-                val p = k.panel(if (sigues != null && sigues in c.grupo.builds) Hud.CIAN else Hud.LINEA, gap = 6)
-                val f = k.fila(8)
-                k.poner(f, k.insignia(c.tier, Hud.colorDeTier(c.tier), 12f), ViewGroup.LayoutParams.WRAP_CONTENT)
-                k.poner(f, k.texto(c.grupo.builds.joinToString(" + ") { nombreEnGrupo(it, "") }, Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
-                k.poner(p, f)
-                val (mejor, peor) = c.rango()
-                k.poner(p, k.rotulo("${c.grupo.puntos} pts · ${ControladorUi.miles(c.grupo.horas.toLong())} h hasta el 99 · " +
-                    (if (c.firme) "firme" else "≈ depende de los supuestos: de $mejor a $peor"), if (c.firme) Hud.TENUE else Hud.AMBAR, 9.5f))
-                k.poner(col, p)
-            }
-        }
-        seccion("Parejas", tabla.parejas.take(10))
-        tabla.grupos.toSortedMap().forEach { (n, cs) -> seccion("Grupos de $n", cs.take(5)) }
-        k.poner(col, k.rotulo("Firme: con otros supuestos (${tabla.variantes.joinToString("; ")}) no cambia más de un tier. Se repiten builds: dos " +
-            "personajes con la misma también cuentan.", Hud.APAGADO, 9.5f))
-    }
-
-    /** Sus tiers en la guía de una build (v1.298): por qué está donde está, sola (y por etapas), en pareja y en grupo. */
-    private fun panelDeTiers(x: roidle.nucleo.TiersDeBuilds.DeBuild): View {
-        val p = k.panel(gap = 8)
-        k.poner(p, k.rotulo("TIERS · DEL 10 AL 99, EN LA MITAD DE LOS MAPAS DE SU NIVEL DONDE MEJOR LE VA", Hud.AMBAR, 11f))
-        k.poner(p, k.texto(nombreEnGrupo(x.id, ""), Hud.TINTA, 16f, Hud.titulo()))
-        fun linea(t: roidle.nucleo.TiersDeBuilds.Tier, texto: String) {
-            val f = k.fila(10)
-            k.poner(f, k.insignia(t.tier, Hud.colorDeTier(t.tier), 12f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(f, k.texto(texto, Hud.TINTA, 13f), peso = 1f)
-            k.poner(p, f)
-        }
-        linea(x.sola, "Sola: ${ControladorUi.miles(x.horas.toLong())} h hasta el 99" + (if (x.sinMapa > 0) "; en ${x.sinMapa} tramo${if (x.sinMapa == 1) "" else "s"} de niveles no le queda ningún mapa"
-            else "") + "; en el ${(x.aguanta * 100).roundToInt()} % de esos mapas caza segura o con pociones.")
-        val etapas = k.fila(6)
-        roidle.nucleo.TiersDeBuilds.ETAPAS.zip(x.etapas).forEach { (e, t) ->
-            k.poner(etapas, k.rotulo("${e.first}–${e.second}", Hud.APAGADO, 9.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
-            k.poner(etapas, k.insignia(t.tier, Hud.colorDeTier(t.tier), 10.5f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        k.poner(p, etapas)
-        val par = x.mejorPareja.builds.firstOrNull { it != x.id }
-        linea(x.pareja, "En pareja: mejor con " + (if (par == null) "otra igual" else nombreEnGrupo(par, x.id)) + ", ${ControladorUi.miles(x.mejorPareja.horas.toLong())} h hasta el 99.")
-        val media = x.aporte.values.average()
-        val pct = (Math.abs(media) * 100).roundToInt()
-        linea(x.grupo, "En grupo: los mejores grupos de 3, 4 y 5 sin otra de su clase suben un $pct % más " + (if (media >= 0) "rápido" else "lento") + " al sumarla.")
-        x.mejores.toSortedMap().forEach { (n, g) ->
-            k.poner(p, k.texto("Mejor grupo de $n con ella: " + g.builds.joinToString(" + ") { nombreEnGrupo(it, x.id) } + " · ${ControladorUi.miles(g.horas.toLong())} h", Hud.TENUE, 12f))
-        }
-        // Con otros supuestos (v1.300): si el tier es firme o depende de lo que se supone, y cuánto sale con cada variante.
-        val variantes = roidle.nucleo.TiersDeBuilds.tabla?.variantes.orEmpty()
-        if (x.variantes.isNotEmpty() && variantes.size == x.variantes.size) {
-            k.poner(p, k.rotulo("Con otros supuestos", Hud.AMBAR, 11f))
-            listOf("Sola", "En pareja", "En grupo").forEachIndexed { i, que ->
-                val (mejor, peor) = x.rango(i)
-                val cada = variantes.zip(x.conVariantes(i)).joinToString("; ") { (n, t) -> "$n, ${t.tier}" }.replaceFirstChar { it.uppercase() }
-                k.poner(p, k.texto("$que: " + (if (x.firme(i)) "firme" else "≈ depende") + (if (mejor == peor) "" else " (de $mejor a $peor)") + ". $cada.",
-                    if (x.firme(i)) Hud.TENUE else Hud.TINTA, 12f))
-            }
-        }
-        k.poner(p, k.rotulo("SSS desde 90 puntos (100 = la mejor) · SS 75 · S 60 · A 45 · B 30 · C 15 · D, menos · F: en algún tramo no le queda ningún mapa (en grupo, los hace más lentos)", Hud.APAGADO, 9.5f))
-        return p
-    }
-
-    /** Una pieza o carta de la guía: cómo se consigue y, si cae de monstruos, «Farmear». */
-    private fun filaObjetoDeBuild(p: LinearLayout, id: Int, ranura: String?, porque: String?) {
-        val o = Registro.datos.objeto(id)
-        val tiene = Registro.mochila.filter { it.itemId == id }.sumOf { it.cantidad }
-        val puesto = Registro.mochila.any { it.itemId == id && it.equipado }
-        val cae = o?.dondeCae?.filter { !it.legendario } ?: emptyList()
-        val legendario = o?.dondeCae?.any { it.legendario } == true
-        val tiendas = o?.tiendas ?: emptyList()
-        val abierto = objetoAbierto == id
-        val fila = k.columna(4).apply {
-            setPadding(k.dp(10), k.dp(8), k.dp(10), k.dp(8))
-            background = Recorte(Hud.FONDO, if (abierto) Hud.AMBAR else Hud.LINEA, 0f, false, false, k.dpf(1f))
-            isClickable = true; setOnClickListener { objetoAbierto = if (abierto) null else id; repintar() }
-        }
-        val f = k.fila()
-        k.poner(f, k.texto((ranura?.let { "$it · " } ?: "") + (if (o != null) roidle.nucleo.EquipoDeBuild.nombreConRanuras(o) else "Objeto $id"), Hud.TINTA, 14f, Hud.titulo()), peso = 1f)
-        k.poner(f, k.rotulo(when {
-            puesto -> "LO LLEVAS PUESTO"; tiene > 0 -> "TIENES $tiene"
-            cae.isNotEmpty() -> (if (cae.all { it.estimado }) "CARTA · " else "DROP · ") + "${cae.size} MAPAS"; tiendas.isNotEmpty() -> "TIENDA"; legendario -> "LEGENDARIO"; else -> "—"
-        }, if (puesto || tiene > 0) Hud.CIAN else if (cae.isNotEmpty()) Hud.AMBAR else Hud.TENUE, 10f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        k.poner(fila, f)
-        porque?.takeIf { it.isNotBlank() }?.let { k.poner(fila, k.texto(it, Hud.TENUE, 12f)) }
-        if (abierto) {
-            o?.equipo?.let { e -> k.poner(fila, k.rotulo(listOfNotNull(e.atk.takeIf { it > 0 }?.let { "ATQ $it" }, e.def.takeIf { it > 0 }?.let { "DEF $it" }, e.armaTipo.ifBlank { null }, if (e.grupo == "Weapon") "ARMA NV ${e.nivel}" else null,
-                // Lo que el juego deja solo a las clases trascendidas (v1.346): se dice, para que no se busque antes de renacer.
-                if (e.soloTrascendidas) "SOLO CLASES TRASCENDIDAS" else null).joinToString(" · "), Hud.TENUE, 10f)) }
-            if (tiendas.isNotEmpty()) k.poner(fila, k.texto("Se compra en: " + tiendas.take(3).joinToString(" · ") + o?.precioCompra?.takeIf { it > 0 }?.let { " (≈ ${miles(it.toLong())} z)" }.orEmpty(), Hud.TINTA, 12.5f))
-            if (cae.isNotEmpty()) {
-                if (cae.all { it.estimado }) k.poner(fila, k.texto("El juego no publica la probabilidad de las cartas: calculo con la de pre-renovación, 1 de cada 10 000 veces que derrotas a ese monstruo.", Hud.TENUE, 12f))
-                k.poner(fila, k.rotulo("CAE EN: " + cae.take(3).joinToString(" · ") { nombreMapa(it.mapa) + if (it.estimado) "" else " (${"%.2f".format(it.por100)}/100)" }, Hud.TENUE, 10f))
-                farmear(fila, id)
-            } else if (legendario) k.poner(fila, k.texto("Solo cae como drop legendario (muy raro): no vale la pena farmearla con el bot.", Hud.TENUE, 12f))
-            else if (tiendas.isEmpty()) k.poner(fila, k.texto("No cae de monstruos ni se vende en tienda según la wiki (cofre, MVP, misión o evento).", Hud.TENUE, 12f))
-        }
-        k.poner(p, fila)
-    }
-
-    /** El mejor mapa para farmear [id] sin morir, con el botón que despliega el bot ahí. */
-    private fun farmear(p: LinearLayout, id: Int) {
-        val nivel = Registro.parametro("Nivel base")?.toInt() ?: Registro.catalogo?.nivel
-        val cat = Registro.catalogo
-        if (cat == null || nivel == null) { k.poner(p, k.texto("Conéctate para saber dónde farmearla a tu nivel.", Hud.TENUE, 12f)); return }
-        val r = roidle.nucleo.ConseguirMaterial.buscar(id, nivel, cat, Registro.datos, 2, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
-        r.aviso?.let { k.poner(p, k.texto(it, Hud.AMBAR, 12.5f)) }
-        // Si no hay mapa seguro, igual se puede ir: el más rendidor de los que tu nivel abre, avisando del riesgo.
-        val opciones = r.opciones.ifEmpty {
-            Recomendador.sugerir(Recomendador.Meta.OBJETO, nivel, cat, Registro.datos, id, 2, Registro.luchador(), Registro.pocion(), Registro.calibracion, Registro.habilidades(), Registro.spMax())
-                .map { roidle.nucleo.ConseguirMaterial.Opcion(it, id, false) }
-        }
-        val arriesgado = r.opciones.isEmpty() && opciones.isNotEmpty()
-        if (opciones.isEmpty()) {
-            val mapas = Registro.datos.objeto(id)?.dondeCae?.mapNotNull { dc -> cat.mapa(dc.mapa) } ?: emptyList()
-            mapas.minByOrNull { it.nivelQueAbre }?.let { m ->
-                k.poner(p, k.texto("Cae en mapas que aún no tienes abiertos: ${mapas.sortedBy { it.nivelQueAbre }.take(3).joinToString(", ") { "${nombreMapa(it.id)} (Nv ${it.nivelQueAbre})" }}. El primero se abre en Nv ${m.nivelQueAbre}.", Hud.AMBAR, 12.5f))
-            }
-        }
-        opciones.forEachIndexed { i, op ->
-            val s = op.sugerencia
-            val (_, ignorar) = Recomendador.quienLoSuelta(cat, s.mapa, op.objetoId)
-            val porHora = s.rendimiento?.objetoHora
-            k.poner(p, k.rotulo("${s.nombre} · " + (porHora?.takeIf { it > 0 }?.let { if (it >= 1) "${"%.1f".format(it)} POR HORA" else "UNA CADA ~${(60 / it).toInt()} MIN" } ?: s.valor.uppercase()) +
-                (s.rendimiento?.riesgo?.let { " · ${textoRiesgo(it)}" } ?: ""), if (i == 0) Hud.CIAN else Hud.TENUE, 10.5f))
-            val config = Registro.configPara(Registro.config, ignorar.map { m -> m.id }, s.rendimiento?.estrategia)
-            val ir = {
-                Registro.objetoBuscado = op.objetoId
-                orden("Farmear ${nombreDe(op.objetoId)} en ${s.nombre}") { Autopiloto.marcarViajeManual(); it.viajarYCazar(s.mapa, config) }
-                repintar()
-            }
-            k.poner(p, when {
-                arriesgado && i == 0 -> k.boton("Ir de todos modos (riesgo)", Hud.ROJO, Color.parseColor("#1A0505"), 46) { ir() }
-                i == 0 -> k.boton("Farmearla aquí", Hud.AMBAR, Hud.AMBAR_OSCURO, 46) { ir() }
-                else -> k.botonLinea("O aquí", alto = 42) { ir() }
-            })
-        }
     }
 
     /** Lo que cambia el panel del grupo: nada que se mueva cada segundo (la vida o el peso), si no se rearmaba sin parar y se trababa. */
@@ -1006,11 +689,10 @@ class MainActivity : ComponentActivity() {
         }
 
         // La ficha de cada cuenta que conecta la app fuera del lugar 0 (la del lugar 0 tiene la suya en su pantalla).
-        Acompanantes.lista.forEach { a -> armarFichaAcompanante(col, a, conBuild = false) }
+        Acompanantes.lista.forEach { a -> armarFichaAcompanante(col, a) }
     }
 
-    /** [conBuild] = false cuando su build ya se elige en su tarjeta de arriba (antes, en la pestaña BOT). */
-    private fun armarFichaAcompanante(col: LinearLayout, a: Acompanante, conBuild: Boolean = true) {
+    private fun armarFichaAcompanante(col: LinearLayout, a: Acompanante) {
         val p = k.panel(gap = 6)
         val r = Preferencias.reparto(this)
         k.poner(p, k.rotulo(a.quien().uppercase() + " · " + roidle.nucleo.TusGrupos.textoDeLugar(r, r.lugar(a.ranura + 1)).uppercase()))
@@ -1026,20 +708,6 @@ class MainActivity : ComponentActivity() {
         k.poner(p, k.texto(estadoGrupo, if (sola || a.grupo?.enGrupo == true) Hud.CIAN else Hud.AMBAR, 12f))
         a.rol?.let { k.poner(p, k.texto("Rol: ${it.rol.texto.uppercase()} — ${it.razon}", Hud.TINTA, 12.5f)) }
         a.config?.let { cfg -> k.poner(p, k.texto("Recoge objetos del suelo: " + (if (roidle.nucleo.EditarConfig.recogerDe(cfg).first) "sí" else "no"), Hud.TENUE, 12f)) }
-        if (a.nombre.isNotBlank() && conBuild) {
-            val claseA = a.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-            k.poner(p, k.rotulo("BUILD DE ${a.nombre.uppercase()} (REPARTE SUS PUNTOS)"))
-            val opciones = listOf<roidle.nucleo.Build?>(null) + roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, claseA)
-            k.poner(p, k.envolver(opciones.map { b ->
-                val si = b?.id == a.build?.id
-                k.ficha(b?.nombre ?: "Sin build", if (si) Hud.CIAN else Hud.LINEA2, if (si) Hud.TINTA else Hud.TENUE) {
-                    if (!Caza.elegirBuildAcompanante(a.ranura, b)) toast("Conéctate primero.") else repintar()
-                }
-            }))
-            Registro.cambioDeClase[a.nombre.lowercase()]?.takeIf { it.isNotBlank() }?.let { t ->
-                k.poner(p, k.rotulo("CAMBIO DE CLASE", Hud.AMBAR, 10.5f)); k.poner(p, k.texto(t, Hud.TINTA, 12.5f))
-            }
-        }
         if (a.planTexto.isNotBlank()) k.poner(p, k.texto("Contra cada monstruo: ${a.planTexto}", Hud.TENUE, 12f))
         a.config?.let { cfgA ->
             val nombres = a.skills.associate { it.id to it.nombre }

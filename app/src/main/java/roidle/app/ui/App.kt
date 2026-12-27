@@ -146,7 +146,10 @@ class EstadoNav {
     /** Las cuentas de lo copiado, para elegir cuál va a los campos de la pantalla de inicio (v1.261; vacía = no se elige). */
     var copiadas by mutableStateOf<List<CredencialVista>>(emptyList())
     var avanzado by mutableStateOf<Avanzado?>(null)
-    var elegirBuild by mutableStateOf(false)
+    /** La Guía de builds (v1.385): lo que se mira en ella. */
+    val guia = EstadoGuia()
+    /** «Elegir build» abierto (v1.385: también desde la Guía de builds y sin conectar): el lugar de la cuenta; null = cerrado. */
+    var elegirBuildDe by mutableStateOf<Int?>(null)
     val aviso = EstadoAviso()
     /** Hasta dónde bajaste en la pestaña (vuelve arriba al cambiar de pestaña). */
     val scroll = androidx.compose.foundation.ScrollState(0)
@@ -162,6 +165,11 @@ class EstadoNav {
     fun verHallazgos() { quienActividad = null; filtroHallazgos = 0; vistaActividad = VistaActividad.HALLAZGOS; pestana = Pestana.ACTIVIDAD }
     /** Actividad › Registro: todo lo que pasó, de [quien] (null = de todos). */
     fun verRegistro(quien: String? = null) { quienActividad = quien; tipoActividad = 0; vistaActividad = VistaActividad.REGISTRO; pestana = Pestana.ACTIVIDAD }
+    /** La build [id] abierta en la Guía de builds (v1.385); «Atrás» vuelve a donde estabas: a sus listas, si ya estabas en la guía. */
+    fun verBuild(id: String) { guia.abrir(id, deLasListas = avanzado == Avanzado.BUILDS); avanzado = Avanzado.BUILDS }
+    /** «Atrás» en un panel de Ajustes: de una build de la guía a sus listas (si se abrió desde ellas); si no, lo cierra. */
+    fun atrasEnAvanzado() { if (avanzado == Avanzado.BUILDS && guia.build != null && guia.deLasListas) guia.cerrar() else cerrarAvanzado() }
+    fun cerrarAvanzado() { avanzado = null; guia.cerrar() }
     /** Mapas › Buscar con [o] ya elegido (desde «Buscar dónde cae…»). */
     fun buscarObjeto(o: ObjetoBuscable) { detalle = null; meta = MetaMapa.OBJETO; objeto = o; busqueda = ""; objetoAbierto = 0; pestana = Pestana.MAPAS }
 
@@ -177,12 +185,13 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val v = control.vista
     val c = ro
     if (!v.activa && v.personajes.isEmpty()) {
-        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null || nav.uniendome) {
+        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null || nav.uniendome || nav.elegirBuildDe != null) {
             when {
+                nav.elegirBuildDe != null -> nav.elegirBuildDe = null
                 nav.uniendome -> nav.uniendome = false
                 nav.cuentaAbierta != null -> nav.cuentaAbierta = null
                 nav.grupoAbierto != null -> nav.grupoAbierto = null
-                nav.avanzado != null -> nav.avanzado = null
+                nav.avanzado != null -> nav.atrasEnAvanzado()
                 else -> nav.cuentas = false
             }
         }
@@ -191,6 +200,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
             HojaCompleta(nav.cuentas) { PantallaCuentas(v, control, nav) }
             HojaCompleta(nav.avanzado != null) { nav.avanzado?.let { HojaAvanzada(it, control, nav) } }
             HojasDeCuentasYGrupos(v, control, nav)
+            HojaDeElegirBuild(control, nav)
             CapaAviso(nav.aviso)
         }
         return
@@ -198,15 +208,15 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val elegido = v.personajes.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull()
     val scroll = nav.scroll
     LaunchedEffect(nav.pestana) { scroll.scrollTo(0) }
-    BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuild || nav.cuentaAbierta != null ||
+    BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuildDe != null || nav.cuentaAbierta != null ||
         nav.grupoAbierto != null || nav.uniendome || nav.pestana != Pestana.GRUPO) {
         when {
+            nav.elegirBuildDe != null -> nav.elegirBuildDe = null
             nav.uniendome -> nav.uniendome = false
             nav.cuentaAbierta != null -> nav.cuentaAbierta = null
             nav.grupoAbierto != null -> nav.grupoAbierto = null
-            nav.avanzado != null -> nav.avanzado = null
+            nav.avanzado != null -> nav.atrasEnAvanzado()
             nav.detalle != null -> nav.detalle = null
-            nav.elegirBuild -> nav.elegirBuild = false
             nav.cuentas -> nav.cuentas = false
             else -> nav.pestana = Pestana.GRUPO
         }
@@ -245,12 +255,10 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
         HojaInferior(abierta = nav.detalle != null && fila != null, alCerrar = { nav.detalle = null }) {
             if (fila != null) HojaObjeto(elegido, fila, control, nav)
         }
-        HojaInferior(abierta = nav.elegirBuild && elegido != null, alCerrar = { nav.elegirBuild = false }) {
-            if (elegido != null) HojaBuilds(elegido, control, nav)
-        }
         HojaCompleta(nav.cuentas) { PantallaCuentas(v, control, nav) }
         HojaCompleta(nav.avanzado != null) { nav.avanzado?.let { HojaAvanzada(it, control, nav) } }
         HojasDeCuentasYGrupos(v, control, nav)
+        HojaDeElegirBuild(control, nav)
         CapaAviso(nav.aviso)
     }
 }

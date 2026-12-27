@@ -225,7 +225,7 @@ abstract class Personaje {
         if (botLigado == false && ocupacion.isBlank()) l += AvisoDePersonaje(Semaforo.ATENCION, if (pausadoPorTi(c)) "Bot apagado por ti" else "Bot apagado")
         val clase = textoClase()
         val sinBuildAPropósito = build == null && sinBuildPorTi(c)
-        if (build == null && !sinBuildAPropósito) l += AvisoDePersonaje(Semaforo.ATENCION, if (clase.contains("elige su build")) clase else "Sin build: elígela en BOT")
+        if (build == null && !sinBuildAPropósito) l += AvisoDePersonaje(Semaforo.ATENCION, if (clase.contains("elige su build")) clase else "Sin build: elígela en Ajustes › Guía de builds")
         else if (clase.contains("confirma su build")) l += AvisoDePersonaje(Semaforo.ATENCION, clase)
         val porHora = if (esApoyoPuro()) 0.0 else rendimiento()?.pocionesHora ?: 0.0
         val quedan = pocionesHp()

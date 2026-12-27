@@ -6,7 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -259,61 +257,5 @@ private fun BotonIntentar(texto: String, refinando: Boolean, alTocar: () -> Unit
         .then(if (brillo != null) Modifier.background(brillo, redondo(14f)) else Modifier.background(c.oro, redondo(14f))),
         contentAlignment = Alignment.Center) {
         Texto(texto, letra(15f, 600, c.sobreOro), lineas = 1)
-    }
-}
-
-/** La lista «Elegir build» (todavía sin diseño propio: la de siempre, con el estilo nuevo). */
-@Composable
-fun HojaBuilds(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
-    val c = ro
-    val todas = remember(p.clave, p.build?.nombre) { control.builds(p.clave) }
-    // Con su grupo (v1.296): ordenadas por cómo van con las builds que siguen las demás de su grupo, cada una con su tier.
-    val conSuGrupo = control.buildsConSuGrupo(p.clave)
-    val enOrden = conSuGrupo?.opciones.orEmpty()
-    val opciones = remember(todas, enOrden) { if (enOrden.isEmpty()) todas else todas.sortedBy { o -> o.id?.let { enOrden[it]?.orden } ?: Int.MAX_VALUE } }
-    CuerpoDeHoja {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Texto("BUILD DE ${p.nombre.uppercase()}", rotulo(c.acento))
-                Texto("Elegir build", cifra(28f, c.tinta, alto = 1.1f))
-                Texto(p.claseNombre, letra(13f, 500, c.tinta2))
-            }
-            BotonIcono("x", color = c.tinta, descripcion = "Cerrar") { nav.elegirBuild = false }
-        }
-        conSuGrupo?.let { g ->
-            val texto = when {
-                g.con.isBlank() -> "Cuando las demás de su grupo sigan una build, aquí salen ordenadas por cómo van con ellas."
-                g.calculando -> "Calculando cómo va cada una con ${g.con}…"
-                else -> "Ordenadas por cómo van con ${g.con}, en la mitad de los mapas de su nivel donde mejor les va."
-            }
-            Texto(texto, letra(13f, 500, c.tinta2, alto = 1.4f))
-            if (g.sinContar.isNotEmpty()) Texto("Sin contar a ${g.sinContar.joinToString(", ")}: no sigue build o no está conectada.",
-                letra(12f, 500, c.ambar, alto = 1.35f))
-        }
-        // v1.300: el «≈» de los tiers que cambian con otros supuestos.
-        if (opciones.any { o -> o.tiers?.todosFirmes == false }) Texto("≈: con otros supuestos (el riesgo, el refino) el tier cambia más de uno.",
-            letra(12f, 500, c.tinta3, alto = 1.35f))
-        if (opciones.isEmpty()) Vacio("No conozco builds de su clase todavía.")
-        TarjetaLista {
-            opciones.forEach { o ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).filaTocable { nav.aviso.mostrar(control.elegirBuild(p.clave, o.id)); nav.elegirBuild = false }
-                    .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Texto(o.nombre, letra(15f, 600, if (o.elegida) c.acento else c.tinta))
-                        if (o.detalle.isNotBlank()) Texto(o.detalle, letra(12f, 500, c.tinta3))
-                        // Sus tiers de la guía (v1.298): sola, en pareja y en grupo.
-                        o.tiers?.let { FilaDeTiers(it, Modifier.padding(top = 3.dp)) }
-                        o.id?.let { enOrden[it] }?.let { g ->
-                            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PildoraTexto(g.tier, colorDeTier(g.tier, c))
-                                Texto(g.texto, letra(12f, 600, if (g.orden == 0) c.verde else c.tinta3), Modifier.weight(1f, fill = false))
-                            }
-                        }
-                    }
-                    if (o.elegida) Icono("check", c.acento, 18f) else Icono("chevron-right", c.apagado2, 14f, trazo = 2.5f)
-                }
-                Separador()
-            }
-        }
     }
 }

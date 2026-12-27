@@ -849,12 +849,17 @@ private fun ContenidoBuild(p: VistaPersonaje, nav: EstadoNav) {
                     Texto((if (b.porTi) "Elegida por ti" else "Elegida por la app") + (b.fase?.let { " · $it" } ?: ""),
                         letra(12f, 600, if (b.porTi) c.tinta2 else c.ambar))
                     Texto(b.nombre, cifra(17f, c.tinta))
+                    // De dónde sale (v1.385) y su guía entera.
+                    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PildoraDeOrigen(b.oficial)
+                        b.id?.let { id -> Texto("Ver la guía", letra(13f, 600, c.enlace), Modifier.filaTocable { nav.verBuild(id) }.padding(vertical = 8.dp, horizontal = 2.dp), lineas = 1) }
+                    }
                 } else {
                     Texto("Sin build", letra(12f, 600, c.ambar))
                     Texto("Repartes tú", cifra(17f, c.tinta))
                 }
             }
-            BotonSecundario("Cambiar", alto = 40f) { nav.elegirBuild = true }
+            BotonSecundario("Cambiar", alto = 40f) { nav.elegirBuildDe = p.lugar }
         }
         // Sus tiers (v1.298): los de la guía de builds, y con qué build va mejor en pareja.
         b?.tiers?.let { t ->

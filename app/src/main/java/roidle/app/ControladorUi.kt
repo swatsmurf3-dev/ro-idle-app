@@ -48,7 +48,9 @@ import roidle.app.ui.AvisoPj
 import roidle.app.ui.BotAppVista
 import roidle.app.ui.BotJuegoVista
 import roidle.app.ui.BuildVista
-import roidle.app.ui.TiersVista
+import roidle.app.ui.QuienSigueBuild
+import roidle.app.ui.GuiaVista
+import roidle.app.ui.FichaDeBuild
 import roidle.app.ui.CambioBot
 import roidle.app.ui.ControlUi
 import roidle.app.ui.CuentaVista
@@ -615,24 +617,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val atributos = if (f != null) nombres.mapIndexed { i, n -> AtributoVista(n, atr?.lista()?.getOrNull(i) ?: 0, f.objetivo.lista()[i]) } else emptyList()
         val niveles = x.skills.associate { it.id to it.nivel }
         val sigue = roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { "${it.nombre.ifBlank { "Habilidad ${it.id}" }} Nv ${it.nivel} · tiene ${niveles[it.id] ?: 0}" }
-        return BuildVista(b.nombre, x.buildPorTi(act.almacenes), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo, tiersDe(b))
+        return BuildVista(b.nombre, x.buildPorTi(act.almacenes), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo,
+            GuiaParaPantalla.tiersDe(Registro.datos, b), b.id, b.oficial)
     }
-
-    /**
-     * Los tiers de [b] (v1.298, [roidle.nucleo.TiersDeBuilds], los de la guía): la parte trascendida, con los de su build. Null si no tiene
-     * (las que la app no arma a cada nivel).
-     */
-    private fun tiersDe(b: roidle.nucleo.Build?): TiersVista? {
-        if (b == null) return null
-        val t = roidle.nucleo.TiersDeBuilds.tabla ?: return null
-        val x = t[b.id] ?: Registro.datos.builds.firstOrNull { it.trascendida?.id == b.id }?.let { t[it.id] } ?: return null
-        val par = x.mejorPareja.builds.firstOrNull { it != x.id } ?: x.id
-        return TiersVista(x.sola.tier, x.pareja.tier, x.grupo.tier, Registro.datos.builds.firstOrNull { it.id == par }?.let { nombreCorto(it) },
-            (0..2).map { x.firme(it) })
-    }
-
-    /** El nombre de una build sin lo de entre paréntesis del final: «Bardo — AGI/DES». */
-    private fun nombreCorto(b: roidle.nucleo.Build): String = b.nombre.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "").trim()
 
     private fun habilidadesDe(x: Personaje): List<HabilidadVista> {
         val cfg = x.config
@@ -2687,20 +2674,69 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return quienes.entries.take(8).map { (id, l) -> Faltante(id, d.objeto(id)?.nombre ?: "Objeto $id", "Para " + unir(l.toList()), tipo[id] ?: TipoObjeto.MATERIAL) }
     }
 
+    // ── La Guía de builds (v1.385) ────────────────────────────────────────────────────────
+
+    /** El lugar de una cuenta sin conectar («l3») o el del personaje [clave]; null si no hay ninguna ahí. */
+    private fun lugarDe(clave: String): Int? = personaje(clave)?.lugar
+        ?: clave.takeIf { it.startsWith("l") }?.drop(1)?.toIntOrNull()?.takeIf { it in Credenciales.lugaresGuardados(act) }
+
+    /**
+     * El personaje de ese lugar que ya entró: con su nombre y su clase. El de ahora solo si es el de esa cuenta ([q], como en [nombreDelLugar]): al cambiar
+     * las cuentas de lugar, el del lugar 0 tarda unos segundos en ser el nuevo, y no se le lee ni se le elige la build a quien no es.
+     */
+    private fun yaEntro(lugar: Int, q: roidle.nucleo.QuienEs, enJuego: List<Personaje> = personajes()): Personaje? =
+        enJuego.firstOrNull { it.lugar == lugar }?.takeIf { it.nombre.isNotBlank() && it.claseId != null && (q.porUsuario || it.nombre.trim().equals(q.nombre, ignoreCase = true)) }
+
+    /**
+     * Ajustes › Guía de builds (v1.385; Angel: «también pueda seleccionar la de cada personaje ahí»): la build de cada una de tus cuentas, conectada o no.
+     * Sin conectar, la guardada de su personaje y su clase de la última vez que entró.
+     */
+    override fun quienesSiguenBuild(): List<QuienSigueBuild> {
+        if (pulso < 0) return emptyList()
+        val d = Registro.datos
+        val enJuego = personajes()
+        val lugares = ordenDeLugares()
+        return (lugares + enJuego.map { it.lugar }.filter { it !in lugares }).map { l ->
+            val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
+            val x = yaEntro(l, q, enJuego)
+            val job = x?.claseId ?: q.clase
+            val clase = job?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val nombre = x?.nombre?.trim() ?: q.nombre
+            val suya = if (x != null) x.build else Preferencias.build(act, nombre)?.let { d.build(it) }?.takeIf { clase == null || clase in it.camino }?.paraClase(job)
+            val puede = x != null || !q.porUsuario
+            val nota = when {
+                !puede -> "Conéctala una vez para poder elegirle build"
+                suya != null -> if (x?.buildPorTi(act.almacenes) ?: Preferencias.buildElegidaPorTi(act, nombre)) "La elegiste tú" else "La eligió la app"
+                x?.sinBuildPorTi(act.almacenes) ?: Preferencias.sinBuildPorTi(act, nombre) -> "Repartes tú los puntos"
+                clase == "Novice" -> "Elígesela tú: de ella sale a qué clase va"
+                clase != null && d.builds.none { clase in it.camino } -> "No hay una hecha para ti de su clase: elígele una oficial"
+                clase == null -> "Elígele una de su clase"
+                else -> "La app le elige una cuando entre"
+            }
+            QuienSigueBuild(x?.clave ?: "l$l", l, nombre.ifBlank { "Cuenta ${l + 1}" },
+                if (x == null) q.detalle else listOfNotNull(x.claseNombre, x.nivel?.let { "Nv $it" }).joinToString(" · "), iconoDeClase(job), clase,
+                job != null && job in roidle.nucleo.Trascendidas.CLASES, x?.nivel?.toInt() ?: q.nivel, suya?.id, suya?.nombre, suya?.oficial == true, nota, x != null, puede)
+        }
+    }
+
+    /** Las listas de la guía: salen de los datos del juego, que sin conectar todavía no están leídos (tardan): se leen aparte y llegan después. */
+    override fun guia(): GuiaVista? {
+        (calculos["guia"] ?: ultimos["guia"])?.let { return it as GuiaVista }
+        lanzar("guia", "guia", calculadorDeBuilds) { GuiaParaPantalla.guia(Registro.datos) }
+        return null
+    }
+
+    override fun fichaDeBuild(id: String, renacida: Boolean?): FichaDeBuild? = GuiaParaPantalla.ficha(Registro.datos, id, renacida,
+        personajes().filter { it.nombre.isNotBlank() }.map { x -> GuiaParaPantalla.Mochila(x.quien, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, x.mochila) })
+
     override fun builds(clave: String): List<OpcionBuild> {
-        val x = personaje(clave) ?: return emptyList()
-        val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-        val lista = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, clase)
-        val nivel = x.nivel?.toInt() ?: 1
+        val l = lugarDe(clave) ?: return emptyList()
+        val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
+        val d = Registro.datos
+        val x = yaEntro(l, q) ?: return GuiaParaPantalla.opciones(d, q.clase, q.nivel ?: 1, null, emptyMap(), d.build(Preferencias.build(act, q.nombre)),
+            Preferencias.sinBuildPorTi(act, q.nombre))
         val atr = (x as? PersonajeAcompanante)?.a?.atributos ?: Registro.atributos.takeIf { x.ranura == null }
-        val afin = atr?.let { a -> try { roidle.nucleo.AsesorDeBuild.ordenar(lista, x.claseId, nivel, a, x.skills.associate { it.id to it.nivel }).firstOrNull()?.build?.id } catch (e: Exception) { null } }
-        val actual = x.build
-        return lista.map { b ->
-            // Ya renacido, con el nombre y las fases de la parte trascendida si la build la trae (v1.239).
-            val v = b.paraClase(x.claseId)
-            OpcionBuild(b.id, v.nombre, listOfNotNull(v.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
-                b.id == actual?.id, tiersDe(b))
-        } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act.almacenes))
+        return GuiaParaPantalla.opciones(d, x.claseId, x.nivel?.toInt() ?: 1, atr, x.skills.associate { it.id to it.nivel }, x.build, x.sinBuildPorTi(act.almacenes))
     }
 
     /**
@@ -2999,8 +3035,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val d = Registro.datos
         val fijas = conClase.map { it.build != null && it.buildPorTi(act.almacenes) }
         val miembros = conClase.mapIndexed { i, x ->
-            roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }),
-                x.build, fijas[i])
+            roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, buildsMedidasDe(d, x.claseId), x.build, fijas[i])
         }
         val desde = conClase.mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "juntas|$grupo"
@@ -3078,8 +3113,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val d = Registro.datos
         val nombres = conBuild.map { "${it.quien} (${it.build!!.paraClase(it.claseId).nombre})" }
         val con = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
-        val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien,
-            roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }), x.build)) +
+        val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, buildsMedidasDe(d, x.claseId), x.build)) +
             conBuild.map { roidle.nucleo.BuildsQueVanJuntas.Miembro(it.quien, emptyList(), it.build) }
         val desde = (listOf(x) + conBuild).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "conSuGrupo|$clave"
@@ -3115,9 +3149,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun elegirBuild(clave: String, id: String?): String? {
-        val x = personaje(clave) ?: return "No lo encuentro."
+        val b = Registro.datos.build(id)
+        val x = personaje(clave) ?: return elegirBuildSinConectar(lugarDe(clave) ?: return "No lo encuentro.", b)
         if (x.nombre.isBlank()) return "Espera a que entre: la build se guarda para cada personaje."
-        val b = id?.let { i -> Registro.datos.builds.firstOrNull { it.id == i } }
         when (x) {
             is PersonajeAcompanante -> {
                 Preferencias.guardarBuild(act, x.a.nombre, b?.id)
@@ -3130,7 +3164,23 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             }
         }
         refrescarYa()
-        return if (b == null) "${x.quien} ya no sigue build: repartes tú." else "${x.quien} sigue «${b.nombre}»."
+        return if (b == null) "${x.quien} ya no sigue build: repartes tú." else "${x.quien} sigue «${b.paraClase(x.claseId).nombre}»."
+    }
+
+    /** Lo mismo para la cuenta del lugar [lugar] sin conectar (v1.385): queda guardada para su personaje y la sigue cuando entre. */
+    private fun elegirBuildSinConectar(lugar: Int, b: roidle.nucleo.Build?): String {
+        if (personajes().any { it.lugar == lugar }) return "Espera a que entre: la build se guarda para cada personaje."
+        val q = Credenciales.quienEs(act, Credenciales.cuenta(act, lugar))
+        if (q.porUsuario) return "Conéctala una vez: todavía no sé cuál es su personaje."
+        Preferencias.guardarBuild(act, q.nombre, b?.id)
+        refrescarYa()
+        return if (b == null) "${q.nombre} no va a seguir build: repartes tú." else "${q.nombre} va a seguir «${b.paraClase(q.clase).nombre}» cuando se conecte."
+    }
+
+    /** Las builds entre las que se le elige a uno de [clase] la que va con su grupo: las hechas para él (medidas); si no hay ninguna de su clase, las oficiales. */
+    private fun buildsMedidasDe(d: roidle.nucleo.DatosDelJuego, clase: Int?): List<roidle.nucleo.Build> {
+        val n = clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] } ?: return d.builds
+        return d.builds.filter { n in it.camino }.ifEmpty { d.oficiales.filter { n in it.camino } }
     }
 
     override fun conectar(usuario: String, contrasena: String, personaje: String): String? {
@@ -3412,6 +3462,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
 
         /** «1.204.330». */
+        // Lo usan también las pantallas que no pasan por el controlador ([GuiaParaPantalla]).
         fun miles(v: Long): String = String.format(Locale.US, "%,d", v).replace(',', '.')
 
         /** «A», «A y B», «A, B y C». */

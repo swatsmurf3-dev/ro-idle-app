@@ -83,7 +83,14 @@ interface ControlUi {
     fun pausarPiloto(clave: String, pausar: Boolean): String? = null
     /** Pone ([hacer]) o quita [mision] del piloto de misiones de [clave] («historia»: su Historia). */
     fun misionEnPiloto(clave: String, mision: MisionVista, hacer: Boolean): String? = null
+    /** La build [id] para [clave] (null = no seguir ninguna). Desde la v1.385 también con el lugar de una cuenta sin conectar: «l3». */
     fun elegirBuild(clave: String, id: String?): String?
+    /** Ajustes › Guía de builds (v1.385): la build que sigue cada una de tus cuentas, conectada o no, en el orden de Cuentas y grupos. */
+    fun quienesSiguenBuild(): List<QuienSigueBuild> = emptyList()
+    /** Todas las builds, las hechas para él y las oficiales por separado; null mientras se leen los datos del juego. */
+    fun guia(): GuiaVista? = null
+    /** La build [id] entera; [renacida]: su parte de después de renacer (null: la suya, si empieza ahí). */
+    fun fichaDeBuild(id: String, renacida: Boolean?): FichaDeBuild? = null
     /** «Usar estas builds» (v1.295): cada cuenta del grupo [grupo] sigue la que le sugiere «Builds que van juntas». */
     fun usarBuildsQueVanJuntas(grupo: Int): String? = null
 

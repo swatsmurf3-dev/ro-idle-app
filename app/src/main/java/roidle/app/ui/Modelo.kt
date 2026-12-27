@@ -86,8 +86,11 @@ enum class EstadoFila { OK, MEJORA, VACIO }
     val atributos: List<AtributoVista>,
     val sigue: String?,
     val libres: Int,
-    /** Sus tiers (v1.298). */
+    /** Sus tiers (v1.298); null en las oficiales: no se miden. */
     val tiers: TiersVista? = null,
+    /** Para abrirla en la guía y decir de dónde sale (v1.385): oficial del juego o hecha para él. */
+    val id: String? = null,
+    val oficial: Boolean = false,
 )
 
 /**
@@ -840,7 +843,15 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 )
 
 /** Una build para elegir en la lista «Elegir build». */
-@Immutable data class OpcionBuild(val id: String?, val nombre: String, val detalle: String, val elegida: Boolean, val tiers: TiersVista? = null)
+@Immutable data class OpcionBuild(
+    val id: String?, val nombre: String, val detalle: String, val elegida: Boolean, val tiers: TiersVista? = null,
+    /** De dónde sale (v1.385): oficial del juego o hecha para él. [rama]: su clase para filtrar ([RamaDeBuilds.id]). */
+    val oficial: Boolean = false,
+    val rama: String = "",
+    /** Qué pasa al renacer, si hay algo que decir, y lo que dice la wiki de una oficial («La recomienda el juego», «Fácil»). */
+    val nota: String = "",
+    val datos: List<String> = emptyList(),
+)
 
 /**
  * «Builds que van juntas» de un grupo (v1.295, [roidle.nucleo.BuildsQueVanJuntas]): la build que le conviene a cada cuenta del grupo para

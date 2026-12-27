@@ -353,9 +353,30 @@ object Demo {
 
     /** «Elegir build» de Arkan con su grupo (v1.296): ordenadas por cómo van con Bruma y Lumen; con [calculando], todavía sin orden. */
     fun conSuGrupo(calculando: Boolean = false): VistaConSuGrupo = VistaConSuGrupo("Bruma (Mandoble · FUE y AGI) y Lumen (Sacerdote · Batalla con maza)",
-        if (calculando) emptyMap() else mapOf("b" to OpcionConSuGrupo(0, "SSS", "La que mejor va con su grupo"),
-            "a" to OpcionConSuGrupo(1, "A", "Suben un 64 % más lento")),
+        if (calculando) emptyMap() else mapOf("cavaleiro-lanca" to OpcionConSuGrupo(0, "SSS", "La que mejor va con su grupo"),
+            "templario-crux" to OpcionConSuGrupo(1, "A", "Suben un 64 % más lento")),
         sinContar = listOf("Vesper"), calculando = calculando)
+
+    /**
+     * Ajustes › Guía de builds (v1.385), con builds de verdad: los cuatro de siempre (Arkan sigue una oficial; Bruma, ninguna) y, sin conectar, una
+     * Paladín con la oficial de su clase de antes, un Principiante sin build y una cuenta que nunca entró.
+     */
+    fun quienesSiguenBuild(): List<QuienSigueBuild> {
+        fun uno(clave: String, lugar: Int, nombre: String, job: Int?, nivel: Int?, icono: String, build: String?, nota: String, conectado: Boolean = true, puede: Boolean = true): QuienSigueBuild {
+            val b = roidle.app.Registro.datos.build(build)?.paraClase(job)
+            return QuienSigueBuild(clave, lugar, nombre, listOfNotNull(job?.let { roidle.app.Registro.claseNombre(it) }, nivel?.let { "Nv $it" }).joinToString(" · "), icono,
+                job?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, job != null && job in roidle.nucleo.Trascendidas.CLASES, nivel, b?.id, b?.nombre, b?.oficial == true, nota, conectado, puede)
+        }
+        return listOf(
+            uno("p", 0, "Arkan", 1, 58, "sword", "Knight/duas-maos", "La elegiste tú"),
+            uno("a0", 1, "Bruma", 1, 55, "sword", null, "Repartes tú los puntos"),
+            uno("a2", 3, "Lumen", 8, 71, "cross", "sacerdote-suporte", "La eligió la app"),
+            uno("a1", 2, "Vesper", 24, 61, "crosshair", "justiceiro-rifle-crit", "La elegiste tú"),
+            uno("l4", 4, "Kaelion", 4015, 45, "sword", "Crusader/fe", "La elegiste tú", conectado = false),
+            uno("l5", 5, "Nilo", 0, 8, "user", null, "Elígesela tú: de ella sale a qué clase va", conectado = false),
+            uno("l6", 6, "diego_sil883", null, null, "user", null, "Conéctala una vez para poder elegirle build", conectado = false, puede = false),
+        )
+    }
 
     /**
      * Tus cuentas y tus grupos (v1.292): Arkan lleva «Los de Payon» con Bruma y Lumen (que solo apoya) y Vesper juega sola. Con [dosGrupos], Lumen
@@ -549,9 +570,17 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun buscarObjetos(texto: String) = Demo.buscar(texto)
     override fun faltantes() = Demo.faltantes()
     override fun objeto(id: Int, clave: String?) = Demo.objeto(id, nombre(clave))
-    override fun builds(clave: String) = listOf(OpcionBuild("a", "Mandoble · FUE y AGI", "hasta Nv 70", true, TiersVista("A", "S", "SS")),
-        OpcionBuild("b", "Espada y escudo · VIT", "hasta Nv 60", false, TiersVista("C", "SS", "SSS", firmes = listOf(true, false, true))),
-        OpcionBuild(null, "No seguir build", "Repartes tú los puntos", false))
+    /** La Guía de builds de ejemplo (v1.385), con las builds de verdad: [quienes], la que sigue cada uno. */
+    var quienes: List<QuienSigueBuild> by mutableStateOf(emptyList())
+    override fun quienesSiguenBuild(): List<QuienSigueBuild> { if (quienes.isEmpty()) quienes = Demo.quienesSiguenBuild(); return quienes }
+    override fun guia() = roidle.app.GuiaParaPantalla.guia(roidle.app.Registro.datos)
+    override fun fichaDeBuild(id: String, renacida: Boolean?) = roidle.app.GuiaParaPantalla.ficha(roidle.app.Registro.datos, id, renacida)
+    override fun builds(clave: String): List<OpcionBuild> {
+        val d = roidle.app.Registro.datos
+        val q = quienesSiguenBuild().firstOrNull { it.clave == clave } ?: return emptyList()
+        val job = q.clase?.let { c -> (if (q.renacido) roidle.nucleo.Trascendidas.de(c) else c)?.let { d.clases[it]?.job } }
+        return roidle.app.GuiaParaPantalla.opciones(d, job, q.nivel ?: 1, null, emptyMap(), d.build(q.buildId), q.nota.startsWith("Repartes"))
+    }
     override fun datosDeConexion() = DatosDeConexion("arkan@gremio", "secreto", "", true)
 
     override fun pausarTodo(pausar: Boolean): String? { vista = vista.copy(pausados = pausar); return if (pausar) "Pausé a los 4. Siguen conectados." else "¡De vuelta a cazar!" }
@@ -563,7 +592,11 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
     override fun irACazar(clave: String?, mapa: FilaMapa) = "El grupo viaja a ${mapa.nombre}."
     override fun cazarObjeto(clave: String?, objeto: ObjetoBuscable, mapa: FilaObjetoMapa) = "Cazando ${objeto.nombre} en ${mapa.nombre}. Se quedan ahí hasta que lo cambies."
     override fun entregarMision(clave: String, mision: MisionVista) = "${nombre(clave)} entrega «${mision.nombre}»."
-    override fun elegirBuild(clave: String, id: String?) = "Build elegida."
+    override fun elegirBuild(clave: String, id: String?): String? {
+        val b = roidle.app.Registro.datos.build(id)
+        quienes = quienesSiguenBuild().map { if (it.clave == clave) it.copy(buildId = b?.id, build = b?.nombre, oficial = b?.oficial == true, nota = if (b == null) "Repartes tú los puntos" else "La elegiste tú") else it }
+        return "Build elegida."
+    }
     /** «Builds que van juntas» de ejemplo por grupo (v1.295; vacío = ninguna). */
     var juntas: Map<Int, VistaBuildsJuntas> by mutableStateOf(emptyMap())
     override fun buildsQueVanJuntas(grupo: Int) = juntas[grupo]

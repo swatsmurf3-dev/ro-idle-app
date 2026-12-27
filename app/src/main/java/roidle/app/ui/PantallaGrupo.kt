@@ -341,7 +341,7 @@ private fun entregarListas(v: VistaApp, control: ControlUi): String? {
 fun resolverAviso(p: VistaPersonaje, aviso: AvisoPj, control: ControlUi, nav: EstadoNav) {
     when (aviso.accion) {
         null -> nav.verPersonaje(p.clave)
-        AccionAviso.ELEGIR_BUILD -> { nav.verPersonaje(p.clave, Seccion.BUILD); nav.elegirBuild = true }
+        AccionAviso.ELEGIR_BUILD -> { nav.verPersonaje(p.clave, Seccion.BUILD); nav.elegirBuildDe = p.lugar }
         AccionAviso.VER_REGISTRO -> nav.verRegistro(p.nombre)
         else -> nav.aviso.mostrar(control.resolverAviso(p.clave, aviso.accion))
     }

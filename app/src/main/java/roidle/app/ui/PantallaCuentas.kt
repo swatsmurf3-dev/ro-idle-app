@@ -217,7 +217,7 @@ fun HojaAvanzada(a: Avanzado, control: ControlUi, nav: EstadoNav) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
             TituloOrnamental(a.titulo, 24f) {
-                BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.avanzado = null }
+                BotonIcono("x", borde = c.borde, color = c.tinta, descripcion = "Cerrar") { nav.cerrarAvanzado() }
             }
         }
         // El modo y cada interruptor están en un solo lugar (v1.204): aquí solo el camino hasta allí.
@@ -229,6 +229,7 @@ fun HojaAvanzada(a: Avanzado, control: ControlUi, nav: EstadoNav) {
                 BotonSecundario("Ir a Ajustes", alto = 40f) { nav.avanzado = null; nav.cuentas = false; nav.ir(Pestana.AJUSTES) }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) { control.PanelAvanzado(a) }
+        // La Guía de builds ya no es un panel de antes (v1.385): tiene su pantalla.
+        Box(Modifier.weight(1f).fillMaxWidth()) { if (a == Avanzado.BUILDS) GuiaDeBuilds(control, nav) else control.PanelAvanzado(a) }
     }
 }
