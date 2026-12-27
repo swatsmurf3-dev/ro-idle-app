@@ -323,6 +323,8 @@ object Maestrias {
         // Lo del Taekwon que sale solo (v1.388): las patadas de sus posturas y la Ira Estelar.
         val taekwon = PatadasDeTaekwon.de(niveles, posturas, yo.clase, datos, usaElBot)
         if (taekwon != null) notas += PatadasDeTaekwon.notas(taekwon, yo)
+        val bendicion = PatadasDeTaekwon.expPct(niveles, yo.clase)
+        if (bendicion > 0) notas += "${PatadasDeTaekwon.NOMBRES.getValue(PatadasDeTaekwon.BENDICION_ESTELAR)}: EXP +$bendicion%"
 
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit + cero.hit, flee = yo.flee + cero.flee, amotionMs = amotion,
@@ -337,7 +339,7 @@ object Maestrias {
             nivelDrenaje = max(yo.nivelDrenaje, nv(DRENAJE_DE_ALMAS)),
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
             nivelInvestigacion = max(yo.nivelInvestigacion, nv(PERICIA_ARMAMENTO)),
-            curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura, tasaSombra = sombra, taekwon = taekwon ?: yo.taekwon,
+            curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura, tasaSombra = sombra, taekwon = taekwon ?: yo.taekwon, expPct = yo.expPct + bendicion,
             spPocionPct = max(yo.spPocionPct, 10 * nv(RECUPERAR_SP) + 5 * nv(APRENDER_POCIONES)),
             tripleAtaque = triple ?: yo.tripleAtaque, probTriple = pTriple,
         )

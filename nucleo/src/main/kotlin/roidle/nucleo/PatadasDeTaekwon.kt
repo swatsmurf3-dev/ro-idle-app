@@ -20,6 +20,7 @@ import kotlin.math.pow
  * - **La Ira Estelar**: con el Milagro (que se activa solo con los golpes en cosa de un minuto y dura una hora) vale contra todos: (nivel + FUE + DES +
  *   SUE) ÷ 3 al nivel 3, en %, sobre lo que pega antes de la DEF. Al 99, +87 %.
  * - **Kihop**: +2 % por nivel y por cada compañero de grupo en su mapa, hasta el 20 %.
+ * - **Las Bendiciones**: con el Milagro, la Estelar vale contra cualquier monstruo y cualquier día: +1 % de EXP por nivel ([expPct]).
  * - **La Sombra**: en el nivel de clase 50, 30 milésimas menos por nivel en la suma de las tasas de su retraso ([Luchador.tasaDelRetraso]).
  *
  * Antes la app no contaba ninguna: calculaba al Maestro de Taekwon solo con el puñetazo, unas seis veces menos de lo que pega.
@@ -30,6 +31,7 @@ object PatadasDeTaekwon {
     const val PROTECCION_LUNAR = 432
     const val PROTECCION_ESTELAR = 433
     const val IRA_ESTELAR = 437
+    const val BENDICION_ESTELAR = 440
     const val SOMBRA = 441
 
     /** El nivel de clase desde el que funciona la Sombra. */
@@ -51,7 +53,7 @@ object PatadasDeTaekwon {
     /** Cómo se llama en el juego en español cada una de las notas (una prueba los compara con `nombresHabilidades` de juego.json). */
     val NOMBRES: Map<Int, String> = mapOf(413 to "Patada Torbellino", 415 to "Patada de Talón", 417 to "Patada Remolino", 419 to "Contrapatada",
         412 to "Postura Torbellino", 414 to "Postura de Patada de Talón", 416 to "Postura de Patada Remolino", 418 to "Postura de Contrapatada",
-        KIHOP to "Kihop", IRA_ESTELAR to "Ira Estelar", SOMBRA to "Sombra Solar, Lunar y Estelar",
+        KIHOP to "Kihop", IRA_ESTELAR to "Ira Estelar", BENDICION_ESTELAR to "Bendiciones Estelares", SOMBRA to "Sombra Solar, Lunar y Estelar",
         PROTECCION_SOLAR to "Protección Solar", PROTECCION_LUNAR to "Protección Lunar", PROTECCION_ESTELAR to "Protección Estelar")
 
     /** Las clases a las que les salen (al Vinculador de Almas no: «En esta clase… las posturas, las patadas y la Misión no funcionan aquí»). */
@@ -116,6 +118,13 @@ object PatadasDeTaekwon {
 
     /** El % de daño de más de la Ira Estelar (motor del juego, `Af`): (nivel + FUE + DES + SUE) entre 9, 6 o 3 según su nivel, sin decimales. */
     fun iraPct(ira: Int, nivel: Int, a: Atributos): Int = if (ira <= 0) 0 else (nivel + a.str + a.dex + a.luk) / (12 - 3 * ira.coerceIn(1, 3))
+
+    /**
+     * El % de EXP de más de sus Bendiciones (texto del juego): 1 por nivel de la Estelar, que con el Milagro «vale contra cualquier monstruo, en cualquier
+     * día», como la Ira. La Solar y la Lunar solo cuentan en su día, contra el suyo y si son mayores.
+     */
+    fun expPct(niveles: Map<Int, Int>, clase: String): Int =
+        if (AjustesDelJuego.clave(clase) == "stargladiator") (niveles[BENDICION_ESTELAR] ?: 0).coerceIn(0, 5) else 0
 
     /** El % de daño de más de Kihop (motor del juego, `Vg`): 2 por nivel y por compañero de grupo en su mapa, hasta 20. */
     fun kihopPct(kihop: Int, companeros: Int): Int = min(20, 2 * kihop.coerceAtLeast(0) * companeros.coerceAtLeast(0))

@@ -16531,8 +16531,8 @@ suelta una (51 %). No gastan tiempo, cuestan 2 de SP cada una y sin SP no salen.
   habilidades de los demás.
 - **Las Protecciones.** La Estelar, que le acelera el ataque, iba la última de las tres; ahora va primero, después la Solar (DEF) y la Lunar (esquiva).
 - **La cuenta de la app.** Lo calculaba solo con el puñetazo. Ahora cuenta las patadas y su SP, la Ira Estelar (+87 % al 99, con el Milagro contra todos), Kihop por cada compañero de grupo en su mapa, lo que
-  Velocidad le suma a cada patada y la Sombra del nivel de clase 50. El golpe sale al 1 % de lo que da el motor del juego y las cuatro patadas, al 1,5 %. Con eso elige su mapa, su equipo, sus pociones y si puede
-  con un MVP. Lo que la app había medido de su golpe sin contarlas se olvida y se mide otra vez.
+  Velocidad le suma a cada patada, la Sombra del nivel de clase 50 y las Bendiciones (con el Milagro, +5 % de EXP de todo monstruo). El golpe sale al 1 % de lo que da el motor del juego y las cuatro patadas, al
+  1,5 %. Con eso elige su mapa, su equipo, sus pociones y si puede con un MVP. Lo que la app había medido de su golpe sin contarlas se olvida y se mide otra vez.
 
 La misma build al 99 (505 de SP, 1 de INT), según la cuenta de la app:
 
@@ -16568,6 +16568,6 @@ grupos; la única letra que cambia es la del Bardo defensivo en grupo, de D a F,
 
 ### Pruebas
 
-- `MaestroDeTaekwonV388Test` (18, núcleo): el daño contra los números del motor del juego, la cuenta de los golpes contra la exacta, quién las suelta, el SP, el modo y los interruptores del Bot, las pociones, la Sala
-  de MVP y el cambio de clase con sus puntos. `MaestroDeTaekwonEnLaCazaV388Test` (5, caza): la config entera que se le manda y la compra. `GuiaDeBuildsV385Test`, con lo que dice la guía.
+- `MaestroDeTaekwonV388Test` (19, núcleo): el daño contra los números del motor del juego, la cuenta de los golpes contra la exacta, quién las suelta, el SP, la EXP, el modo y los interruptores del Bot, las pociones,
+  la Sala de MVP y el cambio de clase con sus puntos. `MaestroDeTaekwonEnLaCazaV388Test` (5, caza): la config entera que se le manda y la compra. `GuiaDeBuildsV385Test`, con lo que dice la guía.
 - Tiers rehechos. El núcleo, la caza y la app pasan enteros.

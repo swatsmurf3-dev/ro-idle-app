@@ -155,6 +155,19 @@ class MaestroDeTaekwonV388Test {
         assertTrue(con < sin * 0.75, "$sin s por golpe → $con s")
     }
 
+    /** Con el Milagro, la Estelar vale con todo monstruo y todos los días. La Solar y la Lunar no se le suman. */
+    @Test fun `las Bendiciones dan mas EXP con todos los monstruos`() {
+        val con = maestro(); val sin = maestro(sabe - setOf(438, 439, 440))
+        assertEquals(listOf(5, 0, 3, 0), listOf(con, sin, maestro(sabe + (440 to 3)), maestro(clase = "Taekwon")).map { it.expPct })
+        assertTrue(con.notasHabilidades.any { it == "Bendiciones Estelares: EXP +5%" } && sin.notasHabilidades.none { "Bendici" in it }, "${con.notasHabilidades}")
+        for (id in medido.keys) {
+            val a = pelea(sin, en(id)); val b = pelea(con, en(id))
+            assertEquals(a.exp * 1.05, b.exp, 1e-6 * a.exp); assertEquals(a.expClase * 1.05, b.expClase, 1e-6 * a.expClase)
+            assertEquals(a.golpes, b.golpes)
+        }
+        assertEquals(1.05, rinde(con).expHora / rinde(sin).expHora, 1e-6)
+    }
+
     @Test fun `sin SP solo salen las que paga lo que recupera`() {
         val nada = rinde(maestro(sinPosturas)); val solo = rinde(maestro()); val sobra = rinde(maestro(), sp = 1e9)
         assertNull(nada.patadas)
