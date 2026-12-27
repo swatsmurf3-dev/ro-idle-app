@@ -463,6 +463,9 @@ object EstrategiaDeHabilidades {
             // v1.217 (motor del juego y wiki de la habilidad): (ATQ − VIT del monstruo) × la %, sin DEF, sin refino ni maestrías y sin fallar.
             val total = h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel)
             porUso = MotorDeCaza.terrorAcido(yo, m, t, total * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase)
+        } else if (h.id in PatadasDeTaekwon.PATADAS) {
+            // Las patadas del Taekwon llevan lo de Velocidad, y la Contrapatada nunca falla (v1.388).
+            porUso = PatadasDeTaekwon.danoSinMedir(yo, h, m, t) * (if (PatadasDeTaekwon.TODAS.any { it.patada == h.id && it.noFalla }) 1.0 else min(1.0, p.aciertoPct / 100))
         } else {
             // La % de la habilidad va antes de la DEF; el refino y la maestría se suman una vez por golpe, sin multiplicar.
             val total = h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel)

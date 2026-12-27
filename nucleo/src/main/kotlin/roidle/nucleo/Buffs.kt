@@ -184,6 +184,11 @@ object Buffs {
         }
         Actuaciones.espiritu(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
         Actuaciones.kaahi(p.copy(yo = l), gente)?.let { (nl, n) -> l = nl; notas += n }
+        // Kihop del Taekwon (v1.388): pega más por cada compañero de grupo en su mapa.
+        PatadasDeTaekwon.conCompaneros(l, gente.size - 1).let { nl ->
+            l = nl
+            nl.taekwon?.let { PatadasDeTaekwon.kihopPct(it.kihop, it.companeros) }?.takeIf { it > 0 }?.let { notas += "${PatadasDeTaekwon.NOMBRES.getValue(PatadasDeTaekwon.KIHOP)}: +$it% de daño por ir en grupo" }
+        }
         return if (notas.isEmpty()) l else l.copy(notasHabilidades = l.notasHabilidades + notas)
     }
 

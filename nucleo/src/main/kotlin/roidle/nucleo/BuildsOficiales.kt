@@ -85,12 +85,12 @@ object BuildsOficiales {
     /**
      * De [SeguirBuild.ordenDeAprendizaje], cuántos pasos del final no caben enteros en sus puntos de habilidad (v1.385). La wiki da la primera clase con
      * los 49 puntos del nivel de clase 50 y dice hasta dónde llega quien cambia en el 40, como hace la app: lo demás queda para el final, por si sobran
-     * (al renacer sobran). 0 en las de la app, que ya van con los puntos justos.
+     * (al renacer sobran). 0 en las de la app, que ya van con los puntos justos, y en la que espera al 50 ([GuiaOficial.cambiaEn]).
      */
     fun siSobran(b: Build): Int {
         val guia = b.guiaOficial ?: return 0
         val hay = when {
-            b.camino.size > 2 -> PUNTOS_DE_LA_PRIMERA + if (Trascendidas.es(guia.clase)) PUNTOS_DE_LA_TRASCENDIDA else PUNTOS_DE_LA_SEGUNDA
+            b.camino.size > 2 -> (guia.cambiaEn?.minus(1) ?: PUNTOS_DE_LA_PRIMERA) + if (Trascendidas.es(guia.clase)) PUNTOS_DE_LA_TRASCENDIDA else PUNTOS_DE_LA_SEGUNDA
             b.camino.last() == "Supernovice" -> PUNTOS_DEL_SUPERPRINCIPIANTE
             else -> PUNTOS_DE_LA_TRASCENDIDA
         }
@@ -130,7 +130,7 @@ object BuildsOficiales {
         val hasta = orden.groupBy({ it.first }, { it.second }).mapValues { (_, l) -> l.max() }
         val equipo = equipoDe(o)
         val guia = GuiaOficial(o.getString("id"), o.optString("nome"), o.optString("classe"), o.optBoolean("recomendada"), o.optString("dificultad"),
-            o.optString("costo"), textos("papel"), textos("aFavor"), textos("enContra"), o.optString("atributos"), tramos)
+            o.optString("costo"), textos("papel"), textos("aFavor"), textos("enContra"), o.optString("atributos"), tramos, o.optInt("cambiaEn").takeIf { it > 0 })
         return Build(guia.id, guia.nombre, lista(o.getJSONArray("camino")) { a, i -> a.getString(i) }, o.optString("resumen"), fases,
             orden.map { it.first }.distinct().map { id -> Build.HabilidadDeBuild(id, hasta.getValue(id), habilidades[id].orEmpty(), codigos[id].orEmpty()) },
             Build.porFase(equipo), Build.cartasDe(equipo), guia.enContra, guia.aFavor, equipo, guia.id, etapas = orden, guiaOficial = guia)

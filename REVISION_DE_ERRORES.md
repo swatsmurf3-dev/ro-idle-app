@@ -109,8 +109,7 @@ Lo que parece mal pero no es seguro, o cambiaría cómo juega la app: no se toc�
   (`sv("ASPD")?.takeIf { it in 100..2000 }`). Pasado ASPD 190, usa la estimación por AGI y DES, sin el equipo ni las pociones. El KDoc de
   `amotionGolpeMs` ya dice «nunca por debajo de ASPD 195». Solo cambia para quien pasa de ASPD 190, y cambia los tiers.
 - **La suma de las tasas del retraso** (`Luchador.tasaDelRetraso`, y `yaRapido` en `Maestrias`; v1.313, certeza media). El motor también
-  suma:
-  - una pasiva del Maestro de Taekwon en el nivel de clase máximo (SG_DEVIL, −30 por nivel);
+  suma (la Sombra del Maestro de Taekwon, SG_DEVIL, ya se cuenta desde la v1.388):
   - las pociones de velocidad: la Poción de Concentración 100, la Poción para Despertar 150 y la Poción Berserk 200;
   - el Estudio y la Acción Simple (`Dg`, `JC`);
   - lo del Codex.

@@ -75,9 +75,11 @@ object ReglasHabilidades {
      * Lo que no se lanza como un golpe más (v1.303): el Golpe Trifecta Furiosa es pasivo (sale en lugar del golpe normal: [Luchador.tripleAtaque]);
      * Revelación solo hiere a los escondidos; el Puño Supremo de Asura gasta todo el SP y pide esferas y Furia; el Remate
      * Furioso, el Puño Glaciar y el Combo Demoledor solo salen detrás del eslabón anterior del combo (la app los pone detrás:
-     * [ConfigDeRol.conCombos]). Antes la medida de las builds lanzaba el Golpe Trifecta Furiosa y Revelación como ataques.
+     * [ConfigDeRol.conCombos]). Antes la medida de las builds lanzaba el Golpe Trifecta Furiosa y Revelación como ataques. Desde la v1.388, tampoco
+     * las cuatro patadas del Taekwon (salen solas de los golpes con su postura: [PatadasDeTaekwon]) ni la Patada Voladora («el Bot la usa después del
+     * Desplante, y no en lugar del puñetazo»): la medida las lanzaba una tras otra, como si fueran habilidades del Bot.
      */
-    val noSonGolpes = setOf(263, 24, 271, 273, 371, 372)
+    val noSonGolpes = setOf(263, 24, 271, 273, 371, 372) + PatadasDeTaekwon.PATADAS + 421
 
     /** No inventar daño para habilidades de control, dúos, monedas o minas sin datos de ejecución. */
     fun ataqueSimulable(id: Int): Boolean =

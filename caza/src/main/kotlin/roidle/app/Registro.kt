@@ -325,6 +325,7 @@ object Registro {
 
     /** Tus números como estás ahora, con los buffs que tienes puestos (v1.355): contra esto se mide el daño que se ve en el juego. */
     fun luchadorComoEsta(): roidle.nucleo.Luchador? = luchadorBase()?.let { roidle.nucleo.Buffs.comoEsta(it, buffsQueDa(), estados) }
+        ?.let { roidle.nucleo.PatadasDeTaekwon.conCompaneros(it, grupo?.juntoAMi ?: 0) }
 
     /** Lo medido en el juego: daño de cada habilidad, golpe básico y daño recibido (v1.192–v1.193). Lo actualiza el autopiloto. */
     @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
@@ -346,7 +347,8 @@ object Registro {
                 base = base, nivelClase = parametro("Nivel de clase")?.toInt() ?: 0)
                 .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados), estados.keys)
         // Maestrías y buffs: lo que el servidor no muestra en ATK/ASPD.
-        return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos)
+        return roidle.nucleo.Maestrias.aplicar(base0, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos,
+            roidle.nucleo.PatadasDeTaekwon.encendidas(config))
             .conAlbum(albumPrincipal)
     }
 
@@ -548,7 +550,8 @@ object Registro {
 
     /**
      * La config para cazar: ignora a [evitar] (si viene) y pone el modo de ataque que decidió el motor
-     * (solo básico, o la habilidad elegida más el básico).
+     * (solo básico, o la habilidad elegida más el básico). Con las patadas del Taekwon, nunca «solo básico» (v1.388): en ese modo el Bot no
+     * enciende las posturas que las sueltan.
      */
     fun configPara(base: org.json.JSONObject?, evitar: List<Int>?, estrategia: roidle.nucleo.Estrategia?): org.json.JSONObject? {
         var c = base ?: return null
@@ -558,7 +561,8 @@ object Registro {
             c = if (estrategia.usarHabilidades && h != null) {
                 val actuales = roidle.nucleo.EditarConfig.skillsDe(c)
                 roidle.nucleo.EditarConfig.skills(roidle.nucleo.EditarConfig.modoDeAtaque(c, "skills-e-basico"), listOf(h.id) + (actuales - h.id))
-            } else roidle.nucleo.EditarConfig.modoDeAtaque(c, "apenas-basico")
+            } else roidle.nucleo.EditarConfig.modoDeAtaque(c,
+                if (roidle.nucleo.PatadasDeTaekwon.leSalen(roidle.nucleo.AjustesDelJuego.clase(clase), skills.associate { it.id to it.nivel }).isEmpty()) "apenas-basico" else "skills-e-basico")
         }
         return c
     }
@@ -710,7 +714,7 @@ object Registro {
         if (n <= 0) return null
         // Lo que se pide a la tienda es cuántas tener: las que ya lleva de esa y las nuevas.
         val tiene = x.suMochila.filter { it.itemId == e.id }.sumOf { it.cantidad }
-        return roidle.nucleo.CompraDePociones.Compra(e.id, tiene + n, "${e.nombre}: para usar ${c.habilidad} con más monstruos " +
+        return roidle.nucleo.CompraDePociones.Compra(e.id, tiene + n, "${e.nombre}: ${c.para} " +
             "(sin ellas, su SP le alcanza para el ${(c.alcanza * 100).toInt()} %); le convienen ${e.texto}")
     }
 

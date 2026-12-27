@@ -440,6 +440,12 @@ data class EstadoDeGrupo(
         return enGrupo && yo.lugar.isNotBlank() && miembros.any { !it.yo && it.nombre.equals(nombre, true) && it.online && it.vivo && it.lugar == yo.lugar }
     }
 
+    /** Cuántos más de su grupo están con este personaje: vivos, conectados y en su mapa y canal (v1.388; los que cuentan para Kihop). */
+    val juntoAMi: Int get() {
+        val yo = miembros.firstOrNull { it.yo && it.online && it.vivo } ?: return 0
+        return if (!enGrupo || yo.lugar.isBlank()) 0 else miembros.count { !it.yo && it.online && it.vivo && it.lugar == yo.lugar }
+    }
+
     companion object {
         fun leer(t: String): EstadoDeGrupo? = try {
             val o = JSONObject(t)

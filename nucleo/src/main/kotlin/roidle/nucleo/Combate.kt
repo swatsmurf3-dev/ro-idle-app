@@ -396,6 +396,16 @@ data class Luchador(
     val nivelClase: Int = 0,
     /** El arma de su mano izquierda (v1.385; solo el Asesino y el Asesino Cruzado): pega también en cada golpe normal. Null: no lleva. */
     val segundaArma: SegundaArma? = null,
+    /**
+     * Lo del Taekwon y del Maestro de Taekwon que sale solo (v1.388; [PatadasDeTaekwon]): las patadas de sus posturas, la Ira Estelar y Kihop. Null en las
+     * demás clases.
+     */
+    val taekwon: PatadasDeTaekwon.Suyas? = null,
+    /**
+     * Lo que la Sombra Solar, Lunar y Estelar quita de la suma de las tasas de su retraso, en milésimas (v1.388): 30 por nivel, en el nivel de clase
+     * 50. El retraso del servidor ya lo trae, como con la montura ([tasaMontura]).
+     */
+    val tasaSombra: Int = 0,
 ) {
     /** Quién es, para los efectos que dependen de eso ([GuionDeEfectos]). */
     val quien: Quien get() = Quien(clase, nivel, nivelClase, atributosBase ?: atributos)
@@ -410,11 +420,12 @@ data class Luchador(
     fun aceleracionCon(tipo: String): Int = if (tipo in aceleraCon) max(30, aceleraPct) else aceleraPct
 
     /**
-     * La suma de las tasas de su retraso, en milésimas (v1.243; motor del juego, `e3`): 1000, más la montura ([tasaMontura]), menos 10
+     * La suma de las tasas de su retraso, en milésimas (v1.243; motor del juego, `e3`): 1000, más la montura ([tasaMontura]), menos la Sombra
+     * del Maestro de Taekwon ([tasaSombra]) y 10
      * por cada % de velocidad del equipo, de la poción ([pocionVelocidadPct]) y del mayor de los buffs de velocidad ([aceleracionCon]). El
      * juego las suma y multiplica una sola vez: retraso = (la base de la clase con el arma − lo de AGI y DES) × esta suma / 1000.
      */
-    val tasaDelRetraso: Int get() = (1000 + tasaMontura - 10 * efectos.aspdPct - 10 * pocionVelocidadPct - 10 * aceleracionCon(armaTipo)).coerceAtLeast(1)
+    val tasaDelRetraso: Int get() = (1000 + tasaMontura - tasaSombra - 10 * efectos.aspdPct - 10 * pocionVelocidadPct - 10 * aceleracionCon(armaTipo)).coerceAtLeast(1)
 
     /**
      * El retraso si la suma de las tasas cambia [delta] milésimas (−300: la Rapidez) y la base, [escala] veces (otra arma), como lo suma el
@@ -758,6 +769,8 @@ data class Pelea(
      */
     val basicos: Double = golpes,
     val usos: Double = 0.0,
+    /** El SP que gastan en esta pelea las patadas del Taekwon que salen solas (v1.388; [PatadasDeTaekwon]). */
+    val spPatadas: Double = 0.0,
 )
 
 /**
@@ -810,6 +823,8 @@ data class Rendimiento(
      * Vacía si no ignoras a ninguno que te ataque.
      */
     val ignoradosEncima: Ignorados.Pila = Ignorados.Pila.VACIA,
+    /** El SP que gastan aquí las patadas del Taekwon y qué parte de ellas paga (v1.388). Null: no le sale ninguna. */
+    val patadas: PatadasDeTaekwon.Gasto? = null,
 ) {
     val zenyHora: Double get() = zenyBrutoHora - costoPocionesHora
 
@@ -1061,8 +1076,8 @@ object MotorDeCaza {
         val ignora = if (sinDefensa) 1.0 else yo.efectos.ignoraDef(m)
         val defPct = m.def.coerceIn(0, 99) * (1 - ignora)
         val defVit = if (yo.sinDefVitMonstruo) 0.0 else defensaVitMonstruo(m.vit) * (1 - ignora)
-        // Las cartas y el equipo (v1.188): al final, multiplican todo, refino incluido.
-        return (max(1.0, base * razonTotal * (100 - defPct) / 100.0 - defVit + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) *
+        // Las cartas y el equipo (v1.188): al final, multiplican todo, refino incluido. La Ira Estelar y Kihop (v1.388), antes de la DEF.
+        return (max(1.0, base * razonTotal * PatadasDeTaekwon.fuerza(yo) * (100 - defPct) / 100.0 - defVit + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) *
             elem * AjustesDelJuego.danoMult(yo.clase) * yo.efectos.multFisico(m, yo.aDistancia)
     }
 
@@ -1133,7 +1148,7 @@ object MotorDeCaza {
     private fun golpeCritico(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate): Double {
         val tamano = castigoDeTamano(yo, m, t)
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
-        return (max(1.0, (yo.atkStatus + (yo.atkArma.toDouble() + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) *
+        return (max(1.0, (yo.atkStatus + (yo.atkArma.toDouble() + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano * PatadasDeTaekwon.fuerza(yo) + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) *
             elem * AjustesDelJuego.criticoBasicoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) *
             yo.efectos.multFisico(m, yo.aDistancia) * (1 + yo.efectos.critDanoPct / 100.0)
     }
@@ -1179,7 +1194,9 @@ object MotorDeCaza {
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
         val pEntra = (1 - pTriple) * ((1 - pDoble) * entraSencillo + pDoble * pAciertoDoble) + pTriple * pAcierto
         val danoQueEntra = porGolpe / max(0.0001, pEntra)
-        val golpes = Math.ceil(m.hp / max(0.01, danoQueEntra)) / max(0.0001, pEntra)
+        // Con las patadas del Taekwon (v1.388), que salen solas de los golpes que entran, hacen falta menos.
+        val conPatadas = PatadasDeTaekwon.pelea(yo, m, t, danoQueEntra, pAcierto)
+        val golpes = (conPatadas?.golpes ?: Math.ceil(m.hp / max(0.01, danoQueEntra))) / max(0.0001, pEntra)
         val segundos = golpes * yo.intervaloSeg
         // Lo que te hace mientras lo matas (a distancia, ~1 golpe tuyo antes de que llegue).
         val teAcierta = teAcierta(yo, m)
@@ -1190,7 +1207,7 @@ object MotorDeCaza {
         // La EXP extra por raza del equipo (Carta Am Mut…; v1.188).
         val expExtra = yo.efectos.expMult(m) * (1 + yo.expPct / 100.0)
         return Pelea(m, pAcierto * 100, porGolpe, golpes, segundos, recibido, teAcierta * 100,
-            m.exp * expFactor * expTasa / 100.0 * expExtra, m.expClase * expFactor * expTasa / 100.0 * expExtra, zeny)
+            m.exp * expFactor * expTasa / 100.0 * expExtra, m.expClase * expFactor * expTasa / 100.0 * expExtra, zeny, spPatadas = conPatadas?.sp ?: 0.0)
     }
 
     /**
@@ -1335,12 +1352,13 @@ object MotorDeCaza {
         val guardadoDe: (MonstruoInfo) -> Double = { m -> if (vende == null) 0.0 else m.drops.sumOf { (item, ch) -> if (vende(item)) 0.0 else ch / 10000.0 * (datos.objeto(item)?.ventaNpc ?: 0) } }
         // La etapa de EXP de su nivel (v1.186): toda la EXP que da el juego se multiplica por ella.
         val etapa = t.etapaExp(yo.nivel) / 100.0
-        var peleas = objetivos.map { (m, _) ->
+        fun peleasDe(l: Luchador) = objetivos.map { (m, _) ->
             val tasa = catalogo?.tasaExp(m.nivel - yo.nivel) ?: 100
             // La de clase con su factor y con lo mismo de más que la de base (v1.313): antes, si el catálogo traía la EXP de clase del mapa, se
             // perdía lo que suman la Percepción Mental y las cartas de EXP por raza.
-            pelea(yo, m, t, factor * etapa, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = p.expClase * factorClase / factor) else p }
+            pelea(l, m, t, factor * etapa, tasa, venta).let { p -> if (factorClase != factor) p.copy(expClase = p.expClase * factorClase / factor) else p }
         }
+        var peleas = peleasDe(yo)
         val pesos = objetivos.map { it.second.toDouble() }
         val total = pesos.sum()
 
@@ -1357,8 +1375,20 @@ object MotorDeCaza {
         // El SP máximo con la Dança Cigana del grupo (v1.188).
         // Con lo que suma la pieza que se prueba ponerse (v1.223): su SP fijo y su % ([Luchador.spMaxExtra], [Luchador.spMaxPct]).
         val spConCanciones = yo.spCon(spMax).let { if (yo.spMaxPct != 0) it * (100 + yo.spMaxPct) / 100 else it }
+        // Las patadas del Taekwon salen solas mientras tenga SP (v1.388): si las que le tocan piden más del que recupera (y le dan sus pociones),
+        // solo sale la parte que paga, la que gasta lo mismo que entra entre pelea y pelea.
+        val patadas = yo.taekwon?.takeIf { it.patadas.isNotEmpty() }?.let { suyas ->
+            val entra = EstrategiaDeHabilidades.regenSp(spConCanciones, yo.atributos.int) * yo.multRegenSp + spExtraHora / 3600
+            fun prom(l: List<Pelea>, f: (Pelea) -> Double) = l.indices.sumOf { f(l[it]) * pesos[it] } / total
+            fun con(parte: Double) = if (parte >= 1.0) peleas else peleasDe(yo.copy(taekwon = suyas.copy(parte = parte)))
+            val parte = PatadasDeTaekwon.parteQuePaga { a -> con(a).let { l -> prom(l) { it.spPatadas } - entra * (prom(l) { it.segundos } + busqueda) } }
+            peleas = con(parte)
+            PatadasDeTaekwon.Gasto(prom(peleas) { it.spPatadas } * 3600 / (prom(peleas) { it.segundos } + busqueda), parte)
+        }
         // Las de área (v1.188): cuántos otros alcanza cada uso aquí (los agresivos que se suman y los vecinos por la densidad del mapa).
         val estrategia = habilidades?.let { hs -> EstrategiaDeHabilidades.elegir(yo, peleas.zip(pesos), hs, t, spConCanciones, busqueda, spExtraHora / 3600) { h -> DanoEnArea.otros(h, mapa, datos, ag.pSuma) } }
+            // Con patadas no le falta ninguna habilidad de ataque: lo suyo son los golpes que las sueltan (v1.388).
+            ?.let { e -> if (patadas != null && !e.usarHabilidades) e.copy(razon = PatadasDeTaekwon.texto(yo.taekwon!!, patadas)) else e }
         if (estrategia != null && estrategia.usarHabilidades && estrategia.habilidad != null) {
             val h = estrategia.habilidad
             peleas = peleas.map { p ->
@@ -1622,7 +1652,7 @@ object MotorDeCaza {
             abatesSinEspera = sinEspera, ofertaSolo = if (info.reaparicionSeg > 0) conReaparicion(sinEspera, info.reaparicionSeg, total, 0) else 0.0,
             otrosEnElCanal = gente,
             aguanta = aguante == null || aguante.nivel == Aguante.Nivel.AGUANTA || horasSinMorir >= MemoriaDeMapas.HORAS_SIN_MORIR,
-            ignoradosEncima = pila,
+            ignoradosEncima = pila, patadas = patadas,
         )
     }
 

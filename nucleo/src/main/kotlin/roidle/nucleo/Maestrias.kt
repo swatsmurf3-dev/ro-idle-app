@@ -229,9 +229,10 @@ object Maestrias {
 
     /**
      * [niveles]: id → nivel aprendido. [usaElBot]: ids que el bot lanza (los buffs solo cuentan si están). [datos]: para el Golpe
-     * Trifecta Furiosa, con los números de su nivel (v1.303; sin datos no se cuenta).
+     * Trifecta Furiosa y las patadas del Taekwon, con los números de su nivel (v1.303; sin datos no se cuentan). [posturas]: las que su bot tiene
+     * encendidas ([PatadasDeTaekwon.encendidas], v1.388; de fábrica, todas).
      */
-    fun aplicar(yo: Luchador, niveles: Map<Int, Int>, usaElBot: Set<Int>, datos: DatosDelJuego? = null): Luchador {
+    fun aplicar(yo: Luchador, niveles: Map<Int, Int>, usaElBot: Set<Int>, datos: DatosDelJuego? = null, posturas: Set<Int> = PatadasDeTaekwon.POSTURAS): Luchador {
         fun nv(id: Int) = niveles[id] ?: 0
         val arma = yo.armaTipo
         var atk = 0
@@ -286,9 +287,12 @@ object Maestrias {
         // Caballería. El retraso del servidor ya lo trae; con esto la Rapidez y lo demás se suman a esa cuenta como en el juego.
         val montura = if (yo.montado == true) max(0, 500 - 100 * nv(MAESTRIA_CABALLERIA)) else 0
         if (montura > 0) notas += "montado: golpe un ${montura / 10}% más lento (${nombre(MAESTRIA_CABALLERIA)} Nv ${nv(MAESTRIA_CABALLERIA)})"
-        val conMontura = yo.copy(tasaMontura = montura)
+        // La Sombra del Maestro de Taekwon (v1.388), lo mismo: en la suma de las tasas, y el retraso del servidor ya la trae.
+        val sombra = PatadasDeTaekwon.tasaDeLaSombra(niveles, yo.clase, yo.nivelClase)
+        if (sombra > 0) notas += "${PatadasDeTaekwon.NOMBRES.getValue(PatadasDeTaekwon.SOMBRA)}: ataque ${sombra / 10}% más rápido"
+        val conMontura = yo.copy(tasaMontura = montura, tasaSombra = if (yo.hitDelServidor) sombra else 0)
         // Lo que el servidor ya trae en su HIT, su FLEE y su velocidad (v1.385): solo si se arma desde cero.
-        val cero = if (yo.hitDelServidor) DeCero(0, 0, 0) else deCero(niveles, arma, yo.clase)
+        val cero = if (yo.hitDelServidor) DeCero(0, 0, 0) else deCero(niveles, arma, yo.clase).let { it.copy(tasa = it.tasa - sombra) }
         if (cero.hit > 0) notas += "pasivas +${cero.hit} HIT"
         if (cero.flee > 0) notas += "pasivas +${cero.flee} FLEE"
         if (cero.tasa < 0) notas += "pasivas: ataque ${-cero.tasa / 10}% más rápido"
@@ -316,6 +320,9 @@ object Maestrias {
         val triple = if (nv(TRIPLE) > 0) datos?.habilidad(TRIPLE, nv(TRIPLE), nombre(TRIPLE)) else null
         val pTriple = if (triple != null) probTriple(yo.clase) else yo.probTriple
         if (triple != null) notas += "${nombre(TRIPLE)} Nv ${nv(TRIPLE)} en el ${Math.round(pTriple * 100)}% de los golpes normales"
+        // Lo del Taekwon que sale solo (v1.388): las patadas de sus posturas y la Ira Estelar.
+        val taekwon = PatadasDeTaekwon.de(niveles, posturas, yo.clase, datos, usaElBot)
+        if (taekwon != null) notas += PatadasDeTaekwon.notas(taekwon, yo)
 
         return yo.copy(
             atkStatus = yo.atkStatus + grito, hit = yo.hit + hit + cero.hit, flee = yo.flee + cero.flee, amotionMs = amotion,
@@ -330,7 +337,7 @@ object Maestrias {
             nivelDrenaje = max(yo.nivelDrenaje, nv(DRENAJE_DE_ALMAS)),
             nivelFlagelo = max(yo.nivelFlagelo, nv(FLAGELO)), nivelOdioFeras = max(yo.nivelOdioFeras, nv(ODIO_FERAS)),
             nivelInvestigacion = max(yo.nivelInvestigacion, nv(PERICIA_ARMAMENTO)),
-            curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura,
+            curaPocionPct = max(yo.curaPocionPct, pocion), tasaMontura = montura, tasaSombra = sombra, taekwon = taekwon ?: yo.taekwon,
             spPocionPct = max(yo.spPocionPct, 10 * nv(RECUPERAR_SP) + 5 * nv(APRENDER_POCIONES)),
             tripleAtaque = triple ?: yo.tripleAtaque, probTriple = pTriple,
         )

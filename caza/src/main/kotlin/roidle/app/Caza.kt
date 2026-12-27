@@ -7261,7 +7261,9 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             if (spMax <= 0 || Registro.esMapaDeCaza(mapa) != true) return
             val l = luchador() ?: return
             val hab = habilidades()
-            val clave = listOf<Any?>(mapa.substringBefore('@'), l.nivel, l.armaTipo, l.clase, l.atributos.int, spMax, hab.map { it.id to it.nivel }.sortedBy { it.first })
+            val clave = listOf<Any?>(mapa.substringBefore('@'), l.nivel, l.armaTipo, l.clase, l.atributos.int, spMax, hab.map { it.id to it.nivel }.sortedBy { it.first },
+                // Las patadas del Taekwon (v1.388): las que le salen y las Protecciones que mantiene.
+                l.taekwon?.let { t -> t.patadas.map { (_, h) -> h.id to h.nivel } to t.protecciones })
             val antes = spCalculado[k]
             if (antes != null && antes.first == clave && ahora - antes.second in 0L until 600_000L) return
             val id = tienda?.let { roidle.nucleo.CompraDePociones.spJusta(it, spMax) }

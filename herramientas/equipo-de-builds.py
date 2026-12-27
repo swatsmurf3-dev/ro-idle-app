@@ -15,7 +15,8 @@ Guarda:
     marcos: [[nivel, FUE, AGI, VIT, INT, DES, SUE]], fases: [{nome, de, ate, clase, objetivo, habilidades: [[número, nivel, código, porqué,
     [nivel, nivel de clase] si se aprende con una misión]], parada: [paso, nivel] (hasta dónde alcanzan los puntos si cambia de clase en el nivel
     de clase 40, como hace la app: lo que sigue es para quien se queda hasta el 50), equipo: [[ranura, objeto, [alternativas], porqué]],
-    cartas: [[ranura, carta, porqué]]}], orden: [[número, nivel]] (las habilidades como las sube la app)}], con los textos en español: los traducidos a mano (herramientas/oficiales-es.json, {portugués: español}) y, si la wiki trae uno
+    cartas: [[ranura, carta, porqué]]}], orden: [[número, nivel]] (las habilidades como las sube la app), cambiaEn (solo las que dejan la primera
+    clase en el nivel de clase 50: CAMBIA_EN_EL_50)}], con los textos en español: los traducidos a mano (herramientas/oficiales-es.json, {portugués: español}) y, si la wiki trae uno
     nuevo, el del traductor, avisando cuáles son para pasarlos a mano;
   · el bono de cada objeto que la wiki lista (índice 10 de cada objeto: {"des": 2}, {"sor": 2, "mdef": 5}…), tal cual lo da el
     juego. Los que la wiki no lista (el equipo del Éden y del Valhalla, que pone eden-del-motor.py con los datos del motor) quedan
@@ -174,15 +175,23 @@ def de_la_tabla(tabla, valor, que, build):
     return tabla[valor]
 
 
+# Las que la wiki pide llevar hasta el nivel de clase 50 en la primera clase («Troque de classe no nível de classe 50 para ter todos os chutes. Não pode
+# sobrar ponto de skill»), y la app les hace caso (v1.388). Con cada una, lo que no puede esperar al final en quien ya cambió en el 40: la Contrapatada entera
+# y su postura, que es la que la suelta. Cambiando en el 40 el Maestro de Taekwon gastaba 5 puntos en una patada que nunca salía.
+CAMBIA_EN_EL_50 = {"Star_Gladiator/chutes": {"TK_COUNTER", "TK_READYCOUNTER"}}
+
+
 def orden_de_la_app(b):
     """[(código, nivel, clase)]: las habilidades en el orden en que las sube la app. Cambia de clase en cuanto puede (nivel de clase 40: 39
     puntos), así que de la primera clase llega hasta la parada que da la wiki y lo que sigue queda para el final, por si sobran puntos. Si algo de
-    eso lo pide el árbol para una de la segunda clase (Ocultarse, para Caminar por Túneles del Pícaro), va justo antes de la que lo pide."""
+    eso lo pide el árbol para una de la segunda clase (Ocultarse, para Caminar por Túneles del Pícaro), va justo antes de la que lo pide. Las de
+    CAMBIA_EN_EL_50 aprenden todo lo de su primera clase antes de cambiar: el orden es el mismo, con lo que no puede esperar antes del cambio."""
     antes, despues = [], []
+    no_espera = CAMBIA_EN_EL_50.get(b["id"], set())
     for f in b["fases"]:
         parada = f.get("paradaNaTroca")
         for i, s in enumerate(f.get("skills") or []):
-            if not parada or i < parada["indice"]:
+            if not parada or i < parada["indice"] or s["skill"] in no_espera:
                 antes.append((s["skill"], s["nivel"], f["classe"]))
             else:
                 if i == parada["indice"]:
@@ -211,7 +220,7 @@ PUNTOS = {"Gunslinger": 69, "Ninja": 69, "Supernovice": 98}
 
 
 def de_mas(b, orden):
-    """Cuántos puntos pide la primera clase de más para llegar al cambio en el nivel de clase 40 (0 si alcanza)."""
+    """Cuántos puntos pide la primera clase de más para llegar al cambio en el nivel de clase 40, o en el 50 las que esperan (0 si alcanza)."""
     mision = {s["skill"] for f in b["fases"] for s in f.get("skills") or [] if s.get("missao")}
     primera = b["fases"][0]["classe"]
     if primera in PUNTOS or primera == "Novice":
@@ -221,7 +230,7 @@ def de_mas(b, orden):
         if clase == primera and codigo != "NV_BASIC" and codigo not in mision:
             n += nivel - niveles.get(codigo, 0)
         niveles[codigo] = nivel
-    return max(0, n - 39)
+    return max(0, n - (49 if b["id"] in CAMBIA_EN_EL_50 else 39))
 
 
 def marcos(b):
@@ -270,7 +279,7 @@ for b in builds:
         "recomendada": bool(b.get("recomendada")), "papel": [es(x) for x in b.get("papel") or []],
         "aFavor": [es(x) for x in b.get("pros") or []], "enContra": [es(x) for x in b.get("contras") or []],
         "atributos": es(b["atributos"].get("explicacao")), "marcos": marcos(b), "fases": fases,
-        "orden": [[numero[c], n] for c, n, _ in orden]})
+        "orden": [[numero[c], n] for c, n, _ in orden]} | ({"cambiaEn": 50} if b["id"] in CAMBIA_EN_EL_50 else {}))
 
 if faltan:
     print(f"Aviso: {len(faltan)} objetos de las builds no están en juego.json: {sorted(faltan)[:20]}")

@@ -192,6 +192,7 @@ class Acompanante(val ranura: Int) {
 
     /** Sus números como está ahora, con los buffs que tiene puestos (v1.355): contra esto se mide el daño que se ve en el juego. */
     fun luchadorComoEsta(datos: roidle.nucleo.DatosDelJuego): roidle.nucleo.Luchador? = luchadorBase(datos)?.let { roidle.nucleo.Buffs.comoEsta(it, buffsQueDa(), estados) }
+        ?.let { roidle.nucleo.PatadasDeTaekwon.conCompaneros(it, grupo?.juntoAMi ?: 0) }
 
     /** Lo medido en el juego de este personaje (v1.192–v1.193; ver [Registro.medidor]). */
     @Volatile var medidor = roidle.nucleo.MedidorDeCombate()
@@ -210,7 +211,8 @@ class Acompanante(val ranura: Int) {
             roidle.nucleo.Luchador.armar(n, a, h, HashMap(parametros), mochila, datos, roidle.nucleo.AjustesDelJuego.clase(claseId),
                 base = a0, nivelClase = parametros["Nivel de clase"]?.toInt() ?: 0)
                 .copy(montado = roidle.nucleo.Maestrias.EFST_MONTADO in estados), estados.keys)
-        return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos)
+        return roidle.nucleo.Maestrias.aplicar(base, skills.associate { it.id to it.nivel }, roidle.nucleo.Maestrias.queUsaElBot(config), datos,
+            roidle.nucleo.PatadasDeTaekwon.encendidas(config))
             .conAlbum(album)
     }
 

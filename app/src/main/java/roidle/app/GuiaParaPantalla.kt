@@ -193,6 +193,9 @@ object GuiaParaPantalla {
     /** Las habilidades de [v] en el orden en que la app las aprende, por clase; al final, las que en las oficiales van solo si sobran puntos. */
     private fun habilidades(d: DatosDelJuego, v: Build, camino: List<String>): List<TramoDeHabilidades> {
         val pasos = SeguirBuild.ordenDeAprendizaje(v).filter { it.first.id != BASICA }
+            // Quien se queda en su primera clase hasta el nivel de clase 50 aprende ahí todo lo de esa clase (v1.388): lo que su orden deja para el final es
+            // por quien ya había cambiado en el 40.
+            .let { l -> if (v.guiaOficial?.cambiaEn == null) l else l.sortedBy { (h, _) -> h.codigo.substringBefore('_') !in DE_LA_PRIMERA } }
         val firmes = pasos.size - BuildsOficiales.siSobran(v)
         val dosClases = camino.size > 2
         val r = ArrayList<Pair<String, ArrayList<PasoDeHabilidad>>>()
@@ -200,7 +203,8 @@ object GuiaParaPantalla {
             val titulo = when {
                 i >= firmes -> "Si sobran puntos" + if (v.camino.last().let { Trascendidas.de(it) } != null && camino.first() == "Novice") " (al renacer sobran)" else ""
                 !dosClases -> ""
-                else -> "De ${clase(d, if (h.codigo.substringBefore('_') in DE_LA_PRIMERA) camino[1] else camino[2])}"
+                h.codigo.substringBefore('_') in DE_LA_PRIMERA -> "De ${clase(d, camino[1])}" + (v.guiaOficial?.cambiaEn?.let { " (hasta el nivel de clase $it)" } ?: "")
+                else -> "De ${clase(d, camino[2])}"
             }
             val mision = v.guiaOficial?.mision(h.id)?.let { (base, deClase) -> "Se aprende con su misión (nivel $base, nivel de clase $deClase)." }
             val paso = PasoDeHabilidad(i + 1, h.nombre.ifBlank { "Habilidad ${h.id}" }, nivel, listOfNotNull(mision, v.guiaOficial?.porque(h.id, nivel)?.ifBlank { null }).joinToString(" "))

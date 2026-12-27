@@ -12392,7 +12392,7 @@ Adaptación de la sesión automática del 19-dic-2026. En su PR era la v1.295; `
   - las condiciones por habilidad (cuántos enemigos, el HP del objetivo);
   - el apoyo al homúnculo;
   - la Embestida de Carreta Veloz, que pide el Potenciador de Carreta en el apoyo (ninguna build la usa).
-- **Sin comprobar:** cómo encadena el bot del juego las patadas del Taekwon.
+- **Sin comprobar:** cómo encadena el bot del juego las patadas del Taekwon. (v1.388: no las encadena; con su postura salen solas de los golpes.)
 - **La medida y el Remate Furioso.** La medida cuenta el Golpe Furioso Cuádruple, pero no el Remate Furioso que la app ahora pone detrás.
   El Monje sería algo mejor de lo que dice.
 
@@ -16358,7 +16358,8 @@ Los avisos que decían «elígela en BOT» dicen ahora «en Ajustes › Guía de
   Lord Caballero, Sumo Sacerdote…) la propia wiki dice que usan las de su clase con más puntos, y así las sigue la app al renacer. Aparte, 12 de las hechas para él tienen su parte trascendida, también la del
   Paladín.
 - **La app no elige una oficial sola**: si no le eliges ninguna, le pone una de las medidas. Al Maestro de Taekwon y al Vinculador de Almas, que no tienen una hecha para él, les dice cuáles oficiales hay.
-- La wiki reparte los puntos como si se cambiara de clase en el nivel de clase 50; la app cambia en el 40. Lo que no cabe queda para el final, por si sobran puntos (al renacer sobran).
+- La wiki reparte los puntos como si se cambiara de clase en el nivel de clase 50; la app cambia en el 40. Lo que no cabe queda para el final, por si sobran puntos (al renacer sobran). (v1.388: la del Maestro de
+  Taekwon espera al 50.)
 
 ### La segunda daga
 
@@ -16508,3 +16509,65 @@ Angel (27-dic): «Me estoy dando cuenta que en los hallazgos después de un tiem
 - `HallazgosV387Test` en el núcleo (8), la caza (3) y la app (6): la lista llena de útiles sigue moviéndose (también la guardada por la app de antes), lo último entero y en su orden, los de los cuatro por su hora,
   cuatro días de caza en un par de pantallas, lo repetido junto, lo que no viste a la vista, y la línea del informe. Tres de las del núcleo fallaban antes del arreglo.
 - No se probó con dos teléfonos de verdad.
+
+## El Maestro de Taekwon, con todas sus patadas (v1.388, 27-dic-2026)
+
+Angel (27-dic): «Revisa solamente que la aplicación use muy bien las habilidades del maestro taekwondo de su build». Su build es la oficial del juego, «Maestro de Taekwon de Patadas». No las usaba bien: la mayor
+parte de su daño son cuatro patadas que salen solas de los puñetazos, y la app no las encendía en el Bot, no les llevaba SP y no las contaba.
+
+### Cómo pega
+
+Con la postura activada, cada puñetazo que entra y deja vivo al monstruo puede soltar una patada: Patada Torbellino, Patada de Talón, Patada Remolino o Contrapatada. Con las cuatro, la mitad de los golpes
+suelta una (51 %). No gastan tiempo, cuestan 2 de SP cada una y sin SP no salen. Corriendo el motor del juego con esa build al 99, cada puñetazo quita 364 y las patadas suman otros 1.265.
+
+### Qué estaba mal y cómo queda
+
+- **El Bot no las usaba.** Como no tiene ataques que lanzar, la app le ponía «Solo ataque básico», y el menú del juego lo avisa: «En "Solo ataque básico" el Bot no usa habilidades». Ahora le pone «Habilidades y
+  ataque básico», con la lista de ataques vacía. Si en su Bot está apagada alguna patada, «Mantener Cólera» (FUE +10), la Percepción o la Oposición que siguen al mapa, la app las enciende, como pide su guía.
+- **Cambiaba de clase antes de tiempo.** La app cambia en el nivel de clase 40, y con esos puntos se quedaba sin la Postura de Contrapatada: 5 puntos en la patada más fuerte, que no salía nunca. Su guía
+  dice que espere al 50, y ahora espera. A quien ya cambió antes, los puntos que gane van primero a la Contrapatada y su postura.
+- **El SP.** Las patadas lo gastan sin parar y, como no van en la lista de ataques, su Bot no tomaba pociones de SP ni la app le hacía la cuenta. Ahora toma las de su mochila cuando baja del 30 % (o de más
+  arriba, si ya lo tenía así o si con eso no le alcanza para la Protección más cara). El Registro dice cuántas patadas le salen, y la app compra pociones cuando se pagan solas, con la misma regla que las
+  habilidades de los demás.
+- **Las Protecciones.** La Estelar, que le acelera el ataque, iba la última de las tres; ahora va primero, después la Solar (DEF) y la Lunar (esquiva).
+- **La cuenta de la app.** Lo calculaba solo con el puñetazo. Ahora cuenta las patadas y su SP, la Ira Estelar (+87 % al 99, con el Milagro contra todos), Kihop por cada compañero de grupo en su mapa, lo que
+  Velocidad le suma a cada patada y la Sombra del nivel de clase 50. El golpe sale al 1 % de lo que da el motor del juego y las cuatro patadas, al 1,5 %. Con eso elige su mapa, su equipo, sus pociones y si puede
+  con un MVP. Lo que la app había medido de su golpe sin contarlas se olvida y se mide otra vez.
+
+La misma build al 99 (505 de SP, 1 de INT), según la cuenta de la app:
+
+| Mapa | A puñetazos, como iba | Con las patadas que paga su SP | Con SP de sobra |
+|---|---|---|---|
+| Mazmorra de la mina (F1) | 683 monstruos/h | 1.059 (+55 %) | igual: el SP le alcanza |
+| Biolaboratorio (2) | 767 | 1.182 (+54 %) | 1.392 (+81 %) |
+| Torre de Thanatos (2) | 450 | 718 (+60 %) | 974 (+116 %) |
+| Cueva subterránea del Lago del abismo (F3) | 212 | 349 (+65 %) | 585 (+176 %) |
+
+Lo mismo vale para el Taekwon, menos la Ira y la Sombra, que son del Maestro. «Taekwon — Patadas», la hecha para ti, se calculaba como si el Bot lanzara las patadas una tras otra, y eso no se puede. Con sus
+patadas de verdad llega sola al 99 en 4.409 h (decía 9.280): sola sigue en D, en pareja pasa de A a S y en grupo de D a C. En las demás builds el grupo se mueve un punto o dos, porque el Taekwon entra en algunos de sus
+grupos; la única letra que cambia es la del Bardo defensivo en grupo, de D a F, que estaba en el límite. Su equipo medido (v1.350) no se rehízo.
+
+### Lo que no se tocó
+
+- **La Patada Torbellino pega a todos los de alrededor** y la cuenta solo la suma al que tiene delante: con varios encima mata algo más de lo que dice.
+- **Calor y Unión** no están en su build. Tampoco cambia el equipo: es el de la guía oficial.
+- **Sin probar con el servidor.** Los números salen del motor del juego y de la cuenta de la app; cómo queda en vivo se ve en el medidor.
+
+### Para que decidas
+
+- **La Protección Lunar 1.** Es el último punto de su guía. Al nivel 1 dura 80 s y cuesta 70 de SP: ella sola pide más SP del que recupera (3.150 por hora contra unos 2.700). Sin pociones casi no se renueva; con
+  pociones se lleva entre un quinto y casi la mitad del SP que gasta. A cambio baja el daño que recibe entre 0 y 48 %, según el mapa. Se queda, como dice la guía (`PLAN_PROGRESION.md`, decisión 22).
+- **El Vinculador de Almas.** Su guía oficial también se queda en Taekwon hasta el 50, para tener Viento Suave. La app lo sigue cambiando en el 40.
+
+### Código
+
+- `PatadasDeTaekwon` (nuevo): la probabilidad, el daño, el SP, los interruptores del Bot (`taekwon` y `transclasses`) y desde qué % toma pociones. `Luchador.taekwon` y `tasaSombra`; `Pelea.spPatadas`;
+  `Rendimiento.patadas`; `PocionesDeSp.Cuenta.patadas`.
+- `ConfigDeRol.aplicar` y `Registro.configPara` (el modo de ataque), `ConfigDeRol.pocionesSp`, `ReglasHabilidades.noSonGolpes` (las cuatro patadas y la Patada Voladora no son ataques de la lista).
+- `GuiaOficial.cambiaEn`, que pone `herramientas/equipo-de-builds.py` (`CAMBIA_EN_EL_50`), y `PlanDeClase`. En la Guía de builds: «De Taekwon (hasta el nivel de clase 50)», con sus once habilidades juntas.
+
+### Pruebas
+
+- `MaestroDeTaekwonV388Test` (18, núcleo): el daño contra los números del motor del juego, la cuenta de los golpes contra la exacta, quién las suelta, el SP, el modo y los interruptores del Bot, las pociones, la Sala
+  de MVP y el cambio de clase con sus puntos. `MaestroDeTaekwonEnLaCazaV388Test` (5, caza): la config entera que se le manda y la compra. `GuiaDeBuildsV385Test`, con lo que dice la guía.
+- Tiers rehechos. El núcleo, la caza y la app pasan enteros.

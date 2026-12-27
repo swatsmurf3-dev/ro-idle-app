@@ -124,16 +124,21 @@ object SalaDeMvp {
         fun no(motivo: String) = Juicio(jefe, indicado, 0.0, null, Double.POSITIVE_INFINITY, null, Double.POSITIVE_INFINITY, motivo)
         if (apoyo) return no("es de apoyo: no pelea sola con un MVP")
         val t = datos.combate ?: return no("faltan las tablas de combate")
-        val p = MotorDeCaza.pelea(yo, jefe, t, 1.0, 100) { 0 }
         val vida = jefe.hp.toDouble().coerceAtLeast(1.0)
         val limite = LIMITE_MS / 1000.0
+        // En una pelea larga el SP del principio se acaba: la habilidad se sostiene con lo que regenera (y lo que traía, repartido en los
+        // 30 min); el resto del tiempo, a golpes.
+        val regenSp = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) + spMax / limite
+        // Las patadas del Taekwon, igual (v1.388): de las que sueltan sus golpes, las que paga ese SP.
+        fun aGolpesCon(l: Luchador) = MotorDeCaza.pelea(l, jefe, t, 1.0, 100) { 0 }
+        val p = yo.taekwon?.takeIf { it.patadas.isNotEmpty() }?.let { suyas ->
+            fun con(parte: Double) = aGolpesCon(yo.copy(taekwon = suyas.copy(parte = parte)))
+            con(PatadasDeTaekwon.parteQuePaga { a -> con(a).let { it.spPatadas - regenSp * it.segundos } })
+        } ?: aGolpesCon(yo)
         val aGolpes = if (p.segundos.isFinite() && p.segundos > 0) vida / p.segundos else 0.0
         var dps = aGolpes
         var con: String? = null
         var magia = false
-        // En una pelea larga el SP del principio se acaba: la habilidad se sostiene con lo que regenera (y lo que traía, repartido en los
-        // 30 min); el resto del tiempo, a golpes.
-        val regenSp = EstrategiaDeHabilidades.regenSp(spMax, yo.atributos.int) + spMax / limite
         habilidades?.filter { EstrategiaDeHabilidades.utilizable(yo, it, spMax) }?.forEach { h ->
             val c = EstrategiaDeHabilidades.peleaCon(yo, p, h, t)
             if (!c.segundos.isFinite() || c.segundos <= 0 || !c.sp.isFinite()) return@forEach

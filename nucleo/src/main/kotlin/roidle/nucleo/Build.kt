@@ -153,10 +153,11 @@ data class Build(
  * Lo que la wiki del juego dice de una de sus builds oficiales (v1.385; juego.json › buildsOficiales, de herramientas/equipo-de-builds.py, traducido):
  * para mostrarla en la guía. Los atributos, las habilidades en el orden en que las aprende la app y el equipo van en la [Build], como en las demás.
  * [id] y [nombre], los suyos en la wiki; [recomendada], la que el juego recomienda de su clase; [papel], para qué sirve; [atributos], el porqué de los
- * atributos.
+ * atributos. [cambiaEn] (v1.388): el nivel de clase en que deja su primera clase, si no es en cuanto el juego la deja (el 40).
  */
 data class GuiaOficial(val id: String, val nombre: String, val clase: String, val recomendada: Boolean, val dificultad: String, val costo: String,
-                       val papel: List<String>, val aFavor: List<String>, val enContra: List<String>, val atributos: String, val fases: List<FaseOficial>) {
+                       val papel: List<String>, val aFavor: List<String>, val enContra: List<String>, val atributos: String, val fases: List<FaseOficial>,
+                       val cambiaEn: Int? = null) {
     /** Un tramo de la build (Inicio, Medio, Final): qué se busca y qué habilidades se suben, con su porqué. */
     data class FaseOficial(val nombre: String, val desde: Int, val hasta: Int, val clase: String, val objetivo: String, val habilidades: List<PasoOficial>)
 

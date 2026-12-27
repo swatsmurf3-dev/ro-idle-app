@@ -146,6 +146,14 @@ object PlanDeClase {
     }
 
     /**
+     * El nivel de clase en que quien sigue [build] deja [clase]: el [minimo] que pide el juego (40 las segundas clases) o, si su guía dice que se quede en la
+     * primera hasta el 50 ([GuiaOficial.cambiaEn], v1.388), ese. El Maestro de Taekwon necesita los 49 puntos de Taekwon para tener las cuatro patadas con sus
+     * posturas: cambiando en el 40 se quedaba sin la que suelta la Contrapatada.
+     */
+    private fun nivelDelCambio(build: Build, clase: String, minimo: Int): Int =
+        maxOf(minimo, build.guiaOficial?.cambiaEn?.takeIf { build.camino.size > 2 && igual(build.camino[1], clase) } ?: 0)
+
+    /**
      * Si el siguiente cambio de clase de [build] pide gastar todos los puntos de habilidad y ya tiene el nivel de clase para él
      * (las segundas clases, el Justiceiro, el Ninja): entonces se gastan los que sobran aunque la build no los pida.
      */
@@ -155,7 +163,7 @@ object PlanDeClase {
         // También el renacimiento (v1.185): el juego pide gastar todos los puntos de habilidad antes de renacer.
         val troca = clases.values.firstOrNull { igual(it.id, sig) }?.troca ?: return false
         // v1.284: también si el Marco del servidor lo pone entre lo que falta (aunque la enciclopedia diga que esa clase no lo pide).
-        return (troca.gastarPuntos || pidePuntos(marco?.troca)) && nivelClase >= troca.nivelClase
+        return (troca.gastarPuntos || pidePuntos(marco?.troca)) && nivelClase >= nivelDelCambio(build, clase, troca.nivelClase)
     }
 
     /**
@@ -199,7 +207,8 @@ object PlanDeClase {
         val datos = clases.values.firstOrNull { igual(it.id, sig) }
         val troca = datos?.troca ?: return PasoDeClase.Nada("No conozco el cambio a $sig.")
         // v1.185: el renacimiento (Aprendiz T) y las trascendidas se hacen solas, como los demás cambios (Angel: «automático está bien»).
-        if (nivelClase < troca.nivelClase) return PasoDeClase.Nada("Le faltan ${troca.nivelClase - nivelClase} niveles de clase para ${datos.nombreEs}.")
+        val alLlegar = nivelDelCambio(build, clase, troca.nivelClase)
+        if (nivelClase < alLlegar) return PasoDeClase.Nada("Le faltan ${alLlegar - nivelClase} niveles de clase para ${datos.nombreEs}.")
         if (troca.nivelBase != null && nivelBase in 1 until troca.nivelBase) return PasoDeClase.Nada("${datos.nombreEs} pide nivel base ${troca.nivelBase}.")
         if (!buildTuya) return PasoDeClase.FaltaBuild("Ya puede ser ${datos.nombreEs}: confirma su build en Ajustes › Guía de builds (el cambio de clase es definitivo y solo sigue la que elijas tú).")
         marco ?: return PasoDeClase.Esperar("Esperando el Marco de Classe del servidor.")

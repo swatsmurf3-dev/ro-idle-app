@@ -59,8 +59,12 @@ object PocionesDeSp {
     /**
      * La cuenta de SP de uno en su mapa. [pide]: el SP por hora que gastaría usando [habilidad] siempre que le conviene (0 = ni con SP de sobra le
      * conviene); [recupera]: el que recupera solo; [alcanza]: con cuántos monstruos la usa sin pociones (0 a 1); [compra]: null = ninguna se paga sola.
+     * [patadas] (v1.388): lo que gasta su SP son las patadas del Taekwon, que salen solas de sus golpes ([PatadasDeTaekwon]); [alcanza], cuántas le salen.
      */
-    data class Cuenta(val habilidad: String, val pide: Double, val recupera: Double, val alcanza: Double, val compra: Eleccion?)
+    data class Cuenta(val habilidad: String, val pide: Double, val recupera: Double, val alcanza: Double, val compra: Eleccion?, val patadas: Boolean = false) {
+        /** Para qué las compra, para el Registro. */
+        val para: String get() = if (patadas) "para que le salgan todas las patadas de sus golpes" else "para usar $habilidad con más monstruos"
+    }
 
     /** El SP por hora que recupera solo [l]: el de siempre y, mientras pelea, el de Aumentar Recuperación de SP, como en [EstrategiaDeHabilidades.elegir]. */
     private fun recupera(l: Luchador, spMax: Int, r: Rendimiento): Double {
@@ -77,20 +81,35 @@ object PocionesDeSp {
     fun cuenta(l: Luchador, habilidades: List<HabilidadOfensiva>, spMax: Int, id: Int?, precio: Int?, expPorZeny: Double?, nombre: (Int) -> String,
                medir: (Double) -> Rendimiento?): Cuenta? {
         val usables = habilidades.filter { EstrategiaDeHabilidades.utilizable(l, it, spMax) }
-        if (usables.isEmpty()) return null
+        val patadas = l.taekwon?.takeIf { usables.isEmpty() && it.patadas.isNotEmpty() }
+        if (usables.isEmpty() && patadas == null) return null
         val sin = medir(0.0)?.takeIf { it.abatesHora > 0 } ?: return null
         val recupera = recupera(l, spMax, sin)
+        if (patadas != null) {
+            val todas = medir(DE_SOBRA)?.patadas ?: return null
+            val aparte = patadas.protecciones * 3600
+            val pide = todas.spPorHora + aparte
+            // Con pociones su Bot también mantiene las Protecciones: de lo que dan, esa parte no llega a las patadas.
+            val llega = if (pide > recupera) ((todas.spPorHora - recupera) / (pide - recupera)).coerceIn(0.0, 1.0) else 1.0
+            return conSuCompra(Cuenta(if (patadas.patadas.size == 1) "su patada" else "sus patadas", pide, recupera, (sin.patadas?.alcanza ?: 0.0).coerceIn(0.0, 1.0), null, true),
+                sin, l, id, precio, expPorZeny, nombre) { sp -> medir(sp * llega) }
+        }
         val lleno = medir(DE_SOBRA)?.estrategia
         val h = lleno?.habilidad
         if (lleno == null || h == null || !lleno.usarHabilidades || lleno.spPorHora <= 0) return Cuenta((h ?: usables.first()).nombre, 0.0, recupera, 1.0, null)
         val pide = lleno.spPorHora
         val e0 = sin.estrategia
         val alcanza = (if (e0 != null && e0.usarHabilidades) e0.alcanzaSp else recupera / pide).coerceIn(0.0, 1.0)
-        val cuenta = Cuenta(h.nombre, pide, recupera, alcanza, null)
+        return conSuCompra(Cuenta(h.nombre, pide, recupera, alcanza, null), sin, l, id, precio, expPorZeny, nombre, medir)
+    }
+
+    /** [cuenta] con las pociones que se pagan solas, si las hay (`compra`); [sin]: lo que rinde sin ninguna. */
+    private fun conSuCompra(cuenta: Cuenta, sin: Rendimiento, l: Luchador, id: Int?, precio: Int?, expPorZeny: Double?, nombre: (Int) -> String,
+                            medir: (Double) -> Rendimiento?): Cuenta {
         val spCada = id?.let { Pociones.spQueDa(it, l) } ?: 0
         // Lo que falta para usarla con todos: más pociones que esas no cambian nada.
-        val tope = if (spCada > 0) ceil((pide - recupera).coerceAtLeast(0.0) / spCada).toInt() else 0
-        if (alcanza >= 1.0 || tope <= 0 || precio == null || precio <= 0) return cuenta
+        val tope = if (spCada > 0) ceil((cuenta.pide - cuenta.recupera).coerceAtLeast(0.0) / spCada).toInt() else 0
+        if (cuenta.alcanza >= 1.0 || tope <= 0 || precio == null || precio <= 0) return cuenta
         fun vale(r: Rendimiento, costo: Double) = BonoDeExp.valorDelMapa(r.zenyHora - costo, r.expHora, 0.0, 0.0, false, expPorZeny)
         val base = vale(sin, 0.0)
         // Lo que tiene que quedar de zeny por hora: donde ya se perdía zeny en pociones de HP, que no se pierda más.
@@ -155,6 +174,7 @@ object PocionesDeSp {
         partes += when {
             c.pide <= 0 -> "${c.habilidad} no le conviene aquí ni con SP de sobra"
             c.compra == null && c.alcanza >= 0.995 -> "con ${c.habilidad} gasta ≈ ${miles(c.pide)} de SP por hora y recupera ≈ ${miles(c.recupera)}: le alcanza sin pociones"
+            c.patadas -> "con ${c.habilidad} gasta ≈ ${miles(c.pide)} de SP por hora y recupera ≈ ${miles(c.recupera)}: sin pociones le salen el ${(c.alcanza * 100).toInt()} % de las que le tocan"
             else -> "usar siempre ${c.habilidad} gasta ≈ ${miles(c.pide)} de SP por hora y recupera ≈ ${miles(c.recupera)}: sin pociones la usa con el " +
                 "${(c.alcanza * 100).toInt()} % de los monstruos y a los demás les pega normal"
         }

@@ -87,8 +87,10 @@ class BuildsOficialesV385Test {
             }
             val suyas = b.habilidades.map { it.id }.toSet() - mision
             if (b.camino.size > 2 || b.camino.last() in setOf("Gunslinger", "Ninja")) assertEquals(0, subir(9, setOf(1)), b.nombre)
-            // En la primera clase, los 39 puntos (se cambia en el nivel de clase 40): ninguno queda para una habilidad que no sea de su build.
-            if (b.camino.size > 2) assertEquals(0, subir(39, suyas.filter { it in porSuClase }.toSet()), "${b.nombre}: le sobran puntos en ${b.camino[1]}")
+            // En la primera clase, los 39 puntos (se cambia en el nivel de clase 40; la del Maestro de Taekwon, en el 50: v1.388): ninguno queda para una
+            // habilidad que no sea de su build.
+            val enLaPrimera = (b.guiaOficial!!.cambiaEn ?: 40) - 1
+            if (b.camino.size > 2) assertEquals(0, subir(enLaPrimera, suyas.filter { it in porSuClase }.toSet()), "${b.nombre}: le sobran puntos en ${b.camino[1]}")
             // En la última, cada paso. Lo que la wiki da para quien cambia en el nivel de clase 50 queda para el final, por si sobran: unos 10 puntos.
             subir(ultima(b), suyas)
             val pasos = SeguirBuild.ordenDeAprendizaje(b)

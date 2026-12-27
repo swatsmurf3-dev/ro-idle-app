@@ -136,12 +136,12 @@ class MedidorDeCombate {
     /**
      * Lo guardado. Lo que pega (el golpe básico y las habilidades), si es de antes de la v1.355, no se usa: se midió sin contar los buffs del
      * Sacerdote ([Buffs.comoEsta]) o, antes de la v1.305, el golpe de un Monje contra el de la Golpe Trifecta Furiosa. Se vuelve a medir a los
-     * [AjusteMedido.MIN_IMPACTOS] golpes. El daño recibido se queda.
+     * [AjusteMedido.MIN_IMPACTOS] golpes. El daño recibido se queda. [desde]: desde qué versión vale lo que pega este personaje ([valeDesde]).
      */
-    fun desdeTexto(t: String?) {
+    fun desdeTexto(t: String?, desde: Int = V_CON_BUFFS) {
         val o = t?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
         val todo = o.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to o.optDouble(k, 1.0).coerceIn(AjusteMedido.MINIMO, AjusteMedido.MAXIMO) } }.toMap()
-        val vale = o.optInt("_v", 0) >= VERSION
+        val vale = o.optInt("_v", 0) >= desde
         factores = if (vale) todo else todo.filterKeys { it == AjusteMedido.RECIBIDO }
         texto = o.optString("_texto").let { x -> if (vale) x else x.split(" · ").filter { it.startsWith("Daño recibido ") }.joinToString(" · ") }
     }
@@ -149,8 +149,16 @@ class MedidorDeCombate {
     companion object {
         /**
          * La versión de lo guardado ([aTexto]): sube cuando cambia contra qué se compara lo que pega. La v1.305, el golpe normal de un Monje sin la
-         * Trifecta; la v1.355, el personaje con los buffs que tiene puestos.
+         * Trifecta; la v1.355, el personaje con los buffs que tiene puestos; la v1.388, el Taekwon y el Maestro de Taekwon con la Ira Estelar, Kihop y
+         * lo de Velocidad en cada patada.
          */
-        const val VERSION = 355
+        const val VERSION = 388
+        private const val V_CON_BUFFS = 355
+
+        /**
+         * Desde qué versión vale lo que se guardó de lo que pega uno de [clase]: los de las patadas, desde la v1.388 (sin la Ira Estelar, al golpe del
+         * Maestro de Taekwon le salía hasta ×2, que ahora se sumaría a ella); los demás, desde la v1.355.
+         */
+        fun valeDesde(clase: String): Int = if (PatadasDeTaekwon.esSuClase(clase)) VERSION else V_CON_BUFFS
     }
 }

@@ -56,6 +56,8 @@ data class PerfilDeCombate(
 ) {
     val clase: String? get() = claseId?.let { SeguirBuild.CLASES[it] }
     fun tiene(id: Int) = (habilidades[id] ?: 0) > 0
+    /** Las patadas del Taekwon que le salen solas de los golpes (v1.388, [PatadasDeTaekwon]): las que aprendió con su postura. Vacía en las demás clases. */
+    val patadas: List<PatadasDeTaekwon.Una> get() = PatadasDeTaekwon.leSalen(clase.orEmpty(), habilidades)
     /** Qué tanto aguanta: HP con el peso de la VIT (DEF de VIT y regeneración). */
     val aguante: Double get() = hpMax * (1 + (atributos?.vit ?: 1) / 100.0)
 }
@@ -132,7 +134,9 @@ object CatalogoDeApoyo {
      * El bot recorre la lista de apoyo en orden (1, 2, 3…) y usa lo primero que toque: lo de arriba manda. Primero
      * curar, luego revivir y quitar estados, y al final los buffs, de más a menos importante.
      */
-    private val ORDEN_BUFFS = listOf(34, 29, 74, 33, 73, 361, 66, 75, 67)
+    private val ORDEN_BUFFS = listOf(34, 29, 74, 33, 73, 361, 66, 75, 67) +
+        // Las del Maestro de Taekwon (v1.388): primero la que le da velocidad de ataque. En el orden del servidor iba última.
+        PatadasDeTaekwon.PROTECCIONES
     fun prioridad(tipo: String, id: Int): Int = when (tipo) {
         "cura" -> if (id == 28) 0 else 1
         "ressurreicao" -> 10
@@ -404,7 +408,8 @@ object HabilidadesPorMonstruo {
         mientrasTengaSp: Boolean = true,
     ): Plan? {
         val t = datos.combate ?: return null
-        val r = MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, corregir = false) ?: return null
+        // Con su SP (v1.388): sin ataques aquí, solo cuenta para las patadas del Taekwon, que salen mientras lo tenga.
+        val r = MotorDeCaza.rendimiento(mapa, yo, datos, catalogo, evitar, Pociones.de(emptyList(), datos), calibracion, spMax = spMax, corregir = false) ?: return null
         val cuantos = datos.mapas[mapa]?.spawn?.toMap() ?: return null
         val total = r.peleas.sumOf { (cuantos[it.monstruo.id] ?: 1).toDouble() }.coerceAtLeast(1.0)
         val abatesHora = r.abatesHora
@@ -496,6 +501,8 @@ object HabilidadesPorMonstruo {
         val nombre = { id: Int -> datos.monstruos[id]?.nombre ?: "#$id" }
         val razon = if (elegido.values.all { it == null })
             when {
+                // Las patadas del Taekwon no van en ninguna lista: salen solas de los golpes (v1.388).
+                yo.taekwon != null && yo.taekwon.patadas.isNotEmpty() && opciones.isEmpty() -> PatadasDeTaekwon.texto(yo.taekwon, r.patadas)
                 habilidades.isEmpty() -> "golpe normal: no hay ataques aprendidos que el motor pueda simular"
                 simulables.isEmpty() -> "golpe normal: las habilidades no son compatibles con el arma, SP máximo o MATQ"
                 usables.isEmpty() -> "golpe normal: el bot no puede usar sus ataques ahora (" + simulables.joinToString(", ") { "${it.nombre}: ${porQueNo(it, yo.armaTipo, perfil, apagadas)}" } + ")"
@@ -819,12 +826,13 @@ object ConfigDeRol {
 
     /**
      * Pociones de SP del bot de quien apoya: las de su mochila en la lista (antes quedaba vacía y no las tomaba aunque las
-     * llevara), al 30 % de SP como mínimo. Null si ya está así, no apoya o no lleva.
+     * llevara), al 30 % de SP como mínimo. Null si ya está así, no apoya o no lleva. [patadas]: desde qué % las toma quien suelta las patadas del
+     * Taekwon ([PatadasDeTaekwon.tomaPociones], v1.388): gastan SP aunque no tenga ningún ataque en la lista. 0 = no las suelta.
      */
-    fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>, spMax: Int = 0, precio: (Int) -> Int? = { null }): JSONObject? {
+    fun pocionesSp(c: JSONObject, rol: Rol, mochila: List<Int>, spMax: Int = 0, precio: (Int) -> Int? = { null }, patadas: Int = 0): JSONObject? {
         val (act, umbral) = EditarConfig.pocionesDe(c, "pocoesSp")
         // Quien no apoya: solo se ordena lo que ya tiene (las compra si sus habilidades de ataque no alcanzan con su SP).
-        if (!apoya(rol) && LecturaCombate.ataques(c, incluirPausados = true).isEmpty() && !c.optBoolean("curaComoAtaque")) {
+        if (!apoya(rol) && patadas <= 0 && LecturaCombate.ataques(c, incluirPausados = true).isEmpty() && !c.optBoolean("curaComoAtaque")) {
             if (act.size < 2) return null
             val orden = Pociones.ordenar(act, spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio)
             return if (orden == act) null else EditarConfig.pociones(c, "pocoesSp", orden, umbral)
@@ -833,7 +841,7 @@ object ConfigDeRol {
         val items = Pociones.ordenar((act + enMochila).distinct(), spMax, { (Pociones.SP[it] ?: 0).toDouble() }, precio = precio).take(6)
         if (items.isEmpty()) return null
         // Con «Guardar SP para los buffs», desde ese % (v1.380): por debajo no ataca con habilidades, y con menos no las tomaría nunca para seguir.
-        val u = maxOf(umbral, if (apoya(rol)) 40 else 30, EditarConfig.guardarSpDe(c))
+        val u = maxOf(umbral, if (apoya(rol)) 40 else 30, EditarConfig.guardarSpDe(c), patadas)
         if (items == act && u == umbral) return null
         return EditarConfig.pociones(c, "pocoesSp", items, u)
     }
@@ -990,6 +998,13 @@ object ConfigDeRol {
             skills.put("geral", conCombos(skills.optJSONArray("geral") ?: JSONArray(), p, apagadas, topeGeneral.coerceIn(1, 5)))
             por.keys().forEach { k -> por.optJSONObject(k)?.let { o -> o.put("lista", conCombos(o.optJSONArray("lista") ?: JSONArray(), p, apagadas, 5)) } }
         }
+        // Las patadas del Taekwon y del Maestro de Taekwon (v1.388): salen solas de los golpes si el Bot les enciende sus posturas, y su menú avisa «En "Solo
+        // ataque básico" el Bot no usa habilidades». Sin ataques en la lista la app le ponía ese modo; en «Habilidades y ataque básico», con la lista
+        // vacía, pega igual y enciende lo suyo. Siguiendo una build, además, los interruptores que ella pide.
+        if (p.patadas.isNotEmpty()) {
+            c.put("modoDeAtaque", "skills-e-basico")
+            if (p.buildId != null) PatadasDeTaekwon.encender(c, p)
+        }
         // Online.js: Cara ou Coroa automático desde nivel 4, máximo 12/min; configuración nativa
         // separada de suporte.lista. No activar posturas que compitan por monedas durante Ataque Triple.
         if (p.tiene(500) && p.armaTipo in setOf("Revolver","Rifle","Gatling","Shotgun","Grenade")) {
@@ -1121,7 +1136,7 @@ object ConfigDeRol {
         } ?: emptyList()
         fun vetados(c: JSONObject) = EditarConfig.evitadosDe(c).sorted()
         fun parte(c: JSONObject): List<Pair<String, Any?>> = listOf("cazar" to c.optBoolean("cacar",false), "postura" to c.optJSONObject("postura")?.optString("tipo"), "pegar de cerca si no hay con qué" to c.optJSONObject("postura")?.optBoolean("fallbackMelee"), "ataques generales" to (c.optJSONObject("skills")?.optJSONArray("geral")?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optInt("skillId") } } ?: emptyList<Int?>()), "apoyos" to apoyo(c), "ataques por monstruo" to porMonstruo(c), "modo de ataque" to c.optString("modoDeAtaque"), "curar como ataque" to c.optBoolean("curaComoAtaque"), "preferir la que más daña" to c.optBoolean("preferirMaisDano"), "monstruos evitados" to vetados(c), "recogida" to EditarConfig.recogerDe(c).first,
-            "guardar SP para los buffs" to EditarConfig.guardarSpDe(c), "en el grupo" to EditarConfig.modoNoGrupoDe(c),
+            "guardar SP para los buffs" to EditarConfig.guardarSpDe(c), "en el grupo" to EditarConfig.modoNoGrupoDe(c), "patadas del Taekwon" to PatadasDeTaekwon.enLaConfig(c),
             "pistolero" to c.optJSONObject("justiceiro")?.let { j -> listOf(j.optBoolean("caraOuCoroa",true), j.optInt("moedasMinimas",4),j.optBoolean("aumentarPrecisao"),j.optBoolean("panico"),j.optBoolean("resistenciaFinal"),j.optBoolean("ataqueGatling")) })
         return parte(c)
     }

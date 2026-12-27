@@ -1426,7 +1426,8 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
 13. **El cambio a la 2.ª clase** (`ESTUDIO_DEL_JUEGO.md`, 1.3). La app cambia en el nivel de clase 40 y deja 88 puntos de habilidad; las
     builds de dos clases piden de 94 a 98. ¿Que espere al 50 cuando la build pide más de 88? Recomiendo que sí: son unos 20 niveles de
     base más como 1.ª clase, a cambio de 10 niveles de habilidad durante el resto del juego, y el renacer no se atrasa. Le toca ya al
-    Arquero y a la Acólita.
+    Arquero y a la Acólita. v1.388: la oficial del Maestro de Taekwon ya espera al 50, porque su guía lo pide y en el 40 se quedaba sin una de
+    sus cuatro patadas. La oficial del Vinculador de Almas también lo pide (para tener Viento Suave) y todavía cambia en el 40.
 14. **Las Monedas de MVP** (`ESTUDIO_DEL_JUEGO.md`, 2.3). ✓ v1.334 (Angel, 24-dic: «La número 6 me interesa»): la app las muestra y
     compra 2 por cuenta con Campanas. ✓ v1.335 (Angel: «que usen las monedas y seleccionen el mvp»): las usa sola y elige al MVP. Queda
     por decidir: ¿pagar 1.000.000 de zeny por revivir adentro cuando falta poco? Hoy nunca.
@@ -1454,3 +1455,6 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
 21. **«Pánico de Pistolero», sola** (v1.385). Hoy se enciende a mano en el Bot del juego: gasta 2 monedas, da 30 de esquiva y quita 30 de precisión. Medido con el rifle AGI/DES al 85, contra cuatro monstruos que
     pegan, bebe entre 40 % y 98 % menos Pociones Blancas matando lo mismo; al 99 baja de 2,8 a 0,1 por minuto contra Pinguicula, pero contra Cecil Damon mata un 7 % menos y contra Hell Apocalypse un 26 %. ¿Que
     la app la encienda en los mapas donde le ahorra pociones y la apague donde falla más? Recomiendo que sí.
+22. **La Protección Lunar 1 del Maestro de Taekwon** (v1.388). Es el último punto de su guía oficial. Al nivel 1 dura 80 s y cuesta 70 de SP: pide 3.150 de SP por hora y él recupera unos 2.700, que son para
+    sus patadas. Sin pociones de SP casi no se renueva; con pociones se lleva entre un quinto y casi la mitad del SP que gasta, según el mapa. A cambio baja el daño que recibe entre 0 y 48 %, según el mapa. Hoy se
+    queda, como dice la guía. ¿Que la app la encienda solo donde le ahorra más en pociones de HP de lo que cuesta en SP? Recomiendo que sí, cuando se vea en vivo cuánto le dura el SP.

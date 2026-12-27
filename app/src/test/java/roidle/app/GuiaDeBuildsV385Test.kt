@@ -156,6 +156,16 @@ class GuiaDeBuildsV385Test {
         assertTrue(katar.equipo.all { e -> e.piezas.none { it.ranura == "Arma de la mano izquierda" } })
     }
 
+    /** v1.388: la del Maestro de Taekwon se queda en su primera clase hasta el nivel de clase 50, y la guía lo dice. A las demás, nada: cambian en cuanto pueden. */
+    @Test
+    fun elMaestroDeTaekwonEsperaAl50() {
+        val tramos = GuiaParaPantalla.ficha(d, "Star_Gladiator/chutes")!!.habilidades
+        assertEquals(listOf("De Taekwon (hasta el nivel de clase 50)", "De Maestro de Taekwon"), tramos.map { it.titulo })
+        assertEquals("las cuatro patadas con su postura, antes de cambiar", listOf("Velocidad", "Patada Torbellino", "Postura Torbellino", "Patada de Talón", "Postura de Patada de Talón",
+            "Patada Remolino", "Postura de Patada Remolino", "Contrapatada", "Postura de Contrapatada", "Kihop", "Descanso Tranquilo"), tramos.first().pasos.map { it.nombre })
+        for (b in d.oficiales) if (b.id != "Star_Gladiator/chutes") assertTrue(b.id, GuiaParaPantalla.ficha(d, b.id)!!.habilidades.none { "hasta el nivel de clase" in it.titulo })
+    }
+
     /** Quién tiene cada pieza: quien la lleva puesta, quien la guarda; si nadie, cómo se consigue. Solo cuenta quien puede seguir esa build. */
     @Test
     fun laFichaDiceQuienTieneCadaPieza() {

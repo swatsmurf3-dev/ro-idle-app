@@ -49,7 +49,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - Las builds oficiales del juego (v1.385, `buildsOficiales` en `juego.json`): enteras, como las da la wiki, y se siguen igual que las de la app. Las pone `herramientas/equipo-de-builds.py`, que corre
   dentro de `adaptar.py --aplicar` después de `wiki-oficial.py`. Si traen un texto nuevo, la herramienta lo dice: se traduce a mano en `herramientas/oficiales-es.json` y se corre otra vez. No se miden
   (Angel: «no ocupas medirlas, son las oficiales») y la app no las elige sola. En el código: `DatosDelJuego.builds` son las hechas para él (las únicas con tier), `.oficiales` las del juego, `.build(id)` cualquiera.
+  La del Maestro de Taekwon deja su primera clase en el nivel de clase 50 y no en el 40 (v1.388, `cambiaEn`; `CAMBIA_EN_EL_50` en la herramienta).
   La Guía de builds (`GuiaDeBuilds.kt`; lo que dice, `GuiaParaPantalla.kt`) las muestra por separado: si se agrega una build o una clase, mirar `GuiaDeBuildsV385Test` y `BuildsOficialesV385Test`.
+- Las patadas del Taekwon y del Maestro de Taekwon (v1.388, `PatadasDeTaekwon`) no van en la lista de ataques del Bot: con su postura salen solas de los puñetazos, si el Bot no está en «Solo ataque básico» y hay
+  SP. Si cambia el motor o el bloque `taekwon` de la config del Bot, mirar `MaestroDeTaekwonV388Test`: sus números salen de correr `wiki/motor.js` con el Maestro de Taekwon 99/50 de `wiki/montagens.json`.
 - Los tiers de las builds (`nucleo/src/main/resources/roidle/nucleo/tiers-de-builds.json`, v1.298: Sola, En pareja y En grupo, los
   de la Guía de builds; v1.300: con sus variantes y las mejores combinaciones) salen de cazar con cada build en la mitad de los mapas de
   su nivel donde mejor le va: si cambian los datos o cómo caza la app, `TiersDeBuildsV298Test` falla y se rehacen con

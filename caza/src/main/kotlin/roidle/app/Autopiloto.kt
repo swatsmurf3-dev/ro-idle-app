@@ -597,7 +597,8 @@ object Autopiloto {
         roidle.nucleo.ConfigDeRol.reservarSp(c0, baseA, acomp.parametro("SP")?.toInt(), acomp.spMax(), reanudar = false)
         // Sus pociones: las de su mochila, y el tanque al 50 %.
         val conPoc = roidle.nucleo.ConfigDeRol.pociones(c0, a.rol, true, acomp.mochila.map { it.itemId }, la.hpMax, la.atributos.vit, precioPocion, la.curaPocionPct)
-            .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion) ?: x }
+            .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c0, a.rol, acomp.mochila.map { it.itemId }, acomp.spMax(), precioPocion,
+                roidle.nucleo.PatadasDeTaekwon.tomaPociones(c0, pa, acomp.spMax())) ?: x }
         // Su recogida queda como está en su bot (v1.372): la lleva [Caza.recogidaAcompanante], que la enciende o, en una salida con la bolsa
         // común donde recogen solo otros, la apaga. Hasta la v1.371 aquí se encendía siempre: cada guardado de su config deshacía lo apagado,
         // y a la tercera vez seguida la app dejaba de insistir y quedaba encendida (Angel, 26-dic: a MordeSlime, 3 apagadas y 3 encendidas).
@@ -1283,7 +1284,8 @@ object Autopiloto {
                 }
                 // Pociones de su papel: el tanque bebe al 50 % aunque haya quien lo cure, con todas las que lleva.
                 val conPoc = roidle.nucleo.ConfigDeRol.pociones(c2, rolP, enGrupo, Registro.mochila.map { it.itemId }, yo.hpMax, yo.atributos.vit, precioPocion, yo.curaPocionPct)
-                    .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion) ?: x }
+                    .let { x -> roidle.nucleo.ConfigDeRol.pocionesSp(x ?: c2, rolP, Registro.mochila.map { it.itemId }, Registro.spMax(), precioPocion,
+                        roidle.nucleo.PatadasDeTaekwon.tomaPociones(c2, pPrin, Registro.spMax())) ?: x }
                 if (conPoc != null) c2 = conPoc
                 // Solo si de verdad cambia algo (también las pociones): la poción del riesgo y el orden del papel podían dejarla igual a la
                 // que ya tiene, y se volvía a guardar la misma config en cada cálculo.
@@ -1643,16 +1645,16 @@ object Autopiloto {
     private fun medirHabilidades(d: roidle.nucleo.DatosDelJuego, conPrincipal: Boolean = true) {
         fun nombre(id: Int) = Registro.skills.firstOrNull { it.id == id }?.nombre ?: d.habilidadesWiki[id]?.nombre ?: "#$id"
         // Lo medido en conexiones anteriores, una vez por personaje (y por objeto: al reconectar un acompañante es otro).
-        fun cargar(n: String, m: roidle.nucleo.MedidorDeCombate) {
+        fun cargar(n: String, m: roidle.nucleo.MedidorDeCombate, clase: Int?) {
             if (n.isBlank() || !medidoresCargados.add(n.lowercase() + "@" + System.identityHashCode(m))) return
-            if (m.factores.isEmpty()) m.desdeTexto(alCargarMedidor?.invoke(n))
+            if (m.factores.isEmpty()) m.desdeTexto(alCargarMedidor?.invoke(n), roidle.nucleo.MedidorDeCombate.valeDesde(roidle.nucleo.AjustesDelJuego.clase(clase)))
         }
         // Otra principal: lo medido de la anterior no le sirve.
         if (conPrincipal) {
             if (!Registro.nombrePersonaje.equals(Registro.medidorDe, true)) { Registro.medidor = roidle.nucleo.MedidorDeCombate(); Registro.medidorDe = Registro.nombrePersonaje }
-            cargar(Registro.nombrePersonaje, Registro.medidor)
+            cargar(Registro.nombrePersonaje, Registro.medidor, Registro.clase)
         }
-        Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor) }
+        Acompanantes.cazando().forEach { cargar(it.nombre, it.medidor, it.claseId) }
         if (conPrincipal) Registro.luchadorComoEsta()?.let { yo ->
             val evitar = Registro.config?.let { roidle.nucleo.EditarConfig.evitadosDe(it).toSet() } ?: emptySet()
             if (Registro.medidor.actualizar(yo, Registro.habilidades().orEmpty(), Registro.combateObservado, Registro.mapaActual, d, evitar, ::nombre))
