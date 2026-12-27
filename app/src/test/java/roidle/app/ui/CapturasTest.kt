@@ -205,6 +205,24 @@ class CapturasTest {
     }
     @Test fun unirmeConUnCodigo() = capturar("11p-unirme-con-un-codigo", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.uniendome = true }
     @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun inicioEnDosTelefonos() = capturar("00p-inicio-en-dos-telefonos", enDosTelefonos(lleva = false))
+    // v1.386: en el que lleva el grupo, también los del otro teléfono: Inicio, su ficha, sus interruptores y las opciones de los dos; en el otro, las opciones apagadas.
+    private fun losCuatro(cortado: Boolean = false) = enDosTelefonos().apply {
+        vista = Demo.conLosDeAlla(vista, cortado).copy(opcionesDeLosDos = OpcionesDeLosDos(false, "Valen en los dos teléfonos: también para Vesper y Lumen."))
+    }
+    private val vesper = "ta1"
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun inicioDeLosCuatro() = capturar("00q-inicio-de-los-cuatro", losCuatro())
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun inicioDeLosCuatroMisiones() = capturar("00r-inicio-de-los-cuatro-misiones", losCuatro()) { it.lente = Lente.MISIONES }
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun inicioDeLosCuatroDano() = capturar("00s-inicio-de-los-cuatro-dano", losCuatro()) { it.lente = Lente.DANO }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun delOtroTelefono() = capturar("01h-personaje-del-otro-telefono", losCuatro()) { it.pestana = Pestana.PERSONAJE; it.elegido = vesper }
+    @Test @Config(qualifiers = "w396dp-h900dp-xhdpi") fun delOtroTelefonoSinWifi() =
+        capturar("01i-personaje-del-otro-telefono-sin-wifi", losCuatro(cortado = true)) { it.pestana = Pestana.PERSONAJE; it.elegido = vesper }
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun haceSoloDelOtroTelefono() =
+        capturar("12d-hace-solo-del-otro-telefono", losCuatro()) { it.pestana = Pestana.PERSONAJE; it.elegido = vesper; it.seccion = Seccion.SOLO }
+    @Test @Config(qualifiers = "w396dp-h4200dp-xhdpi") fun ajustesDeLosDos() = capturar("11q-ajustes-de-los-dos-telefonos", losCuatro()) { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h4200dp-xhdpi") fun ajustesQuePoneElOtro() = capturar("11r-ajustes-que-pone-el-otro", enDosTelefonos(lleva = false).apply {
+        vista = vista.copy(opcionesDeLosDos = OpcionesDeLosDos(true,
+            "Mandan las del teléfono que lleva el grupo: cámbialas ahí y valen en los dos. Las de este vuelven cuando dejen de ir juntos."))
+    }) { it.pestana = Pestana.AJUSTES }
     @Test fun personajeDeOtroGrupo() = capturar("01g-personaje-de-otro-grupo", dosGrupos()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
     @Test fun personajeSextoDeSeis() = capturar("01f-personaje-sexto-de-seis", seis()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a4" }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =

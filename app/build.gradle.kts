@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 val corrida = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
@@ -85,6 +86,8 @@ dependencies {
     implementation("androidx.security:security-crypto:1.0.0")
     // «Ver en vivo» (v1.348): correr un guion antes que la página del juego y hablar con ella por mensajes.
     implementation("androidx.webkit:webkit:1.11.0")
+    // La ficha de un personaje, de un teléfono al otro (v1.386: un grupo en dos teléfonos se maneja desde el que lo lleva).
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)

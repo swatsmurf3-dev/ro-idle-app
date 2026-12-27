@@ -2,12 +2,14 @@ package roidle.app
 
 import org.json.JSONObject
 import roidle.caza.BuildConfigLite
+import roidle.caza.MandoDeLaApp
 import roidle.caza.Plataforma
 import roidle.nucleo.CodigoDelGrupo
 import roidle.nucleo.Compartido
 import roidle.nucleo.CuentaCompartida
 import roidle.nucleo.DecisionCompartida
 import roidle.nucleo.EnlaceDeTelefonos
+import roidle.nucleo.MandoDelGrupo
 import roidle.nucleo.RedLocal
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -18,11 +20,16 @@ import java.util.concurrent.ConcurrentLinkedQueue
  *
  * Es de la caza ([Caza]): todo corre en su hilo, un [tic] por segundo; lo que llega por el wifi espera a ese tic. Si el enlace se corta, sigue con lo último
  * que supo hasta [AGUANTA_MS]; después, por turnos ([roidle.nucleo.EntreTelefonos]) hasta que se encuentren otra vez.
+ *
+ * Por el mismo enlace, desde el que lleva el grupo se manejan las cuentas de los dos (v1.386, [MandoDelGrupo]): eso no espera al tic, porque es alguien tocando la
+ * pantalla. Las fichas y los toques son de la app ([MandoDeLaApp]).
  */
 class Sincronia(
     private val red: () -> RedLocal? = { Plataforma.redLocal },
     private val puertos: List<Int>? = null,
     private val prisa: Int = 1,
+    private val app: () -> MandoDeLaApp? = { Plataforma.mando },
+    private val aLaVista: () -> Boolean = { MandoEntreTelefonos.aLaVista },
     private val version: () -> String = { BuildConfigLite.version },
 ) {
     enum class Estado {
@@ -71,19 +78,34 @@ class Sincronia(
     val alla: List<CuentaCompartida> get() = compartido.alla
     val suDecision: DecisionCompartida? get() = compartido.suDecision
 
-    private var enlace: EnlaceDeTelefonos? = null
+    @Volatile private var enlace: EnlaceDeTelefonos? = null
+    @Volatile private var mando: MandoDelGrupo? = null
     private var con: Pair<CodigoDelGrupo.Leido, Boolean>? = null
     private var llegaron = ConcurrentLinkedQueue<JSONObject>()
     private val compartido = Compartido()
     private var buscaDesde = 0L
     private var juntosEn = 0L
     private var contadoEn = 0L
+    private var fichasEn = 0L
+    private var loMiraban = false
+    /** La hora del último [tic]: con ella se cuenta lo que espera respuesta. */
+    @Volatile private var ultimoTic = 0L
+
+    /** Qué tiene este del otro teléfono, si lleva el grupo. */
+    var tieneDeAlla = MandoEntreTelefonos.Alla.NADA
+        private set
+    /** Las opciones generales del que lleva el grupo, si este lo sigue y van juntos (o se cortó hace poco); null: valen las de aquí. */
+    var ajustesDelOtro: JSONObject? = null
+        private set
 
     /**
      * Lo de este segundo, con el [codigo] del grupo (null: no va en dos teléfonos) y si este lo [lleva]. [cuentas]: cómo están las de aquí (se le piden cada
-     * [CONTAR_MS]); [decision]: lo que decidió este, si lo lleva. Devuelve si cambió quién va delante allá (o si van juntos).
+     * [CONTAR_MS]); [ajustes]: las opciones generales de este ([AjustesDelGrupo]) y [decision], lo que decidió, si lo lleva. Devuelve si cambió quién va delante allá
+     * (o si van juntos).
      */
-    fun tic(codigo: CodigoDelGrupo.Leido?, lleva: Boolean, ahora: Long, cuentas: () -> List<CuentaCompartida>, decision: () -> DecisionCompartida?): Boolean {
+    fun tic(codigo: CodigoDelGrupo.Leido?, lleva: Boolean, ahora: Long, cuentas: () -> List<CuentaCompartida>, ajustes: () -> JSONObject? = { null },
+            decision: () -> DecisionCompartida?): Boolean {
+        ultimoTic = ahora
         val antes = quien
         val wifi = red()
         if (codigo == null || wifi == null) { olvidar(); return antes != null }
@@ -92,9 +114,11 @@ class Sincronia(
             olvidar()
             con = codigo to lleva; buscaDesde = ahora
             val cola = ConcurrentLinkedQueue<JSONObject>()
-            llegaron = cola
-            enlace = (if (puertos == null) EnlaceDeTelefonos(codigo, lleva, { compartido.saludo(version()) }, wifi, prisa = prisa) { cola += it }
-                else EnlaceDeTelefonos(codigo, lleva, { compartido.saludo(version()) }, wifi, puertos, prisa = prisa) { cola += it }).empezar()
+            val m = MandoDelGrupo(lleva)
+            llegaron = cola; mando = m
+            val saludo = { compartido.saludo(version()).put("m", MandoDelGrupo.ENTIENDE) }
+            enlace = (if (puertos == null) EnlaceDeTelefonos(codigo, lleva, saludo, wifi, prisa = prisa) { if (!alLlegar(m, it)) cola += it }
+                else EnlaceDeTelefonos(codigo, lleva, saludo, wifi, puertos, prisa = prisa) { if (!alLlegar(m, it)) cola += it }).empezar()
         }
         val e = enlace ?: return antes != null
         while (true) compartido.recibir(llegaron.poll() ?: break)
@@ -120,14 +144,77 @@ class Sincronia(
             else -> Estado.BUSCA
         }
         if (estado != vista.estado || compartido.suVersion != vista.suVersion) vista = Vista(estado, if (estado != vista.estado) ahora else vista.desde, compartido.suVersion)
+        mando?.let { manejar(it, enlazado, ahora, ajustes) }
         return quien != antes
     }
 
     /** Lo que no salió se le cuenta entero la próxima vez. */
     private fun mandar(e: EnlaceDeTelefonos, l: List<JSONObject>) { for (o in l) if (!e.mandar(o)) { compartido.repetir(); return } }
 
+    // ── Manejar los dos desde el que lleva el grupo ([MandoDelGrupo]) ──
+
+    /**
+     * Lo de cada segundo: el que lleva el grupo dice sus opciones y si la app está a la vista; el otro, mientras lo esté, cuenta cómo están los suyos. Cortado hace
+     * poco, siguen como estaban.
+     */
+    private fun manejar(m: MandoDelGrupo, enlazado: Boolean, ahora: Long, ajustes: () -> JSONObject?) {
+        if (enlazado && m.lleva) mandar(m, listOfNotNull(if (m.seEntienden) ajustes()?.let { m.ajustes(it) } else null, m.mira(aLaVista(), ahora)))
+        val miran = enlazado && !m.lleva && m.loMiran(ahora)
+        if (miran && ahora - fichasEn !in 0 until FICHAS_MS) { fichasEn = ahora; contarFichas(m) }
+        if (loMiraban && !miran) { fichasEn = 0L; app()?.yaNoMiran() }
+        loMiraban = miran
+        for (falta in m.sinRespuesta(ahora, cortado = !enlazado))
+            falta(MandoDelGrupo.Respuesta(false, if (enlazado) "El otro teléfono no contestó: prueba otra vez." else "Se cortó el wifi con el otro teléfono: no sé si lo hizo."))
+        val siguen = enlazado || quien != null
+        tieneDeAlla = when {
+            !m.lleva || !siguen -> MandoEntreTelefonos.Alla.NADA
+            !m.seEntienden -> if (compartido.suContrato == null) MandoEntreTelefonos.Alla.NADA else MandoEntreTelefonos.Alla.APP_DE_ANTES
+            enlazado -> MandoEntreTelefonos.Alla.LISTO
+            else -> MandoEntreTelefonos.Alla.CORTADO
+        }
+        ajustesDelOtro = if (siguen && m.seEntienden) m.ajustes else null
+    }
+
+    private fun mandar(m: MandoDelGrupo, l: List<JSONObject>) { for (o in l) if (mando !== m || enlace?.mandar(o) != true) { m.repetir(); return } }
+
+    /** Las fichas de los de aquí que cambiaron, al otro teléfono; [despues] va detrás de ellas. */
+    private fun contarFichas(m: MandoDelGrupo, despues: List<JSONObject> = emptyList()) {
+        val a = app() ?: return mandar(m, despues)
+        a.fichas { l -> mandar(m, m.cambios(l) + despues) }
+    }
+
+    /** Algo llegó por el wifi (en su hilo). Si es de manejar un teléfono desde el otro, se hace ya; si no (false), espera al [tic]. */
+    private fun alLlegar(m: MandoDelGrupo, o: JSONObject): Boolean {
+        when (val l = m.recibir(o) ?: return false) {
+            is MandoDelGrupo.Llego.Cambio -> if (m.lleva) app()?.llegaron(m.fichas)
+            // Con la respuesta va cómo quedó su ficha: quien lo tocó ve el cambio y el aviso a la vez.
+            is MandoDelGrupo.Llego.Pide -> (app() ?: return true).hacer(l.pedido) { r -> contarFichas(m, listOf(MandoDelGrupo.respuesta(l.pedido, r))) }
+            is MandoDelGrupo.Llego.Contesta -> l.a(l.respuesta)
+            is MandoDelGrupo.Llego.Nada -> Unit
+        }
+        return true
+    }
+
+    /**
+     * Desde la pantalla del que lleva el grupo (en cualquier hilo): algo que se toca en la ficha de [quien], del otro teléfono. False si ahora no se le puede pedir;
+     * si no, [alContestar] se llama con lo que diga (o con que no contestó).
+     */
+    fun pedir(quien: String, que: String, datos: JSONObject, alContestar: (MandoDelGrupo.Respuesta) -> Unit): Boolean {
+        val m = mando ?: return false
+        val e = enlace ?: return false
+        if (!m.lleva || !m.seEntienden || e.estado != EnlaceDeTelefonos.Estado.ENLAZADO) return false
+        val o = m.pedir(quien, que, datos, ultimoTic, alContestar)
+        return e.mandar(o).also { if (!it) m.noSalio(o) }
+    }
+
     /** Deja el enlace y lo que contó el otro teléfono. */
     fun olvidar() {
+        mando?.let { m ->
+            mando = null
+            m.sinRespuesta(0L, cortado = true).forEach { it(MandoDelGrupo.Respuesta(false, "El otro teléfono ya no está con este.")) }
+            if (m.lleva) app()?.llegaron(emptyList()) else if (loMiraban) app()?.yaNoMiran()
+        }
+        tieneDeAlla = MandoEntreTelefonos.Alla.NADA; ajustesDelOtro = null; loMiraban = false; fichasEn = 0L
         enlace?.close(); enlace = null; con = null; llegaron = ConcurrentLinkedQueue(); compartido.olvidar()
         quien = null; buscaDesde = 0L; juntosEn = 0L; contadoEn = 0L
         if (vista.estado != Estado.APAGADA) vista = Vista(Estado.APAGADA, 0L)
@@ -136,6 +223,8 @@ class Sincronia(
     companion object {
         /** Cada cuánto se miran las cuentas de aquí, para contarle al otro lo que cambió. */
         const val CONTAR_MS = 3_000L
+        /** Cada cuánto se cuentan las fichas de los de aquí mientras las miran en el otro teléfono. */
+        const val FICHAS_MS = 2_000L
         /** Cuánto se sigue con lo último que se supo del otro teléfono si se corta el enlace. */
         const val AGUANTA_MS = 150_000L
         /** Buscando esto sin verlo, se avisa. */

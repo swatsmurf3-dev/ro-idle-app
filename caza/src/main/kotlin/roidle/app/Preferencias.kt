@@ -160,6 +160,12 @@ object Preferencias {
     }.also { porSuCuentaCache = it }
     fun guardarPorSuCuenta(c: Almacenes, si: Boolean) { p(c).edit().putBoolean("por_su_cuenta", si).apply(); porSuCuentaCache = si }
     /**
+     * Las opciones generales de este teléfono mientras valen las del que lleva el grupo de los dos (v1.386, [AjustesDelGrupo]): vuelven cuando el grupo deja de
+     * ir en dos teléfonos. Null: las de aquí son las suyas.
+     */
+    fun ajustesPropios(c: Almacenes): String? = p(c).getString("ajustes_propios", null)
+    fun guardarAjustesPropios(c: Almacenes, t: String?) { p(c).edit().apply { if (t == null) remove("ajustes_propios") else putString("ajustes_propios", t) }.apply() }
+    /**
      * Lo medido dice que el juego no salta el turno de la Bolsa común de quien tiene la recogida apagada (v1.372, [roidle.nucleo.RecogidaDirigida.Vigia]):
      * las piezas se cuentan entre todos. La recogida se apaga igual. (Lo que guardó la v1.371, «recogida_no_dirige», ya no se lee: con eso
      * todos volvían a recoger.)

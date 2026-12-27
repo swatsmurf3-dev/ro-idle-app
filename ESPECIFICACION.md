@@ -16311,13 +16311,15 @@ El juego deja una sola conexión por cuenta: cada una va en un solo teléfono. P
 
 Los dos teléfonos se hablan directo, sin ningún servidor en medio. Antes de decirse nada, cada uno prueba que tiene el código sin mandarlo, y todo lo demás va cifrado con claves de esa conexión. Nunca
 viajan usuarios ni contraseñas de las cuentas. La contraseña del grupo no sale en el Registro ni en los informes. Con una de 6 números, alguien del mismo wifi que grabara un aviso podría llegar a
-adivinarla probando: con ella entraría al grupo del juego y vería lo que caza, nada más. Se puede poner una de hasta 16 letras y números.
+adivinarla probando: con ella entraría al grupo del juego y vería lo que caza, nada más. Se puede poner una de hasta 16 letras y números. (Desde la v1.386 el que lleva el grupo también maneja al otro
+teléfono: quien tuviera el código podría hacerlo. Está en su sección, «Los dos teléfonos se manejan desde el que lleva el grupo».)
 
 ### Límites
 
 - Dos teléfonos y un grupo así a la vez en cada uno, siempre el de la primera cuenta. Los demás grupos van enteros en un teléfono.
 - La Torre sin Fin no se hace con el grupo repartido, ni las salidas arriesgadas a mini jefes.
-- «Cómo caza el grupo», «EXP en partes iguales» y «Bolsa común» son las del teléfono que lo lleva. Lo que se enciende y se apaga en cada teléfono vale para sus cuentas.
+- «Cómo caza el grupo», «EXP en partes iguales» y «Bolsa común» son las del teléfono que lo lleva. Lo que se enciende y se apaga en cada teléfono vale para sus cuentas (desde la v1.386, sincronizados
+  valen en los dos las del que lo lleva).
 - El que más ahorra es el que se une: el que lleva el grupo hace las cuentas de todos, pero ya no tiene abiertas las conexiones del otro.
 
 ### Pruebas
@@ -16409,3 +16411,56 @@ pareja; el Asesino de katar, SS en pareja; el Pícaro de farmeo, S sola. «Monje
 
 `RifleV385Test` (núcleo, 9): las dos builds sin nada de otra arma, los puntos que sobran, el lanzamiento fijo y la defensa que no resta, contra los números del motor. `BuildRifleTest`, `BuildPropiaTest`,
 `BuildsCalculadasTest` y los tiers, con los datos nuevos.
+
+## Los dos teléfonos se manejan desde el que lleva el grupo (v1.386, 27-dic-2026)
+
+Angel (27-dic): «Funciona muy bien!, Pero no hay forma que desde el teléfono del líder pueda configurar incluso lo de sus personajes?, es decir verlos también aquí ya sea otro apartado y poder activar o
+desactivar sus opciones etc?»; «que al conectarlo así, las opciones del otro teléfono de misiones etc se desabiliten y pueda modificar o usar las configuraciónes mías, al igual que la de cada personaje
+pueda modificarla en el principal»; «quiero todo el panel de farmear cartas, álbum etc, solo el de la torre se que no se podrá».
+
+Hasta la v1.385 cada interruptor valía para las cuentas de su teléfono: para que las cuatro farmearan equipo había que encenderlo en los dos.
+
+### En el teléfono que lleva el grupo
+
+- **Salen los cuatro personajes**: en la barra de arriba, en Inicio (las cinco lentes, «Necesita tu atención» y los totales, que ahora suman el daño y la EXP de todos), en la tarjeta del grupo, en «Bot del
+  juego» de Ajustes, en la Guía de builds y en «Builds que van juntas». Los del otro llevan la marca de un teléfono.
+- **Cada uno con su ficha entera**, como la arma su app: su equipo, su mochila, sus misiones, su pase, su combate. Lo que se toca en ella lo hace el otro teléfono, como si se tocara en él: cada interruptor
+  de «Hace solo», «Solo apoyo», su build, su piloto de misiones, entregar, refinar y hasta dónde refina, comprar y poner, la munición, su bot del juego, y pausar y reanudar. Se ve el cambio al tocarlo; lo
+  que contesta sale en el aviso de abajo y, si no pudo, vuelve a como estaba.
+- **Las opciones generales valen en los dos**: el modo del autopiloto, «Cómo caza el grupo», cada interruptor de «Lo que hace solo» con lo que se elige debajo, los límites de las compras y qué guardar al
+  vender. Arriba lo dice: «Para los dos teléfonos». Debajo de cada interruptor sale lo último que hizo cualquiera de los cuatro.
+- La Torre sin Fin sigue sin hacerse con el grupo en dos teléfonos, y debajo de su interruptor lo dice.
+
+### En el otro teléfono
+
+- Sus opciones generales quedan apagadas, con «Se cambian en el otro teléfono». Tocarlas no cambia nada y dice dónde se cambian.
+- Sus personajes se siguen configurando también desde él, cada uno en su ficha.
+- Al sincronizarse la primera vez guarda aparte las opciones que tenía. Vuelven cuando el grupo deja de ir en dos teléfonos o pasa a llevarlo él. Si solo se corta el wifi, sigue cazando con las del que lo
+  lleva; pasados dos minutos y medio se pueden cambiar aquí, y entonces se queda con las que tenga en ese momento (ya no vuelven las de antes) hasta que se encuentren otra vez.
+- Cada cambio que llega queda en su Registro: «[Lumen] Desde el teléfono que lleva el grupo: …».
+
+### Lo que se queda en cada teléfono
+
+Los usuarios y las contraseñas, conectar y desconectar, los cupones, jugar a mano, «Ver en vivo», los Mapas, Actividad y las compras con dinero de verdad (que la app no hace). En «Me pregunta», lo que
+propone para las cuentas del otro se confirma en el otro.
+
+### Cómo funciona
+
+- Va por el mismo enlace cifrado de la v1.385, en mensajes que una app de antes deja pasar (`MandoDelGrupo`): no hace falta subir `CuentaCompartida.CONTRATO`. Si el otro teléfono tiene la v1.385, todo sigue
+  como antes y la tarjeta del grupo pide actualizarlo.
+- La ficha viaja por partes y solo las que cambiaron, cada dos segundos y nada más que mientras la app está a la vista en el que lleva el grupo: con la pantalla apagada no se manda ninguna.
+- El otro teléfono comprueba cada pedido con lo que él ve: que el personaje sea del grupo de los dos, que la build sea de su clase, que la misión siga ahí y que la pieza sea la misma y con el mismo refino.
+- Solo se ven y se manejan las cuentas del grupo de los dos. Las que juegan solas o en otro grupo del otro teléfono no salen.
+
+### Quien tiene el código
+
+Nunca viajan usuarios, contraseñas ni el código. Pero el código ahora también deja manejar al teléfono que se une: alguien del mismo wifi que lo tuviera podría cambiar sus opciones, gastar su zeny y refinar
+su equipo. No podría ver ni cambiar sus cuentas, ni gastar dinero de verdad. El código no se comparte, y con una contraseña más larga que los 6 números es muy difícil de adivinar.
+
+### Pruebas
+
+- `MandoDelGrupoV386Test` (9, núcleo): qué se manda y qué no, lo que tarda, lo que se corta y una app de antes.
+- `AjustesDelGrupoV386Test` (4) y `MandoEnLaCazaV386Test` (7), en la caza: las opciones pasan enteras y vuelven, y dos cazas enlazadas de verdad se piden cosas.
+- `FichasEntreTelefonosV386Test` (9) y `ManejarLosDosV386Test` (9), en la app: la ficha llega igual, cada interruptor de «Hace solo» y de Ajustes, cada cosa que se puede tocar y las que no, el panel
+  apagado en el otro, y las dos apps por la red del equipo, de un toque al cambio.
+- No se probó con dos teléfonos de verdad.

@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val a = v.botApp
+    // En un grupo en dos teléfonos (v1.386), las del que lo lleva valen en los dos: en el otro no se cambian.
+    val activas = v.opcionesDeLosDos?.lasPoneElOtro != true
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TituloDePestana("Ajustes")
         RotuloDeSeccion("Cuentas y grupos")
@@ -40,11 +42,12 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
 
         Espacio()
         RotuloDeSeccion("Autopiloto")
-        TarjetaAutopiloto(a, v.personajes.size, control, nav)
+        v.opcionesDeLosDos?.let { AvisoDeLosDos(it) }
+        TarjetaAutopiloto(a, v.todos.size, control, nav, activas)
 
         Espacio()
-        RotuloDeLoQueHaceSolo(a, control, nav)
-        ListaDeLoQueHaceSolo(a, control, nav)
+        RotuloDeLoQueHaceSolo(a, control, nav, activas)
+        ListaDeLoQueHaceSolo(a, control, nav, activas)
         Nota("Debajo de cada uno, lo último que hizo o por qué está esperando. Los cursos del Eden y el cambio de clase siempre van solos " +
             "(el cambio de clase, con la build que elijas tú).")
 

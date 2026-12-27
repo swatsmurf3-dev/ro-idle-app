@@ -17,6 +17,8 @@ class AppRoIdle : Application() {
         plataformaAndroid()
         // El wifi por donde se encuentran los dos teléfonos de un grupo (v1.385).
         Plataforma.redLocal = RedDelWifi(this)
+        // Y lo que se ve y se toca de los del otro teléfono desde el que lleva el grupo (v1.386).
+        Plataforma.mando = MandoEnLaApp(this)
     }
 }
 

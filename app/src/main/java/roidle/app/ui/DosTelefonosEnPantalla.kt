@@ -63,14 +63,30 @@ internal fun NotaDeDosTelefonos(n: NotaDelGrupo, juntos: Boolean, lineas: Int = 
     }
 }
 
-/** Las cuentas del grupo que juegan en el otro teléfono, debajo de las de este. */
+/** Las cuentas del grupo que juegan en el otro teléfono, debajo de las de este. Las que tienen aquí su ficha ([fichas], v1.386) la abren, para ver cómo van y cambiar lo suyo. */
 @Composable
-internal fun LasDelOtroTelefono(d: DosTelefonosVista) {
-    if (d.alla.isEmpty()) return
+internal fun LasDelOtroTelefono(d: DosTelefonosVista, fichas: List<VistaPersonaje>, nav: EstadoNav) {
+    if (d.alla.isEmpty() && fichas.isEmpty()) return
+    val c = ro
     Separador()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Texto("En el otro teléfono", letra(12.5f, 600, ro.tinta2), lineas = 1)
-        RenglonesDeCuentas(d.alla)
+    Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Texto("En el otro teléfono", letra(12.5f, 600, c.tinta2), Modifier.padding(horizontal = 14.dp), lineas = 1)
+        fichas.forEach { p ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.verPersonaje(p.clave) }.padding(horizontal = 14.dp, vertical = 6.dp)
+                .semantics { contentDescription = "Ver la ficha de ${p.nombre}, en el otro teléfono" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(34.dp).background(c.acento.al(0.14f), redondo(9f)), contentAlignment = Alignment.Center) { Icono(p.icono, c.acento, 17f) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Texto(p.nombre, letra(15f, 600, c.tinta), lineas = 1)
+                    Texto(listOfNotNull(p.claseNombre.ifBlank { null }, p.nivelBase?.let { "Nv $it" }, "solo apoyo".takeIf { p.soloApoyo == true }).joinToString(" · "),
+                        letra(12.5f, 500, c.tinta3), lineas = 1)
+                }
+                Icono("chevron-right", c.tinta3, 16f)
+            }
+        }
+        // De las demás solo se sabe quiénes son: entraron al grupo, pero su app todavía no cuenta cómo están.
+        val solas = d.alla.filter { x -> fichas.none { it.nombre.trim().equals(x.nombre.trim(), ignoreCase = true) } }
+        if (solas.isNotEmpty()) RenglonesDeCuentas(solas, Modifier.padding(horizontal = 14.dp))
     }
 }
 
@@ -128,10 +144,12 @@ internal fun SeccionDosTelefonos(otro: OtroTelefono, nombre: String, contrasena:
             }
         }
         val juntos = "En el mismo wifi, los dos pilotos van sincronizados; si no, se turnan para las misiones, el pase, el equipo y las cartas."
+        val mando = "Sincronizados, valen en los dos tus opciones de este teléfono, y aquí ves y configuras a los personajes del otro."
         Texto(when (otro) {
             OtroTelefono.NO -> "Para repartir tus cuentas: unas juegan aquí y otras en otro teléfono, todas en el mismo grupo. Cada teléfono trabaja menos."
-            OtroTelefono.LLEVA -> "En el otro teléfono, en Cuentas y grupos, toca «Unirme con un código», pon este y marca las que jueguen ahí. $juntos"
-            OtroTelefono.SE_UNE -> "El grupo lo lleva el otro teléfono: aquí se llama y tiene las reglas de allá. $juntos"
+            OtroTelefono.LLEVA -> "En el otro teléfono, en Cuentas y grupos, toca «Unirme con un código», pon este y marca las que jueguen ahí. $juntos $mando"
+            OtroTelefono.SE_UNE -> "El grupo lo lleva el otro teléfono: aquí se llama y tiene las reglas de allá. $juntos Sincronizados, las opciones de «Lo que hace solo» se cambian allá, " +
+                "y desde allá también se configuran los personajes de este."
         }, letra(12f, 500, c.tinta3, alto = 1.4f))
     }
 }
@@ -182,6 +200,8 @@ internal fun HojaParaUnirse(t: TusGruposVista, control: ControlUi, nav: EstadoNa
                 leido == null -> Texto("Le falta algo: es el nombre del grupo, un # y su contraseña, como «Los Pibes#482913».", letra(12f, 500, c.ambar, alto = 1.4f))
                 else -> Texto("Es el grupo «${leido.nombre}».", letra(12f, 600, c.verde, alto = 1.4f))
             }
+            Texto("Con los dos en el mismo wifi, el teléfono que lleva el grupo pone las opciones de los dos y desde ahí se configuran también los personajes de este. " +
+                "Tus cuentas y contraseñas no salen de aquí.", letra(12f, 500, c.tinta3, alto = 1.4f))
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

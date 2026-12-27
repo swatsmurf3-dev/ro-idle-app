@@ -897,6 +897,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
      * del grupo del juego si están con otra de tus cuentas.
      */
     private fun aplicarGrupo() {
+        AjustesDelGrupo.revisar(this)
         val g = Preferencias.grupo(this)
         val r = Preferencias.reparto(this)
         // Primero los nombres que dio el juego (mandan sobre lo escrito en las ranuras: mayúsculas, espacios de más; v1.210).
@@ -1007,7 +1008,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun olvidarElOtroTelefono() {
         val esperaba = ConOtroTelefono.enDos && !Registro.eligeElMapa
         FarmeoDeEquipo.alSeguir = null; conAlgoSuyo = false; vivasDeAlla.clear()
-        sincronia.olvidar(); contadas.clear(); dichoDelEnlace.clear()
+        sincronia.olvidar(); MandoEntreTelefonos.olvidar(); contadas.clear(); dichoDelEnlace.clear()
         if (!ConOtroTelefono.enDos) return
         ConOtroTelefono.olvidar()
         if (esperaba && sesion != null) revisarAutopiloto()
@@ -1108,7 +1109,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private fun sincronizar(s: Sesion, ahora: Long) {
         val cfg = s.configDeGrupo
         val codigo = roidle.nucleo.CodigoDelGrupo.Leido(cfg.nombre, cfg.contrasena).takeIf { cfg.compartido }
-        val cambio = sincronia.tic(codigo, lleva = !cfg.loLlevaElOtro, ahora, { lasDeAqui(s, ahora) }) { if (ConOtroTelefono.sigue) null else decisionDeAhora() }
+        val cambio = sincronia.tic(codigo, lleva = !cfg.loLlevaElOtro, ahora, { lasDeAqui(s, ahora) }, { AjustesDelGrupo.leer(this) }) {
+            if (ConOtroTelefono.sigue) null else decisionDeAhora() }
+        // Con los dos juntos, las opciones generales de los dos son las del que lleva el grupo (v1.386), y desde ese se ven y se cambian los personajes del otro.
+        val otras = sincronia.ajustesDelOtro?.let { AjustesDelGrupo.usar(this, it) } == true
+        if (MandoEntreTelefonos.ver(sincronia.tieneDeAlla, sincronia.ajustesDelOtro != null) || otras) Registro.avisarPantalla()
         val v = sincronia.vista
         if (v.estado != ConOtroTelefono.enlace.estado) {
             val deSiempre = v.estado == Sincronia.Estado.APAGADA || v.estado == Sincronia.Estado.BUSCA || v.estado == Sincronia.Estado.SE_PRESENTAN
@@ -9622,6 +9627,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         /** Desde la pantalla: encender o apagar el piloto del pase de batalla. */
         fun aplicarPaseYa(): Boolean = enServicio { i -> i.aplicarPase(i.principalEnLaApp()) }
+
+        /**
+         * Desde la pantalla del teléfono que lleva el grupo (v1.386): algo que se toca en la ficha de [quien], un personaje del otro teléfono ([Sincronia.pedir]). False si
+         * ahora no se le puede pedir. [alContestar] se llama desde otro hilo.
+         */
+        fun pedirAlOtroTelefono(quien: String, que: String, datos: org.json.JSONObject, alContestar: (roidle.nucleo.MandoDelGrupo.Respuesta) -> Unit): Boolean =
+            instancia?.sincronia?.pedir(quien, que, datos, alContestar) ?: false
 
         /** Desde la pantalla (v1.375): cambió cómo caza el grupo, en grupo o «Farmear por mi cuenta». */
         fun aplicarComoCazanYa(): Boolean = enServicio { i -> i.aplicarComoCazan(i.principalEnLaApp()) }

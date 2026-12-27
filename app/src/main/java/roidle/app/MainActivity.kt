@@ -93,11 +93,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Actualizador.pantallasVisibles++
+        // Llevando un grupo en dos teléfonos (v1.386), mientras esto se ve el otro cuenta cómo están los suyos.
+        MandoEntreTelefonos.aLaVista = true
     }
 
     override fun onStop() {
         super.onStop()
         Actualizador.pantallasVisibles--
+        MandoEntreTelefonos.aLaVista = false
         // Sin el bot conectado no hay nada que interrumpir: si la versión nueva ya está bajada, se instala al salir. Al girar el teléfono
         // o al abrir el motor no es salir (v1.211: antes se instalaba y la app se cerraba en tus manos).
         if (!isChangingConfigurations) Actualizador.alSalir(this)
@@ -141,11 +144,11 @@ class MainActivity : ComponentActivity() {
     /** Lo que cambia lo que muestra cada panel: si cambió, se repinta solo (como mucho cada 3 s y nunca mientras lo tocas o escribes). */
     internal fun firmaPanel(a: roidle.app.ui.Avanzado): String = when (a) {
         roidle.app.ui.Avanzado.GRUPO -> grupoFirma()
-        roidle.app.ui.Avanzado.AUTOPILOTO -> "${Autopiloto.calculadoEn}|${Autopiloto.calculando}|${Autopiloto.acciones.size}|${Autopiloto.estadoMapa}|" +
+        roidle.app.ui.Avanzado.AUTOPILOTO -> "${AjustesDelGrupo.porQueNo}|${Autopiloto.calculadoEn}|${Autopiloto.calculando}|${Autopiloto.acciones.size}|${Autopiloto.estadoMapa}|" +
             "${Autopiloto.estadoProgresion}|${Autopiloto.estadoForja}|${Autopiloto.ultimoError}|${Autopiloto.mapaFijado}|" + paseFirma()
         roidle.app.ui.Avanzado.MISIONES -> "${System.identityHashCode(Registro.misiones)}|${Registro.pilotoTexto}|${Registro.piloto.cola}|${Registro.piloto.pausado}|" +
             "${System.identityHashCode(Registro.historia)}|${System.identityHashCode(Registro.escena)}|${Registro.paso}"
-        roidle.app.ui.Avanzado.VENTA -> "${Registro.tiendaEnCurso}|${Registro.mandadoTexto}|${Registro.mochila.size}|${Registro.paso}"
+        roidle.app.ui.Avanzado.VENTA -> "${AjustesDelGrupo.porQueNo}|${Registro.tiendaEnCurso}|${Registro.mandadoTexto}|${Registro.mochila.size}|${Registro.paso}"
         roidle.app.ui.Avanzado.PERFILES, roidle.app.ui.Avanzado.BUILDS -> ""
         roidle.app.ui.Avanzado.PROGRESION, roidle.app.ui.Avanzado.DIAGNOSTICO -> (System.currentTimeMillis() / 3000).toString()
     }
@@ -474,13 +477,18 @@ class MainActivity : ComponentActivity() {
         val pm = k.panel(gap = 10)
         k.poner(pm, k.rotulo("LÍMITES"))
         k.poner(pm, k.texto("Mapa, pociones y habilidades: ${Autopiloto.modo.texto}. El modo y cada interruptor se cambian en Ajustes › Lo que hace solo.", Hud.TENUE, 12.5f))
+        // En un grupo en dos teléfonos (v1.386) valen los del que lo lleva: en el otro se ven, y se cambian allá.
+        val fijos = AjustesDelGrupo.porQueNo
+        fijos?.let { k.poner(pm, k.texto(it, Hud.AMBAR, 12.5f)) }
+        fun numero(valor: Int, poner: (Int) -> Unit) = if (fijos != null) k.texto(valor.toString(), Hud.TENUE, 15f)
+            else k.numeroEntrada(valor) { v -> if (AjustesDelGrupo.alTocarlas(almacenes) == null) { poner(v); Preferencias.guardarAutopiloto(this) } }
         val lim = k.fila(10)
         val cr = k.columna(2); k.poner(cr, k.rotulo("RESERVA DE ZENY (MILES)"))
-        k.poner(cr, k.numeroEntrada((Autopiloto.reserva / 1000).toInt()) { v -> Autopiloto.reserva = v.coerceAtLeast(0) * 1000L; Preferencias.guardarAutopiloto(this) })
+        k.poner(cr, numero((Autopiloto.reserva / 1000).toInt()) { v -> Autopiloto.reserva = v.coerceAtLeast(0) * 1000L })
         val ct = k.columna(2); k.poner(ct, k.rotulo("SE PAGA EN MÁX. (HORAS)"))
-        k.poner(ct, k.numeroEntrada(Autopiloto.topeHoras.toInt()) { v -> Autopiloto.topeHoras = v.coerceIn(1, 200).toDouble(); Preferencias.guardarAutopiloto(this) })
+        k.poner(ct, numero(Autopiloto.topeHoras.toInt()) { v -> Autopiloto.topeHoras = v.coerceIn(1, 200).toDouble() })
         val cm = k.columna(2); k.poner(cm, k.rotulo("MEJORA MÍN. (%)"))
-        k.poner(cm, k.numeroEntrada(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2, 30); Preferencias.guardarAutopiloto(this) })
+        k.poner(cm, numero(Autopiloto.mejoraEquipoPct) { v -> Autopiloto.mejoraEquipoPct = v.coerceIn(2, 30) })
         k.poner(lim, cr, 0, peso = 1f); k.poner(lim, ct, 0, peso = 1f); k.poner(lim, cm, 0, peso = 1f)
         k.poner(pm, lim)
         // v1.356 (Angel: «no sé cómo configurar ese cálculo y puse eso»): para qué son y con qué quedarse, a la vista.
@@ -1050,7 +1058,12 @@ class MainActivity : ComponentActivity() {
         val tp = k.panel(gap = 6)
         k.poner(tp, k.rotulo("QUÉ GUARDAR (TOCA PARA CAMBIAR)", Hud.TENUE, 10f))
         val rv = Registro.reglasDeVenta
-        fun cambiar(n: Registro.ReglasDeVenta) { Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); repintar() }
+        // En un grupo en dos teléfonos (v1.386) valen las del que lo lleva.
+        AjustesDelGrupo.porQueNo?.let { k.poner(tp, k.texto(it, Hud.AMBAR, 12.5f)) }
+        fun cambiar(n: Registro.ReglasDeVenta) {
+            AjustesDelGrupo.alTocarlas(almacenes)?.let { aviso(it); return }
+            Registro.reglasDeVenta = n; Preferencias.guardarReglasDeVenta(this, n); repintar()
+        }
         k.poner(tp, k.envolver(listOf(
             Triple("Cartas", rv.guardarCartas) { cambiar(rv.copy(guardarCartas = !rv.guardarCartas)) },
             Triple("Raros (<1 %)", rv.guardarRaros) { cambiar(rv.copy(guardarRaros = !rv.guardarRaros)) },
