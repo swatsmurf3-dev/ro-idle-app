@@ -16441,8 +16441,8 @@ Hasta la v1.385 cada interruptor valía para las cuentas de su teléfono: para q
 
 ### Lo que se queda en cada teléfono
 
-Los usuarios y las contraseñas, conectar y desconectar, los cupones, jugar a mano, «Ver en vivo», los Mapas, Actividad y las compras con dinero de verdad (que la app no hace). En «Me pregunta», lo que
-propone para las cuentas del otro se confirma en el otro.
+Los usuarios y las contraseñas, conectar y desconectar, los cupones, jugar a mano, «Ver en vivo», los Mapas, el registro de Actividad (los hallazgos, desde la v1.387, son de los cuatro en el que lleva el
+grupo) y las compras con dinero de verdad (que la app no hace). En «Me pregunta», lo que propone para las cuentas del otro se confirma en el otro.
 
 ### Cómo funciona
 
@@ -16463,4 +16463,48 @@ su equipo. No podría ver ni cambiar sus cuentas, ni gastar dinero de verdad. El
 - `AjustesDelGrupoV386Test` (4) y `MandoEnLaCazaV386Test` (7), en la caza: las opciones pasan enteras y vuelven, y dos cazas enlazadas de verdad se piden cosas.
 - `FichasEntreTelefonosV386Test` (9) y `ManejarLosDosV386Test` (9), en la app: la ficha llega igual, cada interruptor de «Hace solo» y de Ajustes, cada cosa que se puede tocar y las que no, el panel
   apagado en el otro, y las dos apps por la red del equipo, de un toque al cambio.
+- No se probó con dos teléfonos de verdad.
+
+## Los hallazgos, al día y ordenados (v1.387, 27-dic-2026)
+
+Angel (27-dic): «Me estoy dando cuenta que en los hallazgos después de un tiempo deja de refrescarse o actualizarse»; «trata de hacerlo organizado si no solo se llenará y no se mirara bien».
+
+### Por qué se quedaba quieta
+
+- **La lista llena.** Guardaba 400 filas y, al pasarse, sacaba primero la más vieja que no fuera útil. Las útiles no se iban nunca antes que las demás: cuando las 400 eran útiles, cada pieza para la tienda era
+  la única que se podía sacar y se borraba apenas anotada. En un mapa donde nada les sirve, la lista no cambiaba más. Y antes de llegar a eso, cuantas más útiles había, menos quedaba de lo demás.
+- **Los números de arriba.** La pantalla recibía solo las 200 filas más nuevas: desde ahí «Todos · 200» y el «y 197 más» de Inicio no se movían, y las útiles de antes, aunque guardadas, no se veían.
+- **El grupo en dos teléfonos.** Cada app mostraba solo lo que recogían sus dos cuentas; con la «Bolsa común» lo que cae le puede tocar a cualquiera de las cuatro.
+- **Las horas sin nada.** Hay mapas donde no cae nada para la lista en horas, y nada decía que seguían recogiendo.
+
+### Cómo queda
+
+- **Lo último siempre está**: guarda 1.000 filas y las 500 más nuevas no se tocan, sean lo que sean. De las de antes se va primero la más vieja que no es útil. La lista que ya estaba llena vuelve a moverse
+  sola al actualizar.
+- **Los números cuentan todo lo guardado**, no solo lo que se ve.
+- **«Última hora: 412 objetos recogidos, 2 para esta lista.»**, arriba de la lista (de todos o del que elijas): si no cae nada que valga la pena, se ve que siguen recogiendo.
+- **Con el grupo en dos teléfonos, el que lo lleva muestra lo de los cuatro**, en la lista y en Inicio, con la hora del reloj de ese teléfono y «Lo lleva puesto» también en los del otro. Llega mientras la app está
+  a la vista y solo cuando cayó algo. Si se corta el wifi, lo que ya había llegado se queda. El otro teléfono sigue mostrando lo de los suyos, y cada uno avisa de los suyos. Hace falta la v1.387 en los dos.
+- **En el informe** («Copiar informe»): cuántos hay guardados, hace cuánto cayó el último y qué recogió cada uno en la última hora; y si algo no se pudo anotar, cuántas veces y por qué.
+
+### Ordenados
+
+- **Una tarjeta por día.** El último, abierto; los de antes, en un renglón con lo que les sirvió («Carta Pupa, Mandoble [2] ×2 y 3 más»). Si en uno de antes hay algo útil que no viste, también sale abierto.
+- **En cada día, primero lo que les sirve**: los 6 más nuevos, con «Ver N más». Debajo, cerrados en un renglón cada uno, «Lo guardan» y «A la tienda», con cuántos y cuáles.
+- **Lo repetido va en una fila**: «Broquel ×3» de Arkan, con «Ver las 3 veces» para ver cada uno con su hora y sus runas. Lo de la tienda, una fila por pieza con quiénes la recogieron.
+- Por qué le sirve y sus runas van en el mismo renglón: cada fila es más corta.
+- En Inicio, lo mismo: tres filas distintas y no tres veces la misma pieza.
+- Lo que abres sigue abierto aunque caiga algo más.
+
+### Código
+
+- Núcleo: `Hallazgos.recortar`, `TOPE`, `ULTIMOS`, `ultimos`, `leer` y `Recogidos` (lo de la última hora); `MandoDelGrupo`, el mensaje «hallazgos» (una app de antes lo deja pasar: ni `CuentaCompartida.CONTRATO` ni
+  `MandoDelGrupo.ENTIENDE` cambian).
+- Caza: `Registro.hallazgosDeAlla`, `recogidos` y `textoDeHallazgos`; `Sincronia`, que los manda y los recibe.
+- App: `ControladorUi.hallazgos` junta los de los dos teléfonos; en `Hallazgos.kt`, `hallazgosPorDia`, `DiaDeHallazgos`, `juntarHallazgos` y `FilaDeHallazgos`; `VistaPersonaje.ultimaHora`.
+
+### Pruebas
+
+- `HallazgosV387Test` en el núcleo (8), la caza (3) y la app (6): la lista llena de útiles sigue moviéndose (también la guardada por la app de antes), lo último entero y en su orden, los de los cuatro por su hora,
+  cuatro días de caza en un par de pantallas, lo repetido junto, lo que no viste a la vista, y la línea del informe. Tres de las del núcleo fallaban antes del arreglo.
 - No se probó con dos teléfonos de verdad.

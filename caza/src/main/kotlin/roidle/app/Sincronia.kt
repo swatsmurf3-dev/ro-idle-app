@@ -9,6 +9,7 @@ import roidle.nucleo.Compartido
 import roidle.nucleo.CuentaCompartida
 import roidle.nucleo.DecisionCompartida
 import roidle.nucleo.EnlaceDeTelefonos
+import roidle.nucleo.Hallazgos
 import roidle.nucleo.MandoDelGrupo
 import roidle.nucleo.RedLocal
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -22,7 +23,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * que supo hasta [AGUANTA_MS]; después, por turnos ([roidle.nucleo.EntreTelefonos]) hasta que se encuentren otra vez.
  *
  * Por el mismo enlace, desde el que lleva el grupo se manejan las cuentas de los dos (v1.386, [MandoDelGrupo]): eso no espera al tic, porque es alguien tocando la
- * pantalla. Las fichas y los toques son de la app ([MandoDeLaApp]).
+ * pantalla. Las fichas y los toques son de la app ([MandoDeLaApp]). Mientras se miran, van también los hallazgos de los del otro (v1.387).
  */
 class Sincronia(
     private val red: () -> RedLocal? = { Plataforma.redLocal },
@@ -30,6 +31,9 @@ class Sincronia(
     private val prisa: Int = 1,
     private val app: () -> MandoDeLaApp? = { Plataforma.mando },
     private val aLaVista: () -> Boolean = { MandoEntreTelefonos.aLaVista },
+    /** Lo que recogen los de aquí que vale la pena, y lo que se hace con lo del otro teléfono cuando llega. */
+    private val hallazgos: () -> Hallazgos = { Registro.hallazgos },
+    private val deAlla: (List<Hallazgos.Hallazgo>) -> Unit = { Registro.hallazgosDeAlla = it; Registro.avisarPantalla() },
     private val version: () -> String = { BuildConfigLite.version },
 ) {
     enum class Estado {
@@ -160,6 +164,7 @@ class Sincronia(
     private fun manejar(m: MandoDelGrupo, enlazado: Boolean, ahora: Long, ajustes: () -> JSONObject?) {
         if (enlazado && m.lleva) mandar(m, listOfNotNull(if (m.seEntienden) ajustes()?.let { m.ajustes(it) } else null, m.mira(aLaVista(), ahora)))
         val miran = enlazado && !m.lleva && m.loMiran(ahora)
+        if (miran) m.contar(hallazgos())?.let { mandar(m, listOf(it)) }
         if (miran && ahora - fichasEn !in 0 until FICHAS_MS) { fichasEn = ahora; contarFichas(m) }
         if (loMiraban && !miran) { fichasEn = 0L; app()?.yaNoMiran() }
         loMiraban = miran
@@ -190,6 +195,7 @@ class Sincronia(
             // Con la respuesta va cómo quedó su ficha: quien lo tocó ve el cambio y el aviso a la vez.
             is MandoDelGrupo.Llego.Pide -> (app() ?: return true).hacer(l.pedido) { r -> contarFichas(m, listOf(MandoDelGrupo.respuesta(l.pedido, r))) }
             is MandoDelGrupo.Llego.Contesta -> l.a(l.respuesta)
+            is MandoDelGrupo.Llego.Recogieron -> if (mando === m) deAlla(m.hallazgos)
             is MandoDelGrupo.Llego.Nada -> Unit
         }
         return true
@@ -212,7 +218,7 @@ class Sincronia(
         mando?.let { m ->
             mando = null
             m.sinRespuesta(0L, cortado = true).forEach { it(MandoDelGrupo.Respuesta(false, "El otro teléfono ya no está con este.")) }
-            if (m.lleva) app()?.llegaron(emptyList()) else if (loMiraban) app()?.yaNoMiran()
+            if (m.lleva) { app()?.llegaron(emptyList()); deAlla(emptyList()) } else if (loMiraban) app()?.yaNoMiran()
         }
         tieneDeAlla = MandoEntreTelefonos.Alla.NADA; ajustesDelOtro = null; loMiraban = false; fichasEn = 0L
         enlace?.close(); enlace = null; con = null; llegaron = ConcurrentLinkedQueue(); compartido.olvidar()

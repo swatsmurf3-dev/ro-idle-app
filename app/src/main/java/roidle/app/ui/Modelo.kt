@@ -529,7 +529,12 @@ sealed interface CambioBot {
     val pausado: Boolean = false,
     /** Se cortó el wifi con su teléfono hace un momento (v1.386): esto es lo último que contó, y nada de lo que se toque le llega. */
     val sinNoticias: Boolean = false,
+    /** Lo que recogió en la última hora (v1.387); null si nada. */
+    val ultimaHora: RecogidoVista? = null,
 )
+
+/** Lo que recogió uno en un rato (v1.387): todos los [objetos] y, de esos, cuántos son [hallazgos]. */
+@Serializable @Immutable data class RecogidoVista(val objetos: Int, val hallazgos: Int)
 
 /**
  * Un interruptor de lo que hace solo, en la ficha de uno (v1.281, Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre
@@ -854,7 +859,10 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
      * autopiloto, que también está aquí.
      */
     val ahoras: Map<String, AhoraVista> = emptyMap(),
-    /** Los hallazgos (v1.369), del más nuevo al más viejo: el equipo, las cartas y lo raro o útil que recogió cada uno. */
+    /**
+     * Los hallazgos (v1.369), del más nuevo al más viejo: el equipo, las cartas y lo raro o útil que recogió cada uno. Con el grupo en dos teléfonos, en el que lo
+     * lleva también los de los del otro (v1.387).
+     */
     val hallazgos: List<HallazgoVista> = emptyList(),
     /** Los personajes del otro teléfono, si este lleva un grupo en dos (v1.386; Angel: «verlos también aquí … y poder activar o desactivar sus opciones»). */
     val deAlla: List<VistaPersonaje> = emptyList(),

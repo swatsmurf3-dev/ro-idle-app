@@ -12,6 +12,7 @@ import org.json.JSONObject
  * - «mira»: la app está a la vista en el que lo lleva. Mientras lo esté, el otro le cuenta cómo están sus personajes; si no, nada.
  * - «fichas» y «ficha»: cuáles son, y la ficha de cada uno como la muestra su app. Van por partes y solo las que cambiaron; aquí no se miran por dentro.
  * - «pedido» y «hecho»: algo que se toca en una de esas fichas, y lo que contestó el otro teléfono, que lo hace como si se tocara en él.
+ * - «hallazgos» (v1.387): lo último que recogieron los del otro que vale la pena ([Hallazgos]), también mientras la app esté a la vista en el que lo lleva.
  *
  * Nunca viaja un usuario, una contraseña ni el código del grupo. Lo del wifi entra por los hilos del enlace y lo demás por el de la caza o el de la pantalla:
  * por eso todo va con candado.
@@ -21,6 +22,7 @@ class MandoDelGrupo(
     val lleva: Boolean,
     /** Los números de los pedidos siguen desde aquí: lo que conteste el otro a uno de antes de cerrar la app no se toma por la respuesta de uno de ahora. */
     private var numero: Long = System.currentTimeMillis(),
+    private val hora: () -> Long = System::currentTimeMillis,
 ) {
     /** La ficha de un personaje del otro teléfono: cada parte, como la escribió su app. */
     class Ficha(val nombre: String, val partes: Map<String, String>)
@@ -39,6 +41,8 @@ class MandoDelGrupo(
         class Pide(val pedido: Pedido) : Llego
         /** El otro contestó: se le dice a quien lo pidió. */
         class Contesta(val respuesta: Respuesta, val a: (Respuesta) -> Unit) : Llego
+        /** Llegó lo que recogieron los del otro ([MandoDelGrupo.hallazgos]). */
+        object Recogieron : Llego
         /** Es de esto, pero no cambia nada. */
         object Nada : Llego
     }
@@ -49,7 +53,7 @@ class MandoDelGrupo(
     val seEntienden: Boolean get() = entiende > 0
 
     /** Con cada conexión el otro puede haberse reiniciado: se le dice todo otra vez. Lo que él contó se queda hasta que lo cuente de nuevo. */
-    private fun deNuevo() { ajustesDichos = null; miraba = null; contadas.clear(); quienes = null }
+    private fun deNuevo() { ajustesDichos = null; miraba = null; contadas.clear(); quienes = null; hallazgosDichos = null }
 
     /** Algo de lo dicho no salió: la próxima vez, entero. */
     @Synchronized fun repetir() = deNuevo()
@@ -64,6 +68,7 @@ class MandoDelGrupo(
         FICHA -> if (lleva && llegoFicha(o)) Llego.Cambio else Llego.Nada
         FICHAS -> if (lleva && llegoQuienes(o)) Llego.Cambio else Llego.Nada
         HECHO -> if (lleva) contestaron(o) else Llego.Nada
+        HALLAZGOS -> if (lleva && llegaronHallazgos(o)) Llego.Recogieron else Llego.Nada
         else -> null
     }
 
@@ -72,6 +77,11 @@ class MandoDelGrupo(
     /** Las fichas de los personajes del otro teléfono, en su orden. */
     @Volatile var fichas: List<Ficha> = emptyList()
         private set
+    /** Lo último que recogieron los del otro teléfono, del más nuevo al más viejo, con la hora del reloj de este. */
+    @Volatile var hallazgos: List<Hallazgos.Hallazgo> = emptyList()
+        private set
+    /** Cuánto adelanta el reloj de este al del otro teléfono, si se nota ([RELOJES_MS]). */
+    private var adelanta = 0L
     private var ajustesDichos: String? = null
     private var miraba: Boolean? = null
     private var miraEn = 0L
@@ -144,6 +154,16 @@ class MandoDelGrupo(
         return true
     }
 
+    private fun llegaronHallazgos(o: JSONObject): Boolean {
+        val filas = o.optJSONArray("h") ?: return false
+        // Dos relojes nunca van iguales: se corrige solo lo que se nota, y siempre con lo mismo, para que cada fila siga siendo la misma en la pantalla.
+        val ahora = hora()
+        val dif = ahora - o.optLong("r", ahora)
+        if (Math.abs(dif - adelanta) > RELOJES_MS) adelanta = if (Math.abs(dif) > RELOJES_MS) dif else 0L
+        hallazgos = Hallazgos.leer(filas).map { if (adelanta == 0L) it else it.copy(cuando = it.cuando + adelanta) }.reversed()
+        return true
+    }
+
     // ── En el otro ─────────────────────────────────────────────────────────────
 
     /** Las opciones generales del que lleva el grupo; null si no las mandó. */
@@ -154,6 +174,7 @@ class MandoDelGrupo(
     private var miranHasta = 0L
     private val contadas = HashMap<String, Map<String, String>>()
     private var quienes: List<String>? = null
+    private var hallazgosDichos: Int? = null
 
     /** La app está a la vista en el que lleva el grupo: hay que contarle cómo están las de aquí. Vence sola si se cierra sin avisar. */
     @Synchronized fun loMiran(ahora: Long): Boolean {
@@ -181,6 +202,14 @@ class MandoDelGrupo(
         return r
     }
 
+    /** Lo último que recogieron los de aquí ([h]), si hay algo que el otro no sepa. Va entero: son unos pocos KB y cambia cada varios minutos. */
+    @Synchronized fun contar(h: Hallazgos): JSONObject? {
+        val v = h.version
+        if (lleva || !seEntienden || v == hallazgosDichos) return null
+        hallazgosDichos = v
+        return JSONObject().put("t", HALLAZGOS).put("r", hora()).put("h", h.ultimos())
+    }
+
     private fun pedidoDe(o: JSONObject): Pedido? {
         val quien = o.optString("q").trim(); val que = o.optString("a")
         return if (quien.isEmpty() || que.isEmpty()) null else Pedido(o.optLong("n"), quien, que, o.optJSONObject("d") ?: JSONObject())
@@ -195,6 +224,8 @@ class MandoDelGrupo(
         /** Cuánto se espera la respuesta de un pedido; y la de uno que tarda (ir a la forja), desde que dijo que lo hacía. */
         const val ESPERA_MS = 8_000L
         const val ESPERA_LARGA_MS = 11 * 60_000L
+        /** Con menos diferencia que esta entre los relojes de los dos teléfonos, las horas quedan como vienen. */
+        const val RELOJES_MS = 10_000L
 
         private const val HOLA = "hola"
         private const val AJUSTES = "ajustes"
@@ -203,6 +234,7 @@ class MandoDelGrupo(
         private const val FICHAS = "fichas"
         private const val PEDIDO = "pedido"
         private const val HECHO = "hecho"
+        private const val HALLAZGOS = "hallazgos"
         private fun clave(nombre: String) = nombre.trim().lowercase()
 
         /** La respuesta a [p], para mandársela a quien la pidió. */

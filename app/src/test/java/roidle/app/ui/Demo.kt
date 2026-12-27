@@ -228,8 +228,8 @@ object Demo {
             piloto = PilotoVista(pausado = true, enCola = 1))
         // Tus grupos (v1.292): Arkan lleva «Los de Payon» con Bruma y Lumen; Vesper juega sola.
         return listOf(
-            arkan.copy(lugar = 0, grupo = 1, lider = true, papel = "Lidera Los de Payon · elige el mapa"),
-            bruma.copy(lugar = 1, grupo = 1, papel = "Los de Payon · sigue a Arkan"),
+            arkan.copy(lugar = 0, grupo = 1, lider = true, papel = "Lidera Los de Payon · elige el mapa", ultimaHora = RecogidoVista(228, 1)),
+            bruma.copy(lugar = 1, grupo = 1, papel = "Los de Payon · sigue a Arkan", ultimaHora = RecogidoVista(184, 1)),
             vesper.copy(lugar = 2, grupo = TusGruposVista.SOLA, papel = "Juega sola: su mapa, sus misiones", porSuCuenta = PorSuCuentaVista(independiente = true)),
             lumen.copy(lugar = 3, grupo = 1, papel = "Los de Payon · sigue a Arkan"),
         )

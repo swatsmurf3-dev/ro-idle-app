@@ -42,8 +42,7 @@ class Hallazgos(private val tope: Int = TOPE) {
 
     /**
      * Anota [h]. Lo mismo del mismo en la última media hora (30 de lo que pide una misión, dos cartas iguales) va en una sola fila, con la
-     * cantidad sumada y la hora de la última. Al pasar el tope se van primero los más viejos que no son [Hallazgo.destacado]: 16 piezas por
-     * hora que van a la tienda no se llevan la carta que le faltaba a su álbum. Devuelve si es una fila nueva (false: se juntó con otra).
+     * cantidad sumada y la hora de la última. Lo último que cayó se queda siempre ([recortar]). Devuelve si es una fila nueva (false: se juntó con otra).
      */
     @Synchronized fun anotar(h: Hallazgo): Boolean {
         if (h.quien.isBlank() || h.cantidad <= 0) return false
@@ -55,10 +54,16 @@ class Hallazgos(private val tope: Int = TOPE) {
         return antes == null
     }
 
+    /**
+     * Al pasar el tope, las últimas filas (la mitad del tope) no se tocan, sean lo que sean. De las de antes se va primero la más vieja que no es
+     * [Hallazgo.destacado]: 16 piezas por hora que van a la tienda no se llevan la carta que le faltaba a su álbum. Hasta la v1.386 las útiles no se iban nunca
+     * antes que las demás: al llenarse de útiles, lo que caía para la tienda se sacaba apenas anotado y la lista se quedaba quieta (Angel: «después de un tiempo deja
+     * de refrescarse»).
+     */
     private fun recortar() {
         while (lista.size > tope) {
-            val i = lista.indexOfFirst { !it.destacado }
-            if (i >= 0) lista.removeAt(i) else lista.removeFirst()
+            val deAntes = lista.size - tope / 2
+            lista.removeAt((0 until deAntes).firstOrNull { !lista[it].destacado } ?: 0)
         }
     }
 
@@ -87,31 +92,63 @@ class Hallazgos(private val tope: Int = TOPE) {
     /** Sin ninguno (y sin marca de vistos). */
     @Synchronized fun vaciar() { lista.clear(); visto = 0L; version++ }
 
-    @Synchronized fun aTexto(): String = JSONObject().put("visto", visto).put("h", JSONArray().apply {
-        lista.forEach { h ->
-            put(JSONArray().put(h.cuando).put(h.quien).put(h.mapa).put(h.itemId).put(h.cantidad).put(h.tipo.ordinal).put(h.destino.ordinal)
-                .put(h.motivo).put(if (h.raro) 1 else 0).put(h.chance).put(if (h.buscado) 1 else 0)
-                .put(JSONArray().apply { h.runas.forEach { r -> put(JSONArray().put(r.id).put(r.valor).put(r.rareza)) } }))
-        }
-    }).toString()
+    @Synchronized fun aTexto(): String = JSONObject().put("visto", visto).put("h", filas(lista)).toString()
+
+    /** Las últimas que cayeron ([ULTIMOS]), de la más vieja a la más nueva, para verlas en el otro teléfono de un grupo ([MandoDelGrupo.hallazgos], v1.387). */
+    @Synchronized fun ultimos(): JSONArray = filas(lista.takeLast(ULTIMOS))
 
     @Synchronized fun cargar(texto: String?) {
         if (texto.isNullOrBlank()) return
         val o = try { JSONObject(texto) } catch (e: Exception) { return }
         val a = o.optJSONArray("h") ?: return
-        lista.clear()
-        for (i in 0 until a.length()) {
-            val f = a.optJSONArray(i) ?: continue
-            val rs = f.optJSONArray(11) ?: JSONArray()
-            val tipo = Tipo.entries.getOrNull(f.optInt(5)) ?: continue
-            val destino = Destino.entries.getOrNull(f.optInt(6)) ?: continue
-            lista.addLast(Hallazgo(f.optLong(0), f.optString(1), f.optString(2), f.optInt(3), f.optInt(4), tipo, destino, f.optString(7),
-                f.optInt(8) == 1, f.optDouble(9, 0.0).takeIf { !it.isNaN() } ?: 0.0, f.optInt(10) == 1,
-                (0 until rs.length()).mapNotNull { j -> rs.optJSONArray(j)?.let { r -> Runa(r.optInt(0), r.optInt(1), r.optInt(2)) } }))
-        }
+        lista.clear(); lista.addAll(leer(a))
         recortar()
         visto = o.optLong("visto")
         version++
+    }
+
+    /** Para el informe: cuántos hay guardados, cuántos son útiles y hace cuánto cayó el último. */
+    @Synchronized fun enPalabras(ahora: Long): String = if (lista.isEmpty()) "ninguno guardado"
+        else "${lista.size} guardados (${lista.count { it.destacado }} útiles), el último hace ${(ahora - lista.last().cuando).coerceAtLeast(0) / 60_000} min"
+
+    /**
+     * Cuántos objetos recogió cada uno en la última hora y cuántos fueron hallazgos (v1.387): hay mapas donde no cae nada para la lista en horas, y así se sabe
+     * que está al día y que sí están recogiendo.
+     */
+    class Recogidos {
+        /** Lo de una hora: todos los [objetos] y, de esos, los [hallazgos]. */
+        data class Cuantos(val objetos: Int, val hallazgos: Int)
+
+        /** Por cada uno, lo de cada minuto, del más viejo al más nuevo. */
+        private val de = HashMap<String, ArrayDeque<Minuto>>()
+        private class Minuto(val cual: Long) { var objetos = 0; var hallazgos = 0 }
+
+        /** [quien] recogió [cuantos] objetos, de lo que sea. */
+        @Synchronized fun anotar(quien: String, cuantos: Int, ahora: Long) { minuto(quien, cuantos, ahora)?.apply { objetos += cuantos } }
+
+        /** De lo que recogió [quien] (ya contado con [anotar]), [cuantos] son un hallazgo. */
+        @Synchronized fun anotarHallazgo(quien: String, cuantos: Int, ahora: Long) { minuto(quien, cuantos, ahora)?.apply { hallazgos += cuantos } }
+
+        @Synchronized fun enLaHora(quien: String, ahora: Long): Cuantos = alDia(quien, ahora / MINUTO_MS).orEmpty().let { l -> Cuantos(l.sumOf { it.objetos }, l.sumOf { it.hallazgos }) }
+
+        @Synchronized fun vaciar() = de.clear()
+
+        private fun minuto(quien: String, cuantos: Int, ahora: Long): Minuto? {
+            if (quien.isBlank() || cuantos <= 0) return null
+            val m = ahora / MINUTO_MS
+            val l = alDia(quien, m) ?: ArrayDeque<Minuto>().also { de[clave(quien)] = it }
+            return l.lastOrNull()?.takeIf { it.cual == m } ?: Minuto(m).also { l.addLast(it) }
+        }
+
+        /** Los minutos de la última hora hasta [m]; fuera los de antes (y los que todavía no llegan, si el reloj del teléfono se atrasó). */
+        private fun alDia(quien: String, m: Long): ArrayDeque<Minuto>? = de[clave(quien)]?.apply {
+            while (isNotEmpty() && first().cual <= m - MINUTOS) removeFirst()
+            while (isNotEmpty() && last().cual > m) removeLast()
+        }
+
+        private fun clave(quien: String) = quien.trim().lowercase()
+
+        private companion object { const val MINUTO_MS = 60_000L; const val MINUTOS = 60 }
     }
 
     /**
@@ -141,6 +178,25 @@ class Hallazgos(private val tope: Int = TOPE) {
     }
 
     companion object {
+        private fun filas(hs: Iterable<Hallazgo>) = JSONArray().apply {
+            hs.forEach { h ->
+                put(JSONArray().put(h.cuando).put(h.quien).put(h.mapa).put(h.itemId).put(h.cantidad).put(h.tipo.ordinal).put(h.destino.ordinal)
+                    .put(h.motivo).put(if (h.raro) 1 else 0).put(h.chance).put(if (h.buscado) 1 else 0)
+                    .put(JSONArray().apply { h.runas.forEach { r -> put(JSONArray().put(r.id).put(r.valor).put(r.rareza)) } }))
+            }
+        }
+
+        /** Los hallazgos de [filas]; los que no se entienden se dejan pasar. */
+        fun leer(filas: JSONArray): List<Hallazgo> = (0 until filas.length()).mapNotNull { i ->
+            val f = filas.optJSONArray(i) ?: return@mapNotNull null
+            val rs = f.optJSONArray(11) ?: JSONArray()
+            val tipo = Tipo.entries.getOrNull(f.optInt(5)) ?: return@mapNotNull null
+            val destino = Destino.entries.getOrNull(f.optInt(6)) ?: return@mapNotNull null
+            Hallazgo(f.optLong(0), f.optString(1), f.optString(2), f.optInt(3), f.optInt(4), tipo, destino, f.optString(7),
+                f.optInt(8) == 1, f.optDouble(9, 0.0).takeIf { !it.isNaN() } ?: 0.0, f.optInt(10) == 1,
+                (0 until rs.length()).mapNotNull { j -> rs.optJSONArray(j)?.let { r -> Runa(r.optInt(0), r.optInt(1), r.optInt(2)) } })
+        }
+
         /**
          * Qué pasa con [h], en pocas palabras (el registro, el aviso y la pantalla): «Es lo que buscabas», por qué le sirve («Falta en su
          * álbum», «Es de su build»), «Lo guarda: …» o «Va a la tienda».
@@ -152,8 +208,10 @@ class Hallazgos(private val tope: Int = TOPE) {
             else -> "Va a la tienda"
         }
 
-        /** Unos días de caza: lo que se guarda. */
-        const val TOPE = 400
+        /** Unos días de caza: lo que se guarda (v1.387: eran 400, y cuatro cuentas cazando todo el día las llenan en uno). */
+        const val TOPE = 1000
+        /** De esas, las últimas que cayeron, que se quedan siempre ([recortar]). */
+        const val ULTIMOS = TOPE / 2
         /** Menos de 1 de cada 100 monstruos: raro (la misma vara que «Raros» en las Reglas de venta). */
         const val RARO = 0.01
         /** Lo mismo del mismo en este rato va en una sola fila. */

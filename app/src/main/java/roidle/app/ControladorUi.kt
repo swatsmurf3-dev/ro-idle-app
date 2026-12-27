@@ -29,6 +29,7 @@ import roidle.app.ui.AvisoTardio
 import roidle.app.ui.OpcionesDeLosDos
 import roidle.app.ui.AhoraVista
 import roidle.app.ui.HallazgoVista
+import roidle.app.ui.RecogidoVista
 import roidle.app.ui.TipoHallazgo
 import roidle.app.ui.DestinoHallazgo
 import roidle.app.ui.RunaVista
@@ -307,6 +308,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             combate = if (aMano) null else parte("el combate$de", null) { combateDe(x) },
             expHoraValor = expH?.first?.takeIf { it > 0 && it.isFinite() },
             hoy = parte("lo de hoy$de", null) { hoyDe(x) },
+            ultimaHora = ultimaHoraDe(x),
             expCalculada = expH?.second == false,
             // Sin cifra todavía, cazando hace menos de 10 min: «midiendo» (v1.266; «sin EXP» queda para quien de verdad no gana).
             expMidiendo = expH == null && x.cazando && x.horasConectado() < 10 / 60.0,
@@ -2145,26 +2147,31 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     /**
      * Los hallazgos para la pantalla (v1.369), del más nuevo al más viejo: cada pieza de equipo, carta u objeto raro o que le sirve a quien lo
      * recogió, con su nombre del juego, quién, dónde, cuándo («Hoy», «Ayer», «23 dic»), sus runas y qué pasa con él. Si quien lo recogió ya lo
-     * lleva puesto (se lo puso la app), lo dice. Se rehace solo cuando cambia algo (un hallazgo, lo puesto de alguien, el día).
+     * lleva puesto (se lo puso la app), lo dice. Con el grupo en dos teléfonos, también lo de los del otro (v1.387). Se rehace solo cuando cambia algo
+     * (un hallazgo, lo puesto de alguien, el día).
      */
     private fun hallazgos(lista: List<Personaje>): List<HallazgoVista> {
         val h = Registro.hallazgos
+        val deAlla = Registro.hallazgosDeAlla
         // Lo que lleva puesto cada uno ahora: la pieza (con sus runas) que recogió y se puso.
-        val puesto = lista.associate { x -> x.quien to x.mochila.filter { it.equipado }.map { it.itemId to it.runas }.toSet() }
-        val hoy = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.YEAR) * 1000 + it.get(java.util.Calendar.DAY_OF_YEAR) }
-        val firma = "${h.version}|${puesto.hashCode()}|$hoy"
+        val mochilas = lista.map { it.quien to it.mochila } + (if (deAlla.isEmpty()) emptyList() else ConOtroTelefono.compartidas.map { it.nombre to it.mochila })
+        val puesto = mochilas.associate { (quien, m) -> quien to m.filter { it.equipado }.map { it.itemId to it.runas }.toSet() }
+        fun numeroDelDia(d: java.util.Calendar) = d.get(java.util.Calendar.YEAR) * 1000 + d.get(java.util.Calendar.DAY_OF_YEAR)
+        val hoy = numeroDelDia(java.util.Calendar.getInstance())
+        val ayer = numeroDelDia(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) })
+        val firma = "${h.version}|${deAlla.hashCode()}|${puesto.hashCode()}|$hoy"
         if (firma == hallazgosFirma) return hallazgosVista
         val visto = h.visto
         val cal = java.util.Calendar.getInstance()
-        hallazgosVista = h.recientes().take(HALLAZGOS_EN_PANTALLA).map { x ->
+        hallazgosVista = (if (deAlla.isEmpty()) h.recientes() else (h.recientes() + deAlla).sortedByDescending { it.cuando }).map { x ->
             val o = Registro.datos.objeto(x.itemId)
             cal.timeInMillis = x.cuando
-            val dia = cal.get(java.util.Calendar.YEAR) * 1000 + cal.get(java.util.Calendar.DAY_OF_YEAR)
+            val dia = numeroDelDia(cal)
             val loLleva = x.tipo == roidle.nucleo.Hallazgos.Tipo.EQUIPO && puesto[x.quien]?.contains(x.itemId to x.runas) == true
             HallazgoVista(
                 clave = "${x.cuando}|${x.quien}|${x.itemId}",
                 hora = horaDeHallazgo.format(java.util.Date(x.cuando)),
-                dia = when (hoy - dia) { 0 -> HallazgoVista.HOY; 1 -> "Ayer"; else -> diaDeHallazgo.format(java.util.Date(x.cuando)).trimEnd('.') },
+                dia = when (dia) { hoy -> HallazgoVista.HOY; ayer -> "Ayer"; else -> diaDeHallazgo.format(java.util.Date(x.cuando)).trimEnd('.') },
                 quien = x.quien, nombre = roidle.nucleo.EquipoDeBuild.nombreConRanuras(o, x.itemId).replaceFirstChar { it.uppercase() }, cantidad = x.cantidad,
                 tipo = when (x.tipo) {
                     roidle.nucleo.Hallazgos.Tipo.EQUIPO -> TipoHallazgo.EQUIPO
@@ -2195,9 +2202,14 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         return hallazgosVista
     }
 
+    /** Lo que recogió [x] en la última hora (v1.387), aunque no sea para la lista; null si nada (o si la app acaba de abrir). */
+    private fun ultimaHoraDe(x: Personaje): RecogidoVista? =
+        Registro.recogidos.enLaHora(x.nombre, System.currentTimeMillis()).takeIf { it.objetos > 0 }?.let { RecogidoVista(it.objetos, it.hallazgos) }
+
     override fun hallazgosVistos() {
-        if (Registro.hallazgos.nuevos() == 0) return
-        Registro.hallazgos.marcarVistos()
+        if (hallazgosVista.none { it.nuevo }) return
+        // El reloj del otro teléfono puede ir unos segundos adelante: hasta el último que se ve.
+        Registro.hallazgos.marcarVistos(maxOf(System.currentTimeMillis(), Registro.hallazgosDeAlla.firstOrNull()?.cuando ?: 0L))
         refrescarYa()
     }
 
@@ -3657,8 +3669,6 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     }
 
     companion object {
-        /** Cuántos hallazgos se ven (los más nuevos; se guardan [roidle.nucleo.Hallazgos.TOPE]). */
-        const val HALLAZGOS_EN_PANTALLA = 200
 
         // Lo de los dos teléfonos de un grupo (v1.386).
         private const val YA_NO_ESTA = "Ya no está en la lista: vuelve a abrir su ficha."
