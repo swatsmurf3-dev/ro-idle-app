@@ -66,6 +66,11 @@ data class MiembroDelBot(val personajeId: Long, val nombre: String, val yo: Bool
  * sin el objeto no la usa, o la usa a un nivel menor que no lo gasta.
  */
 data class FaltaDelBot(val skillId: Int, val itemId: Int, val cantidad: Int, val nivelUsado: Int? = null, val nivelQuerido: Int? = null)
+/** `status.taekwon` (v1.391): cuántas patadas van en esta sesión y en qué % de los golpes salieron; es lo que muestra el menú del Bot («Chutes nesta sessão»). */
+data class PatadasContadas(val cuantas: Int, val pct: Int) {
+    /** «132 en esta sesión, en el 48 % de los golpes». */
+    fun texto(): String = "$cuantas en esta sesión, en el $pct % de los golpes"
+}
 data class PocionDelBot(val id: Int, val nombre: String, val hp: Boolean, val sp: Boolean, val cantidad: Int)
 data class MonstruoDelBot(val especie: Int, val nombre: String, val enElMapa: Boolean)
 /**
@@ -113,7 +118,12 @@ data class EstadoBot(
     val asaVip: Boolean? = null,
     /** Las pociones de velocidad que lleva y si le sirven (v1.345; null = no vino en este mensaje). */
     val buffs: List<BuffDelBot>? = null,
+    /** Las patadas del Taekwon que ya le salieron, contadas por el juego (v1.391; null = no vino). */
+    val patadas: PatadasContadas? = null,
 ) {
+    /** Con las patadas del Taekwon que sabe según su árbol ([arbol]: id → nivel): el Bot manda sus posturas y a ellas no (v1.391). */
+    fun conPatadas(arbol: Map<Int, Int>): EstadoBot = skills?.let { s -> PatadasDeTaekwon.conPatadas(s, arbol).let { if (it === s) this else copy(skills = it) } } ?: this
+
     /** Con lo que cuesta cada habilidad según el servidor ([costos]: id → SP; v1.380). */
     fun conSp(costos: Map<Int, Int>): EstadoBot =
         if (skills == null || costos.isEmpty()) this else copy(skills = skills.map { s -> costos[s.id]?.let { s.copy(sp = it) } ?: s })
@@ -219,6 +229,7 @@ data class EstadoBot(
                             it.optString("motivo").takeIf { m -> m.isNotBlank() && !it.isNull("motivo") }, it.optBoolean("ativo"))
                     }
                 },
+                patadas = status?.optJSONObject("taekwon")?.takeIf { it.opt("chutes") is Number }?.let { PatadasContadas(it.optInt("chutes"), Math.round(it.optDouble("porcento", 0.0)).toInt()) },
             )
         }
 

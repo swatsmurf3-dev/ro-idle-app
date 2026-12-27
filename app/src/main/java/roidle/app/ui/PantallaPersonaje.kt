@@ -523,6 +523,8 @@ private fun datoDeParte(s: Seccion, p: VistaPersonaje, pausado: Boolean, c: Esqu
     Seccion.BOT -> p.botJuego?.let { b ->
         when {
             b.cambiado -> DatoDeParte("sin guardar", c.ambar, c.ambar)
+            // Las patadas del Taekwon no van en la rotación: con ella vacía decía «solo básico» (v1.391).
+            b.skills.isEmpty() && b.salenSolas > 0 -> DatoDeParte(if (b.salenSolas == 1) "1 patada" else "${b.salenSolas} patadas")
             b.modoAtaque == 0 || b.skills.isEmpty() -> DatoDeParte("solo básico")
             else -> DatoDeParte(if (b.skills.size == 1) "1 habilidad" else "${b.skills.size} habilidades")
         }

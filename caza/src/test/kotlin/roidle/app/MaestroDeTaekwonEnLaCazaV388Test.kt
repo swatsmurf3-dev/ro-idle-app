@@ -18,6 +18,7 @@ import roidle.nucleo.Atributos
 import roidle.nucleo.Cuenta
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.EnMochila
+import roidle.nucleo.EstadoBot
 import roidle.nucleo.EstadoDeGrupo
 import roidle.nucleo.Estrategia
 import roidle.nucleo.Evento
@@ -71,9 +72,9 @@ class MaestroDeTaekwonEnLaCazaV388Test {
         434 to "SG_HATE", 435 to "SG_SUN_ANGER", 436 to "SG_MOON_ANGER", 437 to "SG_STAR_ANGER", 438 to "SG_SUN_BLESS", 439 to "SG_MOON_BLESS", 440 to "SG_STAR_BLESS", 441 to "SG_DEVIL")
     private val niveles = mapOf(411 to 10, 412 to 1, 413 to 7, 414 to 1, 415 to 7, 416 to 1, 417 to 7, 418 to 1, 419 to 7, 424 to 5, 422 to 2, 427 to 3, 431 to 4, 432 to 1, 433 to 4, 434 to 3,
         435 to 3, 436 to 3, 437 to 3, 438 to 5, 439 to 5, 440 to 5, 441 to 10)
-    /** Lo que el servidor manda de sus habilidades: las Protecciones, de apoyo; las patadas, como ataques que acepta su lista. */
+    /** Lo que se sabe de sus habilidades: las Protecciones, de apoyo; las patadas, que el Bot no manda, las pone la sesión con su árbol y no son ataques de la lista (v1.391). */
     private fun skills(sin: Set<Int> = emptySet()) = niveles.filterKeys { it !in sin }.map { (id, nv) ->
-        SkillDelBot(id, claves.getValue(id), PatadasDeTaekwon.NOMBRES[id] ?: claves.getValue(id), nv, id in PatadasDeTaekwon.PATADAS,
+        SkillDelBot(id, claves.getValue(id), PatadasDeTaekwon.NOMBRES[id] ?: claves.getValue(id), nv, sirveParaAtacar = false,
             suporte = if (id in PatadasDeTaekwon.PROTECCIONES) "buff" else "", sp = when (id) { 431, 433 -> 40; 432 -> 70; in PatadasDeTaekwon.PATADAS -> 2; else -> 0 }) }
 
     private var n = 0
@@ -116,6 +117,33 @@ class MaestroDeTaekwonEnLaCazaV388Test {
         // Sin sus posturas sigue como siempre.
         val sinPosturas = Autopiloto.calcularAcompanante(patadas(lleva = listOf(suelto(505, 60)), sin = PatadasDeTaekwon.POSTURAS))!!
         assertEquals("apenas-basico", EditarConfig.modo(sinPosturas.config ?: config()))
+    }
+
+    /** v1.391, Belraric: con la lista que manda el Bot de verdad, sin las patadas, la app no le cambiaba nada. */
+    @Test fun `con lo que manda el Bot, sin sus patadas, tambien`() {
+        val a = patadas(lleva = listOf(suelto(504, 90), suelto(9000111, 479)), sin = PatadasDeTaekwon.PATADAS)
+        val c = Autopiloto.calcularAcompanante(a)!!.config!!
+        assertEquals("skills-e-basico", EditarConfig.modo(c))
+        assertEquals("sus Pociones Azules de la Cuenta", listOf(9000111), EditarConfig.pocionesDe(c, "pocoesSp").first)
+        principal(sin = PatadasDeTaekwon.PATADAS)
+        assertEquals("skills-e-basico", EditarConfig.modo(Registro.configPara(Registro.config, null, Estrategia(false, null, "", 1.0, 1.0, 0.0, 1.0))!!))
+        // Las que cuenta el juego quedan aunque el siguiente aviso del Bot no las traiga, y van en el informe.
+        a.aplicar(Evento.Bot(EstadoBot.leer("""{"tipo":"status","ligado":true,"status":{"codigo":"atacando","taekwon":{"chutes":132,"porcento":48}}}""")!!))
+        a.aplicar(Evento.Bot(EstadoBot.leer("""{"tipo":"status","ligado":true,"status":{"codigo":"andando"}}""")!!))
+        assertEquals(132, a.bot!!.patadas!!.cuantas)
+    }
+
+    /** v1.391 (Angel, con la lista de su guía): las veintitrés, cada una con quien la usa y con lo que la app le escribe a su Bot. */
+    @Test fun `las veintitres de su guia trabajan`() {
+        val guia = d.oficiales.first { it.id == "Star_Gladiator/chutes" }.habilidades.associate { it.id to it.nivel } - 1 // sin la Habilidad Básica, que la trae todo el mundo
+        assertEquals(niveles, guia); assertEquals(23, guia.size)
+        val c = Autopiloto.calcularAcompanante(patadas(lleva = listOf(suelto(504, 90), suelto(9000111, 479))))!!.config!!
+        val salen = PatadasDeTaekwon.salenCon(c, "Star_Gladiator", guia).map { it.patada }
+        assertEquals("salen solas de los golpes", listOf(413, 415, 417, 419), salen)
+        val apoyo = c.getJSONObject("suporte").getJSONArray("lista").let { l -> (0 until l.length()).map { l.getJSONObject(it) }.filter { it.optBoolean("ativa", true) }.map { it.getInt("skillId") } }
+        assertTrue("las mantiene el Bot: $apoyo", apoyo.containsAll(PatadasDeTaekwon.PROTECCIONES))
+        val solas = PatadasDeTaekwon.solas(c, "Star_Gladiator", guia)
+        assertEquals("sin nadie que la use", emptySet<Int>(), guia.keys - salen.toSet() - apoyo.toSet() - solas - d.pasivas)
     }
 
     @Test fun `la config que arma el Registro tampoco apaga las posturas`() {

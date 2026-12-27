@@ -1723,7 +1723,7 @@ object Registro {
             }
             is Evento.Bot -> {
                 val b = tr.bot(e.estado)
-                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre) } ?: b) else b
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, patadas = b.patadas ?: it.patadas) } ?: b) else b
                 b.config?.let {
                     config = it
                     if (configOriginal == null) configOriginal = it
@@ -1880,6 +1880,7 @@ object Registro {
         l?.let { lu -> roidle.nucleo.Maestrias.inutilesConArma(aprendidas.associate { it.id to it.nivel }, lu.armaTipo) { id -> aprendidas.firstOrNull { it.id == id }?.nombre ?: "habilidad $id" } }
             ?.takeIf { it.isNotEmpty() }?.let { appendLine("Habilidades que no sirven con ${l.armaTipo}: ${it.joinToString(", ")} (se quedan: el reset cuesta 1.000.000 de zeny o un voto; nunca lo hago solo).") }
         appendLine(roidle.nucleo.BitacoraCompacta.configuracion(config, skills))
+        bot?.patadas?.let { appendLine("Patadas que contó el juego: ${it.texto()}.") }
         telemetria.ultimo()?.let { r ->
             appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} monstruos (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)")
         }
@@ -1972,6 +1973,7 @@ object Registro {
             val hab = a.skills.filter { it.nivel > 0 }
             if (hab.isNotEmpty()) appendLine("Aprendidas: " + hab.joinToString(" · ") { "${it.nombre} Nv ${it.nivel}" })
             appendLine(roidle.nucleo.BitacoraCompacta.configuracion(a.config, a.skills))
+            a.bot?.patadas?.let { appendLine("Patadas que contó el juego: ${it.texto()}.") }
             a.telemetria.ultimo()?.let { r -> appendLine(if (detallado) "Telemetría: ${r.texto()}" else "Ventana ${"%.0f".format(r.segundos)} s · ${r.abates} monstruos (${r.abates-r.compartidos} propios, ${r.compartidos} compartidos) · ${r.muertes} muertes · HP +${r.hpSube}/-${r.hpBaja} · SP +${r.spSube}/-${r.spBaja} (variaciones)") }
             appendLine(a.combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra.")
             a.resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }

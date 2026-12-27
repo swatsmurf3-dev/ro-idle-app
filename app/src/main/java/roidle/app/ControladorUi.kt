@@ -648,11 +648,16 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         val rotacion = cfg?.let { EditarConfig.skillsDe(it) }.orEmpty().toSet()
         val apoyos = cfg?.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("skillId") } }.orEmpty().toSet()
         val pasivas = Registro.datos.pasivas
+        // Las patadas del Taekwon salen solas de los golpes y sus posturas trabajan sin estar en ninguna lista (v1.391: decía «Sin uso»).
+        val clase = roidle.nucleo.AjustesDelJuego.clase(x.claseId)
+        val niveles = x.skills.associate { it.id to it.nivel }
+        val patadas = roidle.nucleo.PatadasDeTaekwon.salenCon(cfg, clase, niveles).map { it.patada }
+        val solas = roidle.nucleo.PatadasDeTaekwon.solas(cfg, clase, niveles)
         return x.skills.filter { it.nivel > 0 }.map { s ->
             HabilidadVista(s.nombre.ifBlank { "Habilidad ${s.id}" }, s.nivel, when {
-                s.id in rotacion -> UsoHabilidad.ATAQUE
+                s.id in rotacion || s.id in patadas -> UsoHabilidad.ATAQUE
                 s.id in apoyos -> UsoHabilidad.APOYO
-                s.id in pasivas -> UsoHabilidad.PASIVA
+                s.id in pasivas || s.id in solas -> UsoHabilidad.PASIVA
                 else -> UsoHabilidad.SIN_USO
             })
         }.sortedBy { it.uso.ordinal }
@@ -1698,6 +1703,9 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             mapa = nombreMapa(x.mapa) ?: "",
             cambiado = c.toString() != base.toString(),
             hayOriginal = x.ranura == null && Registro.configOriginal != null,
+            patadas = roidle.nucleo.PatadasDeTaekwon.leSalen(roidle.nucleo.AjustesDelJuego.clase(x.claseId), porId.mapValues { it.value.nivel })
+                .count { it.postura in roidle.nucleo.PatadasDeTaekwon.encendidas(c) },
+            patadasContadas = (if (a == null) Registro.bot else a.bot)?.patadas?.texto() ?: "",
         )
     }
 

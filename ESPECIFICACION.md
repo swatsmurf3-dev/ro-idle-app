@@ -16573,3 +16573,30 @@ Las dos se quedan como estaban:
 - `MaestroDeTaekwonV388Test` (19, núcleo): el daño contra los números del motor del juego, la cuenta de los golpes contra la exacta, quién las suelta, el SP, la EXP, el modo y los interruptores del Bot, las pociones,
   la Sala de MVP y el cambio de clase con sus puntos. `MaestroDeTaekwonEnLaCazaV388Test` (5, caza): la config entera que se le manda y la compra. `GuiaDeBuildsV385Test`, con lo que dice la guía.
 - Tiers rehechos. El núcleo, la caza y la app pasan enteros.
+
+## Las patadas del Maestro de Taekwon, ahora sí en el juego (v1.391, 27-dic-2026)
+
+Angel (27-dic), con dos capturas de Belraric y la versión 329 en los dos teléfonos: su Bot en «solo básico», las posturas y Velocidad «Sin uso» y 479 Pociones Azules de la Cuenta sin tomar. Lo de la v1.388 no
+hacía nada en el juego.
+
+### Qué estaba mal
+
+La app miraba si sabe las patadas en la lista de habilidades que manda el Bot, y esa lista no las trae: trae sus posturas. Belraric tiene ahí 11 habilidades y ninguna patada. Sin verlas, la app lo seguía tratando
+como a uno que solo da puñetazos: «Solo ataque básico», sin pociones de SP y sin contarlas para elegir mapa. Las pruebas de la v1.388 no lo vieron porque la lista que usaban sí traía las patadas.
+
+### Cómo queda
+
+- **Las patadas salen de su árbol de habilidades**, que el servidor manda al entrar al mapa, con su nivel y su SP. Si todavía no llegó, vale tener la postura: el juego pide la patada para aprenderla.
+- **Con eso se enciende lo de la v1.388**: «Habilidades y ataque básico», sus pociones de SP y la cuenta de su daño. Al otro teléfono le llegan con lo demás de la cuenta, y si ese todavía tiene la versión anterior,
+  se saben por la postura.
+- **La ficha.** «Bot» dice «4 patadas» en vez de «solo básico». En Habilidades, las patadas van como «Ataque», y las posturas, Velocidad, la Percepción y la Oposición, como «Pasiva» en vez de «Sin uso».
+- **Las que cuenta el juego.** El servidor lleva la cuenta de las patadas de la sesión y en qué parte de los golpes salieron (lo muestra el menú del Bot). La app lo lee y lo dice en la ficha, en Bot, y en el informe.
+  Con las cuatro posturas y SP tendría que rondar el 50 %.
+
+### Código y pruebas
+
+- `PatadasDeTaekwon.conPatadas` (la lista con las del árbol; `EstadoBot.conPatadas`, en `Sesion.recibirBot`), `nivelDe`, `salenCon` y `solas`; `PatadasContadas` (`status.taekwon`); `BotJuegoVista.patadas` y
+  `patadasContadas`, con valor por omisión para el otro teléfono.
+- `PatadasQueNoMandaElBotV391Test` (6, núcleo), con la lista de Belraric; `MaestroDeTaekwonEnLaCazaV388Test` (7), ahora con lo que manda el Bot, sus Pociones Azules de la Cuenta y las 23
+  habilidades de su guía: con lo que la app le escribe al Bot, cada una tiene quien la use; `PatadasEnLaFichaV391Test` (app). Con el código de antes, fallan.
+- La v1.389 y la v1.390 son las del PR de la adaptación del 27-dic.

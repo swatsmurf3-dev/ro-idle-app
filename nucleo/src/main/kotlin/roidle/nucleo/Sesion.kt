@@ -4604,7 +4604,7 @@ class Sesion(
     }
 
     private fun recibirBot(texto: String) {
-        val e = EstadoBot.leer(texto)?.conSp(spHab) ?: return linea("No pude leer el estado del bot (${texto.length} caracteres).")
+        val e = EstadoBot.leer(texto)?.conPatadas(nivelesHab)?.conSp(spHab) ?: return linea("No pude leer el estado del bot (${texto.length} caracteres).")
         val verbo = if (e.tipo == "resposta") e.requestId?.let { pedidos.remove(it) } else null
         // Una respuesta vencida no debe modificar ni la revisión ni la configuración publicada.
         if (e.tipo == "resposta" && e.requestId != null && verbo == null) return

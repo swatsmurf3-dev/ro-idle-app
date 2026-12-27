@@ -60,9 +60,25 @@ object PatadasDeTaekwon {
     private val CLASES = setOf("taekwon", "stargladiator")
     fun esSuClase(clase: String): Boolean = AjustesDelJuego.clave(clase) in CLASES
 
-    /** Las que le salen a uno de [clase] con estos [niveles]: las que aprendió con su postura. */
+    /** Las que le salen a uno de [clase] con estos [niveles]: las que tienen su postura aprendida ([nivelDe]). */
     fun leSalen(clase: String, niveles: Map<Int, Int>): List<Una> =
-        if (!esSuClase(clase)) emptyList() else TODAS.filter { (niveles[it.patada] ?: 0) > 0 && (niveles[it.postura] ?: 0) > 0 }
+        if (!esSuClase(clase)) emptyList() else TODAS.filter { nivelDe(it, niveles) > 0 }
+
+    /**
+     * El nivel de la patada [u] (0 = no le sale). La lista de habilidades que manda el Bot trae las posturas pero no las patadas (v1.391: Belraric, con
+     * sus cuatro posturas y ninguna patada en ella; por eso nada de esto se encendía en el juego): las pone la sesión, con el nivel de su árbol
+     * ([conPatadas]). Si todavía no se sabe, 1: es lo que pide la postura para aprenderse.
+     */
+    fun nivelDe(u: Una, niveles: Map<Int, Int>): Int = if ((niveles[u.postura] ?: 0) <= 0) 0 else (niveles[u.patada] ?: 0).coerceAtLeast(1)
+
+    /** [skills], las del Bot, con las patadas que aprendió según [arbol] (el nivel de cada habilidad en su árbol) y que el Bot no manda. No van en la lista de ataques. */
+    fun conPatadas(skills: List<SkillDelBot>, arbol: Map<Int, Int>): List<SkillDelBot> {
+        val faltan = TODAS.map { it.patada }.filter { id -> (arbol[id] ?: 0) > 0 && skills.none { it.id == id && it.nivel > 0 } }
+        if (faltan.isEmpty()) return skills
+        return skills.filter { it.id !in faltan } + faltan.map { SkillDelBot(it, CLAVES.getValue(it), NOMBRES.getValue(it), arbol.getValue(it), sirveParaAtacar = false) }
+    }
+
+    private val CLAVES = mapOf(413 to "TK_STORMKICK", 415 to "TK_DOWNKICK", 417 to "TK_TURNKICK", 419 to "TK_COUNTER")
 
     /** Las tres Protecciones, en el orden en que le conviene tenerlas: la Estelar (velocidad de ataque), la Solar (DEF) y la Lunar (esquiva). */
     val PROTECCIONES = listOf(PROTECCION_ESTELAR, PROTECCION_SOLAR, PROTECCION_LUNAR)
@@ -99,7 +115,7 @@ object PatadasDeTaekwon {
         if (!esSuClase(clase)) return null
         fun nv(id: Int) = niveles[id] ?: 0
         val suyas = if (datos == null) emptyList() else leSalen(clase, niveles).filter { it.postura in posturas }
-            .mapNotNull { u -> datos.habilidad(u.patada, nv(u.patada), NOMBRES.getValue(u.patada))?.let { u to it } }
+            .mapNotNull { u -> datos.habilidad(u.patada, nivelDe(u, niveles), NOMBRES.getValue(u.patada))?.let { u to it } }
         val s = Suyas(suyas, nv(Maestrias.CORRER), if (AjustesDelJuego.clave(clase) == "stargladiator") nv(IRA_ESTELAR).coerceIn(0, 3) else 0, nv(KIHOP),
             protecciones = spDeLasProtecciones(niveles, usaElBot))
         return s.takeIf { it.patadas.isNotEmpty() || it.ira > 0 || it.kihop > 0 }
@@ -267,6 +283,25 @@ object PatadasDeTaekwon {
     fun encendidas(config: JSONObject?): Set<Int> {
         val b = config?.optJSONObject("taekwon") ?: return POSTURAS
         return TODAS.filter { enciende(b, it.interruptor) }.mapTo(LinkedHashSet()) { it.postura }
+    }
+
+    /** Las patadas que le salen a uno de [clase] con su Bot como está en [config] (v1.391): su postura aprendida y encendida, y sin «Solo ataque básico», donde el Bot no usa habilidades. */
+    fun salenCon(config: JSONObject?, clase: String, niveles: Map<Int, Int>): List<Una> {
+        if (config == null || EditarConfig.modo(config) == "apenas-basico") return emptyList()
+        return encendidas(config).let { e -> leSalen(clase, niveles).filter { it.postura in e } }
+    }
+
+    /**
+     * Las que trabajan solas sin estar en ninguna lista del Bot (v1.391; en la ficha salían «Sin uso»): las posturas de las patadas que le salen
+     * ([salenCon]), Velocidad (le sube el golpe sin lanzarla) y la Percepción y la Oposición, que el Bot graba en cada mapa.
+     */
+    fun solas(config: JSONObject?, clase: String, niveles: Map<Int, Int>): Set<Int> {
+        if (!esSuClase(clase)) return emptySet()
+        val t = config?.optJSONObject("transclasses")
+        return salenCon(config, clase, niveles).mapTo(LinkedHashSet()) { it.postura }.also { l ->
+            l += Maestrias.CORRER
+            if (config != null) ASTROS.filter { (id, nivel, opcion) -> (niveles[id] ?: 0) >= nivel && t?.opt(opcion) != false }.forEach { l += it.first }
+        }
     }
 
     /** Lo que vale un interruptor del bloque `taekwon` [b]: lo suyo o, si no viene, lo de fábrica; con el campo viejo `posturas`, lo que dice ese. */

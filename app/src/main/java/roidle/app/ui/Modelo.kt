@@ -450,7 +450,14 @@ enum class FuenteCaza(val texto: String, val icono: String) {
     val cambiado: Boolean = false,
     /** Hay una config de la primera conexión para volver a ella. */
     val hayOriginal: Boolean = false,
-)
+    /** Las patadas del Taekwon con su postura encendida (v1.391): salen solas de los golpes, sin estar en la rotación. */
+    val patadas: Int = 0,
+    /** Las que contó el juego: «132 en esta sesión, en el 48 % de los golpes» ("" = todavía no las mandó). */
+    val patadasContadas: String = "",
+) {
+    /** Las que le salen con el modo elegido: en «Solo ataque básico» el bot no usa habilidades. */
+    val salenSolas: Int get() = if (modoAtaque == 0) 0 else patadas
+}
 
 /** Un cambio en el borrador del bot del juego. */
 sealed interface CambioBot {
