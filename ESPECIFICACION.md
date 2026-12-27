@@ -16571,3 +16571,24 @@ grupos; la única letra que cambia es la del Bardo defensivo en grupo, de D a F,
 - `MaestroDeTaekwonV388Test` (19, núcleo): el daño contra los números del motor del juego, la cuenta de los golpes contra la exacta, quién las suelta, el SP, la EXP, el modo y los interruptores del Bot, las pociones,
   la Sala de MVP y el cambio de clase con sus puntos. `MaestroDeTaekwonEnLaCazaV388Test` (5, caza): la config entera que se le manda y la compra. `GuiaDeBuildsV385Test`, con lo que dice la guía.
 - Tiers rehechos. El núcleo, la caza y la app pasan enteros.
+
+## Un cliente nuevo sin nota de parche: solo pantallas (v1.389, 27-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 27-dic-2026 a las 06:06 UTC (cliente 2.0.0-20261227024648; la wiki y el motor, los
+mismos de la 1.2.8). El juego lo publicó sin nota de parche.
+
+### Qué cambió en el juego
+
+- Una «HUD clásica», con ventanas como las del Ragnarok original (el juego se recarga al cambiar), y un paquete ligero que se descarga aparte: suelo
+  negro, efectos más simples y menos árboles en los mapas de caza.
+- El Pase de Batalla, las cajas de la temporada, el Codex y las donaciones se ven distintos, y las pestañas avisan de los premios por recoger.
+- En el protocolo, nada: los mismos paquetes y las mismas acciones. Los tipos nuevos que ve la herramienta (`caixa`, `iniciar`, `tamanho`) son de las
+  pantallas del cliente.
+
+### Qué cambia en la app
+
+- La traducción oficial nueva. Nada más: ni los datos ni las reglas cambiaron, y los tiers siguen al día.
+
+### Comprobado
+
+- El núcleo y la caza, enteros. «Ver en vivo» con la página nueva (`probar.js basico`): bien, con 0 conexiones de verdad.
