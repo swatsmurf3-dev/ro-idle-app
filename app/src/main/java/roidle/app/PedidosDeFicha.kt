@@ -43,6 +43,8 @@ sealed interface PedidoDeFicha {
     @Serializable @SerialName("solo") data class Solo(val parte: String, val hacer: Boolean) : PedidoDeFicha
     /** «Solo apoyo». */
     @Serializable @SerialName("apoyo") data class Apoyo(val si: Boolean) : PedidoDeFicha
+    /** A quién sigue cuando solo apoya (v1.392, [roidle.nucleo.AQuienSigue.clave]). */
+    @Serializable @SerialName("sigue") data class Sigue(val a: String) : PedidoDeFicha
     /** La build que sigue; null, ninguna. */
     @Serializable @SerialName("build") data class Build(val id: String?) : PedidoDeFicha
     /** Pausar o reanudar su piloto de misiones. */

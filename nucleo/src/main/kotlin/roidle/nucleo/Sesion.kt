@@ -1538,11 +1538,30 @@ class Sesion(
     private var liderQuietoDesde = 0L
     private var liderVistoEn = 0L
     private var proximoAjuste = 0L
+    /**
+     * A quién sigue ahora quien solo apoya, si no es al líder (v1.392; lo pone la app, [RondaDeBuffs]): con él guarda la distancia ([guardarDistancia]). Con el
+     * líder, lo apartaba de aquel a quien le está dando los buffs. Null = al líder.
+     */
+    var sigueA: String? = null
+        set(v) { if (!v.equals(field, true)) { field = v; celdaLider = null; idLiderVisible = 0L } }
+    private val aQuienSigo: String get() = sigueA ?: liderAhora
+    /** Dónde está cada uno del grupo (su cuenta), lo último que dijo el juego: solo manda la posición de los de su mapa. */
+    private val dondeEstan = HashMap<Long, Pair<String, Pair<Int, Int>>>()
+
+    /** A cuántas celdas está [nombre], del grupo (v1.392); null si no está en este mapa y canal o el juego no dijo dónde. */
+    fun aCuantasCeldas(nombre: String): Int? {
+        val m = estadoGrupo?.miembros?.firstOrNull { it.nombre.trim().equals(nombre.trim(), true) && it.lugar == mapaConCanal } ?: return null
+        val (lugar, suya) = dondeEstan[m.cuenta] ?: return null
+        val mia = posicion ?: return null
+        return if (lugar != mapaConCanal) null else maxOf(kotlin.math.abs(suya.first - mia.first), kotlin.math.abs(suya.second - mia.second))
+    }
 
     private fun recordarPosicion(id: Long, xy: Pair<Int, Int>) {
         if (id == login?.aid) { posicion = xy; posicionPaseEn = ahora; return }
-        if (puestoDeApoyo == null || id <= 0) return
-        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == id && it.nombre.equals(liderAhora, true) && it.online && !it.yo } ?: return
+        if (id <= 0) return
+        if (estadoGrupo?.miembros?.any { it.cuenta == id && !it.yo && it.lugar == mapaConCanal } == true) dondeEstan[id] = mapaConCanal to xy
+        if (puestoDeApoyo == null) return
+        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == id && it.nombre.equals(aQuienSigo, true) && it.online && !it.yo } ?: return
         if (jefe.lugar != mapaConCanal) return
         if (idLiderVisible != id || xy != celdaLider) liderQuietoDesde = ahora
         idLiderVisible = id
@@ -1553,7 +1572,7 @@ class Sesion(
     private fun guardarDistancia() {
         val puesto = puestoDeApoyo ?: return
         if (enMandado || muerto || viajando || ahora < proximoAjuste || ahora - liderQuietoDesde < 2000 || ahora - liderVistoEn > 30_000) return
-        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == idLiderVisible && it.nombre.equals(liderAhora, true) } ?: return
+        val jefe = estadoGrupo?.miembros?.firstOrNull { it.cuenta == idLiderVisible && it.nombre.equals(aQuienSigo, true) } ?: return
         if (!jefe.online || !jefe.vivo || jefe.lugar != mapaConCanal) return
         val centro = celdaLider ?: return
         val yo = posicion ?: return
@@ -2801,7 +2820,7 @@ class Sesion(
                 // Y los estados que siguen puestos: los de antes se sueltan. Antes quedaban como activos los que vencieron
                 // mientras estaba desconectada (el servidor no avisa que se quitó uno que la app ya no ve).
                 if (estadosActivos.isNotEmpty()) { estadosActivos.clear(); alEvento(Evento.Estados(emptyMap())) }
-                entidades.clear(); celdaLider = null; posicion = null; posicionPaseEn = -1L
+                entidades.clear(); dondeEstan.clear(); celdaLider = null; posicion = null; posicionPaseEn = -1L
                 try { val r = p.lector(variable = false); r.saltar(4); posicion = TiendaPaquetes.leerPos(r) } catch (e: FaltanBytes) {}
                 misionesV2.nuevoServidor(); v2Pedido = false; v2Probado = false // cada servidor de mapa se declara de nuevo
                 medidorPedidoEn = 0L // y al medidor se lo pide de nuevo en este servidor, con la conexión ya estable (v1.208)
@@ -2847,7 +2866,7 @@ class Sesion(
             Id.ZC_NPCACK_MAPMOVE -> {
                 val m = Leer.cambioDeMapa(p)
                 val dudoso = anotarMapa(m.mapa)
-                entidades.clear(); celdaLider = null; posicion = m.x to m.y; posicionPaseEn = ahora
+                entidades.clear(); dondeEstan.clear(); celdaLider = null; posicion = m.x to m.y; posicionPaseEn = ahora
                 linea("Cambio de mapa: ${m.mapa}${conTerrenoDeOtro()}. Aviso que ya cargué.")
                 CoordinadorDeGrupo.anotarListo(miNombre, ahora)
                 enviar(Armar.czNotifyActorInit())
@@ -3696,7 +3715,22 @@ class Sesion(
     }
 
     /** Guarda una config armada con [EditarConfig] (el botón «Salvar» del menú del juego). */
-    fun guardarConfig(config: org.json.JSONObject) {
+    fun guardarConfig(config: org.json.JSONObject) = guardarConfig(config, false)
+
+    /** El guardado en curso es el de [seguirA]: no se anota ni cuenta entre los que oscilan. */
+    private var guardadoCallado = false
+
+    /**
+     * Le dice al Bot de quien solo apoya a quién seguir (v1.392, [EditarConfig.aQuienSigue]): el personaje [id] o, con null, el líder. En la ronda cambia cada
+     * rato: sin una línea en la bitácora por cada vez. False si ahora no se puede (otro guardado en curso, todavía sin su config).
+     */
+    fun seguirA(config: org.json.JSONObject, id: Long?): Boolean {
+        if (paso != Paso.CAZANDO || configuracionPendiente) return false
+        guardarConfig(EditarConfig.aQuienSigue(config, id), true)
+        return aplicarEnCurso != 0L
+    }
+
+    private fun guardarConfig(config: org.json.JSONObject, callado: Boolean) {
         if (paso != Paso.CAZANDO) return
         // Una config nueva (no el reintento de la que no se guardó) manda sobre aquella.
         if (configSinGuardar != null && config !== configSinGuardar) { configSinGuardar = null; configSinGuardarIntentos = 0; encenderAlGuardarla = false; reintentandoSinGuardar = false }
@@ -3711,8 +3745,9 @@ class Sesion(
             if (encenderTrasGuardar) { encenderTrasGuardar = false; linea("No enciendo: configuración rechazada sin cambios.") }
             return
         }
-        linea("Guardo la config del bot.")
-        anotarGuardadoDeConfig(c)
+        guardadoCallado = callado
+        if (callado) ultimaConfigGuardada = org.json.JSONObject(c.toString())
+        else { linea("Guardo la config del bot."); anotarGuardadoDeConfig(c) }
         aplicarEnCurso = ahora
         aplicarId = requestId
         configEnviada = c
@@ -4671,7 +4706,7 @@ class Sesion(
                 verbo == "aplicar" && encenderTrasGuardar && configEnCola == null -> encenderTrasGuardarla(e.revision)
                 verbo == "ligar" -> linea("Bot encendido.")
                 verbo == "desligar" -> linea("Bot apagado.")
-                verbo == "aplicar" -> linea("Config del bot guardada (revisión ${e.revision}).")
+                verbo == "aplicar" -> if (!guardadoCallado) linea("Config del bot guardada (revisión ${e.revision}).")
             }
             if (verbo == "aplicar") {
                 aplicarEnCurso = 0L; aplicarId = null; configEnviada = null

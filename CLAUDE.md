@@ -71,6 +71,8 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - Las cartas que busca cada personaje (v1.384, `CartasDeBuild`): «Farmear cartas» va primero por las de la build que se le eligió y después por las del Álbum. Qué cartas acabarían puestas lo dice la
   guía del equipo (con el equipo medido, los drops y las ranuras): si cambian los objetos, los drops, las builds o el equipo medido, mirar `CartasDeBuildV384Test` (núcleo) y `CartasDeSuBuildV384Test`
   (caza), que citan cartas y piezas.
+- A quién sigue quien solo apoya (v1.392: `RondaDeBuffs` y `BuffsDelGrupo` en el núcleo, `ApoyoDelGrupo` en la caza): se escribe en la config de su Bot (`quemSeguir`, solo con la postura de apoyo). Los buffs puestos se
+  leen por el icono de estado (`BuffsDelGrupo.ICONOS`): si el cliente cambia esos números o `capacidades.quemSeguir`, mirar `AQuienSigueV392Test`. La caza y la ficha de esto quedaron sin pruebas propias (Angel pidió probarlas él en el juego).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos

@@ -116,6 +116,8 @@ class Acompanante(val ranura: Int) {
     @Volatile var limitesDelBot: Map<String, Int> = emptyMap()
     /** Su bot ofrece «Farmar por conta própria» (`capacidades.farmarPorConta`, v1.223); null = todavía no se sabe. */
     @Volatile var farmarPorConta: Boolean? = null
+    /** Su bot deja elegir a quién sigue quien solo apoya (`capacidades.quemSeguir`, v1.392); null = todavía no se sabe. */
+    @Volatile var eligeAQuienSeguir: Boolean? = null
     @Volatile var mochila: List<roidle.nucleo.EnMochila> = emptyList()
     private val parametros = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Lo último que la app decidió para él (para mostrarlo). */
@@ -396,13 +398,15 @@ class Acompanante(val ranura: Int) {
             }
             is Evento.Bot -> {
                 val b = Registro.tr.bot(e.estado)
-                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, patadas = b.patadas ?: it.patadas) } ?: b) else b
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, patadas = b.patadas ?: it.patadas,
+                    siguiendoA = b.siguiendoA, elegidoFuera = b.elegidoFuera) } ?: b) else b
                 // Las habilidades, ya con el nombre del juego en español (v1.304), como las de la principal: antes se guardaban las de
                 // `e.estado`, sin traducir, y el informe de los acompañantes decía «Rajada de Flechas» o «Armadilha Congelante».
                 e.estado.ligado?.let { botLigado = it }; e.estado.config?.let { config = it }; b.skills?.let { skills = it }
                 e.estado.grupo?.let { grupoDelBot = it }
                 e.estado.limites?.let { limitesDelBot = it }
                 e.estado.farmarPorConta?.let { farmarPorConta = it }
+                e.estado.eligeAQuienSeguir?.let { eligeAQuienSeguir = it }
                 e.estado.faltas?.let { nuevas ->
                     if (nuevas != faltas) {
                         faltas = nuevas

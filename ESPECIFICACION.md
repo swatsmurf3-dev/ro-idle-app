@@ -16600,3 +16600,43 @@ como a uno que solo da puñetazos: «Solo ataque básico», sin pociones de SP y
 - `PatadasQueNoMandaElBotV391Test` (6, núcleo), con la lista de Belraric; `MaestroDeTaekwonEnLaCazaV388Test` (7), ahora con lo que manda el Bot, sus Pociones Azules de la Cuenta y las 23
   habilidades de su guía: con lo que la app le escribe al Bot, cada una tiene quien la use; `PatadasEnLaFichaV391Test` (app). Con el código de antes, fallan.
 - La v1.389 y la v1.390 son las del PR de la adaptación del 27-dic.
+
+---
+
+## A quién sigue quien solo apoya, y los buffs de cada uno (v1.392, 27-dic-2026)
+
+Angel (27-dic): «si tengo un sanador o otro tipo de soporte seleccionar específicamente a quien siga o en este caso que uso farmear por cuenta propia, que él se dedique a recorrer el mapa dando buff?». Después:
+«Agrega las 2, no importa que no llegue a tiempo a darle los buffs […] Pero sí que dé buffs a quien ya se les acabaron» y «agrega también en la app en las ventanas de cada uno si tienen buff o no, para así
+saber si funciona».
+
+### Cómo se puede
+
+Al personaje lo mueve el Bot del juego, y su menú deja elegir a quién sigue («Seguir a alguien») solo con la postura de apoyo. La app escribe esa elección en su config (`quemSeguir`) y la cambia mientras caza: el
+Bot camina hasta el que toca y le pone lo que le falte. Si el elegido no está, el juego sigue al líder mientras tanto.
+
+### A quién sigue
+
+En la ficha de quien solo apoya (y de uno del otro teléfono, desde el que lleva el grupo), «A quién sigue»:
+
+- **Lo elige la app** (sin tocar nada): al líder, y si alguno del grupo va con «Farmear por mi cuenta», ronda.
+- **Al líder**, siempre.
+- **Rondar al grupo**: va de uno en uno por los que están en su mapa y canal.
+- **Uno del grupo**, por su nombre.
+
+Debajo dice qué hace en ese momento: «Ronda al grupo: va con Tadeo: le falta Bendición».
+
+### La ronda (`RondaDeBuffs`)
+
+Primero va con quien se quedó sin algún buff de los que da, y entre esos, el que lleva más tiempo sin él o está más cerca. Llega, espera a que se lo ponga y pasa al siguiente; a quien no alcanza o no le entra el
+buff lo deja un rato y sigue con otro. Con todos al día, pasea por los demás. De quien no es una de tus cuentas no se saben los buffs: pasa por él cada 4 minutos, lo que dura Bendición. Cambia de uno a otro cada 8 s
+como mucho, y si el Bot no se queda con lo pedido a la tercera, lo deja 10 minutos. En la simulación, con cuatro repartidos por el mapa, cada uno pasa un 10 % del tiempo sin algún buff; siguiendo solo al líder, los
+que no son el líder pasan casi todo.
+
+### Los buffs, en la ficha
+
+Cada personaje que caza muestra los buffs que tiene puestos (los iconos de estado que manda el juego) y los que le faltan de los que dan los de su grupo, con quién se los da. También salen en el informe.
+
+### Cómo se probó
+
+`AQuienSigueV392Test` (núcleo) prueba la ronda y la config. Lo de la caza y la pantalla va sin pruebas propias: Angel pidió subirlo así y probarlo en el juego. Por ver ahí: que el servidor deje elegir a quién se sigue
+(`capacidades.quemSeguir`). Si no lo deja, la ficha lo dice y va con el líder, como antes.

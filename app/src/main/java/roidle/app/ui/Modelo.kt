@@ -538,7 +538,22 @@ sealed interface CambioBot {
     val sinNoticias: Boolean = false,
     /** Lo que recogió en la última hora (v1.387); null si nada. */
     val ultimaHora: RecogidoVista? = null,
+    /** Los buffs que tiene puestos y los que le faltan (v1.392); null si ahora no está cazando. */
+    val buffs: BuffsVista? = null,
+    /** A quién sigue, si en su grupo solo apoya (v1.392); null si no. */
+    val sigue: SigueVista? = null,
 )
+
+/**
+ * Los buffs de un personaje (v1.392, Angel: «agrega también en la app en las ventanas de cada uno si tienen buff o no, para así saber si funciona»): los
+ * [puestos] según los iconos de estado que manda el juego, y los que le [faltan] de los que le dan los de su grupo ([de]).
+ */
+@Serializable @Immutable data class BuffsVista(val puestos: List<String> = emptyList(), val faltan: List<String> = emptyList(), val de: List<String> = emptyList())
+
+/** A quién sigue quien solo apoya (v1.392): lo [elegido] ([roidle.nucleo.AQuienSigue.clave]), lo que hace [ahora] y a quién se le puede poner a seguir. */
+@Serializable @Immutable data class SigueVista(val elegido: String = "", val ahora: String = "", val opciones: List<OpcionDeSeguir> = emptyList())
+
+@Serializable @Immutable data class OpcionDeSeguir(val clave: String, val texto: String)
 
 /** Lo que recogió uno en un rato (v1.387): todos los [objetos] y, de esos, cuántos son [hallazgos]. */
 @Serializable @Immutable data class RecogidoVista(val objetos: Int, val hallazgos: Int)

@@ -71,6 +71,11 @@ data class PatadasContadas(val cuantas: Int, val pct: Int) {
     /** «132 en esta sesión, en el 48 % de los golpes». */
     fun texto(): String = "$cuantas en esta sesión, en el $pct % de los golpes"
 }
+/**
+ * El elegido para seguir no está a mano (v1.392; `status.escolhidoFora`). [motivo]: `fora-do-grupo`, `offline`, `dormindo`, `outro-canal`, `outro-mapa` o
+ * `volta` (los que apoyan se siguen entre sí).
+ */
+data class ElegidoFuera(val personajeId: Long, val motivo: String, val nombre: String? = null)
 data class PocionDelBot(val id: Int, val nombre: String, val hp: Boolean, val sp: Boolean, val cantidad: Int)
 data class MonstruoDelBot(val especie: Int, val nombre: String, val enElMapa: Boolean)
 /**
@@ -120,6 +125,12 @@ data class EstadoBot(
     val buffs: List<BuffDelBot>? = null,
     /** Las patadas del Taekwon que ya le salieron, contadas por el juego (v1.391; null = no vino). */
     val patadas: PatadasContadas? = null,
+    /** `capacidades.quemSeguir` (v1.392): el servidor deja elegir a quién sigue quien solo apoya ([EditarConfig.aQuienSigue]). Null = no vino el campo. */
+    val eligeAQuienSeguir: Boolean? = null,
+    /** `status.seguindo` (v1.392): el personaje al que sigue ahora (su id); null = no lo dijo. */
+    val siguiendoA: Long? = null,
+    /** `status.escolhidoFora` (v1.392): por qué no sigue ahora al que se le eligió (mientras tanto, al líder). */
+    val elegidoFuera: ElegidoFuera? = null,
 ) {
     /** Con las patadas del Taekwon que sabe según su árbol ([arbol]: id → nivel): el Bot manda sus posturas y a ellas no (v1.391). */
     fun conPatadas(arbol: Map<Int, Int>): EstadoBot = skills?.let { s -> PatadasDeTaekwon.conPatadas(s, arbol).let { if (it === s) this else copy(skills = it) } } ?: this
@@ -229,6 +240,12 @@ data class EstadoBot(
                             it.optString("motivo").takeIf { m -> m.isNotBlank() && !it.isNull("motivo") }, it.optBoolean("ativo"))
                     }
                 },
+                eligeAQuienSeguir = j.optJSONObject("capacidades")?.takeIf { it.has("quemSeguir") }?.optBoolean("quemSeguir"),
+                siguiendoA = status?.optLong("seguindo", 0)?.takeIf { it > 0 },
+                elegidoFuera = status?.optJSONObject("escolhidoFora")?.let { f ->
+                    f.optString("motivo").takeIf { it.isNotBlank() && !f.isNull("motivo") }
+                        ?.let { ElegidoFuera(f.optLong("personagemId", 0), it, f.optString("nome").takeIf { n -> n.isNotBlank() && !f.isNull("nome") }) }
+                },
                 patadas = status?.optJSONObject("taekwon")?.takeIf { it.opt("chutes") is Number }?.let { PatadasContadas(it.optInt("chutes"), Math.round(it.optDouble("porcento", 0.0)).toInt()) },
             )
         }
@@ -305,6 +322,23 @@ object EditarConfig {
 
     /** Lo que tiene puesto: sin el campo vale «seguir». */
     fun modoNoGrupoDe(c: JSONObject): String = c.optString("modoNoGrupo").ifBlank { SEGUIR }
+
+    /**
+     * A quién sigue quien solo apoya (v1.392; pestaña Postura del Bot, «Seguir a alguien»: `quemSeguir`): el personaje [id] del grupo, o el líder con
+     * null. El juego lo mira solo en la postura de apoyo ([sigueAAlguien]) y manda sobre [modoNoGrupo].
+     */
+    fun aQuienSigue(c: JSONObject, id: Long?): JSONObject = copiar(c).put("quemSeguir",
+        if (id == null) JSONObject().put("modo", "lider") else JSONObject().put("modo", "membro").put("personagemId", id))
+
+    /** A quién se le dijo que siga: el id de su personaje; null = al líder (o «Quedarse lejos», que la app no pone). */
+    fun aQuienSigueDe(c: JSONObject): Long? =
+        c.optJSONObject("quemSeguir")?.takeIf { it.optString("modo") == "membro" }?.optLong("personagemId", 0)?.takeIf { it > 0 }
+
+    /** Sigue al líder: se le dijo eso o nada (el juego, sin elegir, es lo que hace). */
+    fun sigueAlLider(c: JSONObject): Boolean = c.optJSONObject("quemSeguir")?.optString("modo").let { it.isNullOrBlank() || it == "lider" }
+
+    /** Su postura es la de solo apoyo: la única en la que el juego deja elegir a quién sigue. */
+    fun sigueAAlguien(c: JSONObject): Boolean = c.optJSONObject("postura")?.optString("tipo") == Rol.APOYO.postura
 
     /**
      * «Guardar SP para los buffs» (pestaña Ataque del bot, `guardarSp`; v1.380): por debajo de ese % de SP el bot no usa habilidades de ataque (pega

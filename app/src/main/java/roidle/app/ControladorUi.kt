@@ -321,7 +321,45 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             paraEmpezar = if (aMano || x.paso == Paso.DETENIDO) emptyList() else parte("las misiones para empezar$de", emptyList()) { paraEmpezarDe(x) },
             plan = parte("su plan$de", null) { planDe(x) },
             haceSolo = parte("lo que hace solo$de", emptyList()) { interruptoresDe(x) },
+            buffs = if (aMano || x.paso != Paso.CAZANDO) null else parte("sus buffs$de", null) {
+                ApoyoDelGrupo.buffsDe(x.nombre, if (a != null) a.grupo else Registro.grupo)?.let { roidle.app.ui.BuffsVista(it.puestos, it.faltan, it.de) }
+            },
+            sigue = if (aMano || x.paso != Paso.CAZANDO) null else parte("a quién sigue$de", null) { sigueDe(x) },
         )
+    }
+
+    /** A quién sigue [x] si en su grupo solo apoya (v1.392), con lo que se le puede elegir; null si no solo apoya o si lleva el grupo. */
+    private fun sigueDe(x: Personaje): roidle.app.ui.SigueVista? {
+        val como = ApoyoDelGrupo.vista(x.nombre) ?: return null
+        val a = (x as? PersonajeAcompanante)?.a
+        val elegido = Preferencias.aQuienSigue(act.almacenes, x.nombre)
+        val grupo = if (a != null) a.grupoDelBot else Registro.grupoDelBot
+        val otros = grupo.filter { !it.yo && !it.lider }.map { it.nombre.trim() }.filter { it.isNotEmpty() }
+        // El elegido que ahora no está en el grupo sigue en la lista: si no, no se vería qué hay elegido.
+        val conElSuyo = if (elegido is roidle.nucleo.AQuienSigue.A && otros.none { it.equals(elegido.nombre, ignoreCase = true) } &&
+            grupo.none { it.lider && it.nombre.trim().equals(elegido.nombre, ignoreCase = true) }) otros + elegido.nombre else otros
+        fun opcion(q: roidle.nucleo.AQuienSigue, texto: String) = roidle.app.ui.OpcionDeSeguir(q.clave, texto)
+        val opciones = if ((if (a != null) a.eligeAQuienSeguir else Registro.eligeAQuienSeguir) != true) emptyList() else
+            listOf(opcion(roidle.nucleo.AQuienSigue.LoMejor, "Lo elige la app"), opcion(roidle.nucleo.AQuienSigue.AlLider, "Al líder"),
+                opcion(roidle.nucleo.AQuienSigue.Rondar, "Rondar al grupo")) + conElSuyo.map { opcion(roidle.nucleo.AQuienSigue.A(it), it) }
+        return roidle.app.ui.SigueVista(opciones.firstOrNull { roidle.nucleo.AQuienSigue.de(it.clave) == elegido }?.clave ?: elegido.clave, como.texto, opciones)
+    }
+
+    override fun aQuienSigue(clave: String, eleccion: String): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Sigue(eleccion), "sigue") { v -> v.copy(sigue = v.sigue?.copy(elegido = eleccion)) }
+        val x = personaje(clave) ?: return "Ya no está en la lista: vuelve a abrir su ficha."
+        val nombre = x.nombre.trim()
+        if (nombre.isEmpty()) return "Todavía no sé su nombre: espera a que entre."
+        val q = roidle.nucleo.AQuienSigue.de(eleccion)
+        if (Preferencias.aQuienSigue(act.almacenes, nombre) == q) return null
+        Preferencias.guardarAQuienSigue(act.almacenes, nombre, q)
+        refrescarYa()
+        return when (q) {
+            is roidle.nucleo.AQuienSigue.A -> "$nombre sigue a ${q.nombre}."
+            roidle.nucleo.AQuienSigue.Rondar -> "$nombre ronda al grupo: va primero con quien se quedó sin buffs."
+            roidle.nucleo.AQuienSigue.AlLider -> "$nombre sigue siempre al líder."
+            else -> "$nombre sigue al líder y, si cazan por su cuenta, ronda al grupo."
+        }
     }
 
     /**
@@ -3599,6 +3637,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         val r = when (p) {
             is PedidoDeFicha.Solo -> hecho(haceSoloDe(x.clave, p.parte, p.hacer))
             is PedidoDeFicha.Apoyo -> hecho(soloApoyo(x.lugar, p.si))
+            is PedidoDeFicha.Sigue -> hecho(aQuienSigue(x.clave, p.a))
             is PedidoDeFicha.Build -> if (builds(x.clave).any { it.id == p.id }) hecho(elegirBuild(x.clave, p.id)) else no("$quien no puede seguir esa build.")
             is PedidoDeFicha.Piloto -> hecho(pausarPiloto(x.clave, p.pausar))
             is PedidoDeFicha.Mision -> ((v.misiones + v.paraEmpezar).firstOrNull { it.id == p.id }

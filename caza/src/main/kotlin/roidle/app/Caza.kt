@@ -664,6 +664,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     sincronizarGrupo(c)
                 }
                 paso("su config") { configurarAcompanante(c) }
+                paso("a quién sigue") { aQuienSigue(c) }
                 paso("la recogida") { recogidaAcompanante(c) }
                 paso("la munición") { municionAcompanante(c) }
                 paso("la plaza") { pracaAcompanante(c) }
@@ -1467,8 +1468,32 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (s.enMandado || s.viajando || s.muerto || s.configuracionPendiente || s.regresoDeLaVisita != null) return
         val cfg = Registro.config ?: return
         val quien = Registro.nombrePersonaje.trim().ifEmpty { return }
-        val otra = conSuCopia(quien, cfg, delGrupo = true, ahora) ?: conSuZona(quien, cfg, ahora) ?: conSuFiltro(quien, cfg, ahora) ?: return
-        s.guardarConfig(otra)
+        val otra = conSuCopia(quien, cfg, delGrupo = true, ahora) ?: conSuZona(quien, cfg, ahora) ?: conSuFiltro(quien, cfg, ahora)
+        if (otra != null) { s.guardarConfig(otra); return }
+        // Si va delante aquí pero el grupo lo lleva el otro teléfono y su papel es solo apoyar, también elige a quién sigue (v1.392).
+        aQuienSigue(quien, s, cfg, Registro.bot, Registro.eligeAQuienSeguir, Registro.grupo, Registro.grupoDelBot, Registro.parametro("SP"), ahora)
+    }
+
+    /**
+     * A quién sigue quien solo apoya (v1.392; Angel: «seleccionar específicamente a quién siga, o … que él se dedique a recorrer el mapa dando buff»): cada
+     * segundo, lo que decide [ApoyoDelGrupo] se le escribe a su Bot si cambió («Seguir a alguien», en la pestaña Postura del juego).
+     */
+    private fun aQuienSigue(c: Companero) {
+        val s2 = c.sesion; val a = c.a
+        if (a.paso != Paso.CAZANDO || a.nombre.isBlank()) { s2.sigueA = null; return }
+        if (s2.enMandado || s2.muerto || s2.viajando || s2.configuracionPendiente || s2.regresoDeLaVisita != null || s2.pruebaCanalPase) return
+        aQuienSigue(a.nombre.trim(), s2, a.config ?: return, a.bot, a.eligeAQuienSeguir, a.grupo, a.grupoDelBot, a.parametro("SP"), System.currentTimeMillis())
+    }
+
+    private fun aQuienSigue(quien: String, s: Sesion, cfg: org.json.JSONObject, bot: roidle.nucleo.EstadoBot?, deja: Boolean?, grupo: roidle.nucleo.EstadoDeGrupo?,
+                            ids: List<roidle.nucleo.MiembroDelBot>, sp: Long?, ahora: Long) {
+        val orden = ApoyoDelGrupo.revisar(quien, cfg, bot, deja, grupo, ids, Preferencias.aQuienSigue(this, quien), Preferencias.siguePuestoPorLaApp(this, quien),
+            s.mapaConCanal, s::aCuantasCeldas, sp, ahora)
+        s.sigueA = ApoyoDelGrupo.conQuienVa(quien)
+        orden ?: return
+        orden.aviso?.let { Registro.anotar("[$quien] Apoyo: $it") }
+        orden.puesto?.let { Preferencias.guardarSiguePuestoPorLaApp(this, quien, it) }
+        if (orden.escribir && s.seguirA(cfg, orden.a)) ApoyoDelGrupo.pedido(quien, orden.a, ahora)
     }
 
     private val pedidoDeFiltro = Pedido()

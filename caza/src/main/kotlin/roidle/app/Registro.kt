@@ -116,6 +116,8 @@ object Registro {
     @Volatile var skills: List<SkillDelBot> = emptyList()
     /** El grupo como lo ve el bot de la principal (ids de personaje, para dirigir buffs) y lo que le falta a sus habilidades. */
     @Volatile var grupoDelBot: List<roidle.nucleo.MiembroDelBot> = emptyList()
+    /** Su bot deja elegir a quién sigue quien solo apoya (`capacidades.quemSeguir`, v1.392); null = todavía no se sabe. */
+    @Volatile var eligeAQuienSeguir: Boolean? = null
     @Volatile var faltas: List<roidle.nucleo.FaltaDelBot> = emptyList()
     @Volatile var limitesDelBot: Map<String, Int> = emptyMap()
     /** La cuenta de la principal tiene VIP y su bot usa la Asa de Mosca solo (v1.228; [EstadoBot.asaVip]). Null = aún no se sabe. */
@@ -1723,7 +1725,9 @@ object Registro {
             }
             is Evento.Bot -> {
                 val b = tr.bot(e.estado)
-                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, patadas = b.patadas ?: it.patadas) } ?: b) else b
+                bot = if (b.tipo == "status") (bot?.let { it.copy(ligado = b.ligado ?: it.ligado, estado = b.estado, objetivo = b.objetivo, situacion = b.situacion ?: it.situacion, mapaNombre = b.mapaNombre ?: it.mapaNombre, patadas = b.patadas ?: it.patadas,
+                    siguiendoA = b.siguiendoA, elegidoFuera = b.elegidoFuera) } ?: b) else b
+                b.eligeAQuienSeguir?.let { eligeAQuienSeguir = it }
                 b.config?.let {
                     config = it
                     if (configOriginal == null) configOriginal = it
@@ -1978,6 +1982,10 @@ object Registro {
             appendLine(a.combateObservado?.optString(if (detallado) "diagnostico" else "resumen") ?: "Combate observado: aún sin muestra.")
             a.resumenObservado()?.let { appendLine("Métricas: " + it.texto()) }
             roidle.nucleo.LecturaCombate.avisos(a.build,a.luchador(datos)?.armaTipo,a.soloApoyo,a.telemetria.ultimo(),a.parametro("SP"),a.parametro("SP máximo"),a.claseId).forEach { appendLine("Aviso: $it") }
+            // Los buffs de cada uno y a quién sigue quien solo apoya (v1.392).
+            ApoyoDelGrupo.buffsDe(a.nombre, a.grupo)?.let { appendLine(it.texto()) }
+            ApoyoDelGrupo.vista(a.nombre)?.let { appendLine("A quién sigue: ${it.texto}" + (a.bot?.siguiendoA?.let { id -> a.grupoDelBot.firstOrNull { m -> m.personajeId == id } }
+                ?.let { m -> " (el juego dice que ahora sigue a ${m.nombre})" } ?: "")) }
             if (a.falta.isNotBlank()) appendLine("Pendiente: ${a.falta}")
             if (a.avisoEntrada.isNotBlank()) appendLine("Grupo: ${a.avisoEntrada}")
             if (a.motivo.isNotBlank()) appendLine("Detenida: ${a.motivo}")
@@ -1987,6 +1995,8 @@ object Registro {
                 a.config?.let { appendLine("Config: $it") }
             }
         }
+        ApoyoDelGrupo.buffsDe(nombrePersonaje, grupo)?.let { appendLine("$nombrePersonaje · ${it.texto()}") }
+        ApoyoDelGrupo.vista(nombrePersonaje)?.let { appendLine("$nombrePersonaje · a quién sigue: ${it.texto}") }
         Caza.estadoEnVivo()?.let { appendLine("Ver en vivo: $it") }
         appendLine("Historial local: ${historial.cantidad()} ventanas guardadas")
         historial.resumen(nombrePersonaje).take(5).forEach { appendLine("  $it") }

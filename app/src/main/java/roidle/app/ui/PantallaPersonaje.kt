@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,6 +81,7 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
                 if (p.sinNoticias) SinNoticias()
                 p.aviso?.takeIf { !pausado }?.let { FranjaAviso(p, it, control, nav) }
                 ControlDeFicha(v, p, control, nav)
+                if (p.conectado && !p.aMano) TarjetaDeBuffs(p, control, nav)
                 PartesDeLaFicha(v, p, pausado, control, nav)
                 // El informe es de lo que hace este teléfono: el de uno del otro (v1.386) se copia en él.
                 if (!p.deAlla) BotonSecundario("Copiar informe", Modifier.fillMaxWidth(), alto = 44f, tam = 13.5f, icono = "copy") { nav.aviso.mostrar(control.copiarRegistro()) }
@@ -86,6 +89,53 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
         }
     }
 }
+
+/**
+ * Los buffs de [p] (v1.392): los que tiene puestos y los que le faltan de los que le dan los de su grupo. Si es quien los da, además a quién sigue: lo elige la
+ * app, el líder, uno del grupo o la ronda por todos.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TarjetaDeBuffs(p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
+    val c = ro
+    val b = p.buffs?.takeIf { it.puestos.isNotEmpty() || it.de.isNotEmpty() }
+    val s = p.sigue
+    if (b == null && s == null) return
+    Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(12.dp), espacio = 10f) {
+        if (b != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icono("sparkles", c.tinta2, 16f)
+                Texto("Buffs", letra(14.5f, 600, c.tinta), Modifier.weight(1f), lineas = 1)
+                when {
+                    b.faltan.isNotEmpty() -> Texto(if (b.faltan.size == 1) "le falta 1" else "le faltan ${b.faltan.size}", letra(12.5f, 600, c.ambar), lineas = 1)
+                    b.de.isNotEmpty() -> Texto("los tiene todos", letra(12.5f, 600, c.verde), lineas = 1)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                b.puestos.forEach { PildoraTexto(it, c.verde, Modifier.semantics { contentDescription = "$it, puesto" }) }
+                b.faltan.forEach { PildoraTexto("Sin $it", c.ambar, Modifier.semantics { contentDescription = "Le falta $it" }) }
+            }
+            if (b.de.isNotEmpty()) Texto("Se los da ${unirNombres(b.de)}.", letra(12f, 500, c.tinta3, alto = 1.35f))
+        }
+        if (s != null) {
+            if (b != null) Separador()
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Texto("A quién sigue", letra(14.5f, 600, c.tinta), lineas = 1)
+                Texto(s.ahora, letra(12.5f, 500, c.tinta2, alto = 1.35f))
+            }
+            if (s.opciones.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                s.opciones.forEach { o ->
+                    Chip(o.texto, o.clave == s.elegido, Modifier.semantics { contentDescription = "A quién sigue ${p.nombre}: ${o.texto}" + if (o.clave == s.elegido) ", elegido" else "" },
+                        relleno = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) { nav.aviso.mostrar(control.aQuienSigue(p.clave, o.clave)) }
+                }
+            }
+            if (s.elegido.isEmpty() && s.opciones.isNotEmpty()) Texto("Sigue al líder y, si cazan por su cuenta, ronda al grupo.", letra(12f, 500, c.tinta3, alto = 1.35f))
+        }
+    }
+}
+
+/** «Mari», «Mari y Lumen», «Mari, Lumen y Tadeo». */
+private fun unirNombres(l: List<String>): String = if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString(", ") + " y " + l.last()
 
 /** Se cortó el wifi con su teléfono (v1.386): lo que se ve es lo último que contó. */
 @Composable

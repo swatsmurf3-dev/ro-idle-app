@@ -74,6 +74,8 @@ interface ControlUi {
     fun quitarGrupo(numero: Int): String? = null
     /** «Solo apoyo» de la cuenta del lugar [lugar] (la que sigue al líder): usa habilidades de apoyo y se queda atrás. */
     fun soloApoyo(lugar: Int, si: Boolean): String? = null
+    /** A quién sigue [clave] cuando solo apoya (v1.392): una de las opciones de su ficha ([SigueVista.opciones]). */
+    fun aQuienSigue(clave: String, eleccion: String): String? = null
     /** Cambia el usuario, la contraseña o el personaje de la cuenta del lugar [lugar] (un diálogo). */
     fun cambiarCuenta(lugar: Int): String? = null
     /** Quita la cuenta del lugar [lugar] de la app (pregunta antes). */
