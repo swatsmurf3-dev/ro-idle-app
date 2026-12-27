@@ -4927,7 +4927,7 @@ class Sesion(
         /** Con dos piezas iguales la forja no sabría cuál es la suya si se reconecta a mitad. */
         const val REPETIDA = "lleva otra pieza igual en la mochila, con las mismas runas (véndela o guárdala para que sepa cuál refinar)"
         /** Lo que dice al entrar a una cuenta sin personajes (v1.256). */
-        const val SIN_PERSONAJES = "La cuenta no tiene personajes todavía. Créalo en la pantalla de inicio con «Crear personaje»."
+        const val SIN_PERSONAJES = "La cuenta no tiene personajes todavía. Créalo en «Crear cuenta o personaje»."
 
         /** Espera entre reintentos: crece y se queda en 2 min. Nunca cero. */
         val ESPERAS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000)

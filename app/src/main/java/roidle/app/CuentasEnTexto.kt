@@ -18,7 +18,7 @@ object CuentasEnTexto {
 
     /**
      * Todas, una por usuario y en este orden: las de la app (por su lugar, v1.292: «Cuenta 2 · Grupo 1»), [creadas] (las de «Cuentas
-     * creadas con la app», de la más vieja a la más nueva) y las de los perfiles guardados. De una creada que está en uso, la fila de arriba
+     * creadas con la app», de la más vieja a la más nueva), las guardadas sin usar (v1.393) y las de los perfiles guardados. De una creada que está en uso, la fila de arriba
      * toma su correo, su nombre, su teléfono y el día. Cada una con su personaje, su clase y su nivel de la última vez que entró (v1.377).
      */
     fun todas(contexto: Context, creadas: List<ListaDeCuentas.Fila>): List<ListaDeCuentas.Fila> {
@@ -29,6 +29,7 @@ object CuentasEnTexto {
             filas += f.copy(personaje = nombre(l, f.personaje))
         }
         filas += creadas
+        Credenciales.guardadas(contexto).forEach { g -> filas += fila(contexto, g.cuenta, "Sin usar") }
         Credenciales.perfiles(contexto).forEach { pf ->
             pf.cuentas.forEach { c -> filas += fila(contexto, c, "En el perfil «${pf.nombre}»") }
         }

@@ -294,7 +294,7 @@ class CuentasEnPantallaV377Test {
 
         // «Pegar» con varias: se elige por su personaje (con su usuario debajo); la que no se sabe, por su usuario.
         nav.copiadas = listOf(CredencialVista("bruma_pay", "x1", ""), CredencialVista("ajena_pay", "zz", "3"), CredencialVista("otra_pay", "zz"), CredencialVista("cuarta_pay", "zz", "Kaelion"))
-        nav.crearPersonaje = true; esperar()
+        esperar()
         val paraElegir = textos(act).let { l -> l.drop(l.indexOf("En lo copiado hay 4 cuentas: ¿cuál pongo?") + 1) }
         assertEquals(listOf("Bruma", "Sacerdote · Nv 74 · bruma_pay", "ajena_pay", "El personaje del espacio 3", "otra_pay", "El primer personaje de la cuenta", "Kaelion", "cuarta_pay"),
             paraElegir.take(8))
@@ -328,7 +328,7 @@ class CuentasEnPantallaV377Test {
         val opciones = dialogo().listView.adapter.let { a -> (0 until a.count).map { a.getItem(it).toString() } }
         assertEquals(listOf("Arkan · Caballero · Nv 78 · Grupo 1", "Bruma · Sacerdote · Nv 74 · Grupo 1", "Lumen · Cazador · Nv 61 · Grupo 1", "nueva_pay · Grupo 1"), opciones)
         dialogo().dismiss()
-        // «Cambiar datos» y «Quitar de la app», por su personaje aunque «Personaje» esté en blanco.
+        // «Editar datos» y «Quitar de la app», por su personaje aunque «Personaje» esté en blanco.
         assertNull(c.cambiarCuenta(1)); esperar(300)
         assertEquals("Cambiar Bruma", shadowOf(dialogo()).title.toString())
         dialogo().dismiss()

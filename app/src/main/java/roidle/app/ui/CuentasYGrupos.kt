@@ -61,6 +61,8 @@ fun CuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
                 Texto("Todavía no hay cuentas en la app", letra(14.5f, 600, c.tinta), lineas = 1)
                 Texto("Agrega las tuyas: después eliges con cuáles armas cada grupo y cuáles juegan solas.", letra(12.5f, 500, c.tinta3, alto = 1.4f))
             }
+            LoQueSeEstaCreando(control, nav)
+            GuardadasSinUsar(v, control, nav)
             AgregarCuenta(control, nav)
         } else {
             if (t.porLider) AvisoDelNavegador()
@@ -70,9 +72,11 @@ fun CuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
                 "user", t.solas, nav)
             if (t.apagadas.isNotEmpty()) TarjetaDeSueltas(if (t.apagadas.size == 1) "No se conecta" else "No se conectan", "Guardadas en la app, pero apagadas.",
                 "power", t.apagadas, nav)
+            LoQueSeEstaCreando(control, nav)
+            GuardadasSinUsar(v, control, nav)
             AgregarCuenta(control, nav)
             Texto("Toca «Editar» en un grupo para cambiarle el nombre, sus cuentas o quién lo lleva. Toca una cuenta para cambiarla de grupo, dejarla " +
-                "sola o apagarla. Un grupo se arma en el juego con 2 cuentas o más, y cada grupo caza en su mapa. Para repartirlo en dos teléfonos: en uno, " +
+                "sola, apagarla o cambiarla por otra. Un grupo se arma en el juego con 2 cuentas o más, y cada grupo caza en su mapa. Para repartirlo en dos teléfonos: en uno, " +
                 "«Editar» y «En dos teléfonos»; en el otro, «Unirme con un código».",
                 letra(12.5f, 500, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
         }
@@ -297,6 +301,13 @@ fun AgregarCuenta(control: ControlUi, nav: EstadoNav) {
             Icono("user-plus", c.enlace, 17f)
             Texto("Agregar cuenta", letra(14f, 600, c.enlace), lineas = 1)
         }
+        Separador()
+        // Paso a paso, también con la app conectada (v1.393; antes, solo en la pantalla de inicio).
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.abrirCrear(control) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            Icono("sparkles", c.enlace, 17f)
+            Texto("Crear cuenta o personaje", letra(14f, 600, c.enlace), lineas = 1)
+        }
     }
 }
 
@@ -349,11 +360,12 @@ fun HojasDeCuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     // «Unirme con un código» (v1.385): al grupo del otro teléfono.
     LaunchedEffect(nav.uniendome, t == null) { if (nav.uniendome && t == null) nav.uniendome = false }
     HojaInferior(abierta = nav.uniendome && t != null, alCerrar = { nav.uniendome = false }) { if (t != null) HojaParaUnirse(t, control, nav) }
+    HojaDelCambio(v, control, nav)
 }
 
 /**
  * La hoja de una cuenta: quién es y lo que hace; dónde juega (cada grupo con sus cuentas, un grupo nuevo, sola o no se conecta: vale con un
- * toque); que lleve su grupo y cambiarle el nombre; «Solo apoyo»; sus datos para copiar; su ficha, cambiar sus datos y quitarla.
+ * toque); que lleve su grupo y cambiarle el nombre; «Solo apoyo»; sus datos para copiar; su ficha, cambiarla por otra (v1.393), editar sus datos y quitarla.
  */
 @Composable
 private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: ControlUi, nav: EstadoNav) {
@@ -438,8 +450,12 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
         cu.clave?.let { clave ->
             BotonSecundario("Ver su ficha", Modifier.fillMaxWidth(), alto = 44f, icono = "user") { nav.cuentaAbierta = null; nav.cuentas = false; nav.verPersonaje(clave) }
         }
+        // Otra en su lugar, con un toque (v1.393): sin quitar esta y escribir la nueva.
+        BotonSecundario("Cambiar por otra cuenta", Modifier.fillMaxWidth(), alto = 44f, icono = "refresh-cw") {
+            nav.cuentaAbierta = null; nav.cambio = CambioDeCuenta(sale = cu.id)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonSecundario("Cambiar datos", Modifier.weight(1f), alto = 44f, relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp), icono = "pencil") {
+            BotonSecundario("Editar datos", Modifier.weight(1f), alto = 44f, relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp), icono = "pencil") {
                 nav.aviso.mostrar(control.cambiarCuenta(cu.lugar))
             }
             BotonDelineado("Quitar de la app", Modifier.weight(1f), color = c.rojo, borde = c.rojo.al(0.5f), alto = 44f, radio = 12f, tam = 13.5f) {

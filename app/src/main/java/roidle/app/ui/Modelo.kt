@@ -890,6 +890,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val deAlla: List<VistaPersonaje> = emptyList(),
     /** Las opciones generales de un grupo en dos teléfonos (v1.386); null si no va en dos. */
     val opcionesDeLosDos: OpcionesDeLosDos? = null,
+    /** Las cuentas que la app conoce y no usa (v1.393): se ponen con un toque. */
+    val sinUsar: List<CuentaSinUsarVista> = emptyList(),
 ) {
     /** Los de aquí y los del otro teléfono, estos detrás de los de su grupo: para lo que se ve de todos (la barra, Inicio, las fichas y la Guía de builds). */
     val todos: List<VistaPersonaje> = if (deAlla.isEmpty()) personajes else {
@@ -968,6 +970,12 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 
 /** Para entrar a una cuenta (v1.261): la guardada de cada uno en Cuentas, o una leída de lo copiado. [personaje] vacío = el primero. */
 @Immutable data class CredencialVista(val usuario: String, val contrasena: String, val personaje: String = "")
+
+/**
+ * Una cuenta que la app conoce y no está en ella (v1.393): su [usuario] (la identifica), quién es, de dónde sale ([origen]: «creada con la app», «del
+ * perfil «Noche»»; vacío, la guardaste al sacarla) y si se puede borrar desde ahí ([borrable]).
+ */
+@Immutable data class CuentaSinUsarVista(val usuario: String, val quien: QuienVista, val origen: String = "", val borrable: Boolean = false)
 
 /** Cómo va «Crear personaje» de la pantalla de inicio (v1.256). */
 enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }

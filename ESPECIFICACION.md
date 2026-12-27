@@ -16640,3 +16640,39 @@ Cada personaje que caza muestra los buffs que tiene puestos (los iconos de estad
 
 `AQuienSigueV392Test` (núcleo) prueba la ronda y la config. Lo de la caza y la pantalla va sin pruebas propias: Angel pidió subirlo así y probarlo en el juego. Por ver ahí: que el servidor deje elegir a quién se sigue
 (`capacidades.quemSeguir`). Si no lo deja, la ficha lo dice y va con el líder, como antes.
+
+## Crear cuentas paso a paso, y cambiar una por otra (v1.393, 27-dic-2026)
+
+Angel: «Puede hacer más organizada o más fácil lo que viene siendo la creación de personajes de las cuentas, ya que es muy revuelto el proceso actual» y «si son varias cuentas o diferentes mejor dicho es muy
+revuelto quitar una y luego otra a veces se confunde».
+
+### «Cuenta o personaje nuevo» (`HojaDeCrear`)
+
+Antes eran dos formularios largos que se abrían en medio de la pantalla de inicio, y para crear un personaje había que escribir arriba la cuenta. Ahora es una sola entrada, «Crear cuenta o personaje» (en la
+pantalla de inicio y, también con la app conectada, en Cuentas y grupos), a pantalla completa y con una cosa por paso:
+
+1. **Dónde**: en una cuenta nueva o en una que ya tienes, que se elige de la lista sin escribir nada (o «Otra cuenta», escribiéndola). Arriba salen las que se quedaron sin personaje. En una que ya tienes, solo con la
+   app desconectada: la app tiene que entrar a esa cuenta.
+2. **El personaje**: viene con un nombre inventado («Inventar otro nombre»), el sexo y el cabello, plegado.
+3. **La cuenta** (solo si es nueva): tu correo. Lo que inventó la app (usuario, contraseña, nombre y teléfono) va plegado, y se abre solo si el juego rechazó algo.
+
+Después muestra cómo va, con lo hecho y lo que falta. Se puede cerrar: sigue solo, y la pantalla de inicio y Cuentas y grupos dicen cómo va. Al terminar en una cuenta que ya tenías, «Entrar con X» avisa qué personaje
+deja de cazar, porque una cuenta juega con uno a la vez.
+
+### Cambiar una cuenta por otra
+
+En la hoja de cada cuenta (Cuentas y grupos), «Cambiar por otra cuenta»: se elige quién entra y toma su mismo lugar, su grupo y, si lo llevaba, el mando. La que sale queda en «Guardadas, sin usar», con sus datos, y
+vuelve con un toque. Ahí están también las creadas con la app y las de los perfiles que no están en uso. Con los seis lugares ocupados, «Usar» pregunta por cuál entra. Si las dos ya están en la app, se cambian el lugar.
+
+«Quitar de la app» pregunta si guardarla o borrarla. Las guardadas van en el mismo archivo cifrado que las demás, no en el Registro ni en los informes.
+
+### Lo que hacía que se confundiera
+
+- El mapa fijado se recordaba por lugar: la cuenta nueva se iba al de la que habías quitado. También al cargar un perfil.
+- Si la que quitabas se jugaba a mano en el navegador, la nueva no se conectaba.
+- Al reconectar, la app puede cambiar dos cuentas de lugar, y un diálogo que ya estaba abierto se aplicaba a la que no era. Ahora la busca por su usuario al confirmar.
+- La que lleva el autopiloto no se podía cambiar ni quitar sin desconectar, y no se sabía cuál era. Ahora se puede: la app vuelve a conectar todas.
+
+### Cómo se probó
+
+Sin pruebas nuevas de esto: Angel pidió subirlo así y probarlo él. Se adaptaron las que citaban las pantallas de antes.
