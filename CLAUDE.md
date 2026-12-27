@@ -160,6 +160,10 @@ apps se hablan directo por el wifi (`EnlaceDeTelefonos`): cada una cuenta cómo 
   distintos no se sincronizan y van por turnos.
 - Algo nuevo que decida el piloto del grupo tiene que contar con las cuentas del otro teléfono (`ConOtroTelefono.compartidas` y `.supuestas`) y no decidirse en el que sigue (`ConOtroTelefono.sigue`): las pruebas son
   `DosTelefonosEnLaCazaV385Test` y `SincroniaEnLaCazaV385Test`.
+- Los dos teléfonos se manejan desde el que lleva el grupo (v1.386, `MandoDelGrupo`): sus opciones generales valen en los dos (`AjustesDelGrupo`: una opción general nueva va ahí también, o en el otro teléfono no
+  cambia) y las fichas de los del otro llegan enteras (`VistaPersonaje`, `FichaEntreTelefonos`). Lo que se agregue a la ficha va con valor por omisión (si no, una app de otra versión no la lee) y sin nada de las
+  cuentas; lo que se toque en ella, como `PedidoDeFicha`, y si no se puede desde el otro teléfono, escondido con `deAlla`. En la pantalla, lo que se ve de todos usa `VistaApp.todos`; `personajes` son los de aquí.
+  Pruebas: `AjustesDelGrupoV386Test` y `MandoEnLaCazaV386Test` (caza), `FichasEntreTelefonosV386Test` y `ManejarLosDosV386Test` (app).
 
 ## Ver en vivo
 

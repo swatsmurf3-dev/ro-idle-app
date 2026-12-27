@@ -3509,9 +3509,13 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         return n.takeIf { r.grupo(it).codigo != null && !r.grupo(it).loLlevaElOtro }
     }
 
-    /** Los personajes del otro teléfono: sus fichas, con lo que se les cambió aquí y todavía no contestan. */
+    /**
+     * Los personajes del otro teléfono: sus fichas, con lo que se les cambió aquí y todavía no contestan. Si hace rato que no se comunican, ninguna: lo último que
+     * contó ya no es como están.
+     */
     private fun losDelOtroTelefono(): List<VistaPersonaje> {
-        if (!Registro.activo || LosDeAlla.fichas.isEmpty()) return emptyList()
+        val hay = MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.LISTO || MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.CORTADO
+        if (!Registro.activo || !hay || LosDeAlla.fichas.isEmpty()) return emptyList()
         return losDeAlla.vistas(grupoEnDos() ?: return emptyList(), { Preferencias.general(act, it) })
     }
 

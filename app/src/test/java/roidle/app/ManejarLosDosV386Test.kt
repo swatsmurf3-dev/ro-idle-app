@@ -406,6 +406,27 @@ class ManejarLosDosV386Test : DosTelefonosEnLaApp() {
         sinErrores()
     }
 
+    @Test fun `si se corta el wifi se ve un rato lo ultimo que conto, y despues ya no`() {
+        val l = Lleva(); val c = l.c
+        fun va(a: Alla) { MandoEntreTelefonos.ver(a, false); c.refrescarYa(); esperar() }
+        l.nav.verPersonaje("ta0"); esperar()
+        assertTrue(c.vista.deAlla.none { it.sinNoticias })
+        va(Alla.CORTADO)
+        assertEquals(listOf("Vesper", "Lumen"), c.vista.deAlla.map { it.nombre }); assertTrue(c.vista.deAlla.all { it.sinNoticias })
+        assertTrue(textos(l.act).toString(), textos(l.act).any { it.startsWith("Ahora no me comunico con su teléfono") })
+        // Pasado ese rato, lo que contó es de hace minutos: ni sus fichas, ni sus números en los del grupo, ni las opciones de los dos.
+        val exp = c.vista.grupos!!.grupos.first().expHora
+        va(Alla.NADA)
+        assertEquals(listOf("Arkan", "Bruma"), c.vista.todos.map { it.nombre }); assertNull(c.vista.opcionesDeLosDos)
+        assertFalse("$exp", exp == c.vista.grupos!!.grupos.first().expHora); assertFalse(c.vista.grupos!!.grupos.first().dosTelefonos!!.conFichas)
+        assertTrue("su ficha estaba abierta: queda una de aquí", "Arkan" in textos(l.act)); assertFalse(textos(l.act).toString(), "Lumen" in textos(l.act))
+        assertEquals("Ya no está en la lista: vuelve a abrir su ficha.", c.haceSoloDe("ta0", "pase", false))
+        // Se encuentran otra vez.
+        va(Alla.LISTO)
+        assertEquals(listOf("Arkan", "Bruma", "Vesper", "Lumen"), c.vista.todos.map { it.nombre }); assertTrue(c.vista.deAlla.none { it.sinNoticias })
+        sinErrores()
+    }
+
     @Test fun `todo lo que se puede en una ficha se le pide a su telefono`() {
         val l = Lleva(); val c = l.c
         fun pide(p: PedidoDeFicha, quien: String = "Lumen", que: () -> String?) { val antes = l.pedidos.size; assertNull(que()); assertEquals(antes + 1, l.pedidos.size); assertEquals(quien to p, l.pedidos.last().let { it.first to it.second }) }
