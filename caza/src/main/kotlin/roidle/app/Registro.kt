@@ -41,9 +41,18 @@ object Registro {
      * cada carta y cada objeto raro o que le sirve a quien lo recogió, aparte del registro (se guarda con el historial).
      */
     val hallazgos = roidle.nucleo.Hallazgos()
+    /**
+     * Lo último que recogieron los del otro teléfono, si este lleva un grupo en dos (v1.387, [Sincronia]; con la bolsa común, lo que cae le puede tocar a cualquiera
+     * de los cuatro): del más nuevo al más viejo, y solo para verlo aquí. Lo guarda y lo avisa su teléfono.
+     */
+    @Volatile var hallazgosDeAlla: List<roidle.nucleo.Hallazgos.Hallazgo> = emptyList()
+    /** Cuánto recogió cada uno en la última hora, valga la pena o no (v1.387). */
+    val recogidos = roidle.nucleo.Hallazgos.Recogidos()
     /** Al anotar un hallazgo (la caza avisa de los que hay que mirar sí o sí). */
     @Volatile var alHallazgo: ((roidle.nucleo.Hallazgos.Hallazgo) -> Unit)? = null
-    @Volatile private var hallazgoRoto = false
+    /** Cuántas veces no se pudo mirar lo que cayó, y por qué la última (se dice una vez; en el informe, siempre). */
+    @Volatile private var hallazgosRotos = 0
+    @Volatile private var porQueRoto = ""
 
     /**
      * Anota lo que recogió [quien] en [mapa] si es un hallazgo (v1.369). [motivo]: por qué lo guarda quien lo recogió (lo que dice su mochila;
@@ -55,6 +64,8 @@ object Registro {
     fun anotarHallazgo(itemId: Int, cantidad: Int, runas: List<roidle.nucleo.Runa>, quien: String, mapa: String,
                        motivo: (roidle.nucleo.EnMochila, Boolean) -> String?) {
         if (quien.isBlank()) return
+        val ahora = System.currentTimeMillis()
+        recogidos.anotar(quien, cantidad, ahora)
         try {
             val o = datos.objeto(itemId) ?: return
             val chance = datos.mejorProbabilidad(itemId)
@@ -62,13 +73,25 @@ object Registro {
             if (!roidle.nucleo.Hallazgos.candidato(o, chance, buscado, itemId in datos.objetosDeBuilds)) return
             val suelto = roidle.nucleo.EnMochila(-1, itemId, 0, cantidad, 0L, 0, emptyList(), runas, protegidaDelNpc = roidle.nucleo.Runas.protegida(runas))
             val porQue = motivo(suelto, false)?.takeIf { it in roidle.nucleo.Hallazgos.LE_SIRVE } ?: motivo(suelto, true)
-            val h = roidle.nucleo.Hallazgos.de(o, cantidad, runas, chance, porQue, buscado, quien, mapa, System.currentTimeMillis()) ?: return
+            val h = roidle.nucleo.Hallazgos.de(o, cantidad, runas, chance, porQue, buscado, quien, mapa, ahora) ?: return
+            recogidos.anotarHallazgo(quien, cantidad, ahora)
             // Los que hay que mirar sí o sí también quedan en el registro, una vez (los repetidos van en la misma fila de Hallazgos).
             if (hallazgos.anotar(h) && h.destacado) anotar("[$quien] Recogió ${roidle.nucleo.EquipoDeBuild.nombreConRanuras(o, itemId)}: ${roidle.nucleo.Hallazgos.nota(h).replaceFirstChar { it.lowercase() }}.")
             alHallazgo?.invoke(h)
         } catch (e: Exception) {
-            if (!hallazgoRoto) { hallazgoRoto = true; anotar("Hallazgos: no pude anotar lo que recogió $quien (${e.javaClass.simpleName}).") }
+            porQueRoto = "${e.javaClass.simpleName}: ${e.message}"
+            if (hallazgosRotos++ == 0) anotar("Hallazgos: no pude anotar lo que recogió $quien (${e.javaClass.simpleName}).")
         }
+    }
+
+    /** Los hallazgos en el informe (v1.387): cuántos hay, hace cuánto cayó el último y qué recogió cada uno en la última hora. Así se ve si la lista está quieta o si no cayó nada. */
+    private fun textoDeHallazgos(): String {
+        val ahora = System.currentTimeMillis()
+        val cada = (listOf(nombrePersonaje) + Acompanantes.lista.map { it.nombre }).filter { it.isNotBlank() }.distinct()
+            .joinToString(", ") { n -> recogidos.enLaHora(n, ahora).let { "$n ${it.objetos} (${it.hallazgos} hallazgos)" } }
+        return hallazgos.enPalabras(ahora) + (if (cada.isEmpty()) "" else " · recogido en la última hora: $cada") +
+            (if (hallazgosDeAlla.isEmpty()) "" else " · del otro teléfono, ${hallazgosDeAlla.size}") +
+            (if (hallazgosRotos == 0) "" else " · no pude anotar $hallazgosRotos ($porQueRoto)")
     }
     /** Saca la munición de los hallazgos guardados (v1.376: ya no se anota; esto es lo que quedó de antes). */
     fun sinMunicionEnHallazgos(): Int = hallazgos.quitar { h -> datos.objeto(h.itemId)?.let(roidle.nucleo.Hallazgos::esMunicion) == true }
@@ -1840,6 +1863,7 @@ object Registro {
         Caza.estadoSp().forEach { (n, t) -> appendLine("SP · $n: $t") }
         Caza.estadoDelBono().forEach { (n, t) -> appendLine("Bono de botín · $n: $t") }
         Caza.estadoRecogidas().forEach { (n, t) -> appendLine("Recogidas · $n: $t") }
+        appendLine("Hallazgos: ${textoDeHallazgos()}")
         // Lo que se decidió con los agresivos ignorados (v1.271): a quién mata además el bot y de quién cuidarse.
         Autopiloto.ignoradosDecididos.forEach { (clave, t) -> appendLine("Ignorados · ${clave.substringBefore('|')}: $t") }
         cambioDeClase.forEach { (n, t) -> if (t.isNotBlank()) appendLine("Cambio de clase · $n: $t") }

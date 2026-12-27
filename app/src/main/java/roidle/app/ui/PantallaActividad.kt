@@ -64,8 +64,10 @@ fun quienDe(l: LineaVista, principal: String?): String? = l.quien ?: principal
  */
 @Composable
 fun PantallaActividad(v: VistaApp, control: ControlUi, nav: EstadoNav) {
+    // Los hallazgos, también los de los del otro teléfono (v1.387); su registro se lee en el suyo.
+    val quienes = if (nav.vistaActividad == VistaActividad.HALLAZGOS) v.todos else v.personajes
     // Uno que ya no está en la cuenta (cambió el perfil): vuelve a todos.
-    val quien = nav.quienActividad?.takeIf { q -> v.personajes.any { it.nombre == q } }
+    val quien = nav.quienActividad?.takeIf { q -> quienes.any { it.nombre == q } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TituloDePestana("Actividad") {
             BotonPrincipal("Copiar informe", alto = 40f, radio = 20f, tam = 13f) { nav.aviso.mostrar(control.copiarRegistro()) }
@@ -75,10 +77,10 @@ fun PantallaActividad(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         ControlSegmentado(VistaActividad.entries.map { if (it == VistaActividad.HALLAZGOS && sinVer != null) "${it.texto} · $sinVer" else it.texto },
             nav.vistaActividad.ordinal) { nav.vistaActividad = VistaActividad.entries[it] }
         // De quién: solo con más de uno (con uno solo, «Todos» y su nombre eran lo mismo).
-        if (v.personajes.size > 1) Row(Modifier.sangrado(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        if (quienes.size > 1) Row(Modifier.sangrado(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip("Todos", quien == null, relleno = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) { nav.quienActividad = null }
-            v.personajes.forEach { p ->
+            quienes.forEach { p ->
                 Chip(p.nombre, quien == p.nombre, relleno = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) { nav.quienActividad = p.nombre }
             }
         }

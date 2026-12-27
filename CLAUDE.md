@@ -164,6 +164,8 @@ apps se hablan directo por el wifi (`EnlaceDeTelefonos`): cada una cuenta cómo 
   cambia) y las fichas de los del otro llegan enteras (`VistaPersonaje`, `FichaEntreTelefonos`). Lo que se agregue a la ficha va con valor por omisión (si no, una app de otra versión no la lee) y sin nada de las
   cuentas; lo que se toque en ella, como `PedidoDeFicha`, y si no se puede desde el otro teléfono, escondido con `deAlla`. En la pantalla, lo que se ve de todos usa `VistaApp.todos`; `personajes` son los de aquí.
   Pruebas: `AjustesDelGrupoV386Test` y `MandoEnLaCazaV386Test` (caza), `FichasEntreTelefonosV386Test` y `ManejarLosDosV386Test` (app).
+- Los hallazgos de los del otro teléfono llegan al que lleva el grupo por el mismo enlace, mientras tiene la app a la vista (v1.387, `Registro.hallazgosDeAlla`: solo para verlos; los guarda y los avisa el suyo). Pruebas:
+  `HallazgosV387Test` (núcleo, caza y app).
 
 ## Ver en vivo
 
