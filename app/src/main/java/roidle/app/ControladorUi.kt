@@ -59,6 +59,7 @@ import roidle.app.ui.ControlUi
 import roidle.app.ui.CuentaVista
 import roidle.app.ui.CuentaNuevaVista
 import roidle.app.ui.CuentaCreadaVista
+import roidle.app.ui.CuentaSinUsarVista
 import roidle.app.ui.DatosDeConexion
 import roidle.app.ui.EstadoFila
 import roidle.app.ui.EstadoPj
@@ -252,6 +253,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             ahora = ahora,
             seguridad = parte("la seguridad", SeguridadVista()) { Seguridad.vista(act) },
             grupos = parte("tus grupos", null) { gruposVista(vistas, alla, m) },
+            sinUsar = parte("las cuentas sin usar", emptyList()) { sinUsarVista() },
             ahoras = parte("lo que hace cada grupo", emptyMap()) { ahoras(lista, vistas, ahora) },
             hallazgos = parte("los hallazgos", emptyList()) { hallazgos(lista) },
             deAlla = alla,
@@ -321,7 +323,45 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             paraEmpezar = if (aMano || x.paso == Paso.DETENIDO) emptyList() else parte("las misiones para empezar$de", emptyList()) { paraEmpezarDe(x) },
             plan = parte("su plan$de", null) { planDe(x) },
             haceSolo = parte("lo que hace solo$de", emptyList()) { interruptoresDe(x) },
+            buffs = if (aMano || x.paso != Paso.CAZANDO) null else parte("sus buffs$de", null) {
+                ApoyoDelGrupo.buffsDe(x.nombre, if (a != null) a.grupo else Registro.grupo)?.let { roidle.app.ui.BuffsVista(it.puestos, it.faltan, it.de) }
+            },
+            sigue = if (aMano || x.paso != Paso.CAZANDO) null else parte("a quién sigue$de", null) { sigueDe(x) },
         )
+    }
+
+    /** A quién sigue [x] si en su grupo solo apoya (v1.392), con lo que se le puede elegir; null si no solo apoya o si lleva el grupo. */
+    private fun sigueDe(x: Personaje): roidle.app.ui.SigueVista? {
+        val como = ApoyoDelGrupo.vista(x.nombre) ?: return null
+        val a = (x as? PersonajeAcompanante)?.a
+        val elegido = Preferencias.aQuienSigue(act.almacenes, x.nombre)
+        val grupo = if (a != null) a.grupoDelBot else Registro.grupoDelBot
+        val otros = grupo.filter { !it.yo && !it.lider }.map { it.nombre.trim() }.filter { it.isNotEmpty() }
+        // El elegido que ahora no está en el grupo sigue en la lista: si no, no se vería qué hay elegido.
+        val conElSuyo = if (elegido is roidle.nucleo.AQuienSigue.A && otros.none { it.equals(elegido.nombre, ignoreCase = true) } &&
+            grupo.none { it.lider && it.nombre.trim().equals(elegido.nombre, ignoreCase = true) }) otros + elegido.nombre else otros
+        fun opcion(q: roidle.nucleo.AQuienSigue, texto: String) = roidle.app.ui.OpcionDeSeguir(q.clave, texto)
+        val opciones = if ((if (a != null) a.eligeAQuienSeguir else Registro.eligeAQuienSeguir) != true) emptyList() else
+            listOf(opcion(roidle.nucleo.AQuienSigue.LoMejor, "Lo elige la app"), opcion(roidle.nucleo.AQuienSigue.AlLider, "Al líder"),
+                opcion(roidle.nucleo.AQuienSigue.Rondar, "Rondar al grupo")) + conElSuyo.map { opcion(roidle.nucleo.AQuienSigue.A(it), it) }
+        return roidle.app.ui.SigueVista(opciones.firstOrNull { roidle.nucleo.AQuienSigue.de(it.clave) == elegido }?.clave ?: elegido.clave, como.texto, opciones)
+    }
+
+    override fun aQuienSigue(clave: String, eleccion: String): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Sigue(eleccion), "sigue") { v -> v.copy(sigue = v.sigue?.copy(elegido = eleccion)) }
+        val x = personaje(clave) ?: return "Ya no está en la lista: vuelve a abrir su ficha."
+        val nombre = x.nombre.trim()
+        if (nombre.isEmpty()) return "Todavía no sé su nombre: espera a que entre."
+        val q = roidle.nucleo.AQuienSigue.de(eleccion)
+        if (Preferencias.aQuienSigue(act.almacenes, nombre) == q) return null
+        Preferencias.guardarAQuienSigue(act.almacenes, nombre, q)
+        refrescarYa()
+        return when (q) {
+            is roidle.nucleo.AQuienSigue.A -> "$nombre sigue a ${q.nombre}."
+            roidle.nucleo.AQuienSigue.Rondar -> "$nombre ronda al grupo: va primero con quien se quedó sin buffs."
+            roidle.nucleo.AQuienSigue.AlLider -> "$nombre sigue siempre al líder."
+            else -> "$nombre sigue al líder y, si cazan por su cuenta, ronda al grupo."
+        }
     }
 
     /**
@@ -648,11 +688,16 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         val rotacion = cfg?.let { EditarConfig.skillsDe(it) }.orEmpty().toSet()
         val apoyos = cfg?.optJSONObject("suporte")?.optJSONArray("lista")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("skillId") } }.orEmpty().toSet()
         val pasivas = Registro.datos.pasivas
+        // Las patadas del Taekwon salen solas de los golpes y sus posturas trabajan sin estar en ninguna lista (v1.391: decía «Sin uso»).
+        val clase = roidle.nucleo.AjustesDelJuego.clase(x.claseId)
+        val niveles = x.skills.associate { it.id to it.nivel }
+        val patadas = roidle.nucleo.PatadasDeTaekwon.salenCon(cfg, clase, niveles).map { it.patada }
+        val solas = roidle.nucleo.PatadasDeTaekwon.solas(cfg, clase, niveles)
         return x.skills.filter { it.nivel > 0 }.map { s ->
             HabilidadVista(s.nombre.ifBlank { "Habilidad ${s.id}" }, s.nivel, when {
-                s.id in rotacion -> UsoHabilidad.ATAQUE
+                s.id in rotacion || s.id in patadas -> UsoHabilidad.ATAQUE
                 s.id in apoyos -> UsoHabilidad.APOYO
-                s.id in pasivas -> UsoHabilidad.PASIVA
+                s.id in pasivas || s.id in solas -> UsoHabilidad.PASIVA
                 else -> UsoHabilidad.SIN_USO
             })
         }.sortedBy { it.uso.ordinal }
@@ -1259,15 +1304,96 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     }
 
     override fun cambiarCuenta(lugar: Int): String? {
-        if (lugar == 0 && Registro.activo && liderDelNavegador() == null) return "Esta cuenta lleva el autopiloto ahora: para cambiar sus datos, desconecta primero."
+        porQueNoSeToca(lugar)?.let { return it }
         pantalla?.dialogoCuenta(lugar)
         return null
     }
 
     override fun quitarCuenta(lugar: Int): String? {
-        if (lugar == 0 && Registro.activo && liderDelNavegador() == null) return "Esta cuenta lleva el autopiloto ahora: para quitarla, desconecta primero."
+        porQueNoSeToca(lugar)?.let { return it }
         pantalla?.dialogoQuitarCuenta(lugar, nombreDelLugar(lugar))
         return null
+    }
+
+    /**
+     * Por qué la cuenta del lugar [lugar] no se cambia ni se quita ahora; null si se puede. La que lleva el autopiloto (el lugar 0) también, desde la
+     * v1.393: la app vuelve a conectar todas (antes pedía desconectar, y no se sabía cuál era). Con una a mano en el navegador no se reconecta.
+     */
+    private fun porQueNoSeToca(lugar: Int): String? =
+        if (lugar == 0 && Registro.activo && liderDelNavegador() == null && !Caza.aMano(act.almacenes).nadie)
+            "${nombreDelLugar(0)} lleva el autopiloto y tienes otra a mano en el navegador: vuélvela al automático o desconecta primero." else null
+
+    // ── Cambiar una cuenta por otra (v1.393) ───────────────────────────────────────────────────────
+
+    private fun sinUsar() = TusCuentas.sinUsar(act, flujo.conPersonaje())
+
+    private fun sinUsarVista(): List<CuentaSinUsarVista> = sinUsar().map { x ->
+        CuentaSinUsarVista(x.cuenta.usuario.trim(), renglonDe(Credenciales.quienEs(act, x.cuenta)), x.origen, x.borrable)
+    }
+
+    override fun cambiarPorOtra(sale: String, entra: String): String? {
+        val lugar = lugarDeId(sale) ?: return "Esa cuenta ya no está en la app."
+        val otro = TusCuentas.lugarDe(act, entra)
+        if (otro == lugar) return null
+        if (otro != null) {
+            // Las dos están en la app: se cambian el papel (dónde juega cada una y quién lleva su grupo); los datos de cada una siguen en su lugar.
+            val (r, cuentas) = repartoAhora()
+            val nuevo = roidle.nucleo.TusGrupos.intercambiar(r, lugar, otro)
+            if (nuevo == r) return "${nombreDelLugar(otro)} y ${nombreDelLugar(lugar)} ya están en el mismo grupo."
+            Preferencias.guardarReparto(act, nuevo)
+            val extra = siReconecta(nuevo, cuentas)
+            val texto = "${nombreDelLugar(otro)} toma el lugar de ${nombreDelLugar(lugar)}${dondeQueda(nuevo, otro)}. ${nombreDelLugar(lugar)} queda${dondeQueda(nuevo, lugar)}."
+            alCambiarTusGrupos()
+            return texto + extra
+        }
+        porQueNoSeToca(lugar)?.let { return it }
+        val x = sinUsar().firstOrNull { it.cuenta.usuario.trim().equals(entra.trim(), ignoreCase = true) } ?: return "Esa cuenta ya no está guardada."
+        return ponerEnLugarDe(lugar, x.cuenta, x.soloApoyo)
+    }
+
+    override fun escribirOtra(sale: String): String? {
+        val lugar = lugarDeId(sale) ?: return "Esa cuenta ya no está en la app."
+        porQueNoSeToca(lugar)?.let { return it }
+        pantalla?.dialogoCuenta(lugar, enSuLugar = true)
+        return null
+    }
+
+    override fun usarGuardada(usuario: String): String? {
+        val x = sinUsar().firstOrNull { it.cuenta.usuario.trim().equals(usuario.trim(), ignoreCase = true) } ?: return "Esa cuenta ya no está guardada."
+        val lugar = TusCuentas.guardarOAgregar(act, x.cuenta)?.first ?: return LLENA
+        alCambiarTusGrupos()
+        return "Puse a ${Credenciales.quienEs(act, x.cuenta).nombre} ${TusCuentas.conQuienes(act, lugar, ::nombreDelLugar)}: " +
+            if (Registro.activo) "se está conectando." else "se conecta al tocar «Conectar»."
+    }
+
+    override fun borrarGuardada(usuario: String): String? {
+        val x = Credenciales.guardadas(act).firstOrNull { it.cuenta.usuario.equals(usuario.trim(), ignoreCase = true) } ?: return "Esa cuenta ya no está guardada."
+        pantalla?.dialogoBorrarGuardada(x.cuenta.usuario, Credenciales.quienEs(act, x.cuenta).nombre)
+        return null
+    }
+
+    /** El lugar de la cuenta de [id] ([CuentaEnGruposVista.id]: usuario y personaje): se busca al tocar, porque la app las cambia de lugar al reconectar. */
+    private fun lugarDeId(id: String): Int? = TusCuentas.lugarDe(act, id.substringBeforeLast('|'))
+
+    /** « en Grupo 1», «, sola», «, apagada»: dónde queda la del lugar [lugar] con [r]. */
+    private fun dondeQueda(r: roidle.nucleo.TusGrupos.Reparto, lugar: Int): String = when (val n = r.lugar(lugar)) {
+        roidle.nucleo.TusGrupos.SOLA -> ", sola"
+        roidle.nucleo.TusGrupos.APAGADA -> ", apagada"
+        else -> " en ${roidle.nucleo.TusGrupos.nombre(r, n)}"
+    }
+
+    /** Pone [cuenta] en el lugar [lugar] ([TusCuentas.cambiarPorOtra]) y dice cómo quedó. Conectada, la app entra ya con ella. */
+    internal fun ponerEnLugarDe(lugar: Int, cuenta: Cuenta, soloApoyo: Boolean): String {
+        val sale = nombreDelLugar(lugar)
+        val lleva = lugar == 0 && Registro.activo && liderDelNavegador() == null
+        TusCuentas.cambiarPorOtra(act, lugar, cuenta, soloApoyo)
+        alCambiarTusGrupos()
+        val r = repartoAhora().first
+        return "${Credenciales.quienEs(act, cuenta).nombre} entra en lugar de $sale${dondeQueda(r, lugar)}. $sale queda guardada, sin usar." + when {
+            !Registro.activo || r.lugar(lugar) == roidle.nucleo.TusGrupos.APAGADA -> ""
+            lleva -> " Para eso vuelvo a conectar todas (unos segundos)."
+            else -> " Se está conectando."
+        }
     }
 
     override fun irAlMapaPropuesto(clave: String): String? {
@@ -1698,6 +1824,9 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             mapa = nombreMapa(x.mapa) ?: "",
             cambiado = c.toString() != base.toString(),
             hayOriginal = x.ranura == null && Registro.configOriginal != null,
+            patadas = roidle.nucleo.PatadasDeTaekwon.leSalen(roidle.nucleo.AjustesDelJuego.clase(x.claseId), porId.mapValues { it.value.nivel })
+                .count { it.postura in roidle.nucleo.PatadasDeTaekwon.encendidas(c) },
+            patadasContadas = (if (a == null) Registro.bot else a.bot)?.patadas?.texto() ?: "",
         )
     }
 
@@ -3298,7 +3427,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             // La cuenta escrita (v1.292): si ya está guardada, en su lugar; si no, al primero libre y a tu primer grupo (antes, siempre al de la
             // «principal», y la que estaba ahí se perdía).
             val (l, nueva) = TusCuentas.guardarOAgregar(act, Cuenta(u, contrasena, personaje.trim()))
-                ?: return "Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una en Cuentas y grupos para agregar otra."
+                ?: return LLENA
             if (nueva) agregada = l
         } else if (Credenciales.lugaresGuardados(act).isEmpty()) return "Escribe el usuario y la contraseña del juego."
         val (r, cuentas) = repartoAhora()
@@ -3325,7 +3454,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     override fun crearPersonaje(usuario: String, contrasena: String, nuevo: NuevoPersonajeVista): String? {
         // La creación entra a la cuenta: con la app conectada sacaría del juego a quien esté en ella.
         if (Registro.activo) return "Desconecta primero: para crearlo, la app entra a la cuenta."
-        if (usuario.isBlank() || contrasena.isEmpty()) return "Escribe arriba el usuario y la contraseña de la cuenta."
+        if (usuario.isBlank() || contrasena.isEmpty()) return "Falta el usuario o la contraseña de la cuenta."
         if (creacion.estado == EstadoCreacion.CREANDO) return null
         val nombre = roidle.nucleo.CrearPersonaje.normalizar(nuevo.nombre)
         roidle.nucleo.CrearPersonaje.rechazo(nombre)?.let { return it }
@@ -3407,6 +3536,8 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
             clave == "p" -> Credenciales.leer(act)
             clave.startsWith("a") -> clave.drop(1).toIntOrNull()?.let { Credenciales.leerAcompanante(act, it) }
             clave.startsWith("l") -> clave.drop(1).toIntOrNull()?.takeIf { it in 0 until roidle.nucleo.TusGrupos.CUENTAS }?.let { Credenciales.cuenta(act, it) }
+            // «u:usuario»: una de las que no están en la app (v1.393).
+            clave.startsWith("u:") -> sinUsar().firstOrNull { it.cuenta.usuario.trim().equals(clave.drop(2), ignoreCase = true) }?.cuenta
             else -> null
         } ?: return null
         if (c.usuario.isBlank()) return null
@@ -3449,7 +3580,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     }
 
     override fun agregarCuenta(): String? {
-        if (TusCuentas.lugarLibre(act) == null) return "Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."
+        if (TusCuentas.lugarLibre(act) == null) return LLENA
         pantalla?.dialogoCuenta(null)
         return null
     }
@@ -3591,6 +3722,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         val r = when (p) {
             is PedidoDeFicha.Solo -> hecho(haceSoloDe(x.clave, p.parte, p.hacer))
             is PedidoDeFicha.Apoyo -> hecho(soloApoyo(x.lugar, p.si))
+            is PedidoDeFicha.Sigue -> hecho(aQuienSigue(x.clave, p.a))
             is PedidoDeFicha.Build -> if (builds(x.clave).any { it.id == p.id }) hecho(elegirBuild(x.clave, p.id)) else no("$quien no puede seguir esa build.")
             is PedidoDeFicha.Piloto -> hecho(pausarPiloto(x.clave, p.pausar))
             is PedidoDeFicha.Mision -> ((v.misiones + v.paraEmpezar).firstOrNull { it.id == p.id }
@@ -3671,6 +3803,8 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     companion object {
 
         // Lo de los dos teléfonos de un grupo (v1.386).
+        /** Las seis ocupadas (v1.393). */
+        internal val LLENA = "Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas en la app: en Cuentas y grupos, toca una y «Cambiar por otra», o quita una."
         private const val YA_NO_ESTA = "Ya no está en la lista: vuelve a abrir su ficha."
         private const val YA_NO_VALE = "Esa compra ya no está en el plan (se recalcula)."
         private const val TODAVIA_NO_ENTRA = "Todavía no está en un mapa: espera a que entre."

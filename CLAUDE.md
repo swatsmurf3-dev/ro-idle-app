@@ -53,6 +53,7 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   La Guía de builds (`GuiaDeBuilds.kt`; lo que dice, `GuiaParaPantalla.kt`) las muestra por separado: si se agrega una build o una clase, mirar `GuiaDeBuildsV385Test` y `BuildsOficialesV385Test`.
 - Las patadas del Taekwon y del Maestro de Taekwon (v1.388, `PatadasDeTaekwon`) no van en la lista de ataques del Bot: con su postura salen solas de los puñetazos, si el Bot no está en «Solo ataque básico» y hay
   SP. Si cambia el motor o el bloque `taekwon` de la config del Bot, mirar `MaestroDeTaekwonV388Test`: sus números salen de correr `wiki/motor.js` con el Maestro de Taekwon 99/50 de `wiki/montagens.json`.
+  La lista de habilidades del Bot no las trae, solo sus posturas (v1.391): las pone la sesión con el árbol (`EstadoBot.conPatadas`). Una prueba con una lista del Bot va como la manda el servidor, sin ellas.
 - Los tiers de las builds (`nucleo/src/main/resources/roidle/nucleo/tiers-de-builds.json`, v1.298: Sola, En pareja y En grupo, los
   de la Guía de builds; v1.300: con sus variantes y las mejores combinaciones) salen de cazar con cada build en la mitad de los mapas de
   su nivel donde mejor le va: si cambian los datos o cómo caza la app, `TiersDeBuildsV298Test` falla y se rehacen con
@@ -70,6 +71,8 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
 - Las cartas que busca cada personaje (v1.384, `CartasDeBuild`): «Farmear cartas» va primero por las de la build que se le eligió y después por las del Álbum. Qué cartas acabarían puestas lo dice la
   guía del equipo (con el equipo medido, los drops y las ranuras): si cambian los objetos, los drops, las builds o el equipo medido, mirar `CartasDeBuildV384Test` (núcleo) y `CartasDeSuBuildV384Test`
   (caza), que citan cartas y piezas.
+- A quién sigue quien solo apoya (v1.392: `RondaDeBuffs` y `BuffsDelGrupo` en el núcleo, `ApoyoDelGrupo` en la caza): se escribe en la config de su Bot (`quemSeguir`, solo con la postura de apoyo). Los buffs puestos se
+  leen por el icono de estado (`BuffsDelGrupo.ICONOS`): si el cliente cambia esos números o `capacidades.quemSeguir`, mirar `AQuienSigueV392Test`. La caza y la ficha de esto quedaron sin pruebas propias (Angel pidió probarlas él en el juego).
 - `herramientas/adaptar.py` (v1.273) hace lo mismo y dice qué cambió: `python3 -I herramientas/adaptar.py --bajar` (qué hay de nuevo
   desde la última adaptación: historial, notas de parche enteras, motor, wiki, traducción, paquetes que rompen la conexión, lo nuevo
   del protocolo y si la app lo usa, las mecánicas del motor que entraron y salieron), `--aplicar` (las tres herramientas y los casos

@@ -280,11 +280,14 @@ fun resumenDelBot(b: BotJuegoVista?, conectado: Boolean): String {
     ).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
+/** «Sus 4 patadas salen solas» (las del Taekwon, v1.391). */
+private fun patadasDelBot(b: BotJuegoVista): String = if (b.salenSolas == 1) "Su patada sale sola" else "Sus ${b.salenSolas} patadas salen solas"
+
 /** Lo que hace su bot, para la fila de Ajustes: las habilidades de la rotación y la poción con su umbral. */
 fun detalleDelBot(p: VistaPersonaje): String {
     val b = p.botJuego ?: return if (p.conectado) "Su config llega del juego al conectar." else "Sin conectar."
     val habilidades = b.skills.map { it.nombre }.let { s ->
-        when (s.size) { 0 -> "Sin habilidades"; 1 -> s[0]; 2 -> "${s[0]} y ${s[1]}"; else -> "${s[0]}, ${s[1]} y ${s.size - 2} más" }
+        when (s.size) { 0 -> if (b.salenSolas > 0) patadasDelBot(b) else "Sin habilidades"; 1 -> s[0]; 2 -> "${s[0]} y ${s[1]}"; else -> "${s[0]}, ${s[1]} y ${s.size - 2} más" }
     }
     val pocion = b.pocionesHp.firstOrNull { it.elegida }?.nombre ?: p.resumen.pocion?.nombre
     return listOfNotNull(habilidades, (pocion ?: "HP") + " bajo ${b.umbralHp} %", if (b.cambiado) "cambios sin guardar" else null).joinToString(" · ")
@@ -448,7 +451,10 @@ private fun ElegirPociones(titulo: String, lista: List<PocionElegible>, color: C
 @Composable
 private fun Rotacion(p: VistaPersonaje, b: BotJuegoVista, nav: EstadoNav, editar: (CambioBot) -> Unit) {
     val c = ro
-    if (b.skills.isEmpty()) Texto("Ninguna habilidad en la rotación: el bot usa solo el ataque básico (o no ataca en «Solo habilidades»).",
+    val soloPatadas = b.skills.isEmpty() && b.salenSolas > 0
+    if (soloPatadas) Texto(patadasDelBot(b) + " de los golpes, con su postura encendida: no van en la rotación." +
+        (if (b.patadasContadas.isNotEmpty()) " Las que contó el juego: ${b.patadasContadas}." else ""), letra(12.5f, 500, c.tinta2, alto = 1.35f))
+    else if (b.skills.isEmpty()) Texto("Ninguna habilidad en la rotación: el bot usa solo el ataque básico (o no ataca en «Solo habilidades»).",
         letra(12.5f, 500, c.tinta3, alto = 1.35f))
     b.skills.forEachIndexed { i, s ->
         Row(Modifier.fillMaxWidth().background(c.superficieAlta, redondo(12f)).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -466,6 +472,7 @@ private fun Rotacion(p: VistaPersonaje, b: BotJuegoVista, nav: EstadoNav, editar
     var agregando by rememberSaveable(p.clave) { mutableStateOf(false) }
     when {
         b.skills.size >= 5 -> Texto("Caben 5: quita una para poner otra.", letra(12f, 500, c.tinta3), lineas = 1)
+        b.disponibles.isEmpty() && soloPatadas -> Unit
         b.disponibles.isEmpty() -> Texto("No sabe más habilidades de ataque que el bot pueda usar.", letra(12f, 500, c.tinta3, alto = 1.3f))
         else -> {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).marco(if (agregando) c.acento else c.bordeFuerte, redondo(12f))

@@ -221,14 +221,14 @@ class AppRealTest {
         val (act, nav) = abrir()
         val c = act.controlador
         val nuevo = NuevoPersonajeVista("Nyx_Arcana", femenino = true, peinado = 7, color = 3)
-        assertEquals("Escribe arriba el usuario y la contraseña de la cuenta.", c.crearPersonaje("", "", nuevo))
+        assertEquals("Falta el usuario o la contraseña de la cuenta.", c.crearPersonaje("", "", nuevo))
         assertEquals("El nombre no puede tener espacios.", c.crearPersonaje("angel", "secreta", nuevo.copy(nombre = "Nyx Arcana")))
         assertEquals("El nombre no puede tener espacios.", c.revisarNombre("Nyx Arcana"))
         assertEquals("Nombre demasiado largo: las letras con tilde ocupan más espacio.", c.revisarNombre("ñ".repeat(12)))
         assertNull(c.revisarNombre("  Nyx_Arcana "))
         assertEquals(EstadoCreacion.NADA, c.creacion.estado)
 
-        nav.crearPersonaje = true
+        nav.crearEn = roidle.app.ui.CredencialVista("angel", "secreta"); nav.crear = roidle.app.ui.PasoDeCrear.PERSONAJE
         esperar()
         capturar(act, "20b-real-crear-personaje")
         assertEquals(emptyList<String>(), erroresDePantalla())
@@ -243,6 +243,7 @@ class AppRealTest {
     private fun limpiarCuentas() {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         (0 until roidle.nucleo.TusGrupos.CUENTAS).forEach { Credenciales.borrarCuenta(ctx, it) }
+        Credenciales.guardadas(ctx).forEach { Credenciales.quitarDeGuardadas(ctx, it.cuenta.usuario) }
         Credenciales.guardarCuentasNuevas(ctx, emptyList())
         Credenciales.guardarCuentaNuevaActual(ctx, 0L)
         Credenciales.guardarCorreoPropio(ctx, "")
@@ -274,7 +275,7 @@ class AppRealTest {
             val (act, nav) = abrir()
             val c = act.controlador
             assertNull(c.cuentaNueva)
-            assertEquals("Primero toca «Generar datos».", c.crearCuenta())
+            assertEquals("Primero elige los datos de la cuenta.", c.crearCuenta())
 
             // Inventa los datos (el nombre, con el sexo del personaje) y los guarda en el teléfono. El correo no: falta el tuyo.
             assertNull(c.generarCuenta(femenino = true))
@@ -311,7 +312,7 @@ class AppRealTest {
             assertNull(c.revisarCuentaNueva(v2))
             assertEquals(listOf(v2.usuario), Credenciales.cuentasNuevas(act).map { it.usuario })
 
-            nav.crearCuenta = true
+            nav.crear = roidle.app.ui.PasoDeCrear.CUENTA
             esperar()
             capturar(act, "25-real-crear-cuenta")
             assertEquals(emptyList<String>(), erroresDePantalla())

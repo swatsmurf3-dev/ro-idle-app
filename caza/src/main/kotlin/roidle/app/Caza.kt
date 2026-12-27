@@ -280,12 +280,21 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         detenerTodo("Detenida por ti.")
     }
 
-    /** Cambiaste tus grupos (v1.292): si la cuenta que lleva el autopiloto ya no es la que debe, se reconecta todo; si no, se aplica ya. */
+    /**
+     * Cambiaste tus grupos (v1.292): si la cuenta que lleva el autopiloto ya no es la que debe, se reconecta todo; si no, se aplica ya. También si en
+     * su lugar ahora hay otra cuenta (v1.393: la cambiaste por otra o la quitaste); sin ninguna que conectar, se detiene.
+     */
     fun reacomodar() {
         if (hilo == null) return
         val r = Preferencias.reparto(this)
         val x = roidle.nucleo.TusGrupos.conductora(r, Credenciales.lugaresGuardados(this))
-        if (ranurasExternas == null && aMano.nadie && x != null && x != 0) reiniciar() else aplicarGrupoYa()
+        val conLaPrincipal = ranurasExternas == null && aMano.nadie
+        val otra = cuentaPrincipal.let { it != null && it != Credenciales.leer(this) }
+        when {
+            conLaPrincipal && x == null -> { Preferencias.guardarReanudar(this, 0); detenerTodo("Ya no hay cuentas para conectar.") }
+            conLaPrincipal && (x != 0 || otra) -> reiniciar()
+            else -> aplicarGrupoYa()
+        }
     }
 
     /**
@@ -344,6 +353,12 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 // suelta, sin hilo, con la cuenta conectada).
                 if (hilo !== h) return@execute
                 aMano = Preferencias.aMano(this)
+                // En el lugar 0 hay otra cuenta (v1.393): el mapa fijado, lo que buscaba y las misiones de la de antes no pasan a la nueva.
+                if (otraEnElPrimero) {
+                    otraEnElPrimero = false
+                    Autopiloto.mapaFijado = null; Registro.objetoBuscado = null
+                    Registro.piloto.copiarDe(roidle.nucleo.PilotoDeMisiones())
+                }
                 // Tus grupos (v1.292): la cuenta que lleva el autopiloto (el líder de tu primer grupo; sin grupos, la primera que se conecta) va
                 // al lugar 0. Con el «líder en navegador» o una cuenta a mano, no se mueve nada.
                 if (ranurasExternas == null && aMano.nadie) ponerConductoraEnSuLugar()
@@ -446,7 +461,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val h = hilo ?: return
         h.execute {
             if (hilo !== h) return@execute
-            Registro.anotar("Tus grupos: cambió quién lleva tu primer grupo; reconecto las cuentas para que cada una tome su lugar.")
+            Registro.anotar("Tus grupos: cambió la cuenta que lleva el autopiloto; reconecto las cuentas para que cada una tome su lugar.")
             mirada?.let { m -> mirada = null; m.terminar("La app está reconectando tus cuentas para reacomodar tus grupos. Ábrelo de nuevo en unos segundos.") }
             if (historialSinGuardar) try { guardarHistorial() } catch (e: Exception) { }
             detenerAcompanantes("Reacomodo tus grupos.")
@@ -664,6 +679,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                     sincronizarGrupo(c)
                 }
                 paso("su config") { configurarAcompanante(c) }
+                paso("a quién sigue") { aQuienSigue(c) }
                 paso("la recogida") { recogidaAcompanante(c) }
                 paso("la munición") { municionAcompanante(c) }
                 paso("la plaza") { pracaAcompanante(c) }
@@ -1467,8 +1483,32 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         if (s.enMandado || s.viajando || s.muerto || s.configuracionPendiente || s.regresoDeLaVisita != null) return
         val cfg = Registro.config ?: return
         val quien = Registro.nombrePersonaje.trim().ifEmpty { return }
-        val otra = conSuCopia(quien, cfg, delGrupo = true, ahora) ?: conSuZona(quien, cfg, ahora) ?: conSuFiltro(quien, cfg, ahora) ?: return
-        s.guardarConfig(otra)
+        val otra = conSuCopia(quien, cfg, delGrupo = true, ahora) ?: conSuZona(quien, cfg, ahora) ?: conSuFiltro(quien, cfg, ahora)
+        if (otra != null) { s.guardarConfig(otra); return }
+        // Si va delante aquí pero el grupo lo lleva el otro teléfono y su papel es solo apoyar, también elige a quién sigue (v1.392).
+        aQuienSigue(quien, s, cfg, Registro.bot, Registro.eligeAQuienSeguir, Registro.grupo, Registro.grupoDelBot, Registro.parametro("SP"), ahora)
+    }
+
+    /**
+     * A quién sigue quien solo apoya (v1.392; Angel: «seleccionar específicamente a quién siga, o … que él se dedique a recorrer el mapa dando buff»): cada
+     * segundo, lo que decide [ApoyoDelGrupo] se le escribe a su Bot si cambió («Seguir a alguien», en la pestaña Postura del juego).
+     */
+    private fun aQuienSigue(c: Companero) {
+        val s2 = c.sesion; val a = c.a
+        if (a.paso != Paso.CAZANDO || a.nombre.isBlank()) { s2.sigueA = null; return }
+        if (s2.enMandado || s2.muerto || s2.viajando || s2.configuracionPendiente || s2.regresoDeLaVisita != null || s2.pruebaCanalPase) return
+        aQuienSigue(a.nombre.trim(), s2, a.config ?: return, a.bot, a.eligeAQuienSeguir, a.grupo, a.grupoDelBot, a.parametro("SP"), System.currentTimeMillis())
+    }
+
+    private fun aQuienSigue(quien: String, s: Sesion, cfg: org.json.JSONObject, bot: roidle.nucleo.EstadoBot?, deja: Boolean?, grupo: roidle.nucleo.EstadoDeGrupo?,
+                            ids: List<roidle.nucleo.MiembroDelBot>, sp: Long?, ahora: Long) {
+        val orden = ApoyoDelGrupo.revisar(quien, cfg, bot, deja, grupo, ids, Preferencias.aQuienSigue(this, quien), Preferencias.siguePuestoPorLaApp(this, quien),
+            s.mapaConCanal, s::aCuantasCeldas, sp, ahora)
+        s.sigueA = ApoyoDelGrupo.conQuienVa(quien)
+        orden ?: return
+        orden.aviso?.let { Registro.anotar("[$quien] Apoyo: $it") }
+        orden.puesto?.let { Preferencias.guardarSiguePuestoPorLaApp(this, quien, it) }
+        if (orden.escribir && s.seguirA(cfg, orden.a)) ApoyoDelGrupo.pedido(quien, orden.a, ahora)
     }
 
     private val pedidoDeFiltro = Pedido()
@@ -9763,6 +9803,27 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
 
         /** El piloto de misiones de cada ranura con su cuenta y personaje (v1.278): sigue al reconectarse ([arrancarAcompanante]). */
         private val pilotosGuardados = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, roidle.nucleo.PilotoDeMisiones>>()
+
+        /** El lugar 0 cambió de cuenta desde la última conexión (v1.393): lo suyo se olvida al conectar ([arrancar]). */
+        @Volatile private var otraEnElPrimero = false
+
+        /**
+         * El lugar [lugar] cambió de cuenta o quedó libre (v1.393): lo que la app recuerda por lugar no pasa a la nueva. El mapa fijado seguía en
+         * memoria (la nueva se iba al de la anterior) y, si la de antes se jugaba a mano en el navegador, la nueva no se conectaba.
+         */
+        fun olvidarLoDelLugar(c: Almacenes, lugar: Int) {
+            if (lugar == 0) {
+                otraEnElPrimero = true
+                Preferencias.olvidarMapaFijadoPrincipal(c)
+                return
+            }
+            val ranura = lugar - 1
+            mapasFijados.remove(ranura)
+            Preferencias.guardarNombreAMano(c, ranura, "")
+            val m = Preferencias.aMano(c)
+            if (ranura in m.acompanantes) Preferencias.guardarAMano(c, m.copy(acompanantes = m.acompanantes - ranura))
+            enServicio { i -> if (ranura in i.aMano.acompanantes) { i.aMano = i.aMano.copy(acompanantes = i.aMano.acompanantes - ranura); i.guardarAMano() } }
+        }
 
         /** El mapa que le fijaste al acompañante de [ranura] (v1.269); null = ninguno. */
         fun mapaFijadoDe(ranura: Int): String? = mapasFijados[ranura]

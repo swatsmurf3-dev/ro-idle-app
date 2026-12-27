@@ -16553,11 +16553,13 @@ grupos; la única letra que cambia es la del Bardo defensivo en grupo, de D a F,
 - **Calor y Unión** no están en su build. Tampoco cambia el equipo: es el de la guía oficial.
 - **Sin probar con el servidor.** Los números salen del motor del juego y de la cuenta de la app; cómo queda en vivo se ve en el medidor.
 
-### Para que decidas
+### Lo que decidió Angel (27-dic: «No»)
+
+Las dos se quedan como estaban:
 
 - **La Protección Lunar 1.** Es el último punto de su guía. Al nivel 1 dura 80 s y cuesta 70 de SP: ella sola pide más SP del que recupera (3.150 por hora contra unos 2.700). Sin pociones casi no se renueva; con
   pociones se lleva entre un quinto y casi la mitad del SP que gasta. A cambio baja el daño que recibe entre 0 y 48 %, según el mapa. Se queda, como dice la guía (`PLAN_PROGRESION.md`, decisión 22).
-- **El Vinculador de Almas.** Su guía oficial también se queda en Taekwon hasta el 50, para tener Viento Suave. La app lo sigue cambiando en el 40.
+- **El Vinculador de Almas.** Su guía oficial también se queda en Taekwon hasta el 50, para tener Viento Suave. La app lo sigue cambiando en el 40 (decisión 13).
 
 ### Código
 
@@ -16627,3 +16629,106 @@ parche 1.2.9 y 1.2.10). Va en el mismo PR que la v1.389. El motor publicado sigu
 ### Comprobado
 
 - `GolpeExpansivoV390Test` (núcleo, 3) y `ZonaV228Test` con el texto nuevo. «Ver en vivo» con la página nueva: bien, con 0 conexiones de verdad.
+
+## Las patadas del Maestro de Taekwon, ahora sí en el juego (v1.391, 27-dic-2026)
+
+Angel (27-dic), con dos capturas de Belraric y la versión 329 en los dos teléfonos: su Bot en «solo básico», las posturas y Velocidad «Sin uso» y 479 Pociones Azules de la Cuenta sin tomar. Lo de la v1.388 no
+hacía nada en el juego.
+
+### Qué estaba mal
+
+La app miraba si sabe las patadas en la lista de habilidades que manda el Bot, y esa lista no las trae: trae sus posturas. Belraric tiene ahí 11 habilidades y ninguna patada. Sin verlas, la app lo seguía tratando
+como a uno que solo da puñetazos: «Solo ataque básico», sin pociones de SP y sin contarlas para elegir mapa. Las pruebas de la v1.388 no lo vieron porque la lista que usaban sí traía las patadas.
+
+### Cómo queda
+
+- **Las patadas salen de su árbol de habilidades**, que el servidor manda al entrar al mapa, con su nivel y su SP. Si todavía no llegó, vale tener la postura: el juego pide la patada para aprenderla.
+- **Con eso se enciende lo de la v1.388**: «Habilidades y ataque básico», sus pociones de SP y la cuenta de su daño. Al otro teléfono le llegan con lo demás de la cuenta, y si ese todavía tiene la versión anterior,
+  se saben por la postura.
+- **La ficha.** «Bot» dice «4 patadas» en vez de «solo básico». En Habilidades, las patadas van como «Ataque», y las posturas, Velocidad, la Percepción y la Oposición, como «Pasiva» en vez de «Sin uso».
+- **Las que cuenta el juego.** El servidor lleva la cuenta de las patadas de la sesión y en qué parte de los golpes salieron (lo muestra el menú del Bot). La app lo lee y lo dice en la ficha, en Bot, y en el informe.
+  Con las cuatro posturas y SP tendría que rondar el 50 %.
+
+### Código y pruebas
+
+- `PatadasDeTaekwon.conPatadas` (la lista con las del árbol; `EstadoBot.conPatadas`, en `Sesion.recibirBot`), `nivelDe`, `salenCon` y `solas`; `PatadasContadas` (`status.taekwon`); `BotJuegoVista.patadas` y
+  `patadasContadas`, con valor por omisión para el otro teléfono.
+- `PatadasQueNoMandaElBotV391Test` (6, núcleo), con la lista de Belraric; `MaestroDeTaekwonEnLaCazaV388Test` (7), ahora con lo que manda el Bot, sus Pociones Azules de la Cuenta y las 23
+  habilidades de su guía: con lo que la app le escribe al Bot, cada una tiene quien la use; `PatadasEnLaFichaV391Test` (app). Con el código de antes, fallan.
+- La v1.389 y la v1.390 son las del PR de la adaptación del 27-dic.
+
+---
+
+## A quién sigue quien solo apoya, y los buffs de cada uno (v1.392, 27-dic-2026)
+
+Angel (27-dic): «si tengo un sanador o otro tipo de soporte seleccionar específicamente a quien siga o en este caso que uso farmear por cuenta propia, que él se dedique a recorrer el mapa dando buff?». Después:
+«Agrega las 2, no importa que no llegue a tiempo a darle los buffs […] Pero sí que dé buffs a quien ya se les acabaron» y «agrega también en la app en las ventanas de cada uno si tienen buff o no, para así
+saber si funciona».
+
+### Cómo se puede
+
+Al personaje lo mueve el Bot del juego, y su menú deja elegir a quién sigue («Seguir a alguien») solo con la postura de apoyo. La app escribe esa elección en su config (`quemSeguir`) y la cambia mientras caza: el
+Bot camina hasta el que toca y le pone lo que le falte. Si el elegido no está, el juego sigue al líder mientras tanto.
+
+### A quién sigue
+
+En la ficha de quien solo apoya (y de uno del otro teléfono, desde el que lleva el grupo), «A quién sigue»:
+
+- **Lo elige la app** (sin tocar nada): al líder, y si alguno del grupo va con «Farmear por mi cuenta», ronda.
+- **Al líder**, siempre.
+- **Rondar al grupo**: va de uno en uno por los que están en su mapa y canal.
+- **Uno del grupo**, por su nombre.
+
+Debajo dice qué hace en ese momento: «Ronda al grupo: va con Tadeo: le falta Bendición».
+
+### La ronda (`RondaDeBuffs`)
+
+Primero va con quien se quedó sin algún buff de los que da, y entre esos, el que lleva más tiempo sin él o está más cerca. Llega, espera a que se lo ponga y pasa al siguiente; a quien no alcanza o no le entra el
+buff lo deja un rato y sigue con otro. Con todos al día, pasea por los demás. De quien no es una de tus cuentas no se saben los buffs: pasa por él cada 4 minutos, lo que dura Bendición. Cambia de uno a otro cada 8 s
+como mucho, y si el Bot no se queda con lo pedido a la tercera, lo deja 10 minutos. En la simulación, con cuatro repartidos por el mapa, cada uno pasa un 10 % del tiempo sin algún buff; siguiendo solo al líder, los
+que no son el líder pasan casi todo.
+
+### Los buffs, en la ficha
+
+Cada personaje que caza muestra los buffs que tiene puestos (los iconos de estado que manda el juego) y los que le faltan de los que dan los de su grupo, con quién se los da. También salen en el informe.
+
+### Cómo se probó
+
+`AQuienSigueV392Test` (núcleo) prueba la ronda y la config. Lo de la caza y la pantalla va sin pruebas propias: Angel pidió subirlo así y probarlo en el juego. Por ver ahí: que el servidor deje elegir a quién se sigue
+(`capacidades.quemSeguir`). Si no lo deja, la ficha lo dice y va con el líder, como antes.
+
+## Crear cuentas paso a paso, y cambiar una por otra (v1.393, 27-dic-2026)
+
+Angel: «Puede hacer más organizada o más fácil lo que viene siendo la creación de personajes de las cuentas, ya que es muy revuelto el proceso actual» y «si son varias cuentas o diferentes mejor dicho es muy
+revuelto quitar una y luego otra a veces se confunde».
+
+### «Cuenta o personaje nuevo» (`HojaDeCrear`)
+
+Antes eran dos formularios largos que se abrían en medio de la pantalla de inicio, y para crear un personaje había que escribir arriba la cuenta. Ahora es una sola entrada, «Crear cuenta o personaje» (en la
+pantalla de inicio y, también con la app conectada, en Cuentas y grupos), a pantalla completa y con una cosa por paso:
+
+1. **Dónde**: en una cuenta nueva o en una que ya tienes, que se elige de la lista sin escribir nada (o «Otra cuenta», escribiéndola). Arriba salen las que se quedaron sin personaje. En una que ya tienes, solo con la
+   app desconectada: la app tiene que entrar a esa cuenta.
+2. **El personaje**: viene con un nombre inventado («Inventar otro nombre»), el sexo y el cabello, plegado.
+3. **La cuenta** (solo si es nueva): tu correo. Lo que inventó la app (usuario, contraseña, nombre y teléfono) va plegado, y se abre solo si el juego rechazó algo.
+
+Después muestra cómo va, con lo hecho y lo que falta. Se puede cerrar: sigue solo, y la pantalla de inicio y Cuentas y grupos dicen cómo va. Al terminar en una cuenta que ya tenías, «Entrar con X» avisa qué personaje
+deja de cazar, porque una cuenta juega con uno a la vez.
+
+### Cambiar una cuenta por otra
+
+En la hoja de cada cuenta (Cuentas y grupos), «Cambiar por otra cuenta»: se elige quién entra y toma su mismo lugar, su grupo y, si lo llevaba, el mando. La que sale queda en «Guardadas, sin usar», con sus datos, y
+vuelve con un toque. Ahí están también las creadas con la app y las de los perfiles que no están en uso. Con los seis lugares ocupados, «Usar» pregunta por cuál entra. Si las dos ya están en la app, se cambian el lugar.
+
+«Quitar de la app» pregunta si guardarla o borrarla. Las guardadas van en el mismo archivo cifrado que las demás, no en el Registro ni en los informes.
+
+### Lo que hacía que se confundiera
+
+- El mapa fijado se recordaba por lugar: la cuenta nueva se iba al de la que habías quitado. También al cargar un perfil.
+- Si la que quitabas se jugaba a mano en el navegador, la nueva no se conectaba.
+- Al reconectar, la app puede cambiar dos cuentas de lugar, y un diálogo que ya estaba abierto se aplicaba a la que no era. Ahora la busca por su usuario al confirmar.
+- La que lleva el autopiloto no se podía cambiar ni quitar sin desconectar, y no se sabía cuál era. Ahora se puede: la app vuelve a conectar todas.
+
+### Cómo se probó
+
+Sin pruebas nuevas de esto: Angel pidió subirlo así y probarlo él. Se adaptaron las que citaban las pantallas de antes.

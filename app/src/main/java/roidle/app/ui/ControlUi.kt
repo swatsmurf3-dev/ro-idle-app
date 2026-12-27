@@ -74,6 +74,8 @@ interface ControlUi {
     fun quitarGrupo(numero: Int): String? = null
     /** «Solo apoyo» de la cuenta del lugar [lugar] (la que sigue al líder): usa habilidades de apoyo y se queda atrás. */
     fun soloApoyo(lugar: Int, si: Boolean): String? = null
+    /** A quién sigue [clave] cuando solo apoya (v1.392): una de las opciones de su ficha ([SigueVista.opciones]). */
+    fun aQuienSigue(clave: String, eleccion: String): String? = null
     /** Cambia el usuario, la contraseña o el personaje de la cuenta del lugar [lugar] (un diálogo). */
     fun cambiarCuenta(lugar: Int): String? = null
     /** Quita la cuenta del lugar [lugar] de la app (pregunta antes). */
@@ -141,9 +143,24 @@ interface ControlUi {
 
     fun conectar(usuario: String, contrasena: String, personaje: String): String?
 
-    // ── Crear cuenta y personaje, en la pantalla de inicio (v1.256) ───────────────────────────
+    // ── Cambiar una cuenta por otra (v1.393) ────────────────────────────────────────────────────
+    /**
+     * La cuenta [entra] (su usuario: una sin usar, [VistaApp.sinUsar], u otra de la app que juega en otro lado) toma el lugar de [sale]
+     * ([CuentaEnGruposVista.id]) en tus grupos. La que sale queda guardada sin usar o, si las dos están en la app, donde estaba la otra.
+     */
+    fun cambiarPorOtra(sale: String, entra: String): String? = null
+    /** Escribir (o pegar) la cuenta que va en lugar de [sale]. */
+    fun escribirOtra(sale: String): String? = null
+    /** Pone en la app una de las sin usar, en el primer lugar libre. */
+    fun usarGuardada(usuario: String): String? = null
+    /** Borra del teléfono una de las que guardaste al sacarlas (pregunta antes). */
+    fun borrarGuardada(usuario: String): String? = null
+
+    // ── Crear cuenta y personaje (v1.256; paso a paso, v1.393) ───────────────────────────
     /** Cómo va «Crear personaje» (en la app, un estado de Compose). */
     val creacion: CreacionVista get() = CreacionVista()
+    /** Un nombre de personaje inventado (v1.393), con las reglas del juego. */
+    fun inventarNombre(): String = roidle.nucleo.CuentasNuevas.nombreDePersonaje(roidle.nucleo.AzarSeguro.random)
     /** Null si [nombre] sirve para un personaje; si no, por qué (las reglas y los textos del juego). */
     fun revisarNombre(nombre: String): String? = null
     /** Entra a la cuenta [usuario] solo para crear [nuevo] y sale; cómo va llega en [creacion]. */

@@ -65,7 +65,13 @@ object Credenciales {
 
     /** Lo último de [lugaresGuardados] (descifrar las 6 cuentas cada vez es lento y se pregunta cada segundo); se olvida al guardar. */
     @Volatile private var lugaresLeidos: List<Int>? = null
-    private fun cambiaron() { lugaresLeidos = null }
+    /** Lo último de [usuariosEnLaApp], como [lugaresLeidos]. */
+    @Volatile private var usuariosLeidos: List<String>? = null
+    private fun cambiaron() { lugaresLeidos = null; usuariosLeidos = null }
+
+    /** Los usuarios de los lugares de la app (v1.393), para saber qué cuentas guardadas no están en ella. */
+    fun usuariosEnLaApp(almacenes: Almacenes): List<String> = usuariosLeidos ?: (0 until roidle.nucleo.TusGrupos.CUENTAS)
+        .map { cuenta(almacenes, it).usuario.trim() }.filter { it.isNotEmpty() }.also { if (almacenes.cifrado) usuariosLeidos = it }
 
     /** Los lugares con usuario y contraseña guardados, en orden. */
     fun lugaresGuardados(almacenes: Almacenes): List<Int> = lugaresLeidos ?: (0 until roidle.nucleo.TusGrupos.CUENTAS).filter { l ->
@@ -139,11 +145,12 @@ object Credenciales {
     /** Quién es [cuenta]: su personaje, su clase y su nivel la última vez que entró; si todavía no entró, su nombre escrito o su usuario. */
     fun quienEs(almacenes: Almacenes, cuenta: Cuenta): roidle.nucleo.QuienEs = roidle.nucleo.QuienEs.de(cuenta, personajesVistos(almacenes)) { Registro.claseNombreSinDatos(it) }
 
-    /** Los de una cuenta que ya no está en la app, ni en un perfil, ni entre las creadas con ella, se olvidan: al quitarla no queda ni su usuario. */
+    /** Los de una cuenta que ya no está en la app, ni guardada sin usar, ni en un perfil, ni entre las creadas con ella, se olvidan: al borrarla no queda ni su usuario. */
     private fun olvidarLosQueNoEstan(almacenes: Almacenes) {
         if (personajesVistos(almacenes).vacio) return
         val usuarios = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { cuenta(almacenes, it).usuario } +
-            perfiles(almacenes).flatMap { pf -> pf.cuentas.map { it.usuario } } + cuentasNuevas(almacenes).map { it.usuario }
+            perfiles(almacenes).flatMap { pf -> pf.cuentas.map { it.usuario } } + cuentasNuevas(almacenes).map { it.usuario } +
+            guardadas(almacenes).map { it.cuenta.usuario }
         anotarPersonajes(almacenes) { it.solo(usuarios) }
     }
 
@@ -191,6 +198,50 @@ object Credenciales {
     /** Las ranuras con usuario y contraseña guardados. */
     fun acompanantes(almacenes: Almacenes): List<Pair<Int, Cuenta>> =
         (0 until Acompanantes.MAX).map { it to leerAcompanante(almacenes, it) }.filter { it.second.usuario.isNotBlank() && it.second.contrasena.isNotBlank() }
+
+    // ── Las guardadas sin usar (v1.393) ─────────────────────────────────────────────────────────────────
+    // Las cuentas que sacaste de la app (o cambiaste por otra) y quisiste conservar: con su usuario, su contraseña y su personaje, en el mismo
+    // archivo cifrado, para volver a ponerlas con un toque. Antes, para jugar con otra había que borrar una y escribir la nueva entera.
+
+    /** Una guardada sin usar: la cuenta y si iba de «Solo apoyo» (vuelve con ella). */
+    data class Guardada(val cuenta: Cuenta, val soloApoyo: Boolean = false)
+
+    /** Lo último leído (la pantalla lo pide cada segundo). Sin cifrar se lee cada vez, como [lugaresLeidos]. */
+    @Volatile private var guardadasLeidas: List<Guardada>? = null
+
+    /** Las guardadas sin usar, la última primero. */
+    fun guardadas(almacenes: Almacenes): List<Guardada> = guardadasLeidas ?: try {
+        val a = org.json.JSONArray(prefs(almacenes).getString("cuentas_guardadas", null) ?: "[]")
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
+            Guardada(Cuenta(it.optString("usuario"), it.optString("contrasena"), it.optString("personaje")), it.optBoolean("apoyo", false))
+        }.filter { it.cuenta.usuario.isNotBlank() && it.cuenta.contrasena.isNotBlank() }
+    } catch (e: org.json.JSONException) { emptyList() }.also { if (almacenes.cifrado) guardadasLeidas = it }
+
+    private fun escribirGuardadas(almacenes: Almacenes, lista: List<Guardada>) {
+        val a = org.json.JSONArray()
+        lista.forEach { g ->
+            a.put(org.json.JSONObject().put("usuario", g.cuenta.usuario).put("contrasena", g.cuenta.contrasena).put("personaje", g.cuenta.personaje)
+                .apply { if (g.soloApoyo) put("apoyo", true) })
+        }
+        prefs(almacenes).edit().putString("cuentas_guardadas", a.toString()).apply()
+        guardadasLeidas = if (almacenes.cifrado) lista else null
+    }
+
+    /** Guarda [cuenta] para después, sin usarla (una por usuario: la de antes con ese usuario se reemplaza). Sin usuario o contraseña, nada. */
+    fun apartar(almacenes: Almacenes, cuenta: Cuenta, soloApoyo: Boolean = false) { synchronized(this) {
+        if (cuenta.usuario.isBlank() || cuenta.contrasena.isBlank()) return
+        val g = Guardada(Cuenta(cuenta.usuario.trim(), cuenta.contrasena, cuenta.personaje.trim()), soloApoyo)
+        escribirGuardadas(almacenes, listOf(g) + guardadas(almacenes).filter { !it.cuenta.usuario.equals(g.cuenta.usuario, ignoreCase = true) })
+    } }
+
+    /** Saca de las guardadas la de [usuario] (volvió a la app o la borraste). */
+    fun quitarDeGuardadas(almacenes: Almacenes, usuario: String) { synchronized(this) {
+        val antes = guardadas(almacenes)
+        val ahora = antes.filter { !it.cuenta.usuario.equals(usuario.trim(), ignoreCase = true) }
+        if (ahora.size == antes.size) return
+        escribirGuardadas(almacenes, ahora)
+        olvidarLosQueNoEstan(almacenes)
+    } }
 
     // ── Las cuentas hechas desde la app (v1.259) ───────────────────────────────────────────────────────
 
@@ -277,6 +328,8 @@ object Credenciales {
         for (i in 0 until Acompanantes.MAX) {
             val c = perfil.acompanantes.getOrNull(i) ?: Cuenta("", "", "")
             val x = pre(i)
+            // Otra cuenta en ese lugar: el mapa que le fijaste a la de antes no pasa a la nueva (v1.393; hasta ahora solo se olvidaba en el lugar 0).
+            if (c.usuario != p.getString(x + "usuario", "") || c.personaje != p.getString(x + "personaje", "")) e.remove(x + "mapaFijado")
             e.putString(x + "usuario", c.usuario).putString(x + "contrasena", c.contrasena).putString(x + "personaje", c.personaje)
                 .putBoolean(x + "soloApoyo", c.usuario.isNotBlank() && perfil.soloApoyo.getOrNull(i) == true)
                 .putBoolean(x + "porSuCuenta", c.usuario.isNotBlank() && perfil.porSuCuenta.getOrNull(i) == true)

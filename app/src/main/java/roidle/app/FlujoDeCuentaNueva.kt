@@ -110,7 +110,7 @@ class FlujoDeCuentaNueva(
         CuentaNueva(v.nombre, v.telefono, v.correo, v.usuario, v.contrasena, v.femenino, v.personaje, v.peinado, v.color, generada = v.id))
 
     fun crear(): String? {
-        val c = lista.firstOrNull { it.generada == actualId && it.creada == 0L } ?: return "Primero toca «Generar datos»."
+        val c = lista.firstOrNull { it.generada == actualId && it.creada == 0L } ?: return "Primero elige los datos de la cuenta."
         CuentasNuevas.rechazo(c)?.let { return it }
         // Como lo manda la página: sin espacios a los lados (la contraseña, tal cual).
         val limpia = c.copy(nombre = c.nombre.trim(), telefono = c.telefono.trim(), correo = c.correo.trim(), usuario = c.usuario.trim(),
@@ -147,7 +147,8 @@ class FlujoDeCuentaNueva(
         var c = lista.firstOrNull { it.generada == id } ?: return "Esa cuenta ya no está."
         if (c.creada == 0L) return "Primero hay que crear la cuenta en el juego."
         if (c.conPersonaje) return "Ya tiene su personaje."
-        if (creandoId == id) return null
+        // Ya se está creando: solo se muestra cómo va (v1.393).
+        if (creandoId == id) { elegir(id); pintar(); return null }
         if (otroNombre) {
             c = c.copy(personaje = CuentasNuevas.nombreDePersonaje(rnd))
             guardar(c)
@@ -174,7 +175,7 @@ class FlujoDeCuentaNueva(
         if (id == 0L) return
         cortar?.invoke()
         cortar = null; vigente = null; creandoId = 0L; paso = ""
-        avisos[id] = "Cancelaste la creación del personaje. Puedes crearlo cuando quieras, aquí o en la lista de abajo."
+        avisos[id] = "Cancelaste la creación del personaje. Puedes crearlo cuando quieras, aquí o en «Cuentas creadas con la app»."
         nombreEnUso -= id
         Registro.anotar("Crear cuenta: cancelada la creación del personaje de ${roidle.nucleo.Tapar.usuario(lista.firstOrNull { it.generada == id }?.usuario.orEmpty())}.")
         seguirConLaPendiente()
@@ -221,6 +222,9 @@ class FlujoDeCuentaNueva(
         f.copy(correo = c.correo, nombre = c.nombre, telefono = c.telefono, creada = c.creada)
     }
 
+    /** Las creadas que ya tienen su personaje, la más nueva primero (v1.393: se pueden poner en la app con un toque). */
+    fun conPersonaje(): List<Cuenta> = CuentasNuevas.creadas(lista).filter { it.conPersonaje }.map { Cuenta(it.usuario, it.contrasena, it.personaje) }
+
     // ── El personaje y dónde queda ───────────────────────────────────────────────────────────────────
 
     private fun crearPersonaje(c: CuentaNueva) {
@@ -263,7 +267,7 @@ class FlujoDeCuentaNueva(
         val primera = Credenciales.lugaresGuardados(contexto).isEmpty()
         val lugar = TusCuentas.guardarOAgregar(contexto, cuenta)?.first
         val texto = when {
-            lugar == null -> "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: quedó guardada en la lista de abajo, sin usar."
+            lugar == null -> "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: quedó guardada, sin usar. En Cuentas y grupos la cambias por otra."
             primera && Registro.activo -> "Quedó en la app: entra a cazar la próxima vez que conectes."
             primera -> conectar(cuenta)?.let { "Quedó en la app. $it" } ?: "Quedó en la app y ya entra a cazar."
             else -> {
@@ -287,7 +291,7 @@ class FlujoDeCuentaNueva(
     private fun destinoPrevisto(): String {
         val guardadas = Credenciales.lugaresGuardados(contexto)
         if (guardadas.isEmpty()) return "Va a ser tu primera cuenta en la app: al terminar, entra a cazar con ella."
-        if (TusCuentas.lugarLibre(contexto) == null) return "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: va a quedar guardada en la lista, sin usar."
+        if (TusCuentas.lugarLibre(contexto) == null) return "Ya tienes ${TusGrupos.CUENTAS} cuentas en la app: va a quedar guardada, sin usar."
         val r = Preferencias.reparto(contexto)
         return "Al terminar, va a la app en ${TusGrupos.nombre(r, TusCuentas.grupoParaNueva(r, guardadas))} y se conecta con las demás."
     }
@@ -344,7 +348,7 @@ class FlujoDeCuentaNueva(
                     TusGrupos.APAGADA -> "Está en la app, apagada: no se conecta."
                     else -> "Está en la app, en ${TusGrupos.nombre(r, n)}."
                 }
-            } ?: "No está en uso: la tienes en la lista de abajo."
+            } ?: "No está en uso: la tienes en Cuentas y grupos, en «Guardadas, sin usar»."
             else -> destinoPrevisto()
         }
         return CuentaNuevaVista(c.generada, c.nombre, c.telefono, c.correo, c.usuario, c.contrasena, c.femenino, c.personaje, c.peinado, c.color,

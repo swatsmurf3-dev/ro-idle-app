@@ -808,7 +808,14 @@ class MainActivity : ComponentActivity() {
                 // Lo que estaba «a mano» en el navegador era del equipo de antes.
                 Caza.olvidarAMano(almacenes)
                 Preferencias.guardarModoExterno(this, "", emptySet())
+                val antes = (0 until roidle.nucleo.TusGrupos.CUENTAS).map { Credenciales.cuenta(this, it) to Credenciales.soloApoyoDelLugar(this, it) }
                 Credenciales.cargarPerfil(this, perfil)
+                // Las que salen y no están en ningún perfil quedan guardadas sin usar (v1.393), y lo de cada lugar no pasa a la cuenta nueva.
+                antes.forEachIndexed { l, (cuenta, apoyo) ->
+                    if (Credenciales.cuenta(this, l).let { it.usuario != cuenta.usuario || it.personaje != cuenta.personaje }) Caza.olvidarLoDelLugar(almacenes, l)
+                    if (cuenta.usuario.isNotBlank() && TusCuentas.lugarDe(this, cuenta.usuario) == null && TusCuentas.tambienEn(this, cuenta.usuario) == null)
+                        Credenciales.apartar(this, cuenta, apoyo)
+                }
                 toast("Equipo «${perfil.nombre}» cargado." + if (conectada) " Toca «Conectar» cuando la app termine de desconectarse." else " Toca «Conectar».")
                 repintar()
             }.show()
@@ -1112,11 +1119,13 @@ class MainActivity : ComponentActivity() {
     /**
      * Agregar una cuenta ([lugar] null: va al primer lugar libre y a tu primer grupo, [TusCuentas]) o cambiar los datos de la del lugar [lugar]
      * (su usuario, su contraseña o su personaje). v1.292: antes «+ Agregar cuenta» ponía una acompañante de tu principal y sus datos se
-     * cambiaban en Más ajustes › Grupo y acompañantes.
+     * cambiaban en Más ajustes › Grupo y acompañantes. [enSuLugar] (v1.393): otra cuenta en el lugar de esa («Cambiar por otra» › «Otra cuenta»).
      */
-    internal fun dialogoCuenta(lugar: Int?) {
-        val antes = lugar?.let { Credenciales.cuenta(this, it) }
-        if (lugar == null && TusCuentas.lugarLibre(this) == null) { aviso("Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."); return }
+    internal fun dialogoCuenta(lugar: Int?, enSuLugar: Boolean = false) {
+        val deAhora = lugar?.let { Credenciales.cuenta(this, it) }
+        // Lo que ya está escrito: nada si es otra cuenta.
+        val antes = deAhora?.takeIf { !enSuLugar }
+        if (lugar == null && TusCuentas.lugarLibre(this) == null) { aviso(ControladorUi.LLENA); return }
         val col = k.columna(8).apply { setPadding(k.dp(20), k.dp(8), k.dp(20), 0) }
         val u = k.campo("Usuario", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, antes?.usuario ?: "")
         val c = k.campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, antes?.contrasena ?: "")
@@ -1129,11 +1138,12 @@ class MainActivity : ComponentActivity() {
         val guardadas = Credenciales.lugaresGuardados(this)
         k.poner(col, k.texto(if (lugar == null) "Va en ${roidle.nucleo.TusGrupos.nombre(r, TusCuentas.grupoParaNueva(r, guardadas))} con tus otras cuentas; " +
             "en Ajustes › Cuentas y grupos la cambias de grupo, la dejas sola o la apagas."
+            else if (enSuLugar) "Entra en su mismo lugar y en su mismo grupo. La de ahora queda guardada sin usar: vuelves a ponerla con un toque."
             else "Si cambias el usuario o el personaje, lo de antes de esta cuenta (solo apoyo, su mapa fijado) se olvida.", Hud.TENUE, 12f))
-        val quien = antes?.let { x -> Credenciales.quienEs(this, x).nombre }
-        val dialogo = android.app.AlertDialog.Builder(this).setTitle(if (lugar == null) "Agregar cuenta" else "Cambiar $quien")
-            .setView(col).apply { if (lugar == null) setNeutralButton("Pegar", null) }.setNegativeButton("Cancelar", null)
-            .setPositiveButton(if (lugar == null) "Agregar" else "Guardar", null).show()
+        val quien = deAhora?.let { x -> Credenciales.quienEs(this, x).nombre }
+        val dialogo = android.app.AlertDialog.Builder(this).setTitle(if (lugar == null) "Agregar cuenta" else if (enSuLugar) "Otra en lugar de $quien" else "Cambiar $quien")
+            .setView(col).apply { if (antes == null) setNeutralButton("Pegar", null) }.setNegativeButton("Cancelar", null)
+            .setPositiveButton(if (lugar == null) "Agregar" else if (enSuLugar) "Cambiar" else "Guardar", null).show()
         // «Pegar»: las cuentas de lo copiado que todavía no están en la app; cada toque pone la siguiente.
         var copiadas = emptyList<ListaDeCuentas.Leida>()
         var siguiente = 0
@@ -1160,22 +1170,26 @@ class MainActivity : ComponentActivity() {
         dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val usuario = u.text.toString().trim()
             val contrasena = c.text.toString()
-            val otra = TusCuentas.lugarDe(this, usuario)?.takeIf { it != lugar }
+            // El lugar de la cuenta que se tocó, ahora (v1.393): al reconectar, la app puede haberla pasado a otro mientras el diálogo estaba abierto.
+            val suyo = deAhora?.let { TusCuentas.lugarDe(this, it.usuario) }
+            val otra = TusCuentas.lugarDe(this, usuario)?.takeIf { it != suyo || enSuLugar }
             when {
                 usuario.isEmpty() -> u.error = "Escribe el usuario."
                 contrasena.isEmpty() -> c.error = "Escribe la contraseña."
                 otra != null -> u.error = "Esa cuenta ya está en la app."
+                lugar != null && suyo == null -> { dialogo.dismiss(); aviso("$quien ya no está en la app.") }
                 else -> {
                     dialogo.dismiss()
                     val cuenta = Cuenta(usuario, contrasena, pj.text.toString().trim())
                     val nombre = Credenciales.quienEs(this, cuenta).nombre
-                    if (lugar != null) {
-                        Credenciales.guardarCuenta(this, lugar, cuenta)
+                    if (suyo != null && enSuLugar) aviso(controlador.ponerEnLugarDe(suyo, cuenta, soloApoyo = false))
+                    else if (suyo != null) {
+                        TusCuentas.cambiarDatos(this, suyo, cuenta)
                         ServicioCaza.reacomodar(this)
                         aviso("Guardado." + if (Registro.activo) " $nombre se vuelve a conectar con los datos nuevos." else "")
                     } else {
                         val l = TusCuentas.guardarOAgregar(this, cuenta)?.first
-                        if (l == null) { aviso("Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."); return@setOnClickListener }
+                        if (l == null) { aviso(ControladorUi.LLENA); return@setOnClickListener }
                         ServicioCaza.reacomodar(this)
                         val con = TusCuentas.conQuienes(this, l) { x -> quienEs(x).nombre }
                         aviso("Agregué a $nombre $con: " + if (Registro.activo) "se está conectando." else "se conecta al tocar «Conectar».")
@@ -1186,15 +1200,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Quitar de la app la cuenta del lugar [lugar] ([nombre]): pregunta antes. Su lugar queda libre. */
+    /**
+     * Quitar de la app la cuenta del lugar [lugar] ([nombre]): pregunta antes. Su lugar queda libre. Queda guardada sin usar (v1.393, para volver a
+     * ponerla con un toque) o se borra del teléfono.
+     */
     internal fun dialogoQuitarCuenta(lugar: Int, nombre: String) {
+        // Por su usuario (v1.393): al reconectar, la app puede cambiarla de lugar con el diálogo abierto, y antes se quitaba la que había quedado ahí.
+        val usuario = Credenciales.cuenta(this, lugar).usuario
+        fun quitar(guardarla: Boolean) {
+            val l = TusCuentas.lugarDe(this, usuario)
+            if (l == null) { aviso("$nombre ya no está en la app."); return }
+            TusCuentas.quitar(this, l, guardarla)
+            ServicioCaza.reacomodar(this)
+            aviso(if (guardarla) "Saqué a $nombre de la app: queda guardada, sin usar." else "Quité a $nombre de la app.")
+            repintar()
+        }
+        val tambien = TusCuentas.tambienEn(this, usuario)
         android.app.AlertDialog.Builder(this).setTitle("Quitar a $nombre")
-            .setMessage("Se borran del teléfono su usuario y su contraseña, y deja de conectarse. En el juego no cambia nada: la puedes volver a agregar cuando quieras.")
+            .setMessage("Deja de conectarse y su lugar queda libre. En el juego no cambia nada.\n\nSi la guardas, queda en «Guardadas, sin usar» y la vuelves a " +
+                "poner con un toque. Si la borras, se van del teléfono su usuario y su contraseña" + (if (tambien == null) "." else " (sigue $tambien)."))
             .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Quitar") { _, _ ->
-                TusCuentas.quitar(this, lugar)
-                ServicioCaza.reacomodar(this)
-                aviso("Quité a $nombre de la app.")
+            .setNeutralButton("Borrarla") { _, _ -> quitar(guardarla = false) }
+            .setPositiveButton("Guardarla") { _, _ -> quitar(guardarla = true) }.show()
+    }
+
+    /** Borrar del teléfono una de las guardadas sin usar (v1.393): pregunta antes. */
+    internal fun dialogoBorrarGuardada(usuario: String, nombre: String) {
+        val tambien = TusCuentas.tambienEn(this, usuario)
+        android.app.AlertDialog.Builder(this).setTitle("Borrar a $nombre")
+            .setMessage("Se borran del teléfono su usuario y su contraseña" + (if (tambien == null) "" else " (sigue $tambien)") + ". En el juego no cambia nada.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Borrar") { _, _ ->
+                Credenciales.quitarDeGuardadas(this, usuario)
+                aviso("Borré a $nombre del teléfono.")
                 repintar()
             }.show()
     }

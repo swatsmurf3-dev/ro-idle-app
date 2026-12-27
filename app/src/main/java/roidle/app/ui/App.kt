@@ -126,10 +126,17 @@ class EstadoNav {
     var detalle by mutableStateOf<String?>(null)
     /** Las cuentas en una hoja (desde la pantalla de conectar, cuando todavía no hay pestañas). */
     var cuentas by mutableStateOf(false)
-    /** «Crear personaje» abierto en la pantalla de conectar (v1.256). */
-    var crearPersonaje by mutableStateOf(false)
-    /** «Crear cuenta» abierto en la pantalla de conectar (v1.259). */
-    var crearCuenta by mutableStateOf(false)
+    /**
+     * «Cuenta o personaje nuevo» (v1.393; antes, dos formularios abiertos en medio de la pantalla de inicio): el paso abierto, a pantalla completa
+     * ([HojaDeCrear]); null = cerrado.
+     */
+    var crear by mutableStateOf<PasoDeCrear?>(null)
+    /** La cuenta donde va el personaje nuevo; null = en una cuenta nueva. */
+    var crearEn by mutableStateOf<CredencialVista?>(null)
+    /** El personaje que se está eligiendo para [crearEn] (el de una cuenta nueva va guardado con ella). */
+    var personajeNuevo by mutableStateOf(NuevoPersonajeVista("", false, 1, 0))
+    /** Cambiar una cuenta por otra (v1.393): la que sale o la que entra; null = cerrado. */
+    var cambio by mutableStateOf<CambioDeCuenta?>(null)
     /** La cuenta creada abierta en «Cuentas creadas con la app» (su id; 0 = ninguna). */
     var cuentaCreadaAbierta by mutableLongStateOf(0L)
     /**
@@ -155,6 +162,34 @@ class EstadoNav {
     val scroll = androidx.compose.foundation.ScrollState(0)
 
     fun ir(p: Pestana) { pestana = p }
+
+    /** Abre «Cuenta o personaje nuevo» (v1.393): donde quedó, si se está creando algo o le falta el personaje; si no, en el primer paso. */
+    fun abrirCrear(control: ControlUi) {
+        crear = when {
+            crearEn != null && control.creacion.estado != EstadoCreacion.NADA -> PasoDeCrear.PERSONAJE
+            control.cuentaNueva.let { it != null && it.estado != EstadoCuentaNueva.BORRADOR } -> { crearEn = null; PasoDeCrear.CUENTA }
+            else -> PasoDeCrear.DONDE
+        }
+    }
+
+    /** «Atrás» en «Cuenta o personaje nuevo»: el paso de antes; en el primero (o con algo ya mandado al juego), lo cierra. */
+    fun atrasEnCrear(control: ControlUi) {
+        crear = when (crear) {
+            PasoDeCrear.CUENTA -> if (control.cuentaNueva?.estado == EstadoCuentaNueva.BORRADOR) PasoDeCrear.PERSONAJE else null
+            PasoDeCrear.PERSONAJE -> when {
+                crearEn == null || control.creacion.estado == EstadoCreacion.NADA -> PasoDeCrear.DONDE
+                control.creacion.estado == EstadoCreacion.FALLO -> { control.olvidarCreacion(); PasoDeCrear.PERSONAJE }
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    /** Pone en la app la cuenta sin usar [usuario] (v1.393): en un lugar libre o, si están los seis, se elige por cuál se cambia. */
+    fun usarCuenta(v: VistaApp, control: ControlUi, usuario: String) {
+        if ((v.grupos?.cuentas?.size ?: 0) >= roidle.nucleo.TusGrupos.CUENTAS) { cuentaAbierta = null; cambio = CambioDeCuenta(entra = usuario) }
+        else aviso.mostrar(control.usarGuardada(usuario))
+    }
     /** La ficha de [clave] (desde Grupo, la barra del grupo, Ajustes o un aviso); con [s], esa parte abierta y a la vista. */
     fun verPersonaje(clave: String, s: Seccion? = null) {
         elegido = clave; detalle = null
@@ -184,9 +219,22 @@ class EstadoNav {
 fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val v = control.vista
     val c = ro
+    // Lo terminado de «Cuenta o personaje nuevo» se olvida al cerrarlo (cuando ya bajó la hoja); lo que se está creando sigue (v1.393).
+    LaunchedEffect(nav.crear == null) {
+        if (nav.crear != null) return@LaunchedEffect
+        delay(400)
+        control.cerrarCuentaNueva()
+        val e = control.creacion.estado
+        if (e == EstadoCreacion.LISTO) nav.personajeNuevo = NuevoPersonajeVista("", false, 1, 0)
+        if (e == EstadoCreacion.LISTO || e == EstadoCreacion.FALLO) control.olvidarCreacion()
+        if (control.creacion.estado == EstadoCreacion.NADA) nav.crearEn = null
+    }
     if (!v.activa && v.personajes.isEmpty()) {
-        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null || nav.uniendome || nav.elegirBuildDe != null) {
+        BackHandler(enabled = nav.cuentas || nav.avanzado != null || nav.cuentaAbierta != null || nav.grupoAbierto != null || nav.uniendome || nav.elegirBuildDe != null ||
+            nav.crear != null || nav.cambio != null) {
             when {
+                nav.crear != null -> nav.atrasEnCrear(control)
+                nav.cambio != null -> nav.cambio = null
                 nav.elegirBuildDe != null -> nav.elegirBuildDe = null
                 nav.uniendome -> nav.uniendome = false
                 nav.cuentaAbierta != null -> nav.cuentaAbierta = null
@@ -201,6 +249,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
             HojaCompleta(nav.avanzado != null) { nav.avanzado?.let { HojaAvanzada(it, control, nav) } }
             HojasDeCuentasYGrupos(v, control, nav)
             HojaDeElegirBuild(control, nav)
+            HojaCompleta(nav.crear != null) { HojaDeCrear(v, control, nav) }
             CapaAviso(nav.aviso)
         }
         return
@@ -213,8 +262,10 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     val scroll = nav.scroll
     LaunchedEffect(nav.pestana) { scroll.scrollTo(0) }
     BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuildDe != null || nav.cuentaAbierta != null ||
-        nav.grupoAbierto != null || nav.uniendome || nav.pestana != Pestana.GRUPO) {
+        nav.grupoAbierto != null || nav.uniendome || nav.crear != null || nav.cambio != null || nav.pestana != Pestana.GRUPO) {
         when {
+            nav.crear != null -> nav.atrasEnCrear(control)
+            nav.cambio != null -> nav.cambio = null
             nav.elegirBuildDe != null -> nav.elegirBuildDe = null
             nav.uniendome -> nav.uniendome = false
             nav.cuentaAbierta != null -> nav.cuentaAbierta = null
@@ -264,6 +315,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
         HojaCompleta(nav.avanzado != null) { nav.avanzado?.let { HojaAvanzada(it, control, nav) } }
         HojasDeCuentasYGrupos(v, control, nav)
         HojaDeElegirBuild(control, nav)
+        HojaCompleta(nav.crear != null) { HojaDeCrear(v, control, nav) }
         CapaAviso(nav.aviso)
     }
 }

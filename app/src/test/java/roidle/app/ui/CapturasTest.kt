@@ -314,36 +314,48 @@ class CapturasTest {
     @Test fun conectar() = capturar("16-conectar", ControlDemo(activa = false))
     // v1.256: crear cuenta y personaje en la pantalla de inicio.
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonaje() =
-        capturar("16b-crear-personaje", ControlDemo(activa = false, creacion = CreacionVista(nombre = "Nyx_Arcana"))) { it.crearPersonaje = true }
+        capturar("16b-crear-personaje", ControlDemo(activa = false, creacion = CreacionVista())) { it.personajeNuevo = NuevoPersonajeVista("Nyx_Arcana", false, 1, 0); it.crearEn = CredencialVista("arkan@gremio", "secreto", "Arkan"); it.crear = PasoDeCrear.PERSONAJE }
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun crearPersonajeNombreMalo() =
-        capturar("16c-crear-personaje-nombre-malo", ControlDemo(activa = false, creacion = CreacionVista(nombre = "Nyx Arcana"))) { it.crearPersonaje = true }
+        capturar("16c-crear-personaje-nombre-malo", ControlDemo(activa = false, creacion = CreacionVista())) { it.personajeNuevo = NuevoPersonajeVista("Nyx Arcana", false, 1, 0); it.crearEn = CredencialVista("arkan@gremio", "secreto", "Arkan"); it.crear = PasoDeCrear.PERSONAJE }
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun creandoPersonaje() = capturar("16d-creando-personaje",
-        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.CREANDO, "Entrando a la cuenta", "Nyx_Arcana", usuario = "arkan@gremio")))
+        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.CREANDO, "Entrando a la cuenta", "Nyx_Arcana", usuario = "arkan@gremio"))) { it.crearEn = CredencialVista("arkan@gremio", "secreto", "Arkan"); it.crear = PasoDeCrear.PERSONAJE }
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun personajeCreado() = capturar("16e-personaje-creado",
-        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.LISTO, nombre = "Nyx_Arcana", ranura = 2, usuario = "arkan@gremio")))
+        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.LISTO, nombre = "Nyx_Arcana", ranura = 2, usuario = "arkan@gremio"))) { it.crearEn = CredencialVista("arkan@gremio", "secreto", "Arkan"); it.crear = PasoDeCrear.PERSONAJE }
     @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun personajeNoCreado() = capturar("16f-personaje-no-creado",
-        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.FALLO, nombre = "Nyx_Arcana", motivo = "Este nombre ya está en uso.", usuario = "arkan@gremio")))
+        ControlDemo(activa = false, creacion = CreacionVista(EstadoCreacion.FALLO, nombre = "Nyx_Arcana", motivo = "Este nombre ya está en uso.", usuario = "arkan@gremio"))) { it.crearEn = CredencialVista("arkan@gremio", "secreto", "Arkan"); it.crear = PasoDeCrear.PERSONAJE }
     // v1.259: crear cuenta con datos inventados; la página del juego se abre ya rellenada y la app sigue sola.
     @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuenta() =
-        capturar("16g-crear-cuenta", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva())) { it.crearCuenta = true }
+        capturar("16g-crear-cuenta", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva())) { it.crear = PasoDeCrear.CUENTA }
     @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuentaSinCorreo() =
-        capturar("16g2-crear-cuenta-sin-correo", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(correo = ""))) { it.crearCuenta = true }
+        capturar("16g2-crear-cuenta-sin-correo", ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(correo = ""))) { it.crear = PasoDeCrear.CUENTA }
     @Test @Config(qualifiers = "w396dp-h2300dp-xhdpi") fun crearCuentaRechazada() = capturar("16h-crear-cuenta-rechazada",
-        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(aviso = "Este usuario ya existe."))) { it.crearCuenta = true }
+        ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(aviso = "Este usuario ya existe."))) { it.crear = PasoDeCrear.CUENTA }
     // v1.260: el paso que dice la sesión, «Cancelar» y «Crear otra cuenta» mientras crea el personaje.
     @Test @Config(qualifiers = "w396dp-h1400dp-xhdpi") fun crearCuentaPersonaje() = capturar("16i-crear-cuenta-personaje",
         ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.CREANDO_PERSONAJE,
-            paso = "Reintento en 5 s (2.º intento de 3): el servidor no contestó en 45 s (paso: personajes)"))) { it.crearCuenta = true }
+            paso = "Reintento en 5 s (2.º intento de 3): el servidor no contestó en 45 s (paso: personajes)"))) { it.crear = PasoDeCrear.CUENTA }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun crearCuentaSinPersonaje() = capturar("16j-crear-cuenta-sin-personaje",
         ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.SIN_PERSONAJE,
-            aviso = "El personaje no se creó: Este nombre ya está en uso.", nombreEnUso = true))) { it.crearCuenta = true }
+            aviso = "El personaje no se creó: Este nombre ya está en uso.", nombreEnUso = true))) { it.crear = PasoDeCrear.CUENTA }
     @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun crearCuentaLista() = capturar("16k-crear-cuenta-lista",
         ControlDemo(activa = false, cuentaNueva = Demo.cuentaNueva(estado = EstadoCuentaNueva.LISTA,
             destino = "Quedó como tu acompañante 2 y ya se está conectando con tu grupo."), cuentasCreadas = Demo.cuentasCreadas())) {
-        it.crearCuenta = true; it.cuentaCreadaAbierta = 3L
+        it.crear = PasoDeCrear.CUENTA
     }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun cuentasCreadas() = capturar("16l-cuentas-creadas",
         ControlDemo(activa = false, cuentasCreadas = Demo.cuentasCreadas())) { it.cuentaCreadaAbierta = 2L }
+    // v1.393: los pasos de «Cuenta o personaje nuevo» y cambiar una cuenta por otra.
+    private fun conSinUsar(activa: Boolean = true) = ControlDemo(activa = activa, cuentasCreadas = Demo.cuentasCreadas(), cuentaNueva = Demo.cuentaNueva()).apply {
+        vista = vista.copy(grupos = Demo.tusGrupos(), sinUsar = listOf(CuentaSinUsarVista("noche_pay", QuienVista("Selene", "Gran Hechicero · Nv 91", "wand-sparkles"), borrable = true),
+            CuentaSinUsarVista("lucia_gar4120", QuienVista("Selwyn", "Principiante · Nv 1"), "creada con la app")))
+    }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun crearDonde() = capturar("16n-crear-donde", conSinUsar(activa = false)) { it.crear = PasoDeCrear.DONDE }
+    @Test @Config(qualifiers = "w396dp-h1000dp-xhdpi") fun crearElPersonaje() = capturar("16o-crear-el-personaje", conSinUsar(activa = false)) { it.crear = PasoDeCrear.PERSONAJE }
+    @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun conectarConSinUsar() = capturar("16p-conectar-con-sin-usar", conSinUsar(activa = false))
+    @Test @Config(qualifiers = "w396dp-h2000dp-xhdpi") fun cuentasSinUsar() = capturar("14e-cuentas-sin-usar", conSinUsar()) { it.cuentas = true }
+    @Test @Config(qualifiers = "w396dp-h1100dp-xhdpi") fun cambiarPorOtra() = capturar("14f-cambiar-por-otra", conSinUsar(), despues = { nav ->
+        nav.cambio = CambioDeCuenta(sale = Demo.tusGrupos().cuentas[1].id)
+    }) { it.cuentas = true }
     // v1.261: «Pegar» con varias cuentas en lo copiado: se elige cuál va a los campos.
     @Test @Config(qualifiers = "w396dp-h1100dp-xhdpi") fun pegarElegir() = capturar("16m-pegar-elegir", ControlDemo(activa = false)) {
         it.copiadas = listOf(CredencialVista("mateo_roc2291", "Bv9dLq3Wn7Kc", "Kaelion"), CredencialVista("diego_sil883", "Pn4xKf8Vt2Ms"),

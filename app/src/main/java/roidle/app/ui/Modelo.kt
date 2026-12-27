@@ -450,7 +450,14 @@ enum class FuenteCaza(val texto: String, val icono: String) {
     val cambiado: Boolean = false,
     /** Hay una config de la primera conexión para volver a ella. */
     val hayOriginal: Boolean = false,
-)
+    /** Las patadas del Taekwon con su postura encendida (v1.391): salen solas de los golpes, sin estar en la rotación. */
+    val patadas: Int = 0,
+    /** Las que contó el juego: «132 en esta sesión, en el 48 % de los golpes» ("" = todavía no las mandó). */
+    val patadasContadas: String = "",
+) {
+    /** Las que le salen con el modo elegido: en «Solo ataque básico» el bot no usa habilidades. */
+    val salenSolas: Int get() = if (modoAtaque == 0) 0 else patadas
+}
 
 /** Un cambio en el borrador del bot del juego. */
 sealed interface CambioBot {
@@ -531,7 +538,22 @@ sealed interface CambioBot {
     val sinNoticias: Boolean = false,
     /** Lo que recogió en la última hora (v1.387); null si nada. */
     val ultimaHora: RecogidoVista? = null,
+    /** Los buffs que tiene puestos y los que le faltan (v1.392); null si ahora no está cazando. */
+    val buffs: BuffsVista? = null,
+    /** A quién sigue, si en su grupo solo apoya (v1.392); null si no. */
+    val sigue: SigueVista? = null,
 )
+
+/**
+ * Los buffs de un personaje (v1.392, Angel: «agrega también en la app en las ventanas de cada uno si tienen buff o no, para así saber si funciona»): los
+ * [puestos] según los iconos de estado que manda el juego, y los que le [faltan] de los que le dan los de su grupo ([de]).
+ */
+@Serializable @Immutable data class BuffsVista(val puestos: List<String> = emptyList(), val faltan: List<String> = emptyList(), val de: List<String> = emptyList())
+
+/** A quién sigue quien solo apoya (v1.392): lo [elegido] ([roidle.nucleo.AQuienSigue.clave]), lo que hace [ahora] y a quién se le puede poner a seguir. */
+@Serializable @Immutable data class SigueVista(val elegido: String = "", val ahora: String = "", val opciones: List<OpcionDeSeguir> = emptyList())
+
+@Serializable @Immutable data class OpcionDeSeguir(val clave: String, val texto: String)
 
 /** Lo que recogió uno en un rato (v1.387): todos los [objetos] y, de esos, cuántos son [hallazgos]. */
 @Serializable @Immutable data class RecogidoVista(val objetos: Int, val hallazgos: Int)
@@ -868,6 +890,8 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val deAlla: List<VistaPersonaje> = emptyList(),
     /** Las opciones generales de un grupo en dos teléfonos (v1.386); null si no va en dos. */
     val opcionesDeLosDos: OpcionesDeLosDos? = null,
+    /** Las cuentas que la app conoce y no usa (v1.393): se ponen con un toque. */
+    val sinUsar: List<CuentaSinUsarVista> = emptyList(),
 ) {
     /** Los de aquí y los del otro teléfono, estos detrás de los de su grupo: para lo que se ve de todos (la barra, Inicio, las fichas y la Guía de builds). */
     val todos: List<VistaPersonaje> = if (deAlla.isEmpty()) personajes else {
@@ -946,6 +970,12 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 
 /** Para entrar a una cuenta (v1.261): la guardada de cada uno en Cuentas, o una leída de lo copiado. [personaje] vacío = el primero. */
 @Immutable data class CredencialVista(val usuario: String, val contrasena: String, val personaje: String = "")
+
+/**
+ * Una cuenta que la app conoce y no está en ella (v1.393): su [usuario] (la identifica), quién es, de dónde sale ([origen]: «creada con la app», «del
+ * perfil «Noche»»; vacío, la guardaste al sacarla) y si se puede borrar desde ahí ([borrable]).
+ */
+@Immutable data class CuentaSinUsarVista(val usuario: String, val quien: QuienVista, val origen: String = "", val borrable: Boolean = false)
 
 /** Cómo va «Crear personaje» de la pantalla de inicio (v1.256). */
 enum class EstadoCreacion { NADA, CREANDO, LISTO, FALLO }

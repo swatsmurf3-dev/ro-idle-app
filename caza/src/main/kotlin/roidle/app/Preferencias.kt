@@ -204,6 +204,23 @@ object Preferencias {
         if (personaje.isBlank()) return
         p(c).edit().apply { if (si) putBoolean("copia_puesta:" + personaje.trim().lowercase(), true) else remove("copia_puesta:" + personaje.trim().lowercase()) }.apply()
     }
+    // ── A quién sigue quien solo apoya (v1.392) ─────────────────────────────────────────────────
+
+    /** A quién sigue [personaje] cuando solo apoya, elegido en su ficha ([roidle.nucleo.AQuienSigue]); sin elegir, lo decide la app. */
+    fun aQuienSigue(c: Almacenes, personaje: String): roidle.nucleo.AQuienSigue =
+        if (personaje.isBlank()) roidle.nucleo.AQuienSigue.LoMejor else roidle.nucleo.AQuienSigue.de(p(c).getString("a_quien_sigue:" + personaje.trim().lowercase(), null))
+    fun guardarAQuienSigue(c: Almacenes, personaje: String, q: roidle.nucleo.AQuienSigue) {
+        if (personaje.isBlank()) return
+        val k = "a_quien_sigue:" + personaje.trim().lowercase()
+        p(c).edit().apply { if (q == roidle.nucleo.AQuienSigue.LoMejor) remove(k) else putString(k, q.clave) }.apply()
+    }
+    /** La app puso a [personaje] a seguir a alguien: sin elegir y sin ronda, se le devuelve al líder; lo que hayas elegido tú en el juego no se toca. */
+    fun siguePuestoPorLaApp(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && p(c).getBoolean("sigue_puesto:" + personaje.trim().lowercase(), false)
+    fun guardarSiguePuestoPorLaApp(c: Almacenes, personaje: String, si: Boolean) {
+        if (personaje.isBlank()) return
+        p(c).edit().apply { ("sigue_puesto:" + personaje.trim().lowercase()).let { k -> if (si) putBoolean(k, true) else remove(k) } }.apply()
+    }
+
     /**
      * A quiénes sacó la app del grupo en los últimos 30 días porque ya no eran de este teléfono y seguían en él desconectados (v1.385). Si después el grupo
      * va en dos teléfonos y juegan en el otro, el juego no los deja entrar con la contraseña: el que lo lleva los invita
