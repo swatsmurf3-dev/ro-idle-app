@@ -178,7 +178,7 @@ En casi todas la app elige el mismo golpe que la comunidad pone en su Bot: «Gol
 | Bardos y Bailarinas | «Ataque Musical» y «Flecha Honda» **nivel 1** | 53 % y 58 % los tienen a nivel 5; en su Bot, «Disparo Doble» (con arco) 40 % y 32 %, «Ataque Musical» 34 %, «Flecha Honda» 38 % | Nivel 1: 3,9 M a 4,4 M. A nivel 5 el daño es 2,35 veces (con 861 Azules por hora de pelea); a nivel 3, 1,67 veces (444). Con arco no se midió | **Mejorable** si sobran puntos |
 | Cazador de halcón `cacador-falcao` | «Disparo Doble» (la guía la arma para el halcón) | «Disparo Doble» 96 %, «Bombardeo Feroz» 28 % | «Disparo Doble» 6,27 M; «Bombardeo Feroz» 3,36 M | Caza bien; el halcón solo no alcanza |
 | Pistoleros de pistola | «Desperado» | «Secuencia Frenética» 92 %, «Desperado» 55 % | «Secuencia Frenética» 6,97 M (790 Azules); «Desperado» 7,01 M (394 Azules) y en área | Bien: tienen los dos |
-| Pistolero de ametralladora `justiceiro-gatling` | golpe normal | — | 2,75 M: con esa arma no sale ninguna habilidad | Floja: con revólver la misma clase saca 7,0 M |
+| Pistolero de ametralladora `justiceiro-gatling` | golpe normal | — | 2,75 M: con esa arma no sale ninguna habilidad | Floja: con revólver la misma clase saca 7,0 M. (Corrección, v1.385: sí salen «Metralleta en Frenesí» y el golpe doble de «Acción en Cadena», y la app no contaba el segundo) |
 | Pistolero de granadas `justiceiro-granadas` | «Ataque Generalizado» | — | Para el motor ese golpe no hace nada con lanzagranadas; «Mina de Pistolero» da 3,01 M gastando 2.361 Azules y 535.000 zeny en esferas por hora | Floja |
 | Taekwon `taekwon-chutes` | «Patada Remolino» | «Patada Voladora» 62 % | «Patada Remolino» 1,70 M; «Patada Voladora» 0,95 M a 1,17 M con 1.962 Azules | Bien: la app elige mejor que la comunidad |
 
@@ -523,6 +523,13 @@ Sacerdotes de «Magnus Exorcismus» (7,4 y 8,5). La causa del Ninja de lanzamien
 Pistoleros de rifle y de ametralladora no la encontré. La de «Magnus Exorcismus» puede ser del motor, que mide un duelo y ese hechizo es
 de suelo: no lo comprobé.
 
+**Encontrada y corregida en la v1.385** la de los Pistoleros. La app le acortaba a Seguimiento el lanzamiento con la DES (en el juego son 1,8 s
+fijos) y en grupo le daba el triple de tiros; le restaba la defensa a Disparo Lacerante, que la ignora; al armar una build desde cero no
+contaba las pasivas que el servidor ya trae sumadas (30 de HIT en el Pistolero, 10 en el Cazador, 40 de FLEE en el Pícaro, 10 de DES por Ojo de Búho); y no le contaba
+a la ametralladora el golpe doble de Acción en Cadena. Con eso, el rifle de la app da lo mismo que el motor (×1,00) y los tiers se midieron otra vez.
+Al comparar las demás quedaron estas diferencias, sin tocar: Ventisca ×0,84 (la app la lanza cada 8,3 s y el motor cada 10), Magnus Exorcismus ×0,72,
+Pilar de Fuego ×0,71 (cada 1,1 s contra 1,7), Espiral Perforante ×0,89 (×0,62 contra Cecil Damon) y el golpe normal del Sacerdote de Magnus, de ×1,24 a ×1,38.
+
 **7.4 El golpe de área lo estima de una forma y lo manda de otra.** La estimación cuenta el golpe de área solo en las peleas con 2 o
 más monstruos, como hace la lista por defecto del Bot. Pero la lista que la app le escribe al Bot no lleva esa condición
 («Enemigos en lucha contigo: como mínimo», `inimigosMin` en el cliente), así que el Bot lo usa con cada monstruo mientras tenga SP.
@@ -561,7 +568,8 @@ VIT ganan solo yendo solos o con el Sacerdote de apoyo nada más; en grupo pierd
 7. **El riesgo de quien pega en área.** Recomiendo medirlo en vivo con un Caballero o un Pistolero antes de tocar la regla: es la que
    decide si un mapa se pisa o no.
 8. **Las ocho builds que la app calcula muy por debajo** (7.3): los Pistoleros de rifle y de ametralladora, los dos Ninjas, «Magnus
-   Exorcismus» y el Alquimista que fabrica pociones. Recomiendo buscar la causa en los de rifle, que es donde no la encontré. Los
+   Exorcismus» y el Alquimista que fabrica pociones. Recomiendo buscar la causa en los de rifle, que es donde no la encontré. ✓ v1.385, los
+   de rifle y el de ametralladora (punto 7.3); las otras cinco siguen igual. Los
    Pistoleros de revólver, que para el motor son los primeros con Poción Azul, no están mal calculados: los bajan la regla de riesgo y
    la Poción Azul (puntos 1 y 7).
 9. **Bardos y Bailarinas: ¿«Ataque Musical» y «Flecha Honda» a nivel 5?** Son 4 puntos que hoy van a canciones. Depende de para qué
@@ -575,7 +583,9 @@ VIT ganan solo yendo solos o con el Sacerdote de apoyo nada más; en grupo pierd
     Hechicero, Erudito, Campeón y Perseguidor, ni el Lord Caballero de «Golpe Expansivo» (el que hay es de lanza). El Taekwon de hoy a
     nivel 95 saca 1,7 M: su camino es cambiar de clase. Para tres hay de dónde partir: el juego trae guía oficial del Maestro de Taekwon
     de patadas, del Vinculador de Almas de «Esma» y del Asesino Cruzado de dos dagas, y la app ya las guarda (`buildsOficiales`), pero
-    solo las usa para completar el equipo de las builds que tiene.
+    solo las usa para completar el equipo de las builds que tiene. ✓ v1.385 en parte (Angel: «actualices las builds oficiales ya que hay unas
+    trascendidas»): esas tres, y las otras 30 oficiales, se pueden seguir enteras, y la app ya sabe llevar la segunda daga. No se miden y la app no las
+    elige sola. Hechas y medidas para esas clases sigue sin haber.
 13. **Las runas en la medida del equipo.** Primero para los magos (+8 % a +13 %). Es lo último.
 
 De la segunda pasada (punto 5.1):

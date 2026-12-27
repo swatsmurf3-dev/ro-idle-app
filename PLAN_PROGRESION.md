@@ -19,6 +19,7 @@ con pruebas, APK y una línea nueva en el diagnóstico para verlo en vivo.
 |---|---|---|
 | Caza y mapa | Elige el mapa por EXP/h y riesgo, con el canal con más gente (ahí el juego pone más monstruos; v1.366) y el grupo junto; con un bono de EXP para aprovechar, el que más EXP da, y ahí (y en la Plaza de EXP) cada uno usa sus objetos de EXP; al cazar a uno solo, el bot también mata a los agresivos que le harían daño y vence (los demás ignorados cuentan en el riesgo) | v1.17x, v1.264, v1.271 |
 | Grupo | Reparto de EXP, nadie fuera de los 15 niveles, el apoyo que se atrasa sube aparte (el Acólito, con el espacio de pelea de las builds de puntos), la praça de EXP espera y se sale de ella al pasar 10 arriba del de menor nivel; las cuentas son iguales: cada una en uno de hasta 3 grupos (con su nombre, su líder y sus reglas), sola o apagada, en Ajustes › Cuentas y grupos (cada grupo se crea y se edita en su hoja: nombre, cuentas, líder y reglas; la tarjeta dice cómo se llama en el juego y por qué no se llama como le pusiste; vacío, el de su líder); la que juega sola: su mapa, sus misiones con su piloto y su tienda, y también su Pase de Batalla, las cartas que le faltan a su cuenta y las piezas de su build; la líder de cada grupo, lo mismo para todas las de su grupo; si el juego no deja el nombre, el líder prueba otro y Cuentas y grupos dice por qué no hay grupo; los 15 niveles se cuentan dentro de cada grupo; el líder no se queda en un mapa donde su apoyo no entra; el apoyo caza sola y entra a sus plazas con el espacio de pelea por su build, sin hacer falta «Solo apoyo»; el que solo apoya se queda con el grupo aunque vaya muy por encima de quien lo lleva | v1.177–178, v1.244, v1.269, v1.274, v1.282, v1.285, v1.287, v1.289, v1.290, v1.292, v1.294, v1.301, v1.314 |
+| Grupo en dos teléfonos | Un grupo repartido en dos teléfonos con un código, sincronizados por el wifi (o por turnos si no se encuentran) | v1.385 |
 | Roles y habilidades | Rol por personaje, ataques y apoyos por monstruo, pociones | — |
 | Equipo de la build | Compra en Prontera, se pone lo de la mochila, compara con el Eden | v1.15x–167 |
 | Refino | Todo lo puesto hasta +10 (o hasta el límite que elijas para cada pieza) y la purificación, con su propio reloj: al juntar el mínimo de minerales que elijas, en un solo viaje | v1.172–181, v1.201, v1.383 |
@@ -963,6 +964,13 @@ Praça o Sala de MVP con el grupo a partir de nivel 70. Necesita VIP o tickets y
 - ✓ v1.384 · **«Farmear cartas» busca primero las de la build de cada personaje** (Angel, 26-dic: «primero se enfocará en las de las builds de los personajes para usarlas en equipamiento y después
   las del álbum»; «que busquen de acuerdo a la build [que] se selecciono a cada personaje»): la misma opción, con el orden 1) las que ya puede llevar, 2) las demás de su build, que se guardan hasta tener la
   pieza, y 3) las del Álbum. Solo las que la guía acabaría poniéndole, y dice cuáles, para qué pieza y por qué no las otras. Detalle en `ESPECIFICACION.md`, sección v1.384.
+- ✓ v1.385 · **Un grupo en dos teléfonos** (Angel, 26-dic: «para poder usar 2 cuentas en uno y otras 2 en otro en un solo grupo, y mi cel no sufra tanto»; «poner un código en las dos app para que se
+  sincronicen entre ellas»): «Parte del grupo en otro teléfono» da un código y «Unirme con un código» lo usa en el otro. En el mismo wifi va un solo piloto con todas las cuentas, como si estuvieran en un
+  teléfono; si no se encuentran, por turnos. Falta verlo con dos teléfonos de verdad. Detalle en `ESPECIFICACION.md`, sección «Un grupo en dos teléfonos (v1.385)».
+- ✓ v1.385 · **La Guía de builds: la de cada personaje, las hechas para ti y las oficiales** (Angel, 26-dic: «también pueda seleccionar la de cada personaje ahí y actualices las builds oficiales»): se
+  elige ahí mismo, también sin conectar; las 33 oficiales del juego, enteras y sin medir, con las dos trascendidas y la segunda daga del Asesino Cruzado; y cada una en su lado.
+- ✓ v1.385 · **El Pistolero de rifle, sin Desperado** (Angel, 26-dic: «creo esa no debería usar desesperado»): sus dos builds llevan solo lo que sale con rifle, y la cuenta de la app da lo mismo que el
+  motor del juego. Los tiers se midieron otra vez. Queda la decisión 21.
 
 ---
 
@@ -1437,3 +1445,6 @@ Lo gratis de Google Cloud incluye 1 GB al mes de datos de salida. Lo que el bot 
     Si algo no anda, «Copiar todo» trae la línea «Ver en vivo: …». Después se puede agregar: empezar a mirar a mitad de una Plaza o de la
     Torre sin Fin (hoy espera a que termine), varios personajes a la vez, una ventana flotante o, si en tu teléfono la app llegara a cerrarse
     mirando, la pantalla del juego en un proceso propio.
+21. **«Pánico de Pistolero», sola** (v1.385). Hoy se enciende a mano en el Bot del juego: gasta 2 monedas, da 30 de esquiva y quita 30 de precisión. Medido con el rifle AGI/DES al 85, contra cuatro monstruos que
+    pegan, bebe entre 40 % y 98 % menos Pociones Blancas matando lo mismo; al 99 baja de 2,8 a 0,1 por minuto contra Pinguicula, pero contra Cecil Damon mata un 7 % menos y contra Hell Apocalypse un 26 %. ¿Que
+    la app la encienda en los mapas donde le ahorra pociones y la apague donde falla más? Recomiendo que sí.
