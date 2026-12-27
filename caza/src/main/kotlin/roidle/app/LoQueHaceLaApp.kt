@@ -38,24 +38,27 @@ object LoQueHaceLaApp {
         else -> false
     }
 
+    /** El nombre de [clave], como en Ajustes. */
+    fun nombre(clave: String): String = if (clave == "torre") "Subir la Torre sin Fin (gratis)" else roidle.nucleo.LoQueHaceCadaUno.texto(clave)
+
     /** Enciende o apaga [clave], lo guarda y lo aplica ya en lo que esté conectado (las praças las revisa el reloj cada segundo). */
-    fun cambiar(c: Almacenes, clave: String, encender: Boolean) {
-        guardar(c, clave, encender)
-        aplicar(clave, encender)
+    fun cambiar(c: Almacenes, clave: String, encender: Boolean) = cambiar(c, mapOf(clave to encender))
+
+    /** Varios a la vez. Primero se guarda todo y después se aplica: el pase y el farmeo de cartas se miran uno al otro al apagarse. */
+    fun cambiar(c: Almacenes, cuales: Map<String, Boolean>) {
+        cuales.forEach { (clave, encender) -> guardar(c, clave, encender) }
+        cuales.forEach { (clave, encender) -> aplicar(clave, encender) }
     }
 
     /**
      * «Todo automático»: encendido, el modo en Automático, el mapa sin fijar y todo encendido; apagado, el modo en «Me pregunta» (el
-     * mapa, las pociones y las habilidades te los propone con «Hazlo») y todo apagado. Primero se guarda todo y después se aplica: el
-     * pase y el farmeo de cartas se miran uno al otro al apagarse.
+     * mapa, las pociones y las habilidades te los propone con «Hazlo») y todo apagado.
      */
     fun todo(c: Almacenes, encender: Boolean) {
         Autopiloto.modo = if (encender) Autopiloto.Modo.AUTO else Autopiloto.Modo.CONFIRMAR
         if (encender) Autopiloto.mapaFijado = null
         // «Farmear el equipo» (v1.223) no se enciende con todo, pero sí se apaga: «Todo apagado» deja todo apagado.
-        val claves = if (encender) CLAVES else CLAVES + "farmeo"
-        claves.forEach { guardar(c, it, encender) }
-        claves.forEach { aplicar(it, encender) }
+        cambiar(c, (if (encender) CLAVES else CLAVES + "farmeo").associateWith { encender })
     }
 
     private fun guardar(c: Almacenes, clave: String, encender: Boolean) {

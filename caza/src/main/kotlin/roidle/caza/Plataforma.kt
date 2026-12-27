@@ -1,5 +1,6 @@
 package roidle.caza
 
+import roidle.nucleo.MandoDelGrupo
 import roidle.nucleo.RedLocal
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -28,8 +29,34 @@ object Plataforma {
      */
     @Volatile var redLocal: RedLocal? = null
 
+    /**
+     * Lo que la app sabe hacer con los personajes de los dos teléfonos de un grupo (v1.386, [roidle.nucleo.MandoDelGrupo]): lo pone la app; en el servidor y en
+     * las pruebas de la caza no hay (null): ahí no se ven ni se cambian desde el otro.
+     */
+    @Volatile var mando: MandoDeLaApp? = null
+
     /** Lo que marca [reloj] ahora. */
     fun ahora(): Long = reloj()
+}
+
+/**
+ * Los personajes de un grupo en dos teléfonos, como los muestra y los maneja la app (v1.386, [roidle.nucleo.MandoDelGrupo]). La caza lleva y trae; armar una ficha,
+ * leerla y hacer lo que se toca en ella es de la app.
+ */
+interface MandoDeLaApp {
+    // En el teléfono que sigue al otro.
+
+    /** Las fichas de los de aquí, para el otro teléfono. [listas] se llama una vez, desde el hilo de la pantalla. */
+    fun fichas(listas: (List<MandoDelGrupo.Ficha>) -> Unit)
+    /** Hace [p] como si se tocara aquí, y lo contesta (dos veces si tarda: [MandoDelGrupo.Respuesta.sigue]). */
+    fun hacer(p: MandoDelGrupo.Pedido, contesta: (MandoDelGrupo.Respuesta) -> Unit)
+    /** Ya no las miran: lo que se tenía para armarlas se puede soltar. */
+    fun yaNoMiran()
+
+    // En el que lleva el grupo.
+
+    /** Llegaron las [fichas] de los del otro teléfono; vacío, ya no hay ninguna. Desde el hilo del enlace o el de la caza. */
+    fun llegaron(fichas: List<MandoDelGrupo.Ficha>)
 }
 
 /** El hilo de la pantalla (v1.308). */
