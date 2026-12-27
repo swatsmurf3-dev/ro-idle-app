@@ -16553,11 +16553,13 @@ grupos; la única letra que cambia es la del Bardo defensivo en grupo, de D a F,
 - **Calor y Unión** no están en su build. Tampoco cambia el equipo: es el de la guía oficial.
 - **Sin probar con el servidor.** Los números salen del motor del juego y de la cuenta de la app; cómo queda en vivo se ve en el medidor.
 
-### Para que decidas
+### Lo que decidió Angel (27-dic: «No»)
+
+Las dos se quedan como estaban:
 
 - **La Protección Lunar 1.** Es el último punto de su guía. Al nivel 1 dura 80 s y cuesta 70 de SP: ella sola pide más SP del que recupera (3.150 por hora contra unos 2.700). Sin pociones casi no se renueva; con
   pociones se lleva entre un quinto y casi la mitad del SP que gasta. A cambio baja el daño que recibe entre 0 y 48 %, según el mapa. Se queda, como dice la guía (`PLAN_PROGRESION.md`, decisión 22).
-- **El Vinculador de Almas.** Su guía oficial también se queda en Taekwon hasta el 50, para tener Viento Suave. La app lo sigue cambiando en el 40.
+- **El Vinculador de Almas.** Su guía oficial también se queda en Taekwon hasta el 50, para tener Viento Suave. La app lo sigue cambiando en el 40 (decisión 13).
 
 ### Código
 
