@@ -28,6 +28,8 @@ object Maestrias {
     const val MANEJO_PERFECTO = 112      // buff: 100 % a todos los tamaños
     const val FUERZA_VIOLENTA = 113      // buff: +5 % de daño por nivel
     const val MAESTRIA_KATAR = 134       // +3 por nivel con katar
+    const val MANO_DERECHA = 132         // con dos armas, la derecha pega el 50 % + 10 por nivel (v1.385; [SegundaArma])
+    const val MANO_IZQUIERDA = 133       // y la izquierda, el 30 % (50 el Asesino Cruzado) + 10 por nivel
     const val GRITO_DE_GUERRA = 155      // buff: +4 STR
     const val PUNO_DE_HIERRO = 259       // +3 por nivel con nudillos o puños
     const val FLAGELO = 23               // Flagelo del Demonio (Flagelo do Mal): nivel × (nivel de base / 20 + 3) contra no muertos y demonios
@@ -69,6 +71,7 @@ object Maestrias {
         ESTUDIO_LIBROS to "Estudio", LECCIONES_MUSICA to "Lecciones de Música", LECCIONES_DANZA to "Lecciones de Baile",
         BRANDIR_LANZA to "Blandir Lanza", MONTARIA to "Montar Peco Peco", CORRER to "Velocidad", ACCION_EN_CADENA to "Acción en Cadena",
         MAESTRIA_CABALLERIA to "Maestría de Caballería", TRIPLE to "Golpe Trifecta Furiosa",
+        MANO_DERECHA to "Maestría de Mano Derecha", MANO_IZQUIERDA to "Maestría de Mano Izquierda",
     )
 
     /** La probabilidad del Golpe Trifecta Furiosa en cada golpe normal (motor del juego: `qL` Monk 70 y Champion 80; `FL` 30 los demás). */
@@ -133,7 +136,7 @@ object Maestrias {
 
     /** Las pasivas que dependen del tipo de arma (para volver a calcularlas si se prueba otra arma). */
     private val DE_ARMA = setOf(MAESTRIA_ESPADA, MAESTRIA_DOS_MANOS, MAESTRIA_LANZA, MAESTRIA_MAZA, MAESTRIA_KATAR, PUNO_DE_HIERRO, ATAQUE_DOBLE, 511,
-        MAESTRIA_HACHA, ESTUDIO_LIBROS, LECCIONES_MUSICA, LECCIONES_DANZA, CORRER)
+        MAESTRIA_HACHA, ESTUDIO_LIBROS, LECCIONES_MUSICA, LECCIONES_DANZA, CORRER, MANO_DERECHA, MANO_IZQUIERDA)
 
     /**
      * El ATK de maestrías que da solo [arma] (Maestría en Espada con espada o daga, en Katar con katar…). Con daga, el Asesino, el Algoz,
@@ -270,6 +273,10 @@ object Maestrias {
         if (doble > 0) notas += nombre(if (arma in CON_CADENA) ACCION_EN_CADENA else ATAQUE_DOBLE) + " ${(doble * 100).toInt()}%"
         val katar = katarDeArma(arma, niveles)
         if (katar > 0 && nv(ATAQUE_DOBLE) > 0) notas += "${nombre(ATAQUE_DOBLE)} con katar: la otra mano +${Math.round(katar * 100)}%"
+        yo.segundaArma?.let { otra ->
+            val con = yo.copy(nivelesPasivos = yo.nivelesPasivos + niveles)
+            notas += "una daga en cada mano: la derecha pega al ${Math.round(otra.parteDerecha(con) * 100)}% y la izquierda al ${Math.round(otra.parteIzquierda(con) * 100)}%"
+        }
         if (nv(DRENAJE_DE_ALMAS) > 0) notas += "${nombre(DRENAJE_DE_ALMAS)} Nv ${nv(DRENAJE_DE_ALMAS)} (SP al matar de a uno con magia)"
         if (nv(RECUPERAR_SP) > 0) notas += "${nombre(RECUPERAR_SP)} Nv ${nv(RECUPERAR_SP)} (quieto)"
         val cura = if (nv(RECUPERAR_HP) > 0) nv(RECUPERAR_HP) * (5 + yo.hpMax * 0.002) / 10.0 else 0.0

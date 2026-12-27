@@ -176,12 +176,16 @@ data class GuiaOficial(val id: String, val nombre: String, val clase: String, va
 /**
  * Una ranura de equipo como la nombran las builds del juego, con su máscara (la del paquete para ponerse algo: 1 casco de
  * abajo, 2 arma, 4 capa, 8 y 128 accesorios, 16 armadura, 32 escudo, 64 calzado, 256 casco de arriba, 512 del medio).
+ *
+ * [SEGUNDA_ARMA] (v1.385; [DosArmas]) es el mismo lugar que el escudo: la otra daga del Asesino. Solo la piden las builds de dos armas. Va la última a
+ * propósito: quien busca de qué ranura es algo que ocupa el 32 encuentra antes el escudo.
  */
 enum class RanuraDeBuild(val clave: String, val mascara: Int, val nombre: String) {
     ARMA("arma", 2, "Arma"), MUNICION("municao", 32768, "Munición"),
     ARRIBA("topo", 256, "Casco de arriba"), MEDIO("meio", 512, "Casco del medio"), ABAJO("baixo", 1, "Casco de abajo"),
     ARMADURA("armadura", 16, "Armadura"), ESCUDO("escudo", 32, "Escudo"), CAPA("capa", 4, "Capa"),
-    CALZADO("calcado", 64, "Calzado"), ACCESORIO("acessorio", 136, "Accesorio");
+    CALZADO("calcado", 64, "Calzado"), ACCESORIO("acessorio", 136, "Accesorio"),
+    SEGUNDA_ARMA("segunda", 32, "Arma de la mano izquierda");
 
     companion object {
         fun de(clave: String): RanuraDeBuild? = values().firstOrNull { it.clave == clave }

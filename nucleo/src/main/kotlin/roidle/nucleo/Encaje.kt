@@ -81,7 +81,11 @@ object Encaje {
     class EnRanura(build: Build, private val nivel: Int, val r: RanuraDeBuild, private val mochila: List<EnMochila>, private val datos: DatosDelJuego) {
         private val actual = build.equipoEn(nivel)
         private val fases = conRanura(build, nivel, r)
-        /** Las que cada fase no deja. Las armas, solo las principales: entre las alternativas elige el Director, por lo que rinden en su mapa. */
+        private val esArma = r == RanuraDeBuild.ARMA || r == RanuraDeBuild.SEGUNDA_ARMA
+        /**
+         * Las que cada fase no deja. Las armas, solo las principales: entre las alternativas elige el Director, por lo que rinden en su mapa. La de la mano
+         * izquierda (v1.385) va por el orden de la build, como las demás piezas.
+         */
         private val listas = fases.map { if (r == RanuraDeBuild.ARMA) principalesDe(it, r) else piezasDe(it, r) }
         private val siguientes = fases.filter { actual != null && it.desde > actual.desde }
         /** Las piezas de la fase de ahora. */
@@ -138,14 +142,14 @@ object Encaje {
             if (libres <= 0 || sueltas.isEmpty()) return emptyList()
             val van = ArrayList<Int>()
             fun tomar(piden: List<Int>, sirve: (Int) -> Boolean) {
-                for (c in piden.distinct().filter { it in sueltas && sirve(it) }.sortedByDescending { if (r == RanuraDeBuild.ARMA) 0.0 else vale(it) }) {
+                for (c in piden.distinct().filter { it in sueltas && sirve(it) }.sortedByDescending { if (esArma) 0.0 else vale(it) }) {
                     val ya = van.count { it == c }
                     val n = minOf(libres - van.size, piden.count { it == c } - encajadas.count { it == c } - ya, sueltas.count { it == c } - ya)
                     repeat(n.coerceAtLeast(0)) { van += c }
                 }
             }
             if (seQueda(id)) {
-                tomar(finales) { it in ahora || r == RanuraDeBuild.ARMA || vale(it) > 0 }
+                tomar(finales) { it in ahora || esArma || vale(it) > 0 }
                 if (!porTerminar) tomar(ahora) { true }
             } else if (id in lista) tomar(ahora) { dePaso(id, it) }
             return van
@@ -168,7 +172,8 @@ object Encaje {
                 val piezas = piezasDe(f, r)
                 val esLaDeAhora = f.desde == ahora.desde
                 val caben = datos == null || piezas.any { huecos(it, datos) > 0 }
-                val suyas = conCartas.filter { o -> !caben || o.itemId in piezas || (esLaDeAhora && o.puesto.toInt() and r.mascara != 0) }
+                // Con una daga en cada mano (v1.385), la misma pieza vale para las dos: la que lleva en una no cuenta para la otra.
+                val suyas = conCartas.filter { o -> !caben || (o.itemId in piezas && !enLaOtraMano(o, r)) || (esLaDeAhora && o.puesto.toInt() and r.mascara != 0) }
                 cartasDe(f, r).groupingBy { it }.eachCount().forEach { (c, n) ->
                     faltan[c] = maxOf(faltan[c] ?: 0, n - suyas.sumOf { o -> o.cartasPuestas.count { it == c } })
                 }
@@ -176,6 +181,13 @@ object Encaje {
             faltan.forEach { (c, n) -> if (n > 0) guarda[c] = (guarda[c] ?: 0) + n }
         }
         return guarda
+    }
+
+    /** Si [o] es un arma puesta en la otra mano que la de [r] (v1.385). */
+    private fun enLaOtraMano(o: EnMochila, r: RanuraDeBuild): Boolean = when (r) {
+        RanuraDeBuild.ARMA -> o.puesto and 34L == 32L
+        RanuraDeBuild.SEGUNDA_ARMA -> o.puesto and 2L != 0L
+        else -> false
     }
 
     private val pedidasDe = java.util.WeakHashMap<DatosDelJuego, HashMap<String, Map<RanuraDeBuild, Set<Int>>>>()
@@ -208,7 +220,7 @@ object Encaje {
         val r = suyas.firstOrNull() ?: return true
         // La segunda arma va en el lugar del escudo: acepta las cartas de las armas.
         val esArma = r == RanuraDeBuild.ARMA || (datos.objeto(o.itemId)?.equipo?.donde ?: 0) and RanuraDeBuild.ARMA.mascara != 0
-        val ranuras = if (esArma) suyas + RanuraDeBuild.ARMA else suyas
+        val ranuras = if (esArma) suyas + RanuraDeBuild.ARMA + RanuraDeBuild.SEGUNDA_ARMA else suyas
         val conocidas = ranuras.flatMap { x -> pedidas(datos, build)[x].orEmpty() + build.equipoCompleto.flatMap { cartasDe(it, x) } }.toSet()
         if (cartas.any { it !in conocidas }) return true
         if (r == RanuraDeBuild.ARMA) return definitiva(build, nivel, r) == o.itemId
@@ -271,6 +283,13 @@ object Encaje {
         val actual = build?.equipoEn(nivel) ?: return null
         fun nombre(id: Int) = EquipoDeBuild.nombreConRanuras(datos.objeto(id), id)
         val laPiden = RanuraDeBuild.values().map { r -> r to conRanura(build, nivel, r).filter { c in cartasDe(it, r) } }.filter { it.second.isNotEmpty() }
+        // Las dos dagas piden cartas iguales (v1.385): si la de la derecha ya la tiene y la otra la recibe, no espera.
+        val deLaIzquierda = laPiden.firstOrNull { it.first == RanuraDeBuild.SEGUNDA_ARMA && laPiden.size > 1 }?.let { (r, _) ->
+            val aqui = EnRanura(build, nivel, r, mochila, datos)
+            val sueltas = (aqui.ahora + aqui.finales).distinct().flatMap { x -> List(mochila.filter { it.itemId == x && !it.equipado }.sumOf { it.cantidad }) { x } }
+            mochila.any { it.equipado && it.puesto and 34L == 32L && c in aqui.recibe(it.itemId, it.cartasPuestas, sueltas, vale) } && !cambia(r)
+        } ?: false
+        if (deLaIzquierda) return null
         val (r, piden) = laPiden.firstOrNull { (r, _) -> c in cartasDe(actual, r) } ?: laPiden.firstOrNull() ?: return null
         val aqui = EnRanura(build, nivel, r, mochila, datos)
         val puestas = mochila.filter { it.equipado && it.puesto.toInt() and r.mascara != 0 }.sortedWith(aqui.primero)

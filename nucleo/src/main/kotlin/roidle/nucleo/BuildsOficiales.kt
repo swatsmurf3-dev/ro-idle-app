@@ -41,6 +41,10 @@ object BuildsOficiales {
                 }
             } ?: emptyList()
 
+    /** [b] con la segunda arma de sus fases en su lugar ([DosArmas.separar]). */
+    fun conDosArmas(b: Build, objeto: (Int) -> DatosDelJuego.Objeto?): Build =
+        b.copy(equipoCompleto = b.equipoCompleto.map { DosArmas.separar(it, objeto) }, trascendida = b.trascendida?.let { conDosArmas(it, objeto) })
+
     /**
      * Las builds oficiales enteras, para seguirlas como las de la app (v1.385; Angel: «actualices las builds oficiales ya que hay unas trascendidas también
      * oficiales etc, no ocupas medirlas, son las oficiales»): los atributos de cada nivel, las habilidades en el orden en que la app las aprende y el

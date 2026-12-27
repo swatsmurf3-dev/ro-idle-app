@@ -138,6 +138,7 @@ object CartasDeBuild {
                 continue
             }
             if (r == RanuraDeBuild.ESCUDO && con.any { it.equipado && it.puesto and 34L == 34L }) { motivo("con su arma de dos manos no lleva escudo"); continue }
+            if (r == RanuraDeBuild.SEGUNDA_ARMA && !DosArmas.enLugarDelEscudo(f, clase, con, datos)) { motivo("hasta que lleve una daga en cada mano"); continue }
             val aqui = Encaje.EnRanura(build, nivel, r, con, datos)
             // Las cartas sueltas de ese lugar, repartidas entre lo que la guía le haría llevar, como se encajan ([Encaje.siguiente]).
             val quedan = (aqui.ahora + aqui.finales).distinct().flatMap { x -> List(sueltas(x, con)) { x } }.toMutableList()

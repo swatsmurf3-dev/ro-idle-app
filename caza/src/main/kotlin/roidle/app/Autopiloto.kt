@@ -447,8 +447,10 @@ object Autopiloto {
                 build?.takeIf { !fueraDeLaBuild }?.let { roidle.nucleo.EquipoDeBuild.deAhoraEnAdelante(it, yo.nivel) })
             .filter { (sueltos[it.itemId] ?: 0) > Registro.pedidoPorMisiones(it.itemId, misiones) }
         val aqui = mapa.substringBefore('@').removeSuffix(".gat")
+        // Con dos dagas (v1.385; [roidle.nucleo.DosArmas]), en la mano izquierda no se prueba un escudo.
+        val deLaIzquierda = if (yo.segundaArma != null || roidle.nucleo.DosArmas.enLugarDelEscudo(build?.equipoEn(yo.nivel), clase, mochila, d)) roidle.nucleo.DosArmas.IZQUIERDA else 0
         val e = roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, aqui, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas,
-            Registro.equipoDelMapa.enPausa(nombre, aqui, ahora))
+            Registro.equipoDelMapa.enPausa(nombre, aqui, ahora) or deLaIzquierda)
         if (e != null) equipoDelMapa[nombre] = e else equipoDelMapa.remove(nombre)
         if (candidatas.isEmpty()) return
         // Los otros mapas, solo si cambió lo que se prueba (o cada 30 min): son varias cuentas del motor por pieza.
@@ -460,7 +462,7 @@ object Autopiloto {
         if (firma == antes && ahora - en < 30 * 60_000L) return
         otrosMapasEn[nombre] = firma to ahora
         for (otro in otros)
-            roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, otro, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas)
+            roidle.nucleo.EquipoDelMapa.elegir(yo, mochila, d, cat, otro, evitar, pocion, cal, hab, spMax, recibeGolpes, candidatas, deLaIzquierda)
                 ?.let { Registro.equipoDelMapa.anotar(nombre, it, ahora, puesta = false) }
     }
 

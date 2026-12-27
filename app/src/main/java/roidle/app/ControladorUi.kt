@@ -508,10 +508,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }?.also { usadas += it }
 
         val filas = ArrayList<Pair<Int, FilaEquipo>>()
-        RANURAS.forEachIndexed { orden, (bit, nombreRanura) ->
+        RANURAS.forEachIndexed { orden, (bit, ranura) ->
             // Las visuales (ranuras 1024 en adelante: el Aura del Alfa, el Espíritu Olímpico…) no son de ninguna de estas: antes
             // `RANURAS.first` lanzaba con una puesta y la pantalla entera dejaba de armarse (v1.202).
             val o = puestas.firstOrNull { p -> RANURAS.firstOrNull { it.first and p.puesto != 0L }?.first == bit }
+            // El lugar del escudo, con un arma (v1.385; [roidle.nucleo.DosArmas]): la de la mano izquierda.
+            val nombreRanura = if (bit == 0x020L && (o?.let { p -> roidle.nucleo.DosArmas.cabe(d.objeto(p.itemId)?.equipo) }
+                    ?: informe?.build?.lineas.orEmpty().any { it.ranura == roidle.nucleo.RanuraDeBuild.SEGUNDA_ARMA })) "Arma (mano izquierda)" else ranura
             val clave = "${x.clave}|$bit"
             val compra = compraPara(bit)
             val mejor = compra?.let { (id, c, _) ->

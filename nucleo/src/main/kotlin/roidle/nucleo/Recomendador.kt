@@ -297,6 +297,7 @@ class DatosDelJuego(
             // (herramientas/oficiales-es.json, a mano): BuildsOficialesV385Test lo comprueba, y no se corrigen cada vez que abre la app.
             val oficialesEnteras = BuildsOficiales.builds(j.optJSONArray("buildsOficiales"), nombresHab).map { b ->
                 DirectorDeEquipo.sinLoAjeno(b, objetoDe).let { x -> x.trascendida?.let { t -> x.copy(trascendida = DirectorDeEquipo.sinLoAjeno(t, objetoDe)) } ?: x }
+                    .let { x -> BuildsOficiales.conDosArmas(x, objetoDe) }
             }
             return DatosDelJuego(mapas, objs, todas, TablaDeRefino.leer(j.optJSONObject("refino")), mons, TablasDeCombate.leer(j.optJSONObject("combate")), Traductor.leer(j.optJSONObject("traduccion")), habs,
                 j.optJSONArray("tiendas")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Tienda.leer(it) } } ?: emptyList(),

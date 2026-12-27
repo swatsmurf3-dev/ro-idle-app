@@ -4253,8 +4253,13 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         val build = if (a != null) a.build else Autopiloto.build
         val zeny = (if (a != null) a.parametro("Zeny") else Registro.parametro("Zeny")) ?: 0L
         // Lo que ya quedó puesto deja de contar como intento.
-        val puestos = mo.filter { it.equipado }.map { it.itemId }.toSet()
-        intentosDePonerse.keys.removeAll { k -> k.startsWith("$nombre:") && k.split(':').getOrNull(1)?.toIntOrNull() in puestos }
+        val puestos = mo.filter { it.equipado }
+        intentosDePonerse.keys.removeAll { k ->
+            // Por su lugar (v1.385): la otra igual que ya lleva (la daga de la derecha, el otro anillo) no cuenta como esta puesta.
+            val (id, en) = k.takeIf { it.startsWith("$nombre:") }?.removePrefix("$nombre:")?.split(':')?.map { it.toIntOrNull() ?: 0 }?.let { it[0] to (it.getOrNull(1) ?: 0) }
+                ?: return@removeAll false
+            puestos.any { it.itemId == id && (en == 0 || it.puesto.toInt() and en != 0) }
+        }
         fun reciente(id: Int, ponerEn: Int): Boolean {
             // Lo que el servidor ya contestó que no tres veces seguidas o más (v1.346) espera cada vez más: se pasa a la siguiente pieza.
             if (s.rechazadoAlPonerse(id, ahora)) return true
@@ -4274,7 +4279,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         Autopiloto.equipoDelMapa[nombre]?.let { e ->
             val o = ponibles.firstOrNull { it.indice == e.pieza.indice && it.itemId == e.pieza.itemId && !it.equipado }
             if (e.mapa != mapa || o == null) { Autopiloto.equipoDelMapa.remove(nombre); return@let }
-            val ponerEn = if (e.donde == 8 || e.donde == 128) e.donde else 0
+            val ponerEn = roidle.nucleo.DirectorDeEquipo.lugarDeIntento(Registro.datos.objeto(o.itemId)?.equipo, e.donde)
             if (reciente(o.itemId, ponerEn)) return@let
             val k = "$nombre:${o.itemId}:$ponerEn"
             val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
@@ -4294,7 +4299,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
             // La que la app le quitó hace poco para ponerle otra no vuelve en 24 h (v1.356); el arma ya la miró el cálculo.
             todaviaNo = { o -> (Registro.datos.objeto(o.itemId)?.equipo?.donde ?: 0) and 2 == 0 && Registro.quitadaHasta(nombre, o, mo, build, nivel) != null },
             recientes = ::reciente) ?: return
-        val k = "$nombre:${p.objeto}:${if (p.donde == 8 || p.donde == 128) p.donde else 0}"
+        val k = "$nombre:${p.objeto}:${roidle.nucleo.DirectorDeEquipo.lugarDeIntento(Registro.datos.objeto(p.objeto)?.equipo, p.donde)}"
         val (n, _) = intentosDePonerse[k] ?: (0 to 0L)
         intentosDePonerse[k] = (n + 1) to ahora
         val o = Registro.datos.objeto(p.objeto)?.nombre ?: "objeto ${p.objeto}"
@@ -6562,7 +6567,7 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
                 (!plan.deLaBuild && !roidle.nucleo.DirectorDeEquipo.reemplazoSeguro(plan.objeto,mo,d,plan.indice,plan.cambioDeBuild,
                     fija = { roidle.nucleo.Encaje.fija(build, nivel, it, d) }))) { motivos += "${plan.personaje}: el plan quedó viejo (cambió mapa o equipo); se recalcula"; continue }
             // La clave lleva la ranura del accesorio: dos iguales (dos Cinturones) son dos piezas, no una ya intentada.
-            fun claveDe(p: roidle.nucleo.DirectorDeEquipo.Compra) = "${plan.personaje}:${p.objeto.id}" + (if (p.ponerEn == 8 || p.ponerEn == 128) ":${p.ponerEn}" else "")
+            fun claveDe(p: roidle.nucleo.DirectorDeEquipo.Compra) = "${plan.personaje}:${p.objeto.id}" + (if (roidle.nucleo.DirectorDeEquipo.conSuLugar(p.ponerEn)) ":${p.ponerEn}" else "")
             val clave = claveDe(piezas.first())
             // Entre mejoras, 30 min; entre piezas de la build, 3 (son varias ranuras y cada una es poco gasto); entre piezas que ya
             // están en la mochila, 30 s (ponérselas es gratis: el equipo del Eden son varias piezas juntas).

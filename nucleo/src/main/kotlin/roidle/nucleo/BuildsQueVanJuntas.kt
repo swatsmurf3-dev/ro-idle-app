@@ -182,7 +182,10 @@ object BuildsQueVanJuntas {
                 (e.clases.isEmpty() && e.nivelMinimo <= nivel) || DirectorDeEquipo.claseValida(e, clase, nivel)
             } ?: return@forEach
             val e = o.equipo!!
-            val mascara = if (p.ranura == RanuraDeBuild.ACCESORIO) { accesorios++; if (accesorios == 1) 8 else 128 } else (e.donde.takeIf { it != 0 } ?: p.ranura.mascara)
+            val mascara = if (p.ranura == RanuraDeBuild.ACCESORIO) { accesorios++; if (accesorios == 1) 8 else 128 } else
+                (e.donde.takeIf { it != 0 && p.ranura != RanuraDeBuild.SEGUNDA_ARMA } ?: p.ranura.mascara)
+            // La segunda daga (v1.385), si ya la puede llevar con la de la derecha.
+            if (p.ranura == RanuraDeBuild.SEGUNDA_ARMA && !DosArmas.enLugarDelEscudo(fase, clase, eq, d)) return@forEach
             if (p.ranura == RanuraDeBuild.ACCESORIO && accesorios > 2) return@forEach
             if (eq.any { it.puesto.toInt() and mascara != 0 }) return@forEach
             val cartas = fase.cartas.filter { it.ranura == p.ranura }.map { it.item }.take(max(0, e.huecos))

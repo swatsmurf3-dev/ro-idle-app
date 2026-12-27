@@ -394,6 +394,8 @@ data class Luchador(
     /** Sus atributos sin lo del equipo ni los buffs y su nivel de clase (v1.354; [quien]). Null y 0: no se saben. */
     val atributosBase: Atributos? = null,
     val nivelClase: Int = 0,
+    /** El arma de su mano izquierda (v1.385; solo el Asesino y el Asesino Cruzado): pega también en cada golpe normal. Null: no lleva. */
+    val segundaArma: SegundaArma? = null,
 ) {
     /** Quién es, para los efectos que dependen de eso ([GuionDeEfectos]). */
     val quien: Quien get() = Quien(clase, nivel, nivelClase, atributosBase ?: atributos)
@@ -537,6 +539,13 @@ data class Luchador(
         fun amotionBase(clase: String, tipo: String): Int =
             AMOTION_POR_CLASE[AjustesDelJuego.clave(clase).removePrefix("baby")]?.get(tipo) ?: AMOTION_BASE[tipo] ?: 700
 
+        /**
+         * El retraso base con el arma de [tipo] y otra en la mano izquierda ([otra]; v1.385): la suma de las dos al 52 % con dos dagas, al 60 % con las
+         * demás (motor del juego, `p1`). Sin otra, [amotionBase].
+         */
+        fun amotionBase(clase: String, tipo: String, otra: SegundaArma?): Int = if (otra == null) amotionBase(clase, tipo)
+            else (amotionBase(clase, tipo) + amotionBase(clase, otra.tipo)) * (if (tipo == "Dagger" && otra.tipo == "Dagger") 52 else 60) / 100
+
         /** Lo que suma el nivel de base al HIT y a la esquiva: nivel × 1,35 sin decimales (motor del juego). */
         fun nivelPorEsquiva(nivel: Int): Int = nivel * 135 / 100
 
@@ -605,14 +614,17 @@ data class Luchador(
                 val e = datos.objeto(o.itemId)?.equipo ?: return@forEach
                 defEst += e.def + if (e.grupo == "Armor") o.refino * 0.7 else 0.0
             }
-            val amotionSinEquipo = amotionBase(clase, tipo).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * s.agi + s.dex) / 1000) }
+            // El arma de la mano izquierda (v1.385; [SegundaArma]): el servidor la cuenta en los dos números de su ATQ (motor del juego, `oT`), y no es de
+            // la derecha.
+            val otra = SegundaArma.de(equipo, datos, clase)
+            val amotionSinEquipo = amotionBase(clase, tipo, otra).let { b -> max(AjustesDelJuego.AMOTION_MINIMA_MS, b - b * (4 * s.agi + s.dex) / 1000) }
             // La velocidad del equipo (proyectado): el % acorta el golpe y cada punto fijo de ASPD son 10 ms menos (pre-renovación).
             val amotionEst = if (sumarEquipo && (ef.aspdPct != 0 || ef.aspd != 0))
                 max(AjustesDelJuego.AMOTION_MINIMA_MS, amotionSinEquipo * (100 - ef.aspdPct) / 100 - 10 * ef.aspd) else amotionSinEquipo
             if (sumarEquipo) defEst += ef.def
 
             fun sv(n: String) = servidor[n]?.toInt()
-            val atk2 = sv("ATK arma")
+            val atk2 = sv("ATK arma")?.let { max(0, it - (otra?.atkRefino ?: 0)) }
             val delServidor = sv("ATK") != null && sv("HIT") != null && sv("ASPD") != null
             // El servidor manda a la izquierda el ATK de tus atributos MÁS el del arma, y a la derecha solo el refino, igual
             // que la calculadora del juego. Visto en vivo: el Cruzado 65 llega con 276 a la izquierda, que son 116 de
@@ -621,7 +633,7 @@ data class Luchador(
             // porque solo ella varía de golpe a golpe y sufre el castigo de tamaño.
             // Por si acaso llegara al revés (izquierda sin arma), se comprueba: quitada el arma tiene que quedar algo
             // parecido al ATK que dan tus atributos.
-            val izquierda = sv("ATK")
+            val izquierda = sv("ATK")?.let { max(0, it - (otra?.atk ?: 0)) }
             val conArma = izquierda != null && izquierda - armaEst >= atkStatusEst * 0.6
             return Luchador(
                 nivel = nivel, atributos = atr, hpMax = max(1, hpMax),
@@ -648,10 +660,10 @@ data class Luchador(
                 atkMunicion = if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.atk } } ?: 0 else 0,
                 // El de la flecha o bala; si no, el que da el arma (v1.188: Cruz Divina, sagrada; antes todo arma salía neutra).
                 elementoAtaque = (if (tipo in CON_MUNICION) Municion.familia(tipo)?.let { f -> Municion.puesta(equipo, f.keys)?.let { f[it.itemId]?.elemento } } else null)
-                    ?.takeIf { it != 0 } ?: ef.elemAtk ?: 0,
+                    ?.takeIf { it != 0 } ?: SegundaArma.elementoDeLaDerecha(otra, equipo, datos, ef) ?: 0,
                 sinCastigoDeTamano = ef.sinTam,
                 efectos = ef,
-                atributosBase = base ?: atr0, nivelClase = nivelClase,
+                atributosBase = base ?: atr0, nivelClase = nivelClase, segundaArma = otra,
             )
         }
     }
@@ -1114,20 +1126,30 @@ object MotorDeCaza {
         return p.danoPorGolpe > 0 || habilidades.any { h -> EstrategiaDeHabilidades.utilizable(yo, h, sp) && EstrategiaDeHabilidades.pelea(yo, p, h, t).first.isFinite() }
     }
 
-    fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
+    /**
+     * El golpe normal crítico de [yo] a [m], sin lo medido: pega con el arma al máximo y se salta la DEF; el del Asesino Cruzado, el 115 % (v1.217: la rama del
+     * Ladrón ya no pega ×1,5 en el crítico, motor del juego).
+     */
+    private fun golpeCritico(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate): Double {
         val tamano = castigoDeTamano(yo, m, t)
         val elem = t.elemento(yo.elementoAtaque, m.elemento, m.elementoNivel) / 100.0
-        val wMax = yo.atkArma.toDouble()
+        return (max(1.0, (yo.atkStatus + (yo.atkArma.toDouble() + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) *
+            elem * AjustesDelJuego.criticoBasicoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) *
+            yo.efectos.multFisico(m, yo.aDistancia) * (1 + yo.efectos.critDanoPct / 100.0)
+    }
+
+    fun pelea(yo: Luchador, m: MonstruoInfo, t: TablasDeCombate, expFactor: Double, expTasa: Int, venta: (Int) -> Int): Pelea {
         // Pre-renovación: los buffs multiplican el ATK; la DEF resta; refino y maestría se suman después.
         // Con katar, el golpe de la otra mano, y lo medido del golpe básico: van en el golpe normal y en el crítico, no en las
         // habilidades (v1.186).
-        val basico = (1 + yo.katarExtra) * yo.basicoMedido
-        val normalUno = golpe(yo, m, t) * basico
-        // El crítico pega con el arma al máximo y se salta la DEF; el golpe básico crítico del Algoz, el 115 % (v1.217: la rama del Ladrón
-        // ya no pega ×1,5 en el crítico, motor del juego).
-        val critico = (max(1.0, (yo.atkStatus + (wMax + yo.atkMunicion) * tamano + yo.sobreRefinoProm) * yo.multDano + yo.atkRefino) + yo.atkMaestria + contraRaza(yo, m)) * elem *
-            AjustesDelJuego.criticoBasicoMult(yo.clase) * AjustesDelJuego.danoMult(yo.clase) * basico *
-            yo.efectos.multFisico(m, yo.aDistancia) * (1 + yo.efectos.critDanoPct / 100.0)
+        // Con dos armas (v1.385; [SegundaArma]), cada mano pega su parte con lo suyo.
+        val zurda = yo.segundaArma?.enLaMano(yo)
+        val basico = (1 + yo.katarExtra) * yo.basicoMedido * (yo.segundaArma?.parteDerecha(yo) ?: 1.0)
+        val deLaZurda = if (zurda == null) 0.0 else yo.segundaArma!!.parteIzquierda(yo) * yo.basicoMedido
+        val conLaZurda = if (zurda == null) 0.0 else golpe(zurda, m, t) * deLaZurda
+        val conLaDerecha = golpe(yo, m, t) * basico
+        val normalUno = conLaDerecha + conLaZurda
+        val critico = golpeCritico(yo, m, t) * basico + (if (zurda == null) 0.0 else golpeCritico(zurda, m, t) * deLaZurda)
         val pCrit = clamp((yo.criticoPct + (yo.efectos.critRaza[m.raza] ?: 0) - m.luk * 0.2) / 100.0, 0.0, 1.0)
         // El juego deja acertar al 100 % (con HIT ≥ esquiva del monstruo + 20); antes la app lo cortaba en 95 %. La esquiva del monstruo es
         // la del motor del juego ([MonstruoInfo.flee]: ×0,8 en casi la mitad; v1.217).
@@ -1152,7 +1174,7 @@ object MotorDeCaza {
             golpe(yo, m, t, h.multiplicadorContra(m.tamano) * h.factorContra(m, yo.nivel) * yo.efectos.habMult(h.clave), h.elemento ?: yo.elementoAtaque) * h.ajuste(yo.clase)
         } ?: 0.0
         // El de Acción en Cadena lleva su balance, un 10 % más (v1.385; nota 1.1.10: «o tiro duplo que sai por ela agora leva os 10% a mais»).
-        val dosGolpes = 2 * normalUno * (if (yo.armaTipo in Maestrias.CON_CADENA) Maestrias.MULT_CADENA else 1.0)
+        val dosGolpes = 2 * conLaDerecha * (if (yo.armaTipo in Maestrias.CON_CADENA) Maestrias.MULT_CADENA else 1.0) + conLaZurda
         val porGolpe = (1 - pTriple) * ((1 - pDoble) * sencillo + pDoble * pAciertoDoble * dosGolpes) + pTriple * pAcierto * golpeTriple
         // Golpes que tienen que entrar (sin fracciones: el último sobra) entre la probabilidad de que entre uno.
         val pEntra = (1 - pTriple) * ((1 - pDoble) * entraSencillo + pDoble * pAciertoDoble) + pTriple * pAcierto

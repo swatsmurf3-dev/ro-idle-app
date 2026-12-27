@@ -131,9 +131,9 @@ class BuildsOficialesV385Test {
         assertEquals("Assassin/katar-critico", dagas.guiaOficial!!.id)
         assertEquals(katar.equipoCompleto, dagas.equipoCompleto); assertNull(katar.trascendida)
         assertEquals("Assassin_Cross/duas-adagas", dagas.paraClase(asesinoCruzado).guiaOficial!!.id)
-        // Dos dagas en su fase del medio y en la del final.
+        // Dos dagas en su fase del medio y en la del final, una en cada mano ([DosArmasV385Test]).
         val t = dagas.paraClase(asesinoCruzado)
-        assertEquals(listOf(1, 2, 2), t.equipoCompleto.map { f -> f.piezas.count { it.ranura == RanuraDeBuild.ARMA } })
+        assertEquals(listOf(1 to 0, 1 to 1, 1 to 1), t.equipoCompleto.map { f -> f.piezas.count { it.ranura == RanuraDeBuild.ARMA } to f.piezas.count { it.ranura == RanuraDeBuild.SEGUNDA_ARMA } })
         assertNull(t.trascendida)
     }
 

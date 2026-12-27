@@ -220,14 +220,20 @@ object Proyeccion {
         // no cuenta; el del arma nueva (sus efectos) manda.
         val tipoAntes = yo.armaTipo
         val familia = Municion.familia(r.armaTipo)
+        // La daga de la mano izquierda (v1.385; [SegundaArma]): sigue con otra arma de una mano, y sale con una de dos manos o con un escudo.
+        val otra = SegundaArma.de(nuevo, datos, yo.clase)
+        val elemAtk = SegundaArma.elementoDeLaDerecha(otra, nuevo, datos, ef)
+        val ritmo = if (otra?.tipo == yo.segundaArma?.tipo) 1.0 else Luchador.amotionBase(yo.clase, r.armaTipo, otra).toDouble() / Luchador.amotionBase(yo.clase, r.armaTipo) *
+            Luchador.amotionBase(yo.clase, tipoAntes) / Luchador.amotionBase(yo.clase, tipoAntes, yo.segundaArma)
         val elemento = when {
             r.armaTipo in Luchador.CON_MUNICION -> if (familia != null && familia == Municion.familia(tipoAntes)) r.elementoAtaque else 0
-            ef.elemAtk != null -> ef.elemAtk
+            elemAtk != null -> elemAtk
             tipoAntes in Luchador.CON_MUNICION && r.armaTipo != tipoAntes -> 0
             yo.efectos.elemAtk != null && r.elementoAtaque == yo.efectos.elemAtk -> 0
             else -> r.elementoAtaque
         }
-        return r.copy(efectos = ef + r.album, elementoAtaque = elemento, sinCastigoDeTamano = (r.sinCastigoDeTamano && !yo.efectos.sinTam) || ef.sinTam)
+        return r.copy(efectos = ef + r.album, elementoAtaque = elemento, sinCastigoDeTamano = (r.sinCastigoDeTamano && !yo.efectos.sinTam) || ef.sinTam,
+            segundaArma = otra, amotionMs = if (ritmo == 1.0) r.amotionMs else r.retrasoConTasa(0, ritmo))
     }
 
     /** Lo que las cartas encajadas en [l] suman a lo que muestra el servidor (atributos, HP, DEF, precisión…), y lo que hacen al pegar. */
