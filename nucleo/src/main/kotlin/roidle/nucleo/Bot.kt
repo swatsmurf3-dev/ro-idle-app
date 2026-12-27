@@ -316,9 +316,10 @@ object EditarConfig {
     data class AsaAutomatica(val sinMonstruoSeg: Int = 0, val rodeadoPor: Int = 0, val vidaBajo: Int = 0, val alVerMvp: Boolean = false) {
         val encendida: Boolean get() = sinMonstruoSeg > 0 || rodeadoPor > 0 || vidaBajo > 0 || alVerMvp
 
-        /** «sin monstruos 10 s, rodeado por 3, vida bajo 30 %, al ver un MVP» (solo los encendidos). */
+        /** «sin luchar 10 s, rodeado por 3, vida bajo 30 %, al ver un MVP» (solo los encendidos). */
         fun texto(): String = listOfNotNull(
-            sinMonstruoSeg.takeIf { it > 0 }?.let { "sin monstruos $it s" }, rodeadoPor.takeIf { it > 0 }?.let { "rodeado por $it" },
+            // Desde el juego 1.2.10 cuenta desde la última lucha: ver un monstruo no la reinicia (v1.390).
+            sinMonstruoSeg.takeIf { it > 0 }?.let { "sin luchar $it s" }, rodeadoPor.takeIf { it > 0 }?.let { "rodeado por $it" },
             vidaBajo.takeIf { it > 0 }?.let { "vida bajo $it %" }, "al ver un MVP".takeIf { alVerMvp },
         ).joinToString(", ")
     }

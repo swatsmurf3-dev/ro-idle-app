@@ -67,7 +67,7 @@ data class HabilidadOfensiva(
         if (ajustes.isEmpty()) return 1.0
         val k = AjustesDelJuego.clave(clase)
         val pct = ajustes.entries.firstOrNull { it.key != "*" && AjustesDelJuego.clave(it.key) == k }?.value ?: ajustes["*"] ?: 100.0
-        return pct.coerceIn(10.0, 1000.0) / 100.0
+        return AjustesDelJuego.balance(id, clase, pct).coerceIn(10.0, 1000.0) / 100.0
     }
 
     /**
