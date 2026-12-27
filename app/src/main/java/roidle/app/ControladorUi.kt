@@ -3530,7 +3530,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     private fun opcionesDeLosDos(alla: List<VistaPersonaje>): OpcionesDeLosDos? = when {
         MandoEntreTelefonos.loPoneElOtro -> OpcionesDeLosDos(true, "Mandan las del teléfono que lleva el grupo: cámbialas ahí y valen en los dos. Las de este vuelven cuando dejen de ir juntos.")
         MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.LISTO || MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.CORTADO ->
-            OpcionesDeLosDos(false, "Valen en los dos teléfonos" + (if (alla.isEmpty()) "." else ": también para ${enumerar(alla.map { it.nombre })}."))
+            OpcionesDeLosDos(false, "Valen en los dos teléfonos" + (if (alla.isEmpty()) "." else ": también para ${unir(alla.map { it.nombre })}."))
         else -> null
     }
 
@@ -3541,8 +3541,6 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         LosDeAlla.sinLeer -> NotaDelGrupo("Las dos apps no son de la misma versión: actualiza RO Idle en los dos teléfonos para manejar desde aquí a los del otro.", problema = true)
         else -> null
     }
-
-    private fun enumerar(l: List<String>) = if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString(", ") + " y " + l.last()
 
     // ── En el que sigue al otro (v1.386): lo suyo para el que lleva el grupo ([MandoEnLaApp]) ──
 

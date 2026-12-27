@@ -80,7 +80,8 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
                 p.aviso?.takeIf { !pausado }?.let { FranjaAviso(p, it, control, nav) }
                 ControlDeFicha(v, p, control, nav)
                 PartesDeLaFicha(v, p, pausado, control, nav)
-                BotonSecundario("Copiar informe", Modifier.fillMaxWidth(), alto = 44f, tam = 13.5f, icono = "copy") { nav.aviso.mostrar(control.copiarRegistro()) }
+                // El informe es de lo que hace este teléfono: el de uno del otro (v1.386) se copia en él.
+                if (!p.deAlla) BotonSecundario("Copiar informe", Modifier.fillMaxWidth(), alto = 44f, tam = 13.5f, icono = "copy") { nav.aviso.mostrar(control.copiarRegistro()) }
             }
         }
     }

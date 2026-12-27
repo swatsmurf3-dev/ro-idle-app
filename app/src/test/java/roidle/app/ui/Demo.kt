@@ -431,6 +431,14 @@ object Demo {
             grupos = listOf(g), resumen = "1 grupo en 2 teléfonos (2 aquí) · 2 apagadas", nuevo = 2)
     }
 
+    /** Con [v], de un grupo en dos teléfonos que lleva este (v1.386): Vesper y Lumen, del otro, como los muestra la app con lo que él contó. */
+    fun conLosDeAlla(v: VistaApp, cortado: Boolean = false): VistaApp {
+        roidle.app.LosDeAlla.fichas = personajes().filter { it.lugar >= 2 }.map { p -> p.copy(soloApoyo = p.nombre == "Lumen", haceSolo = p.haceSolo.ifEmpty { haceSolo() }) }
+        val alla = roidle.app.LosDeAlla({}, {}, { it() }) { _, _, _, _ -> true }.vistas(1, { it != "codex" }, 1L, cortado)
+        roidle.app.LosDeAlla.fichas = emptyList()
+        return v.copy(deAlla = alla, grupos = v.grupos?.let { g -> g.copy(grupos = g.grupos.map { x -> x.copy(dosTelefonos = x.dosTelefonos?.copy(conFichas = true)) }) })
+    }
+
     /**
      * Bruma por su cuenta (v1.270): caza en su mapa, con su piloto y lo que le conviene. [propuesto]: el mapa que le conviene (con «Ir»);
      * [fijado]: el que le fijaste (con «Soltar»).
@@ -556,7 +564,7 @@ class ControlDemo(pausados: Boolean = false, activa: Boolean = true, creacion: C
                   cuentaNueva: CuentaNuevaVista? = null, cuentasCreadas: List<CuentaCreadaVista> = emptyList()) : ControlUi {
     override var vista: VistaApp by mutableStateOf(if (activa) Demo.vista(pausados) else Demo.vista(pausados).copy(activa = false, personajes = emptyList()))
     override var creacion: CreacionVista by mutableStateOf(creacion)
-    private fun nombre(clave: String?) = vista.personajes.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
+    private fun nombre(clave: String?) = vista.todos.firstOrNull { it.clave == clave }?.nombre ?: vista.personajes.firstOrNull()?.nombre ?: ""
     override fun hallazgosVistos() { if (vista.hallazgos.any { it.nuevo }) vista = vista.copy(hallazgos = vista.hallazgos.map { it.copy(nuevo = false) }) }
 
     override fun mapas(clave: String?, meta: MetaMapa) = Demo.mapas(nombre(clave), meta).let { m ->
