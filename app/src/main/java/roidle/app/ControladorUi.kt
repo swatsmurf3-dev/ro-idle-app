@@ -25,6 +25,8 @@ import roidle.app.ui.CredencialVista
 import roidle.app.ui.EstadoCreacion
 import roidle.app.ui.CreacionVista
 import roidle.app.ui.AManoVista
+import roidle.app.ui.AvisoTardio
+import roidle.app.ui.OpcionesDeLosDos
 import roidle.app.ui.AhoraVista
 import roidle.app.ui.HallazgoVista
 import roidle.app.ui.TipoHallazgo
@@ -113,6 +115,7 @@ import roidle.app.ui.VistaObjeto
 import roidle.app.ui.VistaPersonaje
 import roidle.nucleo.Cuenta
 import roidle.nucleo.ListaDeCuentas
+import roidle.nucleo.MandoDelGrupo.Respuesta
 import roidle.nucleo.EditarConfig
 import roidle.nucleo.Paso
 import roidle.nucleo.Recomendador
@@ -124,8 +127,11 @@ import kotlin.math.abs
  * preferencias, y hace las órdenes con el servicio de caza. Todo en el hilo principal (como la pantalla de antes); los rankings de
  * mapas se calculan aparte y llegan solos. Lo de antes sin diseño (grupo, ajustes finos, diagnóstico) se muestra en una hoja con sus
  * paneles de siempre ([MainActivity.crearPanel]).
+ *
+ * Sin [pantalla] (v1.386) no dibuja nada: arma las fichas de los de aquí para el teléfono que lleva el grupo y hace lo que se toca en ellas allá ([MandoEnLaApp]),
+ * con las mismas funciones que un toque en este.
  */
-class ControladorUi(private val act: MainActivity) : ControlUi {
+class ControladorUi(private val act: Context, private val pantalla: MainActivity? = act as? MainActivity) : ControlUi {
     private val manejador = Handler(Looper.getMainLooper())
     private var estado by mutableStateOf(VistaApp(false, emptyList(), false, emptyList(), BotAppVista(emptyList(), 2), emptyList(), emptyList()))
     override val vista: VistaApp get() = estado
@@ -136,6 +142,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      */
     private var pulso by androidx.compose.runtime.mutableIntStateOf(0)
 
+    /** Los del otro teléfono (v1.386): sus fichas y lo que se les pide. Lo que contestan llega después de tocar, y la pantalla lo dice entonces. */
+    private val losDeAlla = LosDeAlla({ refrescarYa() }, ::decirDespues, { manejador.post(it) })
+    override var avisoTardio by mutableStateOf<AvisoTardio?>(null)
+        private set
+    private fun decirDespues(texto: String) { avisoTardio = AvisoTardio((avisoTardio?.numero ?: 0) + 1, texto) }
+
     // ── Refresco ─────────────────────────────────────────────────────────────────────────────────
 
     private var ultimoArmado = 0L
@@ -144,6 +156,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /** Lo que llega del servicio: se rearma como mucho una vez por segundo (al pelear llegan muchos avisos seguidos). */
     fun refrescar() {
+        if (pantalla == null) return
         // Como mucho 1 s (v1.202): si el reloj del teléfono se atrasa de golpe, la espera crecía y la pantalla quedaba quieta.
         val espera = (1000 - (System.currentTimeMillis() - ultimoArmado)).coerceAtMost(1000)
         if (espera <= 0) { refrescarYa(); return }
@@ -153,7 +166,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     fun refrescarYa() {
+        if (pantalla == null) return
         ultimoArmado = System.currentTimeMillis()
+        // Sin conectar no hay caza que las devuelva (v1.386): las opciones de este teléfono, si su grupo ya no va en dos.
+        if (!Registro.activo) parte("las opciones de este teléfono", Unit) { AjustesDelGrupo.revisar(act.almacenes) }
         try {
             estado = armar()
         } catch (e: Exception) {
@@ -215,6 +231,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // Por grupos (v1.292): los de cada grupo, con su líder primero; después las solas (el mismo orden que Ajustes › Cuentas y grupos).
         val orden = parte("el orden de tus grupos", emptyList()) { ordenDeLugares() }
         val vistas = lista.map { vistaDe(it, m) }.sortedBy { v -> orden.indexOf(v.lugar).let { if (it < 0) Int.MAX_VALUE else it } }
+        // Las del otro teléfono (v1.386), si este lleva un grupo en dos.
+        val alla = parte("los personajes del otro teléfono", emptyList()) { losDelOtroTelefono() }
         val cazando = lista.filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
         val ahora = parte("lo que hace el grupo", null) { ahora(lista) }
         return VistaApp(
@@ -222,7 +240,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             personajes = vistas,
             pausados = cazando.isNotEmpty() && cazando.all { it.pausadoPorTi(act.almacenes) },
             registro = parte("el registro", emptyList()) { registro() },
-            botApp = parte("lo que hace la app", BotAppVista(emptyList(), 2)) { botApp() },
+            botApp = parte("lo que hace la app", BotAppVista(emptyList(), 2)) { botApp(alla) },
             cuentas = parte("las cuentas", emptyList()) { cuentas() },
             perfiles = parte("los perfiles", emptyList()) { perfiles() },
             aMano = parte("lo que juegas a mano", emptyList()) { aManoVista(m) },
@@ -232,9 +250,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             actualizacion = parte("las actualizaciones", ActualizacionVista()) { Actualizador.vista(act) },
             ahora = ahora,
             seguridad = parte("la seguridad", SeguridadVista()) { Seguridad.vista(act) },
-            grupos = parte("tus grupos", null) { gruposVista(vistas, m) },
+            grupos = parte("tus grupos", null) { gruposVista(vistas, alla, m) },
             ahoras = parte("lo que hace cada grupo", emptyMap()) { ahoras(lista, vistas, ahora) },
             hallazgos = parte("los hallazgos", emptyList()) { hallazgos(lista) },
+            deAlla = alla,
+            opcionesDeLosDos = opcionesDeLosDos(alla),
         )
     }
 
@@ -921,7 +941,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * poder seleccionar a qué grupo pertenece cada uno»): cada cuenta guardada con su grupo y lo que hace, aunque no esté conectada, y cada grupo
      * con su líder, su nombre, sus reglas y cómo está en el juego. Null sin cuentas guardadas.
      */
-    private fun gruposVista(vistas: List<VistaPersonaje>, m: Preferencias.AMano): TusGruposVista? {
+    private fun gruposVista(vistas: List<VistaPersonaje>, alla: List<VistaPersonaje>, m: Preferencias.AMano): TusGruposVista? {
         val (r, cuentas) = repartoAhora()
         if (cuentas.isEmpty()) return null
         val enPantalla = vistas.associateBy { it.lugar }
@@ -959,7 +979,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             val armado = r.armado(n, cuentas)
             val (enJuego, estado) = if (armado && lider != null) estadoDelGrupo(lider) else null to null
             // Lo de sus cuentas que cazan con la app (sumado solo dentro del grupo: cada grupo caza en su mapa).
-            val delGrupo = r.miembros(n, cuentas).mapNotNull { enPantalla[it] }.filter { it.conectado && it.expHoraValor != null }
+            // En dos teléfonos (v1.386), también las del otro.
+            val delOtro = alla.filter { it.grupo == n }
+            val delGrupo = (r.miembros(n, cuentas).mapNotNull { enPantalla[it] } + delOtro).filter { it.conectado && it.expHoraValor != null }
             val exp = delGrupo.mapNotNull { it.expHoraValor }.takeIf { armado && it.isNotEmpty() }?.sum()
             GrupoVista(n, g.nombre, roidle.nucleo.TusGrupos.nombre(r, n), if (g.loLlevaElOtro) ConOtroTelefono.quien else lider?.let { nombreDelLugar(it) }.orEmpty(),
                 armado, g.expRepartida, g.botinComun,
@@ -967,7 +989,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 estado = estado,
                 mapa = lider?.let { enPantalla[it] }?.takeIf { it.conectado && armado }?.resumen?.mapa,
                 expHora = exp?.let { (if (delGrupo.any { it.expCalculada }) "≈" else "") + compacto(it) },
-                lugarLider = lider, dosTelefonos = dosTelefonosDe(g, armado))
+                lugarLider = lider, dosTelefonos = dosTelefonosDe(g, armado)?.copy(conFichas = delOtro.isNotEmpty()))
         }
         return TusGruposVista(filas, grupos, roidle.nucleo.TusGrupos.resumen(r, cuentas), porLider = liderDelNavegador() != null,
             titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas))
@@ -991,7 +1013,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val nota = ConOtroTelefono.nota?.let { NotaDelGrupo(it.texto, it.problema) }
         // Sincronizados, la nota ya lo dice; si no, qué falta para que lo estén (con las del otro ya en el grupo o con algo que arreglar).
         val delEnlace = NotaDelGrupo(enlace.texto, enlace.problema).takeIf { it.texto.isNotBlank() && enlace.estado != Sincronia.Estado.JUNTOS && (alla.isNotEmpty() || enlace.problema) }
-        return v.copy(alla = alla, juntos = enlace.juntos, notas = listOfNotNull(nota, delEnlace))
+        return v.copy(alla = alla, juntos = enlace.juntos, notas = listOfNotNull(nota, delEnlace, porActualizar()))
     }
 
     /**
@@ -1220,6 +1242,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun soloApoyo(lugar: Int, si: Boolean): String? {
+        if (LosDeAlla.es(lugar)) return alOtro(estado.deAlla.firstOrNull { it.lugar == lugar }?.clave, PedidoDeFicha.Apoyo(si), "apoyo") { it.copy(soloApoyo = si) }
         val (r, cuentas) = repartoAhora()
         if (lugar !in cuentas) return "Esa cuenta ya no está guardada."
         if (si && roidle.nucleo.TusGrupos.papel(r, lugar, cuentas) !is roidle.nucleo.TusGrupos.Papel.Sigue) return "«Solo apoyo» es para las que siguen al líder de su grupo."
@@ -1235,13 +1258,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun cambiarCuenta(lugar: Int): String? {
         if (lugar == 0 && Registro.activo && liderDelNavegador() == null) return "Esta cuenta lleva el autopiloto ahora: para cambiar sus datos, desconecta primero."
-        act.dialogoCuenta(lugar)
+        pantalla?.dialogoCuenta(lugar)
         return null
     }
 
     override fun quitarCuenta(lugar: Int): String? {
         if (lugar == 0 && Registro.activo && liderDelNavegador() == null) return "Esta cuenta lleva el autopiloto ahora: para quitarla, desconecta primero."
-        act.dialogoQuitarCuenta(lugar, nombreDelLugar(lugar))
+        pantalla?.dialogoQuitarCuenta(lugar, nombreDelLugar(lugar))
         return null
     }
 
@@ -1253,6 +1276,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun pausarPiloto(clave: String, pausar: Boolean): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Piloto(pausar), "piloto") { it.copy(piloto = it.piloto?.copy(pausado = pausar)) }
         val x = personaje(clave) ?: return null
         val a = (x as? PersonajeAcompanante)?.a
         if (a == null) {
@@ -1266,6 +1290,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun misionEnPiloto(clave: String, mision: MisionVista, hacer: Boolean): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Mision(mision.id, hacer))
         val x = personaje(clave) ?: return null
         val a = (x as? PersonajeAcompanante)?.a
         // «historia» es la Historia ([roidle.nucleo.PilotoDeMisiones.HISTORIA]).
@@ -1323,6 +1348,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      */
     private fun eligeElArma(acompanante: Boolean): String =
         if (acompanante) "Elige el arma de premio en el juego: su piloto la elige solo si una es del tipo de su build."
+        // La principal del otro teléfono (v1.386): ese panel está en el suyo.
+        else if (pantalla == null) "Elige el arma de premio en su teléfono: Ajustes › Más ajustes › Misiones e historia."
         else "Elige el arma de premio en Ajustes › Más ajustes › Misiones e historia."
 
     private val PALABRA_DE_CAZAR = Regex("""(?i)^(cazar|caza|derrota|derrotar|mata|matar|elimina|eliminar|caçar|cace|derrote|mate)\b""")
@@ -1673,6 +1700,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun editarBotJuego(clave: String, cambio: CambioBot): String? {
+        if (LosDeAlla.es(clave)) return losDeAlla.editarBot(deAlla(clave) ?: return YA_NO_ESTA, cambio)
         val x = personaje(clave) ?: return "No lo encuentro."
         val (base, b) = borradorDe(x) ?: return "La config la manda el servidor al conectar."
         val nueva = when (cambio) {
@@ -1718,6 +1746,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun guardarBotJuego(clave: String): String? {
+        if (LosDeAlla.es(clave)) return losDeAlla.guardarBot(deAlla(clave) ?: return YA_NO_ESTA)
         val x = personaje(clave) ?: return "No lo encuentro."
         val (_, b) = borradorDe(x) ?: return "La config la manda el servidor al conectar."
         val ok = conSesion(x) { it.guardarConfig(b) }
@@ -1725,12 +1754,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun deshacerBotJuego(clave: String): String? {
+        if (LosDeAlla.es(clave)) return losDeAlla.deshacerBot(deAlla(clave) ?: return YA_NO_ESTA)
         borradores.remove(personaje(clave)?.clave ?: clave)
         refrescarYa()
         return "Cambios descartados."
     }
 
     override fun volverAConfigOriginal(clave: String): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.BotOriginal)
         val o = Registro.configOriginal ?: return "No hay una config de antes."
         if (Registro.paso != Paso.CAZANDO || !Caza.orden { it.guardarConfig(o) }) return "Primero conéctate y espera a entrar al mapa."
         borradores.remove("p")
@@ -1746,7 +1777,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * aunque sus interruptores siguieran encendidos. Ahora cada interruptor manda solo en lo suyo y el modo solo en el mapa, las
      * pociones y las habilidades.
      */
-    private fun botApp(): BotAppVista = BotAppVista(listOf(
+    private fun botApp(alla: List<VistaPersonaje>): BotAppVista = BotAppVista(listOf(
         // v1.230: solo la build, o también lo de fuera de la build que rinde claramente más. v1.233: el refino arriesgado, primero en el arma
         // y lo definitivo, o todo por igual.
         ParteAutomatica("equipo", "Comprar y refinar equipo", Autopiloto.progresionEquipo, LoQueHaceLaApp.EXPLICA_EQUIPO,
@@ -1778,7 +1809,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         // Sin límite de tiempo (v1.352: antes, un tope por día); «Todo automático» no lo enciende.
         ParteAutomatica("farmeo", "Farmear el equipo", Preferencias.farmearEquipo(act), LoQueHaceLaApp.EXPLICA_FARMEO,
             enTodo = false, detalle = detalleFarmeo()),
-    ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida) + apagadoEnFichas(it.clave, it.encendida)) },
+    ).map { it.copy(ultimo = ultimoDe(it.clave, it.encendida, alla) + apagadoEnFichas(it.clave, it.encendida, alla)) },
         Autopiloto.Modo.values().indexOf(Autopiloto.modo), LoQueHaceLaApp.EXPLICA_MODO, propuestas(), estadoMapaBot(), comoCaza())
 
     /**
@@ -1801,20 +1832,25 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /**
      * Debajo del título de cada interruptor (v1.258): lo último que hizo, cuándo y quién («Hace 12 min · Bruma: Voy a la Kafra de
-     * Prontera…»). Antes no había forma de saber si un interruptor encendido estaba haciendo algo sin leer el registro entero.
+     * Prontera…»). Antes no había forma de saber si un interruptor encendido estaba haciendo algo sin leer el registro entero. Con el grupo en dos teléfonos
+     * (v1.386), lo último de los dos: [alla], los del otro.
      */
-    private fun ultimoDe(clave: String, encendida: Boolean, ahora: Long = System.currentTimeMillis()): String {
+    private fun ultimoDe(clave: String, encendida: Boolean, alla: List<VistaPersonaje>, ahora: Long = System.currentTimeMillis()): String {
         if (!encendida) return "Apagado"
         if (clave == "torre") torreSinGrupo()?.let { return it }
-        val u = Registro.ultimaDe(clave) ?: return if (Registro.activo) "Encendido · todavía nada en esta sesión" else "Encendido · empieza al conectar"
-        return hace(ahora - u.en) + " · " + (u.quien.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + u.texto
+        val deAqui = Registro.ultimaDe(clave)?.let { Triple(it.en, it.quien, it.texto) }
+        val deAlla = alla.mapNotNull { v -> v.haceSolo.firstOrNull { it.clave == clave }?.ultimo?.let { Triple(it.en, v.nombre, it.texto) } }
+        val (en, quien, texto) = (listOfNotNull(deAqui) + deAlla).maxByOrNull { it.first }
+            ?: return if (Registro.activo) "Encendido · todavía nada en esta sesión" else "Encendido · empieza al conectar"
+        return hace(ahora - en) + " · " + (quien.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + texto
     }
 
     /** Debajo del interruptor de Ajustes encendido (v1.281): a quiénes se lo apagaste en su ficha (« · Apagado en la ficha de Bruma»). */
-    private fun apagadoEnFichas(clave: String, encendida: Boolean): String {
+    private fun apagadoEnFichas(clave: String, encendida: Boolean, alla: List<VistaPersonaje>): String {
         if (!encendida || !roidle.nucleo.LoQueHaceCadaUno.esDeCadaUno(clave)) return ""
         val nombres = (listOf(Registro.nombrePersonaje) + Acompanantes.lista.map { it.nombre }).filter { it.isNotBlank() }
-        val sin = roidle.nucleo.LoQueHaceCadaUno.sinEsto(Preferencias.apagadasDeTodos(act), clave, nombres)
+        val sin = roidle.nucleo.LoQueHaceCadaUno.sinEsto(Preferencias.apagadasDeTodos(act), clave, nombres) +
+            alla.filter { v -> v.haceSolo.any { it.clave == clave && !it.propio } }.map { it.nombre }
         return if (sin.isEmpty()) "" else " · Apagado en la ficha de ${sin.joinToString(", ")}"
     }
 
@@ -1935,6 +1971,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun todoAutomatico(encender: Boolean): String? {
+        AjustesDelGrupo.alTocarlas(act.almacenes)?.let { return it }
         LoQueHaceLaApp.todo(act, encender)
         refrescarYa()
         return if (encender) "Todo automático encendido." else "Todo apagado: el mapa, las pociones y las habilidades te los propongo con «Hazlo»."
@@ -1943,6 +1980,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     /** Un interruptor de lo que hace solo, en la ficha de uno (v1.281): se guarda por su nombre y se aplica ya. */
     override fun haceSoloDe(clave: String, parte: String, hacer: Boolean): String? {
         if (!roidle.nucleo.LoQueHaceCadaUno.esDeCadaUno(parte)) return null
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Solo(parte, hacer), "solo $parte") { v ->
+            v.copy(haceSolo = v.haceSolo.map { if (it.clave == parte) it.copy(propio = hacer) else it })
+        }
         val x = personaje(clave) ?: return "Ya no está en la lista: vuelve a abrir su ficha."
         val nombre = x.nombre.trim()
         if (nombre.isEmpty()) return "Todavía no sé su nombre: espera a que entre."
@@ -1958,6 +1998,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun parteAutomatica(clave: String, encender: Boolean): String? {
+        AjustesDelGrupo.alTocarlas(act.almacenes)?.let { return it }
         LoQueHaceLaApp.cambiar(act, clave, encender)
         refrescarYa()
         return when (clave) {
@@ -1989,7 +2030,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /** «Mínimo de minerales para ir a la forja» (v1.383): la forja lo mira en su próxima vuelta (cada minuto). */
     override fun numeroAutomatico(clave: String, valor: Int) {
-        if (clave != "equipo") return
+        if (clave != "equipo" || AjustesDelGrupo.alTocarlas(act.almacenes) != null) return
         Autopiloto.minMinerales = valor
         Preferencias.guardarAutopiloto(act)
         refrescarYa()
@@ -2000,6 +2041,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * arriesgado (v1.233). Se aplican ya.
      */
     override fun opcionAutomatica(clave: String, fila: Int, opcion: Int): String? {
+        AjustesDelGrupo.alTocarlas(act.almacenes)?.let { return it }
         if (clave == "equipo" && fila == 1) {
             Autopiloto.refinoPorIgual = opcion == 1
             Preferencias.guardarAutopiloto(act)
@@ -2028,6 +2070,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * autopiloto, una pieza, una carta, el pase, una misión) se calcula otra vez.
      */
     override fun comoCazaElGrupo(opcion: Int): String? {
+        AjustesDelGrupo.alTocarlas(act.almacenes)?.let { return it }
         val si = opcion == 1
         if (si == Preferencias.porSuCuenta(act)) return if (si) "El grupo ya caza con «Farmear por mi cuenta»." else "El grupo ya caza en grupo."
         Preferencias.guardarPorSuCuenta(act, si)
@@ -2040,6 +2083,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun modoAutopiloto(modo: Int): String? {
         val m = Autopiloto.Modo.values().getOrNull(modo) ?: return null
+        AjustesDelGrupo.alTocarlas(act.almacenes)?.let { return it }
         Autopiloto.modo = m
         Preferencias.guardarAutopiloto(act)
         refrescarYa()
@@ -2056,16 +2100,16 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         Preferencias.guardarActualizarSola(act, encender)
         refrescarYa()
         if (!encender) return "Ya no se instala sola: cuando haya una versión nueva, aquí sale «Actualizar a v…»."
-        if (!Actualizador.conLlave(act)) { act.dialogoLlaveGitHub(); return "Para ver las versiones nuevas falta la llave de GitHub." }
+        if (!Actualizador.conLlave(act)) { pantalla?.dialogoLlaveGitHub(); return "Para ver las versiones nuevas falta la llave de GitHub." }
         Actualizador.buscar(act, aMano = true)
-        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle: así se instala sola."
+        if (pantalla?.pedirPermisoDeInstalar() == true) return "Permite «Instalar apps desconocidas» para RO Idle: así se instala sola."
         return if (android.os.Build.VERSION.SDK_INT >= 31) "Se actualiza sola: busca cada 3 h y se instala cuando nadie está comprando, en la forja " +
             "ni en una plaza, con la app cerrada. Si estaba conectada, se vuelve a conectar sola."
             else "Se actualiza sola, pero en este Android cada instalación pide que la confirmes: te aviso con una notificación."
     }
 
     override fun buscarActualizacion(): String? {
-        if (!Actualizador.conLlave(act)) { act.dialogoLlaveGitHub(); return null }
+        if (!Actualizador.conLlave(act)) { pantalla?.dialogoLlaveGitHub(); return null }
         Actualizador.buscar(act, aMano = true)
         refrescarYa()
         return null
@@ -2074,14 +2118,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun instalarActualizacion(): String? {
         val v = Actualizador.nueva ?: return "No hay una versión nueva: toca «Buscar ahora»."
         if (Actualizador.ocupada) return "Un momento: todavía la estoy bajando."
-        if (act.pedirPermisoDeInstalar()) return "Permite «Instalar apps desconocidas» para RO Idle y vuelve a tocar «Actualizar a v${v.nombre}»."
+        if (pantalla?.pedirPermisoDeInstalar() == true) return "Permite «Instalar apps desconocidas» para RO Idle y vuelve a tocar «Actualizar a v${v.nombre}»."
         Actualizador.instalar(act, aMano = true)
         refrescarYa()
         return "Instalando la v${v.nombre}: la app se cierra un momento" + (if (Registro.activo) " y se vuelve a conectar sola." else "; después ábrela de nuevo.")
     }
 
     override fun llaveDeGitHub(): String? {
-        act.dialogoLlaveGitHub()
+        pantalla?.dialogoLlaveGitHub()
         return null
     }
 
@@ -2223,7 +2267,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * lo largo (Angel pegó un informe que se cortó antes de las líneas del grupo).
      */
     private fun deUnVistazo(): String {
-        val pp = vista.personajes
+        val pp = vista.todos
         if (pp.isEmpty()) return ""
         return buildString {
             appendLine("── De un vistazo (${pp.size}) ──")
@@ -2231,7 +2275,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 val nv = listOfNotNull(p.nivelBase, p.nivelClase).joinToString("/")
                 val vida = if (p.hpMax > 0) "HP ${p.hp * 100 / p.hpMax} %" else null
                 val hoy = p.hoy?.let { h -> "hoy ${h.minutos} min cazando, ${h.monstruos} monstruos, ${h.muertes} muertes" }
-                appendLine(listOfNotNull(p.nombre, p.claseNombre.ifBlank { null }, nv.ifBlank { null }?.let { "Nv $it" }, p.frase,
+                appendLine(listOfNotNull(p.nombre + (if (p.deAlla) " (en el otro teléfono)" else ""), p.claseNombre.ifBlank { null }, nv.ifBlank { null }?.let { "Nv $it" }, p.frase,
                     p.resumen.mapa, vida, p.expHora.takeIf { it != "—" }?.let { if (p.expCalculada) "≈$it EXP/h (calculada)" else "$it EXP/h" }, hoy, p.aviso?.texto?.let { "aviso: $it" })
                     .joinToString(" · "))
             }
@@ -2696,7 +2740,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val d = Registro.datos
         val enJuego = personajes()
         val lugares = ordenDeLugares()
-        return (lugares + enJuego.map { it.lugar }.filter { it !in lugares }).map { l ->
+        val deAqui = (lugares + enJuego.map { it.lugar }.filter { it !in lugares }).map { l ->
             val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
             val x = yaEntro(l, q, enJuego)
             val job = x?.claseId ?: q.clase
@@ -2717,6 +2761,19 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 if (x == null) q.detalle else listOfNotNull(x.claseNombre, x.nivel?.let { "Nv $it" }).joinToString(" · "), iconoDeClase(job), clase,
                 job != null && job in roidle.nucleo.Trascendidas.CLASES, x?.nivel?.toInt() ?: q.nivel, suya?.id, suya?.nombre, suya?.oficial == true, nota, x != null, puede)
         }
+        // Las del otro teléfono (v1.386), detrás de las de su grupo.
+        val deAlla = estado.deAlla.mapNotNull { v ->
+            val x = conLoQueConto(v) ?: return@mapNotNull null
+            val nota = when { v.build == null -> "Repartes tú los puntos"; v.build.porTi -> "La elegiste tú"; else -> "La eligió la app" }
+            QuienSigueBuild(v.clave, v.lugar, v.nombre, listOfNotNull(v.claseNombre.ifBlank { null }, v.nivelBase?.let { "Nv $it" }, "en el otro teléfono").joinToString(" · "), v.icono,
+                x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, x.claseId in roidle.nucleo.Trascendidas.CLASES, v.nivelBase, v.build?.id, v.build?.nombre, v.build?.oficial == true,
+                nota, conectado = true, puede = x.claseId != null)
+        }
+        if (deAlla.isEmpty()) return deAqui
+        val (r, cuentas) = repartoAhora()
+        val delGrupo = grupoEnDos()?.let { r.miembros(it, cuentas) }.orEmpty()
+        val i = deAqui.indexOfLast { it.lugar in delGrupo } + 1
+        return deAqui.take(i) + deAlla + deAqui.drop(i)
     }
 
     /** Las listas de la guía: salen de los datos del juego, que sin conectar todavía no están leídos (tardan): se leen aparte y llegan después. */
@@ -2727,9 +2784,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun fichaDeBuild(id: String, renacida: Boolean?): FichaDeBuild? = GuiaParaPantalla.ficha(Registro.datos, id, renacida,
-        personajes().filter { it.nombre.isNotBlank() }.map { x -> GuiaParaPantalla.Mochila(x.quien, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, x.mochila) })
+        (personajes() + estado.deAlla.mapNotNull { conLoQueConto(it) }).filter { it.nombre.isNotBlank() }.map { x -> GuiaParaPantalla.Mochila(x.quien, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, x.mochila) })
 
     override fun builds(clave: String): List<OpcionBuild> {
+        if (LosDeAlla.es(clave)) return deAlla(clave)?.let { conLoQueConto(it) }?.let { x ->
+            GuiaParaPantalla.opciones(Registro.datos, x.claseId, x.nivel?.toInt() ?: 1, x.a.atributos, x.skills.associate { it.id to it.nivel }, x.build, x.build == null)
+        }.orEmpty()
         val l = lugarDe(clave) ?: return emptyList()
         val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
         val d = Registro.datos
@@ -2756,18 +2816,27 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     override fun pausarTodo(pausar: Boolean): String? {
         val m = Caza.aMano(act.almacenes)
         val lista = personajes().filter { it.paso == Paso.CAZANDO && !estaAMano(it, m) }
-        if (lista.isEmpty()) return "No hay nadie cazando."
+        // Los del otro teléfono, también (v1.386): son del mismo grupo y se manejan desde aquí.
+        val deAlla = estado.deAlla.filter { it.conectado && it.pausado != pausar }
+        if (lista.isEmpty() && deAlla.isEmpty()) return "No hay nadie cazando."
         // Los que sí recibieron la orden: con uno solo se nombra a ese (antes, al primero de la lista aunque no la hubiera recibido).
-        val hechos = lista.filter { x ->
-            conSesion(x) { s -> s.pausadoPorTi = pausar; if (pausar) s.apagarBot() else s.encenderBot() }.also { if (it) Preferencias.guardarPausado(act, x.nombre, pausar) }
+        val hechos = lista.filter { pausar(it, pausar) }
+        val noPude = deAlla.mapNotNull { v ->
+            losDeAlla.pedirle(v, PedidoDeFicha.Pausar(pausar), "pausado", { it.copy(pausado = pausar) }) { r -> if (!r.salio) decirDespues("${v.nombre}: ${r.texto}") }
         }
         refrescarYa()
-        val n = hechos.size
-        if (n == 0) return "No pude: espera a que entren al mapa."
-        return if (!pausar) "¡De vuelta a cazar!" else if (n == 1) "Pausé a ${hechos.single().quien}. Sigue conectado." else "Pausé a los $n. Siguen conectados."
+        val n = hechos.size + deAlla.size - noPude.size
+        if (n == 0) return noPude.firstOrNull() ?: "No pude: espera a que entren al mapa."
+        val hecho = if (!pausar) "¡De vuelta a cazar!" else if (n == 1) "Pausé a ${hechos.firstOrNull()?.quien ?: deAlla.first().nombre}. Sigue conectado." else "Pausé a los $n. Siguen conectados."
+        return hecho + (noPude.firstOrNull()?.let { " Solo a los de este teléfono: ${it.replaceFirstChar { c -> c.lowercase() }}" } ?: "")
     }
 
+    /** Apaga o enciende el bot de [x]; false si todavía no está en un mapa. */
+    private fun pausar(x: Personaje, si: Boolean): Boolean =
+        conSesion(x) { s -> s.pausadoPorTi = si; if (si) s.apagarBot() else s.encenderBot() }.also { if (it) Preferencias.guardarPausado(act, x.nombre, si) }
+
     override fun resolverAviso(clave: String, accion: AccionAviso): String? {
+        if (LosDeAlla.es(clave)) return if (accion in AVISOS_DE_ALLA) alOtro(clave, PedidoDeFicha.Aviso(accion)) else null
         val x = personaje(clave) ?: return "No lo encuentro."
         return when (accion) {
             AccionAviso.COMPRAR_MUNICION -> if (Caza.comprarMunicionYa(x.ranura)) "Miro ya la munición de ${x.quien}: si puede comprarla, va a la tienda." else "No está conectado."
@@ -2794,6 +2863,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private val refinos = HashMap<String, PedidoRefino>()
 
     override fun intentarRefino(clave: String, fila: FilaEquipo, listo: (ResultadoRefino) -> Unit): String? {
+        if (LosDeAlla.es(clave)) return losDeAlla.pedirle(deAlla(clave) ?: return YA_NO_ESTA,
+            PedidoDeFicha.Refinar(fila.indice ?: return "No veo esa pieza.", fila.itemId ?: return "No veo esa pieza.", fila.refino)) { r ->
+            // Primero contesta que va, y cuando vuelve de la forja, cómo salió.
+            if (!r.sigue) listo(ResultadoRefino(r.salio && r.datos?.optBoolean("logrado") == true, r.datos?.optInt("refino", fila.refino) ?: fila.refino, r.texto))
+        }
         val x = personaje(clave) ?: return "No lo encuentro."
         val indice = fila.indice ?: return "No veo esa pieza."
         val itemId = fila.itemId ?: return "No veo esa pieza."
@@ -2863,6 +2937,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun cambiarLimite(clave: String, fila: FilaEquipo, limite: Int) {
+        if (LosDeAlla.es(clave)) {
+            alOtro(clave, PedidoDeFicha.Limite(fila.indice ?: return, fila.itemId ?: return, limite), "limite ${fila.indice}") { v ->
+                v.copy(equipo = v.equipo.map { if (it.indice == fila.indice) it.copy(forja = it.forja?.copy(limite = limite)) else it })
+            }?.let { decirDespues(it) }
+            return
+        }
         val x = personaje(clave) ?: return
         val itemId = fila.itemId ?: return
         val tope = fila.forja?.tope ?: Registro.datos.refino?.tope ?: 10
@@ -2874,8 +2954,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun comprarYPoner(clave: String, fila: FilaEquipo): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Poner(LosDeAlla.suya(fila.clave), fila.mejor?.itemId ?: return YA_NO_VALE))
         val x = personaje(clave) ?: return "No lo encuentro."
-        val c = compras[fila.clave] ?: return "Esa compra ya no está en el plan (se recalcula)."
+        val c = compras[fila.clave] ?: return YA_NO_VALE
         val nombre = Registro.datos.objeto(c.objeto)?.nombre ?: "la pieza"
         if (x.paso != Paso.CAZANDO) return "Primero conéctate y espera a entrar al mapa."
         if (!Caza.comprarPiezaYa(x.ranura, c.objeto, c.ponerEn, c.tienda, c.precio)) return "No está conectado."
@@ -2883,9 +2964,12 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun comprar(clave: String, fila: FilaEquipo): String? {
-        val x = personaje(clave) ?: return "No lo encuentro."
-        return if (Caza.comprarMunicionYa(x.ranura)) "${x.quien} revisa su munición y va a comprar si le falta." else "No está conectado."
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Municion)
+        return comprarMunicion(personaje(clave) ?: return "No lo encuentro.")
     }
+
+    private fun comprarMunicion(x: Personaje): String =
+        if (Caza.comprarMunicionYa(x.ranura)) "${x.quien} revisa su munición y va a comprar si le falta." else "No está conectado."
 
     override fun irACazar(clave: String?, mapa: FilaMapa): String? {
         val x = quienCalcula(clave) ?: return "Primero conéctate."
@@ -3008,6 +3092,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun entregarMision(clave: String, mision: MisionVista): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Entregar(mision.id))
         val x = personaje(clave) ?: return "No lo encuentro."
         val m = x.misiones?.misiones?.firstOrNull { it.id == mision.id } ?: return "Esa misión ya no está."
         if (!m.lista) return "Todavía no está lista."
@@ -3026,23 +3111,27 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (pulso < 0) return null
         val (r, cuentas) = repartoAhora()
         val lugares = r.miembros(grupo, cuentas)
-        if (lugares.size < 2) return null
+        // En dos teléfonos (v1.386), con las del otro.
+        val deAlla = estado.deAlla.filter { it.grupo == grupo }
+        if (lugares.size + deAlla.size < 2) return null
         val enLaApp = personajes().associateBy { it.lugar }
-        val conClase = lugares.mapNotNull { l -> enLaApp[l]?.takeIf { it.claseId != null && it.nombre.isNotBlank() } }
+        val fichas = deAlla.mapNotNull { v -> conLoQueConto(v)?.let { it to v } }.toMap()
+        val conClase = (lugares.mapNotNull { enLaApp[it] } + fichas.keys).filter { it.claseId != null && it.nombre.isNotBlank() }
         val faltan = lugares.filter { l -> conClase.none { it.lugar == l } }.map { nombreDelLugar(it) }
+        fun claveDe(x: Personaje) = fichas[x]?.clave ?: x.clave
         // v1.377: ya no dice que le falta saber su clase (se ve ahí arriba, la de la última vez que entró), sino que estén conectadas.
         if (conClase.size < 2) return VistaBuildsJuntas(vacio = "Conecta 2 cuentas del grupo o más para ver qué builds les van juntas.")
         val d = Registro.datos
-        val fijas = conClase.map { it.build != null && it.buildPorTi(act.almacenes) }
+        val fijas = conClase.map { x -> x.build != null && (fichas[x]?.let { it.build?.porTi == true } ?: x.buildPorTi(act.almacenes)) }
         val miembros = conClase.mapIndexed { i, x ->
             roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, buildsMedidasDe(d, x.claseId), x.build, fijas[i])
         }
         val desde = conClase.mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "juntas|$grupo"
-        val k = "$base|$desde|" + conClase.indices.joinToString(";") { i -> conClase[i].let { "${it.clave}:${it.claseId}:${it.build?.id}:${fijas[i]}" } } +
+        val k = "$base|$desde|" + conClase.indices.joinToString(";") { i -> conClase[i].let { "${claveDe(it)}:${it.claseId}:${it.build?.id}:${fijas[i]}" } } +
             "|" + System.identityHashCode(d)
         (calculos[k] as? VistaBuildsJuntas)?.let { return it.copy(faltan = faltan) }
-        val quienes = conClase.map { Triple(it.clave, it.quien, it.claseNombre.orEmpty()) }
+        val quienes = conClase.map { Triple(claveDe(it), it.quien, it.claseNombre.orEmpty()) }
         val clases = conClase.map { it.claseId }
         lanzar(k, base, calculadorDeBuilds) {
             val s = roidle.nucleo.BuildsQueVanJuntas.sugerir(miembros, d, desde)
@@ -3058,7 +3147,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             VistaBuildsJuntas(filas, resumenDeJuntas(s), filas.count { it.cambia }, tier = tier,
                 sinFijar = libre?.let { textoSinFijar(s, it, quienes.map { q -> q.second }, clases) })
         }
-        val viejo = (ultimos[base] as? VistaBuildsJuntas)?.takeIf { v -> v.filas.map { it.clave } == conClase.map { it.clave } }
+        val viejo = (ultimos[base] as? VistaBuildsJuntas)?.takeIf { v -> v.filas.map { it.clave } == conClase.map { claveDe(it) } }
         return viejo?.copy(calculando = true, faltan = faltan) ?: VistaBuildsJuntas(calculando = true, faltan = faltan)
     }
 
@@ -3101,14 +3190,18 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      */
     override fun buildsConSuGrupo(clave: String): VistaConSuGrupo? {
         if (pulso < 0) return null
-        val x = personaje(clave)?.takeIf { it.claseId != null && it.nombre.isNotBlank() } ?: return null
+        val ficha = deAlla(clave)
+        val x = (if (ficha != null) conLoQueConto(ficha) else personaje(clave))?.takeIf { it.claseId != null && it.nombre.isNotBlank() } ?: return null
         val (r, cuentas) = repartoAhora()
-        val n = r.lugar(x.lugar).takeIf { it in 1..roidle.nucleo.TusGrupos.GRUPOS } ?: return null
-        val otros = r.miembros(n, cuentas).filter { it != x.lugar }
-        if (otros.isEmpty()) return null
+        val n = (ficha?.grupo ?: r.lugar(x.lugar)).takeIf { it in 1..roidle.nucleo.TusGrupos.GRUPOS } ?: return null
+        val otros = r.miembros(n, cuentas).filter { ficha != null || it != x.lugar }
+        // En dos teléfonos (v1.386), con las del otro.
+        val otrosDeAlla = estado.deAlla.filter { it.grupo == n && it.clave != clave }.map { it.nombre to conLoQueConto(it) }
+        if (otros.isEmpty() && otrosDeAlla.isEmpty()) return null
         val enLaApp = personajes().associateBy { it.lugar }
-        val conBuild = otros.mapNotNull { l -> enLaApp[l]?.takeIf { it.build != null && it.nombre.isNotBlank() } }
-        val sinContar = otros.filter { l -> conBuild.none { it.lugar == l } }.map { nombreDelLugar(it) }
+        fun cuenta(y: Personaje?) = y?.takeIf { it.build != null && it.nombre.isNotBlank() }
+        val conBuild = otros.mapNotNull { cuenta(enLaApp[it]) } + otrosDeAlla.mapNotNull { cuenta(it.second) }
+        val sinContar = otros.filter { l -> conBuild.none { it.lugar == l } }.map { nombreDelLugar(it) } + otrosDeAlla.filter { cuenta(it.second) == null }.map { it.first }
         if (conBuild.isEmpty()) return VistaConSuGrupo(sinContar = sinContar)
         val d = Registro.datos
         val nombres = conBuild.map { "${it.quien} (${it.build!!.paraClase(it.claseId).nombre})" }
@@ -3149,6 +3242,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun elegirBuild(clave: String, id: String?): String? {
+        if (LosDeAlla.es(clave)) return alOtro(clave, PedidoDeFicha.Build(id))
         val b = Registro.datos.build(id)
         val x = personaje(clave) ?: return elegirBuildSinConectar(lugarDe(clave) ?: return "No lo encuentro.", b)
         if (x.nombre.isBlank()) return "Espera a que entre: la build se guarda para cada personaje."
@@ -3197,7 +3291,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         } else if (Credenciales.lugaresGuardados(act).isEmpty()) return "Escribe el usuario y la contraseña del juego."
         val (r, cuentas) = repartoAhora()
         if (r.conectan(cuentas).isEmpty()) return "Todas tus cuentas están apagadas: enciende una en Cuentas y grupos."
-        act.pedirPermisos()
+        pantalla?.pedirPermisos()
         // Conectar = la app retoma a todos (también a los que estaban a mano en el navegador).
         Caza.olvidarAMano(act.almacenes)
         Preferencias.guardarModoExterno(act, "", emptySet())
@@ -3246,7 +3340,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     private val flujo by lazy {
         FlujoDeCuentaNueva(act, manejador,
             conectar = { c -> conectar(c.usuario, c.contrasena, c.personaje) },
-            abrirPagina = { id -> act.startActivity(Intent(act, CrearCuentaActivity::class.java).putExtra(CrearCuentaActivity.EXTRA_ID, id)) })
+            abrirPagina = { id -> pantalla?.startActivity(Intent(act, CrearCuentaActivity::class.java).putExtra(CrearCuentaActivity.EXTRA_ID, id)) })
     }
 
     override val cuentaNueva: CuentaNuevaVista? get() = flujo.vista
@@ -3312,7 +3406,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun conectarConLiderEnNavegador(): String? {
         if (Credenciales.lugaresGuardados(act).isEmpty()) return "Primero agrega una cuenta (Ajustes › Cuentas y grupos › Agregar cuenta)."
-        act.elegirAcompanantes()
+        pantalla?.elegirAcompanantes()
         return null
     }
 
@@ -3324,18 +3418,18 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun jugarAMano(clave: String): String? {
         val x = personaje(clave) ?: return "No lo encuentro."
-        act.jugarAMano(x.quien, x.ranura)
+        pantalla?.jugarAMano(x.quien, x.ranura)
         return null
     }
 
     override fun verEnVivo(clave: String): String? {
         val x = personaje(clave) ?: return "No lo encuentro."
-        act.verEnVivo(x.quien, x.ranura)
+        pantalla?.verEnVivo(x.quien, x.ranura)
         return null
     }
 
     override fun volverAlAutomatico(ranura: Int?): String? {
-        act.pedirPermisos()
+        pantalla?.pedirPermisos()
         ServicioCaza.volverAlAutomatico(act, ranura)
         val nombre = aManoVista(Caza.aMano(act.almacenes)).firstOrNull { it.ranura == ranura }?.nombre ?: nombreDelLugar(ranura?.plus(1) ?: 0)
         manejador.postDelayed({ refrescarYa() }, 500)
@@ -3344,14 +3438,14 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     override fun agregarCuenta(): String? {
         if (TusCuentas.lugarLibre(act) == null) return "Ya tienes ${roidle.nucleo.TusGrupos.CUENTAS} cuentas: quita una para agregar otra."
-        act.dialogoCuenta(null)
+        pantalla?.dialogoCuenta(null)
         return null
     }
 
     override fun cargarPerfil(id: String): String? {
         val guardados = Credenciales.perfiles(act)
         val p = guardados.firstOrNull { it.nombre == id } ?: return "Ese perfil ya no está."
-        act.cargarPerfil(p, Credenciales.equipoActual(act), guardados)
+        pantalla?.cargarPerfil(p, Credenciales.equipoActual(act), guardados)
         return null
     }
 
@@ -3372,8 +3466,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     @Composable
     override fun PanelAvanzado(a: Avanzado) {
+        val donde = pantalla ?: return
         AndroidView(factory = { _ ->
-            val (vista, col) = act.crearPanel(a)
+            val (vista, col) = donde.crearPanel(a)
             panel = a to col
             panelPintado = System.currentTimeMillis()
             panelFirma = firmaDe(a)
@@ -3385,7 +3480,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     fun repintarPanel() {
         val (a, col) = panel ?: return
         col.removeAllViews()
-        act.llenarPanel(a, col)
+        pantalla?.llenarPanel(a, col)
         panelPintado = System.currentTimeMillis()
         panelFirma = firmaDe(a)
     }
@@ -3396,13 +3491,146 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      */
     private fun repintarPanelSiToca() {
         val a = panel?.first ?: return
+        val donde = pantalla ?: return
         val ahora = System.currentTimeMillis()
-        if (ahora - panelPintado < 3000 || ahora - act.ultimoToque < 1200 || act.currentFocus is EditText) return
+        if (ahora - panelPintado < 3000 || ahora - donde.ultimoToque < 1200 || donde.currentFocus is EditText) return
         if (firmaDe(a) == panelFirma) return
         repintarPanel()
     }
 
-    private fun firmaDe(a: Avanzado): String = runCatching { act.firmaPanel(a) }.getOrDefault("")
+    private fun firmaDe(a: Avanzado): String = runCatching { pantalla?.firmaPanel(a) }.getOrNull() ?: ""
+
+    // ── El otro teléfono del grupo, en el que lo lleva (v1.386) ───────────────────────────────
+
+    /** El número del grupo de los dos teléfonos, si lo lleva este. */
+    private fun grupoEnDos(): Int? {
+        val r = Preferencias.reparto(act)
+        val n = r.lugar(0)
+        return n.takeIf { r.grupo(it).codigo != null && !r.grupo(it).loLlevaElOtro }
+    }
+
+    /** Los personajes del otro teléfono: sus fichas, con lo que se les cambió aquí y todavía no contestan. */
+    private fun losDelOtroTelefono(): List<VistaPersonaje> {
+        if (!Registro.activo || LosDeAlla.fichas.isEmpty()) return emptyList()
+        return losDeAlla.vistas(grupoEnDos() ?: return emptyList(), { Preferencias.general(act, it) })
+    }
+
+    private fun deAlla(clave: String?): VistaPersonaje? = estado.deAlla.firstOrNull { it.clave == clave }
+
+    /** Sus números, su build y su mochila, como los contó su teléfono para cazar juntos ([ConOtroTelefono.compartidas]): con eso se calcula aquí lo de sus builds. */
+    private fun conLoQueConto(v: VistaPersonaje): PersonajeAcompanante? =
+        ConOtroTelefono.compartidas.firstOrNull { it.nombre.trim().equals(v.nombre.trim(), ignoreCase = true) }?.let { PersonajeAcompanante(it) }
+
+    /** Lo que se toca en la ficha [clave], de uno del otro teléfono: [cosa] y [como], lo que se ve cambiado mientras contesta ([LosDeAlla.pedirle]). */
+    private fun alOtro(clave: String?, p: PedidoDeFicha, cosa: String? = null, como: ((VistaPersonaje) -> VistaPersonaje)? = null): String? {
+        return losDeAlla.pedirle(deAlla(clave) ?: return YA_NO_ESTA, p, cosa, como)
+    }
+
+    /** Qué decir arriba de las opciones generales si el grupo va en dos teléfonos: mandan las del que lo lleva. */
+    private fun opcionesDeLosDos(alla: List<VistaPersonaje>): OpcionesDeLosDos? = when {
+        MandoEntreTelefonos.loPoneElOtro -> OpcionesDeLosDos(true, "Mandan las del teléfono que lleva el grupo: cámbialas ahí y valen en los dos. Las de este vuelven cuando dejen de ir juntos.")
+        MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.LISTO || MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.CORTADO ->
+            OpcionesDeLosDos(false, "Valen en los dos teléfonos" + (if (alla.isEmpty()) "." else ": también para ${enumerar(alla.map { it.nombre })}."))
+        else -> null
+    }
+
+    /** Por qué no se ven aquí los del otro teléfono, si es por la versión de alguna de las dos apps. */
+    private fun porActualizar(): NotaDelGrupo? = when {
+        MandoEntreTelefonos.alla == MandoEntreTelefonos.Alla.APP_DE_ANTES ->
+            NotaDelGrupo("Para manejar desde aquí a los del otro teléfono, actualiza RO Idle en él.", problema = true)
+        LosDeAlla.sinLeer -> NotaDelGrupo("Las dos apps no son de la misma versión: actualiza RO Idle en los dos teléfonos para manejar desde aquí a los del otro.", problema = true)
+        else -> null
+    }
+
+    private fun enumerar(l: List<String>) = if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString(", ") + " y " + l.last()
+
+    // ── En el que sigue al otro (v1.386): lo suyo para el que lleva el grupo ([MandoEnLaApp]) ──
+
+    /** Los de aquí que van en el grupo de los dos teléfonos, con su ficha recién armada: los únicos que se ven y se manejan desde el otro. */
+    private fun losDelGrupoEnDos(): List<Pair<Personaje, VistaPersonaje>> {
+        val (r, _) = repartoAhora()
+        val n = r.lugar(0)
+        if (!r.grupo(n).loLlevaElOtro) return emptyList()
+        val m = Caza.aMano(act.almacenes)
+        val orden = ordenDeLugares()
+        compras.clear()
+        return personajes().filter { r.lugar(it.lugar) == n }.sortedBy { orden.indexOf(it.lugar) }.map { x ->
+            val sigue = papelDe(x) is roidle.nucleo.TusGrupos.Papel.Sigue
+            val v = vistaDe(x, m)
+            x to v.copy(soloApoyo = if (sigue) Credenciales.soloApoyoDelLugar(act, x.lugar) else null, pausado = x.pausadoPorTi(act.almacenes),
+                haceSolo = v.haceSolo.map { i -> i.copy(ultimo = Registro.ultimaDe(i.clave)?.takeIf { it.quien.trim().equals(x.nombre.trim(), ignoreCase = true) }
+                    ?.let { roidle.app.ui.UltimoHecho(it.en, it.texto) }) })
+        }
+    }
+
+    fun fichasParaElOtro(): List<VistaPersonaje> = losDelGrupoEnDos().map { it.second }
+
+    /**
+     * Hace lo que se tocó en la ficha de [quien] en el teléfono que lleva el grupo, igual que si se tocara aquí. Se fía de lo que ve este teléfono, no de lo que dice el
+     * pedido: que el personaje sea del grupo y que la build, la misión o la pieza sigan ahí. [alFinal]: cómo terminó un refino, cuando vuelve de la forja.
+     */
+    fun hacerDesdeElOtro(quien: String, p: PedidoDeFicha, alFinal: (Respuesta) -> Unit): Respuesta {
+        val (x, v) = losDelGrupoEnDos().firstOrNull { it.second.nombre.trim().equals(quien.trim(), ignoreCase = true) } ?: return Respuesta(false, "$quien ya no está en el otro teléfono.")
+        fun no(texto: String) = Respuesta(false, texto)
+        fun hecho(texto: String?) = Respuesta(true, texto.orEmpty())
+        fun pieza(indice: Int, item: Int) = v.equipo.firstOrNull { it.indice == indice && it.itemId == item }
+        val r = when (p) {
+            is PedidoDeFicha.Solo -> hecho(haceSoloDe(x.clave, p.parte, p.hacer))
+            is PedidoDeFicha.Apoyo -> hecho(soloApoyo(x.lugar, p.si))
+            is PedidoDeFicha.Build -> if (builds(x.clave).any { it.id == p.id }) hecho(elegirBuild(x.clave, p.id)) else no("$quien no puede seguir esa build.")
+            is PedidoDeFicha.Piloto -> hecho(pausarPiloto(x.clave, p.pausar))
+            is PedidoDeFicha.Mision -> ((v.misiones + v.paraEmpezar).firstOrNull { it.id == p.id }
+                ?: MisionVista(p.id, "Historia", "Historia", 0, 1, false).takeIf { p.id == roidle.nucleo.PilotoDeMisiones.HISTORIA })
+                ?.let { hecho(misionEnPiloto(x.clave, it, p.hacer)) } ?: no("Esa misión ya no está.")
+            is PedidoDeFicha.Entregar -> v.misiones.firstOrNull { it.id == p.id }?.let { hecho(entregarMision(x.clave, it)) } ?: no("Esa misión ya no está.")
+            is PedidoDeFicha.Aviso -> if (p.accion in AVISOS_DE_ALLA) hecho(resolverAviso(x.clave, p.accion)) else no("Eso se hace en su teléfono.")
+            is PedidoDeFicha.Refinar -> {
+                val f = pieza(p.indice, p.item) ?: return no("Esa pieza ya no la lleva: mira su ficha otra vez.")
+                if (f.refino != p.refino) return no("${f.nombre} ya va por +${f.refino}: mira su ficha otra vez.")
+                val porQueNo = intentarRefino(x.clave, f) { alFinal(Respuesta(true, comoSeLeeAlla(it.texto), JSONObject().put("logrado", it.logrado).put("refino", it.nuevo))) }
+                if (porQueNo == null) Respuesta(true, "", sigue = true) else no(porQueNo)
+            }
+            is PedidoDeFicha.Limite -> pieza(p.indice, p.item)?.let { cambiarLimite(x.clave, it, p.limite); hecho(null) } ?: no("Esa pieza ya no la lleva: mira su ficha otra vez.")
+            is PedidoDeFicha.Poner -> v.equipo.firstOrNull { it.clave == p.fila && it.mejor?.itemId == p.item }?.let { hecho(comprarYPoner(x.clave, it)) } ?: no(YA_NO_VALE)
+            is PedidoDeFicha.Municion -> hecho(comprarMunicion(x))
+            is PedidoDeFicha.Bot -> guardarCambiosDelBot(x, p.cambios)
+            is PedidoDeFicha.BotOriginal -> if (v.botJuego?.hayOriginal == true) hecho(volverAConfigOriginal(x.clave)) else no("No hay una config de antes.")
+            is PedidoDeFicha.Pausar -> if (pausar(x, p.si)) hecho(if (p.si) "Pausé a ${v.nombre}. Sigue conectado." else "¡De vuelta a cazar!") else no(TODAVIA_NO_ENTRA)
+        }
+        if (r.salio) Registro.anotar("[${v.nombre}] Desde el teléfono que lleva el grupo: ${r.texto.ifBlank { p.enPalabras(v) }}")
+        Registro.avisarPantalla()
+        return Respuesta(r.salio, comoSeLeeAlla(r.texto), r.datos, r.sigue)
+    }
+
+    /** Lo que esta app le dice a quien la tiene en la mano, dicho para el que está en el otro teléfono. */
+    private fun comoSeLeeAlla(t: String) = t.replace("Primero conéctate y espera a entrar al mapa.", TODAVIA_NO_ENTRA).replace("Mira el Registro", "Mira Actividad en su teléfono")
+
+    /** Lo que se cambió en su bot del juego desde el otro teléfono, sobre su config de ahora. */
+    private fun guardarCambiosDelBot(x: Personaje, c: CambiosDelBot): Respuesta {
+        var b = EditarConfig.copiar(configDe(x) ?: return Respuesta(false, "Su config llega del juego al conectar."))
+        c.modo?.let { b = EditarConfig.modoDeAtaque(b, MODOS.getOrElse(it) { MODOS[1] }) }
+        fun pociones(cual: String, tocadas: Map<Int, Boolean>, bajo: Int?) {
+            val (items, umbral) = EditarConfig.pocionesDe(b, cual)
+            if (tocadas.isNotEmpty() || bajo != null) b = EditarConfig.pociones(b, cual, conLasTocadas(items, tocadas), bajo?.coerceIn(5, 100) ?: umbral)
+        }
+        pociones("pocoesHp", c.pocionesHp, c.umbralHp)
+        pociones("pocoesSp", c.pocionesSp, c.umbralSp)
+        c.skills?.let { elegidas ->
+            // Las de su rotación que no salen en la ficha (no sé cuáles son) se quedan.
+            val sabe = x.skills.map { it.id }.toSet()
+            b = EditarConfig.skills(b, (elegidas.filter { it in sabe } + EditarConfig.skillsDe(b).filter { it !in sabe }).distinct().take(5))
+        }
+        EditarConfig.recogerDe(b).let { (si, radio) ->
+            if (c.recoger != null || c.radio != null) b = EditarConfig.recoger(b, c.recoger ?: si, c.radio?.coerceIn(1, 20) ?: radio)
+        }
+        val evitar = c.evitar.mapNotNull { (id, si) -> id.toIntOrNull()?.let { it to si } }.toMap()
+        if (evitar.isNotEmpty()) b = EditarConfig.evitar(b, conLasTocadas(EditarConfig.evitadosDe(b), evitar))
+        if (!conSesion(x) { it.guardarConfig(b) }) return Respuesta(false, TODAVIA_NO_ENTRA)
+        return Respuesta(true, (listOf("Guardando el bot de ${x.quien} en el juego…") + evitar.filterValues { it }.keys.mapNotNull { avisoAlIgnorar(x, it) }).joinToString(" "))
+    }
+
+    /** [ids] con las [tocadas]: las que se encendieron, al final; sin las que se apagaron. */
+    private fun conLasTocadas(ids: List<Int>, tocadas: Map<Int, Boolean>): List<Int> = ids.filter { tocadas[it] != false } + tocadas.filter { (id, si) -> si && id !in ids }.keys
 
     // ── Formatos ─────────────────────────────────────────────────────────────────────────────────
 
@@ -3429,6 +3657,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     companion object {
         /** Cuántos hallazgos se ven (los más nuevos; se guardan [roidle.nucleo.Hallazgos.TOPE]). */
         const val HALLAZGOS_EN_PANTALLA = 200
+
+        // Lo de los dos teléfonos de un grupo (v1.386).
+        private const val YA_NO_ESTA = "Ya no está en la lista: vuelve a abrir su ficha."
+        private const val YA_NO_VALE = "Esa compra ya no está en el plan (se recalcula)."
+        private const val TODAVIA_NO_ENTRA = "Todavía no está en un mapa: espera a que entre."
+        /** Lo que se resuelve desde el otro teléfono con el botón del aviso. */
+        private val AVISOS_DE_ALLA = setOf(AccionAviso.COMPRAR_MUNICION, AccionAviso.IR_A_LA_TIENDA, AccionAviso.ENCENDER_BOT)
 
         /** «1,24 M», «980 k», «12,5 k», «640». */
         fun compacto(v: Double): String {

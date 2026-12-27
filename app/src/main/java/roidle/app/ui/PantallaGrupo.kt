@@ -55,7 +55,7 @@ fun nivelDeReferencia(ps: List<VistaPersonaje>, p: VistaPersonaje): Int? = losQu
 
 /** Tus cuentas por grupos y, al final, las solas, en el orden de Ajustes › Cuentas y grupos (con una sola parte, la pantalla no pone títulos). */
 fun seccionesDe(v: VistaApp): List<SeccionDeCuentas> =
-    v.personajes.groupBy { if (it.grupo > 0) it.grupo else TusGruposVista.SOLA }.map { (n, ps) ->
+    v.todos.groupBy { if (it.grupo > 0) it.grupo else TusGruposVista.SOLA }.map { (n, ps) ->
         val g = v.grupos?.grupos?.firstOrNull { it.numero == n }
         if (n > 0) SeccionDeCuentas(n, v.grupos?.titulo(n) ?: "Grupo $n",
             listOfNotNull(g?.mapa, g?.expHora?.let { "$it EXP/h" }).joinToString(" · ").ifBlank { null }, ps)
@@ -101,13 +101,13 @@ fun PantallaGrupo(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     val c = ro
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         CabeceraDeGrupo(v, control, nav)
-        if (v.pausados) BandaPausa(v.personajes.size) { nav.aviso.mostrar(control.pausarTodo(false)) }
+        if (v.pausados) BandaPausa(cuantosPausaste(v)) { nav.aviso.mostrar(control.pausarTodo(false)) }
         TarjetaAtencion(v, control, nav)
         TarjetaDeHallazgos(v, nav)
         // Las 5 lentes a la vista (con fichas que se deslizaban, «Equipo» quedaba cortado al borde).
         ControlSegmentado(Lente.entries.map { it.texto }, nav.lente.ordinal, tam = 13f) { nav.lente = Lente.entries[it] }
         val unidades = unidadesDe(v)
-        val medidas = MedidasDeDano.de(v.personajes)
+        val medidas = MedidasDeDano.de(v.todos)
         Entrada(nav.lente, 300) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 unidades.forEach { u -> TarjetaDeUnidad(u, v, nav, unidades.size > 1, medidas) }
@@ -158,7 +158,7 @@ fun tituloDelGrupo(v: VistaApp): String {
     val todasEnUno = armados.singleOrNull()?.takeIf { a -> g!!.cuentas.count { it.grupo == a.numero } == conectan }
     todasEnUno?.nombre?.takeIf { it.isNotBlank() }?.let { return it }
     v.perfiles.firstOrNull { it.enUso }?.nombre?.let { return it }
-    if (g == null) return if (v.grupos?.porLider == true || v.personajes.size <= 1) "Tu grupo" else "Tus cuentas"
+    if (g == null) return if (v.grupos?.porLider == true || v.todos.size <= 1) "Tu grupo" else "Tus cuentas"
     return when {
         armados.size > 1 -> "Tus grupos"
         todasEnUno != null -> "Tu grupo"
@@ -167,14 +167,16 @@ fun tituloDelGrupo(v: VistaApp): String {
 }
 
 /**
- * «4 cuentas · 3 cazando · 1 detenido» (o «en pausa»); con varios grupos, cuántos; y cuántas juegan solas (v1.292; antes «por su cuenta»).
+ * «4 cuentas · 3 cazando · 1 detenido» (o «en pausa»); con varios grupos, cuántos; y cuántas juegan solas (v1.292; antes «por su cuenta»). Con las del
+ * otro teléfono del grupo (v1.386), que pueden estar en pausa sin las de aquí.
  */
 fun resumenDelGrupo(v: VistaApp): String {
-    val n = v.personajes.size
+    val n = v.todos.size
     val cuentas = if (n == 1) "1 cuenta" else "$n cuentas"
-    if (v.pausados) return "$cuentas · en pausa"
-    val grupos = v.personajes.map { it.grupo }.filter { it > 0 }.distinct().size
-    val solas = v.personajes.count { it.conectado && it.grupo <= 0 }
+    if (v.pausados && v.deAlla.all { !it.conectado || it.pausado }) return "$cuentas · en pausa"
+    val grupos = v.todos.map { it.grupo }.filter { it > 0 }.distinct().size
+    val solas = v.todos.count { it.conectado && it.grupo <= 0 }
+    fun cuantas(e: EstadoPj) = v.todos.count { it.conectado && !v.lePausaste(it) && it.estado == e }
     val partes = listOfNotNull(
         grupos.takeIf { it > 1 }?.let { "$it grupos" },
         when {
@@ -183,10 +185,11 @@ fun resumenDelGrupo(v: VistaApp): String {
             solas == 1 -> "1 sola"
             else -> "$solas solas"
         },
-        v.personajes.count { it.conectado && it.estado == EstadoPj.CAZANDO }.takeIf { it > 0 }?.let { "$it cazando" },
-        v.personajes.count { it.conectado && it.estado == EstadoPj.APOYANDO }.takeIf { it > 0 }?.let { "$it apoyando" },
-        v.personajes.count { it.conectado && it.estado == EstadoPj.DETENIDO }.takeIf { it > 0 }?.let { if (it == 1) "1 detenido" else "$it detenidos" },
-        v.personajes.count { !it.conectado }.takeIf { it > 0 }?.let { "$it sin conectar" },
+        cuantas(EstadoPj.CAZANDO).takeIf { it > 0 }?.let { "$it cazando" },
+        cuantas(EstadoPj.APOYANDO).takeIf { it > 0 }?.let { "$it apoyando" },
+        cuantas(EstadoPj.DETENIDO).takeIf { it > 0 }?.let { if (it == 1) "1 detenido" else "$it detenidos" },
+        v.todos.count { v.enPausa(it) }.takeIf { it > 0 }?.let { "$it en pausa" },
+        v.todos.count { !it.conectado }.takeIf { it > 0 }?.let { "$it sin conectar" },
     )
     return (listOf(cuentas) + partes).joinToString(" · ")
 }
@@ -207,15 +210,13 @@ enum class TipoAtencion { AVISO, PROPUESTA, MISIONES, NIVEL }
 /** Lo de «Necesita tu atención», en orden: los detenidos, los demás avisos, lo que propone el autopiloto, las misiones listas y los niveles. */
 fun cosasDeAtencion(v: VistaApp, vistos: Set<String> = emptySet()): List<Atencion> {
     val l = mutableListOf<Atencion>()
-    if (!v.pausados) {
-        v.personajes.filter { it.aviso != null }.sortedBy { if (it.estado == EstadoPj.DETENIDO) 0 else 1 }.forEach { p ->
-            val a = p.aviso!!
-            l += Atencion("aviso:${p.clave}", TipoAtencion.AVISO, p.nombre, sinNombreDelante(a.texto, p.nombre), a.boton ?: "Ver",
-                inicialDe(p.nombre), p.clave, grave = p.estado == EstadoPj.DETENIDO)
-        }
+    v.todos.filter { it.aviso != null && !v.lePausaste(it) }.sortedBy { if (it.estado == EstadoPj.DETENIDO) 0 else 1 }.forEach { p ->
+        val a = p.aviso!!
+        l += Atencion("aviso:${p.clave}", TipoAtencion.AVISO, p.nombre, sinNombreDelante(a.texto, p.nombre), a.boton ?: "Ver",
+            inicialDe(p.nombre), p.clave, grave = p.estado == EstadoPj.DETENIDO)
     }
     v.botApp.propuestas.forEach { pr -> l += Atencion("propuesta:${pr.clave}", TipoAtencion.PROPUESTA, pr.titulo, pr.texto, "Hazlo", "", pr.clave) }
-    val listas = v.personajes.flatMap { p -> p.misiones.filter { it.lista && it.entregable }.map { p to it } }
+    val listas = v.todos.flatMap { p -> p.misiones.filter { it.lista && it.entregable }.map { p to it } }
     if (listas.isNotEmpty()) {
         val n = listas.size
         val texto = listas.take(3).joinToString(" · ") { (p, m) -> "${p.nombre}: ${m.nombre}" } + if (n > 3) " · y ${n - 3} más" else ""
@@ -223,7 +224,7 @@ fun cosasDeAtencion(v: VistaApp, vistos: Set<String> = emptySet()): List<Atencio
             if (n == 1) "Entregar" else "Entregar las $n", n.toString())
     }
     // Cada una contra las de su grupo (v1.292; la que juega sola, contra todas): solo las de un mismo grupo se reparten la EXP.
-    val niveles = v.personajes.mapNotNull { p -> p.nivelBase?.let { nv -> Triple(p, nv, nivelDeReferencia(v.personajes, p) ?: nv) } }
+    val niveles = v.todos.mapNotNull { p -> p.nivelBase?.let { nv -> Triple(p, nv, nivelDeReferencia(v.todos, p) ?: nv) } }
     if (niveles.size > 1) {
         // Los que van atrás, en una sola fila (v1.265: con 3 atrás eran 3 filas que decían lo mismo).
         val atras = niveles.filter { (_, nv, ref) -> ref - nv >= NIVELES_ATRAS }
@@ -231,7 +232,7 @@ fun cosasDeAtencion(v: VistaApp, vistos: Set<String> = emptySet()): List<Atencio
         val varios = seccionesDe(v).count { it.grupo > 0 } > 1
         if (atras.size == 1 && id !in vistos) {
             val (p, nv, ref) = atras.single()
-            val otros = losQueSeComparan(v.personajes, p).filter { it.clave != p.clave }.mapNotNull { it.nivelBase }
+            val otros = losQueSeComparan(v.todos, p).filter { it.clave != p.clave }.mapNotNull { it.nivelBase }
             val deSuGrupo = if (varios && p.grupo > 0 && otros.size < niveles.size - 1) " de su grupo" else ""
             l += Atencion(id, TipoAtencion.NIVEL, "${p.nombre} va ${ref - nv} niveles atrás",
                 "Nv $nv · " + (if (otros.size == 1) "el otro$deSuGrupo va en ${otros[0]}" else "el resto$deSuGrupo va en ${otros.min()}–${otros.max()}") +
@@ -239,7 +240,7 @@ fun cosasDeAtencion(v: VistaApp, vistos: Set<String> = emptySet()): List<Atencio
         } else if (atras.size > 1 && id !in vistos) {
             val ref = atras.map { it.third }.distinct().singleOrNull()
             val pie = if (ref != null) {
-                val conQuien = losQueSeComparan(v.personajes, atras[0].first).map { it.clave }.toSet()
+                val conQuien = losQueSeComparan(v.todos, atras[0].first).map { it.clave }.toSet()
                 val alto = niveles.filter { it.second == ref && it.first.clave in conQuien }.joinToString(" y ") { it.first.nombre }
                 " · el más alto: $alto\u00A0$ref"
             } else " · cada una, contra la más alta de su grupo"
@@ -314,7 +315,7 @@ private fun FilaAtencion(a: Atencion, v: VistaApp, control: ControlUi, nav: Esta
         val alTocar: () -> Unit = {
             when (a.tipo) {
                 TipoAtencion.AVISO -> {
-                    val p = v.personajes.firstOrNull { it.clave == a.clave }
+                    val p = v.todos.firstOrNull { it.clave == a.clave }
                     val aviso = p?.aviso
                     if (p != null && aviso != null) resolverAviso(p, aviso, control, nav)
                 }
@@ -330,7 +331,7 @@ private fun FilaAtencion(a: Atencion, v: VistaApp, control: ControlUi, nav: Esta
 
 /** Entrega todas las misiones listas de todos; vuelve lo que dijo la app (el primer problema, si hubo). */
 private fun entregarListas(v: VistaApp, control: ControlUi): String? {
-    val listas = v.personajes.flatMap { p -> p.misiones.filter { it.lista && it.entregable }.map { p to it } }
+    val listas = v.todos.flatMap { p -> p.misiones.filter { it.lista && it.entregable }.map { p to it } }
     val respuestas = listas.map { (p, m) -> control.entregarMision(p.clave, m) }
     if (listas.size == 1) return respuestas.firstOrNull()
     val problema = respuestas.firstOrNull { it != null && !it.contains(" entrega «") }
@@ -393,13 +394,13 @@ private fun TarjetaDeUnidad(u: UnidadDeCaza, v: VistaApp, nav: EstadoNav, varias
 private fun FilasDeTablero(ps: List<VistaPersonaje>, v: VistaApp, nav: EstadoNav, m: MedidasDeDano) {
     val c = ro
     ps.forEach { p ->
-        val pausado = v.pausados && p.conectado
+        val pausado = v.enPausa(p)
         val estado = if (pausado) EstadoPj.PAUSA else p.estado
         val colorEstado = if (!p.conectado) c.apagado else colorDeEstado(estado, c)
         val f = when (nav.lente) {
             Lente.ESTADO -> filaDeEstado(p, pausado, colorEstado, c)
             Lente.DANO -> filaDeDano(p, pausado, colorEstado, m.dps[p.clave] ?: 0L, m.cura[p.clave] ?: 0L, m.maxDps, m.maxCura, c)
-            Lente.NIVELES -> filaDeNiveles(p, nivelDeReferencia(v.personajes, p), colorEstado, c)
+            Lente.NIVELES -> filaDeNiveles(p, nivelDeReferencia(v.todos, p), colorEstado, c)
             else -> filaDeEquipo(p, colorEstado, c)
         }
         Separador()
@@ -503,6 +504,7 @@ private fun FilaTablero(p: VistaPersonaje, f: FilaDeTablero, alTocar: () -> Unit
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Texto(p.nombre, letra(15f, 600, c.tinta), Modifier.weight(1f, fill = false), lineas = 1)
+                if (p.deAlla) MarcaDelOtroTelefono()
                 if (f.sub.isNotBlank()) Texto(f.sub, letra(12f, 500, c.tinta3), Modifier.weight(1f, fill = false), lineas = 1)
             }
             Texto(f.linea2, letra(13f, 500, f.tinta2, alto = 1.3f), lineas = 2)
@@ -524,13 +526,14 @@ private fun FilasDeMisiones(ps: List<VistaPersonaje>, v: VistaApp, nav: EstadoNa
     val c = ro
     ps.forEach { p ->
         Box(Modifier.fillMaxWidth().heightIn(min = 1.dp).background(c.borde))
-        val pausado = v.pausados && p.conectado
+        val pausado = v.enPausa(p)
         val color = if (!p.conectado) c.apagado else colorDeEstado(if (pausado) EstadoPj.PAUSA else p.estado, c)
         val listas = p.misiones.count { it.lista }
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.verPersonaje(p.clave, Seccion.MISIONES) }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Retrato(p.icono, color, 30f)
             Texto(p.nombre, letra(15f, 600, c.tinta), lineas = 1)
+            if (p.deAlla) MarcaDelOtroTelefono()
             val n = p.misiones.size
             Texto(listOfNotNull(if (n == 0) "sin misiones" else if (n == 1) "1 misión" else "$n misiones",
                 listas.takeIf { it > 0 }?.let { if (it == 1) "1 lista" else "$it listas" }).joinToString(" · "),
@@ -622,11 +625,11 @@ fun notaDeMision(m: MisionVista, parada: Boolean = false): String {
 /** Lo que dice debajo del tablero, según la lente. */
 private fun pieDeLente(l: Lente, v: VistaApp): String = when (l) {
     Lente.ESTADO -> "Barras: HP (rojo) y SP (azul)." +
-        (if (v.personajes.any { it.conectado && it.expCalculada }) " Con ≈, la EXP calculada hasta que lleve 10 min cazando (en grupo, lo que le toca a cada uno)." else "") +
+        (if (v.todos.any { it.conectado && it.expCalculada }) " Con ≈, la EXP calculada hasta que lleve 10 min cazando (en grupo, lo que le toca a cada uno)." else "") +
         " Toca a uno para ver su ficha."
     Lente.MISIONES -> "Todas las misiones de cada uno y lo que llevan. Toca una para ver cada objetivo y entregarla."
     Lente.DANO -> {
-        val medidos = v.personajes.mapNotNull { it.combate?.takeIf { k -> k.medido } }
+        val medidos = v.todos.mapNotNull { it.combate?.takeIf { k -> k.medido } }
         if (medidos.isEmpty()) "Calculado por la app hasta que el juego mande su medidor (* monstruos por hora)."
         else "Medidor del juego, últimos ${medidos.mapNotNull { it.minutos }.maxOrNull() ?: 1} min. La barra compara con el que más pega (o cura)."
     }
@@ -704,19 +707,21 @@ private fun LoQueHace(u: UnidadDeCaza, v: VistaApp, varias: Boolean) {
         // Lo que suma (de una cuenta sola entre varias, su fila ya lo dice).
         if (conectadas.isNotEmpty() && (!varias || !u.sola)) {
             if (a != null || (cazan && u.mapa != null)) Separador()
-            TotalesDe(u.personajes, v.pausados, if (u.dosTelefonos != null) "EXP aquí/h" else if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h",
+            // En dos teléfonos (v1.386), con las fichas de los del otro es lo de los cuatro; sin ellas (en el que sigue al otro, o si no se encuentran), lo de aquí.
+            TotalesDe(v, u.personajes, if (u.dosTelefonos?.conFichas == false) "EXP aquí/h" else if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h",
                 Modifier.padding(top = 1.dp))
         }
     }
 }
 
-/** La EXP por hora, el daño por segundo y el botín de hoy de [ps], sumados. */
+/** La EXP por hora y el daño por segundo (sin los que están en pausa) y el botín de hoy de [ps], sumados. */
 @Composable
-private fun TotalesDe(ps: List<VistaPersonaje>, pausados: Boolean, rotuloExp: String, modifier: Modifier = Modifier) {
+private fun TotalesDe(v: VistaApp, ps: List<VistaPersonaje>, rotuloExp: String, modifier: Modifier = Modifier) {
     val c = ro
-    val exp = ps.mapNotNull { it.expHoraValor }.takeIf { it.isNotEmpty() && !pausados }?.sum()
-    val expAprox = ps.any { it.expHoraValor != null && it.expCalculada }
-    val dps = ps.mapNotNull { it.combate?.takeIf { k -> k.medido && !k.terminada }?.danoSeg }.takeIf { it.isNotEmpty() && !pausados }?.sum()
+    val cazan = ps.filter { !v.lePausaste(it) }
+    val exp = cazan.mapNotNull { it.expHoraValor }.takeIf { it.isNotEmpty() }?.sum()
+    val expAprox = cazan.any { it.expHoraValor != null && it.expCalculada }
+    val dps = cazan.mapNotNull { it.combate?.takeIf { k -> k.medido && !k.terminada }?.danoSeg }.takeIf { it.isNotEmpty() }?.sum()
     val botin = ps.mapNotNull { it.resumen.botinHoy }.takeIf { it.isNotEmpty() }?.sum()
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Total(exp?.let { (if (expAprox) "≈" else "") + cifraCorta(it) } ?: "—", rotuloExp, c.tinta, Modifier.weight(1f))
@@ -730,7 +735,7 @@ private fun TotalesDe(ps: List<VistaPersonaje>, pausados: Boolean, rotuloExp: St
 private fun TarjetaDeTodos(v: VistaApp) {
     Tarjeta(relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp), espacio = 8f) {
         Texto("LO DE TODOS", letra(12f, 700, ro.tinta2, espacio = 0.08f), lineas = 1)
-        TotalesDe(v.personajes, v.pausados, "EXP de todos/h")
+        TotalesDe(v, v.todos, "EXP de todos/h")
     }
 }
 

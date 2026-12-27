@@ -205,7 +205,11 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
         }
         return
     }
-    val elegido = v.personajes.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull()
+    val elegido = v.todos.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull()
+    // Lo que contesta el otro teléfono del grupo a lo que se tocó en la ficha de uno de los suyos (v1.386): llega un momento después.
+    val tardio = control.avisoTardio
+    val yaDicho = remember { tardio?.numero }
+    LaunchedEffect(tardio?.numero) { if (tardio != null && tardio.numero != yaDicho) nav.aviso.mostrar(tardio.texto) }
     val scroll = nav.scroll
     LaunchedEffect(nav.pestana) { scroll.scrollTo(0) }
     BackHandler(enabled = nav.detalle != null || nav.cuentas || nav.avanzado != null || nav.elegirBuildDe != null || nav.cuentaAbierta != null ||
@@ -225,7 +229,7 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
     // Los hallazgos útiles que no viste (v1.369): en la pestaña Actividad, hasta que abras la lista.
     val hallazgosNuevos = if (nav.pestana == Pestana.ACTIVIDAD && nav.vistaActividad == VistaActividad.HALLAZGOS) 0 else v.hallazgos.count { it.nuevo && it.destacado }
     // La barra del grupo (v1.270): fija arriba en Grupo y en la ficha, con más de un personaje.
-    val barraDelGrupo = v.personajes.size > 1 && (nav.pestana == Pestana.GRUPO || nav.pestana == Pestana.PERSONAJE)
+    val barraDelGrupo = v.todos.size > 1 && (nav.pestana == Pestana.GRUPO || nav.pestana == Pestana.PERSONAJE)
     Box(Modifier.fillMaxSize().background(c.fondo)) {
         Column(Modifier.fillMaxSize()) {
             if (barraDelGrupo) BarraDelGrupo(v, nav)
@@ -233,14 +237,15 @@ fun RoApp(control: ControlUi, nav: EstadoNav = remember { EstadoNav() }) {
                 // En Grupo la banda va debajo del nombre del grupo (la dibuja Grupo); en las demás, arriba de todo.
                 AnimatedVisibility(v.pausados && nav.pestana != Pestana.GRUPO, enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 },
                     exit = fadeOut(tween(200))) {
-                    BandaPausa(v.personajes.size, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { nav.aviso.mostrar(control.pausarTodo(false)) }
+                    BandaPausa(cuantosPausaste(v), Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { nav.aviso.mostrar(control.pausarTodo(false)) }
                 }
                 Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)) {
                     Entrada(nav.pestana) {
                         when (nav.pestana) {
                             Pestana.GRUPO -> if (v.personajes.isNotEmpty()) PantallaGrupo(v, control, nav) else SinPersonajes()
                             Pestana.PERSONAJE -> if (elegido != null) PantallaPersonaje(v, elegido, control, nav) else SinPersonajes()
-                            Pestana.MAPAS -> PantallaMapas(v, elegido, control, nav)
+                            // Los mapas se calculan con los de aquí: el del otro teléfono caza donde su grupo.
+                            Pestana.MAPAS -> PantallaMapas(v, elegido?.takeIf { !it.deAlla } ?: v.personajes.firstOrNull(), control, nav)
                             Pestana.ACTIVIDAD -> PantallaActividad(v, control, nav)
                             Pestana.AJUSTES -> PantallaAjustes(v, control, nav)
                         }
@@ -326,6 +331,13 @@ fun Inicial(texto: String, color: Color, tam: Float = 30f, icono: String? = null
         else Texto(texto, cifra(tam * 0.42f, c.tinta, peso = 700), lineas = 1)
     }
 }
+
+/** A cuántos pausaste: los de aquí van todos a la vez y los del otro teléfono (v1.386), cada uno. */
+fun cuantosPausaste(v: VistaApp): Int = v.personajes.size + v.deAlla.count { it.pausado }
+
+/** Al lado del nombre de uno que juega en el otro teléfono del grupo (v1.386). */
+@Composable
+fun MarcaDelOtroTelefono(modifier: Modifier = Modifier, tam: Float = 13f) = Icono("smartphone", ro.tinta3, tam, modifier, descripcion = "En el otro teléfono")
 
 /** «Pausaste a los 4. Siguen conectados.» con «Reanudar». */
 @Composable

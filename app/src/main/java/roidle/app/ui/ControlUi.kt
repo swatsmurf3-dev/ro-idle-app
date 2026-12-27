@@ -7,6 +7,8 @@ package roidle.app.ui
 interface ControlUi {
     /** Lo que se ve ahora (en la app, un estado de Compose que se actualiza solo). */
     val vista: VistaApp
+    /** Lo que contestó el otro teléfono a algo que se tocó en la ficha de uno de los suyos (v1.386): llega después de tocar y se muestra entonces. */
+    val avisoTardio: AvisoTardio? get() = null
 
     // ── Consultas ─────────────────────────────────────────────────────────────────────────────
     /** El ranking de mapas para [clave] (o el grupo) con [meta]; puede volver «calculando» y llegar después. */

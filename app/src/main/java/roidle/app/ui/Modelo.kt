@@ -1,6 +1,7 @@
 package roidle.app.ui
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 import roidle.nucleo.TusGrupos.OtroTelefono
 
 /*
@@ -15,13 +16,13 @@ enum class EstadoPj { CAZANDO, DETENIDO, APOYANDO, PAUSA }
 /** Lo que hace el botón del aviso de un personaje. */
 enum class AccionAviso { COMPRAR_MUNICION, IR_A_LA_TIENDA, ENCENDER_BOT, ELEGIR_BUILD, VOLVER_AL_AUTOMATICO, VER_REGISTRO }
 
-@Immutable data class AvisoPj(val texto: String, val boton: String? = null, val accion: AccionAviso? = null)
+@Serializable @Immutable data class AvisoPj(val texto: String, val boton: String? = null, val accion: AccionAviso? = null)
 
 enum class Riesgo(val texto: String) { SEGURO("Seguro"), POCIONES("Con pociones"), ARRIESGADO("Arriesgado"), MORTAL("Te puede matar") }
 
-@Immutable data class PocionVista(val nombre: String, val cantidad: Int, val dura: String?)
+@Serializable @Immutable data class PocionVista(val nombre: String, val cantidad: Int, val dura: String?)
 
-@Immutable data class ResumenVista(
+@Serializable @Immutable data class ResumenVista(
     val pocion: PocionVista?,
     /** Peso en % (null = sin dato). */
     val pesoPct: Int?,
@@ -34,14 +35,14 @@ enum class Riesgo(val texto: String) { SEGURO("Seguro"), POCIONES("Con pociones"
 )
 
 /** El siguiente refino de una pieza. */
-@Immutable data class PasoRefinoVista(
+@Serializable @Immutable data class PasoRefinoVista(
     val a: Int, val chancePct: Double, val bajaPct: Double,
     val materialId: Int, val material: String, val porIntento: Int, val zeny: Long,
     /** Cuántos de ese material tiene (el común y el de la cuenta). */
     val tengo: Int,
 )
 
-@Immutable data class RefinoVista(
+@Serializable @Immutable data class RefinoVista(
     val seguroHasta: Int, val tope: Int,
     /** Hasta dónde la refina sola (uno por objeto, guardado por personaje). */
     val limite: Int,
@@ -51,12 +52,12 @@ enum class Riesgo(val texto: String) { SEGURO("Seguro"), POCIONES("Con pociones"
     val avisoCarta: String? = null,
 )
 
-@Immutable data class MejorOpcionVista(val nombre: String, val precio: String, val datos: String, val donde: String, val itemId: Int)
-@Immutable data class SugerenciaVista(val nombre: String, val nota: String, val itemId: Int?)
+@Serializable @Immutable data class MejorOpcionVista(val nombre: String, val precio: String, val datos: String, val donde: String, val itemId: Int)
+@Serializable @Immutable data class SugerenciaVista(val nombre: String, val nota: String, val itemId: Int?)
 
 enum class EstadoFila { OK, MEJORA, VACIO }
 
-@Immutable data class FilaEquipo(
+@Serializable @Immutable data class FilaEquipo(
     val clave: String,
     val ranura: String,
     val nombre: String,
@@ -77,9 +78,9 @@ enum class EstadoFila { OK, MEJORA, VACIO }
     val refinando: Boolean = false,
 )
 
-@Immutable data class AtributoVista(val nombre: String, val tiene: Int, val meta: Int)
+@Serializable @Immutable data class AtributoVista(val nombre: String, val tiene: Int, val meta: Int)
 
-@Immutable data class BuildVista(
+@Serializable @Immutable data class BuildVista(
     val nombre: String,
     val porTi: Boolean,
     val fase: String?,
@@ -101,7 +102,7 @@ enum class EstadoFila { OK, MEJORA, VACIO }
  * Los tiers de una build (v1.298): sola, en pareja y en grupo, y con quién va mejor en pareja. [firmes] (v1.300): por columna, si el tier
  * no cambia más de uno con otros supuestos (el riesgo, el refino); si no, la app le pone «≈».
  */
-@Immutable data class TiersVista(val sola: String, val enPareja: String, val enGrupo: String, val pareja: String? = null,
+@Serializable @Immutable data class TiersVista(val sola: String, val enPareja: String, val enGrupo: String, val pareja: String? = null,
                                  val firmes: List<Boolean> = listOf(true, true, true)) {
     val todosFirmes: Boolean get() = firmes.all { it }
 }
@@ -110,20 +111,20 @@ enum class EstadoFila { OK, MEJORA, VACIO }
  * Su plan a largo plazo (v1.272, en su ficha desde la v1.274; [roidle.nucleo.PlanALargoPlazo.ficha]): lo que vale su zeny en EXP, lo que tarda
  * al 99 y lo que espera zeny. Antes solo salía en el informe (y el de la principal, en Ajustes).
  */
-@Immutable data class PlanVista(val vale: String, val al99: String?, val esperan: String?)
+@Serializable @Immutable data class PlanVista(val vale: String, val al99: String?, val esperan: String?)
 
 enum class UsoHabilidad(val texto: String) { ATAQUE("Ataque"), APOYO("Apoyo"), PASIVA("Pasiva"), SIN_USO("Sin uso") }
-@Immutable data class HabilidadVista(val nombre: String, val nivel: Int, val uso: UsoHabilidad)
+@Serializable @Immutable data class HabilidadVista(val nombre: String, val nivel: Int, val uso: UsoHabilidad)
 
 enum class EtiquetaObjeto { CARTA, REFINO }
 /**
  * Un objeto de la mochila: [valor], lo que da en la tienda («2.120 z»), o «guardar»; [motivo] (v1.265), por qué lo guarda («es de su
  * build», «para refinar», «la pide una misión»…; null = lo vende). Antes decía solo «guardar» y no se sabía por qué.
  */
-@Immutable data class FilaMochila(val nombre: String, val cantidad: Int, val etiqueta: EtiquetaObjeto?, val valor: String, val motivo: String? = null)
+@Serializable @Immutable data class FilaMochila(val nombre: String, val cantidad: Int, val etiqueta: EtiquetaObjeto?, val valor: String, val motivo: String? = null)
 
 /** Lo de hoy de un personaje (v1.265, del progreso del día): cuánto cazó, la EXP, los monstruos y las muertes. */
-@Immutable data class HoyVista(val minutos: Int, val exp: Long, val monstruos: Long, val muertes: Int)
+@Serializable @Immutable data class HoyVista(val minutos: Int, val exp: Long, val monstruos: Long, val muertes: Int)
 
 /** Qué pide un objetivo de misión (v1.250): cazar un monstruo, juntar un objeto u otra cosa (hablar con alguien, llegar a un lugar). */
 enum class TipoObjetivo(val icono: String) { CAZAR("sword"), JUNTAR("package"), OTRO("map-pin") }
@@ -133,7 +134,7 @@ enum class TipoObjetivo(val icono: String) { CAZAR("sword"), JUNTAR("package"), 
  * que juntar y, si se midió, cuánto falta al ritmo de los últimos minutos («≈ 12 min»). Antes la misión era una sola barra con la suma
  * de todo y no se veía qué había que cazar ni dónde.
  */
-@Immutable data class ObjetivoVista(
+@Serializable @Immutable data class ObjetivoVista(
     val texto: String,
     val tipo: TipoObjetivo,
     val actual: Long?,
@@ -155,7 +156,7 @@ enum class TipoObjetivo(val icono: String) { CAZAR("sword"), JUNTAR("package"), 
  */
 enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 
-@Immutable data class MisionVista(
+@Serializable @Immutable data class MisionVista(
     val id: String, val nombre: String, val tipo: String, val progreso: Int, val meta: Int, val lista: Boolean,
     /** Cada objetivo con lo suyo (v1.250). */
     val objetivos: List<ObjetivoVista> = emptyList(),
@@ -178,7 +179,7 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
  * Su piloto de misiones (v1.269), arriba de sus misiones en la ficha: lo que hace ([texto]), si está en pausa, cuántas lleva y si hace su
  * Historia ([historia]) o la podría hacer ([hayHistoria]: tiene un capítulo por hacer).
  */
-@Immutable data class PilotoVista(
+@Serializable @Immutable data class PilotoVista(
     val texto: String? = null,
     val pausado: Boolean = false,
     val enCola: Int = 0,
@@ -193,7 +194,7 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
  * [mapa]: lo que dice de su mapa («Caza en …: ≈ … EXP y … z por hora»); [propuesto]: el mapa que le conviene, para «Ir»; [fijado]: el que le
  * fijaste (se queda ahí hasta que lo sueltes).
  */
-@Immutable data class PorSuCuentaVista(
+@Serializable @Immutable data class PorSuCuentaVista(
     val independiente: Boolean = false,
     val mapa: String? = null,
     val propuesto: String? = null,
@@ -326,6 +327,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val alla: List<QuienVista> = emptyList(),
     val juntos: Boolean = false,
     val notas: List<NotaDelGrupo> = emptyList(),
+    /** Las fichas de los del otro teléfono están aquí (v1.386): sus cifras cuentan en las del grupo y se manejan desde este. */
+    val conFichas: Boolean = false,
 ) {
     /** Sin el código a la vista: lleva la contraseña del grupo. */
     override fun toString(): String = "DosTelefonosVista(lleva=$lleva, juntos=$juntos, alla=${alla.map { it.nombre }}, notas=$notas)"
@@ -356,7 +359,7 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
  * El pase de batalla de un personaje. [objetivos] (v1.250): sus misiones de cazar con el monstruo y cuánto lleva (las que faltan
  * primero); [cazando]: el monstruo de una de ellas es el que caza el grupo ahora.
  */
-@Immutable data class PaseVista(
+@Serializable @Immutable data class PaseVista(
     val nivel: Int, val de: Int, val pendientes: Int, val premios: Int,
     val objetivos: List<ObjetivoVista> = emptyList(),
     /** «Diarias 2/5 · semanales 1/3». */
@@ -371,7 +374,7 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
  * monstruo, el recibido, la cura, los abates y las muertes) y, mientras no llega, lo que calcula la app en su mapa. Antes solo salía en
  * el diagnóstico, como una línea de texto.
  */
-@Immutable data class CombateVista(
+@Serializable @Immutable data class CombateVista(
     /** Del medidor del juego (true) o calculado por la app en su mapa (false). */
     val medido: Boolean,
     val danoSeg: Long? = null,
@@ -421,12 +424,12 @@ enum class FuenteCaza(val texto: String, val icono: String) {
     val pausado: Boolean = false,
 )
 
-@Immutable data class SkillVista(val id: Int, val nombre: String, val nivel: Int)
-@Immutable data class PocionElegible(val id: Int, val nombre: String, val cantidad: Int, val elegida: Boolean)
-@Immutable data class MonstruoEvitable(val especie: String, val nombre: String, val evitado: Boolean)
+@Serializable @Immutable data class SkillVista(val id: Int, val nombre: String, val nivel: Int)
+@Serializable @Immutable data class PocionElegible(val id: Int, val nombre: String, val cantidad: Int, val elegida: Boolean)
+@Serializable @Immutable data class MonstruoEvitable(val especie: String, val nombre: String, val evitado: Boolean)
 
 /** El bot del servidor de un personaje (lo que se edita en su ficha › Bot del juego): el borrador, sin guardar hasta «Guardar en el juego». */
-@Immutable data class BotJuegoVista(
+@Serializable @Immutable data class BotJuegoVista(
     /** 0 Básico · 1 Skills + básico · 2 Solo skills. */
     val modoAtaque: Int,
     /** Bebe bajo este % (5 a 100). */
@@ -461,7 +464,7 @@ sealed interface CambioBot {
     data class Evitar(val especie: String) : CambioBot
 }
 
-@Immutable data class VistaPersonaje(
+@Serializable @Immutable data class VistaPersonaje(
     val clave: String,
     val ranura: Int?,
     val nombre: String,
@@ -518,16 +521,29 @@ sealed interface CambioBot {
     val plan: PlanVista? = null,
     /** Lo que hace solo (v1.281): cada interruptor de Ajustes que se elige por personaje, con el suyo. Vacío sin su nombre todavía. */
     val haceSolo: List<InterruptorPropio> = emptyList(),
+    /** Juega en el otro teléfono del grupo (v1.386): su ficha es la que arma esa app, y lo que se toca en ella se le pide a ese teléfono. */
+    val deAlla: Boolean = false,
+    /** Su interruptor de «Solo apoyo» (v1.386, para la ficha de uno del otro teléfono: aquí no tiene hoja de cuenta); null si no le toca: no sigue a nadie. */
+    val soloApoyo: Boolean? = null,
+    /** Le apagaste el bot (v1.386: a los del otro teléfono se les dice uno por uno; a los de aquí, [VistaApp.pausados]). */
+    val pausado: Boolean = false,
+    /** Se cortó el wifi con su teléfono hace un momento (v1.386): esto es lo último que contó, y nada de lo que se toque le llega. */
+    val sinNoticias: Boolean = false,
 )
 
 /**
  * Un interruptor de lo que hace solo, en la ficha de uno (v1.281, Angel: «Aunque la principal esté en la app, necesito poder seleccionar entre
  * cada uno que haga automáticamente»). [propio]: el suyo; [general]: el de Ajustes › Lo que hace solo (apagado ahí, no lo hace nadie).
  */
-@Immutable data class InterruptorPropio(val clave: String, val texto: String, val propio: Boolean, val general: Boolean) {
+@Serializable @Immutable data class InterruptorPropio(val clave: String, val texto: String, val propio: Boolean, val general: Boolean,
+                                                      /** Lo último que hizo él de esto (v1.386): solo en las fichas que van al otro teléfono, que lo dice en Ajustes. */
+                                                      val ultimo: UltimoHecho? = null) {
     /** Si lo hace: los dos encendidos. */
     val hace: Boolean get() = propio && general
 }
+
+/** Algo que hizo sola la app: cuándo y qué. */
+@Serializable @Immutable data class UltimoHecho(val en: Long, val texto: String)
 
 /**
  * Sin munición y trabado (v1.270). La app compra la munición sola, así que «sin munición» solo es rojo cuando no puede comprarla (no le alcanza
@@ -840,7 +856,29 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
     val ahoras: Map<String, AhoraVista> = emptyMap(),
     /** Los hallazgos (v1.369), del más nuevo al más viejo: el equipo, las cartas y lo raro o útil que recogió cada uno. */
     val hallazgos: List<HallazgoVista> = emptyList(),
-)
+    /** Los personajes del otro teléfono, si este lleva un grupo en dos (v1.386; Angel: «verlos también aquí … y poder activar o desactivar sus opciones»). */
+    val deAlla: List<VistaPersonaje> = emptyList(),
+    /** Las opciones generales de un grupo en dos teléfonos (v1.386); null si no va en dos. */
+    val opcionesDeLosDos: OpcionesDeLosDos? = null,
+) {
+    /** Los de aquí y los del otro teléfono, estos detrás de los de su grupo: para lo que se ve de todos (la barra, Inicio, las fichas y la Guía de builds). */
+    val todos: List<VistaPersonaje> = if (deAlla.isEmpty()) personajes else {
+        val i = personajes.indexOfLast { it.grupo == deAlla[0].grupo }.let { if (it < 0) personajes.size else it + 1 }
+        personajes.take(i) + deAlla + personajes.drop(i)
+    }
+
+    /** Pausaste a [p] (esté o no conectado): los de aquí, todos a la vez; los del otro teléfono, cada uno. */
+    fun lePausaste(p: VistaPersonaje): Boolean = if (p.deAlla) p.pausado else pausados
+
+    /** [p] está en pausa: conectado y sin cazar porque lo pausaste. */
+    fun enPausa(p: VistaPersonaje): Boolean = p.conectado && lePausaste(p)
+}
+
+/**
+ * Las opciones generales de un grupo en dos teléfonos (v1.386; Angel: «que al conectarlo así, las opciones del otro teléfono … se desabiliten y pueda modificar o usar
+ * las configuraciones mías»): mandan las del que lleva el grupo. [lasPoneElOtro]: este sigue al otro y aquí no se cambian; [texto], qué decir de eso arriba de ellas.
+ */
+@Immutable data class OpcionesDeLosDos(val lasPoneElOtro: Boolean, val texto: String)
 
 /** Una build para elegir en la lista «Elegir build». */
 @Immutable data class OpcionBuild(
@@ -888,6 +926,9 @@ enum class TipoObjeto(val texto: String) { REFINO("Refino"), CARTA("Carta"), EQU
 
 /** Una build en «Elegir build» con su grupo: [orden] (0 = la que mejor va), su [tier] (SSS a F) y [texto] («Suben un 25 % más lento»). */
 @Immutable data class OpcionConSuGrupo(val orden: Int, val tier: String, val texto: String)
+
+/** Un aviso que llega después de tocar (v1.386): lo que contestó el otro teléfono del grupo. [numero]: sube con cada uno, para mostrar también el que dice lo mismo. */
+@Immutable data class AvisoTardio(val numero: Int, val texto: String)
 
 /** Lo que dejó un intento de refino manual. */
 @Immutable data class ResultadoRefino(val logrado: Boolean, val nuevo: Int, val texto: String)

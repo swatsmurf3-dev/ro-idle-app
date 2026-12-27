@@ -51,13 +51,13 @@ private const val BORDE = 10
 fun BarraDelGrupo(v: VistaApp, nav: EstadoNav, modifier: Modifier = Modifier) {
     val c = ro
     val enGrupo = nav.pestana == Pestana.GRUPO
-    val elegido = if (enGrupo) null else (v.personajes.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull())?.clave
-    val desliza = v.personajes.size + 1 > MARCOS_A_LO_ANCHO
+    val elegido = if (enGrupo) null else (v.todos.firstOrNull { it.clave == nav.elegido } ?: v.personajes.firstOrNull())?.clave
+    val desliza = v.todos.size + 1 > MARCOS_A_LO_ANCHO
     val scroll = rememberScrollState()
     val densidad = LocalDensity.current
     // Deslizándose, el elegido (también desde el tablero o un aviso) queda a la vista, al medio si se puede.
     LaunchedEffect(elegido, desliza) {
-        val i = v.personajes.indexOfFirst { it.clave == elegido }
+        val i = v.todos.indexOfFirst { it.clave == elegido }
         if (!desliza || i < 0) return@LaunchedEffect
         // Al abrir, hasta que la barra se mida no se sabe su ancho.
         val ancho = snapshotFlow { scroll.viewportSize }.first { it > 0 }
@@ -72,7 +72,7 @@ fun BarraDelGrupo(v: VistaApp, nav: EstadoNav, modifier: Modifier = Modifier) {
                 nav.ir(Pestana.GRUPO)
             }
             val varias = seccionesDe(v).size > 1
-            v.personajes.forEach { p ->
+            v.todos.forEach { p ->
                 MarcoDePersonaje(v, p, p.clave == elegido, varias, tam) {
                     nav.detalle = null
                     nav.verPersonaje(p.clave)
@@ -107,12 +107,12 @@ private fun MarcoDeTodos(atencion: Int, elegido: Boolean, modifier: Modifier, al
 
 /**
  * Un personaje: su retrato con el color de su estado, el punto de atención, su nombre y su HP; con [varias] partes (grupos o cuentas solas),
- * el número de su grupo o la marca de «sola».
+ * el número de su grupo o la marca de «sola»; y el que juega en el otro teléfono (v1.386), un teléfono.
  */
 @Composable
 private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, varias: Boolean, modifier: Modifier, alTocar: () -> Unit) {
     val c = ro
-    val pausado = v.pausados && p.conectado
+    val pausado = v.enPausa(p)
     val color = when {
         !p.conectado -> c.apagado
         pausado -> c.ambar
@@ -126,7 +126,7 @@ private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, v
         p.grupo > 0 -> "en " + (v.grupos?.titulo(p.grupo) ?: "Grupo ${p.grupo}")
         else -> "juega sola"
     }
-    val estado = listOfNotNull(textoDeEstado(p, pausado), dondeVa, if (punto != null) "espera tu atención" else null)
+    val estado = listOfNotNull(textoDeEstado(p, pausado), dondeVa, if (p.deAlla) "en el otro teléfono" else null, if (punto != null) "espera tu atención" else null)
     // El aro del punto y de la marca, del fondo del marco: en el elegido, violeta (con el de la barra quedaba un aro oscuro).
     val aro = if (elegido) c.acentoFondo else c.fondo
     MarcoBase(elegido, "${p.nombre}: ${estado.joinToString(", ")}", modifier, alTocar) {
@@ -136,10 +136,11 @@ private fun MarcoDePersonaje(v: VistaApp, p: VistaPersonaje, elegido: Boolean, v
                 Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(11.dp).background(aro, CircleShape).padding(2.dp)
                     .background(punto, CircleShape))
             }
-            if (marca != null) {
+            if (marca != null || p.deAlla) {
                 Box(Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 3.dp).size(16.dp).background(aro, CircleShape).padding(1.5.dp)
                     .background(if (elegido) c.acento.al(0.3f) else c.acentoFondo, CircleShape), contentAlignment = Alignment.Center) {
-                    if (marca.isEmpty()) Icono("user", c.acentoTinta, 9.5f, trazo = 2.8f)
+                    if (p.deAlla) Icono("smartphone", c.acentoTinta, 9.5f, trazo = 2.6f)
+                    else if (marca.isNullOrEmpty()) Icono("user", c.acentoTinta, 9.5f, trazo = 2.8f)
                     else Texto(marca, cifra(9.5f, c.acentoTinta, peso = 700), lineas = 1)
                 }
             }
@@ -167,7 +168,7 @@ private fun MarcoBase(elegido: Boolean, descripcion: String, modifier: Modifier,
 
 /** El punto de atención de [p] en la barra (rojo parado con aviso, ámbar un aviso, verde misiones para entregar; null nada). */
 fun colorDeAtencion(v: VistaApp, p: VistaPersonaje, c: EsquemaRo): Color? = when {
-    v.pausados -> null
+    v.lePausaste(p) -> null
     p.aviso != null && p.estado == EstadoPj.DETENIDO -> c.rojo
     p.aviso != null -> c.ambar
     p.misiones.any { it.lista && it.entregable } -> c.verde

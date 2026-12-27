@@ -64,7 +64,7 @@ fun CuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
             AgregarCuenta(control, nav)
         } else {
             if (t.porLider) AvisoDelNavegador()
-            t.grupos.forEach { g -> key(g.numero) { TarjetaDeGrupo(g, t.deGrupo(g.numero), control, nav) } }
+            t.grupos.forEach { g -> key(g.numero) { TarjetaDeGrupo(g, t.deGrupo(g.numero), v.deAlla.filter { it.grupo == g.numero }, control, nav) } }
             CrearGrupo(nav, crear = t.nuevo != null)
             if (t.solas.isNotEmpty()) TarjetaDeSueltas(if (t.solas.size == 1) "Sola" else "Solas", "Cada una elige su mapa y hace sus misiones, su pase y su tienda.",
                 "user", t.solas, nav)
@@ -81,10 +81,11 @@ fun CuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
 
 /**
  * Un grupo: su cabecera (nombre, si está armado, su líder, dónde caza y su EXP por hora) con «Editar», cómo se llama en el juego, sus cuentas
- * (cada una abre su hoja), las builds que van juntas y, si hace falta, por qué todavía no está como lo pediste.
+ * (cada una abre su hoja), las builds que van juntas y, si hace falta, por qué todavía no está como lo pediste. [deAlla]: los del otro teléfono con su ficha
+ * aquí (v1.386), que se abre al tocarlos.
  */
 @Composable
-private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, control: ControlUi, nav: EstadoNav) {
+private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, deAlla: List<VistaPersonaje>, control: ControlUi, nav: EstadoNav) {
     val c = ro
     val abrir = { nav.nuevoCon = null; nav.grupoAbierto = g.numero }
     TarjetaLista {
@@ -120,8 +121,8 @@ private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, co
                 Texto("Elegir sus cuentas", letra(14f, 600, c.enlace), lineas = 1)
             }
         }
-        g.dosTelefonos?.let { d -> LasDelOtroTelefono(d) }
-        if (cuentas.size >= 2) control.buildsQueVanJuntas(g.numero)?.let { v -> Separador(); BuildsQueVanJuntas(g.numero, v, control, nav) }
+        g.dosTelefonos?.let { d -> LasDelOtroTelefono(d, deAlla, nav) }
+        if (cuentas.size + deAlla.size >= 2) control.buildsQueVanJuntas(g.numero)?.let { v -> Separador(); BuildsQueVanJuntas(g.numero, v, control, nav) }
         // Por qué todavía no está armado, quién falta o qué pasa con su nombre, según su líder; con una sola cuenta, que le falta otra.
         val nota = g.estado ?: if (cuentas.size == 1 && g.dosTelefonos == null) "Con una sola cuenta no se arma: ${cuentas.first().nombre} juega sola hasta que le agregues otra." else null
         if (nota != null) {

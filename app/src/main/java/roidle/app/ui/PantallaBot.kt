@@ -60,9 +60,29 @@ fun textoDelModo(modo: Int): String = when (modo) {
 /** El orden de los interruptores (v1.258: por grupos). Uno que no esté aquí va al final. */
 private val ORDEN_DE_PARTES = listOf("equipo", "armazem", "album", "codex", "culinaria", "velocidad", "montura", "pracas", "monedas", "torre", "pase", "cartas", "farmeo")
 
-/** El autopiloto: el modo del mapa, las pociones y las habilidades; dónde cazan y qué hará con el mapa; y lo que espera tu OK (en Grupo). */
+/**
+ * De quién son las opciones de aquí abajo, si el grupo va en dos teléfonos (v1.386): las del que lo lleva valen en los dos; en el otro se ven, sin poder cambiarlas.
+ */
 @Composable
-fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: EstadoNav) {
+fun AvisoDeLosDos(o: OpcionesDeLosDos) {
+    val c = ro
+    val color = if (o.lasPoneElOtro) c.ambar else c.acento
+    Row(Modifier.fillMaxWidth().background(color.al(0.1f), redondo(14f)).marco(color.al(0.4f), redondo(14f)).padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icono("smartphone", color, 17f, Modifier.padding(top = 1.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Texto(if (o.lasPoneElOtro) "Se cambian en el otro teléfono" else "Para los dos teléfonos", letra(14f, 600, c.tinta), lineas = 1)
+            Texto(o.texto, letra(12.5f, 500, c.tinta2, alto = 1.4f))
+        }
+    }
+}
+
+/**
+ * El autopiloto: el modo del mapa, las pociones y las habilidades; dónde cazan y qué hará con el mapa; y lo que espera tu OK (en Grupo). [activo]: se cambia aquí
+ * (v1.386: en un grupo en dos teléfonos, solo en el que lo lleva).
+ */
+@Composable
+fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: EstadoNav, activo: Boolean = true) {
     val c = ro
     Tarjeta(relleno = PaddingValues(14.dp), espacio = 10f) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -72,7 +92,7 @@ fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: Est
             Texto("Límites ›", letra(13f, 600, c.enlace),
                 Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.avanzado = Avanzado.AUTOPILOTO }.padding(vertical = 8.dp), lineas = 1)
         }
-        ControlSegmentado(listOf("Apagado", "Me pregunta", "Automático"), a.modo, tam = 13f) { nav.aviso.mostrar(control.modoAutopiloto(it)) }
+        ControlSegmentado(listOf("Apagado", "Me pregunta", "Automático"), a.modo, tam = 13f, activo = activo) { nav.aviso.mostrar(control.modoAutopiloto(it)) }
         Texto(textoDelModo(a.modo), letra(12.5f, 500, c.tinta2, alto = 1.4f))
         a.estadoMapa?.let { e ->
             Row(Modifier.fillMaxWidth().background(c.superficieAlta, redondo(12f)).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -83,7 +103,7 @@ fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: Est
                     Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.MAPAS) }.padding(horizontal = 8.dp, vertical = 10.dp), lineas = 1)
             }
         }
-        a.comoCaza?.let { SelectorDeComoCaza(it, control, nav) }
+        a.comoCaza?.let { SelectorDeComoCaza(it, control, nav, activo) }
         // Lo que quiere hacer y espera tu OK está arriba de Grupo, con «Hazlo» (no se repite aquí).
         val n = a.propuestas.size
         if (n > 0) {
@@ -104,7 +124,7 @@ fun TarjetaAutopiloto(a: BotAppVista, cuantos: Int, control: ControlUi, nav: Est
  * cada forma, para elegir; tocar el título dice qué hace cada una.
  */
 @Composable
-private fun SelectorDeComoCaza(g: ComoCazaVista, control: ControlUi, nav: EstadoNav) {
+private fun SelectorDeComoCaza(g: ComoCazaVista, control: ControlUi, nav: EstadoNav, activo: Boolean) {
     val c = ro
     var ayuda by rememberSaveable { mutableStateOf(false) }
     Separador()
@@ -114,7 +134,7 @@ private fun SelectorDeComoCaza(g: ComoCazaVista, control: ControlUi, nav: Estado
         Icono("circle-help", if (ayuda) c.acento else c.apagado, 14f)
     }
     // Con la letra del teléfono en grande, «Farmear por mi cuenta» pasa a dos líneas en vez de cortarse.
-    ControlSegmentado(roidle.nucleo.ComoCazaElGrupo.NOMBRES, if (g.porSuCuenta) 1 else 0, tam = 13f, lineas = 2) { nav.aviso.mostrar(control.comoCazaElGrupo(it)) }
+    ControlSegmentado(roidle.nucleo.ComoCazaElGrupo.NOMBRES, if (g.porSuCuenta) 1 else 0, tam = 13f, lineas = 2, activo = activo) { nav.aviso.mostrar(control.comoCazaElGrupo(it)) }
     if (g.ahora.isNotBlank()) Texto(g.ahora, letra(12.5f, 500, c.tinta2, alto = 1.4f))
     if (g.comparacion.isNotBlank()) Texto(g.comparacion, letra(12.5f, 500, c.tinta3, alto = 1.4f))
     AnimatedVisibility(ayuda && g.explicacion.isNotBlank(), enter = fadeIn(tween(250)) + expandVertically(tween(300)),
@@ -123,24 +143,24 @@ private fun SelectorDeComoCaza(g: ComoCazaVista, control: ControlUi, nav: Estado
     }
 }
 
-/** «Lo que hace solo · 8 de 10», con «Encender todo» (o «Apagar todo») a la derecha. */
+/** «Lo que hace solo · 8 de 10», con «Encender todo» (o «Apagar todo») a la derecha, si se cambia aquí ([activo]). */
 @Composable
-fun RotuloDeLoQueHaceSolo(a: BotAppVista, control: ControlUi, nav: EstadoNav) {
+fun RotuloDeLoQueHaceSolo(a: BotAppVista, control: ControlUi, nav: EstadoNav, activo: Boolean = true) {
     val deTodo = a.partes.filter { it.enTodo }
     val encendidos = deTodo.count { it.encendida }
-    RotuloDeSeccion("Lo que hace solo · $encendidos de ${deTodo.size}", enlace = if (a.todo) "Apagar todo" else "Encender todo") {
+    RotuloDeSeccion("Lo que hace solo · $encendidos de ${deTodo.size}", enlace = if (!activo) null else if (a.todo) "Apagar todo" else "Encender todo") {
         nav.aviso.mostrar(control.todoAutomatico(!a.todo))
     }
 }
 
-/** Los interruptores de lo que la app hace sola, en una lista: cada uno con lo último que hizo (o por qué espera) y lo que se elige debajo. */
+/** Los interruptores de lo que la app hace sola, en una lista: cada uno con lo último que hizo (o por qué espera) y lo que se elige debajo. [activo]: se cambian aquí. */
 @Composable
-fun ListaDeLoQueHaceSolo(a: BotAppVista, control: ControlUi, nav: EstadoNav) {
+fun ListaDeLoQueHaceSolo(a: BotAppVista, control: ControlUi, nav: EstadoNav, activo: Boolean = true) {
     val orden = a.partes.sortedBy { p -> ORDEN_DE_PARTES.indexOf(p.clave).let { if (it < 0) Int.MAX_VALUE else it } }
     TarjetaLista {
         orden.forEachIndexed { i, t ->
             if (i > 0) Separador()
-            FilaDeParte(t, control, nav)
+            FilaDeParte(t, control, nav, activo)
         }
     }
 }
@@ -150,7 +170,7 @@ fun ListaDeLoQueHaceSolo(a: BotAppVista, control: ControlUi, nav: EstadoNav) {
  * detalle («Farmear el equipo»).
  */
 @Composable
-private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav) {
+private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav, activo: Boolean) {
     val c = ro
     var ayuda by rememberSaveable(t.clave) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -163,7 +183,7 @@ private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav) 
                 }
                 if (t.ultimo.isNotBlank()) Texto(t.ultimo, letra(12.5f, 500, if (t.encendida) c.tinta2 else c.tinta3, alto = 1.35f), lineas = 3)
             }
-            Interruptor(t.encendida) { nav.aviso.mostrar(control.parteAutomatica(t.clave, it)) }
+            Interruptor(t.encendida, Modifier.semantics { contentDescription = t.texto }, activo) { nav.aviso.mostrar(control.parteAutomatica(t.clave, it)) }
         }
         AnimatedVisibility(ayuda && t.explicacion.isNotBlank(), enter = fadeIn(tween(250)) + expandVertically(tween(300)),
             exit = fadeOut(tween(150)) + shrinkVertically(tween(200))) {
@@ -174,10 +194,14 @@ private fun FilaDeParte(t: ParteAutomatica, control: ControlUi, nav: EstadoNav) 
         if (t.encendida) t.opciones.forEachIndexed { fila, o ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (o.titulo.isNotBlank()) Texto(o.titulo, letra(12f, 600, c.tinta3), Modifier.padding(start = 2.dp), lineas = 1)
-                ControlSegmentado(o.textos, o.elegida, tam = 12.5f) { nav.aviso.mostrar(control.opcionAutomatica(t.clave, fila, it)) }
+                ControlSegmentado(o.textos, o.elegida, tam = 12.5f, activo = activo) { nav.aviso.mostrar(control.opcionAutomatica(t.clave, fila, it)) }
             }
         }
-        if (t.encendida) t.numero?.let { n -> NumeroDelInterruptor(n) { control.numeroAutomatico(t.clave, it) } }
+        if (t.encendida) t.numero?.let { n ->
+            // Donde no se cambia, solo el número: un campo que no guarda lo que se escribe engaña.
+            if (activo) NumeroDelInterruptor(n) { control.numeroAutomatico(t.clave, it) }
+            else Texto("${n.titulo}: ${n.valor}", letra(12.5f, 600, c.tinta3), Modifier.padding(start = 2.dp), lineas = 2)
+        }
         // Lo que haría si lo enciendes, la salida de ahora y lo que dejó la última (v1.226: «Farmear el equipo»).
         if (t.detalle.isNotBlank()) Texto(t.detalle, letra(12.5f, 500, c.tinta3, alto = 1.35f))
     }
@@ -271,7 +295,7 @@ fun detalleDelBot(p: VistaPersonaje): String {
 fun FilasBotDelJuego(v: VistaApp, nav: EstadoNav) {
     val c = ro
     TarjetaLista {
-        v.personajes.forEachIndexed { i, p ->
+        v.todos.forEachIndexed { i, p ->
             if (i > 0) Separador()
             val color = when {
                 !p.conectado -> c.apagado
@@ -284,6 +308,7 @@ fun FilasBotDelJuego(v: VistaApp, nav: EstadoNav) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Texto(p.nombre, letra(14.5f, 600, c.tinta), lineas = 1)
+                        if (p.deAlla) MarcaDelOtroTelefono(Modifier.padding(start = 5.dp))
                         p.botJuego?.let { Texto(" · ${modoDelBot(it)}", letra(13f, 500, c.tinta2), Modifier.weight(1f, fill = false), lineas = 1) }
                     }
                     Texto(detalleDelBot(p), letra(12.5f, 500, if (p.botJuego?.cambiado == true) c.ambar else c.tinta3, alto = 1.3f), lineas = 2)

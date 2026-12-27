@@ -59,14 +59,14 @@ fun Modifier.sangrado(lados: Dp): Modifier = this.layout { m, k ->
 @Composable
 fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: EstadoNav) {
     val c = ro
-    val pausado = v.pausados && p.conectado
+    val pausado = v.enPausa(p)
     val estado = if (pausado) EstadoPj.PAUSA else p.estado
     val color = if (!p.conectado) c.apagado else colorDeEstado(estado, c)
     // Si se pidió bajar a una parte que este personaje no tiene (un pase), que no quede pendiente para después.
     LaunchedEffect(nav.enfocar) { if (nav.enfocar != null) { delay(1500); nav.enfocar = null } }
-    Column(Modifier.padding(top = if (v.personajes.size > 1) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(top = if (v.todos.size > 1) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Con uno solo no hay barra del grupo arriba: se vuelve con «‹ Inicio».
-        if (v.personajes.size <= 1) {
+        if (v.todos.size <= 1) {
             Row(Modifier.heightIn(min = 44.dp).padding(top = 4.dp).clickable(remember { MutableInteractionSource() }, null) { nav.ir(Pestana.GRUPO) }
                 .padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icono("chevron-left", c.tinta2, 18f, trazo = 2.4f)
@@ -76,12 +76,24 @@ fun PantallaPersonaje(v: VistaApp, p: VistaPersonaje, control: ControlUi, nav: E
         Entrada(p.clave, 250) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 CabeceraDeFicha(v, p, pausado, color, nav)
+                if (p.sinNoticias) SinNoticias()
                 p.aviso?.takeIf { !pausado }?.let { FranjaAviso(p, it, control, nav) }
                 ControlDeFicha(v, p, control, nav)
                 PartesDeLaFicha(v, p, pausado, control, nav)
                 BotonSecundario("Copiar informe", Modifier.fillMaxWidth(), alto = 44f, tam = 13.5f, icono = "copy") { nav.aviso.mostrar(control.copiarRegistro()) }
             }
         }
+    }
+}
+
+/** Se cortó el wifi con su teléfono (v1.386): lo que se ve es lo último que contó. */
+@Composable
+private fun SinNoticias() {
+    val c = ro
+    Row(Modifier.fillMaxWidth().background(c.ambar.al(0.1f), redondo(14f)).marco(c.ambar.al(0.4f), redondo(14f)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Icono("wifi", c.ambar, 16f, Modifier.padding(top = 1.dp))
+        Texto("Ahora no me comunico con su teléfono: esto es lo último que contó, y lo que cambies aquí no le llega.", letra(13f, 500, c.tinta, alto = 1.4f), Modifier.weight(1f))
     }
 }
 
@@ -97,14 +109,17 @@ private fun CabeceraDeFicha(v: VistaApp, p: VistaPersonaje, pausado: Boolean, co
     val c = ro
     val r = p.resumen
     // Contra las de su grupo (v1.287; v1.292 por grupo): las de otro grupo no se reparten la EXP con ella.
-    val maxNv = nivelDeReferencia(v.personajes, p)
+    val maxNv = nivelDeReferencia(v.todos, p)
     Tarjeta(relleno = PaddingValues(12.dp), espacio = 10f) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             Retrato(p.icono, color, 46f)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Texto(p.nombre, cifra(21f, c.tinta, peso = 700), lineas = 1)
-                val rol = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, dondeJuega(v, p)).joinToString(" · ")
-                Texto(rol, letra(12.5f, 500, c.tinta2), lineas = 1)
+                val rol = listOfNotNull(p.claseNombre.takeIf { it.isNotBlank() }, if (p.deAlla) "en el otro teléfono" else dondeJuega(v, p)).joinToString(" · ")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (p.deAlla) Icono("smartphone", c.tinta3, 13f)
+                    Texto(rol, letra(12.5f, 500, c.tinta2), lineas = 1)
+                }
             }
             val exp = p.expHora.takeIf { it.isNotBlank() && it != "—" && !pausado && p.conectado }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -235,7 +250,8 @@ private class Mando(
 
 /**
  * Lo que se controla de cada uno (v1.270; v1.348, con «Ver en vivo» debajo), junto y a la vista: su grupo (v1.292: en cuál va, si lo lleva o si juega sola; un toque lo abre en
- * Ajustes › Cuentas y grupos, donde se cambia), su piloto de misiones (un toque lo pausa o lo reanuda), quién lo juega (la app o tú, a mano) y su mapa (un toque abre
+ * Ajustes › Cuentas y grupos, donde se cambia), su piloto de misiones (un toque lo pausa o lo reanuda), quién lo juega (la app o tú, a mano; v1.386: el del otro teléfono
+ * se juega a mano y se ve en vivo en él) y su mapa (un toque abre
  * Mapas para él; por su cuenta, con «Ir» al que le conviene y «Soltar» el que le fijaste). Antes estaba repartido: «Cómo juega» con tres
  * botones, «Pausar» dentro de Misiones y «Jugar a mano» al final de la ficha.
  */
@@ -244,7 +260,7 @@ private fun ControlDeFicha(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
     val c = ro
     // A mano, su aviso ya lo dice todo (con «Volver al automático»): la app no lo mueve, no hay nada más que mandar.
     if (p.aMano) return
-    val mandos = listOfNotNull(mandoDeGrupo(v, p, nav, c), mandoDePiloto(p, control, nav, c), mandoDeQuienJuega(p, control, nav, c))
+    val mandos = listOfNotNull(mandoDeGrupo(v, p, nav, c), mandoDePiloto(p, control, nav, c), if (p.deAlla) null else mandoDeQuienJuega(p, control, nav, c))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (mandos.size) {
             0 -> Unit
@@ -253,7 +269,7 @@ private fun ControlDeFicha(v: VistaApp, p: VistaPersonaje, control: ControlUi, n
                 mandos.forEach { MandoDeFicha(it, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
-        mandoDeVerEnVivo(p, control, nav, c)?.let { MandoDeFicha(it, Modifier.fillMaxWidth(), aLoAncho = true) }
+        if (!p.deAlla) mandoDeVerEnVivo(p, control, nav, c)?.let { MandoDeFicha(it, Modifier.fillMaxWidth(), aLoAncho = true) }
         TarjetaDelMapa(v, p, control, nav)
     }
 }
@@ -273,6 +289,8 @@ fun dondeJuega(v: VistaApp, p: VistaPersonaje): String? = when {
  */
 private fun mandoDeGrupo(v: VistaApp, p: VistaPersonaje, nav: EstadoNav, c: EsquemaRo): Mando? {
     val t = v.grupos ?: return null
+    // Su cuenta está en el otro teléfono (v1.386): aquí se ve su grupo.
+    if (p.deAlla) return Mando("smartphone", "Juega", "Otro teléfono", c.acento, false, "Toca para ver su grupo") { nav.nuevoCon = null; nav.grupoAbierto = p.grupo }
     val (icono, valor) = when {
         t.porLider -> "users" to "Con tu líder"
         p.grupo > 0 && p.lider -> "crown" to t.titulo(p.grupo)
@@ -593,6 +611,18 @@ private fun ContenidoHaceSolo(p: VistaPersonaje, control: ControlUi, nav: Estado
     }
     Texto("Cada interruptor de Ajustes › Lo que hace solo, aquí solo para ${p.nombre}. Apagado en Ajustes, no lo hace nadie.",
         letra(12.5f, 500, c.tinta2, alto = 1.4f), Modifier.padding(top = 6.dp, bottom = 2.dp))
+    // El del otro teléfono (v1.386) no tiene aquí hoja de cuenta: su «Solo apoyo» va con lo demás.
+    p.soloApoyo?.let { si ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Texto("Solo apoyo", letra(14.5f, 600, if (si) c.tinta else c.tintaSuave), lineas = 1)
+                Texto("Usa habilidades de apoyo y se queda atrás. Apagado: ataca y apoya según su clase.", letra(12f, 500, c.tinta3), lineas = 2)
+            }
+            Interruptor(si, Modifier.semantics { contentDescription = "Solo apoyo de ${p.nombre}" }) { nav.aviso.mostrar(control.soloApoyo(p.lugar, it)) }
+        }
+        Separador()
+    }
     p.haceSolo.forEachIndexed { i, t ->
         if (i > 0) Separador()
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -602,7 +632,7 @@ private fun ContenidoHaceSolo(p: VistaPersonaje, control: ControlUi, nav: Estado
                 if (!t.general) Texto("Apagado en Ajustes: no lo hace nadie", letra(12f, 500, c.tinta3), lineas = 2)
                 else if (!t.propio) Texto("Apagado solo aquí: los demás lo hacen", letra(12f, 500, c.ambar), lineas = 2)
             }
-            Interruptor(t.propio) { nav.aviso.mostrar(control.haceSoloDe(p.clave, t.clave, it)) }
+            Interruptor(t.propio, Modifier.semantics { contentDescription = "${t.texto}, de ${p.nombre}" }) { nav.aviso.mostrar(control.haceSoloDe(p.clave, t.clave, it)) }
         }
     }
 }

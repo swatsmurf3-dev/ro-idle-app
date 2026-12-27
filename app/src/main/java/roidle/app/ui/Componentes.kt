@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -49,6 +50,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -233,12 +236,15 @@ fun Chip(texto: String, activo: Boolean, modifier: Modifier = Modifier, relleno:
     }
 }
 
-/** El control segmentado (EXP · Zeny · Objeto · Mejora; Apagado · Me pregunta · Automático…). */
+/** Lo que ahora no se cambia aquí: más suave y dicho así por TalkBack. Tocarlo sigue diciendo por qué. */
+fun Modifier.activo(si: Boolean): Modifier = if (si) this else this.alpha(0.45f).semantics { disabled() }
+
+/** El control segmentado (EXP · Zeny · Objeto · Mejora; Apagado · Me pregunta · Automático…). [activo]: se cambia aquí ([Modifier.activo]). */
 @Composable
 fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier = Modifier, tam: Float = 13.5f, pesoInactivo: Int = 500, lineas: Int = 1,
-                      alElegir: (Int) -> Unit) {
+                      activo: Boolean = true, alElegir: (Int) -> Unit) {
     val c = ro
-    Row(modifier.fillMaxWidth().background(c.superficie, redondo(14f)).marco(c.borde, redondo(14f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(modifier.activo(activo).fillMaxWidth().background(c.superficie, redondo(14f)).marco(c.borde, redondo(14f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         opciones.forEachIndexed { i, t ->
             val activa = i == elegida
             val fondo by animateColorAsState(if (activa) c.acentoFondo else Color.Transparent, tween(250), label = "segFondo")
@@ -251,14 +257,14 @@ fun ControlSegmentado(opciones: List<String>, elegida: Int, modifier: Modifier =
     }
 }
 
-/** El interruptor: carril de 50×30 y perilla de 24 que se desplaza 20 con rebote. */
+/** El interruptor: carril de 50×30 y perilla de 24 que se desplaza 20 con rebote. [activo]: se cambia aquí ([Modifier.activo]). */
 @Composable
-fun Interruptor(encendido: Boolean, modifier: Modifier = Modifier, alCambiar: (Boolean) -> Unit) {
+fun Interruptor(encendido: Boolean, modifier: Modifier = Modifier, activo: Boolean = true, alCambiar: (Boolean) -> Unit) {
     val c = ro
     val fondo by animateColorAsState(if (encendido) c.acento else c.borde, tween(250), label = "intFondo")
     val perilla by animateColorAsState(if (encendido) c.fondo else c.tinta3, tween(250), label = "intPerilla")
     val x by animateDpAsState(if (encendido) 20.dp else 0.dp, tween(300, easing = CurvaInterruptor), label = "intX")
-    Box(modifier.size(50.dp, 30.dp).background(fondo, redondo(15f)).clip(redondo(15f))
+    Box(modifier.activo(activo).size(50.dp, 30.dp).background(fondo, redondo(15f)).clip(redondo(15f))
         .clickable(remember { MutableInteractionSource() }, null) { alCambiar(!encendido) }.padding(3.dp)) {
         Box(Modifier.offset(x = x).size(24.dp).background(perilla, CircleShape))
     }
