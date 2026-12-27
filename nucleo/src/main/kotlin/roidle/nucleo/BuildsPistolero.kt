@@ -82,11 +82,12 @@ object BuildsPistolero {
             cartas = listOf(Build.CartaDeBuild(4092, "Arma", "Esqueleto Obrero: referencia contra tamaño mediano; confirma el bono del servidor."), Build.CartaDeBuild(4004, "Arma", "Drops: alternativa de precisión/DEX, comprueba el efecto local."), Build.CartaDeBuild(4064, "Accesorio", "Zerom: referencia de DEX; elige según presupuesto.")),
             cuidados = listOf("No confundir el multiplicador por impacto con el daño total.", "No es una build de tanque; necesita mapas apropiados y curación fiable.", "Guía orientativa: los requisitos y resultados reales los confirma el servidor; no reinicia puntos."),
             porque = listOf("VIT para resistir el combate cercano e INT para recuperar SP.", "Desperado primero, Ráfaga como alternativa contra un enemigo.", "Evalúa el daño efectivo y recuperación con apoyo confirmado.")),
-        // Rifle: rehecha el 26-nov-2026 con el motor de combate del juego (la de su calculadora). Rastrear el Objetivo con el
-        // rifle de más ATK es el mayor daño a distancia del Pistolero en los niveles 70, 85 y 99, con y sin sacerdote y pociones;
-        // antes del 70 el Ciclone de tienda empata o le gana al revólver de tienda. Atributos: INT ≈ la mitad del nivel hasta el 70
-        // (sin pociones rinde hasta un 29 % más que poner todo en DEX), DEX con el resto y AGI 30 recién desde el 71.
-        Build("justiceiro-rifle", "Pistolero — Rifle Tracking (recomendado)", listOf("Novice", "Gunslinger"), "El mayor daño a distancia: Rastrear el Objetivo con el rifle de más ATK. Ciclone de tienda desde el 24 y Carabina de tienda desde el 70, sin reiniciar habilidades.",
+        // Rifle: rehecha el 26-nov-2026 con el motor de combate del juego (la de su calculadora). Atributos: INT ≈ la mitad del nivel hasta el
+        // 70, DEX con el resto y AGI 30 recién desde el 71. v1.385 (Angel: «quiero que revises si es correcta actualmente y creo esa no debería usar
+        // desesperado»): medida otra vez con el motor de hoy, con los monstruos pegándole, la recomendada es la de AGI/DES (al 99 mata un 19 %
+        // más y bebe hasta doce veces menos); esta queda para quien tiene al lado a alguien que aguante los golpes. Y sin lo que el rifle no usa: gastaba
+        // 26 puntos en Acción en Cadena, Secuencia Frenética, Desperado y Metralleta en Frenesí solo para llegar a Última Línea, que la app no enciende.
+        Build("justiceiro-rifle", "Pistolero — Rifle de Seguimiento (INT/DES, en grupo)", listOf("Novice", "Gunslinger"), "Seguimiento tras Seguimiento con el rifle de más ATQ, para cazar con alguien que aguante los golpes y con Poción Azul o Magnificat. Por su cuenta, la de AGI/DES es mejor. Ciclón de la tienda desde el 24 y Carabina desde el 70.",
             // VIT nunca baja de una fase a otra (lo gastado no se devuelve): 4 desde el 26, y un punto menos de INT en las
             // fases que no alcanzaban por eso.
             listOf(Build.Fase(1, 25, Atributos(1, 1, 3, 8, 43, 1)),
@@ -96,31 +97,29 @@ object BuildsPistolero {
                 Build.Fase(71, 85, Atributos(1, 30, 4, 59, 99, 1)),
                 Build.Fase(86, 99, Atributos(1, 30, 14, 90, 99, 1))),
             listOf(Build.HabilidadDeBuild(1, 9, "Habilidades básicas", "NV_BASIC"),
-                Build.HabilidadDeBuild(509, 10, "Ataque Concentrado", "GS_SINGLEACTION"),
-                Build.HabilidadDeBuild(512, 10, "Rastrear el Objetivo", "GS_TRACKING"),
+                Build.HabilidadDeBuild(509, 10, "Acción Simple", "GS_SINGLEACTION"),
+                Build.HabilidadDeBuild(512, 10, "Seguimiento", "GS_TRACKING"),
                 Build.HabilidadDeBuild(510, 10, "Ojos de Serpiente", "GS_SNAKEEYE"),
                 Build.HabilidadDeBuild(500, 5, "Cara o Cruz", "GS_GLITTERING"),
                 Build.HabilidadDeBuild(506, 1, "Aumentar Precisión", "GS_INCREASING"),
-                Build.HabilidadDeBuild(514, 5, "Herir Objetivo", "GS_PIERCINGSHOT"),
-                // Al final, solo como requisitos de Resistencia Final (con rifle no se usan).
-                Build.HabilidadDeBuild(511, 3, "Reacción en Cadena", "GS_CHAINACTION"),
-                Build.HabilidadDeBuild(515, 7, "Ráfaga Certera", "GS_RAPIDSHOWER"),
-                Build.HabilidadDeBuild(516, 5, "Desperado", "GS_DESPERADO"),
-                Build.HabilidadDeBuild(517, 10, "Ataque Gatling", "GS_GATLINGFEVER"),
-                Build.HabilidadDeBuild(504, 1, "Resistencia Final", "GS_MADNESSCANCEL")),
-            equipo = listOf(Build.FaseDeEquipo("10–23: inicio", listOf(13100, 13200), "Pistola de Seis Tiros de tienda: Rastrear el Objetivo también sale con revólver."),
-                Build.FaseDeEquipo("24–69: tienda", listOf(13151, 13152, 13153, 13200), "Ciclone de tienda (35.000 z) a +4, el refino seguro; Crepúsculo desde el 56 si lo consigues (cae en un mapa de nivel 85)."),
-                Build.FaseDeEquipo("70–99: final", listOf(13165, 13163, 13164, 13170), "Carabina de tienda (112.000 z) a +4 (el refino seguro); Rifle de Alcance como alternativa; con dos cartas de daño a distancia, el Rifle Calibre 12 [2].")),
-            cartas = listOf(Build.CartaDeBuild(4094, "Arma", "Esqueleto Arquero: +10 % de daño a distancia, también a Rastrear el Objetivo. Con dos en el Rifle Calibre 12 [2] se supera a la Carabina."),
-                Build.CartaDeBuild(4064, "Accesorio", "Zerom: DEX +3, más daño y precisión."),
-                Build.CartaDeBuild(4043, "Arma", "Andre: +20 de ATK; rinde la mitad que la de Esqueleto Arquero.")),
-            cuidados = listOf("Rastrear el Objetivo carga 1,8 s: en grupo, si otro mata al monstruo antes, ese disparo se pierde.",
-                "Con tanta INT la vida queda baja: si muere seguido, cambia algo de INT por VIT.",
-                "Reacción en Cadena, Ráfaga Certera, Desperado y Ataque Gatling no sirven con rifle: van al final solo para llegar a Resistencia Final, que se enciende a mano en el bot.",
+                Build.HabilidadDeBuild(514, 5, "Disparo Lacerante", "GS_PIERCINGSHOT"),
+                // Al final, Desarme abre Pánico de Pistolero; lo demás del árbol es de otras armas y no se aprende (v1.385).
+                Build.HabilidadDeBuild(513, 5, "Desarme", "GS_DISARM"),
+                Build.HabilidadDeBuild(505, 1, "Pánico de Pistolero", "GS_ADJUSTMENT")),
+            equipo = listOf(Build.FaseDeEquipo("10–23: inicio", listOf(13100, 13200), "Tirador de seis, de la tienda: Seguimiento también sale con revólver."),
+                Build.FaseDeEquipo("24–69: tienda", listOf(13151, 13152, 13153, 13200), "Ciclón de la tienda (35.000 z) a +4, el refino seguro; Atardecer desde el 56 si lo consigues (cae en un mapa de nivel 85)."),
+                Build.FaseDeEquipo("70–99: final", listOf(13165, 13163, 13164, 13170), "Carabina de selva, de la tienda (112.000 z), a +4 (el refino seguro); Barril largo como alternativa; con dos cartas de daño a distancia, el Rifle Calibre 12 [2].")),
+            cartas = listOf(Build.CartaDeBuild(4094, "Arma", "Esqueleto Arquero: +10 % de daño a distancia, también a Seguimiento. Con dos en el Rifle Calibre 12 [2] se supera a la Carabina."),
+                Build.CartaDeBuild(4064, "Accesorio", "Zerom: DES +3, más daño y precisión."),
+                Build.CartaDeBuild(4043, "Arma", "Andre: +20 de ATQ; rinde la mitad que la de Esqueleto Arquero.")),
+            cuidados = listOf("Seguimiento carga siempre 1,8 s: ni la DES ni el Poema de Bragi lo acortan. En grupo, si otro mata al monstruo antes, ese disparo se pierde.",
+                "Con tanta INT la vida y la esquiva quedan bajas: al 99, con los monstruos pegándole, mata un 16 % menos que la de AGI/DES y bebe hasta doce veces más Pociones Blancas (36 por minuto contra 3).",
+                "Acción en Cadena, Secuencia Frenética, Desperado y Metralleta en Frenesí no sirven con rifle: esta build no las aprende. Con sus 47 puntos tiene todo lo que usa el rifle; los 22 que sobran al llegar al nivel de clase 70 se guardan, por si un día cambia de arma.",
+                "Pánico de Pistolero (esquiva +30 y precisión −30 por 2 monedas) se enciende a mano en el bot del juego: al 85, con los monstruos pegándole, baja casi a la mitad las Pociones Blancas y mata lo mismo. Donde los monstruos esquivan mucho, no: falla tiros.",
                 "Guía calculada con el motor de combate del juego; no reinicia puntos."),
-            porque = listOf("Rastrear el Objetivo pega 2.400 % del ATK (el juego lo duplica para el Pistolero) y el rifle tiene el ATK más alto: unos 7.600 por disparo con el Ciclone al 55 y 10.500 con la Carabina al 70.",
-                "DEX es el daño; la INT da el SP de Rastrear el Objetivo (60 por disparo): con la mitad del nivel en INT rinde hasta un 29 % más sin pociones.",
-                "AGI 1 hasta el 70: no suma daño con Rastrear el Objetivo. Aumentar Precisión (+7 %) se mantiene sola con las monedas de Cara o Cruz.")),
+            porque = listOf("Seguimiento pega 2.400 % del ATQ (el juego lo duplica para el Pistolero) y el rifle tiene el ATQ más alto: unos 7.600 por disparo con el Ciclón al 55 y 10.500 con la Carabina al 70.",
+                "DES es el daño; la INT da el SP de Seguimiento (60 por disparo): sin que le peguen y con Poción Azul, al 99 mata lo mismo que la de AGI/DES con 9 Pociones Azules por minuto en vez de 31.",
+                "AGI 1 hasta el 70: Seguimiento no tira más rápido con ella. Aumentar Precisión (precisión +20, AGI y DES +4) se mantiene sola con las monedas de Cara o Cruz.")),
         Build("justiceiro-rifle-crit", "Pistolero — Rifle crítico (ataque sostenido)", listOf("Novice", "Gunslinger"), "Variante experimental para rifles con bonos de crítico, AGI y daño normal.",
             listOf(Build.Fase(1, 25, Atributos(1, 17, 5, 3, 35, 6)),
                 Build.Fase(26, 39, Atributos(1, 29, 8, 5, 45, 13)),
@@ -239,7 +238,7 @@ object BuildsPistolero {
         "justiceiro-pistola" -> listOf(1 to 9, 509 to 1, 511 to 3, 515 to 5, 516 to 1, 515 to 10, 516 to 10, 509 to 10, 511 to 10, 510 to 10, 500 to 2, 506 to 1, 502 to 1, 500 to 5, 512 to 10, 507 to 1, 508 to 1)
         "justiceiro-autoataque" -> listOf(1 to 9, 509 to 1, 511 to 10, 509 to 10, 510 to 10, 500 to 2, 506 to 1, 502 to 1, 515 to 5, 516 to 1, 515 to 10, 516 to 5, 500 to 5, 512 to 10, 507 to 1)
         "justiceiro-desperado" -> listOf(1 to 9, 509 to 1, 511 to 3, 515 to 5, 516 to 10, 515 to 10, 509 to 10, 510 to 10, 511 to 10, 500 to 2, 506 to 1, 502 to 1, 500 to 5, 507 to 1, 508 to 1)
-        "justiceiro-rifle" -> listOf(1 to 9, 509 to 5, 512 to 10, 509 to 10, 510 to 10, 500 to 4, 506 to 1, 500 to 5, 514 to 5, 511 to 3, 515 to 7, 516 to 5, 517 to 10, 504 to 1)
+        "justiceiro-rifle" -> listOf(1 to 9, 509 to 5, 512 to 10, 509 to 10, 510 to 10, 500 to 4, 506 to 1, 500 to 5, 514 to 5, 513 to 5, 505 to 1)
         "justiceiro-rifle-crit" -> listOf(1 to 9, 509 to 5, 512 to 1, 509 to 10, 510 to 10, 512 to 5, 514 to 5, 500 to 2, 506 to 1, 511 to 10, 502 to 1, 512 to 10, 500 to 5, 513 to 5, 503 to 1, 507 to 1)
         "justiceiro-gatling" -> listOf(1 to 9, 509 to 1, 511 to 3, 515 to 7, 516 to 5, 517 to 10, 509 to 10, 510 to 10, 511 to 10, 500 to 2, 506 to 1, 502 to 1, 500 to 5, 515 to 10, 516 to 10, 507 to 1)
         "justiceiro-escopeta" -> listOf(1 to 9, 509 to 5, 518 to 3, 519 to 5, 520 to 1, 519 to 10, 520 to 10, 518 to 10, 509 to 10, 510 to 10, 500 to 2, 506 to 1, 511 to 10, 502 to 1, 500 to 5, 507 to 1)

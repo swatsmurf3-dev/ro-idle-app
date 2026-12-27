@@ -107,7 +107,9 @@ object PlanDeRefino {
         val tabla = datos.refino ?: return null
         if (pieza.cantidad != 1 || datos.armaEsReferencia(pieza.itemId)) return null
         val equipo = datos.objeto(pieza.itemId)?.equipo ?: return null
-        if (equipo.grupo !in setOf("Armor", "Weapon") || (ranura != 0L && equipo.donde.toLong() != ranura)) return null
+        // La daga de la mano izquierda va en el lugar del escudo (v1.385; [DosArmas]): la forja se la quita y se la vuelve a poner ahí.
+        val enSuLugar = ranura == 0L || equipo.donde.toLong() == ranura || (ranura == DosArmas.IZQUIERDA.toLong() && DosArmas.cabe(equipo))
+        if (equipo.grupo !in setOf("Armor", "Weapon") || !enSuLugar) return null
         // Con lo que cobra de verdad el servidor si ya lo dijo (v1.200).
         val p = tabla.siguiente(equipo, pieza.refino)?.let { RefinoServidor.conCostoVisto(pieza.itemId, it) } ?: return null
         // Por encima del nivel seguro también (Angel: «no destruye, solo puede bajar de nivel»), hasta el tope del juego.

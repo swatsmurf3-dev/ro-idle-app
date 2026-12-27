@@ -29,6 +29,7 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   abre y cierra solo el workflow de la copia), poner la app al día con la copia tal cual:
   ```
   python3 herramientas/wiki-oficial.py /tmp/cliente/wiki
+  python3 herramientas/equipo-de-builds.py /tmp/cliente/wiki
   python3 herramientas/datos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz "" /tmp/cliente/wiki/tabelas.json
   python3 herramientas/pesos-del-motor.py /tmp/cliente/wiki/motor-dados.json.gz
   ```
@@ -45,6 +46,10 @@ git fetch origin cliente-del-juego && rm -rf /tmp/cliente && mkdir -p /tmp/clien
   `python3 -I herramientas/casos-del-catalogo.py`). Si cambian los drops citados en las guías calculadas, corregir el % en
   `herramientas/builds-calculadas/salida/*.json` y volver a pasarlas a `juego.json`:
   `python3 herramientas/builds-calculadas.py herramientas/builds-calculadas/salida`.
+- Las builds oficiales del juego (v1.385, `buildsOficiales` en `juego.json`): enteras, como las da la wiki, y se siguen igual que las de la app. Las pone `herramientas/equipo-de-builds.py`, que corre
+  dentro de `adaptar.py --aplicar` después de `wiki-oficial.py`. Si traen un texto nuevo, la herramienta lo dice: se traduce a mano en `herramientas/oficiales-es.json` y se corre otra vez. No se miden
+  (Angel: «no ocupas medirlas, son las oficiales») y la app no las elige sola. En el código: `DatosDelJuego.builds` son las hechas para él (las únicas con tier), `.oficiales` las del juego, `.build(id)` cualquiera.
+  La Guía de builds (`GuiaDeBuilds.kt`; lo que dice, `GuiaParaPantalla.kt`) las muestra por separado: si se agrega una build o una clase, mirar `GuiaDeBuildsV385Test` y `BuildsOficialesV385Test`.
 - Los tiers de las builds (`nucleo/src/main/resources/roidle/nucleo/tiers-de-builds.json`, v1.298: Sola, En pareja y En grupo, los
   de la Guía de builds; v1.300: con sus variantes y las mejores combinaciones) salen de cazar con cada build en la mitad de los mapas de
   su nivel donde mejor le va: si cambian los datos o cómo caza la app, `TiersDeBuildsV298Test` falla y se rehacen con
@@ -144,6 +149,17 @@ terminar un punto, marcarlo ahí con su versión.
   repetir, o si sigue, por el espejo de Google (v1.371; también lo que baja Robolectric al probar):
   `gradle --init-script herramientas/espejo-de-maven.gradle :app:testDebugUnitTest`. Igual, el push a una rama `claude/**` corre el workflow «Pruebas» (núcleo, caza y app, sin publicar nada): mirarlo antes de
   pasar a `main`, porque los teléfonos se actualizan solos desde Releases.
+
+## Un grupo en dos teléfonos
+
+Desde la v1.385 un grupo se puede repartir en dos teléfonos («Parte del grupo en otro teléfono» y «Unirme con un código»). El grupo es uno solo en el juego (`EntreTelefonos`, por el Buscador de Grupos) y las dos
+apps se hablan directo por el wifi (`EnlaceDeTelefonos`): cada una cuenta cómo están sus cuentas y qué buscan (`CuentaCompartida`) y la que lleva el grupo decide por todas (`DecisionCompartida`); sin wifi, por turnos.
+
+- Nunca viaja un usuario ni una contraseña de cuenta, y la contraseña del grupo no se anota en el Registro ni en los informes (`DosTelefonosEnPantallaV385Test` lo mira).
+- Los dos teléfonos pueden tener versiones distintas unos días: lo que se agrega a `CuentaCompartida` o `DecisionCompartida` va opcional, con lo de antes si falta. Si no se puede, subir `CuentaCompartida.CONTRATO`: con contratos
+  distintos no se sincronizan y van por turnos.
+- Algo nuevo que decida el piloto del grupo tiene que contar con las cuentas del otro teléfono (`ConOtroTelefono.compartidas` y `.supuestas`) y no decidirse en el que sigue (`ConOtroTelefono.sigue`): las pruebas son
+  `DosTelefonosEnLaCazaV385Test` y `SincroniaEnLaCazaV385Test`.
 
 ## Ver en vivo
 

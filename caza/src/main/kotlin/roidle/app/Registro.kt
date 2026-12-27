@@ -433,8 +433,11 @@ object Registro {
             .any { (n, m) -> n.isNotBlank() && !n.equals(nombre, ignoreCase = true) && m == mapa }
     }
 
-    /** El grupo del autopiloto caza por un objetivo (el pase, las cartas, «Farmear el equipo» o una misión): el bot busca solo algunos monstruos. */
-    fun cazaPorObjetivo(): Boolean = paseObjetivo != null || piloto.activo
+    /**
+     * El grupo del autopiloto caza por un objetivo (el pase, las cartas, «Farmear el equipo» o una misión): el bot busca solo algunos monstruos. Mientras el
+     * grupo lo lleva el otro teléfono (v1.385), no: lo que tiene el piloto espera el turno de este.
+     */
+    fun cazaPorObjetivo(): Boolean = paseObjetivo != null || piloto.activo && !ConOtroTelefono.sigue
 
     /**
      * Lo mismo para [a] (v1.355): quien va con el grupo, el del grupo; quien juega por su cuenta o en otro de tus grupos, lo suyo o lo de quien
@@ -850,7 +853,18 @@ object Registro {
 
     /** El grupo del personaje principal y si en él es miembro (el líder es otro: el autopiloto no cambia de mapa). */
     @Volatile var grupo: roidle.nucleo.EstadoDeGrupo? = null
-    @Volatile var grupoMiembro = false
+    @Volatile private var deOtroLider = false
+    /** También mientras el grupo lo lleva el otro teléfono (v1.385, [ConOtroTelefono.sigue]): cambia sola con los turnos. */
+    var grupoMiembro: Boolean
+        get() = deOtroLider || ConOtroTelefono.sigue
+        set(v) { deOtroLider = v }
+    /** El autopiloto de este teléfono elige el mapa de siempre. No si el grupo es de otro líder, ni si lo calcula el otro teléfono (v1.385). */
+    val eligeElMapa: Boolean get() = !grupoMiembro && !ConOtroTelefono.soloLoSuyo
+    /**
+     * En el grupo de un líder que no es de los tuyos: eso le frena también sus mandados. Con quien lleva el grupo en tu otro teléfono (v1.385) no: hace los
+     * suyos como las demás de aquí y vuelve con él.
+     */
+    val enGrupoAjeno: Boolean get() = deOtroLider
 
     /** Para guardar los ajustes del autopiloto desde el núcleo (lo pone el servicio). */
     @Volatile var alGuardarAutopiloto: (() -> Unit)? = null
@@ -1641,6 +1655,8 @@ object Registro {
             is Evento.Detenida -> { motivoDeParada = e.motivo; anotar("Detenida: ${e.motivo}"); return }
             // Lo que el juego dijo de la cuenta (v1.267): lo anota y lo avisa la caza (`Caza`; en el celular, en Ajustes › Seguridad), con quién es.
             is Evento.AlertaDeCuenta -> return
+            // La guarda la caza (v1.385: a quién sacó del grupo), y el registro ya lo dijo.
+            is Evento.SacadoDelGrupo -> return
             is Evento.Album -> { if (albumTexto != e.resumen) { albumTexto = e.resumen; anotar(e.resumen) }; return }
             is Evento.MapaActual -> {
                 if (mapaActual != e.mapa) { medidaMapa = null; historial.interrumpir("principal"); historial.interrumpir("grupo") }
@@ -1863,6 +1879,8 @@ object Registro {
         faltanEnGrupo.forEach { appendLine("Grupo · falta $it") }
         // Cómo caza el grupo (v1.375): con «Farmear por mi cuenta», quiénes cazan su zona en la caza de siempre o por qué van juntos; y lo que rinde
         // el grupo de cada forma en su mejor mapa.
+        // En dos teléfonos (v1.385): con quiénes, a quién le toca y desde cuándo.
+        if (ConOtroTelefono.enDos) appendLine("Grupo en dos teléfonos · ${ConOtroTelefono.enPalabras()}")
         if (Preferencias.porSuCuentaCache) appendLine("Grupo · cómo caza: «Farmear por mi cuenta»" + FarmeoDeEquipo.comoCazan.let { if (it.isBlank()) "" else " · $it" })
         Autopiloto.formasDeCazar?.let { f -> appendLine("Grupo · cada forma en su mejor mapa · " + roidle.nucleo.ComoCazaElGrupo.texto(f) { datos.mapas[it]?.nombre ?: it }) }
         if (paseTexto.isNotBlank()) appendLine("${if (FarmeoDeEquipo.salida != null) "Equipo" else if (objetivoDeCarta) "Cartas" else "Pase"}: $paseTexto")

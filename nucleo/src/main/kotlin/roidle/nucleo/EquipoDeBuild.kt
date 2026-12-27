@@ -123,6 +123,8 @@ object EquipoDeBuild {
         val actual = build.equipoEn(nivel) ?: return null
         val ultima = fases.last()
         val desdeAhora = fases.filter { it.desde >= actual.desde }
+        // El lugar del escudo es del escudo o, en las builds de dos armas, de la segunda (v1.385).
+        val sinUsar = if (desdeAhora.any { f -> f.piezas.any { it.ranura == RanuraDeBuild.SEGUNDA_ARMA } }) RanuraDeBuild.ESCUDO else RanuraDeBuild.SEGUNDA_ARMA
         fun seQueda(p: PiezaDeBuild, itemId: Int): Boolean {
             val i = p.todas.indexOf(itemId)
             return i >= 0 && (datos == null || p.todas.take(i).none { tiendaEnProntera(it, datos) != null })
@@ -131,7 +133,7 @@ object EquipoDeBuild {
             when {
                 ranura == 0L -> false
                 ranura and 2L != 0L -> !apoyo
-                else -> RanuraDeBuild.values().filter { it != RanuraDeBuild.ARMA && it != RanuraDeBuild.MUNICION && it.mascara.toLong() and ranura != 0L }
+                else -> RanuraDeBuild.values().filter { it != RanuraDeBuild.ARMA && it != RanuraDeBuild.MUNICION && it != sinUsar && it.mascara.toLong() and ranura != 0L }
                     .any { r -> ultima.piezas.any { it.ranura == r && seQueda(it, itemId) } || desdeAhora.none { f -> f.piezas.any { it.ranura == r } } }
             }
         }
@@ -568,7 +570,8 @@ object EquipoDeBuild {
         val fase = build.equipoEn(nivel) ?: return null
         val siguientes = build.equipoCompleto.filter { it.desde >= fase.desde }
         val puestos = mochila.filter { it.equipado }
-        val dosManos = puestos.any { it.puesto and 34L == 34L }
+        // Con un arma de dos manos no va escudo; y con dos dagas (v1.385; [DosArmas]) su lugar es de la segunda.
+        val dosManos = puestos.any { it.puesto and 34L == 34L } || DosArmas.enLugarDelEscudo(fase, clase, mochila, datos)
         val usados = HashSet<Int>()
         fun deEstaFaseOSiguiente(r: RanuraDeBuild): Set<Int> = siguientes.flatMap { f -> f.piezas.filter { it.ranura == r }.flatMap { it.todas } }.toSet()
         fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
@@ -1048,6 +1051,7 @@ object EquipoDeBuild {
                                 (if (delEden) " (del Eden, ATQ ${atk(l.itemId, l.refino) ?: "?"}; la de la build, ATQ ${atk(pieza.item, 0) ?: "?"} a +0)" else "") } ?: "") + ".")
                 }
                 RanuraDeBuild.ACCESORIO -> Unit
+                RanuraDeBuild.SEGUNDA_ARMA -> lineas += DosArmas.linea(pieza, build, fase, nivel, clase, mochila, datos, usados, v::fija) { dondeCae(it, nivel, datos) }
                 else -> {
                     if (pieza.ranura == RanuraDeBuild.ESCUDO && dosManos) {
                         lineas += Linea(pieza.ranura, pieza, Estado.SE_QUEDA, pieza.item, "${nombre(pieza.item)}: con arma de dos manos no va escudo.")
@@ -1347,7 +1351,7 @@ object EquipoDeBuild {
         if (proxima != null && proxima.desde - nivel in 1..ADELANTO_NIVELES) {
             val vp = Valoracion(build, proxima, nivel, mochila, datos, perfilDado = perfil, clase = clase)
             for (pieza in proxima.piezas) {
-                if (pieza.ranura in setOf(RanuraDeBuild.ARMA, RanuraDeBuild.MUNICION, RanuraDeBuild.ACCESORIO)) continue
+                if (pieza.ranura in setOf(RanuraDeBuild.ARMA, RanuraDeBuild.SEGUNDA_ARMA, RanuraDeBuild.MUNICION, RanuraDeBuild.ACCESORIO)) continue
                 if (pieza.ranura == RanuraDeBuild.ESCUDO && dosManos) continue
                 val m = pieza.ranura.mascara
                 if (lineas.any { it.ranura.mascara and m != 0 && it.estado !in setOf(Estado.PUESTO, Estado.SE_QUEDA) }) continue
@@ -2103,7 +2107,7 @@ object EquipoDeBuild {
         fun nombre(id: Int) = nombreConRanuras(datos.objeto(id), id)
         fun conRefino(o: EnMochila) = nombre(o.itemId) + (if (o.refino > 0) " +${o.refino}" else "")
         val puestos = mochila.filter { it.equipado }
-        val dosManos = puestos.any { it.puesto and 34L == 34L }
+        val dosManos = puestos.any { it.puesto and 34L == 34L } || DosArmas.enLugarDelEscudo(fase, clase, mochila, datos)
         fun equipable(id: Int, m: Int) = datos.objeto(id)?.equipo?.let { e ->
             e.donde and m != 0 && e.donde and 2 == 0 && e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel) } == true
         // De un monstruo común (v1.227): lo que solo sueltan los MVP no se farmea (el bot no los ataca) y salía en «Por farmear».
@@ -2200,7 +2204,7 @@ object EquipoDeBuild {
 
         for (pieza in fase.piezas) {
             val r = pieza.ranura
-            if (r == RanuraDeBuild.ARMA || r == RanuraDeBuild.MUNICION || r == RanuraDeBuild.ACCESORIO) continue
+            if (r == RanuraDeBuild.ARMA || r == RanuraDeBuild.SEGUNDA_ARMA || r == RanuraDeBuild.MUNICION || r == RanuraDeBuild.ACCESORIO) continue
             if (r == RanuraDeBuild.ESCUDO && dosManos) continue
             evaluar(pieza, puestos.firstOrNull { it.puesto.toInt() and r.mascara != 0 }, r.mascara, unaBasta = true)
         }
@@ -2237,6 +2241,9 @@ object EquipoDeBuild {
                 e.nivelMinimo <= nivel && DirectorDeEquipo.claseValida(e, clase, nivel))
                 salida += Objetivo(id, RanuraDeBuild.ARMA, "la principal del arma de la build" + (lleva?.let { "; ahora lleva ${conRefino(it)}, que la build pone detrás" } ?: ""))
         }
+        // La daga de la mano izquierda que la build pone antes, si solo cae (v1.385; [DosArmas]): la guía se la pone cuando cae.
+        DosArmas.porFarmear(build, nivel, clase, mochila, datos, v::fija)?.let { id ->
+            salida += Objetivo(id, RanuraDeBuild.SEGUNDA_ARMA, "la que su build pone antes en la mano izquierda") }
         // Las piezas de fuera de la build que completan un conjunto con lo que ya tiene (v1.229): la Bênção de Odin cuando ya tiene las Botas
         // de Vidar y el Manteau de Vali. Solo si es la única que falta, cae de un monstruo común, la puede poner ya y, con el conjunto, rinde
         // más que lo que lleva en su lugar (lo que se queda por sus cartas no se cambia). El arma no: la elige el cálculo de EXP por hora.

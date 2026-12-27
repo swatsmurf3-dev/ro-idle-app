@@ -1,5 +1,6 @@
 package roidle.caza
 
+import roidle.nucleo.RedLocal
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -20,6 +21,12 @@ object Plataforma {
 
     /** Le baja la prioridad al hilo de ahora (el del autopiloto): en el celular, la de fondo de Android; en el servidor, nada. */
     @Volatile var deFondo: () -> Unit = {}
+
+    /**
+     * El wifi por donde se encuentran los dos teléfonos de un grupo (v1.385, [roidle.nucleo.EnlaceDeTelefonos]): en el celular, el suyo aunque también tenga
+     * datos (`RedDelWifi`); en el servidor y en las pruebas de la caza no hay (null) y los dos lados van por turnos.
+     */
+    @Volatile var redLocal: RedLocal? = null
 
     /** Lo que marca [reloj] ahora. */
     fun ahora(): Long = reloj()

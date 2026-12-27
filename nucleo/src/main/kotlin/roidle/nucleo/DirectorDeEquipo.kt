@@ -36,8 +36,14 @@ object DirectorDeEquipo {
      * de la plaza de Prontera lo que falta (las ranuras vacías primero y lo más barato antes), todo lo que quepa en un viaje
      * sin bajar de la reserva ni gastar más del 60 % del saldo.
      */
-    /** La clave de una pieza para no repetir un intento: el objeto, y en accesorios también la ranura (dos iguales son dos piezas). */
-    fun claveDeIntento(objeto: Int, ponerEn: Int): String = if (ponerEn == 8 || ponerEn == 128) "$objeto:$ponerEn" else "$objeto"
+    /** La clave de una pieza para no repetir un intento: el objeto, y en accesorios y la mano izquierda también la ranura (dos iguales son dos piezas). */
+    fun claveDeIntento(objeto: Int, ponerEn: Int): String = if (conSuLugar(ponerEn)) "$objeto:$ponerEn" else "$objeto"
+
+    /** Si una pieza que va en [ponerEn] puede ser la segunda igual que se pone: los dos accesorios y las dos dagas (v1.385). */
+    fun conSuLugar(ponerEn: Int): Boolean = ponerEn == RanuraDeBuild.ACCESORIO_1 || ponerEn == RanuraDeBuild.ACCESORIO_2 || ponerEn == DosArmas.IZQUIERDA
+
+    /** El lugar que lleva la clave de quien se pone [e] en [donde], como lo da la línea de la guía ([EquipoDeBuild.Linea.ponerEn]): un escudo, 0. */
+    fun lugarDeIntento(e: DatosDelJuego.Equipo?, donde: Int): Int = if (conSuLugar(donde) && !(donde == DosArmas.IZQUIERDA && e?.donde == donde)) donde else 0
 
     /** [intentadas]: piezas ([claveDeIntento]) ya intentadas en las últimas 24 h: se pasa a la siguiente (antes una que el
      * servidor no dejaba poner frenaba todo el equipo de ese personaje). */

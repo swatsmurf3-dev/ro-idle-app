@@ -151,6 +151,9 @@ class AlbumDeCartas {
     }
 
     companion object {
+        /** El de una cuenta del otro teléfono (v1.385, [CuentaCompartida.album]): de él solo se sabe lo que suma. */
+        fun conBonos(bonos: List<Bono>): AlbumDeCartas = AlbumDeCartas().apply { disponible = true; conEstado = true; this.bonos = bonos }
+
         /** Un pedido al álbum (CZ 4122): «abrir», «catalogo», «registrarVarias» (hasta 30 ids) o «resgatar». */
         fun pedido(acao: String, extra: JSONObject.() -> Unit = {}): String = JSONObject().put("v", 1).put("acao", acao).apply(extra).toString()
         /** Como el cliente: hasta 30 cartas por pedido. */

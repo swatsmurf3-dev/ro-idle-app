@@ -577,6 +577,7 @@ cambios.append(f"dónde cae: {con_donde} objetos al día ({sum(1 for o in objeto
 # ── Habilidades de ataque ───────────────────────────────────────────────────────────────────────
 habilidades = juego["habilidades"]
 rehechas, agregadas = 0, 0
+MARCAS = {"flagsTempoConjuracao": {"IgnoreDex": 1, "IgnoreStatus": 2, "IgnoreItemBonus": 4}, "flagsDano": {"IgnoreDefense": 8}}
 
 
 def _numero(x):
@@ -660,6 +661,11 @@ for s in o_skills:
     # El % del daño final para cada clase ({"Wizard": 140, "Hunter": 157.25}; "*" = las demás); vacío = 100 % para todos.
     # Con la wiki verificada, el factor de cada clase; si no, el balance del motor.
     nueva.append({c: _numero(f * 100) for c, f in sorted(factores.items())} if factores else balance.get(s["id"], {}))
+    # Lo que el juego marca en ella (v1.385), sumando: lo que no acorta su lanzamiento (1 la DES, 2 las canciones y los buffs, 4 el equipo:
+    # Seguimiento, el tiro del rifle, tarda siempre lo mismo) y 8 si la DEF o la MDEF no le quita nada (Disparo Lacerante). Solo si hay algo.
+    marcas = sum(v.get(x, 0) for campo, v in MARCAS.items() for x in (tabla_motor.get(s["id"]) or {}).get(campo) or [])
+    if marcas:
+        nueva.append(marcas)
     if viejo is None:
         agregadas += 1
     elif viejo != nueva:

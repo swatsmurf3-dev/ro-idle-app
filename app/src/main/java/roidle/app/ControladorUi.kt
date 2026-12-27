@@ -48,7 +48,9 @@ import roidle.app.ui.AvisoPj
 import roidle.app.ui.BotAppVista
 import roidle.app.ui.BotJuegoVista
 import roidle.app.ui.BuildVista
-import roidle.app.ui.TiersVista
+import roidle.app.ui.QuienSigueBuild
+import roidle.app.ui.GuiaVista
+import roidle.app.ui.FichaDeBuild
 import roidle.app.ui.CambioBot
 import roidle.app.ui.ControlUi
 import roidle.app.ui.CuentaVista
@@ -73,6 +75,8 @@ import roidle.app.ui.TusGruposVista
 import roidle.app.ui.CuentaEnGruposVista
 import roidle.app.ui.GrupoVista
 import roidle.app.ui.GrupoEditado
+import roidle.app.ui.DosTelefonosVista
+import roidle.app.ui.NotaDelGrupo
 import roidle.app.ui.PilotoVista
 import roidle.app.ui.PorSuCuentaVista
 import roidle.app.ui.MonstruoEvitable
@@ -506,10 +510,13 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }?.also { usadas += it }
 
         val filas = ArrayList<Pair<Int, FilaEquipo>>()
-        RANURAS.forEachIndexed { orden, (bit, nombreRanura) ->
+        RANURAS.forEachIndexed { orden, (bit, ranura) ->
             // Las visuales (ranuras 1024 en adelante: el Aura del Alfa, el Espíritu Olímpico…) no son de ninguna de estas: antes
             // `RANURAS.first` lanzaba con una puesta y la pantalla entera dejaba de armarse (v1.202).
             val o = puestas.firstOrNull { p -> RANURAS.firstOrNull { it.first and p.puesto != 0L }?.first == bit }
+            // El lugar del escudo, con un arma (v1.385; [roidle.nucleo.DosArmas]): la de la mano izquierda.
+            val nombreRanura = if (bit == 0x020L && (o?.let { p -> roidle.nucleo.DosArmas.cabe(d.objeto(p.itemId)?.equipo) }
+                    ?: informe?.build?.lineas.orEmpty().any { it.ranura == roidle.nucleo.RanuraDeBuild.SEGUNDA_ARMA })) "Arma (mano izquierda)" else ranura
             val clave = "${x.clave}|$bit"
             val compra = compraPara(bit)
             val mejor = compra?.let { (id, c, _) ->
@@ -610,24 +617,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val atributos = if (f != null) nombres.mapIndexed { i, n -> AtributoVista(n, atr?.lista()?.getOrNull(i) ?: 0, f.objetivo.lista()[i]) } else emptyList()
         val niveles = x.skills.associate { it.id to it.nivel }
         val sigue = roidle.nucleo.SeguirBuild.siguienteHabilidad(b, niveles)?.let { "${it.nombre.ifBlank { "Habilidad ${it.id}" }} Nv ${it.nivel} · tiene ${niveles[it.id] ?: 0}" }
-        return BuildVista(b.nombre, x.buildPorTi(act.almacenes), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo, tiersDe(b))
+        return BuildVista(b.nombre, x.buildPorTi(act.almacenes), f?.let { "hasta Nv ${it.hasta}" }, atributos, sigue, x.puntosAtributo,
+            GuiaParaPantalla.tiersDe(Registro.datos, b), b.id, b.oficial)
     }
-
-    /**
-     * Los tiers de [b] (v1.298, [roidle.nucleo.TiersDeBuilds], los de la guía): la parte trascendida, con los de su build. Null si no tiene
-     * (las que la app no arma a cada nivel).
-     */
-    private fun tiersDe(b: roidle.nucleo.Build?): TiersVista? {
-        if (b == null) return null
-        val t = roidle.nucleo.TiersDeBuilds.tabla ?: return null
-        val x = t[b.id] ?: Registro.datos.builds.firstOrNull { it.trascendida?.id == b.id }?.let { t[it.id] } ?: return null
-        val par = x.mejorPareja.builds.firstOrNull { it != x.id } ?: x.id
-        return TiersVista(x.sola.tier, x.pareja.tier, x.grupo.tier, Registro.datos.builds.firstOrNull { it.id == par }?.let { nombreCorto(it) },
-            (0..2).map { x.firme(it) })
-    }
-
-    /** El nombre de una build sin lo de entre paréntesis del final: «Bardo — AGI/DES». */
-    private fun nombreCorto(b: roidle.nucleo.Build): String = b.nombre.replace(Regex("\\s*\\([^()]*\\)\\s*$"), "").trim()
 
     private fun habilidadesDe(x: Personaje): List<HabilidadVista> {
         val cfg = x.config
@@ -705,6 +697,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         fun estado(pid: String, suyo: String): Pair<PilotoMision, Int> {
             val pos = cola.indexOf(pid)
             return when {
+                // El grupo lo lleva el otro teléfono (v1.385): la que caza ahora la dice él; las demás esperan.
+                pos >= 0 && suLider == null && ConOtroTelefono.sigue -> (if (ConOtroTelefono.cazaAhora(x.quien, suyo)) PilotoMision.HACIENDO else PilotoMision.EN_COLA) to pos + 1
                 pos >= 0 && (pid == haciendo || (pos == 0 && (haciendo == null || haciendo !in cola))) -> PilotoMision.HACIENDO to pos + 1
                 pos >= 0 -> PilotoMision.EN_COLA to pos + 1
                 suyaAhora != null && suyo == suyaAhora -> PilotoMision.HACIENDO to 1
@@ -899,7 +893,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
     }
 
-    private fun lideraEnPantalla(x: Personaje): Boolean = liderDelNavegador() == null && papelDe(x) is roidle.nucleo.TusGrupos.Papel.Lider
+    private fun lideraEnPantalla(x: Personaje): Boolean = liderDelNavegador() == null && lleva(papelDe(x), repartoAhora().first)
+
+    /** Con ese [papel] lleva su grupo; en uno que lleva el otro teléfono (v1.385), nadie de aquí: la que va delante sigue al líder del otro. */
+    private fun lleva(papel: roidle.nucleo.TusGrupos.Papel, r: roidle.nucleo.TusGrupos.Reparto): Boolean =
+        papel is roidle.nucleo.TusGrupos.Papel.Lider && !r.grupo(papel.grupo).loLlevaElOtro
 
     /**
      * Lo que hace [x] en tus grupos, en palabras (su ficha): lo que elegiste en Cuentas y grupos y, si ahora hace otra cosa, por qué (la que
@@ -944,7 +942,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                     Registro.activo -> "Sin conectar"
                     else -> "Guardada"
                 },
-                icono = v?.icono?.takeIf { it != "user" } ?: iconoDeClase(q.clase), grupo = grupo, lider = p is roidle.nucleo.TusGrupos.Papel.Lider,
+                icono = v?.icono?.takeIf { it != "user" } ?: iconoDeClase(q.clase), grupo = grupo, lider = lleva(p, r),
                 queHace = roidle.nucleo.TusGrupos.queHace(r, l, cuentas, ::nombreDelLugar),
                 conectada = v?.conectado == true,
                 soloApoyo = Credenciales.soloApoyoDelLugar(act, l),
@@ -963,15 +961,37 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             // Lo de sus cuentas que cazan con la app (sumado solo dentro del grupo: cada grupo caza en su mapa).
             val delGrupo = r.miembros(n, cuentas).mapNotNull { enPantalla[it] }.filter { it.conectado && it.expHoraValor != null }
             val exp = delGrupo.mapNotNull { it.expHoraValor }.takeIf { armado && it.isNotEmpty() }?.sum()
-            GrupoVista(n, g.nombre, roidle.nucleo.TusGrupos.nombre(r, n), lider?.let { nombreDelLugar(it) }.orEmpty(), armado, g.expRepartida, g.botinComun,
+            GrupoVista(n, g.nombre, roidle.nucleo.TusGrupos.nombre(r, n), if (g.loLlevaElOtro) ConOtroTelefono.quien else lider?.let { nombreDelLugar(it) }.orEmpty(),
+                armado, g.expRepartida, g.botinComun,
                 nombreAhora = enJuego?.takeIf { it.enGrupo }?.nombre?.trim()?.ifBlank { null },
                 estado = estado,
                 mapa = lider?.let { enPantalla[it] }?.takeIf { it.conectado && armado }?.resumen?.mapa,
                 expHora = exp?.let { (if (delGrupo.any { it.expCalculada }) "≈" else "") + compacto(it) },
-                lugarLider = lider)
+                lugarLider = lider, dosTelefonos = dosTelefonosDe(g, armado))
         }
         return TusGruposVista(filas, grupos, roidle.nucleo.TusGrupos.resumen(r, cuentas), porLider = liderDelNavegador() != null,
             titulos = (1..roidle.nucleo.TusGrupos.GRUPOS).map { roidle.nucleo.TusGrupos.nombre(r, it) }, nuevo = r.paraCrear(cuentas))
+    }
+
+    /**
+     * El grupo [g] repartido en dos teléfonos (v1.385), para su tarjeta y su hoja: su código, las del otro teléfono que ya están en él, si los pilotos van
+     * sincronizados y cómo va, en palabras (lo del grupo en el juego y lo del enlace por el wifi). Null si todas sus cuentas van en este.
+     */
+    private fun dosTelefonosDe(g: roidle.nucleo.TusGrupos.Grupo, armado: Boolean): DosTelefonosVista? {
+        val codigo = g.codigo ?: return null
+        val v = DosTelefonosVista(!g.loLlevaElOtro, codigo, g.contrasena)
+        if (!Registro.activo || !armado) return v
+        if (liderDelNavegador() != null) return v.copy(notas = listOf(NotaDelGrupo("Con el líder en el navegador este grupo no va en dos teléfonos: vale cuando conectes en la app.")))
+        if (!ConOtroTelefono.enDos) return v
+        val enlace = ConOtroTelefono.enlace
+        val alla = ConOtroTelefono.alla.sortedByDescending { it.lider }.map { m ->
+            QuienVista(m.nombre, listOfNotNull(m.clase.takeIf { it > 0 }?.let { Registro.claseNombre(it) }, m.nivel.takeIf { it > 0 }?.let { "Nv $it" }, "fuera del juego".takeIf { !m.online }).joinToString(" · "),
+                iconoDeClase(m.clase), m.lider)
+        }
+        val nota = ConOtroTelefono.nota?.let { NotaDelGrupo(it.texto, it.problema) }
+        // Sincronizados, la nota ya lo dice; si no, qué falta para que lo estén (con las del otro ya en el grupo o con algo que arreglar).
+        val delEnlace = NotaDelGrupo(enlace.texto, enlace.problema).takeIf { it.texto.isNotBlank() && enlace.estado != Sincronia.Estado.JUNTOS && (alla.isNotEmpty() || enlace.problema) }
+        return v.copy(alla = alla, juntos = enlace.juntos, notas = listOfNotNull(nota, delEnlace))
     }
 
     /**
@@ -1019,8 +1039,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val quien = nombreDelLugar(lugar)
         val texto = when (val p = roidle.nucleo.TusGrupos.papel(nuevo, lugar, cuentas)) {
             roidle.nucleo.TusGrupos.Papel.Apagada -> "$quien no se conecta" + if (Registro.activo) ": la desconecto." else "."
-            is roidle.nucleo.TusGrupos.Papel.Lider -> "$quien va en ${roidle.nucleo.TusGrupos.nombre(nuevo, p.grupo)} y lo lleva: elige el mapa y arma el grupo en el juego."
-            is roidle.nucleo.TusGrupos.Papel.Sigue -> "$quien va en ${roidle.nucleo.TusGrupos.nombre(nuevo, p.grupo)}: sigue a ${nombreDelLugar(p.lider)}."
+            is roidle.nucleo.TusGrupos.Papel.Lider -> "$quien va en ${roidle.nucleo.TusGrupos.nombre(nuevo, p.grupo)}" +
+                if (nuevo.grupo(p.grupo).loLlevaElOtro) ": sigue al líder del otro teléfono." else " y lo lleva: elige el mapa y arma el grupo en el juego."
+            is roidle.nucleo.TusGrupos.Papel.Sigue -> "$quien va en ${roidle.nucleo.TusGrupos.nombre(nuevo, p.grupo)}: " +
+                (if (nuevo.grupo(p.grupo).loLlevaElOtro) "sigue al líder del otro teléfono." else "sigue a ${nombreDelLugar(p.lider)}.")
             roidle.nucleo.TusGrupos.Papel.Sola -> if (grupo in 1..roidle.nucleo.TusGrupos.GRUPOS)
                 "$quien va en ${roidle.nucleo.TusGrupos.nombre(nuevo, grupo)}. Con una sola cuenta no se arma: juega sola hasta que pongas otra."
                 else "$quien juega sola: elige su mapa y hace sus misiones."
@@ -1044,7 +1066,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         if (eraApoyo) { Credenciales.guardarSoloApoyoDelLugar(act, lugar, false); if (lugar > 0) Caza.actualizarRol(lugar - 1, false) }
         val extra = siReconecta(nuevo, cuentas)
         alCambiarTusGrupos()
-        return "${nombreDelLugar(lugar)} lleva ${roidle.nucleo.TusGrupos.nombre(nuevo, n)}: elige el mapa y arma el grupo; las demás la siguen." +
+        // Lo lleva el otro teléfono (v1.385): la elegida va delante de las de aquí.
+        return if (nuevo.grupo(n).loLlevaElOtro) "${nombreDelLugar(lugar)} va delante aquí: sigue al líder del otro teléfono y, si ese falta, lleva el grupo mientras tanto.$extra"
+            else "${nombreDelLugar(lugar)} lleva ${roidle.nucleo.TusGrupos.nombre(nuevo, n)}: elige el mapa y arma el grupo; las demás la siguen." +
             (if (eraApoyo) " Ya no va solo de apoyo: el líder caza." else "") + extra
     }
 
@@ -1078,7 +1102,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             ?: return "Ya tienes ${roidle.nucleo.TusGrupos.GRUPOS} grupos: quita uno para crear otro, o cambia las cuentas de los que tienes."
         if (n !in 1..roidle.nucleo.TusGrupos.GRUPOS) return null
         val miembros = g.cuentas.filter { it in cuentas }.toSet()
-        val nuevo = r.conEdicion(n, g.nombre, miembros, g.lider, g.expRepartida, g.botinComun, cuentas)
+        val nuevo = r.conEdicion(n, g.nombre, miembros, g.lider, g.expRepartida, g.botinComun, cuentas, g.otroTelefono, g.contrasena)
+        if (nuevo.conectan(cuentas).isEmpty()) return "Deja al menos una cuenta encendida: si no, no se conecta ninguna."
         val creado = numero == null || !r.existe(n, cuentas)
         val antes = r.grupo(n)
         val titulo = roidle.nucleo.TusGrupos.nombre(nuevo, n)
@@ -1087,7 +1112,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val nombreCambia = antes.nombre != nuevo.grupo(n).nombre
         val cuentasCambian = r.miembros(n, cuentas) != nuevo.miembros(n, cuentas)
         val reglasCambian = antes.expRepartida != g.expRepartida || antes.botinComun != g.botinComun
-        if (!creado && !nombreCambia && !cuentasCambian && !reglasCambian && liderAntes == liderAhora) return "Sin cambios en $titulo."
+        // En dos teléfonos (v1.385): quién lo lleva o la contraseña con que entra el otro.
+        val codigo = nuevo.grupo(n).codigo
+        val repartoCambia = antes.codigo != codigo || antes.loLlevaElOtro != nuevo.grupo(n).loLlevaElOtro
+        if (!creado && !nombreCambia && !cuentasCambian && !reglasCambian && !repartoCambia && liderAntes == liderAhora) return "Sin cambios en $titulo."
         Preferencias.guardarReparto(act, nuevo)
         // El líder caza: «Solo apoyo» es para las que lo siguen.
         val eraApoyo = liderAhora?.takeIf { it != liderAntes && Credenciales.soloApoyoDelLugar(act, it) }
@@ -1096,20 +1124,28 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         alCambiarTusGrupos()
         if (creado) Registro.anotar("Grupo $n: lo creaste" + (if (nuevo.grupo(n).nombre.isNotEmpty()) " como «${nuevo.grupo(n).nombre}»" else "") + ".")
         else if (nombreCambia) Registro.anotar("Grupo $n: " + (if (nuevo.grupo(n).nombre.isEmpty()) "vuelve a llamarse como su líder." else "se va a llamar «${nuevo.grupo(n).nombre}»."))
+        if (repartoCambia) Registro.anotar("Grupo $n: " + if (codigo == null) "ya no va en dos teléfonos." else if (antes.codigo == null) "va en dos teléfonos." else "cambió su código.")
         val suyas = nuevo.miembros(n, cuentas)
         val quienes = suyas.map { nombreDelLugar(it) }
         val partes = ArrayList<String>()
         partes += if (creado) "Creé $titulo" + (if (quienes.isEmpty()) "" else " con " + unir(quienes)) + "."
             else "Guardé $titulo."
         when {
+            codigo != null && suyas.isEmpty() -> partes += "Elige al menos una cuenta para este teléfono."
+            codigo != null -> if (repartoCambia && !nuevo.grupo(n).loLlevaElOtro) partes += "En el otro teléfono, toca «Unirme con un código» y pon $codigo."
             suyas.isEmpty() -> partes += "Elige 2 cuentas o más para armarlo en el juego."
             suyas.size == 1 -> partes += "Con una sola cuenta no se arma: ${quienes[0]} juega sola hasta que le agregues otra."
             liderAhora != null && (creado || liderAhora != liderAntes || cuentasCambian) -> partes += "Lo lleva ${nombreDelLugar(liderAhora)}: elige el mapa y las demás la siguen."
         }
         // Las que salieron del grupo, solas; las que vinieron de otro, fuera de aquel.
+        if (codigo == null && antes.codigo != null) partes += "Ya no va en dos teléfonos."
         val salieron = r.miembros(n, cuentas).filter { it !in suyas }.map { nombreDelLugar(it) }
-        if (salieron.isNotEmpty()) partes += unir(salieron) + (if (salieron.size == 1) " juega sola." else " juegan solas.")
-        if (nombreCambia && !creado && suyas.size >= 2) {
+        if (salieron.isNotEmpty()) partes += unir(salieron) + when {
+            codigo != null -> if (salieron.size == 1) " no se conecta aquí: va en el otro teléfono." else " no se conectan aquí: van en el otro teléfono."
+            salieron.size == 1 -> " juega sola."
+            else -> " juegan solas."
+        }
+        if (nombreCambia && !creado && suyas.size >= 2 && !nuevo.grupo(n).loLlevaElOtro) {
             val como = nuevo.grupo(n).nombre.ifEmpty { null }?.let { "«$it»" } ?: "como su líder"
             val armadoAhora = liderAntes?.let { estadoDelGrupo(it).first }?.takeIf { it.enGrupo }?.nombre?.trim().orEmpty()
             // Como lo mira su líder: vacío, le sirve el nombre de cualquiera de tus personajes (CoordinadorDeGrupo.rehacerPorElNombre).
@@ -1125,6 +1161,34 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val navegador = if (liderDelNavegador() != null) " Ahora van con el líder del navegador: vale cuando conectes en la app." else ""
         return partes.joinToString(" ") + extra + navegador
     }
+
+    /**
+     * «Unirme con un código» (v1.385; Angel: «agregar algo en la app como poner un código en las dos app para que se sincronicen entre ellas»): las cuentas de
+     * los lugares [cuentas] van al grupo del otro teléfono, el que se llama y tiene la contraseña que dice [codigo], y siguen a su líder.
+     */
+    override fun unirseConCodigo(codigo: String, cuentas: Set<Int>): String? {
+        val (r, guardadas) = repartoAhora()
+        val leido = roidle.nucleo.CodigoDelGrupo.leer(codigo) ?: return "Ese no es el código de un grupo: es su nombre, un # y su contraseña, como lo muestra el otro teléfono."
+        val van = cuentas.filter { it in guardadas }.sorted()
+        if (van.isEmpty()) return "Marca al menos una cuenta para este teléfono."
+        val n = r.paraUnirse(van, guardadas)
+        val nuevo = r.conCodigo(leido, van, guardadas)
+        if (n == null || nuevo == null) return "Ya tienes ${roidle.nucleo.TusGrupos.GRUPOS} grupos con otras cuentas: quita uno para unirte al del otro teléfono."
+        if (nuevo == r) return "Ya están unidas a «${leido.nombre}»."
+        Preferencias.guardarReparto(act, nuevo)
+        // Las demás del grupo que había aquí: van en el otro teléfono (el juego deja una sola conexión por cuenta).
+        val fuera = r.miembros(n, guardadas).filter { it !in van }.map { nombreDelLugar(it) }
+        val extra = siReconecta(nuevo, guardadas)
+        alCambiarTusGrupos()
+        Registro.anotar("Grupo $n: se une al grupo «${leido.nombre}» del otro teléfono.")
+        val quienes = van.map { nombreDelLugar(it) }
+        return "Listo: ${unir(quienes)} ${if (quienes.size == 1) "va" else "van"} al grupo «${leido.nombre}» del otro teléfono" +
+            (if (Registro.activo) "." else " al conectar.") +
+            (if (fuera.isEmpty()) "" else " ${unir(fuera)} ${if (fuera.size == 1) "no se conecta" else "no se conectan"} aquí.") + extra +
+            (if (liderDelNavegador() != null) " Ahora van con el líder del navegador: vale cuando conectes en la app." else "")
+    }
+
+    override fun codigoCopiado(): String? = roidle.nucleo.CodigoDelGrupo.leer(CuentasEnTexto.copiado(act))?.let { roidle.nucleo.CodigoDelGrupo.de(it.nombre, it.contrasena) }
 
     /** «Quitar grupo» (v1.301, en su hoja): sus cuentas juegan solas y su número queda libre, sin nombre ni reglas. */
     override fun quitarGrupo(numero: Int): String? {
@@ -1403,9 +1467,11 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val mapa = nombreMapa(Registro.mapaActual)
         val piloto = Registro.piloto
         val datos = Registro.misiones
-        val id = misionDelPiloto()
+        // Lo lleva el otro teléfono (v1.385): se caza lo que decidió él, y no lo que espera en el piloto de este.
+        val deAlla = ConOtroTelefono.sigue
+        val id = if (deAlla) misionDeAquiQueCazaElOtro(lista) else misionDelPiloto()
         if (id != null) {
-            val detalle = Registro.pilotoTexto.ifBlank { null }
+            val detalle = if (deAlla) "El grupo lo lleva ${ConOtroTelefono.quien}, en el otro teléfono." else Registro.pilotoTexto.ifBlank { null }
             if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) {
                 val h = Registro.historia
                 val paso = h?.actual
@@ -1425,6 +1491,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
                 m?.destino?.let { it.mapaNombre ?: it.mapa?.let { x -> nombreMapa(x) } } ?: mapa, riesgo,
                 m?.let { mi -> mi.objetivos.map { objetivoVista("$clave|${mi.id}|${it.id}", it) } }.orEmpty(), piloto.pausado)
         }
+        if (deAlla) return ahoraDelOtroTelefono(mapa, riesgo)
         val mob = Registro.paseObjetivo
         if (mob != null) {
             val fuente = when { FarmeoDeEquipo.salida != null -> FuenteCaza.EQUIPO; Registro.objetivoDeCarta -> FuenteCaza.CARTAS; else -> FuenteCaza.PASE }
@@ -1447,6 +1514,34 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val exp = lista.filter { it.cazando }.mapNotNull { it.expHora()?.first }.sum().takeIf { it > 0 }
         val detalle = Autopiloto.estadoMapa?.ifBlank { null } ?: exp?.let { "El grupo gana ${compacto(it)} de EXP por hora aquí." }
         return AhoraVista(FuenteCaza.EXP, mapa ?: "Sin mapa todavía", detalle, null, mapa, riesgo)
+    }
+
+    /**
+     * La misión de una cuenta de aquí que caza el grupo mientras lo lleva el otro teléfono (v1.385), como la nombra el piloto; null si caza otra cosa o si no
+     * van sincronizados.
+     */
+    private fun misionDeAquiQueCazaElOtro(lista: List<Personaje>): String? {
+        val d = ConOtroTelefono.decision?.takeIf { it.mision.isNotBlank() } ?: return null
+        val x = lista.firstOrNull { it.quien.trim().equals(d.misionDe.trim(), ignoreCase = true) } ?: return null
+        return x.ranura?.let { "grupo:$it:${d.mision}" } ?: d.mision
+    }
+
+    /** Lo que hace el grupo mientras lo lleva el otro teléfono (v1.385): lo que decidió él o, sin saberlo, el mapa que eligió. */
+    private fun ahoraDelOtroTelefono(mapa: String?, riesgo: Riesgo?): AhoraVista {
+        val que = ConOtroTelefono.decision?.texto.orEmpty()
+        val fuente = when {
+            que.startsWith("busca equipo") -> FuenteCaza.EQUIPO
+            que.startsWith("farmea cartas") -> FuenteCaza.CARTAS
+            que.startsWith("hace el Pase") -> FuenteCaza.PASE
+            que.startsWith("hace misiones") -> FuenteCaza.MISION
+            else -> FuenteCaza.EXP
+        }
+        val detalle = when {
+            ConOtroTelefono.leToca == roidle.nucleo.QueLeToca.ESPERAR -> "Busco el grupo del otro teléfono."
+            que.isBlank() -> "El mapa lo elige ${ConOtroTelefono.quien}, en el otro teléfono."
+            else -> "El grupo lo lleva ${ConOtroTelefono.quien}, en el otro teléfono."
+        }
+        return AhoraVista(fuente, if (que.isBlank()) mapa ?: "Sin mapa todavía" else que.replaceFirstChar { it.uppercase() }, detalle, null, mapa, riesgo)
     }
 
     /**
@@ -1695,8 +1790,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val si = Preferencias.porSuCuenta(act)
         // Con más de un grupo armado, de cuál se habla: los otros los lleva su líder y van juntos.
         val (r, cuentas) = repartoAhora()
-        val cual = r.armados(cuentas).takeIf { it.size > 1 }?.first()?.let { n ->
-            " Vale para el grupo que lleva el autopiloto (${r.grupo(n).nombre.ifBlank { "Grupo $n" }}); tus otros grupos van juntos." }.orEmpty()
+        val suyo = roidle.nucleo.TusGrupos.grupoDeLaConductora(r, cuentas)
+        val cual = suyo?.takeIf { r.armados(cuentas).size > 1 }?.let { n ->
+            " Vale para el grupo que lleva el autopiloto (${r.grupo(n).nombre.ifBlank { "Grupo $n" }}); tus otros grupos van juntos." }.orEmpty() +
+            (if (suyo != null && r.grupo(suyo).loLlevaElOtro) " Con los dos teléfonos sincronizados vale lo que elijas en el otro, que lleva el grupo." else "")
         return ComoCazaVista(si, FarmeoDeEquipo.comoCazan.takeIf { si && Registro.activo && it.isNotBlank() }?.let { "Ahora, $it." }.orEmpty(),
             Autopiloto.formasDeCazar?.takeIf { Registro.activo }?.let { f -> roidle.nucleo.ComoCazaElGrupo.texto(f) { nombreMapa(it) ?: it } }.orEmpty(),
             LoQueHaceLaApp.EXPLICA_COMO_CAZA + cual)
@@ -1737,7 +1834,10 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             "Encendido · todas juegan solas: la Torre pide un grupo de $pide (ármalo en Ajustes › Cuentas y grupos)"
         else "Encendido · se conecta una sola cuenta: la Torre pide un grupo de $pide"
         fun tam(g: Int) = r.miembros(g, cuentas).size + if (g == n) Preferencias.grupo(act).otrosNombres.size else 0
-        if (armados.any { tam(it) == pide }) return null
+        // El que va en dos teléfonos (v1.385) no sube: los 4 tienen que ir en uno.
+        val enteros = armados.filter { !r.grupo(it).enDosTelefonos }
+        if (enteros.any { tam(it) == pide }) return null
+        if (enteros.isEmpty()) return "Encendido · ${roidle.nucleo.TusGrupos.nombre(r, n)} va en dos teléfonos: a la Torre suben los $pide desde uno solo"
         return "Encendido · " + unir(armados.map { "${roidle.nucleo.TusGrupos.nombre(r, it)} tiene ${tam(it)}" }) +
             ": la Torre pide un grupo de exactamente $pide"
     }
@@ -2450,6 +2550,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
 
     /** Lo que manda en el mapa ahora, en el orden en que manda (el mismo de «Ahora» en Grupo). */
     private fun porQueAqui(): String {
+        if (ConOtroTelefono.sigue) return "LO ELIGE EL OTRO TELÉFONO"
         misionDelPiloto()?.let { return if (it == roidle.nucleo.PilotoDeMisiones.HISTORIA) "POR LA HISTORIA" else "POR UNA MISIÓN" }
         if (Registro.paseObjetivo != null) return when {
             FarmeoDeEquipo.salida != null -> "FARMEANDO EQUIPO"
@@ -2470,6 +2571,8 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
      * se vea desde Mapas o desde Ajustes.
      */
     private fun siguienteMapa(aqui: String): String? {
+        if (ConOtroTelefono.sigue) return "El mapa lo elige ${ConOtroTelefono.quien}, en el otro teléfono" +
+            (ConOtroTelefono.decision?.texto?.takeIf { it.isNotBlank() }?.let { ": ahora $it." } ?: ".")
         if (misionDelPiloto() != null) return "El piloto de misiones elige el mapa mientras lleva una."
         if (Registro.paseObjetivo != null) return when {
             FarmeoDeEquipo.salida != null -> "Se quedan mientras buscan las piezas de «Farmear el equipo»."
@@ -2571,20 +2674,69 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         return quienes.entries.take(8).map { (id, l) -> Faltante(id, d.objeto(id)?.nombre ?: "Objeto $id", "Para " + unir(l.toList()), tipo[id] ?: TipoObjeto.MATERIAL) }
     }
 
+    // ── La Guía de builds (v1.385) ────────────────────────────────────────────────────────
+
+    /** El lugar de una cuenta sin conectar («l3») o el del personaje [clave]; null si no hay ninguna ahí. */
+    private fun lugarDe(clave: String): Int? = personaje(clave)?.lugar
+        ?: clave.takeIf { it.startsWith("l") }?.drop(1)?.toIntOrNull()?.takeIf { it in Credenciales.lugaresGuardados(act) }
+
+    /**
+     * El personaje de ese lugar que ya entró: con su nombre y su clase. El de ahora solo si es el de esa cuenta ([q], como en [nombreDelLugar]): al cambiar
+     * las cuentas de lugar, el del lugar 0 tarda unos segundos en ser el nuevo, y no se le lee ni se le elige la build a quien no es.
+     */
+    private fun yaEntro(lugar: Int, q: roidle.nucleo.QuienEs, enJuego: List<Personaje> = personajes()): Personaje? =
+        enJuego.firstOrNull { it.lugar == lugar }?.takeIf { it.nombre.isNotBlank() && it.claseId != null && (q.porUsuario || it.nombre.trim().equals(q.nombre, ignoreCase = true)) }
+
+    /**
+     * Ajustes › Guía de builds (v1.385; Angel: «también pueda seleccionar la de cada personaje ahí»): la build de cada una de tus cuentas, conectada o no.
+     * Sin conectar, la guardada de su personaje y su clase de la última vez que entró.
+     */
+    override fun quienesSiguenBuild(): List<QuienSigueBuild> {
+        if (pulso < 0) return emptyList()
+        val d = Registro.datos
+        val enJuego = personajes()
+        val lugares = ordenDeLugares()
+        return (lugares + enJuego.map { it.lugar }.filter { it !in lugares }).map { l ->
+            val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
+            val x = yaEntro(l, q, enJuego)
+            val job = x?.claseId ?: q.clase
+            val clase = job?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
+            val nombre = x?.nombre?.trim() ?: q.nombre
+            val suya = if (x != null) x.build else Preferencias.build(act, nombre)?.let { d.build(it) }?.takeIf { clase == null || clase in it.camino }?.paraClase(job)
+            val puede = x != null || !q.porUsuario
+            val nota = when {
+                !puede -> "Conéctala una vez para poder elegirle build"
+                suya != null -> if (x?.buildPorTi(act.almacenes) ?: Preferencias.buildElegidaPorTi(act, nombre)) "La elegiste tú" else "La eligió la app"
+                x?.sinBuildPorTi(act.almacenes) ?: Preferencias.sinBuildPorTi(act, nombre) -> "Repartes tú los puntos"
+                clase == "Novice" -> "Elígesela tú: de ella sale a qué clase va"
+                clase != null && d.builds.none { clase in it.camino } -> "No hay una hecha para ti de su clase: elígele una oficial"
+                clase == null -> "Elígele una de su clase"
+                else -> "La app le elige una cuando entre"
+            }
+            QuienSigueBuild(x?.clave ?: "l$l", l, nombre.ifBlank { "Cuenta ${l + 1}" },
+                if (x == null) q.detalle else listOfNotNull(x.claseNombre, x.nivel?.let { "Nv $it" }).joinToString(" · "), iconoDeClase(job), clase,
+                job != null && job in roidle.nucleo.Trascendidas.CLASES, x?.nivel?.toInt() ?: q.nivel, suya?.id, suya?.nombre, suya?.oficial == true, nota, x != null, puede)
+        }
+    }
+
+    /** Las listas de la guía: salen de los datos del juego, que sin conectar todavía no están leídos (tardan): se leen aparte y llegan después. */
+    override fun guia(): GuiaVista? {
+        (calculos["guia"] ?: ultimos["guia"])?.let { return it as GuiaVista }
+        lanzar("guia", "guia", calculadorDeBuilds) { GuiaParaPantalla.guia(Registro.datos) }
+        return null
+    }
+
+    override fun fichaDeBuild(id: String, renacida: Boolean?): FichaDeBuild? = GuiaParaPantalla.ficha(Registro.datos, id, renacida,
+        personajes().filter { it.nombre.isNotBlank() }.map { x -> GuiaParaPantalla.Mochila(x.quien, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }, x.mochila) })
+
     override fun builds(clave: String): List<OpcionBuild> {
-        val x = personaje(clave) ?: return emptyList()
-        val clase = x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }
-        val lista = roidle.nucleo.SeguirBuild.buildsPara(Registro.datos.builds, clase)
-        val nivel = x.nivel?.toInt() ?: 1
+        val l = lugarDe(clave) ?: return emptyList()
+        val q = Credenciales.quienEs(act, Credenciales.cuenta(act, l))
+        val d = Registro.datos
+        val x = yaEntro(l, q) ?: return GuiaParaPantalla.opciones(d, q.clase, q.nivel ?: 1, null, emptyMap(), d.build(Preferencias.build(act, q.nombre)),
+            Preferencias.sinBuildPorTi(act, q.nombre))
         val atr = (x as? PersonajeAcompanante)?.a?.atributos ?: Registro.atributos.takeIf { x.ranura == null }
-        val afin = atr?.let { a -> try { roidle.nucleo.AsesorDeBuild.ordenar(lista, x.claseId, nivel, a, x.skills.associate { it.id to it.nivel }).firstOrNull()?.build?.id } catch (e: Exception) { null } }
-        val actual = x.build
-        return lista.map { b ->
-            // Ya renacido, con el nombre y las fases de la parte trascendida si la build la trae (v1.239).
-            val v = b.paraClase(x.claseId)
-            OpcionBuild(b.id, v.nombre, listOfNotNull(v.fase(nivel)?.let { "hasta Nv ${it.hasta}" }, if (b.id == afin) "la más parecida a sus puntos" else null).joinToString(" · "),
-                b.id == actual?.id, tiersDe(b))
-        } + OpcionBuild(null, "No seguir build", "Repartes tú los puntos", actual == null && x.sinBuildPorTi(act.almacenes))
+        return GuiaParaPantalla.opciones(d, x.claseId, x.nivel?.toInt() ?: 1, atr, x.skills.associate { it.id to it.nivel }, x.build, x.sinBuildPorTi(act.almacenes))
     }
 
     /**
@@ -2883,8 +3035,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val d = Registro.datos
         val fijas = conClase.map { it.build != null && it.buildPorTi(act.almacenes) }
         val miembros = conClase.mapIndexed { i, x ->
-            roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }),
-                x.build, fijas[i])
+            roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, buildsMedidasDe(d, x.claseId), x.build, fijas[i])
         }
         val desde = conClase.mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "juntas|$grupo"
@@ -2962,8 +3113,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         val d = Registro.datos
         val nombres = conBuild.map { "${it.quien} (${it.build!!.paraClase(it.claseId).nombre})" }
         val con = if (nombres.size == 1) nombres[0] else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
-        val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien,
-            roidle.nucleo.SeguirBuild.buildsPara(d.builds, x.claseId?.let { roidle.nucleo.SeguirBuild.CLASES[it] }), x.build)) +
+        val grupo = listOf(roidle.nucleo.BuildsQueVanJuntas.Miembro(x.quien, buildsMedidasDe(d, x.claseId), x.build)) +
             conBuild.map { roidle.nucleo.BuildsQueVanJuntas.Miembro(it.quien, emptyList(), it.build) }
         val desde = (listOf(x) + conBuild).mapNotNull { it.nivel?.toInt() }.minOrNull() ?: 10
         val base = "conSuGrupo|$clave"
@@ -2999,9 +3149,9 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
     }
 
     override fun elegirBuild(clave: String, id: String?): String? {
-        val x = personaje(clave) ?: return "No lo encuentro."
+        val b = Registro.datos.build(id)
+        val x = personaje(clave) ?: return elegirBuildSinConectar(lugarDe(clave) ?: return "No lo encuentro.", b)
         if (x.nombre.isBlank()) return "Espera a que entre: la build se guarda para cada personaje."
-        val b = id?.let { i -> Registro.datos.builds.firstOrNull { it.id == i } }
         when (x) {
             is PersonajeAcompanante -> {
                 Preferencias.guardarBuild(act, x.a.nombre, b?.id)
@@ -3014,7 +3164,23 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
             }
         }
         refrescarYa()
-        return if (b == null) "${x.quien} ya no sigue build: repartes tú." else "${x.quien} sigue «${b.nombre}»."
+        return if (b == null) "${x.quien} ya no sigue build: repartes tú." else "${x.quien} sigue «${b.paraClase(x.claseId).nombre}»."
+    }
+
+    /** Lo mismo para la cuenta del lugar [lugar] sin conectar (v1.385): queda guardada para su personaje y la sigue cuando entre. */
+    private fun elegirBuildSinConectar(lugar: Int, b: roidle.nucleo.Build?): String {
+        if (personajes().any { it.lugar == lugar }) return "Espera a que entre: la build se guarda para cada personaje."
+        val q = Credenciales.quienEs(act, Credenciales.cuenta(act, lugar))
+        if (q.porUsuario) return "Conéctala una vez: todavía no sé cuál es su personaje."
+        Preferencias.guardarBuild(act, q.nombre, b?.id)
+        refrescarYa()
+        return if (b == null) "${q.nombre} no va a seguir build: repartes tú." else "${q.nombre} va a seguir «${b.paraClase(q.clase).nombre}» cuando se conecte."
+    }
+
+    /** Las builds entre las que se le elige a uno de [clase] la que va con su grupo: las hechas para él (medidas); si no hay ninguna de su clase, las oficiales. */
+    private fun buildsMedidasDe(d: roidle.nucleo.DatosDelJuego, clase: Int?): List<roidle.nucleo.Build> {
+        val n = clase?.let { roidle.nucleo.SeguirBuild.CLASES[it] } ?: return d.builds
+        return d.builds.filter { n in it.camino }.ifEmpty { d.oficiales.filter { n in it.camino } }
     }
 
     override fun conectar(usuario: String, contrasena: String, personaje: String): String? {
@@ -3296,6 +3462,7 @@ class ControladorUi(private val act: MainActivity) : ControlUi {
         }
 
         /** «1.204.330». */
+        // Lo usan también las pantallas que no pasan por el controlador ([GuiaParaPantalla]).
         fun miles(v: Long): String = String.format(Locale.US, "%,d", v).replace(',', '.')
 
         /** «A», «A y B», «A, B y C». */

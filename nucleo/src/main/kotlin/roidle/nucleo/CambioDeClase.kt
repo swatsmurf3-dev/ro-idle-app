@@ -191,7 +191,7 @@ object PlanDeClase {
         if (nivelClase <= 0) return PasoDeClase.Esperar("Todavía no sé su nivel de clase.")
         if (build == null) {
             val nivel = clases.values.filter { c -> c.troca != null && c.de.any { igual(it, clase) } && !c.id.endsWith("_High") }.mapNotNull { it.troca?.nivelClase }.minOrNull()
-            return if (nivel != null && nivelClase >= nivel) PasoDeClase.FaltaBuild("Ya puede cambiar de clase: elige su build en BOT (de ella sale a qué clase va).")
+            return if (nivel != null && nivelClase >= nivel) PasoDeClase.FaltaBuild("Ya puede cambiar de clase: elige su build en Ajustes › Guía de builds (de ella sale a qué clase va).")
                 else PasoDeClase.Nada("Sin build.")
         }
         val sig = siguiente(build, clase)
@@ -201,7 +201,7 @@ object PlanDeClase {
         // v1.185: el renacimiento (Aprendiz T) y las trascendidas se hacen solas, como los demás cambios (Angel: «automático está bien»).
         if (nivelClase < troca.nivelClase) return PasoDeClase.Nada("Le faltan ${troca.nivelClase - nivelClase} niveles de clase para ${datos.nombreEs}.")
         if (troca.nivelBase != null && nivelBase in 1 until troca.nivelBase) return PasoDeClase.Nada("${datos.nombreEs} pide nivel base ${troca.nivelBase}.")
-        if (!buildTuya) return PasoDeClase.FaltaBuild("Ya puede ser ${datos.nombreEs}: confirma su build en BOT (el cambio de clase es definitivo y solo sigue la que elijas tú).")
+        if (!buildTuya) return PasoDeClase.FaltaBuild("Ya puede ser ${datos.nombreEs}: confirma su build en Ajustes › Guía de builds (el cambio de clase es definitivo y solo sigue la que elijas tú).")
         marco ?: return PasoDeClase.Esperar("Esperando el Marco de Classe del servidor.")
         val t = marco.troca
         val oferta = t?.ofertas?.firstOrNull { igual(it.clase, datos.id) }

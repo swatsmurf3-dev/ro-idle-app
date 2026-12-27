@@ -1,5 +1,9 @@
 # Pistolero — catálogo ampliado
 
+> Al día (v1.385): esta guía es la primera versión del catálogo y su tabla ya no es la de la app. Los atributos, las habilidades y el equipo de hoy se ven en Ajustes › Guía de builds
+> y están en `juego.json`. Desde la v1.385 las dos builds de rifle no llevan Desperado, Acción en Cadena, Secuencia Frenética ni Metralleta en Frenesí (no salen con rifle): 47 puntos de habilidad.
+> La recomendada es `justiceiro-rifle-crit`, «Rifle AGI/DES» (AGI 95, VIT 23 y DES 99 al nivel 99; el crítico se probó y pierde).
+
 Ocho guías de desarrollo para RO Classic Idle: revólver híbrido, autoataque AGI/DEX, Desperado, rifle Tracking, rifle crítico, Gatling, escopeta y lanzagranadas. Se conservan los identificadores existentes. Los objetivos por fase se calculan dentro del presupuesto del catálogo local, y los niveles de habilidades no superan 69 puntos de job (sin contar Aprendiz).
 
 ## Fuentes y límites

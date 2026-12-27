@@ -167,7 +167,9 @@ object BuildsQueVanJuntas {
             nv[h.id] = hasta; gastados += cuesta
         }
         val base = PlanificadorDeRuta.atributosEn(Atributos(1, 1, 1, 1, 1, 1), 1, nivel, b, d)
-        val bono = ClasesDelMotor.bono(clase, job)
+        // Con lo que dan sus pasivas (v1.385: Ojo de Búho, +10 DES del Cazador), que el servidor ya trae en los de quien está conectado.
+        val bono = ClasesDelMotor.bono(clase, job).let { b -> Maestrias.atributosDeCero(nv).let { p ->
+            Atributos(b.str + p.str, b.agi + p.agi, b.vit + p.vit, b.int + p.int, b.dex + p.dex, b.luk + p.luk) } }
         val atr = Atributos(base.str + bono.str, base.agi + bono.agi, base.vit + bono.vit, base.int + bono.int, base.dex + bono.dex, base.luk + bono.luk)
         // El equipo de la fase: de cada pieza, la primera que su clase y su nivel pueden usar.
         val fase = b.equipoEn(nivel)
@@ -180,7 +182,10 @@ object BuildsQueVanJuntas {
                 (e.clases.isEmpty() && e.nivelMinimo <= nivel) || DirectorDeEquipo.claseValida(e, clase, nivel)
             } ?: return@forEach
             val e = o.equipo!!
-            val mascara = if (p.ranura == RanuraDeBuild.ACCESORIO) { accesorios++; if (accesorios == 1) 8 else 128 } else (e.donde.takeIf { it != 0 } ?: p.ranura.mascara)
+            val mascara = if (p.ranura == RanuraDeBuild.ACCESORIO) { accesorios++; if (accesorios == 1) 8 else 128 } else
+                (e.donde.takeIf { it != 0 && p.ranura != RanuraDeBuild.SEGUNDA_ARMA } ?: p.ranura.mascara)
+            // La segunda daga (v1.385), si ya la puede llevar con la de la derecha.
+            if (p.ranura == RanuraDeBuild.SEGUNDA_ARMA && !DosArmas.enLugarDelEscudo(fase, clase, eq, d)) return@forEach
             if (p.ranura == RanuraDeBuild.ACCESORIO && accesorios > 2) return@forEach
             if (eq.any { it.puesto.toInt() and mascara != 0 }) return@forEach
             val cartas = fase.cartas.filter { it.ranura == p.ranura }.map { it.item }.take(max(0, e.huecos))

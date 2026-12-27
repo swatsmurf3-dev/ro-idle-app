@@ -74,6 +74,9 @@ data class Efectos(
         return (r * t * e * c * modo * suyo * (1 + atkPct / 100.0)).coerceAtLeast(0.0)
     }
 
+    /** Sin lo que sube el golpe según a quién o desde dónde pega (una raza, un tamaño, un elemento…): lo de la mano izquierda (v1.385; [SegundaArma]). */
+    fun sinContraQuien(): Efectos = copy(raza = emptyMap(), tam = CEROS3, elem = CEROS10, cls = emptyMap(), mob = emptyMap(), grupo = emptyMap(), distPct = 0, meleePct = 0)
+
     /** La DEF mágica de [m] que le queda después de lo que ignora (0 a 99). */
     fun mdefDe(m: MonstruoInfo): Double {
         val d = m.mdef.coerceIn(0, 99).toDouble()

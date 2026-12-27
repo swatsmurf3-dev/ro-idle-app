@@ -67,6 +67,8 @@ class BuildsCalculadasTest {
         val ids = datos.builds.map { it.id }
         assertEquals(ids.size, ids.toSet().size, "ids repetidos")
         val rifle = datos.builds.first { it.id == "justiceiro-rifle" }
-        assertTrue(!rifle.calculada && "recomendado" in rifle.nombre)
+        assertTrue(!rifle.calculada && "INT/DES" in rifle.nombre, rifle.nombre)
+        // v1.385: la recomendada es la de AGI/DES, que es de las calculadas.
+        assertEquals(listOf("justiceiro-rifle-crit"), datos.builds.filter { "Rifle" in it.nombre && "recomendado" in it.nombre }.map { it.id })
     }
 }

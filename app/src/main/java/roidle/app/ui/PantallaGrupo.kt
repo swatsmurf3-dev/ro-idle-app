@@ -68,7 +68,9 @@ fun seccionesDe(v: VistaApp): List<SeccionDeCuentas> =
  */
 @Immutable data class UnidadDeCaza(val grupo: Int, val titulo: String, val personajes: List<VistaPersonaje>, val ahora: AhoraVista?, val mapa: String?,
                                    /** De un grupo, por qué todavía no está armado o quién falta ([GrupoVista.estado]). */
-                                   val estado: String? = null) {
+                                   val estado: String? = null,
+                                   /** De un grupo repartido en dos teléfonos (v1.385): con quién va y cómo ([GrupoVista.dosTelefonos]). */
+                                   val dosTelefonos: DosTelefonosVista? = null) {
     val sola get() = grupo <= 0
 }
 
@@ -82,7 +84,7 @@ fun unidadesDe(v: VistaApp): List<UnidadDeCaza> {
     return seccionesDe(v).flatMap { s ->
         val g = v.grupos?.grupos?.firstOrNull { it.numero == s.grupo }
         if (s.grupo > 0) listOf(UnidadDeCaza(s.grupo, s.titulo, s.personajes, ahora(s.personajes),
-            g?.mapa ?: s.personajes.firstNotNullOfOrNull { it.resumen.mapa }, g?.estado?.takeIf { it.isNotBlank() }))
+            g?.mapa ?: s.personajes.firstNotNullOfOrNull { it.resumen.mapa }, g?.estado?.takeIf { it.isNotBlank() }, g?.dosTelefonos))
         else s.personajes.map { p -> UnidadDeCaza(TusGruposVista.SOLA, "Sola", listOf(p), ahora(listOf(p)), p.resumen.mapa) }
     }
 }
@@ -339,7 +341,7 @@ private fun entregarListas(v: VistaApp, control: ControlUi): String? {
 fun resolverAviso(p: VistaPersonaje, aviso: AvisoPj, control: ControlUi, nav: EstadoNav) {
     when (aviso.accion) {
         null -> nav.verPersonaje(p.clave)
-        AccionAviso.ELEGIR_BUILD -> { nav.verPersonaje(p.clave, Seccion.BUILD); nav.elegirBuild = true }
+        AccionAviso.ELEGIR_BUILD -> { nav.verPersonaje(p.clave, Seccion.BUILD); nav.elegirBuildDe = p.lugar }
         AccionAviso.VER_REGISTRO -> nav.verRegistro(p.nombre)
         else -> nav.aviso.mostrar(control.resolverAviso(p.clave, aviso.accion))
     }
@@ -695,10 +697,15 @@ private fun LoQueHace(u: UnidadDeCaza, v: VistaApp, varias: Boolean) {
             Icono("circle-alert", c.ambar, 13f, Modifier.padding(top = 2.dp))
             Texto(u.estado, letra(12.5f, 500, c.ambar, alto = 1.35f), Modifier.weight(1f), lineas = 2)
         }
+        // Con quién va en el otro teléfono y cómo (v1.385): lo que hay que arreglar, primero.
+        u.dosTelefonos?.takeIf { conectadas.isNotEmpty() && !v.pausados }?.let { d ->
+            (d.notas.firstOrNull { it.problema } ?: d.notas.firstOrNull())?.let { NotaDeDosTelefonos(it, d.juntos, lineas = 4) }
+        }
         // Lo que suma (de una cuenta sola entre varias, su fila ya lo dice).
         if (conectadas.isNotEmpty() && (!varias || !u.sola)) {
             if (a != null || (cazan && u.mapa != null)) Separador()
-            TotalesDe(u.personajes, v.pausados, if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h", Modifier.padding(top = 1.dp))
+            TotalesDe(u.personajes, v.pausados, if (u.dosTelefonos != null) "EXP aquí/h" else if (u.personajes.size > 1) "EXP del grupo/h" else "EXP/h",
+                Modifier.padding(top = 1.dp))
         }
     }
 }

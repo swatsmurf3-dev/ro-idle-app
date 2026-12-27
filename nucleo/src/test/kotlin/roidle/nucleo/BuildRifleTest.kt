@@ -13,7 +13,7 @@ class BuildRifleTest {
     private val rifle = datos.builds.first { it.id == "justiceiro-rifle" }
 
     @Test fun dexPrimeroIntALaMitadYAgiBajaHastaEl70() {
-        assertTrue("Rifle" in rifle.nombre && "recomendado" in rifle.nombre)
+        assertTrue("Rifle" in rifle.nombre && "INT/DES" in rifle.nombre, rifle.nombre)
         for (nivel in listOf(25, 39, 55, 70, 85, 99)) {
             val o = assertNotNull(rifle.fase(nivel)).objetivo
             assertTrue(o.dex >= maxOf(o.int, o.agi, o.vit, o.str, o.luk), "nivel $nivel: la DEX manda")
@@ -27,8 +27,8 @@ class BuildRifleTest {
         assertTrue(LecturaCombate.armasPreferidas(rifle, false).contains("Rifle"))
     }
 
-    @Test fun aprendeRastrearElObjetivoAntesDeLasPasivasYNadaDeRevolverHastaElFinal() {
-        val niveles = mutableMapOf(1 to 9, 500 to 0, 504 to 0, 506 to 0, 509 to 0, 510 to 0, 511 to 0, 512 to 0, 514 to 0, 515 to 0, 516 to 0, 517 to 0)
+    @Test fun aprendeRastrearElObjetivoAntesDeLasPasivasYNadaDeRevolver() {
+        val niveles = (500..521).associateWith { 0 }.toMutableMap().apply { put(1, 9) }
         val orden = ArrayList<Int>()
         repeat(80) {
             val h = SeguirBuild.siguienteHabilidad(rifle, niveles) ?: return@repeat
@@ -37,10 +37,10 @@ class BuildRifleTest {
         }
         // Ataque Concentrado 5, luego Rastrear el Objetivo a 10 antes de terminar las pasivas.
         assertEquals(List(5) { 509 } + List(10) { 512 }, orden.take(15))
-        // Las habilidades de revólver solo después de todo lo que sirve con rifle (41 puntos).
-        val primeraDeRevolver = orden.indexOfFirst { it in setOf(511, 515, 516, 517, 504) }
-        assertEquals(41, primeraDeRevolver)
-        assertEquals(67, orden.size) // cabe en los 69 puntos de la clase 70
+        // v1.385: nada de revólver ni de ametralladora (antes, 26 puntos al final para llegar a Última Línea). Desarme abre Pánico de Pistolero.
+        assertTrue(orden.none { it in setOf(511, 515, 516, 517, 504) }, orden.toString())
+        assertEquals(List(5) { 513 } + 505, orden.takeLast(6))
+        assertEquals(47, orden.size) // de los 69 puntos de la clase 70
     }
 
     @Test fun stravlineNoSubeMasAgiConLaBuildDeRifle() {

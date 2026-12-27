@@ -16280,3 +16280,132 @@ Cartas».
 - `CartasDeSuBuildV384Test` (caza, 10): el grupo espera la cuenta y va primero por las de sus builds; con todas, por las del Álbum; con otra build, las de la nueva; apagado para uno y para todos; la
   munición no la repite; el arma que se queda y la que elige el motor; por su cuenta y llevando otro grupo; la ficha y el informe.
 - `CartasDeArmaV342Test` y `CazaPorSuCuentaV294Test` (núcleo), con el orden nuevo.
+
+## Un grupo en dos teléfonos (v1.385, 27-dic-2026)
+
+Angel (26-dic): «puedes implementar una opción en la aplicación para poder conectar un grupo en 2 teléfonos diferente, añadiendo el nombre del grupo y su contraseña etc, para poder usar 2 cuentas en uno
+y otras 2 en otro en un solo grupo, y mi cel no sufra tanto»; «¿no se puede agregar algo en la app como poner un código en las dos app para que se sincronicen entre ellas?»; «a sincronizar me refiero a
+que el piloto se sincronicen». Los dos teléfonos están en el mismo wifi.
+
+### Cómo se usa
+
+1. **En el teléfono que lleva el grupo**: Cuentas y grupos › «Editar» el grupo › «Parte del grupo en otro teléfono». Sale su código, el nombre y la contraseña del grupo en uno solo: «Los Pibes#482913».
+2. **En el otro**: Cuentas y grupos › «Unirme con un código», se pega o se escribe, y se marcan las cuentas que juegan en ese teléfono.
+3. Se conectan los dos. La tarjeta del grupo dice «Sincronizados» y quiénes van en el otro teléfono.
+
+El juego deja una sola conexión por cuenta: cada una va en un solo teléfono. Para pasarlas al otro, «Guardar tus cuentas» en uno y «Pegar» en la pantalla de conectar del otro.
+
+### Cómo funciona
+
+- **El grupo es uno solo en el juego.** Las cuentas del teléfono que se une lo buscan por su nombre en el Buscador de Grupos y entran con la contraseña. Si el líder las había sacado antes, el juego solo
+  las deja volver invitadas: el que lo lleva las invita.
+- **Un solo piloto para las cuatro.** Por el wifi, cada teléfono le cuenta al otro cómo están sus cuentas (sus números, su equipo, lo que llevan) y qué busca cada una: sus misiones, su Pase de Batalla,
+  sus cartas y sus piezas. El que lleva el grupo decide con todas, como si estuvieran en uno, y el otro hace lo que él decidió: el mismo mapa, los mismos papeles y buffs, un solo tanque, quién caza su
+  zona y de quién es la misión que se caza. Cada cuenta sigue conectando, comprando, aceptando, entregando y yendo a la forja desde su teléfono.
+- **Si no se encuentran** (uno fuera de casa, un wifi que separa a los teléfonos) el grupo sigue, por turnos, y la tarjeta dice «Por turnos». El mapa de siempre lo calcula uno solo, el que lleva el grupo;
+  para las misiones, el pase, el equipo y las cartas de las otras le pasa la corona al otro teléfono, que lleva a todos a lo suyo y se la devuelve. Si el wifi se corta un rato, sigue con lo último que supo
+  2 minutos y medio antes de pasar a turnos, y al volver se sincroniza solo.
+- **Si el que lleva el grupo se desconecta**, las del otro siguen donde están; si no vuelve, su teléfono elige el mapa y pide la corona cuando el juego lo deja (15 minutos).
+
+### Lo que viaja por el wifi
+
+Los dos teléfonos se hablan directo, sin ningún servidor en medio. Antes de decirse nada, cada uno prueba que tiene el código sin mandarlo, y todo lo demás va cifrado con claves de esa conexión. Nunca
+viajan usuarios ni contraseñas de las cuentas. La contraseña del grupo no sale en el Registro ni en los informes. Con una de 6 números, alguien del mismo wifi que grabara un aviso podría llegar a
+adivinarla probando: con ella entraría al grupo del juego y vería lo que caza, nada más. Se puede poner una de hasta 16 letras y números.
+
+### Límites
+
+- Dos teléfonos y un grupo así a la vez en cada uno, siempre el de la primera cuenta. Los demás grupos van enteros en un teléfono.
+- La Torre sin Fin no se hace con el grupo repartido, ni las salidas arriesgadas a mini jefes.
+- «Cómo caza el grupo», «EXP en partes iguales» y «Bolsa común» son las del teléfono que lo lleva. Lo que se enciende y se apaga en cada teléfono vale para sus cuentas.
+- El que más ahorra es el que se une: el que lleva el grupo hace las cuentas de todos, pero ya no tiene abiertas las conexiones del otro.
+
+### Pruebas
+
+- `EntreTelefonosV385Test` (27), `DosTelefonosV385Test` (17: dos teléfonos contra un juego de mentira que hace de Buscador de Grupos), `EnlaceDeTelefonosV385Test` (15: se encuentran, quien no tiene el
+  código no entra, lo repetido o cambiado en el camino no se abre) y `CuentaCompartidaV385Test` (9), en el núcleo.
+- `DosTelefonosEnLaCazaV385Test` (18) y `SincroniaEnLaCazaV385Test` (15: dos cazas enlazadas de verdad por la red del equipo), en la caza.
+- `DosTelefonosEnPantallaV385Test` (7), en la app: el código, unirse, qué dice la tarjeta y que la contraseña no sale en el Registro.
+- No se probó con dos teléfonos de verdad ni con cuentas del juego: eso se ve al usarlo.
+
+## La Guía de builds: la de cada personaje, las hechas para ti y las oficiales (v1.385, 27-dic-2026)
+
+Angel (26-dic): «en la parte de ajustes en la sección de guías de builds, también pueda seleccionar la de cada personaje ahí y actualices las builds oficiales ya que hay unas trascendidas también
+oficiales etc, no ocupas medirlas, son las oficiales y en el apartado de guía de builds de la app este mejor organizado para saber cuáles son las que tú me hiciste y cuáles las oficiales»; «si después de
+la transición hay una más para el caballero que es paladín».
+
+### La pantalla
+
+Ajustes › Guía de builds (también desde la pantalla de conectar, sin conectar a nadie) tiene ahora su propia pantalla (`GuiaDeBuilds.kt`; lo que dice, en `GuiaParaPantalla.kt`):
+
+- **«La build de cada personaje»**, arriba: todas tus cuentas, conectadas o no, con la que sigue cada una y si es «Oficial» o «Hecha para ti». «Cambiar» o «Elegir» la cambia ahí mismo. A una sin
+  conectar le queda guardada y la sigue cuando entre; una que nunca entró se conecta una vez primero, porque la build es del personaje.
+- **«Hechas para ti» y «Oficiales del juego»**, por separado y con otro color. Las hechas para él van de SSS a F, por cómo van solas, en pareja o en grupo, y con sus mejores combinaciones. Las oficiales van
+  por clase con su trascendida («Cruzado y Paladín»), sin tier: no se miden.
+- **Cada build se abre entera**: qué es, sus puntos (atributos por nivel y habilidades en el orden en que las aprende, con su porqué) y su equipo por etapas, con quién tiene cada pieza o dónde se
+  consigue. Si cambia al renacer, «Antes de renacer» y «Trascendida». «Usar con…» se la pone a quien pueda seguirla.
+- **«Elegir build»**, desde la ficha del personaje o desde la guía, trae las dos clases por separado y «Ver» abre cada una en la guía.
+
+Los avisos que decían «elígela en BOT» dicen ahora «en Ajustes › Guía de builds».
+
+### Las oficiales, al día y enteras
+
+- **Las 33 de la wiki del juego**, como las publica: atributos, habilidades con su motivo, equipo y cartas por etapa, traducidas. Antes la app solo tomaba de ellas las piezas que les faltaban a las
+  suyas, y no se podían seguir. Ahora se siguen igual que las otras: puntos, habilidades, compras, cartas, forja y grupo.
+- **Las trascendidas**: la wiki escribió dos, «Francotirador de Arco» y «Asesino Cruzado de Dos Dagas». Empiezan al renacer; hasta entonces se sigue la oficial de su clase de antes. Para las demás (Paladín,
+  Lord Caballero, Sumo Sacerdote…) la propia wiki dice que usan las de su clase con más puntos, y así las sigue la app al renacer. Aparte, 12 de las hechas para él tienen su parte trascendida, también la del
+  Paladín.
+- **La app no elige una oficial sola**: si no le eliges ninguna, le pone una de las medidas. Al Maestro de Taekwon y al Vinculador de Almas, que no tienen una hecha para él, les dice cuáles oficiales hay.
+- La wiki reparte los puntos como si se cambiara de clase en el nivel de clase 50; la app cambia en el 40. Lo que no cabe queda para el final, por si sobran puntos (al renacer sobran).
+
+### La segunda daga
+
+«Asesino Cruzado de Dos Dagas» lleva una daga en cada mano, y la app solo sabía de una. Ahora la segunda es una pieza más (`DosArmas`, «Arma de la mano izquierda», en el lugar del escudo): se busca, se
+compra, se le ponen sus cartas, va a la forja y se pone en su mano, y el cálculo cuenta el golpe de las dos como el motor del juego. No es la katar, que es una sola arma y ocupa las dos manos: esa build
+ya funcionaba y sigue igual. La guía lo dice en la ficha.
+
+### Pruebas
+
+- `BuildsOficialesV385Test` (9) y `DosArmasV385Test` (11), en el núcleo; `OficialesEnLaCazaV385Test` (3) y `SegundaDagaV385Test` (2), en la caza.
+- `GuiaDeBuildsV385Test` (10), en la app: cada build una vez y en su lado, las 87 fichas antes y después de renacer sin un código en lugar de un nombre, qué puede elegir cada clase, y la pantalla de verdad
+  sin conectar y conectada. `AppRealTest.losTiersDeLasBuilds`, con la pantalla nueva.
+
+## El Pistolero de rifle, sin Desperado (v1.385, 27-dic-2026)
+
+Angel (26-dic): «quiero que revises también una build que me hiciste, la de pistolero francotirador, quiero que revises si es correcta actualmente y creo esa no debería usar desesperado». Tenía razón.
+
+### Qué estaba mal en las dos builds de rifle
+
+- **Desperado solo sale con revólver.** Las dos lo llevaban en la lista, con otras que tampoco sirven con rifle (Acción en Cadena, Secuencia Frenética, Metralleta en Frenesí): 26 y 28 puntos sin uso. Ahora
+  tienen las 9 que usa el rifle (47 puntos), y los 22 que sobran al nivel de clase 70 se guardan. La app tampoco gasta más los puntos que sobran en habilidades de otra arma.
+- **La recomendada es «Rifle AGI/DES»**, medida otra vez con el motor. Si nadie le pega, rinde como la de INT/DES. Con los monstruos pegándole, al 99 mata un 19 % más y bebe muchas menos pociones (3 por minuto
+  contra 36); del 60 al 85 matan casi lo mismo y bebe la mitad. Quien ya sigue la de INT/DES la conserva: se cambia en la guía.
+- De las ocho de Pistolero, es la que antes llega sola al 99 (3.695 h; la siguiente, la de ametralladora, 5.503). Sigue en F, porque el Pistolero sube lento solo; en pareja es A.
+- Los puntos ya gastados no vuelven solos. El NPC Hipnotizador reinicia las habilidades gratis hasta el 10-ene-2027 a los personajes que ya existían el 11-dic; la app no reinicia nunca por su cuenta.
+
+### Lo que dijo el asistente del juego
+
+Angel pasó su respuesta: rifle con Seguimiento, DES primero y después AGI y VIT, Acción Simple 5 antes de Seguimiento 10, y el Ciclón y el «Rifle de Alcance» de la tienda. Medido con el motor:
+
+- Coincide en lo importante: Desperado es del revólver, la wiki no tiene build de rifle, y DES, AGI y VIT son las de «Rifle AGI/DES».
+- El orden de esas dos habilidades da igual (17.838 contra 17.900 de EXP por hora al 15, y lo mismo desde el 25). Se queda el de la app.
+- Desde el 70 la Carabina de selva de la tienda rinde más que el «Rifle de Alcance» en los siete niveles que se midieron, del 70 al 97. Se queda la Carabina.
+- La DES no acorta el lanzamiento de Seguimiento: son 1,8 s fijos. Importa porque es el daño y la precisión del rifle.
+
+### Lo que la app calculaba mal
+
+Al comparar la cuenta de la app con el motor del juego, la del rifle daba el triple de tiros. Corregido para todas las clases:
+
+- **Seguimiento tarda siempre lo mismo**: la app se lo acortaba con la DES (0,6 s en vez de 1,8). Lo que cada habilidad deja acortar sale ahora de los datos del juego.
+- **Tres golpes que no para la defensa**: Disparo Lacerante, Pilar de Fuego y Espiral Perforante.
+- **Las pasivas al armar una build desde cero** (los tiers y las combinaciones): la precisión del Pistolero y del Cazador, la esquiva del Asesino, el Pícaro y el Monje, la DES del Cazador y la INT del
+  Sabio. En los personajes conectados no cambia: el servidor ya las manda sumadas. Con esto se cierra la sospecha del «Ojo de Buitre en el HIT estimado» de `REVISION_DE_ERRORES.md`.
+- **Acción en Cadena sale también con ametralladora**, y su golpe doble pega un 10 % más.
+
+Con eso, el rifle de la app da lo mismo que el motor y **los tiers se midieron otra vez**. Los que más cambian: el rifle AGI/DES, 3.695 h sola hasta el 99 (decía 4.596); el Superprincipiante AGI/FUE, SSS en
+pareja; el Asesino de katar, SS en pareja; el Pícaro de farmeo, S sola. «Monje — Combo» sigue siendo la mejor sola.
+
+### Pruebas
+
+`RifleV385Test` (núcleo, 9): las dos builds sin nada de otra arma, los puntos que sobran, el lanzamiento fijo y la defensa que no resta, contra los números del motor. `BuildRifleTest`, `BuildPropiaTest`,
+`BuildsCalculadasTest` y los tiers, con los datos nuevos.

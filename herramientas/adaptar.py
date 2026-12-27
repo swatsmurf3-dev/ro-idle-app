@@ -16,7 +16,8 @@ app se adaptó por última vez (herramientas/adaptacion/estado.json) y con lo qu
   · de las acciones, los tipos de mensaje y los paquetes nuevos o que ya no están, cuáles usa la app.
 
   --bajar            baja la copia de la rama cliente-del-juego a CARPETA (la vacía antes).
-  --aplicar          pasa los datos de la copia a la app con las herramientas de siempre (wiki-oficial.py, datos-del-motor.py,
+  --aplicar          pasa los datos de la copia a la app con las herramientas de siempre (wiki-oficial.py, equipo-de-builds.py —las builds
+                     oficiales, v1.385: si traen textos nuevos, dice cuáles pasar a mano a oficiales-es.json—, datos-del-motor.py,
                      pesos-del-motor.py; y casos-del-catalogo.py si cambió la traducción), resume lo que cambió en juego.json y, si
                      los datos nuevos cambian cómo caza alguna build, calcula otra vez los tiers de las builds (v1.298, unos minutos).
   --pruebas          corre las pruebas del núcleo y las de la caza (gradle -p nucleo test y gradle -p caza test; v1.310) y resume las
@@ -409,6 +410,8 @@ def aplicar(copia):
     cat_antes = json.loads(CATALOGO.read_text(encoding="utf-8")) if CATALOGO.exists() else {}
     salidas = [
         ("wiki-oficial.py", correr(["herramientas/wiki-oficial.py", str(copia / "wiki")], "wiki-oficial.py")),
+        # Después de los objetos nuevos (v1.385): las builds oficiales enteras y el bono de cada objeto, como los da la wiki.
+        ("equipo-de-builds.py", correr(["herramientas/equipo-de-builds.py", str(copia / "wiki")], "equipo-de-builds.py")),
         ("datos-del-motor.py", correr(["herramientas/datos-del-motor.py", str(motor), "", str(tablas or "")], "datos-del-motor.py")),
         ("pesos-del-motor.py", correr(["herramientas/pesos-del-motor.py", str(motor)], "pesos-del-motor.py")),
     ]

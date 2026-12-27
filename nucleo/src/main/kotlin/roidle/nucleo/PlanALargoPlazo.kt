@@ -295,7 +295,8 @@ object PlanALargoPlazo {
                 if (precio <= 0) continue
                 val o = datos.objeto(l.objeto) ?: continue
                 val e = o.equipo ?: continue
-                val pedida = if (l.ponerEn != 0 && l.ponerEn and e.donde == l.ponerEn) l.ponerEn else e.donde
+                // La daga de la mano izquierda (v1.385; [DosArmas]) va en el lugar del escudo: no cambia la de la derecha.
+                val pedida = if (l.ponerEn != 0 && (l.ponerEn and e.donde == l.ponerEn || l.ranura == RanuraDeBuild.SEGUNDA_ARMA)) l.ponerEn else e.donde
                 // Un accesorio que va en cualquier mano: en la que está libre (si no, en la primera).
                 val donde = if (pedida != 136) pedida else listOf(8, 128).firstOrNull { m -> eq.none { it.equipado && it.puesto.toInt() and m != 0 } } ?: 8
                 val obj = if (donde == e.donde) o else o.copy(equipo = e.copy(donde = donde))

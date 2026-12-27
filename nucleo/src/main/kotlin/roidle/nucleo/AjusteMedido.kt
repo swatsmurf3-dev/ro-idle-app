@@ -112,6 +112,9 @@ class MedidorDeCombate {
     private var firma: String? = null
     private var inicio: Map<Int, AjusteMedido.Suma> = emptyMap()
 
+    /** Lo que midió el otro teléfono de una cuenta suya (v1.385, [CuentaCompartida.Numeros.medidos]). */
+    fun contado(medidos: Map<Int, Double>) { factores = medidos.mapValues { it.value.coerceIn(AjusteMedido.MINIMO, AjusteMedido.MAXIMO) } }
+
     /** true si aprendió algo nuevo. */
     fun actualizar(yo: Luchador, habilidades: List<HabilidadOfensiva>, observado: JSONObject?, mapa: String, datos: DatosDelJuego,
                    evitar: Set<Int>, nombre: (Int) -> String): Boolean {

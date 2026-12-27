@@ -55,7 +55,7 @@ object Preferencias {
      * - Si no hay nada guardado (o la guardada es de otro camino: subió a una clase que no es la de esa build), la de su
      *   clase que más se parece a sus atributos, y se guarda para que siga la misma.
      * - Un Novicio no se elige solo: todas las builds empiezan en Novice y el camino depende de la clase que tome (solo
-     *   sigue la que tú le hayas elegido en BOT).
+     *   sigue la que tú le hayas elegido).
      * Null = no sigue build.
      */
     fun resolverBuild(c: Almacenes, personaje: String, clase: String?, nivel: Int, atr: roidle.nucleo.Atributos?): Pair<roidle.nucleo.Build?, String?> {
@@ -64,24 +64,30 @@ object Preferencias {
         if (g == SIN_BUILD) return null to null
         val x = c.guardado(ARCHIVO)
         val claveAuto = "build_auto:" + personaje.trim().lowercase()
-        val guardada = g?.let { id -> d.builds.firstOrNull { it.id == id } }
+        // De las de la app o de las oficiales del juego (v1.385); sola, la app solo elige de las suyas, que están medidas.
+        val guardada = d.build(g)
         // La que seguía y se quitó (v1.263): ya pasó a la que la reemplaza ([buildGuardada]); se anota una vez.
         val claveQuitada = "build_quitada:" + personaje.trim().lowercase()
         val quitada = x.getString(claveQuitada, null)?.also { x.edit().remove(claveQuitada).apply() }
         if (clase == "Novice") {
             val tuya = guardada?.takeUnless { x.getBoolean(claveAuto, false) }
-            return tuya to (if (tuya == null) "Build: $personaje es Novicio; no le elijo build sola (depende de la clase que tome). Elígela en BOT si quieres." else null)
+            return tuya to (if (tuya == null) "Build: $personaje es Principiante; no le elijo build sola (depende de la clase que tome). Elígesela en Ajustes › Guía de builds." else null)
         }
         if (guardada != null && (clase == null || clase in guardada.camino)) return guardada to quitada?.let { vieja ->
             "Build: «${roidle.nucleo.SeguirBuild.QUITADAS[vieja]?.nombre ?: vieja}» ya no está en la app; $personaje sigue «${guardada.nombre}», " +
                 "la que la reemplaza. Lo que ya aprendió no se reinicia."
         }
-        val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr)
-            ?: return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no conozco una build de su clase; no sigue ninguna." })
+        val b = roidle.nucleo.SeguirBuild.mejorPara(d.builds, clase, nivel, atr) ?: run {
+            // El Maestro de Taekwon y el Vinculador de Almas no tienen una de la app: las oficiales no se eligen solas, pero se dice que están (v1.385).
+            val oficiales = d.oficiales.filter { clase != null && clase in it.camino }
+            val hay = if (oficiales.isEmpty()) "" else "En la Guía de builds (Ajustes) puedes elegirle una oficial del juego: ${oficiales.joinToString(" o ") { "«${it.nombre}»" }}."
+            return null to (guardada?.let { "Build: «${it.nombre}» no es del camino de $personaje ($clase) y no hice una de su clase; no sigue ninguna. $hay".trim() }
+                ?: hay.takeIf { it.isNotEmpty() }?.let { "Build: no hice una de la clase de $personaje ($clase). $it" })
+        }
         guardarBuild(c, personaje, b.id)
         x.edit().putBoolean(claveAuto, true).apply()
-        return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres)."
-            else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en BOT si quieres).")
+        return b to (if (guardada != null) "Build: $personaje ahora es $clase y «${guardada.nombre}» no es de su camino; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en Ajustes › Guía de builds si quieres)."
+            else "Build: $personaje no tenía build; elegí «${b.nombre}», la de su clase más parecida a sus atributos (cámbiala en Ajustes › Guía de builds si quieres).")
     }
 
     fun calibracion(c: Almacenes): Double = c.guardado(ARCHIVO).getFloat("calibracion", 1f).toDouble()
@@ -184,6 +190,32 @@ object Preferencias {
         p(c).edit().apply { if (si) putBoolean("recogida_apagada:" + personaje.lowercase(), true) else remove("recogida_apagada:" + personaje.lowercase()) }.apply()
     }
     /**
+     * La app le encendió «Copiar la caza del líder» a [personaje] mientras el otro teléfono lleva el grupo (v1.385): cuando lo lleva este, se la apaga; si
+     * la encendiste tú, no se toca.
+     */
+    fun copiaPuestaPorLaApp(c: Almacenes, personaje: String): Boolean = personaje.isNotBlank() && p(c).getBoolean("copia_puesta:" + personaje.trim().lowercase(), false)
+    fun guardarCopiaPuestaPorLaApp(c: Almacenes, personaje: String, si: Boolean) {
+        if (personaje.isBlank()) return
+        p(c).edit().apply { if (si) putBoolean("copia_puesta:" + personaje.trim().lowercase(), true) else remove("copia_puesta:" + personaje.trim().lowercase()) }.apply()
+    }
+    /**
+     * A quiénes sacó la app del grupo en los últimos 30 días porque ya no eran de este teléfono y seguían en él desconectados (v1.385). Si después el grupo
+     * va en dos teléfonos y juegan en el otro, el juego no los deja entrar con la contraseña: el que lo lleva los invita
+     * ([roidle.nucleo.ConfigDeGrupo.sacados]) hasta que vuelven ([olvidarSacados]).
+     */
+    fun sacadosDelGrupo(c: Almacenes, ahora: Long = System.currentTimeMillis()): Set<String> = p(c).getString("sacados_del_grupo", "")!!.split('\n')
+        .mapNotNull { l -> l.substringAfter('\t', "").takeIf { it.isNotBlank() && ahora - (l.substringBefore('\t').toLongOrNull() ?: 0L) < 30 * 86_400_000L } }.toSet()
+    fun guardarSacado(c: Almacenes, nombre: String, ahora: Long = System.currentTimeMillis()) {
+        if (nombre.isBlank()) return
+        val antes = p(c).getString("sacados_del_grupo", "")!!.split('\n').filter { it.isNotBlank() && !it.substringAfter('\t', "").equals(nombre.trim(), true) }
+        p(c).edit().putString("sacados_del_grupo", (antes + "$ahora\t${nombre.trim()}").takeLast(12).joinToString("\n")).apply()
+    }
+    fun olvidarSacados(c: Almacenes, nombres: Collection<String>) {
+        val antes = p(c).getString("sacados_del_grupo", "")!!.split('\n').filter { it.isNotBlank() }
+        val quedan = antes.filter { l -> nombres.none { it.trim().equals(l.substringAfter('\t', ""), true) } }
+        if (quedan.size < antes.size) p(c).edit().putString("sacados_del_grupo", quedan.joinToString("\n")).apply()
+    }
+    /**
      * Farmear cartas con el piloto del pase (por omisión, no): desde la v1.384, primero las de la build de cada personaje, para su equipo, y después
      * las comunes que le faltan al Álbum de alguno. Desde la v1.277, aparte de las misiones: después del pase y de lo que caza el piloto de misiones.
      */
@@ -280,6 +312,18 @@ object Preferencias {
         if (principal) heredarLlaveVieja(c, "pase_evitar", personaje)
         return p(c).getString("pase_evitar:" + personaje.lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
     }
+    /**
+     * Lo que ignoraba quien va delante en este teléfono antes de cazar su zona de una salida que lleva el otro (v1.385). Aparte de [evitarAntesDelPase], que se
+     * devuelve cada segundo mientras este no caza nada.
+     */
+    fun evitarAntesDeSuZona(c: Almacenes, personaje: String): List<Int>? = if (personaje.isBlank()) null else
+        p(c).getString("zona_evitar:" + personaje.trim().lowercase(), null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+    fun guardarEvitarAntesDeSuZona(c: Almacenes, personaje: String, l: List<Int>?) {
+        if (personaje.isBlank()) return
+        val k = "zona_evitar:" + personaje.trim().lowercase()
+        p(c).edit().apply { if (l == null) remove(k) else putString(k, l.joinToString(",")) }.apply()
+    }
+
     fun guardarEvitarAntesDelPase(c: Almacenes, personaje: String, l: List<Int>?) {
         if (personaje.isBlank()) return
         val k = "pase_evitar:" + personaje.lowercase()
@@ -619,10 +663,19 @@ object Preferencias {
         p(c).edit().putString("g_otros", otros).putInt("g_diferencia", diferenciaEntrada ?: 0).apply()
     }
 
-    /** Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). */
-    @Volatile var expRepartidaCache = true
-    /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). */
-    @Volatile var botinComunCache = true
+    @Volatile private var expRepartidaLeida = true
+    @Volatile private var botinComunLeida = true
+    /**
+     * Lo último leído de «EXP en partes iguales» (para cálculos fuera de la pantalla). Con el grupo en dos teléfonos y las reglas puestas por el otro
+     * (v1.385), las que dice el juego ([ConOtroTelefono.reglas]).
+     */
+    var expRepartidaCache: Boolean
+        get() = ConOtroTelefono.expRepartida ?: expRepartidaLeida
+        set(v) { expRepartidaLeida = v }
+    /** Sin bolsa común, el botín lo recoge solo tu principal (los acompañantes no recogen). Con las reglas del otro teléfono, las del juego. */
+    var botinComunCache: Boolean
+        get() = ConOtroTelefono.botinComun ?: botinComunLeida
+        set(v) { botinComunLeida = v }
     /** Lo último leído de [porSuCuenta] (v1.375), para el autopiloto. */
     @Volatile var porSuCuentaCache = false
 

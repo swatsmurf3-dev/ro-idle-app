@@ -34,7 +34,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import roidle.nucleo.ContrasenaDelGrupo
 import roidle.nucleo.NombreDelGrupo
+import roidle.nucleo.TusGrupos.OtroTelefono
 
 /**
  * Cuentas y grupos (v1.292; rehecha en la v1.301. Angel: «Es muy confuso ahora el entrar a una cuenta o seleccionar la cuenta y grupo, si quiero
@@ -63,14 +65,15 @@ fun CuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         } else {
             if (t.porLider) AvisoDelNavegador()
             t.grupos.forEach { g -> key(g.numero) { TarjetaDeGrupo(g, t.deGrupo(g.numero), control, nav) } }
-            if (t.nuevo != null) CrearGrupo(nav)
+            CrearGrupo(nav, crear = t.nuevo != null)
             if (t.solas.isNotEmpty()) TarjetaDeSueltas(if (t.solas.size == 1) "Sola" else "Solas", "Cada una elige su mapa y hace sus misiones, su pase y su tienda.",
                 "user", t.solas, nav)
             if (t.apagadas.isNotEmpty()) TarjetaDeSueltas(if (t.apagadas.size == 1) "No se conecta" else "No se conectan", "Guardadas en la app, pero apagadas.",
                 "power", t.apagadas, nav)
             AgregarCuenta(control, nav)
             Texto("Toca «Editar» en un grupo para cambiarle el nombre, sus cuentas o quién lo lleva. Toca una cuenta para cambiarla de grupo, dejarla " +
-                "sola o apagarla. Un grupo se arma en el juego con 2 cuentas o más, y cada grupo caza en su mapa.",
+                "sola o apagarla. Un grupo se arma en el juego con 2 cuentas o más, y cada grupo caza en su mapa. Para repartirlo en dos teléfonos: en uno, " +
+                "«Editar» y «En dos teléfonos»; en el otro, «Unirme con un código».",
                 letra(12.5f, 500, c.tinta3, alto = 1.4f), Modifier.padding(horizontal = 4.dp))
         }
     }
@@ -106,6 +109,8 @@ private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, co
                 Texto("En el juego: «$enJuego»", letra(12.5f, 500, c.tinta2), Modifier.weight(1f), lineas = 1)
             }
         }
+        // Repartido en dos teléfonos (v1.385): su código, para el otro.
+        g.dosTelefonos?.let { d -> Separador(); FranjaDeDosTelefonos(d, control, nav) }
         cuentas.forEach { cu -> Separador(); FilaDeCuenta(cu, nav) }
         if (cuentas.isEmpty()) {
             Separador()
@@ -115,9 +120,10 @@ private fun TarjetaDeGrupo(g: GrupoVista, cuentas: List<CuentaEnGruposVista>, co
                 Texto("Elegir sus cuentas", letra(14f, 600, c.enlace), lineas = 1)
             }
         }
+        g.dosTelefonos?.let { d -> LasDelOtroTelefono(d) }
         if (cuentas.size >= 2) control.buildsQueVanJuntas(g.numero)?.let { v -> Separador(); BuildsQueVanJuntas(g.numero, v, control, nav) }
         // Por qué todavía no está armado, quién falta o qué pasa con su nombre, según su líder; con una sola cuenta, que le falta otra.
-        val nota = g.estado ?: if (cuentas.size == 1) "Con una sola cuenta no se arma: ${cuentas.first().nombre} juega sola hasta que le agregues otra." else null
+        val nota = g.estado ?: if (cuentas.size == 1 && g.dosTelefonos == null) "Con una sola cuenta no se arma: ${cuentas.first().nombre} juega sola hasta que le agregues otra." else null
         if (nota != null) {
             Separador()
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top,
@@ -177,15 +183,23 @@ private fun subtituloDelGrupo(g: GrupoVista, cuentas: Int): String = when {
     else -> listOfNotNull("Líder: ${g.lider}", g.mapa, g.expHora?.let { "$it EXP/h" }).joinToString(" · ")
 }
 
-/** «Crear grupo»: su hoja, con el nombre arriba (v1.301). Hasta 3 grupos. */
+/** «Crear grupo»: su hoja, con el nombre arriba (v1.301). Hasta 3 grupos (con ellos, sin [crear]). Y «Unirme con un código» (v1.385): al del otro teléfono. */
 @Composable
-private fun CrearGrupo(nav: EstadoNav) {
+private fun CrearGrupo(nav: EstadoNav, crear: Boolean) {
     val c = ro
     TarjetaLista(borde = c.acento.al(0.35f)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.nuevoCon = null; nav.grupoAbierto = EstadoNav.GRUPO_NUEVO },
+        if (crear) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.nuevoCon = null; nav.grupoAbierto = EstadoNav.GRUPO_NUEVO },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                Icono("plus", c.enlace, 17f)
+                Texto("Crear grupo", letra(14f, 600, c.enlace), lineas = 1)
+            }
+            Separador()
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).filaTocable { nav.uniendome = true },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            Icono("plus", c.enlace, 17f)
-            Texto("Crear grupo", letra(14f, 600, c.enlace), lineas = 1)
+            Icono("smartphone", c.enlace, 16f)
+            Texto("Unirme con un código", letra(14f, 600, c.enlace), lineas = 1)
         }
     }
 }
@@ -240,7 +254,7 @@ private fun claveDe(cu: CuentaEnGruposVista) = if (cu.id.isNotEmpty()) "u:${cu.i
 
 /** El color de una cuenta: oro la que lleva su grupo, el acento en un grupo, gris sola y apagado si no se conecta. */
 @Composable
-private fun colorDeCuenta(cu: CuentaEnGruposVista) = ro.let { c ->
+internal fun colorDeCuenta(cu: CuentaEnGruposVista) = ro.let { c ->
     when {
         cu.lider -> c.oro
         cu.grupo > 0 -> c.acento
@@ -331,6 +345,9 @@ fun HojasDeCuentasYGrupos(v: VistaApp, control: ControlUi, nav: EstadoNav) {
         val n = numero ?: ultimoGrupo[0]
         if (t != null && n >= 0) key(n) { HojaDeGrupo(n, t, control, nav) }
     }
+    // «Unirme con un código» (v1.385): al grupo del otro teléfono.
+    LaunchedEffect(nav.uniendome, t == null) { if (nav.uniendome && t == null) nav.uniendome = false }
+    HojaInferior(abierta = nav.uniendome && t != null, alCerrar = { nav.uniendome = false }) { if (t != null) HojaParaUnirse(t, control, nav) }
 }
 
 /**
@@ -389,8 +406,11 @@ private fun HojaDeCuenta(cu: CuentaEnGruposVista, t: TusGruposVista, control: Co
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val relleno = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                 // Si ya lo lleva, no (v1.311): sola en su grupo lo lleva aunque no esté armado, y el botón no hacía nada.
-                if (!cu.lider && t.grupo(cu.grupo)?.lugarLider != cu.lugar) BotonSecundario("Que lo lleve", Modifier.weight(1f).semantics { contentDescription = "Que lleve $titulo" }, alto = 44f,
-                    relleno = relleno, icono = "crown") { nav.aviso.mostrar(control.liderDeGrupo(cu.lugar)) }
+                // Si lo lleva el otro teléfono (v1.385), quién va delante de las de aquí.
+                val delOtro = t.grupo(cu.grupo)?.dosTelefonos?.lleva == false
+                if (!cu.lider && t.grupo(cu.grupo)?.lugarLider != cu.lugar) BotonSecundario(if (delOtro) "Que vaya delante" else "Que lo lleve",
+                    Modifier.weight(1f).semantics { contentDescription = if (delOtro) "Que vaya delante en $titulo" else "Que lleve $titulo" }, alto = 44f,
+                    relleno = relleno, icono = if (delOtro) "arrow-up" else "crown") { nav.aviso.mostrar(control.liderDeGrupo(cu.lugar)) }
                 BotonSecundario("Editar el grupo", Modifier.weight(1f).semantics { contentDescription = "Editar $titulo" }, alto = 44f, relleno = relleno,
                     icono = "pencil") { nav.cuentaAbierta = null; nav.nuevoCon = null; nav.grupoAbierto = cu.grupo }
             }
@@ -469,6 +489,10 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
     var lider by remember { mutableStateOf(g?.lugarLider?.let { l -> t.cuentas.firstOrNull { it.lugar == l } }?.let { t.claveEnLaHoja(it) } ?: conCuenta) }
     var exp by remember { mutableStateOf(g?.expRepartida ?: true) }
     var botin by remember { mutableStateOf(g?.botinComun ?: true) }
+    // En dos teléfonos (v1.385): quién lo lleva y la contraseña con que entra el otro (en uno nuevo, una al azar).
+    val comoIba = remember { g?.dosTelefonos?.let { if (it.lleva) OtroTelefono.LLEVA else OtroTelefono.SE_UNE } }
+    var otro by remember { mutableStateOf(comoIba ?: OtroTelefono.NO) }
+    var contrasena by remember { mutableStateOf(g?.dosTelefonos?.contrasena ?: ContrasenaDelGrupo.nueva()) }
     var quitando by remember { mutableStateOf(false) }
     val foco = LocalFocusManager.current
     // Las marcadas, con su lugar de ahora (el que se guarda).
@@ -477,10 +501,20 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
     // Sin elegir (o si quitaste a la elegida), lo lleva la primera, como en el núcleo.
     val quienLleva = marcadas.firstOrNull { t.claveEnLaHoja(it) == lider }?.lugar ?: lugares.minOrNull()
     val limpio = NombreDelGrupo.limpio(nombre)
+    val seUne = otro == OtroTelefono.SE_UNE
+    // En dos teléfonos, sin nombre o sin contraseña el otro no lo encuentra.
+    val leFalta = when {
+        otro != OtroTelefono.LLEVA -> null
+        limpio.isEmpty() -> "Ponle un nombre al grupo: con él lo encuentra el otro teléfono."
+        ContrasenaDelGrupo.limpia(contrasena).isEmpty() -> "Ponle una contraseña al grupo: con ella entra el otro teléfono."
+        else -> null
+    }
     val guardar = {
         foco.clearFocus()
-        nav.aviso.mostrar(control.guardarGrupo(if (nuevo) null else numero, GrupoEditado(limpio, lugares, quienLleva, exp, botin)))
-        nav.grupoAbierto = null; nav.nuevoCon = null
+        if (leFalta != null) nav.aviso.mostrar(leFalta) else {
+            nav.aviso.mostrar(control.guardarGrupo(if (nuevo) null else numero, GrupoEditado(limpio, lugares, quienLleva, exp, botin, otro, contrasena)))
+            nav.grupoAbierto = null; nav.nuevoCon = null
+        }
     }
     CuerpoDeHoja {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -489,12 +523,12 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Texto(if (nuevo) "Grupo nuevo" else g?.titulo ?: "Grupo $numero", letra(18f, 700, c.tinta), lineas = 1)
-                Texto(if (nuevo) "Ponle nombre y elige sus cuentas" else "Nombre, cuentas, líder y reglas", letra(12.5f, 500, c.tinta3), lineas = 1)
+                Texto(if (nuevo) "Ponle nombre y elige sus cuentas" else if (seUne) "Lo lleva tu otro teléfono" else "Nombre, cuentas, líder y reglas", letra(12.5f, 500, c.tinta3), lineas = 1)
             }
             BotonIcono("x", descripcion = "Cerrar") { nav.grupoAbierto = null; nav.nuevoCon = null }
         }
-        // El nombre, arriba de todo: como se ve en la app y en la lista de grupos del juego.
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // El nombre, arriba de todo: como se ve en la app y en la lista de grupos del juego. El que se unió al del otro teléfono se llama como allá.
+        if (!seUne) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Texto("NOMBRE DEL GRUPO", rotulo(), Modifier.weight(1f), lineas = 1)
                 Texto("${limpio.length}/${NombreDelGrupo.MAX}", letra(12f, 600, c.tinta3, cifras = true), lineas = 1)
@@ -518,6 +552,13 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
                 }
             }, letra(12f, 500, c.tinta3, alto = 1.4f))
         }
+        // Repartirlo en dos teléfonos (v1.385), con su código para el otro. Al encenderlo sin nombre, uno con el de quien lo lleva (si ya se sabe quién es).
+        SeccionDosTelefonos(otro, limpio, contrasena, ocupado = t.grupos.firstOrNull { it.numero != numero && it.dosTelefonos != null }?.titulo, control, nav,
+            alCambiar = { si ->
+                otro = if (si) comoIba ?: OtroTelefono.LLEVA else OtroTelefono.NO
+                if (otro == OtroTelefono.LLEVA && limpio.isEmpty())
+                    marcadas.firstOrNull { it.lugar == quienLleva }?.takeIf { it.clase.isNotBlank() }?.let { nombre = NombreDelGrupo.limpio("Los de ${it.nombre}") }
+            }) { contrasena = it }
         // Sus cuentas: todas las guardadas, con dónde están ahora (la que viene de otro grupo sale de él; la que desmarcas, juega sola).
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -533,23 +574,27 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
                     }
                 }
             }
-            Texto(when (marcadas.size) {
-                0 -> "Marca 2 cuentas o más para armarlo en el juego."
-                1 -> "Con una sola cuenta no se arma: juega sola hasta que marques otra."
+            Texto(when {
+                otro != OtroTelefono.NO -> if (marcadas.isEmpty()) "Marca las que juegan en este teléfono: al menos una."
+                    else "Marca solo las que juegan en este teléfono. Las que desmarcas no se conectan aquí: el juego deja una sola conexión por cuenta."
+                marcadas.isEmpty() -> "Marca 2 cuentas o más para armarlo en el juego."
+                marcadas.size == 1 -> "Con una sola cuenta no se arma: juega sola hasta que marques otra."
                 else -> "Se arma en el juego con estas ${marcadas.size}. Las que vienen de otro grupo salen de él; las que desmarcas juegan solas."
-            }, letra(12f, 500, if (marcadas.size < 2) c.ambar else c.tinta3, alto = 1.4f))
+            }, letra(12f, 500, if (marcadas.size < (if (otro != OtroTelefono.NO) 1 else 2)) c.ambar else c.tinta3, alto = 1.4f))
         }
         if (marcadas.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Texto("QUIÉN LO LLEVA", rotulo(), lineas = 1)
+            Texto(if (seUne) "QUIÉN VA DELANTE AQUÍ" else "QUIÉN LO LLEVA", rotulo(), lineas = 1)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 marcadas.forEach { cu ->
                     Chip(cu.nombre, cu.lugar == quienLleva, Modifier.semantics { contentDescription = "Que lo lleve ${cu.nombre}" },
                         relleno = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) { lider = t.claveEnLaHoja(cu) }
                 }
             }
-            Texto("Elige el mapa, arma el grupo en el juego y las demás lo siguen.", letra(12f, 500, c.tinta3, alto = 1.4f))
+            Texto(if (seUne) "Sigue al líder del otro teléfono y, si ese falta, lleva el grupo mientras tanto."
+                else "Elige el mapa, arma el grupo en el juego y las demás lo siguen.", letra(12f, 500, c.tinta3, alto = 1.4f))
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Las reglas las pone quien lo lleva.
+        if (!seUne) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Texto("SUS REGLAS", rotulo(), lineas = 1)
             TarjetaLista {
                 FilaInterruptor("EXP en partes iguales", exp) { exp = it }
@@ -588,11 +633,11 @@ private fun HojaDeGrupo(numero: Int, t: TusGruposVista, control: ControlUi, nav:
  * abierta guardaba con los lugares de antes: metía en el grupo a otra cuenta y le cambiaba el líder. Sin id, o con dos cuentas iguales, por su
  * lugar.
  */
-private fun TusGruposVista.claveEnLaHoja(cu: CuentaEnGruposVista): String =
+internal fun TusGruposVista.claveEnLaHoja(cu: CuentaEnGruposVista): String =
     if (cu.id.isNotEmpty() && cuentas.count { it.id == cu.id } == 1) "u:" + cu.id else "l" + cu.lugar
 
 /** Dónde está [cu] ahora, para la casilla de la hoja de un grupo ([este]: el número del grupo que se edita; null, uno nuevo). */
-private fun dondeEsta(cu: CuentaEnGruposVista, t: TusGruposVista, este: Int?): String {
+internal fun dondeEsta(cu: CuentaEnGruposVista, t: TusGruposVista, este: Int?): String {
     val lleva = if (cu.lider) " · lo lleva" else ""
     return when {
         este != null && cu.grupo == este -> "En este grupo$lleva"
@@ -604,7 +649,7 @@ private fun dondeEsta(cu: CuentaEnGruposVista, t: TusGruposVista, este: Int?): S
 
 /** Una cuenta en la hoja de un grupo: su casilla, el icono de su clase, su nombre, su clase y nivel y dónde está ahora. */
 @Composable
-private fun CasillaDeCuenta(cu: CuentaEnGruposVista, marcada: Boolean, donde: String, alCambiar: (Boolean) -> Unit) {
+internal fun CasillaDeCuenta(cu: CuentaEnGruposVista, marcada: Boolean, donde: String, alCambiar: (Boolean) -> Unit) {
     val c = ro
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).filaTocable { alCambiar(!marcada) }.padding(horizontal = 14.dp, vertical = 8.dp)
         .semantics(mergeDescendants = true) {

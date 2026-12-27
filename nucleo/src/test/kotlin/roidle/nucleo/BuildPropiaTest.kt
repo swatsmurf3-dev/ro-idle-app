@@ -41,7 +41,9 @@ class BuildPropiaTest {
         kotlin.test.assertTrue(compatible(521, "Grenade"))
         kotlin.test.assertFalse(compatible(521, "Gatling"))
         assertEquals(0.5, Maestrias.aplicar(yo.copy(armaTipo = "Revolver"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)
-        assertEquals(0.0, Maestrias.aplicar(yo.copy(armaTipo = "Gatling"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)
+        // v1.385: también con ametralladora (nota 1.1.10: «ela também funciona com metralhadora»); con las demás, no.
+        assertEquals(0.5, Maestrias.aplicar(yo.copy(armaTipo = "Gatling"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)
+        assertEquals(0.0, Maestrias.aplicar(yo.copy(armaTipo = "Rifle"), mapOf(511 to 10), emptySet()).dobleGolpe, 0.001)
     }
 
     @Test

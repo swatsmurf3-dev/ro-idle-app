@@ -24,6 +24,14 @@ fun delGrupoEnElPiloto(actual: String?): Pair<Int, DelGrupo>? {
     val ranura = partes.getOrNull(1)?.toIntOrNull() ?: return null
     val id = partes.getOrNull(2)
     if (id == roidle.nucleo.PilotoDeMisiones.HISTORIA) return ranura to DelGrupo.HISTORIA
+    // De una cuenta del otro teléfono (v1.385), como la pide él.
+    ConOtroTelefono.de(ranura)?.compartida?.let { c ->
+        return ranura to when (c.cazas.firstOrNull { it.mision == id }?.que) {
+            roidle.nucleo.CuentaCompartida.CazaPedida.Que.PRUEBA -> DelGrupo.PRUEBA
+            roidle.nucleo.CuentaCompartida.CazaPedida.Que.HISTORIA -> DelGrupo.HISTORIA
+            else -> DelGrupo.MISION
+        }
+    }
     val a = Acompanantes.de(ranura)
     val origen = a?.misiones?.misiones?.firstOrNull { it.id == id }?.origen
     return ranura to when {
@@ -42,7 +50,12 @@ fun delGrupoEnElPiloto(actual: String?): Pair<Int, DelGrupo>? {
 fun misionDelGrupo(id: String?): Pair<Acompanante, roidle.nucleo.Mision?>? {
     if (id == null || !id.startsWith("grupo:")) return null
     val partes = id.split(':', limit = 3)
-    val a = partes.getOrNull(1)?.toIntOrNull()?.let { Acompanantes.de(it) } ?: return null
+    val ranura = partes.getOrNull(1)?.toIntOrNull() ?: return null
+    ConOtroTelefono.de(ranura)?.let { x ->
+        val c = x.compartida?.cazas?.firstOrNull { it.mision == partes.getOrNull(2) }
+        return x to c?.let { roidle.nucleo.MisionesDelGrupo.delOtroTelefono(ranura, it, x.quien()) }?.let { it.copy(nombre = it.nombre.removeSuffix(" (de ${x.quien()})")) }
+    }
+    val a = Acompanantes.de(ranura) ?: return null
     return a to (a.misiones?.misiones?.firstOrNull { it.id == partes.getOrNull(2) } ?: a.cazasDelGrupo.firstOrNull { it.id == id })
 }
 
@@ -212,7 +225,7 @@ abstract class Personaje {
         if (botLigado == false && ocupacion.isBlank()) l += AvisoDePersonaje(Semaforo.ATENCION, if (pausadoPorTi(c)) "Bot apagado por ti" else "Bot apagado")
         val clase = textoClase()
         val sinBuildAPropósito = build == null && sinBuildPorTi(c)
-        if (build == null && !sinBuildAPropósito) l += AvisoDePersonaje(Semaforo.ATENCION, if (clase.contains("elige su build")) clase else "Sin build: elígela en BOT")
+        if (build == null && !sinBuildAPropósito) l += AvisoDePersonaje(Semaforo.ATENCION, if (clase.contains("elige su build")) clase else "Sin build: elígela en Ajustes › Guía de builds")
         else if (clase.contains("confirma su build")) l += AvisoDePersonaje(Semaforo.ATENCION, clase)
         val porHora = if (esApoyoPuro()) 0.0 else rendimiento()?.pocionesHora ?: 0.0
         val quedan = pocionesHp()
@@ -239,7 +252,7 @@ class PersonajePrincipal(private val c: Almacenes) : Personaje() {
     override val paso get() = Registro.paso
     override val botLigado get() = Registro.bot?.ligado
     override val mapa get() = Registro.mapaActual
-    override val build get() = Preferencias.build(c, Registro.nombrePersonaje)?.let { id -> Registro.datos.builds.firstOrNull { it.id == id } }?.paraClase(Registro.clase) ?: Autopiloto.build
+    override val build get() = Registro.datos.build(Preferencias.build(c, Registro.nombrePersonaje))?.paraClase(Registro.clase) ?: Autopiloto.build
     override val mochila get() = Registro.mochila
     override val conectadoDesde get() = Registro.conectadoDesde
     override val expGanada get() = Registro.expGanada

@@ -188,6 +188,23 @@ class CapturasTest {
     @Test fun grupoNuevo() = capturar("11j-grupo-nuevo", dosGrupos()) {
         it.pestana = Pestana.AJUSTES; it.nuevoCon = 2; it.grupoAbierto = EstadoNav.GRUPO_NUEVO
     }
+    // v1.385: un grupo en dos teléfonos: su tarjeta (con el código sin conectar, por turnos y sincronizado), su hoja, «Unirme con un código» e Inicio.
+    private fun enDosTelefonos(lleva: Boolean = true, estado: Int = 2) = ControlDemo().apply {
+        val t = Demo.enDosTelefonos(lleva, estado)
+        vista = vista.copy(grupos = t, personajes = vista.personajes.filter { it.lugar < 2 })
+    }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun dosTelefonosCodigo() =
+        capturar("11k-dos-telefonos-codigo", enDosTelefonos(estado = 0)) { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun dosTelefonosPorTurnos() =
+        capturar("11l-dos-telefonos-por-turnos", enDosTelefonos(lleva = false, estado = 1)) { it.pestana = Pestana.AJUSTES }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun dosTelefonosSincronizados() =
+        capturar("11m-dos-telefonos-sincronizados", enDosTelefonos()) { it.pestana = Pestana.AJUSTES }
+    @Test fun dosTelefonosEditar() = capturar("11n-dos-telefonos-editar", enDosTelefonos(estado = 0)) { it.pestana = Pestana.AJUSTES; it.grupoAbierto = 1 }
+    @Test fun dosTelefonosEditarElQueSeUnio() = capturar("11o-dos-telefonos-editar-el-que-se-unio", enDosTelefonos(lleva = false)) {
+        it.pestana = Pestana.AJUSTES; it.grupoAbierto = 1
+    }
+    @Test fun unirmeConUnCodigo() = capturar("11p-unirme-con-un-codigo", dosGrupos()) { it.pestana = Pestana.AJUSTES; it.uniendome = true }
+    @Test @Config(qualifiers = "w396dp-h1300dp-xhdpi") fun inicioEnDosTelefonos() = capturar("00p-inicio-en-dos-telefonos", enDosTelefonos(lleva = false))
     @Test fun personajeDeOtroGrupo() = capturar("01g-personaje-de-otro-grupo", dosGrupos()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a1" }
     @Test fun personajeSextoDeSeis() = capturar("01f-personaje-sexto-de-seis", seis()) { it.pestana = Pestana.PERSONAJE; it.elegido = "a4" }
     @Test @Config(qualifiers = "w396dp-h1500dp-xhdpi") fun equipo() =
@@ -323,14 +340,31 @@ class CapturasTest {
             it.pestana = Pestana.AJUSTES
         }
     @Test fun buildsConSuGrupo() = capturar("17b-elegir-build-con-su-grupo", ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo()) },
-        despues = { it.elegirBuild = true }) {
+        despues = { it.elegirBuildDe = 0 }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
     @Test fun buildsConSuGrupoCalculando() = capturar("17c-elegir-build-con-su-grupo-calculando",
-        ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo(calculando = true)) }, despues = { it.elegirBuild = true }) {
+        ControlDemo().apply { conSuGrupo = mapOf("p" to Demo.conSuGrupo(calculando = true)) }, despues = { it.elegirBuildDe = 0 }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
-    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuild = true }) {
+    @Test fun builds() = capturar("17-elegir-build", despues = { it.elegirBuildDe = 0 }) {
         it.pestana = Pestana.PERSONAJE; it.seccion = Seccion.BUILD
     }
+    // v1.385: la Guía de builds (Ajustes), con las builds de verdad: la de cada personaje arriba y, por separado, las hechas para él y las oficiales.
+    @Test @Config(qualifiers = "w396dp-h3400dp-xhdpi") fun guiaDeBuilds() = capturar("24-guia-de-builds") { it.avanzado = Avanzado.BUILDS }
+    @Test @Config(qualifiers = "w396dp-h3400dp-xhdpi") fun guiaOficiales() =
+        capturar("24b-guia-oficiales") { it.avanzado = Avanzado.BUILDS; it.guia.lista = EstadoGuia.OFICIALES }
+    @Test @Config(qualifiers = "w396dp-h2400dp-xhdpi") fun guiaCombos() =
+        capturar("24c-guia-combos") { it.avanzado = Avanzado.BUILDS; it.guia.orden = EstadoGuia.COMBOS }
+    @Test @Config(qualifiers = "w396dp-h1700dp-xhdpi") fun guiaOficialQueEs() = capturar("24d-guia-oficial-que-es") { it.verBuild("Crusader/fe") }
+    @Test @Config(qualifiers = "w396dp-h2200dp-xhdpi") fun guiaOficialPuntos() = capturar("24e-guia-oficial-puntos") { it.verBuild("Sniper/arco"); it.guia.parte = 1 }
+    @Test @Config(qualifiers = "w396dp-h2600dp-xhdpi") fun guiaOficialEquipo() = capturar("24f-guia-oficial-equipo") {
+        it.verBuild("Assassin_Cross/duas-adagas"); it.guia.parte = 2; it.guia.fase = 46
+    }
+    @Test @Config(qualifiers = "w396dp-h3000dp-xhdpi") fun guiaHechaParaTi() = capturar("24g-guia-hecha-para-ti") { it.verBuild("justiceiro-rifle-crit") }
+    @Test @Config(qualifiers = "w396dp-h1600dp-xhdpi") fun elegirSinConectar() = capturar("24h-elegir-build-paladin", despues = { it.elegirBuildDe = 4 }) { it.avanzado = Avanzado.BUILDS }
+    @Test @Config(qualifiers = "w396dp-h900dp-xhdpi") fun elegirPrincipiante() = capturar("24i-elegir-build-principiante", despues = { it.elegirBuildDe = 5 }) {
+        it.avanzado = Avanzado.BUILDS
+    }
+    @Test fun guiaEnElTelefono() = capturar("24j-guia-en-el-telefono") { it.avanzado = Avanzado.BUILDS }
 }

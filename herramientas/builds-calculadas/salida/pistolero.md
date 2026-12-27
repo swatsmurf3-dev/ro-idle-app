@@ -124,6 +124,9 @@ Al 55 (Ciclón +0 = 258.891): + Esq. Arquero +14,7 %, + Andre +13,8 %, +5 +10,4 
 
 El nombre deja de decir «crítico»: el motor dice que la LUK y los rifles de crítico pierden. El rifle rinde más que el revólver desde el 85 (918.714 contra 806.569; al 99, 1.700.753 contra 1.499.756). Orden: Concentrado 10 → Rastrear 10 → Ojos 10 → monedas → Herir 5 → el relleno de la build de rifle de la app (Cadena, Ráfaga 7, Desperado 5, Gatling 10, Resistencia Final, que se enciende a mano).
 
+**Desde la v1.385 ese relleno no va** (Angel: «creo esa no debería usar desesperado»): Reacción en Cadena, Ráfaga Certera, Desperado y Gatling no salen con rifle. En `pistolero.json` quedan las 9 que
+usa el rifle, 47 puntos: Concentrado 1 → Rastrear 10 → Concentrado 10 → Ojos 10 → monedas → Aumentar Precisión → Herir 5 → Desarme 5 → Pánico. Los 22 que sobran se guardan.
+
 ## 5. `justiceiro-gatling` — Ametralladora
 
 Fases: 1–25 `1/10/1/1/43/1` · 26–40 `1/18/1/1/60/1` · 41–55 `1/41/1/1/70/1` · 56–70 `1/73/1/1/70/1` · 71–85 `1/91/1/1/80/1` · 86–99 `1/99/9/1/99/1`.
