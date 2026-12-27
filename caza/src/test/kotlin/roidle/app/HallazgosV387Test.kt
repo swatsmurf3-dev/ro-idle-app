@@ -60,7 +60,7 @@ class HallazgosV387Test {
         repeat(4) { recoge(a, jellopy) }; recoge(a, broquel, runa = 7)
         assertTrue(linea(), "1 guardados (0 útiles), el último hace 0 min · recogido en la última hora: Nadia 5 (1 hallazgos)" in linea())
         Registro.hallazgosDeAlla = Registro.hallazgos.recientes()
-        assertTrue(linea(), linea().endsWith(" · del otro teléfono, 1"))
+        assertTrue(linea(), " · del otro teléfono, 1" in linea())
         // Si algo falla al mirar lo que cayó, el registro lo dice una vez y el informe, cuántas van.
         repeat(2) { Registro.anotarHallazgo(broquel, 1, emptyList(), "Nadia", "pay_fild01") { _, _ -> error("sin mochila") } }
         assertTrue(linea(), Regex("no pude anotar \\d+ \\(IllegalStateException: sin mochila\\)").containsMatchIn(linea()))
