@@ -132,7 +132,7 @@ class MandoEnLaCazaV386Test : DosTelefonos() {
         t.pasa(MandoDelGrupo.ESPERA_MS); assertEquals(listOf("El otro teléfono no contestó: prueba otra vez."), dijo)
         assertTrue(t.lider.pedir("Draus", "solo", JSONObject()) { dijo += it.texto })
         t.otro.olvidar(); hasta("se cortó") { t.ahora += 1; t.lider.tic(codigo, true, t.ahora, { listOf(cuenta("GrinSluner")) }) { null }; t.lider.vista.estado == Sincronia.Estado.SE_CORTO }
-        assertEquals("Se cortó el wifi con el otro teléfono: no sé si lo hizo.", dijo.last()); assertEquals(2, dijo.size)
+        assertEquals("Se cortó la conexión con el otro teléfono: no sé si lo hizo.", dijo.last()); assertEquals(2, dijo.size)
         assertEquals(Alla.CORTADO, t.lider.tieneDeAlla); assertEquals("se ve lo último", 1, mia.ve.size)
         assertFalse(t.lider.pedir("Draus", "solo", JSONObject()) { error("no") })
         t.lider.tic(codigo, true, t.ahora + Sincronia.AGUANTA_MS, { listOf(cuenta("GrinSluner")) }) { null }; assertEquals(Alla.NADA, t.lider.tieneDeAlla)

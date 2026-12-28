@@ -40,8 +40,11 @@ import javax.crypto.spec.SecretKeySpec
  *   cuentas del juego ni sus contraseñas: solo lo que hace falta para decidir la caza ([CuentaCompartida]).
  * - Cada [LATIDO_MS] se mandan algo; en [SIN_NADA_MS] sin nada, se dio por cortado y se vuelven a buscar.
  *
- * Si no se encuentran (uno fuera de casa, un wifi de invitados que separa a los teléfonos), el grupo sigue por turnos ([EntreTelefonos]). [alRecibir] y
- * [alCambiar] se llaman desde los hilos del enlace. [prisa]: en las pruebas, cuántas veces más seguido se buscan.
+ * Con [privada] (v1.394, [RedPrivada]; Angel: «Puedes agregarle un tipo vpn», «Para los dos teléfonos») se buscan a la vez por la red privada de los dos,
+ * como Tailscale: así se encuentran aunque uno esté fuera de casa. Vale lo mismo: el código, las pruebas y el cifrado.
+ *
+ * Si no se encuentran (uno fuera de casa y sin red privada, un wifi de invitados que separa a los teléfonos), el grupo sigue por turnos ([EntreTelefonos]).
+ * [alRecibir] y [alCambiar] se llaman desde los hilos del enlace. [prisa]: en las pruebas, cuántas veces más seguido se buscan.
  */
 class EnlaceDeTelefonos(
     private val codigo: CodigoDelGrupo.Leido,
@@ -51,11 +54,12 @@ class EnlaceDeTelefonos(
     private val puertos: List<Int> = PUERTOS,
     private val reloj: () -> Long = { System.nanoTime() / 1_000_000L },
     private val prisa: Int = 1,
+    private val privada: RedPrivada? = null,
     private val alCambiar: () -> Unit = {},
     private val alRecibir: (JSONObject) -> Unit,
 ) : Closeable {
     enum class Estado {
-        /** Este teléfono no está en ningún wifi. */
+        /** Este teléfono no está en ningún wifi (ni en una red privada). */
         SIN_RED,
         BUSCA,
         ENLAZADO,
@@ -70,11 +74,15 @@ class EnlaceDeTelefonos(
     @Volatile private var mismoPapelEn = VIEJO
     /** Los dos teléfonos están puestos igual (los dos lo llevan, o los dos se unen): así no se enlazan. */
     val mismoPapel: Boolean get() = estado != Estado.ENLAZADO && reloj() - mismoPapelEn < 90_000
+    /** Están enlazados por la red privada y no por el wifi (v1.394). */
+    val porPrivada: Boolean get() = conexion?.porPrivada == true
 
     private val yo = SecureRandom().nextLong()
     private val claves by lazy { ClavesDelEnlace.de(codigo) }
     @Volatile private var cerrado = false
-    @Volatile private var udp: DatagramSocket? = null
+    private val udps = java.util.concurrent.CopyOnWriteArrayList<DatagramSocket>()
+    /** En cuáles de sus redes está este teléfono: el wifi, la privada. Hasta mirarlo, en las dos. */
+    private val presentes = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<RedLocal, Boolean>()).apply { add(red); privada?.let { add(it) } }
     @Volatile private var servidor: ServerSocket? = null
     @Volatile private var conexion: Conexion? = null
     /** Dónde estaba el otro la última vez: ahí se lo busca primero. */
@@ -89,7 +97,8 @@ class EnlaceDeTelefonos(
 
     /** Empieza a buscar al otro (o a esperarlo), hasta [close]. */
     fun empezar(): EnlaceDeTelefonos {
-        hilo("enlace-busca") { buscarSiempre() }
+        hilo("enlace-busca") { buscarSiempre(red) }
+        privada?.let { p -> hilo("enlace-privada") { buscarSiempre(p) } }
         if (lleva) hilo("enlace-espera") { atenderSiempre() }
         return this
     }
@@ -102,7 +111,7 @@ class EnlaceDeTelefonos(
         cerrado = true
         conexion?.cerrar()
         runCatching { servidor?.close() }
-        runCatching { udp?.close() }
+        udps.forEach { runCatching { it.close() } }
         hilos.forEach { it.interrupt() }
         runCatching { red.buscando(false) }
     }
@@ -126,29 +135,34 @@ class EnlaceDeTelefonos(
      * Los avisos: mientras no están enlazados, el que se une pregunta cada 5 segundos (desde los dos minutos, cada 15) y el que lo lleva dice que está cada
      * 10, por si a uno de los dos el teléfono no le deja pasar lo que va a todos. Al cambiar de wifi se empieza de nuevo.
      */
-    private fun buscarSiempre() {
+    private fun buscarSiempre(red: RedLocal) {
         while (!cerrado) {
-            val redes = red.difusion()
-            if (redes.isEmpty()) {
-                if (conexion == null) cambiar(Estado.SIN_RED)
-                Thread.sleep(5_000L / prisa)
-                continue
-            }
-            if (conexion == null) cambiar(Estado.BUSCA)
+            val hay = red.hay
+            hayRed(red, hay)
+            if (!hay) { Thread.sleep(5_000L / prisa); continue }
+            var s: DatagramSocket? = null
             try {
-                abrirUdp().use { s ->
-                    udp = s
-                    if (cerrado) return
-                    red.preparar(s)
-                    red.buscando(conexion == null)
-                    avisarYEscuchar(s, redes)
-                }
+                s = abrirUdp()
+                udps += s
+                if (cerrado) return
+                red.preparar(s)
+                red.buscando(conexion == null)
+                avisarYEscuchar(s, red, red.difusion())
             } catch (e: InterruptedException) { throw e } catch (e: Exception) {
                 // Sin wifi un momento, sin permiso… lo que sea: se vuelve a probar.
                 if (!cerrado) Thread.sleep(3_000)
-            } finally { udp = null }
+            } finally { s?.let { udps -= it; it.close() } }
         }
     }
+
+    /** Si este teléfono está en esa red. Sin red es no estar en ninguna: las dos búsquedas lo miran, de a una. */
+    @Synchronized private fun hayRed(red: RedLocal, hay: Boolean) {
+        if (hay) presentes += red else presentes -= red
+        if (conexion == null) cambiar(if (presentes.isEmpty()) Estado.SIN_RED else Estado.BUSCA)
+    }
+
+    /** Por cuál de las dos se le habla a [d]. */
+    private fun redDe(d: InetAddress): RedLocal = privada?.takeIf { it.esSuya(d) } ?: red
 
     private fun abrirUdp(): DatagramSocket {
         // Un puerto conocido, para que le llegue lo del otro; si están ocupados, cualquiera: igual pregunta y le contestan a ese.
@@ -156,7 +170,7 @@ class EnlaceDeTelefonos(
         throw IOException("sin puertos libres")
     }
 
-    private fun avisarYEscuchar(s: DatagramSocket, redes: List<InetAddress>) {
+    private fun avisarYEscuchar(s: DatagramSocket, red: RedLocal, redes: List<InetAddress>) {
         val empieza = reloj()
         var toca = empieza
         var barrido = empieza + 6_000 / prisa
@@ -167,7 +181,7 @@ class EnlaceDeTelefonos(
             val ahora = reloj()
             if (ahora >= miraLaRed) {
                 miraLaRed = ahora + 10_000 / prisa
-                if (red.difusion() != redes) return
+                if (!red.hay || red.difusion() != redes) return
             }
             val sigue = conexion != null
             if (sigue != enlazado) {
@@ -177,8 +191,9 @@ class EnlaceDeTelefonos(
             if (!sigue && ahora >= toca) {
                 toca = ahora + when { lleva -> 10_000L; ahora - desde < 120_000 -> 5_000L; else -> 15_000L } / prisa
                 // Al que se une, la dirección de la última vez: es lo más rápido después de un corte.
-                if (!lleva) ultimaDireccion?.takeIf { ultimoPuerto > 0 }?.let { conectarA(it, ultimoPuerto) }
-                avisar(s, redes + listOfNotNull(ultimaDireccion))
+                val ultima = ultimaDireccion?.takeIf { redDe(it) === red }
+                if (!lleva) ultima?.takeIf { ultimoPuerto > 0 }?.let { conectarA(it, ultimoPuerto) }
+                avisar(s, redes + listOfNotNull(ultima))
             }
             if (!sigue && !lleva && ahora >= barrido) {
                 barrido = ahora + if (ahora - desde < 180_000) 60_000 else 300_000
@@ -186,7 +201,7 @@ class EnlaceDeTelefonos(
             }
             caja.length = caja.data.size
             try { s.receive(caja) } catch (_: SocketTimeoutException) { continue }
-            alOir(s, caja)
+            alOir(s, red, caja)
         }
     }
 
@@ -200,7 +215,9 @@ class EnlaceDeTelefonos(
         }
     }
 
-    private fun alOir(s: DatagramSocket, caja: DatagramPacket) {
+    private fun alOir(s: DatagramSocket, red: RedLocal, caja: DatagramPacket) {
+        // Los avisos van a los dos puertos: lo que llega por la red privada lo contesta su búsqueda. Desde la del wifi, la respuesta saldría por el wifi.
+        if (red !== privada && redDe(caja.address) !== red) return
         val a = Aviso.leer(caja.data, caja.length, claves) ?: return
         if (a.quien == yo) return
         if (a.lleva == lleva) { val nuevo = !mismoPapel; mismoPapelEn = reloj(); if (nuevo && mismoPapel) alCambiar(); return }
@@ -221,8 +238,12 @@ class EnlaceDeTelefonos(
         hilo("enlace") {
             val s = Socket()
             try {
-                red.preparar(s)
-                s.connect(InetSocketAddress(d, puerto), 4_000)
+                redDe(d).preparar(s)
+                try { s.connect(InetSocketAddress(d, puerto), 4_000) } catch (e: IOException) {
+                    // Ahí ya no está (salió de casa, volvió en otro puerto): si se insistiera con esa dirección, mientras se la espera no se atiende a la buena.
+                    if (d == ultimaDireccion) ultimoPuerto = 0
+                    throw e
+                }
                 val (canal, otro) = Saludo.delQueSeUne(s, claves, yo)
                 ultimaDireccion = d; ultimoPuerto = puerto
                 Conexion(s, canal, otro).hablar()
@@ -267,6 +288,7 @@ class EnlaceDeTelefonos(
         val cola = LinkedBlockingQueue<JSONObject>()
         @Volatile var ultimo = reloj()
         @Volatile private var viva = true
+        val porPrivada = socket.inetAddress?.let { privada?.esSuya(it) } == true
 
         /** Lee lo del otro hasta que se corte. */
         fun hablar() {
@@ -320,6 +342,8 @@ class EnlaceDeTelefonos(
 interface RedLocal {
     /** La dirección «para todos» de cada red local (el wifi, el punto de acceso del teléfono). Vacío: no está en ninguna. */
     fun difusion(): List<InetAddress>
+    /** Este teléfono está en una de esas redes. */
+    val hay: Boolean get() = difusion().isNotEmpty()
     /** Las demás direcciones de esas redes, para preguntar una por una donde el wifi no pasa lo que va a todos. */
     fun vecinas(): List<InetAddress>
     fun preparar(s: DatagramSocket) {}
@@ -350,6 +374,70 @@ object RedDelEquipo : RedLocal {
     internal fun vecinasDe(mia: Inet4Address): List<InetAddress> {
         val b = mia.address
         return (1..254).filter { it != (b[3].toInt() and 0xFF) }.map { InetAddress.getByAddress(byteArrayOf(b[0], b[1], b[2], it.toByte())) }
+    }
+}
+
+/**
+ * La red privada de los dos teléfonos (v1.394; Angel: «Puedes agregarle un tipo vpn», «Para los dos teléfonos»): una app como Tailscale puesta en los dos los
+ * junta aunque estén en casas distintas o con datos. La app no la arma ni la enciende: la usa si está. Por ella van solo las dos apps ([EnlaceDeTelefonos]);
+ * la conexión con el juego sigue como siempre.
+ *
+ * Ahí no hay «para todos» ni vecinos que probar: hay que saber la dirección del otro. Se aprende sola la primera vez que se enlazan (en el mismo wifi, por
+ * ejemplo), llega con el código copiado ([CodigoDelGrupo.paraCopiar]) o se escribe. Con que la sepa uno de los dos alcanza.
+ *
+ * [enLaVpn]: las direcciones que la VPN del celular le da a este teléfono, si hay una que lleve lo de la app. [leer] y [guardar]: la del otro teléfono.
+ * [entiende]: en las pruebas, para que valga también la de esta máquina.
+ */
+class RedPrivada(
+    private val enLaVpn: () -> List<InetAddress>,
+    private val leer: () -> String,
+    private val guardar: (String) -> Unit,
+    private val entiende: (String) -> InetAddress? = { direccion(it) },
+) : RedLocal {
+    /**
+     * La de este teléfono, para dársela al otro. Solo si es de las de Tailscale ([deTailscale]): la que da una VPN de las que cambian de país no le sirve a
+     * nadie.
+     */
+    val mia: String? get() = enLaVpn().firstOrNull { deTailscale(it) }?.hostAddress
+    /** La del otro teléfono; vacía si no se sabe. */
+    val delOtro: String get() = leer()
+
+    /** Hay por dónde encontrarse: una como Tailscale o, con cualquier otra VPN, si se escribió la dirección del otro. */
+    override val hay: Boolean get() = enLaVpn().let { v -> v.any { deTailscale(it) } || v.isNotEmpty() && entiende(delOtro) != null }
+    override fun difusion(): List<InetAddress> = listOfNotNull(entiende(delOtro))
+    override fun vecinas(): List<InetAddress> = emptyList()
+
+    /** A [d] se llega por esta red y no por el wifi. */
+    fun esSuya(d: InetAddress): Boolean = deTailscale(d) || d == entiende(delOtro)
+
+    /** El otro teléfono dijo la suya, ya enlazados. Devuelve si es nueva. */
+    fun aprender(texto: String): Boolean {
+        val d = direccion(texto)?.takeIf { deTailscale(it) }?.hostAddress ?: return false
+        if (d == delOtro) return false
+        guardar(d)
+        return true
+    }
+
+    companion object {
+        private val CUATRO = Regex("(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})")
+        private val SUELTA = Regex("(?<![\\d.])" + CUATRO.pattern + "(?![\\d.])")
+
+        /** Las que reparte Tailscale: de 100.64.0.0 a 100.127.255.255. */
+        fun deTailscale(d: InetAddress): Boolean = d.address.let { it.size == 4 && it[0].toInt() == 100 && (it[1].toInt() and 0xC0) == 64 }
+
+        /**
+         * La dirección que dice [texto], si es de una red privada; null si no. Una de internet no vale: el aviso con que se buscan saldría a la calle, y con él se
+         * puede probar la contraseña del grupo.
+         */
+        fun direccion(texto: String): InetAddress? {
+            val n = CUATRO.matchEntire(texto.trim())?.groupValues?.drop(1)?.map { it.toInt() } ?: return null
+            if (n.any { it > 255 }) return null
+            return InetAddress.getByAddress(ByteArray(4) { n[it].toByte() }).takeIf { it.isSiteLocalAddress || deTailscale(it) }
+        }
+
+        /** La dirección de Tailscale que venga en lo pegado con el código, en un renglón que no es el del código; null si no trae. */
+        fun enTexto(texto: String): String? = texto.lineSequence().filter { CodigoDelGrupo.SEPARADOR !in it }
+            .flatMap { SUELTA.findAll(it).map { m -> m.value } }.firstNotNullOfOrNull { t -> direccion(t)?.takeIf { deTailscale(it) }?.hostAddress }
     }
 }
 

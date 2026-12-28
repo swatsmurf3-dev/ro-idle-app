@@ -160,7 +160,7 @@ class LosDeAlla(
         const val LUGAR = 100
         /** Lo que tarda el juego en guardar el bot y su ficha en decirlo. */
         const val ESPERA_MS = 20_000L
-        const val SIN_WIFI = "Ahora no me comunico con el otro teléfono: revisa que los dos estén en el mismo wifi."
+        const val SIN_WIFI = "Ahora no me comunico con el otro teléfono: revisa que los dos estén en el mismo wifi o en la misma red privada."
         private const val MARCA = "t"
         private val SOLO_EN_SU_TELEFONO = setOf(AccionAviso.VOLVER_AL_AUTOMATICO, AccionAviso.VER_REGISTRO)
 

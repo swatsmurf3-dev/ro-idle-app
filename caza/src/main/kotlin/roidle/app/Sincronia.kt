@@ -12,6 +12,7 @@ import roidle.nucleo.EnlaceDeTelefonos
 import roidle.nucleo.Hallazgos
 import roidle.nucleo.MandoDelGrupo
 import roidle.nucleo.RedLocal
+import roidle.nucleo.RedPrivada
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -24,6 +25,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
  *
  * Por el mismo enlace, desde el que lleva el grupo se manejan las cuentas de los dos (v1.386, [MandoDelGrupo]): eso no espera al tic, porque es alguien tocando la
  * pantalla. Las fichas y los toques son de la app ([MandoDeLaApp]). Mientras se miran, van también los hallazgos de los del otro (v1.387).
+ *
+ * Con [privada] (v1.394, [RedPrivada]), se encuentran también fuera del mismo wifi. Ya enlazados, cada uno le dice al otro su dirección ahí: con una vez en el
+ * mismo wifi, después se encuentran desde cualquier lado.
  */
 class Sincronia(
     private val red: () -> RedLocal? = { Plataforma.redLocal },
@@ -34,6 +38,7 @@ class Sincronia(
     /** Lo que recogen los de aquí que vale la pena, y lo que se hace con lo del otro teléfono cuando llega. */
     private val hallazgos: () -> Hallazgos = { Registro.hallazgos },
     private val deAlla: (List<Hallazgos.Hallazgo>) -> Unit = { Registro.hallazgosDeAlla = it; Registro.avisarPantalla() },
+    private val privada: () -> RedPrivada? = { Plataforma.redPrivada },
     private val version: () -> String = { BuildConfigLite.version },
 ) {
     enum class Estado {
@@ -54,22 +59,27 @@ class Sincronia(
         SE_CORTO,
     }
 
-    /** Lo que se muestra: el [estado], desde cuándo (hora del reloj) y la versión de la app del otro, si la dijo. */
-    data class Vista(val estado: Estado, val desde: Long, val suVersion: String = "") {
+    /**
+     * Lo que se muestra: el [estado], desde cuándo (hora del reloj) y la versión de la app del otro, si la dijo. [porPrivada] (v1.394): van por la red privada y
+     * no por el wifi. [sinDireccion]: este está en una, pero no sabe la dirección del otro teléfono.
+     */
+    data class Vista(val estado: Estado, val desde: Long, val suVersion: String = "", val porPrivada: Boolean = false, val sinDireccion: Boolean = false) {
         val juntos: Boolean get() = estado == Estado.JUNTOS || estado == Estado.SE_CORTO
         /** Hay algo que arreglar para que vayan juntos. */
         val problema: Boolean get() = estado == Estado.SIN_WIFI || estado == Estado.NO_APARECE || estado == Estado.MISMO_PAPEL || estado == Estado.OTRA_VERSION
         val texto: String get() = when (estado) {
             Estado.APAGADA -> ""
-            Estado.SIN_WIFI -> "Este teléfono no está en un wifi: mientras tanto, los dos teléfonos se turnan."
-            Estado.BUSCA -> "Busco el otro teléfono en el wifi."
-            Estado.NO_APARECE -> "No encuentro el otro teléfono: pon los dos en el mismo wifi (no en el de invitados) y con RO Idle encendido. Mientras tanto se turnan."
+            Estado.SIN_WIFI -> "Este teléfono no está en un wifi ni en una red privada como Tailscale: mientras tanto, los dos teléfonos se turnan."
+            Estado.BUSCA -> "Busco el otro teléfono."
+            Estado.NO_APARECE -> if (sinDireccion) "No encuentro el otro teléfono en el mismo wifi, y no sé su dirección en la red privada: ponla en «Editar» el grupo. Mientras tanto se turnan."
+                else "No encuentro el otro teléfono: pon los dos en el mismo wifi (no en el de invitados) o en la misma red privada, como Tailscale, y con RO Idle encendido. " +
+                    "Mientras tanto se turnan."
             Estado.MISMO_PAPEL -> "Los dos teléfonos están puestos igual: en uno crea el grupo y en el otro únete con su código. Mientras tanto se turnan."
             Estado.OTRA_VERSION -> "Las dos apps no son de la misma versión" + (if (suVersion.isBlank()) "" else " (la del otro teléfono, v$suVersion)") +
                 ": actualiza RO Idle en los dos. Mientras tanto se turnan."
             Estado.SE_PRESENTAN -> "Encontré el otro teléfono; se cuentan cómo están sus cuentas."
-            Estado.JUNTOS -> "Sincronizados por el wifi: un solo piloto para las cuentas de los dos teléfonos."
-            Estado.SE_CORTO -> "Se cortó el wifi entre los dos teléfonos; sigo con lo último que supe y lo busco otra vez."
+            Estado.JUNTOS -> "Sincronizados por ${if (porPrivada) "la red privada" else "el wifi"}: un solo piloto para las cuentas de los dos teléfonos."
+            Estado.SE_CORTO -> "Se cortó la conexión entre los dos teléfonos; sigo con lo último que supe y lo busco otra vez."
         }
     }
 
@@ -92,6 +102,8 @@ class Sincronia(
     private var contadoEn = 0L
     private var fichasEn = 0L
     private var loMiraban = false
+    /** La dirección de este en la red privada que ya se le dijo al otro, en esta conexión. */
+    private var miaDicha: String? = null
     /** La hora del último [tic]: con ella se cuenta lo que espera respuesta. */
     @Volatile private var ultimoTic = 0L
 
@@ -121,15 +133,14 @@ class Sincronia(
             val m = MandoDelGrupo(lleva)
             llegaron = cola; mando = m
             val saludo = { compartido.saludo(version()).put("m", MandoDelGrupo.ENTIENDE) }
-            enlace = (if (puertos == null) EnlaceDeTelefonos(codigo, lleva, saludo, wifi, prisa = prisa) { if (!alLlegar(m, it)) cola += it }
-                else EnlaceDeTelefonos(codigo, lleva, saludo, wifi, puertos, prisa = prisa) { if (!alLlegar(m, it)) cola += it }).empezar()
+            enlace = EnlaceDeTelefonos(codigo, lleva, saludo, wifi, puertos ?: EnlaceDeTelefonos.PUERTOS, prisa = prisa, privada = privada()) { if (!alLlegar(m, it)) cola += it }.empezar()
         }
         val e = enlace ?: return antes != null
         while (true) compartido.recibir(llegaron.poll() ?: break)
         val enlazado = e.estado == EnlaceDeTelefonos.Estado.ENLAZADO
-        if (enlazado) buscaDesde = ahora
+        if (enlazado) buscaDesde = ahora else miaDicha = null
         if (enlazado && compartido.seEntienden) {
-            if (!compartido.contado || ahora - contadoEn >= CONTAR_MS) { contadoEn = ahora; mandar(e, compartido.cambios(cuentas())) }
+            if (!compartido.contado || ahora - contadoEn >= CONTAR_MS) { contadoEn = ahora; mandar(e, compartido.cambios(cuentas())); decirMiDireccion(e) }
             decision()?.let { d -> compartido.cambio(d)?.let { mandar(e, listOf(it)) } }
         }
         // Van juntos cuando cada uno sabe de las cuentas del otro.
@@ -147,13 +158,22 @@ class Sincronia(
             ahora - buscaDesde >= NO_APARECE_MS -> Estado.NO_APARECE
             else -> Estado.BUSCA
         }
-        if (estado != vista.estado || compartido.suVersion != vista.suVersion) vista = Vista(estado, if (estado != vista.estado) ahora else vista.desde, compartido.suVersion)
+        val porPrivada = when (estado) { Estado.JUNTOS -> e.porPrivada; Estado.SE_CORTO -> vista.porPrivada; else -> false }
+        val sinDireccion = estado == Estado.NO_APARECE && privada()?.let { it.hay && it.difusion().isEmpty() } == true
+        val nueva = Vista(estado, if (estado != vista.estado) ahora else vista.desde, compartido.suVersion, porPrivada, sinDireccion)
+        if (nueva != vista) vista = nueva
         mando?.let { manejar(it, enlazado, ahora, ajustes) }
         return quien != antes
     }
 
     /** Lo que no salió se le cuenta entero la próxima vez. */
     private fun mandar(e: EnlaceDeTelefonos, l: List<JSONObject>) { for (o in l) if (!e.mandar(o)) { compartido.repetir(); return } }
+
+    /** La dirección de este en la red privada, si el otro no la sabe todavía (v1.394). Una app de antes la deja pasar. */
+    private fun decirMiDireccion(e: EnlaceDeTelefonos) {
+        val mia = privada()?.mia ?: return
+        if (mia != miaDicha && e.mandar(JSONObject().put("t", DIRECCION).put("d", mia))) miaDicha = mia
+    }
 
     // ── Manejar los dos desde el que lleva el grupo ([MandoDelGrupo]) ──
 
@@ -169,7 +189,7 @@ class Sincronia(
         if (loMiraban && !miran) { fichasEn = 0L; app()?.yaNoMiran() }
         loMiraban = miran
         for (falta in m.sinRespuesta(ahora, cortado = !enlazado))
-            falta(MandoDelGrupo.Respuesta(false, if (enlazado) "El otro teléfono no contestó: prueba otra vez." else "Se cortó el wifi con el otro teléfono: no sé si lo hizo."))
+            falta(MandoDelGrupo.Respuesta(false, if (enlazado) "El otro teléfono no contestó: prueba otra vez." else "Se cortó la conexión con el otro teléfono: no sé si lo hizo."))
         val siguen = enlazado || quien != null
         tieneDeAlla = when {
             !m.lleva || !siguen -> MandoEntreTelefonos.Alla.NADA
@@ -188,8 +208,9 @@ class Sincronia(
         a.fichas { l -> mandar(m, m.cambios(l) + despues) }
     }
 
-    /** Algo llegó por el wifi (en su hilo). Si es de manejar un teléfono desde el otro, se hace ya; si no (false), espera al [tic]. */
+    /** Algo llegó del otro teléfono (en su hilo). Si es de manejar un teléfono desde el otro, se hace ya; si no (false), espera al [tic]. */
     private fun alLlegar(m: MandoDelGrupo, o: JSONObject): Boolean {
+        if (o.optString("t") == DIRECCION) { privada()?.aprender(o.optString("d")); return true }
         when (val l = m.recibir(o) ?: return false) {
             is MandoDelGrupo.Llego.Cambio -> if (m.lleva) app()?.llegaron(m.fichas)
             // Con la respuesta va cómo quedó su ficha: quien lo tocó ve el cambio y el aviso a la vez.
@@ -220,7 +241,7 @@ class Sincronia(
             m.sinRespuesta(0L, cortado = true).forEach { it(MandoDelGrupo.Respuesta(false, "El otro teléfono ya no está con este.")) }
             if (m.lleva) { app()?.llegaron(emptyList()); deAlla(emptyList()) } else if (loMiraban) app()?.yaNoMiran()
         }
-        tieneDeAlla = MandoEntreTelefonos.Alla.NADA; ajustesDelOtro = null; loMiraban = false; fichasEn = 0L
+        tieneDeAlla = MandoEntreTelefonos.Alla.NADA; ajustesDelOtro = null; loMiraban = false; fichasEn = 0L; miaDicha = null
         enlace?.close(); enlace = null; con = null; llegaron = ConcurrentLinkedQueue(); compartido.olvidar()
         quien = null; buscaDesde = 0L; juntosEn = 0L; contadoEn = 0L
         if (vista.estado != Estado.APAGADA) vista = Vista(Estado.APAGADA, 0L)
@@ -235,5 +256,6 @@ class Sincronia(
         const val AGUANTA_MS = 150_000L
         /** Buscando esto sin verlo, se avisa. */
         const val NO_APARECE_MS = 90_000L
+        private const val DIRECCION = "direccion"
     }
 }

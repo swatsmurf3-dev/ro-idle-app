@@ -124,6 +124,8 @@ fun Preferencias.guardarAMano(c: Context, m: AMano) = guardarAMano(c.almacenes, 
 fun Preferencias.grupo(c: Context) = grupo(c.almacenes)
 fun Preferencias.reparto(c: Context) = reparto(c.almacenes)
 fun Preferencias.guardarReparto(c: Context, r: roidle.nucleo.TusGrupos.Reparto) = guardarReparto(c.almacenes, r)
+fun Preferencias.direccionDelOtro(c: Context) = direccionDelOtro(c.almacenes)
+fun Preferencias.guardarDireccionDelOtro(c: Context, direccion: String) = guardarDireccionDelOtro(c.almacenes, direccion)
 fun Preferencias.guardarDeTodosLosGrupos(c: Context, otros: String, diferenciaEntrada: Int?) = guardarDeTodosLosGrupos(c.almacenes, otros, diferenciaEntrada)
 fun Preferencias.guardarGrupo(c: Context, g: Grupo) = guardarGrupo(c.almacenes, g)
 

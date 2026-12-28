@@ -40,6 +40,12 @@ object CodigoDelGrupo {
     }
 
     /**
+     * El [codigo] como se copia para el otro teléfono: con la dirección de este en la red privada ([RedPrivada.mia]), si tiene, en otro renglón. Una app de antes
+     * de la v1.394 lee solo el código.
+     */
+    fun paraCopiar(codigo: String, direccion: String?): String = if (direccion.isNullOrBlank()) codigo else "$codigo\nRed privada: $direccion"
+
+    /**
      * Lo que dice [texto], escrito o pegado: la primera línea que tenga las dos partes (al pegarlo de un chat puede venir con otras). Null si no es un código: le
      * falta una parte o es más largo de lo que deja el juego.
      */

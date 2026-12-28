@@ -681,6 +681,10 @@ object Preferencias {
         grupo(c)
     }
 
+    /** La dirección del otro teléfono de un grupo en dos en la red privada (v1.394, [roidle.nucleo.RedPrivada]); vacía si no se sabe. */
+    fun direccionDelOtro(c: Almacenes): String = p(c).getString("tg_direccion_del_otro", "").orEmpty()
+    fun guardarDireccionDelOtro(c: Almacenes, direccion: String) { p(c).edit().putString("tg_direccion_del_otro", direccion.trim()).apply() }
+
     /** Lo de todos los grupos (los otros personajes tuyos, la diferencia de nivel para entrar). */
     fun guardarDeTodosLosGrupos(c: Almacenes, otros: String, diferenciaEntrada: Int?) {
         p(c).edit().putString("g_otros", otros).putInt("g_diferencia", diferenciaEntrada ?: 0).apply()

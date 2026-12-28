@@ -318,7 +318,7 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
 /**
  * Un grupo repartido en dos teléfonos, visto desde este (v1.385; Angel: «conectar un grupo en 2 teléfonos diferente […] para poder usar 2 cuentas en uno y
  * otras 2 en otro en un solo grupo»): [lleva], lo lleva este y muestra su [codigo]; si no, se unió con el del otro. [alla], las cuentas del otro teléfono que ya
- * están en el grupo, quien lo lleva primero; [juntos], los dos pilotos van sincronizados por el wifi; [notas], cómo va, en palabras.
+ * están en el grupo, quien lo lleva primero; [juntos], los dos pilotos van sincronizados; [notas], cómo va, en palabras.
  */
 @Immutable data class DosTelefonosVista(
     val lleva: Boolean,
@@ -333,6 +333,12 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     /** Sin el código a la vista: lleva la contraseña del grupo. */
     override fun toString(): String = "DosTelefonosVista(lleva=$lleva, juntos=$juntos, alla=${alla.map { it.nombre }}, notas=$notas)"
 }
+
+/**
+ * La red privada (Tailscale…) por donde se encuentran los dos teléfonos de un grupo sin estar en el mismo wifi (v1.394): [mia], la dirección de este en ella (null:
+ * no está en una), y [suya], la del otro teléfono (vacía: no se sabe).
+ */
+@Immutable data class RedPrivadaVista(val mia: String? = null, val suya: String = "")
 
 /** Algo que decir de cómo va un grupo; [problema]: hay algo que arreglar (en ámbar). */
 @Immutable data class NotaDelGrupo(val texto: String, val problema: Boolean = false)
@@ -350,6 +356,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val botinComun: Boolean = true,
     val otroTelefono: OtroTelefono = OtroTelefono.NO,
     val contrasena: String = "",
+    /** La dirección del otro teléfono en la red privada (v1.394), como la escribiste; null: no se tocó. */
+    val direccion: String? = null,
 ) {
     /** Sin la contraseña a la vista. */
     override fun toString(): String = "GrupoEditado(«$nombre», cuentas=$cuentas, lider=$lider, exp=$expRepartida, botin=$botinComun, otroTelefono=$otroTelefono)"

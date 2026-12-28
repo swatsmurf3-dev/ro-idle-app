@@ -5,10 +5,12 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import android.os.SystemClock
 import roidle.nucleo.RedDelEquipo
 import roidle.nucleo.RedLocal
 import java.io.IOException
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Socket
 
@@ -54,4 +56,30 @@ class RedDelWifi(contexto: Context) : RedLocal {
 
     private fun esWifi(r: ConnectivityManager, n: Network): Boolean =
         r.getNetworkCapabilities(n)?.let { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } == true
+}
+
+/**
+ * La VPN del celular, si hay una encendida y lleva lo de esta app (v1.394, [roidle.nucleo.RedPrivada]): con una como Tailscale en los dos teléfonos, se encuentran
+ * aunque no estén en el mismo wifi. Aquí solo se mira qué dirección le da a este; no se enciende ni se cambia nada, y no pide permiso.
+ */
+class VpnDelCelular(contexto: Context) {
+    private val app = contexto.applicationContext
+    private class Leido(val en: Long, val direcciones: List<InetAddress>)
+    @Volatile private var leido: Leido? = null
+
+    /** Las que le da a este teléfono; vacío sin VPN, o si la VPN deja afuera a la app. Lo miran la pantalla y la caza cada segundo: se recuerda [RECUERDA_MS]. */
+    fun direcciones(): List<InetAddress> {
+        val ahora = SystemClock.elapsedRealtime()
+        leido?.takeIf { ahora - it.en in 0 until RECUERDA_MS }?.let { return it.direcciones }
+        return leer().also { leido = Leido(ahora, it) }
+    }
+
+    /** Con una VPN que lleve lo de la app, Android la da como su red de siempre, aunque por ella no salga todo lo de internet. */
+    internal fun leer(): List<InetAddress> = try {
+        val r = app.getSystemService(ConnectivityManager::class.java)
+        r?.activeNetwork?.takeIf { r.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+            ?.let { r.getLinkProperties(it) }?.linkAddresses.orEmpty().map { it.address }.filterIsInstance<Inet4Address>()
+    } catch (_: RuntimeException) { emptyList() }
+
+    private companion object { const val RECUERDA_MS = 3_000L }
 }

@@ -2,6 +2,7 @@ package roidle.caza
 
 import roidle.nucleo.MandoDelGrupo
 import roidle.nucleo.RedLocal
+import roidle.nucleo.RedPrivada
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -28,6 +29,9 @@ object Plataforma {
      * datos (`RedDelWifi`); en el servidor y en las pruebas de la caza no hay (null) y los dos lados van por turnos.
      */
     @Volatile var redLocal: RedLocal? = null
+
+    /** La red privada (Tailscale…) por donde se encuentran si no están en el mismo wifi (v1.394). La pone la app; en el servidor y en las pruebas, null. */
+    @Volatile var redPrivada: RedPrivada? = null
 
     /**
      * Lo que la app sabe hacer con los personajes de los dos teléfonos de un grupo (v1.386, [roidle.nucleo.MandoDelGrupo]): lo pone la app; en el servidor y en

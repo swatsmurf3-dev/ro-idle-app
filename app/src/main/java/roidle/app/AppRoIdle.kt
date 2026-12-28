@@ -7,6 +7,7 @@ import android.os.Process
 import android.os.SystemClock
 import roidle.caza.Pantalla
 import roidle.caza.Plataforma
+import roidle.nucleo.RedPrivada
 
 /**
  * La app de Android (v1.308): al arrancar, antes que la pantalla y el servicio, le da a la caza lo de Android ([plataformaAndroid]).
@@ -17,6 +18,10 @@ class AppRoIdle : Application() {
         plataformaAndroid()
         // El wifi por donde se encuentran los dos teléfonos de un grupo (v1.385).
         Plataforma.redLocal = RedDelWifi(this)
+        // Y, si no están en el mismo wifi, la red privada de los dos (Tailscale…, v1.394).
+        Plataforma.redPrivada = VpnDelCelular(this).let { vpn ->
+            RedPrivada(vpn::direcciones, { Preferencias.direccionDelOtro(this) }, { Preferencias.guardarDireccionDelOtro(this, it) })
+        }
         // Y lo que se ve y se toca de los del otro teléfono desde el que lleva el grupo (v1.386).
         Plataforma.mando = MandoEnLaApp(this)
     }
