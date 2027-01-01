@@ -5,7 +5,7 @@ name: Pruebas
 # también arma el APK final, como main, para que un error al compilarlo no aparezca recién allí.
 on:
   push:
-    branches: ["claude/**"]
+    branches: ["claude/**", "feature/chromium-engine"]
     paths-ignore:
       - "**.md"
   workflow_dispatch:
