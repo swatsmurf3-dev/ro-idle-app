@@ -36,6 +36,33 @@ class CuentaNuevaV259Test {
         }
     }
 
+    @Test fun lasNuevasCuentasNoRepitenUsuarioNiPersonajeDeLasYaGeneradas() {
+        val rnd = Random(9127)
+        val generadas = ArrayList<CuentaNueva>()
+        repeat(250) { i ->
+            val nueva = CuentasNuevas.generar(
+                rnd = rnd,
+                femenino = i % 2 == 0,
+                ahora = 10_000L + i,
+                correo = "jugador@gmail.com",
+                existentes = generadas,
+            )
+            assertTrue(generadas.none { it.usuario.equals(nueva.usuario, ignoreCase = true) }, "Usuario repetido: ${nueva.usuario}")
+            assertTrue(generadas.none { it.personaje.equals(nueva.personaje, ignoreCase = true) }, "Personaje repetido: ${nueva.personaje}")
+            generadas += nueva
+        }
+    }
+
+    @Test fun alPedirOtroNombreDePersonajeNoReutilizaLosAnteriores() {
+        val usados = listOf("Kaelion", "Aeryn", "Velthar", "Soryn")
+        val rnd = Random(772)
+        repeat(100) {
+            val nuevo = CuentasNuevas.nombreDePersonaje(rnd, usados)
+            assertTrue(usados.none { it.equals(nuevo, ignoreCase = true) }, "Nombre repetido: $nuevo")
+            assertNull(CrearPersonaje.rechazo(nuevo))
+        }
+    }
+
     @Test fun sinElCorreoDelJugadorPideQueLoEscriba() {
         val c = CuentasNuevas.generar(Random(3), false, 1L)
         assertEquals("", c.correo)
