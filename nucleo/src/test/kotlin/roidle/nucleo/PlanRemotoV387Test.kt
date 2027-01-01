@@ -33,9 +33,9 @@ class PlanRemotoV387Test {
 
         val mensaje = assertNotNull(lider.plan(plan()))
         assertEquals("plan", mensaje.getString("t"))
-        assertEquals(Llego.Cambio, otro.recibir(viaje(mensaje)))
+        assertEquals(MandoDelGrupo.Llego.Cambio, otro.recibir(viaje(mensaje)))
         assertEquals(plan(), otro.planActual)
-        assertEquals(Llego.Nada, otro.recibir(viaje(mensaje)))
+        assertEquals(MandoDelGrupo.Llego.Nada, otro.recibir(viaje(mensaje)))
         assertNull(lider.plan(plan()), "no reenvía un plan que no cambió")
     }
 
@@ -49,7 +49,7 @@ class PlanRemotoV387Test {
 
         val corrupto = JSONObject().put("t", "plan").put("p",
             plan().aJson().put("nivel", 0))
-        assertEquals(Llego.Nada, otro.recibir(viaje(corrupto)))
+        assertEquals(MandoDelGrupo.Llego.Nada, otro.recibir(viaje(corrupto)))
         assertNull(otro.planActual)
         assertFalse(plan().copy(mapaId = "").valido())
     }
@@ -58,7 +58,7 @@ class PlanRemotoV387Test {
         val otro = MandoDelGrupo(lleva = false)
         otro.recibir(viaje(saludo()))
         val mensaje = JSONObject().put("t", "plan").put("p", plan().aJson())
-        assertIs<Llego.Cambio>(otro.recibir(viaje(mensaje)))
+        assertIs<MandoDelGrupo.Llego.Cambio>(otro.recibir(viaje(mensaje)))
         otro.recibir(viaje(saludo()))
         assertNull(otro.planActual)
     }
