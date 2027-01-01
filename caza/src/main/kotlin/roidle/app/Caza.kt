@@ -1119,6 +1119,45 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
     private val dichoDelEnlace = HashMap<Sincronia.Estado, Long>()
 
     /**
+     * Publica el resultado real del autopiloto para el teléfono que sigue al líder.
+     * No inventa destino: solo comparte cuando EleccionDeMapa ya produjo una decisión.
+     */
+    private fun compartirPlanCalculado(s: Sesion) {
+        val cfg = s.configDeGrupo
+        if (!cfg.compartido || cfg.loLlevaElOtro || ConOtroTelefono.sigue || Registro.grupoMiembro) return
+        val decision = Autopiloto.decisionMapa ?: return
+        val mapaId = decision.mapa
+        val mapaNombre = Registro.datos.mapas[mapaId]?.nombre
+            ?: Registro.catalogo?.mapa(mapaId)?.nombre
+            ?: return
+        val nivel = Registro.parametro("Nivel base")?.toInt()?.takeIf { it in 1..999 } ?: return
+        val clase = Registro.clase?.let { Registro.claseNombre(it) }?.takeIf { it.isNotBlank() } ?: return
+        val build = Autopiloto.build?.paraClase(Registro.clase)
+        val objetivo = build?.fase(nivel)?.objetivo
+        val atributos = objetivo?.let { a ->
+            roidle.nucleo.Atributos.NOMBRES_DEL_JUEGO.zip(a.lista()).toMap()
+        }.orEmpty()
+        val habilidades = build?.habilidades.orEmpty()
+            .filter { it.nombre.isNotBlank() }
+            .associate { it.nombre.take(40) to it.nivel.coerceIn(0, 999) }
+            .entries.take(24).associate { it.toPair() }
+        val personaje = Autopiloto.nombrePrincipal().take(48).ifBlank { return }
+        val firma = listOf(personaje, clase, nivel, mapaId, atributos.toSortedMap(), habilidades.toSortedMap()).toString()
+        val revision = firma.hashCode().toLong() and 0x7fffffffL
+        val plan = roidle.nucleo.MandoDelGrupo.Plan(
+            personaje = personaje,
+            clase = clase.take(48),
+            nivel = nivel,
+            mapaId = mapaId.take(80),
+            mapaNombre = mapaNombre.take(80),
+            atributos = atributos,
+            habilidades = habilidades,
+            revision = revision,
+        )
+        sincronia.compartirPlan(plan)
+    }
+
+    /**
      * Lo de este segundo del enlace con el otro teléfono (v1.385, [Sincronia]): se cuentan cómo están las cuentas de cada uno y qué quieren cazar y, el que
      * lleva el grupo, qué decidió. Con los dos pilotos juntos, la sesión de cada cuenta de aquí sabe que no hay turnos.
      */
