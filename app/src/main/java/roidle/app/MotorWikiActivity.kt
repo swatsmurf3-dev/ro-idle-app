@@ -51,7 +51,7 @@ class MotorWikiActivity : Activity() {
         estado=TextView(this).apply { text="Selecciona RO-Idle-datos-236.zip. No se necesita iniciar sesión." }
         col.addView(estado)
         web=WebView(this)
-        configurarUserAgentNavegador(web)
+        configurarWebViewBase(web)
         col.addView(web,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
         setContentView(col)
         web.settings.javaScriptEnabled=true
