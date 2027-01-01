@@ -213,6 +213,20 @@ class Sincronia(
         return e.mandar(o).also { if (!it) m.noSalio(o) }
     }
 
+    /**
+     * Comparte con el segundo teléfono el plan recomendado de build y mapa.
+     * El plan es información de estrategia; la aplicación receptora lo presenta para revisión.
+     */
+    fun compartirPlan(plan: MandoDelGrupo.Plan): Boolean {
+        val m = mando ?: return false
+        val e = enlace ?: return false
+        if (!m.lleva || !m.seEntienden || e.estado != EnlaceDeTelefonos.Estado.ENLAZADO) return false
+        val mensaje = m.plan(plan) ?: return true
+        val salio = e.mandar(mensaje)
+        if (!salio) m.repetir()
+        return salio
+    }
+
     /** Deja el enlace y lo que contó el otro teléfono. */
     fun olvidar() {
         mando?.let { m ->
