@@ -70,6 +70,23 @@ class CrearCuentaActivity : Activity() {
             setBackgroundColor(Color.rgb(0x07, 0x0B, 0x16))
             setOnClickListener { finish() }
         }
+        val barra = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.rgb(0x07, 0x0B, 0x16))
+            addView(volver, LinearLayout.LayoutParams(0, dp(52f), 1f))
+            val diagnostico = TextView(this@CrearCuentaActivity).apply {
+                text = "Diagnóstico"
+                setTextColor(Color.rgb(0xE8, 0xBE, 0x6A))
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(12f), 0, dp(16f), 0)
+                setOnClickListener {
+                    startActivity(Intent(this@CrearCuentaActivity, DiagnosticoNavegadorActivity::class.java))
+                }
+            }
+            addView(diagnostico, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52f)))
+        }
         estado = TextView(this).apply {
             text = if (cuenta != null) "Abriendo la página del juego…" else "Cuando la crees, vuelve y escribe el usuario y la contraseña en la pantalla de inicio."
             setTextColor(Color.rgb(0xEC, 0xE6, 0xD6)); textSize = 14f
@@ -82,7 +99,7 @@ class CrearCuentaActivity : Activity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(0x0A, 0x0F, 0x1E))
-            addView(volver, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f)))
+            addView(barra, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f)))
             addView(estado, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
