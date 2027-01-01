@@ -150,7 +150,7 @@ class FlujoDeCuentaNueva(
         // Ya se está creando: solo se muestra cómo va (v1.393).
         if (creandoId == id) { elegir(id); pintar(); return null }
         if (otroNombre) {
-            c = c.copy(personaje = CuentasNuevas.nombreDePersonaje(rnd))
+            c = c.copy(personaje = CuentasNuevas.nombreDePersonaje(rnd, lista.filterNot { it.generada == id }.map { it.personaje }))
             guardar(c)
         }
         elegir(id)
