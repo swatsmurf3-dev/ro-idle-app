@@ -1,8 +1,10 @@
 package roidle.app
 
 import android.content.Context
+import org.json.JSONObject
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.WebExtension
 
 /**
  * Punto único de acceso al motor Gecko integrado en RO Idle.
@@ -11,6 +13,10 @@ import org.mozilla.geckoview.GeckoSession
  * No comparte cookies ni estado de navegación entre sesiones por accidente.
  */
 internal object MotorGecko {
+    private const val EXTENSION_ID = "roidle-bridge@local"
+    private const val EXTENSION_URI = "resource://android/assets/roidle-bridge/"
+    private const val NATIVE_APP = "roidle.bridge"
+
     @Volatile private var runtime: GeckoRuntime? = null
 
     fun runtime(context: Context): GeckoRuntime =
@@ -20,4 +26,43 @@ internal object MotorGecko {
 
     fun nuevaSesion(context: Context): GeckoSession =
         GeckoSession().also { it.open(runtime(context)) }
+
+    /**
+     * Instala el puente empaquetado y conecta únicamente esta sesión.
+     * El contenido web se considera no confiable: solo se aceptan mensajes JSON
+     * de tipo page-ready y se devuelve un acuse sin datos de cuenta.
+     */
+    fun conectarPuente(
+        context: Context,
+        session: GeckoSession,
+        alAbrirPagina: (String) -> Unit,
+        alFallar: (Throwable) -> Unit
+    ) {
+        runtime(context).webExtensionController
+            .ensureBuiltIn(EXTENSION_URI, EXTENSION_ID)
+            .accept(
+                { extension ->
+                    session.webExtensionController.setMessageDelegate(
+                        extension,
+                        object : WebExtension.MessageDelegate {
+                            override fun onConnect(port: WebExtension.Port) {
+                                port.setDelegate(object : WebExtension.PortDelegate {
+                                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                                        val json = message as? JSONObject ?: return
+                                        if (json.optString("type") != "page-ready") return
+                                        val href = json.optString("href")
+                                        if (!href.startsWith("https://play.roclassicidle.com.br/") &&
+                                            !href.startsWith("https://roclassicidle.com.br/")) return
+                                        alAbrirPagina(href)
+                                        port.postMessage(JSONObject().put("type", "ack"))
+                                    }
+                                })
+                            }
+                        },
+                        NATIVE_APP
+                    )
+                },
+                { error -> alFallar(error) }
+            )
+    }
 }
