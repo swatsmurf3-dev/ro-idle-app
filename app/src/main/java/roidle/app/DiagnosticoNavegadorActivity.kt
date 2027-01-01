@@ -65,7 +65,7 @@ class DiagnosticoNavegadorActivity : Activity() {
         raiz.addView(barra)
 
         val intro = TextView(this).apply {
-            text = "Esta pantalla examina el WebView que usa RO Idle. No abre Chrome, no visita sitios externos y no muestra ni copia contraseñas o valores de cookies."
+            text = "Esta pantalla mide una instancia independiente de diagnóstico con la configuración base compartida de RO Idle. No es una captura en vivo de las otras pantallas, que pueden tener ajustes propios. No abre Chrome ni visita sitios externos."
             textSize = 13f
             setTextColor(Color.rgb(190, 196, 210))
             setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
@@ -105,14 +105,11 @@ class DiagnosticoNavegadorActivity : Activity() {
         setContentView(raiz)
 
         web = WebView(this)
+        configurarUserAgentNavegador(web)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = false
-            allowFileAccess = false
-            allowContentAccess = false
             blockNetworkLoads = true
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
         }
         web.addJavascriptInterface(PuenteDiagnostico(), "ROIDLE_DIAG")
         web.webChromeClient = WebChromeClient()
@@ -163,7 +160,11 @@ class DiagnosticoNavegadorActivity : Activity() {
         b.appendLine("Cookies aceptadas: ${android.webkit.CookieManager.getInstance().acceptCookie()}")
         b.appendLine("Acceso a archivos: ${web.settings.allowFileAccess}")
         b.appendLine("Acceso a contenido: ${web.settings.allowContentAccess}")
-        b.appendLine("Bloqueo de red en esta pantalla: ${web.settings.blockNetworkLoads}")
+        b.appendLine("Contenido mixto: ${web.settings.mixedContentMode} (0 = nunca permitir)")
+        b.appendLine("Ventanas JavaScript automáticas: ${web.settings.javaScriptCanOpenWindowsAutomatically}")
+        b.appendLine("Ventanas múltiples: ${web.settings.supportMultipleWindows}")
+        b.appendLine("Cookies de terceros aceptadas en esta instancia: ${android.webkit.CookieManager.getInstance().acceptThirdPartyCookies(web)}")
+        b.appendLine("Bloqueo de red en esta pantalla: ${web.settings.blockNetworkLoads} (solo diagnóstico)")
         b.appendLine()
         b.appendLine("[JAVASCRIPT]")
         b.appendLine("Esperando navigator y User-Agent Client Hints…")
@@ -188,7 +189,7 @@ class DiagnosticoNavegadorActivity : Activity() {
             completo.appendLine("No se leen cookies, tokens, contraseñas ni datos de sesión.")
             completo.appendLine("Los encabezados HTTP reales de la petición no se pueden confirmar desde navigator; requieren una captura del lado del servidor.")
             completo.appendLine("Los Client Hints de alta entropía solo aparecen si Chromium los expone en este WebView.")
-            completo.appendLine("Esta pantalla usa contenido local; no altera el User-Agent de las otras pantallas.")
+            completo.appendLine("Esta pantalla usa contenido local y una instancia independiente; las opciones particulares de Juego, Crear cuenta, En vivo y Wiki deben comprobarse en sus propias pantallas.")
             informe.clear()
             informe.append(completo)
             resultado.text = completo.toString()
