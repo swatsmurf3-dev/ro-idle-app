@@ -43,6 +43,9 @@
         <!-- Diagnóstico local del User-Agent, Chromium y APIs JavaScript del WebView. -->
         <activity android:name=".DiagnosticoNavegadorActivity" android:exported="false" />
 
+        <!-- Inspección manual de controles que Android expone de Chrome. -->
+        <activity android:name=".InspeccionChromeActivity" android:exported="false" />
+
         <!-- La página oficial para crear una cuenta, dentro de la app (v1.256). -->
         <activity
             android:name=".CrearCuentaActivity"
