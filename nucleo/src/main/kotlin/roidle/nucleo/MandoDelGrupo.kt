@@ -53,7 +53,7 @@ class MandoDelGrupo(
     val seEntienden: Boolean get() = entiende > 0
 
     /** Con cada conexión el otro puede haberse reiniciado: se le dice todo otra vez. Lo que él contó se queda hasta que lo cuente de nuevo. */
-    private fun deNuevo() { ajustesDichos = null; planDicho = null; miraba = null; contadas.clear(); quienes = null; hallazgosDichos = null }
+    private fun deNuevo() { ajustesDichos = null; planDicho = null; planActual = null; miraba = null; contadas.clear(); quienes = null; hallazgosDichos = null }
 
     /** Algo de lo dicho no salió: la próxima vez, entero. */
     @Synchronized fun repetir() = deNuevo()
