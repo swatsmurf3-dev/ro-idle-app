@@ -48,6 +48,12 @@ internal object MotorGecko {
                         extension,
                         object : WebExtension.MessageDelegate {
                             override fun onConnect(port: WebExtension.Port) {
+                                // Rechazar puertos que no procedan de una página del juego.
+                                val origen = Uri.parse(port.sender.url).host.orEmpty()
+                                if (!JuegoActivity.delJuego(origen)) {
+                                    port.disconnect()
+                                    return
+                                }
                                 port.setDelegate(object : WebExtension.PortDelegate {
                                     override fun onPortMessage(message: Any, port: WebExtension.Port) {
                                         val json = message as? JSONObject ?: return
