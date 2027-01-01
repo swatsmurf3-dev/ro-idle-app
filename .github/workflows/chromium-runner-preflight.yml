@@ -1,6 +1,9 @@
 name: Chromium runner capacity preflight
 
 on:
+  push:
+    branches:
+      - feature/chromium-engine
   workflow_dispatch:
 
 permissions:
