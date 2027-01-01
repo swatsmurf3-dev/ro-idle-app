@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -88,6 +89,14 @@ class DiagnosticoNavegadorActivity : Activity() {
         acciones.addView(ejecutar, LinearLayout.LayoutParams(0, dp(44f), 1f).apply { marginEnd = dp(6f) })
         acciones.addView(copiar, LinearLayout.LayoutParams(0, dp(44f), 1f).apply { marginStart = dp(6f) })
         raiz.addView(acciones)
+
+        val filaMotor = LinearLayout(this).apply {
+            setPadding(dp(12f), 0, dp(12f), dp(8f))
+        }
+        filaMotor.addView(boton("Probar motor GeckoView") {
+            startActivity(Intent(this, PruebaGeckoViewActivity::class.java))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44f)))
+        raiz.addView(filaMotor)
 
         resultado = TextView(this).apply {
             text = "Preparando diagnóstico…"
