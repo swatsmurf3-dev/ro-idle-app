@@ -89,6 +89,15 @@ jobs:
       - name: Compilar el APK final (sin publicarlo)
         run: gradle :app:assembleRelease --console=plain
 
+      # Entrega instalable de la rama de trabajo; no publica ni modifica main.
+      - name: Guardar APK release como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ro-idle-release-arm64
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Informe de las pruebas (si fallaron)
         if: failure()
         continue-on-error: true
