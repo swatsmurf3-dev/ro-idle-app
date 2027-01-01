@@ -9677,6 +9677,11 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         fun pedirAlOtroTelefono(quien: String, que: String, datos: org.json.JSONObject, alContestar: (roidle.nucleo.MandoDelGrupo.Respuesta) -> Unit): Boolean =
             instancia?.sincronia?.pedir(quien, que, datos, alContestar) ?: false
 
+        /** El plan estructurado del teléfono líder; null si este teléfono no lo sigue o el enlace ya no es válido. */
+        fun planDelTelefonoPrincipal(): roidle.nucleo.MandoDelGrupo.Plan? =
+            try { instancia?.sincronia?.planRecibido } catch (e: Exception) { null }
+
+
         /** Desde la pantalla (v1.375): cambió cómo caza el grupo, en grupo o «Farmear por mi cuenta». */
         fun aplicarComoCazanYa(): Boolean = enServicio { i -> i.aplicarComoCazan(i.principalEnLaApp()) }
 
