@@ -81,6 +81,8 @@ class Sincronia(
     /** Lo que contó el otro teléfono; vale mientras [quien] no es null. */
     val alla: List<CuentaCompartida> get() = compartido.alla
     val suDecision: DecisionCompartida? get() = compartido.suDecision
+    /** Último plan estructurado recibido del líder; null si este teléfono lidera o se perdió el enlace. */
+    val planRecibido: MandoDelGrupo.Plan? get() = mando?.planActual?.takeIf { mando?.lleva == false && (vista.juntos || vista.estado == Estado.SE_CORTO) }
 
     @Volatile private var enlace: EnlaceDeTelefonos? = null
     @Volatile private var mando: MandoDelGrupo? = null
