@@ -54,7 +54,18 @@ internal object MotorGecko {
                                         val href = json.optString("href")
                                         if (!href.startsWith("https://play.roclassicidle.com.br/") &&
                                             !href.startsWith("https://roclassicidle.com.br/")) return
-                                        alAbrirPagina(href)
+                                        val diagnostico = buildString {
+                                            append(href)
+                                            append(" · frame=")
+                                            append(if (json.optBoolean("topFrame")) "principal" else "marco")
+                                            append(" · wrappedJSObject=")
+                                            append(json.optBoolean("hasWrappedJSObject"))
+                                            append(" · exportFunction=")
+                                            append(json.optBoolean("hasExportFunction"))
+                                            append(" · cloneInto=")
+                                            append(json.optBoolean("hasCloneInto"))
+                                        }
+                                        alAbrirPagina(diagnostico)
                                         port.postMessage(JSONObject().put("type", "ack"))
                                     }
                                 })
