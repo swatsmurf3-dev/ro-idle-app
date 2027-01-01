@@ -110,8 +110,9 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
 }
 
-// Conscrypt-Android carga conscrypt_jni, una biblioteca nativa disponible en Android pero no en la JVM de Robolectric.
-// Excluirlo únicamente del classpath de las pruebas unitarias; permanece empaquetado en los APK debug/release.
-configurations.matching { it.name == "testDebugUnitTestRuntimeClasspath" }.configureEach {
-    exclude(group = "org.conscrypt", module = "conscrypt-android")
+// Conscrypt carga conscrypt_jni, una biblioteca nativa de Android que no está disponible en la JVM de Robolectric.
+// Excluir todos los módulos del grupo org.conscrypt de los classpaths de ejecución de pruebas; las dependencias de la app
+// y el empaquetado de los APK debug/release permanecen intactos.
+configurations.matching { it.name.contains("Test") && it.name.endsWith("RuntimeClasspath") }.configureEach {
+    exclude(group = "org.conscrypt")
 }
