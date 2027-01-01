@@ -9,7 +9,7 @@ val corrida = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "roidle.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "roidle.app"
