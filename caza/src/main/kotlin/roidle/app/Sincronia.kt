@@ -220,7 +220,7 @@ class Sincronia(
     fun compartirPlan(plan: MandoDelGrupo.Plan): Boolean {
         val m = mando ?: return false
         val e = enlace ?: return false
-        if (!m.lleva || !m.seEntienden || e.estado != EnlaceDeTelefonos.Estado.ENLAZADO) return false
+        if (!m.lleva || !m.seEntienden || e.estado != EnlaceDeTelefonos.Estado.ENLAZADO || !plan.valido()) return false
         val mensaje = m.plan(plan) ?: return true
         val salio = e.mandar(mensaje)
         if (!salio) m.repetir()
