@@ -11,8 +11,8 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
 /**
- * Piloto aislado de GeckoView. No reemplaza las WebView actuales ni interviene en la lógica de caza.
- * La página about:buildconfig es interna del motor y permite comprobar que Gecko arrancó realmente.
+ * Piloto aislado de GeckoView. Carga el sitio real y prueba el puente nativo sin sustituir aún
+ * las pantallas productivas ni intervenir en la lógica de caza.
  */
 class PruebaGeckoViewActivity : Activity() {
     private lateinit var geckoView: GeckoView
