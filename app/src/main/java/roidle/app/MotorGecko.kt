@@ -10,8 +10,8 @@ import org.mozilla.geckoview.WebExtension
 /**
  * Punto único de acceso al motor Gecko integrado en RO Idle.
  *
- * El runtime vive mientras vive el proceso; cada pantalla conserva su propia sesión.
- * No comparte cookies ni estado de navegación entre sesiones por accidente.
+ * El runtime vive mientras vive el proceso; cada pantalla conserva su propia sesión y navegación.
+ * Las sesiones del mismo runtime pueden compartir cookies y almacenamiento del perfil Gecko.
  */
 internal object MotorGecko {
     private const val EXTENSION_ID = "roidle-bridge@local"
