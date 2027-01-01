@@ -28,7 +28,7 @@ class PruebaGeckoViewActivity : Activity() {
             setBackgroundColor(Color.rgb(10, 15, 30))
         }
         val header = TextView(this).apply {
-            text = "GECKOVIEW · MOTOR INTEGRADO\nPrueba aislada · Gecko, no Android System WebView"
+            text = "GECKOVIEW · MOTOR INTEGRADO\nPrueba del sitio real · sesión aislada"
             textSize = 13f
             setTextColor(Color.rgb(236, 230, 214))
             gravity = Gravity.CENTER_VERTICAL
@@ -47,7 +47,7 @@ class PruebaGeckoViewActivity : Activity() {
         session = MotorGecko.nuevaSesion(applicationContext)
         session.setContentDelegate(object : GeckoSession.ContentDelegate {})
         geckoView.setSession(session)
-        session.loadUri("about:buildconfig")
+        // Primera validación con el mismo sitio del juego; no cambia aún el motor de las pantallas productivas.\n        session.loadUri(JuegoActivity.URL)
     }
 
     override fun onResume() {
