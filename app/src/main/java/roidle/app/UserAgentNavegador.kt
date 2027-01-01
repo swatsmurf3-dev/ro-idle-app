@@ -9,7 +9,7 @@ import android.webkit.WebView
  * Cada pantalla conserva después sus opciones funcionales (por ejemplo, DOM Storage
  * o reproducción multimedia). No se habilita contenido mixto ni acceso local.
  */
-internal fun configurarUserAgentNavegador(web: WebView) {
+internal fun configurarWebViewBase(web: WebView) {
     val settings = web.settings
     val userAgentDelSistema = WebSettings.getDefaultUserAgent(web.context)
 
