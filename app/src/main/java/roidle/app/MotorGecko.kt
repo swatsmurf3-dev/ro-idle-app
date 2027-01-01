@@ -44,8 +44,12 @@ internal object MotorGecko {
             .ensureBuiltIn(EXTENSION_URI, EXTENSION_ID)
             .accept(
                 { extension ->
+                    val instalada = extension ?: run {
+                        alFallar(IllegalStateException("GeckoView no devolvió la extensión instalada"))
+                        return@accept
+                    }
                     session.webExtensionController.setMessageDelegate(
-                        extension,
+                        instalada,
                         object : WebExtension.MessageDelegate {
                             override fun onConnect(port: WebExtension.Port) {
                                 // Rechazar puertos que no procedan de una página del juego.
@@ -85,7 +89,7 @@ internal object MotorGecko {
                     )
                     alInstalar()
                 },
-                { error -> alFallar(error) }
+                { error -> alFallar(error ?: IllegalStateException("GeckoView no pudo instalar la extensión")) }
             )
     }
 }
