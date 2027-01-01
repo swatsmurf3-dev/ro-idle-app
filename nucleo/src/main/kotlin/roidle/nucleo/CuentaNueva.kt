@@ -205,7 +205,7 @@ object CuentasNuevas {
         existentes: Collection<CuentaNueva> = emptyList(),
     ): CuentaNueva {
         val usuariosUsados = existentes.mapTo(HashSet()) { it.usuario.lowercase() }
-        val personajesUsados = existentes.mapNotNullTo(HashSet()) { it.personaje.takeIf(String::isNotBlank)?.lowercase() }
+        val personajesUsados = existentes.mapNotNullTo(HashSet()) { cuenta -> cuenta.personaje.takeIf { it.isNotBlank() }?.lowercase() }
         val nombresUsados = existentes.mapTo(HashSet()) { it.nombre.lowercase() }
         val nombre = nombreHumano(rnd, femenino, nombresUsados)
         val usuario = usuarioUnico(rnd, nombre, usuariosUsados)
