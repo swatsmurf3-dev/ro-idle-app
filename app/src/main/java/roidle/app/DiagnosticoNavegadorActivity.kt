@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,6 +28,7 @@ class DiagnosticoNavegadorActivity : Activity() {
     private lateinit var resultado: TextView
     private lateinit var web: WebView
     private val informe = StringBuilder()
+    private var paginaLista = false
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
 
@@ -114,8 +116,13 @@ class DiagnosticoNavegadorActivity : Activity() {
         }
         web.addJavascriptInterface(PuenteDiagnostico(), "ROIDLE_DIAG")
         web.webChromeClient = WebChromeClient()
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                paginaLista = true
+                ejecutarDiagnostico()
+            }
+        }
         web.loadDataWithBaseURL("https://diagnostico.ro-idle.invalid/", HTML, "text/html", "UTF-8", null)
-        ejecutarDiagnostico()
     }
 
     private fun boton(texto: String, accion: () -> Unit) = TextView(this).apply {
@@ -129,6 +136,10 @@ class DiagnosticoNavegadorActivity : Activity() {
     }
 
     private fun ejecutarDiagnostico() {
+        if (!paginaLista) {
+            resultado.text = "Preparando el diagnóstico…"
+            return
+        }
         val paqueteWebView = try {
             WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName} (versionCode ${if (Build.VERSION.SDK_INT >=  P_VERSION_CODE) it.longVersionCode else it.versionCode.toLong()})" }
                 ?: "No disponible"
