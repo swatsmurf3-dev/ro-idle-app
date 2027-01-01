@@ -1127,6 +1127,9 @@ class MainActivity : ComponentActivity() {
         k.poner(col, k.botonLinea("Diagnóstico del navegador / WebView", alto = 46) {
             startActivity(Intent(this, DiagnosticoNavegadorActivity::class.java))
         })
+        k.poner(col, k.botonLinea("Inspeccionar el juego en Chrome", alto = 46) {
+            startActivity(Intent(this, InspeccionChromeActivity::class.java))
+        })
         armarObservados(col)
         armarDiagnosticoMotor(col)
     }
