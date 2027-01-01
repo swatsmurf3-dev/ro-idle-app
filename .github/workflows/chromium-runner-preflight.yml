@@ -1,0 +1,89 @@
+name: Chromium runner capacity preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-runner-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-runner:
+    name: Inspect Linux runner capacity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Report runner resources
+        id: capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CPU_COUNT="$(nproc)"
+          RAM_KB="$(awk '/MemTotal/ {print $2}' /proc/meminfo)"
+          RAM_GB="$((RAM_KB / 1024 / 1024))"
+          DISK_GB="$(df -BG "$RUNNER_TEMP" | awk 'NR==2 {gsub(/G/, "", $4); print $4}')"
+          ARCH="$(uname -m)"
+
+          echo "CPU_COUNT=$CPU_COUNT"
+          echo "RAM_GB=$RAM_GB"
+          echo "FREE_DISK_GB=$DISK_GB"
+          echo "HOST_ARCH=$ARCH"
+          echo "TARGET_ANDROID_ABI=arm64-v8a"
+          echo "TARGET_GN_CPU=arm64"
+
+          READY=true
+          REASONS=()
+
+          if (( CPU_COUNT < 8 )); then
+            READY=false
+            REASONS+=("CPU: $CPU_COUNT available; target is at least 8")
+          fi
+          if (( RAM_GB < 32 )); then
+            READY=false
+            REASONS+=("RAM: ${RAM_GB} GiB available; target is at least 32 GiB")
+          fi
+          if (( DISK_GB < 200 )); then
+            READY=false
+            REASONS+=("Disk: ${DISK_GB} GiB free; target is at least 200 GiB")
+          fi
+
+          {
+            echo "### Chromium build-runner preflight"
+            echo
+            echo "| Resource | Detected | Engineering gate |"
+            echo "|---|---:|---:|"
+            echo "| CPU | $CPU_COUNT | 8+ cores |"
+            echo "| RAM | ${RAM_GB} GiB | 32+ GiB |"
+            echo "| Free disk | ${DISK_GB} GiB | 200+ GiB |"
+            echo "| Host architecture | $ARCH | x86_64 recommended |"
+            echo "| Android target | arm64-v8a | GN target_cpu=arm64 |"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$ARCH" != "x86_64" ]]; then
+            READY=false
+            REASONS+=("Host architecture: $ARCH; this pipeline expects x86_64 Linux")
+          fi
+
+          if [[ "$READY" == true ]]; then
+            echo "### Result: runner passes the preliminary capacity gate" >> "$GITHUB_STEP_SUMMARY"
+            echo "The gate is a project safety threshold, not an official Chromium minimum." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Result: runner is not approved for a full Chromium build" >> "$GITHUB_STEP_SUMMARY"
+            for reason in "${REASONS[@]}"; do
+              echo "- $reason" >> "$GITHUB_STEP_SUMMARY"
+            done
+            echo "::warning::This runner is for diagnostics only. Do not start a full Chromium checkout/build here."
+          fi
+
+          echo "chromium_capacity_ready=$READY" >> "$GITHUB_OUTPUT"
+
+      - name: Explain next step
+        if: steps.capacity.outputs.chromium_capacity_ready != 'true'
+        run: |
+          echo "This run intentionally did not download or compile Chromium."
+          echo "Configure an eligible GitHub larger runner (or another Linux build host) before enabling the build job."
