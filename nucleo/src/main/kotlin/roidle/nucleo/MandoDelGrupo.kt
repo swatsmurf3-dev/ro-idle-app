@@ -53,7 +53,7 @@ class MandoDelGrupo(
     val seEntienden: Boolean get() = entiende > 0
 
     /** Con cada conexión el otro puede haberse reiniciado: se le dice todo otra vez. Lo que él contó se queda hasta que lo cuente de nuevo. */
-    private fun deNuevo() { ajustesDichos = null; miraba = null; contadas.clear(); quienes = null; hallazgosDichos = null }
+    private fun deNuevo() { ajustesDichos = null; planDicho = null; miraba = null; contadas.clear(); quienes = null; hallazgosDichos = null }
 
     /** Algo de lo dicho no salió: la próxima vez, entero. */
     @Synchronized fun repetir() = deNuevo()
@@ -69,6 +69,9 @@ class MandoDelGrupo(
         FICHAS -> if (lleva && llegoQuienes(o)) Llego.Cambio else Llego.Nada
         HECHO -> if (lleva) contestaron(o) else Llego.Nada
         HALLAZGOS -> if (lleva && llegaronHallazgos(o)) Llego.Recogieron else Llego.Nada
+        PLAN -> if (!lleva) leerPlan(o.optJSONObject("p"))?.let { nuevo ->
+            if (nuevo == planActual) Llego.Nada else { planActual = nuevo; Llego.Cambio }
+        } ?: Llego.Nada else Llego.Nada
         else -> null
     }
 
@@ -169,12 +172,26 @@ class MandoDelGrupo(
     /** Las opciones generales del que lleva el grupo; null si no las mandó. */
     @Volatile var ajustes: JSONObject? = null
         private set
+
+    /** Publica el plan recomendado para el personaje remoto; se envía solo si cambió. */
+    @Synchronized fun plan(p: Plan): JSONObject? {
+        if (!lleva || !seEntienden || !p.valido()) return null
+        val json = p.aJson()
+        val texto = json.toString()
+        if (texto == planDicho) return null
+        planDicho = texto
+        return JSONObject().put("t", PLAN).put("p", json)
+    }
     private var mirando = false
     private var llegoMira = false
     private var miranHasta = 0L
     private val contadas = HashMap<String, Map<String, String>>()
     private var quienes: List<String>? = null
     private var hallazgosDichos: Int? = null
+    /** Último plan de build y mapa recibido del teléfono líder. Es una recomendación estructurada; no ejecuta acciones en el juego. */
+    @Volatile var planActual: Plan? = null
+        private set
+    private var planDicho: String? = null
 
     /** La app está a la vista en el que lleva el grupo: hay que contarle cómo están las de aquí. Vence sola si se cierra sin avisar. */
     @Synchronized fun loMiran(ahora: Long): Boolean {
@@ -235,7 +252,48 @@ class MandoDelGrupo(
         private const val PEDIDO = "pedido"
         private const val HECHO = "hecho"
         private const val HALLAZGOS = "hallazgos"
+        private const val PLAN = "plan"
         private fun clave(nombre: String) = nombre.trim().lowercase()
+
+        /** Datos de estrategia que el líder comparte: build objetivo y mapa recomendado. No contiene coordenadas ni secuencias de toques. */
+        data class Plan(
+            val personaje: String,
+            val clase: String,
+            val nivel: Int,
+            val mapaId: String,
+            val mapaNombre: String,
+            val atributos: Map<String, Int>,
+            val habilidades: Map<String, Int>,
+            val revision: Long,
+        ) {
+            fun valido(): Boolean = personaje.isNotBlank() && personaje.length <= 48 &&
+                clase.isNotBlank() && clase.length <= 48 && nivel in 1..999 &&
+                mapaId.isNotBlank() && mapaId.length <= 80 && mapaNombre.isNotBlank() && mapaNombre.length <= 80 &&
+                revision >= 0 && valoresValidos(atributos) && valoresValidos(habilidades)
+
+            fun aJson(): JSONObject = JSONObject().put("personaje", personaje).put("clase", clase).put("nivel", nivel)
+                .put("mapaId", mapaId).put("mapaNombre", mapaNombre).put("atributos", objeto(atributos))
+                .put("habilidades", objeto(habilidades)).put("revision", revision)
+
+            companion object {
+                private fun valoresValidos(m: Map<String, Int>) = m.size <= 24 &&
+                    m.all { (k, v) -> k.isNotBlank() && k.length <= 40 && v in 0..999 }
+                private fun objeto(m: Map<String, Int>) = JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }
+
+                fun leer(o: JSONObject?): Plan? = runCatching {
+                    o ?: return null
+                    fun numeros(nombre: String): Map<String, Int> {
+                        val j = o.optJSONObject(nombre) ?: return emptyMap()
+                        return j.keys().asSequence().associateWith { j.getInt(it) }
+                    }
+                    Plan(o.getString("personaje"), o.getString("clase"), o.getInt("nivel"),
+                        o.getString("mapaId"), o.getString("mapaNombre"), numeros("atributos"),
+                        numeros("habilidades"), o.getLong("revision")).takeIf { it.valido() }
+                }.getOrNull()
+            }
+        }
+
+        private fun leerPlan(o: JSONObject?): Plan? = Plan.leer(o)
 
         /** La respuesta a [p], para mandársela a quien la pidió. */
         fun respuesta(p: Pedido, r: Respuesta): JSONObject = JSONObject().put("t", HECHO).put("n", p.numero).put("s", r.salio).put("x", r.texto)
