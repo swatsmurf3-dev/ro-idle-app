@@ -85,7 +85,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")
     // Motor GeckoView ARM64 aislado para validar integración antes de migrar pantallas existentes.
-    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139")
+    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:140.0.20250707120347")
     // «Ver en vivo» (v1.348): correr un guion antes que la página del juego y hablar con ella por mensajes.
     implementation("androidx.webkit:webkit:1.11.0")
     // La ficha de un personaje, de un teléfono al otro (v1.386: un grupo en dos teléfonos se maneja desde el que lo lleva).
