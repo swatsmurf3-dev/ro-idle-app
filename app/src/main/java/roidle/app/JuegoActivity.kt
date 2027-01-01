@@ -62,7 +62,7 @@ class JuegoActivity : Activity() {
         try { setTaskDescription(ActivityManager.TaskDescription("RO · ${personaje.ifBlank { "juego" }}")) } catch (e: Exception) { }
 
         web = WebView(this)
-        configurarUserAgentNavegador(web)
+        configurarWebViewBase(web)
         cortina = TextView(this).apply {
             text = "Entrando con ${personaje.ifBlank { "tu personaje" }}…\n\n(toca para ver el juego ya)"
             setTextColor(Color.WHITE); setBackgroundColor(Color.BLACK); textSize = 18f; gravity = Gravity.CENTER
