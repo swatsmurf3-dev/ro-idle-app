@@ -7,8 +7,6 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 
 /**
@@ -45,9 +43,8 @@ class PruebaGeckoViewActivity : Activity() {
         ))
         setContentView(root)
 
-        session = GeckoSession()
+        session = MotorGecko.nuevaSesion(applicationContext)
         session.setContentDelegate(object : GeckoSession.ContentDelegate {})
-        session.open(runtime())
         geckoView.setSession(session)
         session.loadUri("about:buildconfig")
     }
@@ -75,14 +72,4 @@ class PruebaGeckoViewActivity : Activity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()
 
-    private fun runtime(): GeckoRuntime = GeckoRuntimeHolder.get(applicationContext)
-
-    private object GeckoRuntimeHolder {
-        @Volatile private var instance: GeckoRuntime? = null
-
-        fun get(context: android.content.Context): GeckoRuntime =
-            instance ?: synchronized(this) {
-                instance ?: GeckoRuntime.create(context.applicationContext).also { instance = it }
-            }
-    }
 }
