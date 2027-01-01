@@ -139,14 +139,26 @@ object CuentasNuevas {
 
     private val NOMBRES_M = listOf("Mateo", "Santiago", "Sebastián", "Diego", "Nicolás", "Samuel", "Alejandro", "Daniel", "Martín", "Lucas",
         "Gabriel", "Tomás", "Joaquín", "Emiliano", "Andrés", "Felipe", "Rafael", "Bruno", "Gustavo", "Thiago", "Leonardo", "Rodrigo",
-        "Pablo", "Iván", "Hugo", "Marcos", "Adrián", "Julián", "Ricardo", "Fernando")
+        "Pablo", "Iván", "Hugo", "Marcos", "Adrián", "Julián", "Ricardo", "Fernando", "Ángel", "Benjamín", "Damián", "Esteban", "Fabián",
+        "Gael", "Iker", "Jerónimo", "Lautaro", "Máximo", "Nahuel", "Octavio", "Patricio", "Ramiro", "Simón", "Valentín", "Vicente",
+        "Alonso", "Bautista", "Ciro", "Dante", "Ezequiel", "Franco", "Ignacio", "Leandro", "Matías", "Thierry", "Ulises", "Facundo",
+        "Cristóbal", "Ernesto", "Ismael", "Javier", "Kevin", "Lorenzo", "Mauricio", "Néstor", "Renzo", "Salvador", "Teodoro", "Yahir",
+        "Abel", "Aarón", "Agustín", "Arturo", "Elías", "Emilio", "Felix", "Héctor", "Isaac", "Joel", "Marco", "Rogelio", "Saúl", "Tadeo")
     private val NOMBRES_F = listOf("Sofía", "Valentina", "Isabella", "Camila", "Lucía", "Martina", "Mariana", "Daniela", "Gabriela",
         "Victoria", "Elena", "Paula", "Julia", "Laura", "Carolina", "Renata", "Ximena", "Andrea", "Fernanda", "Beatriz", "Luana", "Larissa",
-        "Natalia", "Alicia", "Clara", "Inés", "Regina", "Abril", "Emilia", "Lorena")
+        "Natalia", "Alicia", "Clara", "Inés", "Regina", "Abril", "Emilia", "Lorena", "Alma", "Aitana", "Amalia", "Antonia", "Bianca",
+        "Catalina", "Celeste", "Delfina", "Elisa", "Eva", "Florencia", "Isidora", "Josefina", "Julieta", "Mía", "Milagros", "Olivia",
+        "Paloma", "Pilar", "Rocío", "Sara", "Violeta", "Zoe", "Agustina", "Ariadna", "Brenda", "Cecilia", "Diana", "Estela", "Frida",
+        "Irene", "Jimena", "Lara", "Maite", "Noelia", "Paulina", "Silvana", "Tamara", "Valeria", "Yasmin", "Ainhoa", "Araceli", "Bárbara")
     private val APELLIDOS = listOf("García", "Rodríguez", "Martínez", "López", "González", "Pérez", "Sánchez", "Ramírez", "Torres", "Flores",
         "Rivera", "Gómez", "Díaz", "Reyes", "Morales", "Ortiz", "Castillo", "Romero", "Herrera", "Medina", "Vargas", "Castro", "Ruiz",
         "Silva", "Souza", "Oliveira", "Santos", "Almeida", "Ferreira", "Costa", "Mendes", "Rocha", "Navarro", "Molina", "Delgado", "Rojas",
-        "Campos", "Vega", "Fuentes", "Cabrera")
+        "Campos", "Vega", "Fuentes", "Cabrera", "Acosta", "Aguirre", "Alvarado", "Arias", "Benítez", "Bravo", "Cárdenas", "Carrillo",
+        "Cervantes", "Contreras", "Cortés", "Cuevas", "Domínguez", "Duarte", "Escobar", "Espinoza", "Figueroa", "Galindo", "Gallardo",
+        "Guerrero", "Ibarra", "Juárez", "Lara", "León", "Luna", "Maldonado", "Marín", "Márquez", "Mejía", "Mendoza", "Miranda",
+        "Montes", "Muñoz", "Nava", "Núñez", "Ochoa", "Pacheco", "Padilla", "Palacios", "Paredes", "Paz", "Peña", "Peralta", "Ponce",
+        "Quintero", "Rangel", "Ríos", "Rivas", "Robles", "Salazar", "Salinas", "Sandoval", "Soto", "Suárez", "Tapia", "Trejo", "Valdez",
+        "Valencia", "Vázquez", "Zamora", "Zúñiga", "Barbosa", "Batista", "Cardoso", "Moura", "Nogueira", "Pereira", "Ribeiro", "Teixeira")
 
     /** Códigos de área de América del Norte: con 555-01xx ninguno llama a nadie. */
     private val AREAS = listOf(201, 202, 206, 212, 213, 214, 305, 310, 312, 323, 347, 404, 415, 424, 469, 512, 602, 617, 646, 702, 713,
@@ -155,10 +167,15 @@ object CuentasNuevas {
     // Los nombres de personaje: un comienzo, a veces un medio y un final, como de fantasía.
     private val INICIOS = listOf("Ka", "Ae", "Bri", "Cy", "Da", "Ely", "Fa", "Gwe", "Ha", "Isa", "Ja", "Kye", "Ly", "Ma", "Ny", "Ori", "Ra",
         "Sy", "Ta", "Va", "Xe", "Za", "Bel", "Cor", "Dra", "Eri", "Fen", "Gal", "Hel", "Ila", "Jor", "Kae", "Lor", "Mor", "Ner", "Ol", "Per",
-        "Quin", "Ryn", "Sel", "Tor", "Ul", "Vel", "Wyn", "Yr", "Zor")
-    private val MEDIOS = listOf("la", "ri", "no", "ve", "the", "ra", "li", "ma", "ne", "si", "ro", "di", "va", "mi", "len", "dor", "nae")
+        "Quin", "Ryn", "Sel", "Tor", "Ul", "Vel", "Wyn", "Yr", "Zor", "Ari", "Aza", "Cal", "Cae", "Dar", "Evo", "Fae", "Fir", "Gala", "Iri",
+        "Jae", "Kora", "Lio", "Mira", "Navi", "Ory", "Pha", "Rae", "Sora", "Tali", "Ura", "Vey", "Xan", "Yva", "Zai", "Aven", "Bela",
+        "Cira", "Dela", "Eira", "Fira", "Ivar", "Luma", "Nira", "Orin", "Runa", "Syla", "Thal", "Vara", "Zena")
+    private val MEDIOS = listOf("la", "ri", "no", "ve", "the", "ra", "li", "ma", "ne", "si", "ro", "di", "va", "mi", "len", "dor", "nae",
+        "ae", "io", "el", "an", "ir", "or", "ul", "ys", "en", "ar", "eth", "iel", "wyn", "sha", "tha", "ryn", "dra", "ria", "lia", "mir",
+        "nor", "ven", "zel", "kai", "rei", "lun", "sol", "ryn", "vyr", "ael", "eir", "oth", "uma", "ari", "esi", "iva", "oni")
     private val FINALES = listOf("n", "th", "ra", "ys", "or", "iel", "wyn", "ar", "is", "on", "eth", "ia", "us", "ax", "yn", "el", "ara",
-        "ion", "ane", "ric", "dris", "vain", "mir")
+        "ion", "ane", "ric", "dris", "vain", "mir", "ael", "ien", "ith", "ora", "ius", "eon", "ira", "aris", "eron", "yra", "anor", "eris",
+        "orin", "alis", "amir", "enya", "orin", "eira", "yss", "oth", "aris", "avor", "elis", "oria", "eon", "ir", "aith", "ionis")
 
     /** Lo que un nombre inventado no puede llevar dentro: palabrotas en español y portugués y lo que el juego reserva (GM, ADM…). */
     private val PROHIBIDOS = listOf("puta", "puto", "pinto", "caca", "merd", "bost", "porr", "xota", "rola", "pica", "cono", "culo", "pene",
@@ -179,24 +196,51 @@ object CuentasNuevas {
      * v1.267: la contraseña sale siempre de [secreto], el azar criptográfico, aunque lo demás salga de [rnd]. Antes salía del mismo
      * generador común (sembrado con la hora) que inventa el nombre del personaje, que cualquiera ve en el juego.
      */
-    fun generar(rnd: Random, femenino: Boolean, ahora: Long, correo: String = "", secreto: Random = AzarSeguro.random): CuentaNueva {
-        val nombre = (if (femenino) NOMBRES_F else NOMBRES_M).random(rnd)
-        val apellido = APELLIDOS.random(rnd)
-        val n = simple(nombre)
-        val a = simple(apellido)
-        val cifras = rnd.nextInt(100, 10_000).toString()
+    fun generar(
+        rnd: Random,
+        femenino: Boolean,
+        ahora: Long,
+        correo: String = "",
+        secreto: Random = AzarSeguro.random,
+        existentes: Collection<CuentaNueva> = emptyList(),
+    ): CuentaNueva {
+        val usuariosUsados = existentes.mapTo(HashSet()) { it.usuario.lowercase() }
+        val personajesUsados = existentes.mapNotNullTo(HashSet()) { it.personaje.takeIf(String::isNotBlank)?.lowercase() }
+        val nombresUsados = existentes.mapTo(HashSet()) { it.nombre.lowercase() }
+        val nombre = nombreHumano(rnd, femenino, nombresUsados)
+        val usuario = usuarioUnico(rnd, nombre, usuariosUsados)
         return CuentaNueva(
-            nombre = "$nombre $apellido",
+            nombre = nombre,
             telefono = telefono(rnd),
             correo = correo.trim(),
-            usuario = (n + "_" + a.take(3) + cifras).take(23),
+            usuario = usuario,
             contrasena = contrasena(secreto),
             femenino = femenino,
-            personaje = nombreDePersonaje(rnd),
+            personaje = nombreDePersonaje(rnd, personajesUsados),
             peinado = rnd.nextInt(CrearPersonaje.PEINADOS.first, CrearPersonaje.PEINADOS.last + 1),
             color = rnd.nextInt(CrearPersonaje.COLORES.first, CrearPersonaje.COLORES.last + 1),
             generada = ahora,
         )
+    }
+
+    private fun nombreHumano(rnd: Random, femenino: Boolean, usados: Set<String>): String {
+        val nombres = if (femenino) NOMBRES_F else NOMBRES_M
+        repeat(120) {
+            val candidato = "${nombres.random(rnd)} ${APELLIDOS.random(rnd)}"
+            if (candidato.lowercase() !in usados) return candidato
+        }
+        return "${nombres.random(rnd)} ${APELLIDOS.random(rnd)} ${rnd.nextInt(100, 999)}"
+    }
+
+    private fun usuarioUnico(rnd: Random, nombre: String, usados: Set<String>): String {
+        val base = simple(nombre.substringBefore(' ')) + "_" + simple(nombre.substringAfterLast(' ')).take(3)
+        repeat(500) {
+            val sufijo = rnd.nextInt(100_000, 1_000_000).toString()
+            val candidato = (base + sufijo).take(23)
+            if (candidato.lowercase() !in usados) return candidato
+        }
+        // Respaldo prácticamente inagotable, conservando el límite del formulario.
+        return (base.take(14) + rnd.nextInt(10_000_000, Int.MAX_VALUE).toString()).take(23)
     }
 
     /** Un número de los reservados para la ficción: +1 (área) 555-0100 a 555-0199. */
@@ -217,13 +261,28 @@ object CuentasNuevas {
     }
 
     /** Un nombre de personaje que el juego acepta ([CrearPersonaje.rechazo]): de 4 a 12 letras, sin palabrotas ni términos del equipo. */
-    fun nombreDePersonaje(rnd: Random): String {
-        repeat(60) {
-            val n = INICIOS.random(rnd) + (if (rnd.nextInt(100) < 55) MEDIOS.random(rnd) else "") + FINALES.random(rnd)
+    fun nombreDePersonaje(rnd: Random, usados: Collection<String> = emptyList()): String {
+        val existentes = usados.mapTo(HashSet()) { it.lowercase() }
+        repeat(600) {
+            // Dos o tres sílabas; el repertorio ampliado permite decenas de miles de combinaciones válidas.
+            val n = INICIOS.random(rnd) + (if (rnd.nextInt(100) < 72) MEDIOS.random(rnd) else "") + FINALES.random(rnd)
             val minusculas = n.lowercase()
-            if (n.length in 4..12 && PROHIBIDOS.none { it in minusculas } && CrearPersonaje.rechazo(n) == null) return n
+            if (n.length in 4..12 && minusculas !in existentes &&
+                PROHIBIDOS.none { it in minusculas } && CrearPersonaje.rechazo(n) == null) return n
         }
-        return "Viajero" + rnd.nextInt(100, 1000)
+        repeat(200) {
+            val base = (INICIOS.random(rnd) + FINALES.random(rnd)).take(9)
+            val candidato = (base + rnd.nextInt(10, 1000)).take(12)
+            val minusculas = candidato.lowercase()
+            if (minusculas !in existentes && PROHIBIDOS.none { it in minusculas } && CrearPersonaje.rechazo(candidato) == null)
+                return candidato
+        }
+        // Nunca reciclar un nombre de los ya guardados, incluso si el conjunto crece mucho.
+        var indice = 1
+        while (true) {
+            val candidato = "Rov" + indice++
+            if (candidato.lowercase() !in existentes && PROHIBIDOS.none { it in candidato.lowercase() }) return candidato
+        }
     }
 
     // ── Guardar ──────────────────────────────────────────────────────────────────────────────────────
