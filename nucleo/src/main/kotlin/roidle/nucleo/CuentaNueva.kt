@@ -229,7 +229,10 @@ object CuentasNuevas {
             val candidato = "${nombres.random(rnd)} ${APELLIDOS.random(rnd)}"
             if (candidato.lowercase() !in usados) return candidato
         }
-        return "${nombres.random(rnd)} ${APELLIDOS.random(rnd)} ${rnd.nextInt(100, 999)}"
+        val base = "${nombres.random(rnd)} ${APELLIDOS.random(rnd)}"
+        var indice = 2
+        while ("${base} ${indice}".lowercase() in usados) indice++
+        return "${base} ${indice}"
     }
 
     private fun usuarioUnico(rnd: Random, nombre: String, usados: Set<String>): String {
@@ -239,8 +242,12 @@ object CuentasNuevas {
             val candidato = (base + sufijo).take(23)
             if (candidato.lowercase() !in usados) return candidato
         }
-        // Respaldo prácticamente inagotable, conservando el límite del formulario.
-        return (base.take(14) + rnd.nextInt(10_000_000, Int.MAX_VALUE).toString()).take(23)
+        // Respaldo sin colisiones, incluso si se agotan los sufijos aleatorios probados.
+        var sufijo = 1L
+        while (true) {
+            val candidato = (base.take(13) + sufijo++).take(23)
+            if (candidato.lowercase() !in usados) return candidato
+        }
     }
 
     /** Un número de los reservados para la ficción: +1 (área) 555-0100 a 555-0199. */
