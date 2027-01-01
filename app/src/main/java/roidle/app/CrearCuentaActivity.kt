@@ -78,6 +78,7 @@ class CrearCuentaActivity : Activity() {
             setBackgroundColor(Color.rgb(0x07, 0x0B, 0x16))
         }
         web = WebView(this)
+        configurarUserAgentNavegador(web)
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(0x0A, 0x0F, 0x1E))

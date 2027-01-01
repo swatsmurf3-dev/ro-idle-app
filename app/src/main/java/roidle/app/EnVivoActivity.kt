@@ -101,6 +101,7 @@ class EnVivoActivity : Activity(), PuenteEnVivo.Vista {
     private fun armar() {
         val w = WebView(this)
         web = w
+        configurarUserAgentNavegador(w)
         val c = TextView(this).apply {
             setTextColor(Color.WHITE); setBackgroundColor(Color.BLACK); textSize = 18f; gravity = Gravity.CENTER
             setPadding(48, 48, 48, 48)
