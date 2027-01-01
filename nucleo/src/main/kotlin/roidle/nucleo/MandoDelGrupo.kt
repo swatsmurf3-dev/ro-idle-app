@@ -232,6 +232,46 @@ class MandoDelGrupo(
         return if (quien.isEmpty() || que.isEmpty()) null else Pedido(o.optLong("n"), quien, que, o.optJSONObject("d") ?: JSONObject())
     }
 
+    /** Datos de estrategia que el líder comparte: build objetivo y mapa recomendado. No contiene coordenadas ni secuencias de toques. */
+    data class Plan(
+        val personaje: String,
+        val clase: String,
+        val nivel: Int,
+        val mapaId: String,
+        val mapaNombre: String,
+        val atributos: Map<String, Int>,
+        val habilidades: Map<String, Int>,
+        val revision: Long,
+    ) {
+        fun valido(): Boolean = personaje.isNotBlank() && personaje.length <= 48 &&
+            clase.isNotBlank() && clase.length <= 48 && nivel in 1..999 &&
+            mapaId.isNotBlank() && mapaId.length <= 80 && mapaNombre.isNotBlank() && mapaNombre.length <= 80 &&
+            revision >= 0 && valoresValidos(atributos) && valoresValidos(habilidades)
+
+        fun aJson(): JSONObject = JSONObject().put("personaje", personaje).put("clase", clase).put("nivel", nivel)
+            .put("mapaId", mapaId).put("mapaNombre", mapaNombre).put("atributos", objeto(atributos))
+            .put("habilidades", objeto(habilidades)).put("revision", revision)
+
+        companion object {
+            private fun valoresValidos(m: Map<String, Int>) = m.size <= 24 &&
+                m.all { (k, v) -> k.isNotBlank() && k.length <= 40 && v in 0..999 }
+            private fun objeto(m: Map<String, Int>) = JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }
+
+            fun leer(o: JSONObject?): Plan? = runCatching {
+                o ?: return null
+                fun numeros(nombre: String): Map<String, Int> {
+                    val j = o.optJSONObject(nombre) ?: return emptyMap()
+                    return j.keys().asSequence().associateWith { j.getInt(it) }
+                }
+                Plan(o.getString("personaje"), o.getString("clase"), o.getInt("nivel"),
+                    o.getString("mapaId"), o.getString("mapaNombre"), numeros("atributos"),
+                    numeros("habilidades"), o.getLong("revision")).takeIf { it.valido() }
+            }.getOrNull()
+        }
+    }
+
+
+
     companion object {
         /** Lo que entiende esta versión, en el saludo. Sube si una app con la de antes leería mal las fichas o los pedidos. */
         const val ENTIENDE = 1
@@ -254,44 +294,6 @@ class MandoDelGrupo(
         private const val HALLAZGOS = "hallazgos"
         private const val PLAN = "plan"
         private fun clave(nombre: String) = nombre.trim().lowercase()
-
-        /** Datos de estrategia que el líder comparte: build objetivo y mapa recomendado. No contiene coordenadas ni secuencias de toques. */
-        data class Plan(
-            val personaje: String,
-            val clase: String,
-            val nivel: Int,
-            val mapaId: String,
-            val mapaNombre: String,
-            val atributos: Map<String, Int>,
-            val habilidades: Map<String, Int>,
-            val revision: Long,
-        ) {
-            fun valido(): Boolean = personaje.isNotBlank() && personaje.length <= 48 &&
-                clase.isNotBlank() && clase.length <= 48 && nivel in 1..999 &&
-                mapaId.isNotBlank() && mapaId.length <= 80 && mapaNombre.isNotBlank() && mapaNombre.length <= 80 &&
-                revision >= 0 && valoresValidos(atributos) && valoresValidos(habilidades)
-
-            fun aJson(): JSONObject = JSONObject().put("personaje", personaje).put("clase", clase).put("nivel", nivel)
-                .put("mapaId", mapaId).put("mapaNombre", mapaNombre).put("atributos", objeto(atributos))
-                .put("habilidades", objeto(habilidades)).put("revision", revision)
-
-            companion object {
-                private fun valoresValidos(m: Map<String, Int>) = m.size <= 24 &&
-                    m.all { (k, v) -> k.isNotBlank() && k.length <= 40 && v in 0..999 }
-                private fun objeto(m: Map<String, Int>) = JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }
-
-                fun leer(o: JSONObject?): Plan? = runCatching {
-                    o ?: return null
-                    fun numeros(nombre: String): Map<String, Int> {
-                        val j = o.optJSONObject(nombre) ?: return emptyMap()
-                        return j.keys().asSequence().associateWith { j.getInt(it) }
-                    }
-                    Plan(o.getString("personaje"), o.getString("clase"), o.getInt("nivel"),
-                        o.getString("mapaId"), o.getString("mapaNombre"), numeros("atributos"),
-                        numeros("habilidades"), o.getLong("revision")).takeIf { it.valido() }
-                }.getOrNull()
-            }
-        }
 
         private fun leerPlan(o: JSONObject?): Plan? = Plan.leer(o)
 
