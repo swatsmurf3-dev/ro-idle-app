@@ -36,6 +36,7 @@ internal object MotorGecko {
         context: Context,
         session: GeckoSession,
         alAbrirPagina: (String) -> Unit,
+        alInstalar: () -> Unit,
         alFallar: (Throwable) -> Unit
     ) {
         runtime(context).webExtensionController
@@ -61,6 +62,7 @@ internal object MotorGecko {
                         },
                         NATIVE_APP
                     )
+                    alInstalar()
                 },
                 { error -> alFallar(error) }
             )
