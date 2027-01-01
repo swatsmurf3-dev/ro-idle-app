@@ -1,0 +1,23 @@
+{
+ "cliente": "2.0.0-20270101143301",
+ "wiki": "bd5b5eb87c",
+ "copiadoEn": "2027-01-01 20:09 UTC",
+ "cargador": "1798813981470",
+ "motor": {
+  "contenido": 296,
+  "rev": "0a1d51d9e2",
+  "version": 1,
+  "codigo": "c8c0c12573"
+ },
+ "notas": "2027-01-01T10:30:37.740Z",
+ "extras": {
+  "datos/fichas-de-item.json": "a79db679275de0ae",
+  "datos/classes-dos-itens.json": "f5d583409fada6a2",
+  "datos/areas-de-skill.json": "2b7fbd55b41e761a",
+  "i18n/es/catalogo.json": "780a0b7012ab54c8",
+  "i18n/en/catalogo.json": "51f0d7c072ec1a5c",
+  "wiki/exemplos.json": "4b23735cf7467c34",
+  "wiki/motor.json": "6db6643113b8d1c2",
+  "novidades/ultima.json": "530a827b33dca60f"
+ }
+}

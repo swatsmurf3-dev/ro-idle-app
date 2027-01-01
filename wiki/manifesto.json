@@ -1,0 +1,33 @@
+{
+ "v": 1,
+ "rev": "bd5b5eb87c",
+ "conteudoVersion": 296,
+ "geradoEm": "2027-01-01T07:05:10.252Z",
+ "contagens": {
+  "monstros": 458,
+  "itens": 1828,
+  "mapas": 287,
+  "skills": 539,
+  "classes": 46,
+  "guias": 18,
+  "builds": 33,
+  "montagens": 99,
+  "sistemas": 28,
+  "patchNotes": 6,
+  "comunidade": 45
+ },
+ "arquivos": {
+  "indice": "indice.json",
+  "monstros": "monstros.json",
+  "itens": "itens.json",
+  "mapas": "mapas.json",
+  "skills": "skills.json",
+  "classes": "classes.json",
+  "tabelas": "tabelas.json",
+  "editorial": "editorial.json",
+  "builds": "builds.json",
+  "montagens": "montagens.json",
+  "patch-notes": "patch-notes.json",
+  "comunidade": "comunidade.json"
+ }
+}
