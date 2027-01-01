@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accesibilidad_juego_descripcion">Permite inspeccionar los controles visibles del juego en Chrome y ejecutar pulsaciones solicitadas explícitamente por RO Idle.</string>
+</resources>
