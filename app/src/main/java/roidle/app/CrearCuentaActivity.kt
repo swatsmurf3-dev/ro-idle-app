@@ -40,6 +40,9 @@ class CrearCuentaActivity : Activity() {
     private var cuenta: CuentaNueva? = null
     private var cargadaEn = 0L
     private var terminada = false
+    /** Evita consultas JS solapadas y detiene el sondeo cuando la pantalla no está visible. */
+    private var mirandoActiva = false
+    private var consultaPendiente = false
     private var avisoGuardado = ""
     /** Lo que había en el formulario: lo último que se vio y lo que había mientras se enviaba. */
     private var ultimo: JSONObject? = null
@@ -48,8 +51,18 @@ class CrearCuentaActivity : Activity() {
     private val mirar = object : Runnable {
         override fun run() {
             if (terminada || isFinishing) return
-            try { web.evaluateJavascript(JS_ESTADO) { r -> leerEstado(r) } } catch (e: Exception) { }
-            manejador.postDelayed(this, 700)
+            if (mirandoActiva && !consultaPendiente) {
+                consultaPendiente = true
+                try {
+                    web.evaluateJavascript(JS_ESTADO) { r ->
+                        consultaPendiente = false
+                        if (mirandoActiva && !terminada && !isFinishing) leerEstado(r)
+                    }
+                } catch (e: Exception) {
+                    consultaPendiente = false
+                }
+            }
+            if (mirandoActiva) manejador.postDelayed(this, 700)
         }
     }
 
@@ -155,7 +168,21 @@ class CrearCuentaActivity : Activity() {
             }
         }
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(if (cuenta != null) URL_ES else URL)
-        if (cuenta != null) manejador.postDelayed(mirar, 600)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (cuenta != null && !terminada) {
+            mirandoActiva = true
+            manejador.removeCallbacks(mirar)
+            manejador.post(mirar)
+        }
+    }
+
+    override fun onStop() {
+        mirandoActiva = false
+        manejador.removeCallbacks(mirar)
+        super.onStop()
     }
 
     /** Lo que contó la página (ver [JS_ESTADO]). */
