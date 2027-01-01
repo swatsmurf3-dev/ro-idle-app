@@ -91,6 +91,11 @@ dependencies {
     // La ficha de un personaje, de un teléfono al otro (v1.386: un grupo en dos teléfonos se maneja desde el que lo lleva).
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
+    // RO Tablet: conexión ADB inalámbrica con emparejamiento; inspección de Chrome en modo de solo lectura.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("com.github.MuntashirAkon:sun-security-android:1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+
     val compose = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(compose)
     implementation("androidx.compose.foundation:foundation")

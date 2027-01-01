@@ -35,6 +35,18 @@
             </intent-filter>
         </activity>
 
+        <!-- RO Tablet: lee el Chrome del segundo dispositivo mediante ADB inalámbrico, sin modificar el juego. -->
+        <activity
+            android:name=".TabletActivity"
+            android:exported="true"
+            android:label="RO Tablet"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Prueba manual del motor GeckoView; no sustituye aún las pantallas productivas. -->
         <activity android:name=".PruebaGeckoViewActivity" android:exported="false" />
 
