@@ -320,6 +320,16 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
  * otras 2 en otro en un solo grupo»): [lleva], lo lleva este y muestra su [codigo]; si no, se unió con el del otro. [alla], las cuentas del otro teléfono que ya
  * están en el grupo, quien lo lleva primero; [juntos], los dos pilotos van sincronizados por el wifi; [notas], cómo va, en palabras.
  */
+/** Build y mapa que recomienda el teléfono líder para revisar en el receptor. */
+@Immutable data class PlanRemotoVista(
+    val personaje: String,
+    val clase: String,
+    val nivel: Int,
+    val mapa: String,
+    val atributos: List<Pair<String, Int>>,
+    val habilidades: List<Pair<String, Int>>,
+)
+
 @Immutable data class DosTelefonosVista(
     val lleva: Boolean,
     val codigo: String,
@@ -329,6 +339,8 @@ enum class PilotoMision { HACIENDO, EN_COLA, SU_PILOTO, NO }
     val notas: List<NotaDelGrupo> = emptyList(),
     /** Las fichas de los del otro teléfono están aquí (v1.386): sus cifras cuentan en las del grupo y se manejan desde este. */
     val conFichas: Boolean = false,
+    /** Última recomendación recibida del teléfono que lleva el grupo. */
+    val plan: PlanRemotoVista? = null,
 ) {
     /** Sin el código a la vista: lleva la contraseña del grupo. */
     override fun toString(): String = "DosTelefonosVista(lleva=$lleva, juntos=$juntos, alla=${alla.map { it.nombre }}, notas=$notas)"
