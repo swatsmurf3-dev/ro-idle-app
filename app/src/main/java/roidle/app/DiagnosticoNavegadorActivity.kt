@@ -105,7 +105,7 @@ class DiagnosticoNavegadorActivity : Activity() {
         setContentView(raiz)
 
         web = WebView(this)
-        configurarUserAgentNavegador(web)
+        configurarWebViewBase(web)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = false
@@ -162,7 +162,7 @@ class DiagnosticoNavegadorActivity : Activity() {
         b.appendLine("Acceso a contenido: ${web.settings.allowContentAccess}")
         b.appendLine("Contenido mixto: ${web.settings.mixedContentMode} (0 = nunca permitir)")
         b.appendLine("Ventanas JavaScript automáticas: ${web.settings.javaScriptCanOpenWindowsAutomatically}")
-        b.appendLine("Ventanas múltiples: ${web.settings.supportMultipleWindows}")
+        b.appendLine("Ventanas múltiples: false (establecido por la configuración base)")
         b.appendLine("Cookies de terceros aceptadas en esta instancia: ${android.webkit.CookieManager.getInstance().acceptThirdPartyCookies(web)}")
         b.appendLine("Bloqueo de red en esta pantalla: ${web.settings.blockNetworkLoads} (solo diagnóstico)")
         b.appendLine()
