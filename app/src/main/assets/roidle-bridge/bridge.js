@@ -1,8 +1,8 @@
 (() => {
   "use strict";
 
-  // Este puente solo transporta mensajes entre la página autorizada y la app.
-  // No altera el comportamiento del sitio ni intenta modificar señales del navegador.
+  // Diagnóstico de capacidades del WebExtension en el documento del juego.
+  // No modifica el DOM, el WebSocket, el almacenamiento ni señales del navegador.
   let port;
   try {
     port = browser.runtime.connectNative("roidle.bridge");
@@ -18,11 +18,17 @@
   });
 
   port.onDisconnect.addListener(() => {
-    delete document.documentElement.dataset.roidleBridge;
+    if (document.documentElement) {
+      delete document.documentElement.dataset.roidleBridge;
+    }
   });
 
   port.postMessage({
     type: "page-ready",
-    href: location.href
+    href: location.href,
+    topFrame: window === window.top,
+    hasWrappedJSObject: typeof window.wrappedJSObject !== "undefined",
+    hasExportFunction: typeof exportFunction === "function",
+    hasCloneInto: typeof cloneInto === "function"
   });
 })();
