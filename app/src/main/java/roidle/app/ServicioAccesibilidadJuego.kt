@@ -63,7 +63,7 @@ class ServicioAccesibilidadJuego : AccessibilityService() {
     }
 
     private fun recolectar(nodo: AccessibilityNodeInfo, salida: MutableSet<String>, profundidad: Int) {
-        if (profundidad > 24 || salida.size >= 250 || !nodo.isVisibleToUser) return
+        if (profundidad > MAX_PROFUNDIDAD || salida.size >= MAX_TEXTOS || !nodo.isVisibleToUser) return
         nodo.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(salida::add)
         nodo.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(salida::add)
         for (i in 0 until nodo.childCount) {
@@ -73,6 +73,8 @@ class ServicioAccesibilidadJuego : AccessibilityService() {
 
     companion object {
         private const val PAQUETE_CHROME = "com.android.chrome"
+        private const val MAX_PROFUNDIDAD = 24
+        private const val MAX_TEXTOS = 250
         @Volatile private var instancia: ServicioAccesibilidadJuego? = null
 
         fun disponible(): Boolean = instancia != null
