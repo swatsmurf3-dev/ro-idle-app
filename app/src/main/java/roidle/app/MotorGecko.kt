@@ -1,6 +1,7 @@
 package roidle.app
 
 import android.content.Context
+import android.net.Uri
 import org.json.JSONObject
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
