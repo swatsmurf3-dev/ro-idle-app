@@ -35,6 +35,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Prueba manual del motor GeckoView; no sustituye aún las pantallas productivas. -->
+        <activity android:name=".PruebaGeckoViewActivity" android:exported="false" />
+
         <activity android:name=".MotorWikiActivity" android:exported="false" />
 
         <!-- Diagnóstico local del User-Agent, Chromium y APIs JavaScript del WebView. -->
