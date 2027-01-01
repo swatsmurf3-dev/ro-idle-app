@@ -1180,6 +1180,8 @@ class Caza(private val almacenes: Almacenes, private val lado: LadoDeLaCaza) : A
         s.sincronizadaCon(quien)
         companeros.forEach { it.sesion.sincronizadaCon(quien) }
         ConOtroTelefono.contar(quien != null, sincronia.alla, sincronia.suDecision, cfg.deAqui + laPrincipal() + companeros.map { it.a.nombre })
+        // El tic de enlace ocurre cada segundo; el protocolo solo transmite cuando cambió el plan.
+        compartirPlanCalculado(s)
         if (!cambio) return
         // Empiezan a ir juntos (o dejan de ir): lo que depende de con quién se cuenta se mira ya.
         companeros.forEach { it.configurarPronto = true; it.misionesRevisadasEn = 0L }
