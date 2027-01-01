@@ -48,7 +48,19 @@ class PruebaGeckoViewActivity : Activity() {
         session.setContentDelegate(object : GeckoSession.ContentDelegate {})
         geckoView.setSession(session)
         // Primera validación con el mismo sitio del juego; no cambia aún el motor de las pantallas productivas.
-        session.loadUri(JuegoActivity.URL)
+        MotorGecko.conectarPuente(
+            applicationContext,
+            session,
+            alAbrirPagina = { href ->
+                runOnUiThread { header.text = "GECKOVIEW · PUENTE CONECTADO\n$href" }
+            },
+            alInstalar = { session.loadUri(JuegoActivity.URL) },
+            alFallar = { error ->
+                runOnUiThread {
+                    header.text = "GECKOVIEW · ERROR DEL PUENTE\n${error.javaClass.simpleName}"
+                }
+            }
+        )
     }
 
     override fun onResume() {
