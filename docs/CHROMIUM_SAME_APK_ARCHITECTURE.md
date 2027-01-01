@@ -24,7 +24,12 @@ Producto final:
 - Adaptador propio Kotlin/JNI que comunica la app con el embedder Chromium.
 - Sin cambiar la firma, applicationId ni datos de producción durante la fase experimental.
 
-Flujo de compilación propuesto:
+## Plataforma de destino confirmada
+
+El dispositivo del usuario reporta ABI `arm64-v8a`. La configuración GN para el artefacto Android será `target_cpu="arm64"`. El runner Linux de CI puede ser x86_64; eso es una compilación cruzada hacia Android arm64, no una compilación para el host.
+
+## Flujo de compilación propuesto
+
 1. Checkout fijado de Chromium en un entorno Linux dedicado.
 2. Herramientas y dependencias Chromium fijadas por versión/revisión.
 3. Embedder propio Android bajo el árbol de Chromium, compilado con GN/Ninja junto con las dependencias internas necesarias.
@@ -58,7 +63,7 @@ No se copiarán las APIs de Android WebView como si fueran intercambiables. Las 
 
 ## Alcance inicial del POC
 
-Solo arm64-v8a inicialmente, sujeto a confirmar el ABI real del dispositivo objetivo.
+Solo arm64-v8a.
 
 El POC no tendrá acceso al servicio de caza ni a datos de cuentas. Será una Activity experimental que abrirá una página HTTPS de prueba y mostrará:
 - versión/revisión del motor que se compiló;
@@ -75,6 +80,14 @@ Pruebas de seguridad mínimas:
 - Sin interfaces JavaScript genéricas expuestas a cualquier origen.
 - Cookies y almacenamiento aislados por perfil/contexto.
 - Permisos solicitados solo cuando una función los necesita.
+
+## CI en GitHub Actions: estado y límites
+
+Se añadió `.github/workflows/chromium-runner-preflight.yml` a esta rama. Se ejecuta manualmente y mide CPU, RAM, espacio libre y arquitectura del runner estándar `ubuntu-24.04`. Informa si supera una puerta preliminar de capacidad (8 CPU, 32 GiB RAM y 200 GiB libres).
+
+Esos umbrales son una puerta de ingeniería conservadora del proyecto, no mínimos oficiales garantizados por Chromium. El workflow es deliberadamente solo diagnóstico: no descarga ni compila Chromium y no publica un APK falso.
+
+Los runners estándar Linux de GitHub tienen recursos muy inferiores al umbral de este proyecto (por ejemplo, 4 CPU, 16 GB RAM y 14 GB SSD en repositorios públicos; menos recursos en algunos repositorios privados). Para una compilación completa se deberá configurar un runner más grande compatible con el plan/cuenta, o un runner propio. La selección y facturación de runners grandes depende de la configuración real de la cuenta.
 
 ## Condiciones de aceptación antes de integrar en pantallas reales
 
@@ -95,13 +108,6 @@ Pruebas de seguridad mínimas:
 4. EnVivoActivity (última: su script document-start y mensajería con origen limitado requieren una API equivalente propia).
 
 La WebView actual permanecerá disponible como fallback experimental hasta que cada pantalla pase sus pruebas. No se eliminará el helper común ni se alterará la configuración de producción antes de completar la migración.
-
-## Infraestructura y límites prácticos
-
-- El checkout y build completo de Chromium no es razonable en Termux ni en un teléfono Android corriente. Se necesita Linux x86-64 con almacenamiento amplio, RAM suficiente y capacidad de compilación nativa; puede ser una estación de trabajo o runner dedicado.
-- La CI actual de RO Idle no debe compilar todo Chromium en cada build normal. Se propone pipeline separado que construya el motor al cambiar la revisión/configuración y publique artefactos inmutables con hash, ABI y revisión de Chromium.
-- Cada actualización de Chromium debe reconstruir y probar el motor. No se puede dejar congelado indefinidamente por el coste de compilación.
-- El APK aumentará significativamente de tamaño; no se fija una estimación hasta generar el primer artefacto real.
 
 ## No hacer
 
