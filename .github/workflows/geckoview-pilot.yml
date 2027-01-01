@@ -1,0 +1,45 @@
+name: GeckoView ARM64 pilot
+
+on:
+  push:
+    branches: [feature/chromium-engine]
+    paths:
+      - "app/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/geckoview-pilot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compile isolated GeckoView pilot
+        run: gradle :app:assembleDebug --console=plain --stacktrace
+
+      - name: Upload ARM64 pilot APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ro-idle-geckoview-arm64-pilot
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
