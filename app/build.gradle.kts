@@ -108,11 +108,12 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
+    // Robolectric necesita las clases de Conscrypt, pero la variante Android depende de conscrypt_jni.
+    // Esta variante JVM aporta las clases y bibliotecas nativas compatibles con el runner.
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.3")
 }
 
-// Conscrypt carga conscrypt_jni, una biblioteca nativa de Android que no está disponible en la JVM de Robolectric.
-// Excluir todos los módulos del grupo org.conscrypt de los classpaths de ejecución de pruebas; las dependencias de la app
-// y el empaquetado de los APK debug/release permanecen intactos.
+// La variante Android de Conscrypt no debe entrar en la JVM de Robolectric; se usa conscrypt-openjdk-uber en pruebas.
 configurations.matching { it.name.contains("Test") && it.name.endsWith("RuntimeClasspath") }.configureEach {
-    exclude(group = "org.conscrypt")
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
 }
