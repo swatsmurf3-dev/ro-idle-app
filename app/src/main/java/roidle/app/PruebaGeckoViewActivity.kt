@@ -47,7 +47,8 @@ class PruebaGeckoViewActivity : Activity() {
         session = MotorGecko.nuevaSesion(applicationContext)
         session.setContentDelegate(object : GeckoSession.ContentDelegate {})
         geckoView.setSession(session)
-        // Primera validación con el mismo sitio del juego; no cambia aún el motor de las pantallas productivas.\n        session.loadUri(JuegoActivity.URL)
+        // Primera validación con el mismo sitio del juego; no cambia aún el motor de las pantallas productivas.
+        session.loadUri(JuegoActivity.URL)
     }
 
     override fun onResume() {
