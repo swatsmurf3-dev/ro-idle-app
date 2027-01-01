@@ -109,3 +109,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
 }
+
+// Conscrypt-Android carga conscrypt_jni, una biblioteca nativa disponible en Android pero no en la JVM de Robolectric.
+// Excluirlo únicamente del classpath de las pruebas unitarias; permanece empaquetado en los APK debug/release.
+configurations.matching { it.name == "testDebugUnitTestRuntimeClasspath" }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
+}
