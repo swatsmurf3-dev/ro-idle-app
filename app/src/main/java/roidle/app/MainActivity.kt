@@ -1112,6 +1112,9 @@ class MainActivity : ComponentActivity() {
         }, peso = 1f)
         k.poner(acc, k.botonLinea("Motor matemático", alto = 44) { startActivity(Intent(this, MotorWikiActivity::class.java)) }, peso = 1f)
         k.poner(col, acc)
+        k.poner(col, k.botonLinea("Diagnóstico del navegador / WebView", alto = 46) {
+            startActivity(Intent(this, DiagnosticoNavegadorActivity::class.java))
+        })
         armarObservados(col)
         armarDiagnosticoMotor(col)
     }
