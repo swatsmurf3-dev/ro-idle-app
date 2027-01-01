@@ -59,8 +59,11 @@ internal object MotorGecko {
                                         val json = message as? JSONObject ?: return
                                         if (json.optString("type") != "page-ready") return
                                         val href = json.optString("href")
-                                        if (!href.startsWith("https://play.roclassicidle.com.br/") &&
-                                            !href.startsWith("https://roclassicidle.com.br/")) return
+                                        val pagina = Uri.parse(href)
+                                        val origenPagina = pagina.host.orEmpty()
+                                        if (pagina.scheme != "https" ||
+                                            !JuegoActivity.delJuego(origenPagina) ||
+                                            origenPagina != origen) return
                                         val diagnostico = buildString {
                                             append(href)
                                             append(" · frame=")
