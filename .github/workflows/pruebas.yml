@@ -47,6 +47,10 @@ jobs:
             echo "::warning::Wiki no disponible; se usa el catálogo local"
           fi
 
+      # El motor del juego cambia el catálogo; regenerar antes de validar tests y APK.
+      - name: Recalcular tiers de builds si cambiaron los datos
+        run: gradle -p nucleo tiersDeBuilds --args=--si-cambiaron --console=plain
+
       # El Android de las pruebas de la app: Robolectric lo baja de Maven Central (unos 150 MB) la primera vez. Guardado entre
       # corridas, un corte de Maven Central ya no tumba las pruebas (v1.208).
       - name: El Android de Robolectric
