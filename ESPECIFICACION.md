@@ -16677,10 +16677,25 @@ vuelve con un toque. Ahí están también las creadas con la app y las de los pe
 
 Sin pruebas nuevas de esto: Angel pidió subirlo así y probarlo él. Se adaptaron las que citaban las pantallas de antes.
 
-
 ## RO Control: lectura y config del Bot (2-ene-2027)
 
 Se unió con la lectura por paquetes: `MiradaDeTablet` («Ver personaje y config») y `ClicksEnElBot` («Config del Bot»: cazar,
 recoger y radio, pociones, sentarse, modo de ataque; «Monstruos del Bot»: cuáles del mapa se cazan; «Habilidades del Bot»: cuáles van en el rodízio; «Orden y nivel de habilidades»; «Bot: encender / apagar»). Se reconecta sola (3 intentos). Selectores del
 cliente 2.0.0-20270101143301, probados contra su plantilla con escuchas imitadas, no contra el juego. Falta: que el motor
 proponga la config, condiciones por habilidad, equipo, compras y refino.
+
+## RO Control: motor 296 y recomendación en «Ver personaje y config» (2-ene-2027)
+
+Se unieron sobre RO Control los datos del contenido 296 y `MiradaDeTablet.recomendacion()` (usa la build elegida; sin ella, la más
+parecida). Sin revisar: las reglas de las notas de parche desde la copia anterior y el APK en un teléfono.
+
+## RO Control: mapas según el nivel (2-ene-2027)
+
+`MapaSegunNivel` elige con el motor (personaje teórico de la build elegida; solo mapas seguros o con pociones). En la pantalla: «Mapa
+según tu nivel» (pregunta) y «Mapas automáticos» (al subir de nivel viaja sin preguntar; solo cambia si otro da 10 % más). No mira el
+equipo puesto. Sin probar: el APK, el viaje contra el juego y si el juego pide confirmar.
+
+## RO Control: sugerencia del motor para el Bot (2-ene-2027)
+
+`SugerenciaDelBot`: monstruos a cazar (prueba las combinaciones del mapa) y poción de HP (50 % si es seguro, 70 % si no: regla fija,
+no del motor). Personaje teórico de la build. Se aplica solo con confirmación. Sin probar: APK ni contra el juego.

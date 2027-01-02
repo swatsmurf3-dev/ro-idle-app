@@ -66,6 +66,15 @@ object BuildsQueVanJuntas {
                  /** Lo que lleva puesto (v1.349): para el conjunto de su arma con la munición ([Municion.conjunto]). */
                  val equipo: List<EnMochila> = emptyList())
 
+    /** Lo que el personaje tiene de verdad, para armarlo así en vez de como lo dejaría la build ([armarReal]). */
+    data class Real(val clase: String, val nivelClase: Int, val atributos: Atributos, val habilidades: Map<Int, Int>, val equipo: List<EnMochila>)
+
+    /** [b] a [nivel] con lo de [real]: sin guardar en la caché, porque cambia con cada equipo. */
+    fun armarReal(b: Build, nivel: Int, d: DatosDelJuego, real: Real): Armado {
+        cacheDe(d)
+        return armarSinGuardar(b, nivel, d, null, null, real)
+    }
+
     /**
      * Cómo rinde un grupo en general: [horas] hasta el 99 cazando en los mapas de su nivel donde mejor le va (sin contar los tramos de
      * [sinMapa]), [aguanta] la parte de esos mapas en que caza seguro o con pociones (0 a 1) y [sinMapa] los tramos en que no aguanta ninguno.
@@ -145,8 +154,8 @@ object BuildsQueVanJuntas {
         return armados.getOrPut("${b.id}@$nivel#${municion ?: 0}|${refinoMaximo ?: -1}") { armarSinGuardar(b, nivel, d, municion, refinoMaximo) }
     }
 
-    private fun armarSinGuardar(b: Build, nivel: Int, d: DatosDelJuego, municion: Int?, refinoMaximo: Int?): Armado {
-        val (clase, job) = claseEn(b, nivel)
+    private fun armarSinGuardar(b: Build, nivel: Int, d: DatosDelJuego, municion: Int?, refinoMaximo: Int?, real: Real? = null): Armado {
+        val (clase, job) = real?.let { it.clase to it.nivelClase } ?: claseEn(b, nivel)
         val puntos = when {
             clase == "Novice" -> 0
             b.camino.size == 2 || clase == b.camino[1] -> job - 1
@@ -166,7 +175,8 @@ object BuildsQueVanJuntas {
             }
             nv[h.id] = hasta; gastados += cuesta
         }
-        val base = PlanificadorDeRuta.atributosEn(Atributos(1, 1, 1, 1, 1, 1), 1, nivel, b, d)
+        if (real != null) { nv.clear(); nv.putAll(real.habilidades.filterValues { it > 0 }) }
+        val base = real?.atributos ?: PlanificadorDeRuta.atributosEn(Atributos(1, 1, 1, 1, 1, 1), 1, nivel, b, d)
         // Con lo que dan sus pasivas (v1.385: Ojo de Búho, +10 DES del Cazador), que el servidor ya trae en los de quien está conectado.
         val bono = ClasesDelMotor.bono(clase, job).let { b -> Maestrias.atributosDeCero(nv).let { p ->
             Atributos(b.str + p.str, b.agi + p.agi, b.vit + p.vit, b.int + p.int, b.dex + p.dex, b.luk + p.luk) } }
@@ -175,7 +185,8 @@ object BuildsQueVanJuntas {
         val fase = b.equipoEn(nivel)
         val eq = ArrayList<EnMochila>()
         var accesorios = 0
-        fase?.piezas?.forEach { p ->
+        if (real != null) eq += real.equipo
+        else fase?.piezas?.forEach { p ->
             if (p.ranura == RanuraDeBuild.MUNICION) return@forEach
             val o = p.todas.mapNotNull { d.objeto(it) }.firstOrNull { o ->
                 val e = o.equipo ?: return@firstOrNull false

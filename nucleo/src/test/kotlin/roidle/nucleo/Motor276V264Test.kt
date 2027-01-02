@@ -14,10 +14,10 @@ class Motor276V264Test {
     private fun mob(id: Int) = datos.monstruos.getValue(id)
 
     @Test fun `los MVP de campo tienen la vida de la 1_2_4`() {
-        // v1.325 (nota 1.2.4): mucha más vida que el millón de la v1.264.
-        assertEquals(17_968_750, mob(1038).hp)  // Osiris
+        // v1.325 (nota 1.2.4): mucha más vida que el millón de la v1.264. La 1.2.10 subió más la de algunos.
+        assertEquals(26_054_687, mob(1038).hp)  // Osiris
         assertEquals(18_687_500, mob(1150).hp)  // Moonlight Flower
-        assertEquals(11_500_000, mob(1373).hp)  // Lord of the Dead
+        assertEquals(16_675_000, mob(1373).hp)  // Lord of the Dead
         assertEquals(4_140_000, mob(1039).hp)   // Baphomet: antes 1.202.400
         assertEquals(13_860_000, mob(1832).hp)  // Ifrit: la nota dice que no cambia
     }
