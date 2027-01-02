@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - "integracion/**"
-    paths:
-      - "importacion/*.zip"
-      - "remotooo-equipo-real*.zip"
 
 permissions:
   contents: write
