@@ -331,21 +331,9 @@ class MainActivity : ComponentActivity() {
 
     // ── Jugar a mano en el navegador ─────────────────────────────────────────────────────────────
 
-    /**
-     * Abre el sitio en una aplicación de navegador instalada. ACTION_VIEW entrega la URL al navegador
-     * externo: el sitio se ejecuta con su motor, perfil y políticas reales, no dentro del WebView de RO Idle.
-     * Android conserva la selección del usuario; el chooser permite elegir Chrome u otro navegador.
-     */
     private fun abrirJuego() {
-        val web = Intent(Intent.ACTION_VIEW, Uri.parse(URL_JUEGO)).addCategory(Intent.CATEGORY_BROWSABLE)
-        try {
-            startActivity(Intent.createChooser(web, "Abrir RO Classic Idle con"))
-        } catch (e: android.content.ActivityNotFoundException) {
-            aviso("No encontré un navegador instalado para abrir $URL_JUEGO.")
-        } catch (e: Exception) {
-            Registro.anotar("Navegador externo: no pude abrir el juego (${e.javaClass.simpleName}: ${e.message}).")
-            aviso("No pude abrir el navegador. Revisa que tengas uno instalado.")
-        }
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL_JUEGO))) }
+        catch (e: Exception) { aviso("No encontré un navegador para abrir $URL_JUEGO.") }
     }
 
     /** Si la cuenta de [ranura] lleva uno de tus grupos con alguna otra cuenta (v1.306): al jugarla a mano, las de su grupo la siguen. */
@@ -1126,9 +1114,6 @@ class MainActivity : ComponentActivity() {
         k.poner(col, acc)
         k.poner(col, k.botonLinea("Diagnóstico del navegador / WebView", alto = 46) {
             startActivity(Intent(this, DiagnosticoNavegadorActivity::class.java))
-        })
-        k.poner(col, k.botonLinea("Inspeccionar el juego en Chrome", alto = 46) {
-            startActivity(Intent(this, InspeccionChromeActivity::class.java))
         })
         armarObservados(col)
         armarDiagnosticoMotor(col)

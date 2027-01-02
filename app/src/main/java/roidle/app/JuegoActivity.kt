@@ -38,10 +38,6 @@ import org.json.JSONObject
 class JuegoActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var cortina: TextView
-    private val manejador = Handler(Looper.getMainLooper())
-    private val mostrarJuego = Runnable {
-        if (::cortina.isInitialized && !isFinishing) cortina.visibility = View.GONE
-    }
     private var ranura: Int? = null
     private var nombre = ""
 
@@ -70,18 +66,14 @@ class JuegoActivity : Activity() {
         cortina = TextView(this).apply {
             text = "Entrando con ${personaje.ifBlank { "tu personaje" }}…\n\n(toca para ver el juego ya)"
             setTextColor(Color.WHITE); setBackgroundColor(Color.BLACK); textSize = 18f; gravity = Gravity.CENTER
-            setOnClickListener {
-                manejador.removeCallbacks(mostrarJuego)
-                visibility = View.GONE
-            }
+            setOnClickListener { visibility = View.GONE }
         }
         setContentView(FrameLayout(this).apply {
             addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(cortina, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         })
         // Por si algo del camino cambia en el juego: a los 90 s se muestra igual.
-        // El callback se conserva para poder retirarlo al cerrar la Activity.
-        manejador.postDelayed(mostrarJuego, 90_000)
+        Handler(Looper.getMainLooper()).postDelayed({ cortina.visibility = View.GONE }, 90_000)
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -96,12 +88,7 @@ class JuegoActivity : Activity() {
             allowContentAccess = false
         }
         web.addJavascriptInterface(object {
-            @JavascriptInterface fun enMapa() {
-                runOnUiThread {
-                    manejador.removeCallbacks(mostrarJuego)
-                    cortina.visibility = View.GONE
-                }
-            }
+            @JavascriptInterface fun enMapa() { runOnUiThread { cortina.visibility = View.GONE } }
         }, "RoIdleApp")
         web.webChromeClient = WebChromeClient()
         val vigia = vigia(cuenta.usuario, cuenta.contrasena, personaje)
@@ -182,7 +169,6 @@ class JuegoActivity : Activity() {
     }
 
     override fun onDestroy() {
-        manejador.removeCallbacks(mostrarJuego)
         soltarRegistro()
         if (::web.isInitialized) try { web.destroy() } catch (e: Exception) { }
         super.onDestroy()

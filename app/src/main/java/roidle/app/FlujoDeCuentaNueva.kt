@@ -78,7 +78,7 @@ class FlujoDeCuentaNueva(
     /** Datos nuevos. Si está creando el personaje de otra, eso sigue (v1.260: antes no dejaba crear otra cuenta hasta terminar). */
     fun generar(femenino: Boolean): String? {
         val id = maxOf(System.currentTimeMillis(), (lista.maxOfOrNull { it.generada } ?: 0L) + 1)
-        val c = CuentasNuevas.generar(rnd, femenino, id, correoParaLaProxima(), existentes = lista)
+        val c = CuentasNuevas.generar(rnd, femenino, id, correoParaLaProxima())
         guardar(c)
         elegir(id)
         pintar()
@@ -150,7 +150,7 @@ class FlujoDeCuentaNueva(
         // Ya se está creando: solo se muestra cómo va (v1.393).
         if (creandoId == id) { elegir(id); pintar(); return null }
         if (otroNombre) {
-            c = c.copy(personaje = CuentasNuevas.nombreDePersonaje(rnd, lista.filterNot { it.generada == id }.map { it.personaje }))
+            c = c.copy(personaje = CuentasNuevas.nombreDePersonaje(rnd))
             guardar(c)
         }
         elegir(id)

@@ -9,7 +9,7 @@ val corrida = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "roidle.app"
-    compileSdk = 35
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "roidle.app"
@@ -84,14 +84,12 @@ dependencies {
     }
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")
-    // Motor GeckoView ARM64 aislado para validar integración antes de migrar pantallas existentes.
-    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:140.0.20250707120347")
     // «Ver en vivo» (v1.348): correr un guion antes que la página del juego y hablar con ella por mensajes.
     implementation("androidx.webkit:webkit:1.11.0")
     // La ficha de un personaje, de un teléfono al otro (v1.386: un grupo en dos teléfonos se maneja desde el que lo lleva).
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
-    // RO Tablet: conexión ADB inalámbrica con emparejamiento; inspección de Chrome en modo de solo lectura.
+    // «Tablet»: mirar el Chrome de otro aparato por su depuración inalámbrica (ADB con emparejamiento y TLS 1.3).
     implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
     implementation("com.github.MuntashirAkon:sun-security-android:1.1")
     implementation("org.conscrypt:conscrypt-android:2.5.3")
@@ -108,12 +106,4 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
-    // Robolectric necesita las clases de Conscrypt, pero la variante Android depende de conscrypt_jni.
-    // Esta variante JVM aporta las clases y bibliotecas nativas compatibles con el runner.
-    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.2")
-}
-
-// La variante Android de Conscrypt no debe entrar en la JVM de Robolectric; se usa conscrypt-openjdk-uber en pruebas.
-configurations.matching { it.name.contains("Test") && it.name.endsWith("RuntimeClasspath") }.configureEach {
-    exclude(group = "org.conscrypt", module = "conscrypt-android")
 }

@@ -37,18 +37,6 @@ fun PantallaAjustes(v: VistaApp, control: ControlUi, nav: EstadoNav) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TituloDePestana("Ajustes")
         RotuloDeSeccion("Cuentas y grupos")
-        Tarjeta(relleno = PaddingValues(14.dp), espacio = 10f) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icono("tablet-smartphone", ro.acento, 21f)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Texto("Vincular tablet", letra(14.5f, 600, ro.tinta), lineas = 1)
-                    Texto("Conecta el Chrome de otro Android por Depuración inalámbrica.", letra(12.5f, 500, ro.tinta3, alto = 1.35f))
-                }
-            }
-            BotonPrincipal("Abrir vinculación", Modifier.fillMaxWidth().padding(top = 2.dp), alto = 44f, radio = 11f, tam = 14f) {
-                nav.aviso.mostrar(control.abrirRoTablet())
-            }
-        }
         CuentasYGrupos(v, control, nav)
         CuentasAMano(v, control, nav)
 

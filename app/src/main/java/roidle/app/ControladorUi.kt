@@ -80,7 +80,6 @@ import roidle.app.ui.CuentaEnGruposVista
 import roidle.app.ui.GrupoVista
 import roidle.app.ui.GrupoEditado
 import roidle.app.ui.DosTelefonosVista
-import roidle.app.ui.PlanRemotoVista
 import roidle.app.ui.NotaDelGrupo
 import roidle.app.ui.PilotoVista
 import roidle.app.ui.PorSuCuentaVista
@@ -1061,10 +1060,7 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
         val nota = ConOtroTelefono.nota?.let { NotaDelGrupo(it.texto, it.problema) }
         // Sincronizados, la nota ya lo dice; si no, qué falta para que lo estén (con las del otro ya en el grupo o con algo que arreglar).
         val delEnlace = NotaDelGrupo(enlace.texto, enlace.problema).takeIf { it.texto.isNotBlank() && enlace.estado != Sincronia.Estado.JUNTOS && (alla.isNotEmpty() || enlace.problema) }
-        val plan = if (g.loLlevaElOtro) Caza.planDelTelefonoPrincipal()?.let { p ->
-            PlanRemotoVista(p.personaje, p.clase, p.nivel, p.mapaNombre, p.atributos.toList().sortedBy { it.first }, p.habilidades.toList().sortedBy { it.first })
-        } else null
-        return v.copy(alla = alla, juntos = enlace.juntos, notas = listOfNotNull(nota, delEnlace, porActualizar()), plan = plan)
+        return v.copy(alla = alla, juntos = enlace.juntos, notas = listOfNotNull(nota, delEnlace, porActualizar()))
     }
 
     /**
@@ -3550,11 +3546,6 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
 
     /** Al volver a la pantalla (de la página de registro, por ejemplo): «Crear cuenta» sigue donde quedó. */
     fun alVolver() = flujo.alVolver()
-
-    override fun abrirRoTablet(): String? {
-        act.startActivity(Intent(act, TabletActivity::class.java))
-        return null
-    }
 
     override fun conectarConLiderEnNavegador(): String? {
         if (Credenciales.lugaresGuardados(act).isEmpty()) return "Primero agrega una cuenta (Ajustes › Cuentas y grupos › Agregar cuenta)."

@@ -207,8 +207,6 @@ interface ControlUi {
     fun leerCuentas(texto: String): List<CredencialVista> = emptyList()
     /** El usuario, la contraseña y el personaje guardados de [clave] («p», «a0»…), para verlos y copiarlos en Cuentas. */
     fun credencialesDe(clave: String): CredencialVista? = null
-    /** Abre la pantalla para vincular una tablet por Depuración inalámbrica ADB. */
-    fun abrirRoTablet(): String? = null
     fun conectarConLiderEnNavegador(): String?
     fun desconectar(): String?
     fun jugarAMano(clave: String): String?

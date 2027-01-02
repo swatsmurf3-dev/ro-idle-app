@@ -129,7 +129,7 @@ class TabletActivity : Activity() {
                         val r = mirada.resumen()
                         if (r != dicho) { dicho = r; decir(r, de) }
                     }
-                    decir("Se cerró la pestaña. Toca «Conectar» otra vez.", de)
+                    decir("Chrome cerró la conexión con la pestaña. Toca «Conectar» otra vez.", de)
                 }
             } catch (e: Throwable) {
                 decir("No se pudo leer la tablet: ${e.message ?: e.javaClass.simpleName}\nRevisa el puerto (cambia al reactivar la depuración), el Wi-Fi y que Chrome esté abierto.", de)

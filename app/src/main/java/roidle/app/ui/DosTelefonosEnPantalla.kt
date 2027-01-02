@@ -50,29 +50,6 @@ internal fun FranjaDeDosTelefonos(d: DosTelefonosVista, control: ControlUi, nav:
         if (d.notas.isEmpty()) Texto(if (d.lleva) "En el otro teléfono, en Cuentas y grupos, toca «Unirme con un código» y pon este."
             else "Al conectar, las de aquí entran a ese grupo y siguen a su líder.", letra(12.5f, 500, c.tinta3, alto = 1.35f))
         d.notas.forEach { NotaDeDosTelefonos(it, d.juntos) }
-        d.plan?.let { PlanRemoto(it) }
-    }
-}
-
-/** Recomendación que llegó por el enlace; es informativa y no modifica el juego por sí sola. */
-@Composable
-private fun PlanRemoto(p: PlanRemotoVista) {
-    val c = ro
-    TarjetaLista {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icono("target", c.acento, 16f)
-                Texto("Plan del teléfono principal", letra(13.5f, 700, c.tinta), Modifier.weight(1f), lineas = 1)
-                PildoraTexto("Recibido", c.verde)
-            }
-            Texto("${p.personaje} · ${p.clase} · Nv ${p.nivel}", letra(13f, 600, c.tinta2), lineas = 2)
-            Texto("Mapa recomendado: ${p.mapa}", letra(13f, 600, c.tinta), lineas = 2)
-            if (p.atributos.isNotEmpty()) Texto("Atributos: " + p.atributos.joinToString(" · ") { "${it.first} ${it.second}" },
-                letra(12f, 500, c.tinta3, alto = 1.35f))
-            if (p.habilidades.isNotEmpty()) Texto("Habilidades: " + p.habilidades.joinToString(" · ") { "${it.first} ${it.second}" },
-                letra(12f, 500, c.tinta3, alto = 1.35f))
-            Texto("Solo es una recomendación sincronizada; todavía no aplica cambios en Chrome.", letra(11.5f, 500, c.tinta3, alto = 1.3f))
-        }
     }
 }
 
