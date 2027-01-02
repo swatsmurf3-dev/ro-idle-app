@@ -16676,3 +16676,11 @@ vuelve con un toque. Ahí están también las creadas con la app y las de los pe
 ### Cómo se probó
 
 Sin pruebas nuevas de esto: Angel pidió subirlo así y probarlo él. Se adaptaron las que citaban las pantallas de antes.
+
+
+## RO Control: lectura y config del Bot (2-ene-2027)
+
+Se unió con la lectura por paquetes: `MiradaDeTablet` («Ver personaje y config») y `ClicksEnElBot` («Config del Bot»: cazar,
+recoger y radio, pociones, sentarse, modo de ataque; «Monstruos del Bot»: cuáles del mapa se cazan; «Habilidades del Bot»: cuáles van en el rodízio; «Orden y nivel de habilidades»; «Bot: encender / apagar»). Se reconecta sola (3 intentos). Selectores del
+cliente 2.0.0-20270101143301, probados contra su plantilla con escuchas imitadas, no contra el juego. Falta: que el motor
+proponga la config, condiciones por habilidad, equipo, compras y refino.
