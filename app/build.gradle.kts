@@ -1,3 +1,5 @@
+import java.util.zip.GZIPInputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -89,7 +91,7 @@ val materializarControlRemoto = tasks.register("materializarControlRemoto") {
         val salida = controlRemotoGenerated.get()
             .file("roidle/app/ControlRemotoActivity.kt").asFile
         salida.parentFile.mkdirs()
-        java.util.zip.GZIPInputStream(controlRemotoPayload.asFile.inputStream()).use { entrada ->
+        GZIPInputStream(controlRemotoPayload.asFile.inputStream()).use { entrada ->
             salida.outputStream().use { salidaStream -> entrada.copyTo(salidaStream) }
         }
     }
