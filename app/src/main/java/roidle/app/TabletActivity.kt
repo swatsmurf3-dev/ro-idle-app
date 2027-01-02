@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import roidle.nucleo.ChromeDeLaTablet
+import roidle.nucleo.DatosDelJuego
 import roidle.nucleo.MiradaDeTablet
 import roidle.nucleo.TablaDeTamanos
 import kotlin.concurrent.thread
@@ -22,6 +23,8 @@ class TabletActivity : Activity() {
     private lateinit var estado: TextView
     private val campos = HashMap<String, EditText>()
     private var adb: AdbDeTablet? = null
+    /** El motor del juego (juego.json): se carga una vez, en el hilo de la conexión. No se llama «datos»: [mirar] ya usa ese nombre para el texto. */
+    private val motor by lazy { DatosDelJuego.delRecurso() }
     /** Cada «Conectar» es un turno nuevo: el hilo de uno viejo se calla. */
     @Volatile private var turno = 0
     @Volatile private var flujo: AutoCloseable? = null
@@ -138,7 +141,7 @@ class TabletActivity : Activity() {
                     canal.pedir("Network.enable")
                     desde = System.currentTimeMillis()
                     anotar("enganchada: ${juego.url.take(60)} (${juegos.size} pestañas del juego)")
-                    val mirada = MiradaDeTablet(TablaDeTamanos.delRecurso())
+                    val mirada = MiradaDeTablet(TablaDeTamanos.delRecurso(), motor)
                     var pintadoEn = 0L
                     var recibidos = 0
                     aviso = "Enganchada. Recarga el juego en la tablet y entra a tu personaje."

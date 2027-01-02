@@ -49,4 +49,8 @@ class MiradaDeTabletTest {
         assertEquals(0, mirada.nivelBase)
         assertTrue(mirada.hayQueRecargar)
     }
+
+    @Test fun `sin personaje no recomienda`() {
+        assertEquals(null, MiradaDeTablet(TablaDeTamanos.delRecurso(), DatosDelJuego.delRecurso()).recomendacion())
+    }
 }

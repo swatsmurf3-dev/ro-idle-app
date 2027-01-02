@@ -16676,3 +16676,18 @@ vuelve con un toque. Ahí están también las creadas con la app y las de los pe
 ### Cómo se probó
 
 Sin pruebas nuevas de esto: Angel pidió subirlo así y probarlo él. Se adaptaron las que citaban las pantallas de antes.
+
+
+## Tablet: recomendaciones del motor y motor 296 (v1.395, 1-ene-2027)
+
+- `MiradaDeTablet.recomendacion()`: la build de su clase más parecida a su reparto, en qué gastar los puntos libres y la siguiente
+  habilidad. Lee también las habilidades (`ZC_SKILLINFO_*`). Solo texto: no manda nada.
+- Datos al contenido 296 del motor (copia del 1-ene 20:09 UTC).
+- Falta: mapa y config del Bot en las recomendaciones; los clicks con Preguntar / Automático.
+- **Sin revisar:** las notas de parche desde la copia anterior (p. ej. la 1.2.10, MVP) y el código nuevo del motor, por si la app debe
+  imitar alguna regla. La lista está en el informe de `adaptar.py` de esta entrega.
+
+### Cómo se probó
+
+Núcleo compilado con kotlinc; sus clases de pruebas corridas con JUnit. Queda en rojo `TiersDeBuildsV298Test` hasta correr «Recalcular
+tiers». **Sin probar:** las pruebas de la caza y de la app, el APK y la tablet real.

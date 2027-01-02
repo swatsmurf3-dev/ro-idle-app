@@ -9,7 +9,7 @@ import org.json.JSONObject
  * El flujo solo se puede partir en paquetes desde su primer byte: una conexión que ya estaba abierta al engancharse no
  * se lee ([hayQueRecargar]); al recargar el juego en la tablet, las nuevas sí.
  */
-class MiradaDeTablet(private val tabla: TablaDeTamanos) {
+class MiradaDeTablet(private val tabla: TablaDeTamanos, private val datos: DatosDelJuego? = null) {
     private class Conexion(tabla: TablaDeTamanos) {
         val fragmentador = Fragmentador(tabla)
         var presentada = false
@@ -47,6 +47,9 @@ class MiradaDeTablet(private val tabla: TablaDeTamanos) {
     /** La config del Bot como la manda el servidor; llega al abrir la ventana del Bot o al entrar al mapa. */
     var config: JSONObject? = null
         private set
+    /** Habilidades del árbol (id → nivel) y las que el servidor dice que todavía se pueden subir. */
+    private val habilidades = HashMap<Int, Int>()
+    private val subibles = HashSet<Int>()
     var hayQueRecargar = false
         private set
     var mensajes = 0
@@ -94,6 +97,7 @@ class MiradaDeTablet(private val tabla: TablaDeTamanos) {
     private fun olvidar() {
         personaje = null; mapa = ""; nivelBase = 0; nivelClase = 0; hp = 0; hpMax = 0; sp = 0; spMax = 0; zeny = 0
         puntosAtributo = null; puntosHabilidad = null; atributos = null; botEncendido = null; config = null
+        habilidades.clear(); subibles.clear()
     }
 
     private fun recibido(c: Conexion, d: ByteArray) {
@@ -130,11 +134,59 @@ class MiradaDeTablet(private val tabla: TablaDeTamanos) {
                 val (tipo, ok, valor) = Leer.atributoSubido(p)
                 if (tipo in 13..18 && ok == 1) atributos = atributos?.con(tipo - 13, valor)
             }
+            Id.ZC_SKILLINFO_LIST -> {
+                val l = Leer.habilidadesConSubible(p)
+                habilidades.clear(); habilidades.putAll(l.mapValues { it.value.first })
+                subibles.clear(); subibles.addAll(l.filterValues { it.second }.keys)
+            }
+            Id.ZC_SKILLINFO_UPDATE, Id.ZC_ADD_SKILL -> {
+                val (hab, nivel) = Leer.habilidad(p)
+                habilidades[hab] = nivel
+                Leer.habilidadSubible(p)?.let { if (it) subibles += hab else subibles -= hab }
+            }
             Id.ZC_RAGIDLE_BOT -> EstadoBot.leer(Leer.json(p))?.let { e ->
                 e.ligado?.let { botEncendido = it }
                 e.config?.let { config = it }
             }
         }
+    }
+
+    /**
+     * Qué haría el motor con lo leído: la build de su clase que más se parece a su reparto, en qué gastar los puntos libres y
+     * la próxima habilidad. Solo texto: no manda nada a la tablet. Null mientras falte saber la clase o los atributos.
+     */
+    fun recomendacion(): String? {
+        val d = datos ?: return null
+        val pj = personaje ?: return null
+        val atr = atributos ?: return null
+        val clase = SeguirBuild.CLASES[pj.clase] ?: Trascendidas.nombre(pj.clase)?.let(Trascendidas::base)
+        val build = SeguirBuild.mejorPara(d.builds, clase, nivelBase, atr)?.paraClase(pj.clase)
+            ?: return "El motor no tiene una build para esta clase."
+        return buildString {
+            appendLine("Build más parecida a tu reparto: ${build.nombre}")
+            val libres = puntosAtributo
+            if (libres == null) appendLine("Atributos: todavía no leo tus puntos libres.")
+            else if (libres == 0) appendLine("Atributos: no tienes puntos libres.")
+            else {
+                var a: Atributos = atr
+                var quedan: Int = libres
+                while (quedan > 0) {
+                    val i = SeguirBuild.siguienteAtributo(build, nivelBase, a, quedan) ?: break
+                    val v = a.lista()[i]
+                    quedan -= SeguirBuild.costo(v)
+                    a = a.con(i, v + 1)
+                }
+                val cambios = (0 until 6).filter { a.lista()[it] > atr.lista()[it] }
+                    .joinToString(" · ") { "${Atributos.NOMBRES_DEL_JUEGO[it]} ${atr.lista()[it]} → ${a.lista()[it]}" }
+                if (cambios.isEmpty()) appendLine("Atributos: guarda tus $libres puntos; aún no alcanzan para lo que sigue.")
+                else appendLine("Sube: $cambios" + if (quedan > 0) " (quedan $quedan)" else "")
+            }
+            if ((puntosHabilidad ?: 0) > 0 && habilidades.isNotEmpty()) {
+                val h = SeguirBuild.siguienteHabilidad(build, habilidades, habilidades.keys - subibles)
+                if (h == null) appendLine("Habilidad: la build no pide ninguna que puedas subir ahora.")
+                else appendLine("Siguiente habilidad: ${h.nombre} (la tienes en ${habilidades[h.id] ?: 0}, meta ${h.nivel})")
+            }
+        }.trim()
     }
 
     /** Lo leído, en palabras, para la pantalla. */
@@ -155,6 +207,7 @@ class MiradaDeTablet(private val tabla: TablaDeTamanos) {
         }
         appendLine("Puntos libres: ${puntosAtributo ?: "?"} de atributo · ${puntosHabilidad ?: "?"} de habilidad")
         appendLine("Bot: ${when (botEncendido) { true -> "encendido"; false -> "apagado"; null -> "?" }}")
+        recomendacion()?.let { appendLine("\nRecomendación:\n$it") }
         val c = config
         if (c == null) appendLine("\nConfig del Bot: abre la ventana del Bot en la tablet para leerla.")
         else appendLine("\nConfig del Bot:\n${c.toString(2)}")
