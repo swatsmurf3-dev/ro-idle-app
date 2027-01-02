@@ -110,7 +110,7 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
     // Robolectric necesita las clases de Conscrypt, pero la variante Android depende de conscrypt_jni.
     // Esta variante JVM aporta las clases y bibliotecas nativas compatibles con el runner.
-    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.3")
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.2")
 }
 
 // La variante Android de Conscrypt no debe entrar en la JVM de Robolectric; se usa conscrypt-openjdk-uber en pruebas.
