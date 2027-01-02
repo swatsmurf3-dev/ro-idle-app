@@ -16574,6 +16574,62 @@ Las dos se quedan como estaban:
   la Sala de MVP y el cambio de clase con sus puntos. `MaestroDeTaekwonEnLaCazaV388Test` (5, caza): la config entera que se le manda y la compra. `GuiaDeBuildsV385Test`, con lo que dice la guía.
 - Tiers rehechos. El núcleo, la caza y la app pasan enteros.
 
+## Un cliente nuevo sin nota de parche: solo pantallas (v1.389, 27-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 27-dic-2026 a las 06:06 UTC (cliente 2.0.0-20261227024648; la wiki y el motor, los
+mismos de la 1.2.8). El juego lo publicó sin nota de parche.
+
+### Qué cambió en el juego
+
+- Una «HUD clásica», con ventanas como las del Ragnarok original (el juego se recarga al cambiar), y un paquete ligero que se descarga aparte: suelo
+  negro, efectos más simples y menos árboles en los mapas de caza.
+- El Pase de Batalla, las cajas de la temporada, el Codex y las donaciones se ven distintos, y las pestañas avisan de los premios por recoger.
+- En el protocolo, nada: los mismos paquetes y las mismas acciones. Los tipos nuevos que ve la herramienta (`caixa`, `iniciar`, `tamanho`) son de las
+  pantallas del cliente.
+
+### Qué cambia en la app
+
+- La traducción oficial nueva. Nada más: ni los datos ni las reglas cambiaron, y los tiers siguen al día.
+
+### Comprobado
+
+- El núcleo y la caza, enteros. «Ver en vivo» con la página nueva (`probar.js basico`): bien, con 0 conexiones de verdad.
+
+## La 1.2.9 y la 1.2.10: el Golpe Expansivo del Lord Caballero (v1.390, 27-dic-2026)
+
+Adaptación de la sesión automática a la copia del cliente del 27-dic-2026 a las 13:42 UTC (cliente 2.0.0-20261227115506, wiki a2775fd611, notas de
+parche 1.2.9 y 1.2.10). Va en el mismo PR que la v1.389. El motor publicado sigue siendo el del contenido 289, sin los cambios de balance de la
+1.2.10.
+
+### Qué cambió en el juego
+
+- **1.2.9** (26-dic): la nota de las pantallas de la v1.389.
+- **Habilidades** (1.2.10): el Golpe Expansivo del Lord Caballero pega 805 % por golpe en el nivel 10 (era 700 %); la Embestida de Carreta Veloz del
+  Maestro Herrero cuenta el ataque del Codex.
+- **MVP de los mapas de caza**: más o menos daño contra ellos según la clase, menos esquiva y 45 % más de vida para trece. La Plaza de MVP, la
+  Sala de MVP, la Torre y los monstruos comunes no cambian.
+- **Bot**: el Ala de Mosca automática (VIP) cuenta desde la última lucha, y no desde que no ve monstruos; con «Farmear por mi cuenta» ataca también al
+  monstruo que tiene al lado fuera de su zona; suelta al monstruo que se esconde; Robar y Robar Moneda ya no atrasan los golpes.
+- El cliente trae ya el código de la Guarida de Navidad, contra Antonio (acciones `covil-…`), sin anunciar todavía.
+- En el protocolo, los mismos paquetes.
+
+### Qué cambia en la app
+
+- **El Golpe Expansivo del Lord Caballero** (`AjustesDelJuego.balance`): 161 % en vez de 140 %, como dice su descripción en el juego. Cuando el motor
+  publicado traiga su número, vale el del motor.
+- El aviso del Ala de Mosca automática dice «sin luchar 10 s», como el juego, en vez de «sin monstruos 10 s».
+- La traducción nueva. Los tiers de las builds no cambian: ninguna mide al Lord Caballero con esa habilidad.
+
+### Lo que queda para Angel
+
+- Los MVP de los mapas de caza no los ataca el bot, así que la app no usa su vida ni los cambios de daño contra ellos.
+- El ataque del Codex en la Embestida de Carreta Veloz no entra en la cuenta de daño de la app.
+- La Guarida de Navidad: cuando abra, se mira qué pide y qué da.
+
+### Comprobado
+
+- `GolpeExpansivoV390Test` (núcleo, 3) y `ZonaV228Test` con el texto nuevo. «Ver en vivo» con la página nueva: bien, con 0 conexiones de verdad.
+
 ## Las patadas del Maestro de Taekwon, ahora sí en el juego (v1.391, 27-dic-2026)
 
 Angel (27-dic), con dos capturas de Belraric y la versión 329 en los dos teléfonos: su Bot en «solo básico», las posturas y Velocidad «Sin uso» y 479 Pociones Azules de la Cuenta sin tomar. Lo de la v1.388 no

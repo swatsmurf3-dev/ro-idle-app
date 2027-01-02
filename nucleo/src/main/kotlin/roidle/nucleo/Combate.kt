@@ -215,6 +215,14 @@ object AjustesDelJuego {
     private val SP_DEL_LORD = mapOf(GOLPE_EXPANSIVO to 70, 397 to 70)
     private const val GOLPE_EXPANSIVO = 62
 
+    /**
+     * El % de daño que el juego le pone a la habilidad [id] para [clase]: el de los datos ([deLosDatos]), salvo el del Golpe Expansivo del
+     * Lord Caballero (v1.390; nota 1.2.10: de 700 % a 805 % en el nivel 10). El motor publicado con ese parche es todavía el anterior y dice
+     * 140; el juego usa 161 (la descripción de la habilidad: 225,4 % en el nivel 1). Con otro número en los datos, vale el de los datos.
+     */
+    fun balance(id: Int, clase: String, deLosDatos: Double): Double =
+        if (id == GOLPE_EXPANSIVO && deLosDatos == 140.0 && n(clase) == "lordknight") 161.0 else deLosDatos
+
     /** La espera de la habilidad [id] para [clase]: la de los datos ([deLosDatos], en segundos) o la que le pone el motor. */
     fun espera(id: Int, clase: String, deLosDatos: Double): Double =
         (if (n(clase) == "lordknight") ESPERA_DEL_LORD[id] else null) ?: ESPERA_DEL_MOTOR[id] ?: deLosDatos

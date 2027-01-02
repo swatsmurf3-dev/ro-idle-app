@@ -135,7 +135,7 @@ class ZonaV228Test {
         assertEquals(EditarConfig.AsaAutomatica(10, 0, 0, false), asa("""{"consumiveis":{"asa":{"ligada":true}}}"""))
         val todo = asa("""{"consumiveis":{"asa":{"ligada":true,"semAlvoPorSegundos":5,"cercadoPor":3,"hpAbaixoDe":30,"reserva":2,"aoVerMvp":true}}}""")
         assertTrue(todo.encendida)
-        assertEquals("sin monstruos 5 s, rodeado por 3, vida bajo 30 %, al ver un MVP", todo.texto())
+        assertEquals("sin luchar 5 s, rodeado por 3, vida bajo 30 %, al ver un MVP", todo.texto())
         // Solo la de escape.
         val escape = asa("""{"consumiveis":{"asa":{"ligada":true,"semAlvoPorSegundos":0,"hpAbaixoDe":25}}}""")
         assertTrue(escape.encendida)
@@ -159,12 +159,12 @@ class ZonaV228Test {
         val asa = EditarConfig.AsaAutomatica(10, 0, 0, false)
         val t = assertNotNull(PlanDeFarmeo.avisoAsa(z, "KnightSkuner", asa, true))
         println(t)
-        assertTrue(t.startsWith("Ojo: el Bot de KnightSkuner tiene encendida la Asa de Mosca automática (sin monstruos 10 s), y en el juego " +
+        assertTrue(t.startsWith("Ojo: el Bot de KnightSkuner tiene encendida la Asa de Mosca automática (sin luchar 10 s), y en el juego " +
             "la Asa del líder se lleva a todos los del grupo que están en su mapa, también a los que farmean su zona (Redingo): la de " +
             "«sin monstruos» espera hasta 30 s si están peleando y después se los lleva igual, a media pelea."), t)
         assertTrue(t.endsWith("apágala en el Bot de KnightSkuner mientras dura la salida (la app no la toca)."), t)
         // Sin saber si la cuenta es VIP, lo dice.
-        assertTrue("(sin monstruos 10 s), si su cuenta tiene VIP (sin VIP el bot no la usa), y en el juego" in PlanDeFarmeo.avisoAsa(z, "KnightSkuner", asa, null)!!)
+        assertTrue("(sin luchar 10 s), si su cuenta tiene VIP (sin VIP el bot no la usa), y en el juego" in PlanDeFarmeo.avisoAsa(z, "KnightSkuner", asa, null)!!)
         // Solo la de escape: sale enseguida, sin la espera.
         val escape = assertNotNull(PlanDeFarmeo.avisoAsa(z, "KnightSkuner", EditarConfig.AsaAutomatica(0, 0, 30, true), true))
         assertTrue("(vida bajo 30 %, al ver un MVP)" in escape, escape)
