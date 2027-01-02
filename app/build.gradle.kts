@@ -85,7 +85,9 @@ android {
 // pero su JNI de Android no está disponible en la JVM de las pruebas. Se mantiene en el APK;
 // solo se excluye del classpath de ejecución de los tests.
 configurations.configureEach {
-    if (name.startsWith("test", ignoreCase = true) && name.endsWith("RuntimeClasspath")) {
+    // AGP nombra el classpath de pruebas "debugUnitTestRuntimeClasspath" (no "testDebug...").
+    // Robolectric no puede cargar el JNI Android de Conscrypt desde la JVM anfitriona.
+    if (name.contains("UnitTest", ignoreCase = true) && name.endsWith("RuntimeClasspath")) {
         exclude(group = "org.conscrypt", module = "conscrypt-android")
     }
 }
