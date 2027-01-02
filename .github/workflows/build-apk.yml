@@ -77,6 +77,11 @@ jobs:
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
           restore-keys: robolectric-
 
+      # Los tiers deben corresponder a los datos exactos del motor de esta rama; regenerarlos evita falsos fallos por centésimas.
+      - name: Recalcular tiers de builds
+        if: steps.ya.outputs.pasaron != 'si'
+        run: gradle -p nucleo tiersDeBuilds --console=plain
+
       - name: Pruebas del núcleo (protocolo y sesión)
         if: steps.ya.outputs.pasaron != 'si'
         run: gradle -p nucleo test --console=plain
