@@ -5,9 +5,11 @@ name: Pruebas
 # también arma el APK final, como main, para que un error al compilarlo no aparezca recién allí.
 on:
   push:
-    branches: ["claude/**"]
+    branches: ["claude/**", "integracion/**"]
     paths-ignore:
       - "**.md"
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -86,8 +88,19 @@ jobs:
           retention-days: 1
 
       # La compilación que publica main (v1.267: la final, que no se puede depurar), sin publicarla.
-      - name: Compilar el APK final (sin publicarlo)
+      - name: Compilar el APK de RO Control para probar (sin publicarlo)
+        env:
+          PRUEBA_CONTROL: "1"
         run: gradle :app:assembleRelease --console=plain
+
+      - name: APK para probar RO Control
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-control
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Informe de las pruebas (si fallaron)
         if: failure()

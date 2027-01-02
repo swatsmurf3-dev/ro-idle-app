@@ -30,6 +30,10 @@ android {
     }
 
     buildTypes {
+        // En las compilaciones de CI, RO Control se instala como app separada para no sustituir RO Idle.
+        all {
+            if (System.getenv("PRUEBA_CONTROL") != null) applicationIdSuffix = ".control"
+        }
         debug {
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -75,6 +79,29 @@ android {
     }
 }
 
+// El código de RO Control se guarda comprimido; se expande como fuente Kotlin antes de compilar.
+val controlRemotoPayload = layout.projectDirectory.file("control-remoto/ControlRemotoActivity.kt.gz")
+val controlRemotoGenerated = layout.buildDirectory.dir("generated/source/controlRemoto/main/java")
+val materializarControlRemoto = tasks.register("materializarControlRemoto") {
+    inputs.file(controlRemotoPayload)
+    outputs.dir(controlRemotoGenerated)
+    doLast {
+        val salida = controlRemotoGenerated.get()
+            .file("roidle/app/ControlRemotoActivity.kt").asFile
+        salida.parentFile.mkdirs()
+        java.util.zip.GZIPInputStream(controlRemotoPayload.asFile.inputStream()).use { entrada ->
+            salida.outputStream().use { salidaStream -> entrada.copyTo(salidaStream) }
+        }
+    }
+}
+
+android.sourceSets.getByName("main").java.srcDir(controlRemotoGenerated)
+tasks.configureEach {
+    if (name.startsWith("compile") && name.endsWith("Kotlin")) {
+        dependsOn(materializarControlRemoto)
+    }
+}
+
 dependencies {
     implementation("roidle:nucleo") {
         exclude(group = "org.json") // Android ya trae org.json
@@ -83,6 +110,10 @@ dependencies {
         exclude(group = "org.json")
     }
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Control remoto mediante ADB por Wi-Fi y Chrome DevTools.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("com.github.MuntashirAkon:sun-security-android:1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
     implementation("androidx.security:security-crypto:1.0.0")
     // «Ver en vivo» (v1.348): correr un guion antes que la página del juego y hablar con ella por mensajes.
     implementation("androidx.webkit:webkit:1.11.0")

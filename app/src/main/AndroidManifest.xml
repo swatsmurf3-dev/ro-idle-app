@@ -21,6 +21,7 @@
         android:dataExtractionRules="@xml/reglas_de_copia"
         android:icon="@android:drawable/ic_menu_compass"
         android:label="RO Idle"
+        android:networkSecurityConfig="@xml/red"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
@@ -76,5 +77,15 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Control remoto por depuración Wi-Fi; se muestra como acceso independiente. -->
+        <activity
+            android:name=".ControlRemotoActivity"
+            android:exported="true"
+            android:label="RO Control">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
