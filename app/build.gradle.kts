@@ -9,7 +9,7 @@ val corrida = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "roidle.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "roidle.app"
@@ -84,6 +84,8 @@ dependencies {
     }
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")
+    // GeckoView ARM64 pilot: dependencia requerida por MotorGecko y PruebaGeckoViewActivity.
+    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:140.0.20250707120347")
     // «Ver en vivo» (v1.348): correr un guion antes que la página del juego y hablar con ella por mensajes.
     implementation("androidx.webkit:webkit:1.11.0")
     // La ficha de un personaje, de un teléfono al otro (v1.386: un grupo en dos teléfonos se maneja desde el que lo lleva).
@@ -106,4 +108,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
+    // Robolectric necesita las clases JVM de Conscrypt.
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.2")
+}
+
+configurations.matching { it.name.contains("Test") && it.name.endsWith("RuntimeClasspath") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
 }
