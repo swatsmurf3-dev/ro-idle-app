@@ -3551,6 +3551,11 @@ class ControladorUi(private val act: Context, private val pantalla: MainActivity
     /** Al volver a la pantalla (de la página de registro, por ejemplo): «Crear cuenta» sigue donde quedó. */
     fun alVolver() = flujo.alVolver()
 
+    override fun abrirRoTablet(): String? {
+        act.startActivity(Intent(act, TabletActivity::class.java))
+        return null
+    }
+
     override fun conectarConLiderEnNavegador(): String? {
         if (Credenciales.lugaresGuardados(act).isEmpty()) return "Primero agrega una cuenta (Ajustes › Cuentas y grupos › Agregar cuenta)."
         pantalla?.elegirAcompanantes()
