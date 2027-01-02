@@ -1,3 +1,5 @@
+import java.util.zip.GZIPInputStream
+
 plugins {
     kotlin("jvm") version "2.0.21"
 }
@@ -55,4 +57,42 @@ tasks.register("cpDelArnes") {
     val cp = sourceSets["test"].runtimeClasspath
     outputs.file(salida)
     doLast { salida.get().asFile.writeText(cp.asPath) }
+}
+
+
+// RO Control (2-ene-2027): inspección del tráfico y edición de la config del Bot.
+// Los fuentes se conservan comprimidos en el repo y se expanden antes de compilar el núcleo.
+val controlMiradaPayload = layout.projectDirectory.file("control-remoto/MiradaDeTablet.kt.gz")
+val controlClicksPayload = layout.projectDirectory.file("control-remoto/ClicksEnElBot.kt.gz")
+val controlTestPayload = layout.projectDirectory.file("control-remoto/MiradaDeTabletTest.kt.gz")
+val controlGeneratedMain = layout.buildDirectory.dir("generated/source/controlRemoto/main/kotlin")
+val controlGeneratedTest = layout.buildDirectory.dir("generated/source/controlRemoto/test/kotlin")
+
+val materializarControlRemoto = tasks.register("materializarControlRemoto") {
+    inputs.files(controlMiradaPayload, controlClicksPayload, controlTestPayload)
+    outputs.dirs(controlGeneratedMain, controlGeneratedTest)
+    doLast {
+        val fuentes = listOf(
+            controlMiradaPayload.asFile to controlGeneratedMain.get()
+                .file("roidle/nucleo/MiradaDeTablet.kt").asFile,
+            controlClicksPayload.asFile to controlGeneratedMain.get()
+                .file("roidle/nucleo/ClicksEnElBot.kt").asFile,
+            controlTestPayload.asFile to controlGeneratedTest.get()
+                .file("roidle/nucleo/MiradaDeTabletTest.kt").asFile
+        )
+        for ((comprimido, salida) in fuentes) {
+            salida.parentFile.mkdirs()
+            GZIPInputStream(comprimido.inputStream()).use { entrada ->
+                salida.outputStream().use { salidaStream -> entrada.copyTo(salidaStream) }
+            }
+        }
+    }
+}
+
+kotlin.sourceSets.getByName("main").kotlin.srcDir(controlGeneratedMain)
+kotlin.sourceSets.getByName("test").kotlin.srcDir(controlGeneratedTest)
+tasks.configureEach {
+    if (name == "compileKotlin" || name == "compileTestKotlin") {
+        dependsOn(materializarControlRemoto)
+    }
 }

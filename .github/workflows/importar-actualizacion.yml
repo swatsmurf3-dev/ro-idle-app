@@ -1,0 +1,167 @@
+name: Importar actualización del equipo
+
+on:
+  push:
+    branches:
+      - "integracion/**"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: importar-actualizacion-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Descargar la rama de integración
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Integrar el ZIP sin perder las correcciones de la rama
+        id: integrar
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import gzip
+          import shutil
+          import stat
+          import sys
+          import tempfile
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          repo = Path.cwd()
+          import_dir = repo / "importacion"
+          archives = sorted(import_dir.glob("*.zip")) + sorted(repo.glob("remotooo-equipo-real*.zip"))
+          if len(archives) != 1:
+              raise SystemExit(f"Se esperaba exactamente un ZIP en importacion/: encontrados {len(archives)}")
+
+          protected = {
+              "gradle.properties",
+              "app/build.gradle.kts",
+              "nucleo/build.gradle.kts",
+          }
+          compressed_sources = {
+              "app/src/main/java/roidle/app/ControlRemotoActivity.kt":
+                  "app/control-remoto/ControlRemotoActivity.kt.gz",
+              "nucleo/src/main/kotlin/roidle/nucleo/MiradaDeTablet.kt":
+                  "nucleo/control-remoto/MiradaDeTablet.kt.gz",
+              "nucleo/src/main/kotlin/roidle/nucleo/ClicksEnElBot.kt":
+                  "nucleo/control-remoto/ClicksEnElBot.kt.gz",
+              "nucleo/src/test/kotlin/roidle/nucleo/MiradaDeTabletTest.kt":
+                  "nucleo/control-remoto/MiradaDeTabletTest.kt.gz",
+          }
+          required = set(compressed_sources)
+          seen = set()
+          updated = []
+          unchanged = []
+          skipped = []
+
+          with zipfile.ZipFile(archives[0]) as archive:
+              for info in archive.infolist():
+                  if info.is_dir():
+                      continue
+                  name = PurePosixPath(info.filename)
+                  if name.is_absolute() or ".." in name.parts or "\\\\" in info.filename or "\x00" in info.filename:
+                      raise SystemExit(f"Ruta insegura dentro del ZIP: {info.filename!r}")
+                  mode = (info.external_attr >> 16) & 0xFFFF
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"No se permiten enlaces simbólicos: {info.filename}")
+                  parts = list(name.parts)
+                  if parts and parts[0] == "ro-idle-app-main":
+                      parts = parts[1:]
+                  if not parts:
+                      continue
+                  rel = PurePosixPath(*parts).as_posix()
+
+                  # La rama ya tiene ajustes específicos que no deben volver a la versión antigua del ZIP.
+                  if rel.startswith(".github/") or rel in protected:
+                      skipped.append(rel)
+                      continue
+
+                  data = archive.read(info)
+                  if rel in compressed_sources:
+                      seen.add(rel)
+                      destination = repo / compressed_sources[rel]
+                      payload = gzip.compress(data, mtime=0)
+                  else:
+                      destination = repo.joinpath(*parts)
+                      payload = data
+
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  if destination.exists() and destination.read_bytes() == payload:
+                      unchanged.append(rel)
+                      continue
+                  destination.write_bytes(payload)
+                  updated.append(rel)
+
+          missing = required - seen
+          if missing:
+              raise SystemExit("Faltan fuentes requeridas en el ZIP: " + ", ".join(sorted(missing)))
+
+          # Comprueba que los cuatro payloads comprimidos se puedan abrir antes de continuar.
+          for rel, target in compressed_sources.items():
+              packed = (repo / target).read_bytes()
+              if not gzip.decompress(packed):
+                  raise SystemExit(f"Fuente comprimida vacía: {target}")
+
+          # Conserva explícitamente la memoria de Gradle y los pasos de recálculo ya presentes en la rama.
+          gradle = (repo / "gradle.properties").read_text()
+          if "org.gradle.jvmargs=-Xmx4g" not in gradle or "org.gradle.workers.max=2" not in gradle:
+              raise SystemExit("La configuración de memoria de 4 GB no está intacta; se cancela la importación.")
+          for workflow in (".github/workflows/pruebas.yml", ".github/workflows/build-apk.yml"):
+              text = (repo / workflow).read_text()
+              if "tiersDeBuilds" not in text:
+                  raise SystemExit(f"No se encontró el recálculo de builds en {workflow}")
+
+          archives[0].unlink()
+          print(f"ZIP integrado: {len(updated)} archivos nuevos/actualizados; {len(unchanged)} sin cambios.")
+          print(f"Se conservaron {len(skipped)} archivos protegidos de configuración y workflows.")
+          print("Se preservaron Xmx4g, workers.max=2 y el recálculo de builds.")
+          PY
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Recalcular tiers con los datos importados
+        run: gradle -p nucleo tiersDeBuilds --args=--si-cambiaron --console=plain
+
+      - name: Revisar JSON y cambios
+        run: |
+          python3 -m json.tool nucleo/src/main/resources/roidle/nucleo/catalogo-es.json >/dev/null
+          python3 -m json.tool nucleo/src/main/resources/roidle/nucleo/juego.json >/dev/null
+          git diff --check
+
+      - name: Guardar la actualización en la rama del PR
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No hay diferencias que guardar."
+            exit 0
+          fi
+          git commit -m "Integrar actualización del equipo real"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Iniciar las pruebas de la rama actualizada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run pruebas.yml --ref "${GITHUB_REF_NAME}"
