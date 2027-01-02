@@ -69,6 +69,9 @@ jobs:
 
       # El Android de las pruebas de la app: Robolectric lo baja de Maven Central (unos 150 MB) la primera vez. Guardado entre
       # corridas, un corte de Maven Central ya no tumba las pruebas (v1.208).
+      - name: Recalcular tiers de builds si cambiaron los datos
+        run: gradle -p nucleo tiersDeBuilds --args=--si-cambiaron --console=plain
+
       - name: El Android de Robolectric
         if: steps.ya.outputs.pasaron != 'si'
         uses: actions/cache@v4
