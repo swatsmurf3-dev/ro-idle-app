@@ -1,0 +1,33 @@
+name: Recalcular tiers
+
+# A mano (Actions › Recalcular tiers › Run workflow): cuando cambian los datos del motor, «TiersDeBuildsV298Test» pide
+# rehacer tiers-de-builds.json. Son unos minutos de cálculo.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tiers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Calcular
+        run: gradle -p nucleo tiersDeBuilds --console=plain
+      - name: Subir el resultado
+        run: |
+          f=nucleo/src/main/resources/roidle/nucleo/tiers-de-builds.json
+          git diff --quiet -- "$f" && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Tiers de las builds con los datos de ahora" -- "$f"
+          git push
