@@ -22,10 +22,23 @@ object ChromeDeLaTablet {
 
     fun esDelJuego(p: Pestana): Boolean = p.url.contains("roclassicidle.com")
 
+    /**
+     * Un byte (0..255), o -1 al final. No usa `read()`: el de libadb-android lo devuelve con signo, y el primer byte de
+     * cada mensaje de Chrome (0x81) parecía el final de la conexión.
+     */
+    private fun InputStream.unByte(): Int {
+        val b = ByteArray(1)
+        while (true) {
+            val r = read(b, 0, 1)
+            if (r < 0) return -1
+            if (r == 1) return b[0].toInt() and 0xFF
+        }
+    }
+
     private fun InputStream.linea(): String {
         val b = ByteArrayOutputStream()
         while (true) {
-            val c = read()
+            val c = unByte()
             if (c < 0) throw EOFException("Chrome cerró la conexión")
             if (c == '\n'.code) return b.toString("UTF-8").trimEnd('\r')
             b.write(c)
@@ -68,6 +81,9 @@ object ChromeDeLaTablet {
     /** La conexión con una pestaña: un WebSocket mínimo (texto, ping y cierre), que es lo que habla DevTools. */
     class Canal(private val entrada: InputStream, private val salida: OutputStream) {
         private var pedidos = 0
+        /** Por qué [leer] devolvió null, para el registro. */
+        var motivo = ""
+            private set
 
         fun abrir(ruta: String) {
             val clave = java.util.Base64.getEncoder().encodeToString(Random.nextBytes(16))
@@ -103,8 +119,8 @@ object ChromeDeLaTablet {
         fun leer(): JSONObject? {
             val mensaje = ByteArrayOutputStream()
             while (true) {
-                val primero = entrada.read()
-                if (primero < 0) return null
+                val primero = entrada.unByte()
+                if (primero < 0) { motivo = "el flujo terminó sin aviso de cierre"; return null }
                 val segundo = entrada.exacto(1)[0].toInt() and 0xFF
                 var largo = (segundo and 0x7F).toLong()
                 if (largo == 126L) largo = entrada.exacto(2).fold(0L) { n, v -> (n shl 8) or (v.toLong() and 0xFF) }
@@ -112,7 +128,12 @@ object ChromeDeLaTablet {
                 if (largo < 0 || largo > 32_000_000) throw IOException("Mensaje de Chrome de $largo bytes")
                 val datos = entrada.exacto(largo.toInt())
                 when (primero and 0x0F) {
-                    8 -> return null
+                    8 -> {
+                        val codigo = if (datos.size >= 2) ((datos[0].toInt() and 0xFF) shl 8) or (datos[1].toInt() and 0xFF) else null
+                        val razon = if (datos.size > 2) String(datos, 2, datos.size - 2, Charsets.UTF_8) else ""
+                        motivo = "Chrome mandó cierre" + (codigo?.let { " (código $it $razon)" } ?: " sin código")
+                        return null
+                    }
                     9 -> mandar(10, datos)
                     0, 1, 2 -> {
                         mensaje.write(datos)

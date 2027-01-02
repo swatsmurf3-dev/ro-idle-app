@@ -98,7 +98,24 @@ class TabletActivity : Activity() {
         cortar()
         val de = turno
         decirYa("Conectando…")
-        thread {
+        thread { mirar(ip, puerto, de) }
+    }
+
+    /** Se engancha a la pestaña y, si se corta, vuelve a intentarlo. Lo leído y el motivo de cada corte quedan en pantalla. */
+    private fun mirar(ip: String, puerto: Int, de: Int) {
+        val registro = ArrayList<String>()
+        val inicio = System.currentTimeMillis()
+        var datos = ""
+        var aviso = ""
+        fun pintar() = decir(listOf(aviso, datos, if (registro.isEmpty()) "" else "Registro:\n" + registro.takeLast(12).joinToString("\n"))
+            .filter { it.isNotBlank() }.joinToString("\n\n"), de)
+        fun anotar(t: String) {
+            registro += "${(System.currentTimeMillis() - inicio) / 1000} s · $t"
+            pintar()
+        }
+        var seguidos = 0
+        while (de == turno && seguidos < 5) {
+            var desde = 0L
             try {
                 val a = adb()
                 // Espera a que termine de cerrarse la anterior antes de abrir otra.
@@ -109,31 +126,49 @@ class TabletActivity : Activity() {
                 val pestanas = a.openStream(ChromeDeLaTablet.SOCKET).use {
                     ChromeDeLaTablet.pestanas(it.openInputStream(), it.openOutputStream())
                 }
-                val juego = pestanas.firstOrNull(ChromeDeLaTablet::esDelJuego)
-                    ?: return@thread decir("Conectado, pero no veo el juego en las pestañas de Chrome. Ábrelo en la tablet y toca «Conectar» otra vez.", de)
-                a.openStream(ChromeDeLaTablet.SOCKET).use { s ->
-                    if (de != turno) return@thread
+                val juegos = pestanas.filter(ChromeDeLaTablet::esDelJuego)
+                val juego = juegos.firstOrNull()
+                if (juego == null) {
+                    anotar("no veo el juego entre ${pestanas.size} pestañas de Chrome")
+                } else a.openStream(ChromeDeLaTablet.SOCKET).use { s ->
+                    if (de != turno) return
                     flujo = s
                     val canal = ChromeDeLaTablet.Canal(s.openInputStream(), s.openOutputStream())
                     canal.abrir(juego.ruta)
                     canal.pedir("Network.enable")
+                    desde = System.currentTimeMillis()
+                    anotar("enganchada: ${juego.url.take(60)} (${juegos.size} pestañas del juego)")
                     val mirada = MiradaDeTablet(TablaDeTamanos.delRecurso())
-                    var dicho = ""
                     var pintadoEn = 0L
-                    decir(mirada.resumen(), de)
+                    var recibidos = 0
+                    aviso = "Enganchada. Recarga el juego en la tablet y entra a tu personaje."
+                    pintar()
                     while (de == turno) {
-                        mirada.evento(canal.leer() ?: break)
+                        val e = canal.leer() ?: break
+                        recibidos++
+                        // Lo que Chrome avise de la propia conexión, y sus errores, al registro.
+                        val metodo = e.optString("method")
+                        if (metodo.startsWith("Inspector.") || e.has("error")) anotar(e.toString().take(160))
+                        mirada.evento(e)
                         val ahora = System.currentTimeMillis()
-                        if (ahora - pintadoEn < 300) continue
+                        if (ahora - pintadoEn < 300 || mirada.mensajes == 0) continue
                         pintadoEn = ahora
-                        val r = mirada.resumen()
-                        if (r != dicho) { dicho = r; decir(r, de) }
+                        datos = mirada.resumen()
+                        aviso = ""
+                        pintar()
                     }
-                    decir("Chrome cerró la conexión con la pestaña. Toca «Conectar» otra vez.", de)
+                    if (de == turno) anotar("se cortó tras ${(System.currentTimeMillis() - desde) / 1000} s y $recibidos avisos: ${canal.motivo}")
                 }
             } catch (e: Throwable) {
-                decir("No se pudo leer la tablet: ${e.message ?: e.javaClass.simpleName}\nRevisa el puerto (cambia al reactivar la depuración), el Wi-Fi y que Chrome esté abierto.", de)
+                if (de == turno) anotar("falló: ${e.javaClass.simpleName}: ${e.message}")
             }
+            // Si llegó a durar, la cuenta de intentos empieza de nuevo.
+            seguidos = if (desde != 0L && System.currentTimeMillis() - desde > 30_000) 1 else seguidos + 1
+            if (de == turno && seguidos < 5) Thread.sleep(3000)
+        }
+        if (de == turno) {
+            aviso = "Dejé de intentarlo. Revisa el puerto, el Wi-Fi y que el juego esté abierto en Chrome, y toca «Conectar»."
+            pintar()
         }
     }
 

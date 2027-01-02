@@ -18,6 +18,23 @@ class MiradaDeTabletTest {
     /** ZC_PAR_CHANGE: nivel base (11). */
     private fun nivel(n: Int) = byteArrayOf(0xb0.toByte(), 0, 11, 0, n.toByte(), 0, 0, 0)
 
+    @Test fun `lee a Chrome aunque read() devuelva el byte con signo, como el de ADB`() {
+        val json = """{"method":"x"}""".toByteArray()
+        val trama = byteArrayOf(0x81.toByte(), json.size.toByte()) + json
+        val comoAdb = object : java.io.FilterInputStream(trama.inputStream()) {
+            override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() }
+        }
+        val canal = ChromeDeLaTablet.Canal(comoAdb, java.io.ByteArrayOutputStream())
+        assertEquals("x", canal.leer()?.optString("method"))
+    }
+
+    @Test fun `dice por que se cerro`() {
+        val cierre = byteArrayOf(0x88.toByte(), 4, 0x03, 0xE9.toByte(), 'y'.code.toByte(), 'a'.code.toByte())
+        val canal = ChromeDeLaTablet.Canal(cierre.inputStream(), java.io.ByteArrayOutputStream())
+        assertEquals(null, canal.leer())
+        assertEquals("Chrome mandó cierre (código 1001 ya)", canal.motivo)
+    }
+
     @Test fun `un paquete partido en dos mensajes se lee entero`() {
         evento("Network.webSocketCreated")
         val b = nivel(42)
