@@ -81,6 +81,15 @@ android {
     }
 }
 
+// Conscrypt para Android publica un Provider que Robolectric intenta cargar por ServiceLoader,
+// pero su JNI de Android no está disponible en la JVM de las pruebas. Se mantiene en el APK;
+// solo se excluye del classpath de ejecución de los tests.
+configurations.configureEach {
+    if (name.startsWith("test", ignoreCase = true) && name.endsWith("RuntimeClasspath")) {
+        exclude(group = "org.conscrypt", module = "conscrypt-android")
+    }
+}
+
 // El código de RO Control se guarda comprimido; se expande como fuente Kotlin antes de compilar.
 val controlRemotoPayload = layout.projectDirectory.file("control-remoto/ControlRemotoActivity.kt.gz")
 val controlRemotoGenerated = layout.buildDirectory.dir("generated/source/controlRemoto/main/java")
