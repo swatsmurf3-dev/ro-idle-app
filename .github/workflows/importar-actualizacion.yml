@@ -6,6 +6,7 @@ on:
       - "integracion/**"
     paths:
       - "importacion/*.zip"
+      - "remotooo-equipo-real*.zip"
 
 permissions:
   contents: write
@@ -41,7 +42,7 @@ jobs:
 
           repo = Path.cwd()
           import_dir = repo / "importacion"
-          archives = sorted(import_dir.glob("*.zip"))
+          archives = sorted(import_dir.glob("*.zip")) + sorted(repo.glob("remotooo-equipo-real*.zip"))
           if len(archives) != 1:
               raise SystemExit(f"Se esperaba exactamente un ZIP en importacion/: encontrados {len(archives)}")
 
